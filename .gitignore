@@ -11,7 +11,7 @@ out
 playwright-report
 public/uploads
 src/generated
-storage/
+/storage/
 storage/uploads-e2e/
 test-results
 .next-preview

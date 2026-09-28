@@ -3,7 +3,7 @@
 !.env.example
 node_modules
 .next
-storage
+/storage/
 public/uploads
 test-results
 playwright-report
