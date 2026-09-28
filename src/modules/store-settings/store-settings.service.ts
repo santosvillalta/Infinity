@@ -1,0 +1,101 @@
+/**
+ * Dados da empresa e políticas (Etapa 23B). Tudo continua em `settings` (fonte única) e passa por
+ * `updateSetting` (RBAC `settings.write` + auditoria). Campo vazio = pendente: nada é inventado.
+ */
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { ValidationError } from "@/lib/errors";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { updateSetting } from "@/modules/settings/settings.service";
+
+const PENDENTE = (key: string) => `[CONFIGURAR_${key.replace(/^.*\./, "").toUpperCase()}]`;
+const real = (v: unknown) => (typeof v === "string" && v.trim() !== "" && !v.startsWith("[CONFIGURAR") ? v : "");
+
+export const COMPANY_FIELDS = [
+  { key: "store.name", label: "Nome da loja (nome fantasia)", hint: "Como a loja aparece para o cliente." },
+  { key: "store.legal_name", label: "Razão social", hint: "Exatamente como no CNPJ. Aparece no rodapé da loja." },
+  { key: "store.cnpj", label: "CNPJ", hint: "Somente números ou no formato 00.000.000/0000-00." },
+  { key: "store.address", label: "Endereço da empresa", hint: "Endereço fiscal, exibido no rodapé." },
+  { key: "store.email", label: "E-mail de atendimento", hint: "Aparece na página de contato." },
+  { key: "store.whatsapp_number", label: "WhatsApp de atendimento", hint: "Com DDD, ex.: 11 91234-5678. Ativa o botão de WhatsApp da loja." },
+] as const;
+export type CompanyKey = (typeof COMPANY_FIELDS)[number]["key"];
+
+export const POLICY_FIELDS = [
+  { key: "policies.privacy_html", slug: "privacidade", label: "Política de privacidade (LGPD)" },
+  { key: "policies.returns_html", slug: "trocas", label: "Trocas e devoluções" },
+  { key: "policies.shipping_html", slug: "envio", label: "Política de envio e entrega" },
+  { key: "policies.warranty_html", slug: "garantia", label: "Garantia" },
+] as const;
+export type PolicyKey = (typeof POLICY_FIELDS)[number]["key"];
+
+/** CNPJ com dígitos verificadores válidos (evita erro de digitação; não consulta a Receita). */
+export function isValidCnpj(input: string) {
+  const d = input.replace(/\D/g, "");
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const calc = (len: number) => {
+    const w = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const s = w.reduce((acc, wi, i) => acc + Number(d[i]) * wi, 0) % 11;
+    return s < 2 ? 0 : 11 - s;
+  };
+  return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
+}
+export const formatCnpj = (v: string) => v.replace(/\D/g, "").replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+
+export async function getCompany(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const rows = await db.setting.findMany({ where: { key: { in: COMPANY_FIELDS.map((f) => f.key) } } });
+  const map = Object.fromEntries(rows.map((r) => [r.key, real(r.value)]));
+  return COMPANY_FIELDS.map((f) => ({ ...f, value: map[f.key] ?? "", pending: !map[f.key] }));
+}
+
+const companySchema = z.object({
+  "store.name": z.string().trim().max(80).optional().default(""),
+  "store.legal_name": z.string().trim().max(150).optional().default(""),
+  "store.cnpj": z.string().trim().max(20).optional().default(""),
+  "store.address": z.string().trim().max(300).optional().default(""),
+  "store.email": z.string().trim().max(120).optional().default("").refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail inválido."),
+  "store.whatsapp_number": z.string().trim().max(30).optional().default("").refine((v) => !v || v.replace(/\D/g, "").length >= 10, "Informe o WhatsApp com DDD."),
+});
+
+/** Salva só o que mudou. Campo vazio volta a ser "pendente" (placeholder), nunca um valor inventado. */
+export async function updateCompany(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const input = companySchema.parse(raw);
+  if (input["store.cnpj"] && !isValidCnpj(input["store.cnpj"])) throw new ValidationError("CNPJ inválido: confira os números digitados.", "store.cnpj");
+  if (input["store.cnpj"]) input["store.cnpj"] = formatCnpj(input["store.cnpj"]);
+  const atual = Object.fromEntries((await getCompany(user)).map((f) => [f.key, f.value]));
+  const alterados: string[] = [];
+  for (const f of COMPANY_FIELDS) {
+    const novo = input[f.key] ?? "";
+    if (novo === (atual[f.key] ?? "")) continue;
+    if (f.key === "store.name" && !novo) throw new ValidationError("O nome da loja não pode ficar vazio.", f.key);
+    await updateSetting(user, f.key, novo || PENDENTE(f.key));
+    alterados.push(f.label);
+  }
+  return { changed: alterados };
+}
+
+export async function getPolicies(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const rows = await db.setting.findMany({ where: { key: { in: POLICY_FIELDS.map((f) => f.key) } } });
+  const map = Object.fromEntries(rows.map((r) => [r.key, { value: real(r.value), updatedAt: r.updatedAt }]));
+  return POLICY_FIELDS.map((f) => ({ ...f, value: map[f.key]?.value ?? "", pending: !map[f.key]?.value, updatedAt: map[f.key]?.updatedAt ?? null }));
+}
+
+/** Política em TEXTO SIMPLES (sem HTML): a página pública escapa e quebra em parágrafos. */
+export async function updatePolicy(user: SessionUser, key: string, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const field = POLICY_FIELDS.find((f) => f.key === key);
+  if (!field) throw new ValidationError("Política desconhecida.", "key");
+  const text = z.string().max(40_000, "Texto longo demais (máx. 40 mil caracteres).").parse(String(raw ?? "")).replace(/\r\n/g, "\n").trim();
+  await updateSetting(user, field.key, text || PENDENTE(field.key));
+  return { pending: !text };
+}
+
+/** Texto público de política: escapa HTML e devolve parágrafos (seguro contra injeção). */
+export function policyParagraphs(value: unknown): string[] {
+  const t = real(value);
+  if (!t) return [];
+  return t.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+}

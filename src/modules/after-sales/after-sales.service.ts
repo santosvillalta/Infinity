@@ -1,0 +1,174 @@
+/**
+ * PÓS-VENDA (24B.3) — solicitações de cancelamento e devolução.
+ *  - Cliente: só na PRÓPRIA conta (dono no `where`, pedido travado com FOR UPDATE na transação); só escolhe tipo, motivo
+ *    (lista fechada) e um texto curto opcional. Status, aprovação, reembolso, estoque, envio: decididos pelo servidor/equipe.
+ *  - Idempotência: 1 solicitação ATIVA por (pedido, tipo) — índice único parcial; clique duplo reencontra a mesma.
+ *  - Concorrência: a elegibilidade é reavaliada com o pedido travado; se o pedido foi postado no mesmo instante, recusa.
+ *  - Painel: open → em análise → aprovada/não aprovada → concluída. NENHUMA transição cancela pedido, estorna pagamento,
+ *    cancela envio, repõe estoque ou mexe em nota: isso continua nos fluxos próprios, acionados por uma pessoa.
+ *  - Auditoria na MESMA transação (antes/depois, autor, pedido). Nota interna nunca vai para DTO do cliente.
+ */
+import { z } from "zod";
+import { db, Prisma } from "@/lib/db";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { audit } from "@/modules/audit/audit.service";
+import { sendAfterSalesEmail } from "@/modules/notifications/notifications.service";
+import { ACTIVE_AFTER_SALES, AFTER_SALES_STATUSES, AFTER_SALES_TRANSITIONS, AFTER_SALES_TYPES, afterSalesConfig, reasonLabel, REASONS, STATUS_PUBLIC, TYPE_LABEL,
+  type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { canRequest, publicHistory } from "./after-sales-model";
+
+const limiter = createRateLimiter(afterSalesConfig.rate.perCustomer);
+export function resetAfterSalesLimiterForTests(customerId: string) { limiter.reset(`pos-venda:${customerId}`); }
+
+const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f<>]/g, " ").replace(/[ \t]+/g, " ").trim();
+const createSchema = z.object({
+  orderNumber: z.string().regex(/^\d{1,12}$/),
+  type: z.enum(AFTER_SALES_TYPES),
+  reason: z.string().max(40),
+  details: z.string().max(2000).optional().transform((v) => (v ? clean(v).slice(0, afterSalesConfig.detailsMax) || null : null)),
+}).strict();   // .strict(): status, aprovado, reembolso, estoque, nota interna… vindos do navegador = erro
+
+export type CreateResult = { status: "created" | "existing"; id: string };
+
+export async function createAfterSalesRequest(customerId: string, raw: unknown): Promise<CreateResult> {
+  const i = createSchema.parse(raw);
+  if (!REASONS[i.type].some((r) => r.code === i.reason)) throw new ValidationError("Escolha um motivo da lista.", "reason");
+  const result = await db.$transaction(async (tx) => {
+    // trava o pedido DESTE cliente: expedição e solicitação simultâneas ficam em série
+    const rows = await tx.$queryRaw<{ id: string; status: string; delivered_at: Date | null }[]>`
+      SELECT id, status::text AS status, delivered_at FROM orders WHERE number = ${BigInt(i.orderNumber)} AND customer_id = ${customerId}::uuid FOR UPDATE`;
+    const o = rows[0];
+    if (!o) throw new NotFoundError("Pedido");
+    const [shipment, active] = await Promise.all([
+      tx.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { status: true, deliveredAt: true } }),
+      tx.afterSalesRequest.findMany({ where: { orderId: o.id, status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, type: true, status: true } }),
+    ]);
+    const same = active.find((a) => a.type === i.type);
+    if (same) return { status: "existing" as const, id: same.id };                      // idempotente: não cria outra
+    const e = canRequest(i.type, { status: o.status as never, shipmentStatus: shipment?.status ?? null, deliveredAt: shipment?.deliveredAt ?? o.delivered_at, active });
+    if (!e.allowed) throw new ConflictError(e.reason ?? "Não é possível solicitar agora.", "type");
+    if (!limiter.hit(`pos-venda:${customerId}`).allowed) throw new ValidationError("Muitas solicitações seguidas. Tente de novo mais tarde ou fale com o atendimento.", "type");
+    try {
+      const created = await tx.afterSalesRequest.create({ data: { orderId: o.id, customerId, type: i.type, reason: i.reason, details: i.details }, select: { id: true } });
+      await audit({ actorType: "customer", actorId: customerId, action: "after_sales.created", entityType: "after_sales_request", entityId: created.id,
+        before: { exists: false }, after: { orderId: o.id, type: i.type, reason: i.reason, hasDetails: !!i.details, orderStatus: o.status } }, tx);
+      return { status: "created" as const, id: created.id };
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ConflictError("DUP", "type");
+      throw err;
+    }
+  }).catch(async (err) => {
+    // corrida entre dois envios: o índice único barrou o segundo → devolve a que já existe
+    if (err instanceof ConflictError && err.message === "DUP") {
+      const ex = await db.afterSalesRequest.findFirst({ where: { customerId, type: i.type, status: { in: [...ACTIVE_AFTER_SALES] }, order: { number: BigInt(i.orderNumber) } }, select: { id: true } });
+      if (ex) return { status: "existing" as const, id: ex.id };
+    }
+    throw err;
+  });
+  if (result.status === "created") await sendAfterSalesEmail(result.id).catch(() => undefined);   // falha de e-mail não desfaz nada
+  return result;
+}
+
+export type CustomerAfterSalesDTO = { id: string; type: AfterSalesType; typeLabel: string; status: AfterSalesStatus; statusLabel: string; statusHint: string;
+  reasonLabel: string; createdAt: Date; active: boolean; history: { at: Date; label: string }[] };
+
+/** Solicitações do PRÓPRIO pedido (dono no where). Sem nota interna, sem autor, sem texto interno. */
+export async function listCustomerAfterSales(customerId: string, orderId: string): Promise<CustomerAfterSalesDTO[]> {
+  const rows = await db.afterSalesRequest.findMany({ where: { orderId, customerId }, orderBy: { createdAt: "desc" }, take: 20,
+    select: { id: true, type: true, status: true, reason: true, createdAt: true } });
+  if (!rows.length) return [];
+  const audits = await db.auditLog.findMany({ where: { entityType: "after_sales_request", entityId: { in: rows.map((r) => r.id) }, action: { startsWith: "after_sales." } },
+    orderBy: { createdAt: "asc" }, select: { entityId: true, action: true, createdAt: true, after: true } });
+  return rows.map((r) => ({ id: r.id, type: r.type as AfterSalesType, typeLabel: TYPE_LABEL[r.type as AfterSalesType], status: r.status as AfterSalesStatus,
+    statusLabel: STATUS_PUBLIC[r.status as AfterSalesStatus].label, statusHint: STATUS_PUBLIC[r.status as AfterSalesStatus].hint, reasonLabel: reasonLabel(r.type, r.reason),
+    createdAt: r.createdAt, active: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status), history: publicHistory(audits.filter((a) => a.entityId === r.id)) }));
+}
+
+// ------------------------------------------------------------------ painel
+export const afterSalesFilter = z.object({ status: z.enum(["ativas", "acao", "devolucao", ...AFTER_SALES_STATUSES]).catch("ativas"), tipo: z.enum(AFTER_SALES_TYPES).optional().catch(undefined), page: z.coerce.number().int().min(1).max(500).catch(1) });
+
+/**
+ * "Precisa de ação da equipe" (Etapa 25) — só etapas operacionais OBJETIVAMENTE pendentes, sem SLA nem "atrasado":
+ * decidir (recebida/em análise), executar cancelamento aprovado, autorizar devolução aprovada, inspecionar devolução
+ * recebida, confirmar estorno manual pendente. "Aguardando o cliente enviar" NÃO é pendência da equipe.
+ */
+export const NEEDS_ACTION: Prisma.AfterSalesRequestWhereInput = { OR: [
+  { status: { in: ["open", "under_review"] } },
+  { status: "approved", type: "cancel" },
+  { status: "approved", type: "return", returnCase: null },
+  { returnCase: { status: { in: ["received", "inspecting"] } } },
+  { refunds: { some: { status: "manual_pending" } } },
+  { returnCase: { refunds: { some: { status: "manual_pending" } } } },
+] };
+const needsAction = (r: { type: string; status: string; returnCase: { status: string; refunds: { id: string }[] } | null; refunds: { id: string }[] }) =>
+  ["open", "under_review"].includes(r.status) || (r.status === "approved" && (r.type === "cancel" || !r.returnCase))
+  || ["received", "inspecting"].includes(r.returnCase?.status ?? "") || r.refunds.length > 0 || (r.returnCase?.refunds.length ?? 0) > 0;
+
+export async function listAfterSales(user: SessionUser, raw: unknown) {
+  requirePermission(user, "orders.read");
+  const f = afterSalesFilter.parse(raw ?? {});
+  const byStatus: Prisma.AfterSalesRequestWhereInput = f.status === "ativas" ? { status: { in: [...ACTIVE_AFTER_SALES] } } : f.status === "acao" ? NEEDS_ACTION
+    : f.status === "devolucao" ? { returnCase: { isNot: null } } : { status: f.status };
+  const where: Prisma.AfterSalesRequestWhereInput = { ...byStatus, ...(f.tipo ? { type: f.tipo } : {}) };
+  const size = 25;
+  const [rows, total, counts, action, returns] = await Promise.all([
+    db.afterSalesRequest.findMany({ where, orderBy: { createdAt: "asc" }, skip: (f.page - 1) * size, take: size,
+      select: { id: true, type: true, status: true, reason: true, createdAt: true, order: { select: { id: true, number: true, status: true, customerSnapshot: true, totalCents: true } },
+        returnCase: { select: { status: true, refunds: { where: { status: "manual_pending" }, select: { id: true }, take: 1 } } },
+        refunds: { where: { status: "manual_pending" }, select: { id: true }, take: 1 } } }),
+    db.afterSalesRequest.count({ where }),
+    db.afterSalesRequest.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.afterSalesRequest.count({ where: NEEDS_ACTION }),
+    db.afterSalesRequest.count({ where: { returnCase: { isNot: null } } }),
+  ]);
+  return { filter: f, total, page: f.page, pages: Math.max(1, Math.ceil(total / size)),
+    counts: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), acao: action, devolucao: returns } as Partial<Record<AfterSalesStatus | "acao" | "devolucao", number>>,
+    items: rows.map((r) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
+      order: { ...r.order, number: String(r.order.number), customerName: String((r.order.customerSnapshot as { name?: string }).name ?? "") } })) };
+}
+
+export async function getAfterSales(user: SessionUser, id: string) {
+  requirePermission(user, "orders.read");
+  if (!z.string().uuid().safeParse(id).success) throw new NotFoundError("Solicitação");
+  const r = await db.afterSalesRequest.findUnique({ where: { id }, include: {
+    order: { select: { id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, totalCents: true, customerSnapshot: true,
+      items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, totalCents: true } },
+      shipments: { select: { status: true, trackingCode: true, provider: true }, orderBy: { createdAt: "desc" }, take: 1 },
+      payments: { select: { status: true, method: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
+  if (!r) throw new NotFoundError("Solicitação");
+  const history = await db.auditLog.findMany({ where: { entityType: "after_sales_request", entityId: id }, orderBy: { createdAt: "asc" } });
+  const actors = new Map((await db.user.findMany({ where: { id: { in: history.map((h) => h.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return { ...r, order: { ...r.order, number: String(r.order.number) }, history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? actors.get(h.actorId) ?? "—" : "Sistema" })) };
+}
+
+const changeSchema = z.object({
+  id: z.string().uuid(), to: z.enum(AFTER_SALES_STATUSES), version: z.coerce.number().int().min(1),
+  note: z.string().max(4000).optional().transform((v) => (v ? clean(v).slice(0, afterSalesConfig.internalNoteMax) || null : null)),
+}).strict();
+
+/** Muda a situação (humano). Concorrência otimista por `version`. Não dispara nenhum efeito além de auditoria e e-mail. */
+export async function changeAfterSalesStatus(user: SessionUser, raw: unknown) {
+  requirePermission(user, "orders.status");
+  const i = changeSchema.parse(raw);
+  const out = await db.$transaction(async (tx) => {
+    const cur = await tx.afterSalesRequest.findUnique({ where: { id: i.id } });
+    if (!cur) throw new NotFoundError("Solicitação");
+    const from = cur.status as AfterSalesStatus;
+    if (!AFTER_SALES_TRANSITIONS[from].includes(i.to)) throw new ValidationError(`Não é possível passar de “${STATUS_PUBLIC[from].label}” para “${STATUS_PUBLIC[i.to].label}”.`, "to");
+    const now = new Date();
+    const r = await tx.afterSalesRequest.updateMany({ where: { id: i.id, version: i.version },
+      data: { status: i.to, version: { increment: 1 }, updatedAt: now, ...(["rejected", "completed"].includes(i.to) ? { resolvedAt: now } : {}), ...(i.note ? { internalNote: i.note } : {}) } });
+    if (r.count === 0) throw new ConflictError("Esta solicitação foi alterada por outra pessoa. Atualize a página e tente de novo.", "version");
+    await audit({ actorType: "user", actorId: user.id, action: `after_sales.status.${i.to}`, entityType: "after_sales_request", entityId: i.id,
+      before: { status: from }, after: { status: i.to, orderId: cur.orderId, hasNote: !!i.note } }, tx);
+    return { orderId: cur.orderId };
+  });
+  await sendAfterSalesEmail(i.id).catch(() => undefined);
+  return out;
+}
+
+/** Contagem para o menu do painel e para o detalhe do pedido. */
+export const pendingAfterSalesCount = () => db.afterSalesRequest.count({ where: NEEDS_ACTION });   // Etapa 25: mesmo critério da aba "Precisa de ação"
+export const activeRequestsForOrder = (orderId: string) => db.afterSalesRequest.findMany({ where: { orderId, status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, type: true, status: true } });

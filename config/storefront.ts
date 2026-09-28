@@ -1,0 +1,20 @@
+/** Composição da Home pública (Etapa 24A.2). Só apresentação: não altera catálogo, preço nem estoque. */
+export const storefrontHome = {
+  /** Categorias raiz exibidas na Home, nesta ordem (slugs de `categories`). Slug inexistente/inativo é ignorado. */
+  categorySlugs: ["pixels-lampadas", "modulos-pcb", "placas-receptoras", "controladoras", "fontes", "cabos", "conectores", "kits-manutencao"],
+  /** Produtos na vitrine: todos no desktop; no celular a grade mostra só os primeiros `productsMobile`. */
+  products: 8,
+  productsMobile: 4,
+} as const;
+
+/** Exemplos de busca (Home e busca vazia) com identificadores que existem no catálogo da loja — não são "mais buscados". */
+export const searchExamples = ["Pixel P3.9", "PCB P2.9", "MRV208", "DH7508"] as const;
+
+/** Catálogo: itens por página (fixo — o navegador não escolhe o tamanho da página). */
+export const catalogPageSize = 24;
+
+/** Página de produto: atributos (slugs de `attributes`) exibidos em "Compatibilidade e aplicação";
+ *  os demais atributos preenchidos vão para "Especificações técnicas". */
+export const productPage = {
+  compatibilityAttributes: ["pitch", "ambiente", "compatibilidade"],
+} as const;

@@ -1,0 +1,267 @@
+/**
+ * ESTOQUE — área crítica. Regras (docs/03 §5, 00-RECONCILIACAO R5, briefing da Etapa 8):
+ *  - `inventory_movements` é a fonte da verdade e é IMUTÁVEL (trigger). Correção = novo movimento.
+ *  - available = on_hand − reserved. Reserva só sob `SELECT … FOR UPDATE` do produto, recalculando na transação.
+ *  - reserve/consume/release são idempotentes: repetir a mesma operação não duplica nem falha.
+ *  - Estoque externo (marketplace_listings.external_stock) NUNCA entra aqui.
+ *  - Bundle `from_components` reserva/consome os componentes; sem BOM (composição pendente) não pode ser reservado.
+ *  - Toda mutação administrativa: requirePermission + audit na mesma transação.
+ */
+import { db, Prisma, type Db } from "@/lib/db";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { checkoutConfig } from "@config/checkout";
+import { MovementType, ReservationStatus } from "@/generated/prisma/enums";
+import { z } from "zod";
+
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+
+export class InsufficientStockError extends ValidationError {
+  constructor(public readonly productId: string, public readonly available: number, public readonly requested: number) {
+    super(`Estoque insuficiente: disponível ${available}, solicitado ${requested}`, "quantity");
+    this.name = "InsufficientStockError";
+  }
+}
+
+export type StockSnapshot = { productId: string; onHand: number; reserved: number; available: number; source: "own" | "from_components"; components?: { productId: string; sku: string; quantityPerKit: number; available: number }[] };
+
+// ------------------------------------------------------------------ leitura (sem cache: sempre pela fonte)
+async function ownStock(tx: Tx | Db, productId: string) {
+  const [m, r] = await Promise.all([
+    tx.inventoryMovement.aggregate({ where: { productId }, _sum: { quantity: true } }),
+    tx.stockReservation.aggregate({ where: { productId, status: ReservationStatus.active }, _sum: { quantity: true } }),
+  ]);
+  const onHand = m._sum.quantity ?? 0; const reserved = r._sum.quantity ?? 0;
+  return { onHand, reserved, available: onHand - reserved };
+}
+
+/** Estoque de um produto. Bundle `from_components` = min(floor(disponível_componente / qtd_por_kit)). */
+export async function getStock(productId: string, tx: Tx | Db = db): Promise<StockSnapshot> {
+  const p = await tx.product.findUnique({ where: { id: productId }, select: { kind: true, bundleStockMode: true, bundleItems: { include: { component: { select: { id: true, sku: true } } } } } });
+  if (!p) throw new NotFoundError("Produto");
+  if (p.kind === "bundle" && p.bundleStockMode === "from_components") {
+    if (p.bundleItems.length === 0) return { productId, onHand: 0, reserved: 0, available: 0, source: "from_components", components: [] };
+    const comps = await Promise.all(p.bundleItems.map(async (b) => ({ productId: b.componentProductId, sku: b.component.sku, quantityPerKit: b.quantity, ...(await ownStock(tx, b.componentProductId)) })));
+    const available = Math.min(...comps.map((c) => Math.floor(c.available / c.quantityPerKit)));
+    const onHand = Math.min(...comps.map((c) => Math.floor(c.onHand / c.quantityPerKit)));
+    return { productId, onHand, reserved: onHand - available, available, source: "from_components", components: comps.map(({ productId, sku, quantityPerKit, available }) => ({ productId, sku, quantityPerKit, available })) };
+  }
+  return { productId, ...(await ownStock(tx, productId)), source: "own" };
+}
+
+// ------------------------------------------------------------------ reserva
+export const reserveSchema = z.object({
+  productId: z.string().uuid(),
+  quantity: z.number().int().positive(),
+  orderId: z.string().uuid().optional(),
+  customerId: z.string().uuid().optional(),
+  ttlMinutes: z.number().int().positive().optional(),
+});
+export type ReserveInput = z.infer<typeof reserveSchema>;
+
+/** Resolve o que precisa ser reservado fisicamente: o próprio produto, ou os componentes (bundle from_components). */
+async function physicalLines(tx: Tx, productId: string, quantity: number): Promise<{ productId: string; quantity: number }[]> {
+  const p = await tx.product.findUnique({ where: { id: productId }, select: { kind: true, bundleStockMode: true, status: true, deletedAt: true, bundleItems: { select: { componentProductId: true, quantity: true } } } });
+  if (!p || p.deletedAt) throw new NotFoundError("Produto");
+  if (p.kind === "bundle" && p.bundleStockMode === "from_components") {
+    if (p.bundleItems.length === 0) throw new ValidationError("Kit sem composição confirmada — não é possível reservar estoque (ver docs/05 B5–B7)", "bundle");
+    return p.bundleItems.map((b) => ({ productId: b.componentProductId, quantity: b.quantity * quantity }));
+  }
+  return [{ productId, quantity }];
+}
+
+/**
+ * Reserva transacional e idempotente. Para o mesmo (orderId, productId) ativo, devolve a reserva existente.
+ * Concorrência: FOR UPDATE nas linhas de produto (ordem determinística por id → sem deadlock) + recálculo dentro da transação
+ * + índice único parcial + trigger `stock_reservations_within_available` como segunda barreira.
+ */
+export async function reserve(raw: ReserveInput): Promise<{ reservations: { id: string; productId: string; quantity: number }[]; reused: boolean }> {
+  const input = reserveSchema.parse(raw);
+  return db.$transaction(async (tx) => {
+    const lines = await physicalLines(tx, input.productId, input.quantity);
+    const ids = [...new Set(lines.map((l) => l.productId))].sort();
+    await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+
+    if (input.orderId) {
+      const existing = await tx.stockReservation.findMany({ where: { orderId: input.orderId, productId: { in: ids }, status: ReservationStatus.active } });
+      if (existing.length === lines.length) return { reservations: existing.map((r) => ({ id: r.id, productId: r.productId, quantity: r.quantity })), reused: true };
+      if (existing.length > 0) throw new ConflictError("Reserva parcial já existente para este pedido/produto — inconsistência", "orderId");
+    }
+    const expiresAt = new Date(Date.now() + (input.ttlMinutes ?? checkoutConfig.reservationTtlMinutes) * 60_000);
+    const created: { id: string; productId: string; quantity: number }[] = [];
+    for (const line of lines) {
+      const { available } = await ownStock(tx, line.productId);
+      if (line.quantity > available) throw new InsufficientStockError(line.productId, available, line.quantity);
+      const r = await tx.stockReservation.create({ data: { productId: line.productId, quantity: line.quantity, orderId: input.orderId, customerId: input.customerId, expiresAt } });
+      created.push({ id: r.id, productId: r.productId, quantity: r.quantity });
+    }
+    return { reservations: created, reused: false };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+// ------------------------------------------------------------------ consumo (pagamento aprovado)
+/** Converte a reserva em saída definitiva (movimento `sale`). Idempotente: já consumida → devolve o movimento existente. */
+export async function consume(reservationId: string, ctx: { referenceNote?: string } = {}) {
+  return db.$transaction(async (tx) => {
+    const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; product_id: string; quantity: number }[]>`SELECT id, status, product_id, quantity FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
+    if (!r) throw new NotFoundError("Reserva");
+    if (r.status === ReservationStatus.consumed) {
+      const m = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.sale } });
+      return { movementId: m!.id, reused: true };
+    }
+    if (r.status === ReservationStatus.released) throw new ConflictError("Reserva já liberada — não pode ser consumida", "status");
+    const m = await tx.inventoryMovement.create({ data: { productId: r.product_id, type: MovementType.sale, quantity: -r.quantity, referenceType: "stock_reservation", referenceId: r.id, note: ctx.referenceNote } });
+    await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.consumed } });
+    return { movementId: m.id, reused: false };
+  });
+}
+
+/** Libera a reserva (pagamento recusado/cancelado/expirado). Idempotente: já liberada → no-op. Consumida → erro (use cancelOrderStock). */
+export async function release(reservationId: string, reason: "rejected" | "cancelled" | "expired" | "manual") {
+  return db.$transaction(async (tx) => {
+    const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus }[]>`SELECT id, status FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
+    if (!r) throw new NotFoundError("Reserva");
+    if (r.status === ReservationStatus.released) return { released: false, reused: true };
+    if (r.status === ReservationStatus.consumed) throw new ConflictError("Reserva já consumida — para devolver estoque use cancelOrderStock", "status");
+    await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.released } });
+    await audit({ actorType: "system", action: `inventory.reservation.released.${reason}`, entityType: "stock_reservation", entityId: r.id }, tx);
+    return { released: true, reused: false };
+  });
+}
+
+/** Operações por pedido (usadas por payments/orders). */
+export async function consumeOrder(orderId: string) {
+  const rs = await db.stockReservation.findMany({ where: { orderId, status: { in: [ReservationStatus.active, ReservationStatus.consumed] } } });
+  const out = []; for (const r of rs) out.push(await consume(r.id, { referenceNote: `pedido ${orderId}` }));
+  return out;
+}
+export async function releaseOrder(orderId: string, reason: "rejected" | "cancelled" | "expired") {
+  const rs = await db.stockReservation.findMany({ where: { orderId, status: ReservationStatus.active } });
+  for (const r of rs) await release(r.id, reason);
+  return rs.length;
+}
+
+/**
+ * Cancelamento de pedido: reservas ativas → liberadas; reservas já consumidas (pago) → movimento `cancellation` devolvendo ao estoque.
+ * Idempotente: um `cancellation` por reserva (verificado por referência).
+ */
+export async function cancelOrderStock(orderId: string, actor: { userId?: string } = {}) {
+  await releaseOrder(orderId, "cancelled");
+  const consumed = await db.stockReservation.findMany({ where: { orderId, status: ReservationStatus.consumed } });
+  let returned = 0;
+  for (const r of consumed) {
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM stock_reservations WHERE id = ${r.id}::uuid FOR UPDATE`;
+      const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.cancellation } });
+      if (already) return;
+      await tx.inventoryMovement.create({ data: { productId: r.productId, type: MovementType.cancellation, quantity: r.quantity, referenceType: "stock_reservation", referenceId: r.id, note: `cancelamento do pedido ${orderId}`, createdById: actor.userId } });
+      returned += 1;
+    });
+  }
+  return { returned };
+}
+
+/** Job: libera reservas vencidas. Idempotente por natureza (só age em `active`). */
+export async function expireReservations(now: Date = new Date()) {
+  const expired = await db.stockReservation.findMany({ where: { status: ReservationStatus.active, expiresAt: { lt: now } }, select: { id: true } });
+  let n = 0; for (const r of expired) { const res = await release(r.id, "expired"); if (res.released) n += 1; }
+  return n;
+}
+
+// ------------------------------------------------------------------ mutações administrativas
+export const movementInputSchema = z.object({
+  productId: z.string().uuid(),
+  type: z.enum(["in_", "out", "adjustment", "loss", "return_", "bundle_assembly"]),
+  quantity: z.coerce.number().int().refine((v) => v !== 0, "quantidade não pode ser zero"),
+  note: z.string().trim().max(500).optional(),
+  referenceType: z.string().max(40).optional(),
+  referenceId: z.string().uuid().optional(),
+});
+
+/** Entrada/saída/ajuste/perda/devolução. Sinal: in_/return_ positivo; out/loss negativo; adjustment livre. */
+export async function recordMovement(user: SessionUser, raw: unknown) {
+  requirePermission(user, "inventory.write");
+  const input = movementInputSchema.parse(raw);
+  const sign = { in_: 1, return_: 1, out: -1, loss: -1, adjustment: 0, bundle_assembly: 0 }[input.type];
+  const quantity = sign === 0 ? input.quantity : sign * Math.abs(input.quantity);
+  const p = await db.product.findUnique({ where: { id: input.productId }, select: { kind: true, bundleStockMode: true, deletedAt: true } });
+  if (!p || p.deletedAt) throw new NotFoundError("Produto");
+  if (p.kind === "bundle" && p.bundleStockMode === "from_components") throw new ValidationError("Kit com estoque derivado dos componentes: movimente os componentes", "productId");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+    const before = await ownStock(tx, input.productId);
+    const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.recorded", entityType: "product", entityId: input.productId, before: { onHand: before.onHand }, after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note } }, tx);
+    return m;
+  });
+}
+
+/** Inventário físico: informa a contagem real; o sistema gera UM movimento `inventory_count` com a diferença (nunca edita o passado). */
+export async function recordInventoryCount(user: SessionUser, raw: { productId: string; counted: number; note?: string }) {
+  requirePermission(user, "inventory.write");
+  const { productId, counted, note } = z.object({ productId: z.string().uuid(), counted: z.coerce.number().int().min(0), note: z.string().max(500).optional() }).parse(raw);
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+    const before = await ownStock(tx, productId);
+    const delta = counted - before.onHand;
+    if (delta === 0) return { movementId: null, delta: 0 };
+    if (counted < before.reserved) throw new ValidationError(`Contagem (${counted}) menor que o reservado (${before.reserved}) — libere reservas antes ou revise a contagem`, "counted");
+    const m = await tx.inventoryMovement.create({ data: { productId, type: MovementType.inventory_count, quantity: delta, note: note ?? `inventário: contado ${counted}`, createdById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "inventory.count.recorded", entityType: "product", entityId: productId, before: { onHand: before.onHand }, after: { onHand: counted, delta } }, tx);
+    return { movementId: m.id, delta };
+  });
+}
+
+/** Estorno de um movimento errado: novo movimento com sinal inverso, referenciando o original. Idempotente por referência. */
+export async function reverseMovement(user: SessionUser, movementId: string, note: string) {
+  requirePermission(user, "inventory.write");
+  const orig = await db.inventoryMovement.findUnique({ where: { id: movementId } });
+  if (!orig) throw new NotFoundError("Movimento");
+  if (orig.type === MovementType.sale || orig.type === MovementType.cancellation) throw new ValidationError("Movimentos de venda/cancelamento são controlados por pedidos — não estornar manualmente", "type");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${orig.productId}::uuid FOR UPDATE`;
+    const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "movement_reversal", referenceId: orig.id } });
+    if (already) return { movementId: already.id, reused: true };
+    const m = await tx.inventoryMovement.create({ data: { productId: orig.productId, type: MovementType.adjustment, quantity: -orig.quantity, referenceType: "movement_reversal", referenceId: orig.id, note: `estorno de ${orig.id}: ${note}`, createdById: user.id } });
+    await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.reversed", entityType: "product", entityId: orig.productId, before: { movementId: orig.id, quantity: orig.quantity }, after: { movementId: m.id, quantity: m.quantity, note } }, tx);
+    return { movementId: m.id, reused: false };
+  });
+}
+
+// ------------------------------------------------------------------ consultas do painel
+export async function listStockOverview(user: SessionUser, opts: { q?: string; lowOnly?: boolean } = {}) {
+  requirePermission(user, "products.read");
+  const products = await db.product.findMany({ where: { deletedAt: null, ...(opts.q ? { OR: [{ name: { contains: opts.q, mode: "insensitive" } }, { sku: { contains: opts.q.toUpperCase() } }] } : {}) }, select: { id: true, sku: true, name: true, kind: true, bundleStockMode: true, stockMin: true, status: true }, orderBy: { sku: "asc" } });
+  const rows = await Promise.all(products.map(async (p) => ({ ...p, stock: await getStock(p.id) })));
+  return opts.lowOnly ? rows.filter((r) => r.stock.available <= r.stockMin) : rows;
+}
+export async function listMovements(user: SessionUser, productId: string, take = 50) {
+  requirePermission(user, "products.read");
+  return db.inventoryMovement.findMany({ where: { productId }, orderBy: { createdAt: "desc" }, take });
+}
+
+/**
+ * Ajuste de estoque pelo painel (Etapa 23B), em linguagem de negócio e com MOTIVO obrigatório:
+ *  - entrada: soma unidades (movimento `in_`);
+ *  - saída: retira unidades (movimento `out`) — nunca abaixo de zero (trigger do banco);
+ *  - correção: informa a CONTAGEM REAL e o sistema registra a diferença (`inventory_count`).
+ * Sempre cria movimento novo (histórico imutável) e auditoria, pelos serviços já existentes.
+ */
+export const stockAdjustSchema = z.object({
+  productId: z.string().uuid(),
+  kind: z.enum(["entrada", "saida", "correcao"]),
+  quantity: z.coerce.number().int("Use números inteiros.").min(0, "Quantidade não pode ser negativa."),
+  reason: z.string().trim().min(3, "Informe o motivo do ajuste.").max(120),
+  note: z.string().trim().max(380).optional().nullable(),
+});
+export async function adjustStock(user: SessionUser, raw: unknown) {
+  requirePermission(user, "inventory.write");
+  const i = stockAdjustSchema.parse(raw);
+  const note = i.note ? `${i.reason} — ${i.note}` : i.reason;
+  if (i.kind === "correcao") return recordInventoryCount(user, { productId: i.productId, counted: i.quantity, note: `Correção: ${note}` });
+  if (i.quantity === 0) throw new ValidationError("Informe uma quantidade maior que zero.", "quantity");
+  const before = await getStock(i.productId);
+  if (i.kind === "saida" && i.quantity > before.onHand) throw new ValidationError(`Só há ${before.onHand} unidade(s) em estoque — não é possível retirar ${i.quantity}.`, "quantity");
+  return recordMovement(user, { productId: i.productId, type: i.kind === "entrada" ? "in_" : "out", quantity: i.quantity, note });
+}

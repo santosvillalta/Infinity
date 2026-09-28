@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { currentUser } from "@/lib/auth";
+import { listOrders, orderCounters } from "@/modules/orders/orders.service";
+import { formatBRL } from "@/lib/money";
+import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card } from "@/components/admin/ui";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from "@config/labels";
+
+
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = (await currentUser())!;
+  const sp = await searchParams;
+  const [{ items, total, page, pageSize }, counters] = await Promise.all([
+    listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page }),
+    orderCounters(user),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (<div>
+    <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
+    <FilterTabs current={sp.status}
+      items={[{ label: "Todos", href: "/admin/pedidos" },
+        ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
+    <form><Toolbar>
+      <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Número, cliente, e-mail ou código" /></FieldLabel>
+      {sp.status && <input type="hidden" name="status" value={sp.status} />}
+      <FieldLabel label="De"><Input name="from" type="date" defaultValue={sp.from} /></FieldLabel>
+      <FieldLabel label="Até"><Input name="to" type="date" defaultValue={sp.to} /></FieldLabel>
+      <Button type="submit" variant="secondary">Filtrar</Button>
+    </Toolbar></form>
+    <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Itens</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
+      {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
+        return (<TR key={o.id}>
+          <TD label="Nº"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
+          <TD label="Data"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
+          <TD label="Cliente">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
+          <TD label="Itens">{o._count.items}</TD>
+          <TD label="Total">{formatBRL(o.totalCents)}</TD>
+          <TD label="Pagamento">{p ? <span className="text-xs">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : "—"}</TD>
+          <TD label="Envio"><span className="text-xs">{s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>
+          <TD label="Situação"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
+    </TBody></DataTable>
+    {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"
+      description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
+    </Card>
+    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}&page=${n}`} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
+  </div>);
+}

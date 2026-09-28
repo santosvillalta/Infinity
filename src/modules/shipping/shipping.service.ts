@@ -1,0 +1,134 @@
+/**
+ * FRETE — cotação no servidor. Regras:
+ *  - provedores atrás da porta `ShippingProvider`, na ordem de `config/shipping.ts`;
+ *  - Melhor Envio primeiro; se não estiver configurado, falhar ou estourar o timeout → fallback (tabela interna);
+ *  - retirada sempre entra quando configurada;
+ *  - nada é inventado: sem dados (CEP de origem, peso/dimensões, tabela) devolvemos `unavailable` com o motivo,
+ *    e o checkout usa a entrega PROVISÓRIA ("a combinar"), como na Etapa 12;
+ *  - a escolha do cliente é só um identificador; preço e prazo são sempre recotados no servidor.
+ */
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { ValidationError } from "@/lib/errors";
+import { shippingConfig } from "@config/shipping";
+import { getSetting } from "@/modules/settings/settings.service";
+import { MelhorEnvioProvider } from "@/integrations/shipping/melhorenvio/melhorenvio-provider";
+import { InternalTableProvider } from "@/integrations/shipping/internal-table/internal-table-provider";
+import { PickupProvider } from "@/integrations/shipping/pickup/pickup-provider";
+import type { ShippingOption, ShippingPackage, ShippingProvider } from "./ports/shipping-provider";
+
+export type { ShippingOption } from "./ports/shipping-provider";
+
+/** Frete NÃO cotado. priceCents 0 aqui é "ainda não calculado", não é frete grátis (priceStatus "not_quoted"). */
+export const PROVISIONAL_OPTION: ShippingOption = { providerId: "provisional", serviceCode: "to_be_arranged", displayName: "A combinar após a confirmação", priceCents: 0, priceStatus: "not_quoted", etaDays: null, estimated: true, note: "Combinamos o envio e o valor com você antes do pagamento." };
+
+/** Erro claro quando não há como cotar e a loja não autorizou pedidos "a combinar". */
+export class ShippingUnavailableError extends ValidationError {
+  constructor(reason: string) { super(`${reason} Não é possível finalizar a compra pelo site até que o frete esteja configurado — fale conosco para concluir o pedido.`, "shipping"); this.name = "ShippingUnavailableError"; }
+}
+
+/** Pedido sem cotação só é permitido se a loja habilitar explicitamente (padrão: não). */
+export const allowUnquotedShipping = () => getSetting<boolean>("checkout.allow_unquoted_shipping", false);
+
+export type QuoteResult = { options: ShippingOption[]; unavailableReason: string | null; usedFallback: boolean; originZip: string | null };
+
+const registry: Record<string, () => ShippingProvider> = {
+  melhorenvio: () => new MelhorEnvioProvider(),
+  internal_table: () => new InternalTableProvider(),
+  pickup: () => new PickupProvider(),
+};
+
+export const zipSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => /^\d{8}$/.test(v), "CEP deve ter 8 dígitos");
+
+type CacheEntry = { at: number; result: QuoteResult };
+const cache = new Map<string, CacheEntry>();
+const cacheKey = (zip: string, pkgs: ShippingPackage[], subtotal: number) => `${zip}|${subtotal}|${pkgs.map((p) => `${p.weightGrams}x${p.heightMm}x${p.widthMm}x${p.lengthMm}:${p.quantity}`).sort().join(",")}`;
+export function clearShippingCache() { cache.clear(); }
+
+/** CEP de origem configurado (docs/05 A1). Placeholder conta como ausente. */
+export async function getOriginZip(): Promise<string | null> {
+  const raw = await getSetting<string>("store.origin_zip", "");
+  const digits = (raw ?? "").replace(/\D/g, "");
+  return /^\d{8}$/.test(digits) ? digits : null;
+}
+
+/** Monta os volumes do carrinho. Produto sem peso/dimensões (docs/05 A2) impede cotação real. */
+export async function packagesForCart(cartToken: string): Promise<{ packages: ShippingPackage[]; missingDimensions: string[]; subtotalCents: number }> {
+  const { getCart } = await import("@/modules/cart/cart.service");
+  const view = await getCart(cartToken);
+  const packages: ShippingPackage[] = []; const missingDimensions: string[] = [];
+  for (const line of view.lines) {
+    const offer = await db.productOffer.findUnique({ where: { id: line.offerId }, include: { product: { select: { name: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+    if (!offer) continue;
+    const p = offer.product;
+    if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) { missingDimensions.push(p.name); continue; }
+    // MVP: um volume por unidade da oferta, com as medidas da unidade base × pack (config/shipping.ts: one_volume_per_item)
+    packages.push({ weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity: line.quantity, unitPriceCents: line.unitPriceCents ?? 0 });
+  }
+  return { packages, missingDimensions, subtotalCents: view.subtotalCents };
+}
+
+/** Frete estimado na PÁGINA DO PRODUTO (antes do carrinho): oferta + quantidade → volume, com a mesma regra de
+ *  `packagesForCart`. Só oferta ativa de produto publicado; subtotal pelo preço do servidor (sem preço → 0, o que
+ *  nunca vira frete grátis: a regra de frete grátis exige subtotal). O checkout recota tudo de novo. */
+export async function quoteOfferShipping(destinationZipRaw: unknown, rawOfferId: unknown, rawQuantity: unknown): Promise<QuoteResult> {
+  const offerId = z.string().uuid().parse(rawOfferId);
+  const quantity = z.number().int().positive().max(100_000).parse(Number(rawQuantity));
+  const offer = await db.productOffer.findFirst({ where: { id: offerId, isActive: true, product: { status: "active", deletedAt: null } },
+    include: { product: { select: { weightGrams: true, heightMm: true, widthMm: true, lengthMm: true } } } });
+  if (!offer) throw new ValidationError("Esta opção não está disponível.", "offer");
+  if (quantity < offer.minQty || (quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError("Quantidade inválida para esta opção.", "quantity");
+  const p = offer.product;
+  if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) {
+    return { options: [], unavailableReason: "Este produto ainda não tem peso e medidas cadastrados para calcular o frete.", usedFallback: false, originZip: await getOriginZip() };
+  }
+  const { resolveUnitPrice } = await import("@/modules/pricing/pricing.service");
+  const unit = await resolveUnitPrice({ offerId, channelCode: "site", quantity }).then((r) => r.unitPriceCents).catch(() => 0);
+  const pkg: ShippingPackage = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity, unitPriceCents: unit };
+  return quoteShipping(destinationZipRaw, [pkg], unit * quantity);
+}
+
+/** Cotação com cache (config/shipping.ts) e fallback. Nunca lança por falha de provedor externo. */
+export async function quoteShipping(destinationZipRaw: unknown, packages: ShippingPackage[], subtotalCents: number): Promise<QuoteResult> {
+  const destinationZip = zipSchema.parse(destinationZipRaw);
+  const originZip = await getOriginZip();
+  if (!originZip) return { options: [], unavailableReason: "CEP de origem ainda não configurado pela loja.", usedFallback: false, originZip: null };
+  if (packages.length === 0) return { options: [], unavailableReason: "Itens sem peso e medidas cadastrados.", usedFallback: false, originZip };
+
+  const key = cacheKey(destinationZip, packages, subtotalCents);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < shippingConfig.quoteCacheTtlSeconds * 1000) return hit.result;
+
+  const input = { originZip, destinationZip, packages, subtotalCents };
+  const options: ShippingOption[] = []; let usedFallback = false;
+  for (const id of shippingConfig.providers) {
+    const provider = registry[id]?.(); if (!provider) continue;
+    if (id === "internal_table" && options.some((o) => o.providerId === "melhorenvio")) continue; // fallback só quando o principal falha
+    if (!(await provider.isConfigured())) continue;
+    const got = await provider.quote(input).catch(() => [] as ShippingOption[]);
+    if (got.length && id === "internal_table") usedFallback = true;
+    options.push(...got);
+  }
+  options.sort((a, b) => a.priceCents - b.priceCents);
+  const result: QuoteResult = { options, unavailableReason: options.length ? null : "Nenhuma transportadora disponível para este CEP no momento.", usedFallback, originZip };
+  cache.set(key, { at: Date.now(), result });
+  return result;
+}
+
+/** Recota e valida a escolha do cliente. Só `providerId:serviceCode` vem do navegador; preço nunca. */
+export async function resolveSelectedOption(destinationZip: unknown, packages: ShippingPackage[], subtotalCents: number, selection: string | null | undefined): Promise<ShippingOption> {
+  const quote = await quoteShipping(destinationZip, packages, subtotalCents);
+  if (quote.options.length === 0) {
+    // ausência de cotação NUNCA vira frete grátis: ou bloqueia a finalização, ou sai marcada como "a combinar"
+    if (!(await allowUnquotedShipping())) throw new ShippingUnavailableError(quote.unavailableReason ?? "Não foi possível calcular o frete para este endereço.");
+    return PROVISIONAL_OPTION;
+  }
+  if (!selection) throw new ValidationError("Escolha uma forma de entrega.", "shipping");
+  const [providerId, ...rest] = String(selection).split(":");
+  const serviceCode = rest.join(":");
+  const found = quote.options.find((o) => o.providerId === providerId && o.serviceCode === serviceCode);
+  if (!found) throw new ValidationError("A forma de entrega escolhida não está mais disponível. Escolha outra.", "shipping");
+  return found;
+}
+
+export const optionId = (o: ShippingOption) => `${o.providerId}:${o.serviceCode}`;

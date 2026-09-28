@@ -1,0 +1,54 @@
+/**
+ * Conta do cliente (24B.2). Separada do painel: outra tabela (`customers`), outra sessão (`customer_sessions`),
+ * outro cookie. Todos os tempos/limites ficam aqui. Limitadores em memória: por processo (compartilhar antes de escalar).
+ */
+export const customerAccount = {
+  session: {
+    cookie: "infinity_conta",
+    ttlDays: 30,
+    /** grava `last_seen_at` no máximo nesse intervalo (evita escrita a cada página) */
+    touchEveryMinutes: 10,
+  },
+  /** senha do cliente: comprimento acima de regras de composição (frases são bem-vindas); ver password-policy.ts */
+  password: { minLength: 10, maxLength: 128 },
+  /** confirmação de e-mail: o código só vale no navegador que provou a senha (cookie httpOnly com token aleatório) */
+  confirmation: { cookie: "infinity_confirmacao", ttlMinutes: 60 },
+  code: {
+    length: 6,
+    ttlMinutes: 10,
+    maxAttempts: 5,
+  },
+  rate: {
+    /** pedir código de consulta de pedido: por IP e por e-mail (o por e-mail também serve de "aguarde para reenviar").
+     *  Por IP é mais folgado: clientes B2B costumam sair vários pelo mesmo IP (NAT); o por e-mail protege cada caixa de entrada. */
+    requestPerIp: { max: 20, windowMs: 15 * 60_000 },
+    requestPerEmail: { max: 3, windowMs: 15 * 60_000 },
+    /** validar código (confirmação, redefinição, consulta): por IP, além do limite de tentativas gravado em cada código */
+    verifyPerIp: { max: 30, windowMs: 15 * 60_000 },
+    /** login com senha: força bruta numa conta a partir de um IP; credential stuffing (muitas contas, um IP);
+     *  força bruta distribuída numa conta (vários IPs). O por e-mail é folgado para um atacante não trancar o dono. */
+    loginPerIpEmail: { max: 10, windowMs: 15 * 60_000 },
+    loginPerIp: { max: 50, windowMs: 15 * 60_000 },
+    loginPerEmail: { max: 30, windowMs: 15 * 60_000 },
+    /** cadastro: por IP (cada cadastro custa um Argon2id e um e-mail) e por e-mail */
+    signupPerIp: { max: 10, windowMs: 60 * 60_000 },
+    signupPerEmail: { max: 3, windowMs: 15 * 60_000 },
+    /** reenviar confirmação: por e-mail */
+    resendPerEmail: { max: 3, windowMs: 15 * 60_000 },
+    /** "esqueci minha senha": por IP e por e-mail */
+    resetPerIp: { max: 20, windowMs: 15 * 60_000 },
+    resetPerEmail: { max: 3, windowMs: 15 * 60_000 },
+    /** trocar senha logado (cada tentativa confere a senha atual) */
+    passwordChangePerCustomer: { max: 10, windowMs: 15 * 60_000 },
+    /** alterar dados/endereços */
+    profilePerCustomer: { max: 30, windowMs: 10 * 60_000 },
+  },
+  orders: { pageSize: 10 },
+  paths: {
+    login: "/entrar", signup: "/criar-conta", confirm: "/confirmar-email", forgot: "/esqueci-minha-senha", reset: "/redefinir-senha",
+    home: "/minha-conta", orders: "/minha-conta/pedidos", profile: "/minha-conta/dados", security: "/minha-conta/seguranca",
+  },
+} as const;
+
+/** Provedores de login social: só aparecem com credenciais REAIS configuradas no servidor (hoje nenhum está implementado). */
+export const socialLogin = { google: { enabled: false } } as const;

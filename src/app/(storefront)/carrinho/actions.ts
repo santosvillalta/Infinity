@@ -1,0 +1,56 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { DomainError } from "@/lib/errors";
+import * as Cart from "@/modules/cart/cart.service";
+import { ensureCartToken, readCartToken } from "@/modules/cart/cart.session";
+import { analyticsContext } from "@/modules/analytics/session";
+import { recordServerEvent } from "@/modules/analytics/collect";
+import { db } from "@/lib/db";
+
+export type CartActionState = { error?: string; ok?: boolean };
+
+/** Erros de domínio viram mensagem em português; nada de stack para o cliente. */
+async function run(fn: () => Promise<void>): Promise<CartActionState> {
+  try { await fn(); revalidatePath("/carrinho"); revalidatePath("/checkout"); return { ok: true }; }
+  catch (e) {
+    if (e instanceof DomainError) return { error: e.message };
+    if (e instanceof ZodError) return { error: "Quantidade inválida." };
+    console.error("[carrinho]", (e as Error).name); return { error: "Não foi possível atualizar o carrinho. Tente de novo." };
+  }
+}
+
+/** Da página do produto: o cliente envia só a oferta e a quantidade. */
+export async function addToCartAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
+  const token = await ensureCartToken();
+  const r = await run(async () => { await Cart.addItem(token, null, fd.get("offerId"), Number(fd.get("quantity"))); });
+  if (r.ok) await trackCart("add_to_cart", String(fd.get("offerId") ?? ""), Number(fd.get("quantity")));
+  return r;
+}
+/** Evento do servidor a partir da oferta REAL (produto derivado no banco, não do formulário). */
+async function trackCart(type: "add_to_cart" | "remove_from_cart", offerId: string, quantity?: number) {
+  const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { id: true, productId: true } }).catch(() => null);
+  if (!offer) return;
+  await recordServerEvent(await analyticsContext(), { type, productId: offer.productId, offerId: offer.id, quantity: Number.isInteger(quantity) && quantity! > 0 ? quantity : null });
+}
+/** Quantidade exata de um item JÁ no carrinho (24B.1: devolve o erro para a linha em vez de descartá-lo).
+ *  Só oferta + quantidade vêm do cliente; `setQuantity` revalida oferta, mínimo, passo, preço e estoque. */
+export async function updateCartQuantityAction(offerId: string, quantity: number): Promise<CartActionState> {
+  const token = await readCartToken(); if (!token) return { error: "Seu carrinho expirou. Adicione os itens novamente." };
+  if (!Number.isInteger(quantity) || quantity < 1) return { error: "Quantidade inválida." };
+  return run(async () => { await Cart.setQuantity(token, offerId, quantity); });
+}
+export async function removeCartLineAction(offerId: string): Promise<CartActionState> {
+  const token = await readCartToken(); if (!token) return { ok: true };
+  const r = await run(async () => { await Cart.removeItem(token, offerId); });
+  if (r.ok) await trackCart("remove_from_cart", String(offerId ?? ""));
+  return r;
+}
+export async function applyCouponAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
+  const token = await ensureCartToken();
+  return run(async () => { await Cart.applyCoupon(token, fd.get("code")); });
+}
+export async function removeCouponAction() {
+  const token = await readCartToken(); if (!token) return;
+  await run(async () => { await Cart.removeCoupon(token); });
+}

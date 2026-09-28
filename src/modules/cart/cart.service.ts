@@ -1,0 +1,215 @@
+/**
+ * CARRINHO — guarda INTENÇÃO de compra (oferta + quantidade), nunca preço.
+ * Regras (briefing Etapa 11):
+ *  - o navegador só envia oferta, quantidade e o token da sessão; preço, desconto, subtotal e
+ *    disponibilidade são SEMPRE recalculados aqui (`getCart`), a cada leitura;
+ *  - nenhuma reserva física de estoque: o carrinho só consulta disponibilidade. Reserva é do checkout (Etapa 12);
+ *  - item que deixa de ser comprável NUNCA é removido em silêncio: ganha `problems[]` com motivo e sugestão;
+ *  - cupom é desconto de PEDIDO (R11), validado no servidor a cada leitura.
+ */
+import { z } from "zod";
+import { db, Prisma, type Db } from "@/lib/db";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { checkoutConfig } from "@config/checkout";
+import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
+import { validateCoupon } from "@/modules/coupons/coupons.service";
+import { getStock } from "@/modules/inventory/inventory.service";
+import { getSetting } from "@/modules/settings/settings.service";
+import { baseUnitLabels } from "@config/labels";
+
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+
+export const CART_COOKIE = "infinity_cart";
+const CART_TTL_DAYS = 30;
+
+export type CartProblem = { code: "product_inactive" | "offer_inactive" | "no_price" | "out_of_stock" | "insufficient_stock" | "below_min" | "step_mismatch"; message: string; suggestedQuantity?: number };
+export type CartLine = {
+  offerId: string; productSlug: string; productName: string; offerLabel: string; imageUrl: string | null;
+  quantity: number; unitPriceCents: number | null; regularUnitPriceCents: number | null; onSale: boolean; lineTotalCents: number;
+  minQty: number; qtyStep: number; availabilityLabel: "Disponível" | "Poucas unidades" | "Indisponível" | "Sob encomenda" | "Sob consulta";
+  purchasable: boolean; problems: CartProblem[];
+  /** Apresentação (24B.1): `quantity` conta ofertas — pacotes quando packQty > 1; unidades físicas = quantity × packQty. */
+  packQty: number; baseUnit: { one: string; many: string };
+};
+export type CartView = {
+  token: string; customerId: string | null; lines: CartLine[]; itemCount: number;
+  subtotalCents: number; discountCents: number; totalCents: number;
+  coupon: { code: string; discountCents: number; freeShipping: boolean } | null; couponProblem: string | null;
+  problems: CartProblem[]; checkoutReady: boolean; minOrderCents: number;
+};
+
+const quantitySchema = z.number().int().positive().max(100_000);
+/** "pacote(s)" em pack, "unidade(s)" em oferta unitária — a mesma contagem de `cart_items.quantity`. */
+const offerNoun = (packQty: number, n: number) => (packQty > 1 ? (n === 1 ? "pacote" : "pacotes") : n === 1 ? "unidade" : "unidades");
+const offerIdSchema = z.string().uuid();
+
+/** Atômico: duas abas/requisições simultâneas com o mesmo token não criam dois carrinhos (upsert pela chave única). */
+async function findOrCreate(token: string, customerId: string | null, tx: Tx | Db = db) {
+  const expiresAt = new Date(Date.now() + CART_TTL_DAYS * 86_400_000);
+  return tx.cart.upsert({
+    where: { sessionToken: token },
+    update: { expiresAt, ...(customerId ? { customerId } : {}) },
+    create: { sessionToken: token, customerId, expiresAt },
+  });
+}
+
+/** Sessão inválida/expirada nunca quebra a loja: devolve um carrinho vazio com o mesmo token. */
+export async function getCart(token: string, customerId: string | null = null): Promise<CartView> {
+  const cart = await db.cart.findUnique({ where: { sessionToken: token }, include: { items: { include: { offer: { include: { product: { include: { images: { where: { isPrimary: true }, take: 1 } } } } } } } } });
+  const minOrderCents = await getSetting<number>("checkout.min_order_cents", checkoutConfig.minOrderCentsFallback);
+  if (!cart || cart.expiresAt < new Date()) return { token, customerId, lines: [], itemCount: 0, subtotalCents: 0, discountCents: 0, totalCents: 0, coupon: null, couponProblem: null, problems: [], checkoutReady: false, minOrderCents };
+
+  const lines: CartLine[] = [];
+  for (const item of cart.items) {
+    const { offer } = item; const p = offer.product;
+    const problems: CartProblem[] = [];
+    if (p.status !== "active" || p.deletedAt) problems.push({ code: "product_inactive", message: "Este produto não está mais disponível na loja." });
+    if (!offer.isActive) problems.push({ code: "offer_inactive", message: "Esta opção de embalagem não está mais disponível." });
+    if (item.quantity < offer.minQty) problems.push({ code: "below_min", message: `A quantidade mínima é ${offer.minQty}.`, suggestedQuantity: offer.minQty });
+    else if ((item.quantity - offer.minQty) % offer.qtyStep !== 0) {
+      const fixed = offer.minQty + Math.ceil((item.quantity - offer.minQty) / offer.qtyStep) * offer.qtyStep;
+      problems.push({ code: "step_mismatch", message: `A quantidade deve variar de ${offer.qtyStep} em ${offer.qtyStep}.`, suggestedQuantity: fixed });
+    }
+
+    let unitPriceCents: number | null = null; let regular: number | null = null;
+    try {
+      const r = await resolveUnitPrice({ offerId: offer.id, channelCode: "site", quantity: Math.max(item.quantity, offer.minQty) });
+      unitPriceCents = r.unitPriceCents; regular = r.regularPriceCents;
+    } catch (e) {
+      if (!(e instanceof PriceUnavailableError)) throw e;
+      if (!problems.some((x) => x.code === "below_min" || x.code === "step_mismatch" || x.code === "offer_inactive")) problems.push({ code: "no_price", message: "Este item está sob consulta no momento. Fale conosco para um orçamento." });
+    }
+
+    const stock = await getStock(p.id);
+    const needed = item.quantity * offer.packQty;
+    let availabilityLabel: CartLine["availabilityLabel"] = "Disponível";
+    if (p.saleMode === "quote" || unitPriceCents === null) availabilityLabel = "Sob consulta";
+    else if (stock.available <= 0) { availabilityLabel = p.allowBackorder ? "Sob encomenda" : "Indisponível"; if (!p.allowBackorder) problems.push({ code: "out_of_stock", message: "Sem estoque no momento." }); }
+    else if (needed > stock.available && !p.allowBackorder) {
+      const max = Math.floor(stock.available / offer.packQty);
+      availabilityLabel = "Poucas unidades";
+      problems.push({ code: "insufficient_stock", message: max >= offer.minQty ? `Esta quantidade não está mais disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : "Esta quantidade não está mais disponível.", suggestedQuantity: max >= offer.minQty ? max : undefined });
+    } else if (stock.available - needed <= Math.max(p.stockMin, 3)) availabilityLabel = "Poucas unidades";
+
+    const purchasable = problems.length === 0 && unitPriceCents !== null;
+    lines.push({
+      offerId: offer.id, productSlug: p.slug, productName: p.name, offerLabel: offer.label, imageUrl: p.images[0]?.url ?? null,
+      quantity: item.quantity, unitPriceCents, regularUnitPriceCents: regular, onSale: unitPriceCents !== null && regular !== null && unitPriceCents < regular,
+      lineTotalCents: purchasable ? unitPriceCents! * item.quantity : 0,
+      minQty: offer.minQty, qtyStep: offer.qtyStep, availabilityLabel, purchasable, problems,
+      packQty: offer.packQty, baseUnit: baseUnitLabels[p.baseUnit] ?? baseUnitLabels.un,
+    });
+  }
+
+  const subtotalCents = lines.reduce((s, l) => s + l.lineTotalCents, 0);
+  let coupon: CartView["coupon"] = null; let couponProblem: string | null = null;
+  if (cart.couponCode) {
+    const r = await validateCoupon(cart.couponCode, subtotalCents, cart.customerId);
+    if (r.valid) coupon = { code: r.code, discountCents: r.discountCents, freeShipping: r.freeShipping };
+    else couponProblem = r.reason;
+  }
+  const discountCents = coupon?.discountCents ?? 0;
+  const blocking = lines.flatMap((l) => l.problems);
+  const checkoutReady = lines.length > 0 && blocking.length === 0 && subtotalCents >= minOrderCents;
+  return { token, customerId: cart.customerId, lines, itemCount: lines.reduce((s, l) => s + l.quantity, 0), subtotalCents, discountCents, totalCents: Math.max(0, subtotalCents - discountCents), coupon, couponProblem, problems: blocking, checkoutReady, minOrderCents };
+}
+
+/** Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje. */
+async function assertAddable(offerId: string, quantity: number) {
+  const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, allowBackorder: true, id: true } } } });
+  if (!offer) throw new NotFoundError("Opção de compra");
+  if (offer.product.deletedAt || offer.product.status !== "active") throw new ValidationError("Este produto não está disponível na loja.", "product");
+  if (!offer.isActive) throw new ValidationError("Esta opção de embalagem não está disponível.", "offer");
+  if (quantity < offer.minQty) throw new ValidationError(`A quantidade mínima é ${offer.minQty}.`, "quantity");
+  if ((quantity - offer.minQty) % offer.qtyStep !== 0) throw new ValidationError(`A quantidade deve variar de ${offer.qtyStep} em ${offer.qtyStep}.`, "quantity");
+  try { await resolveUnitPrice({ offerId, channelCode: "site", quantity }); }
+  catch (e) { if (e instanceof PriceUnavailableError) throw new ValidationError("Este item está sob consulta. Fale conosco para um orçamento.", "price"); throw e; }
+  if (!offer.product.allowBackorder) {
+    const stock = await getStock(offer.product.id);
+    const max = Math.floor(stock.available / offer.packQty);
+    if (quantity > max) throw new ValidationError(max >= offer.minQty ? `Esta quantidade não está disponível. Só temos estoque para ${max} ${offerNoun(offer.packQty, max)} desta opção.` : "Esta quantidade não está disponível no momento.", "quantity");
+  }
+  return offer;
+}
+
+/** Adiciona (ou soma, se já houver a mesma oferta — item 15). Só oferta + quantidade vêm do cliente. */
+export async function addItem(token: string, customerId: string | null, rawOfferId: unknown, rawQuantity: unknown) {
+  const offerId = offerIdSchema.parse(rawOfferId);
+  const quantity = quantitySchema.parse(Number(rawQuantity));
+  return db.$transaction(async (tx) => {
+    const cart = await findOrCreate(token, customerId, tx);
+    // serializa adições concorrentes ao MESMO carrinho: a segunda soma sobre a quantidade já gravada
+    await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
+    const existing = await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } });
+    const target = (existing?.quantity ?? 0) + quantity;
+    const offer = await assertAddable(offerId, target);
+    if (await tx.cartItem.count({ where: { cartId: cart.id } }) >= checkoutConfig.maxItemsPerCart && !existing) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
+    await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Define a quantidade exata (0 remove). */
+export async function setQuantity(token: string, rawOfferId: unknown, rawQuantity: unknown) {
+  const offerId = offerIdSchema.parse(rawOfferId);
+  const quantity = z.number().int().min(0).max(100_000).parse(Number(rawQuantity));
+  const cart = await db.cart.findUnique({ where: { sessionToken: token } });
+  if (!cart) throw new NotFoundError("Carrinho");
+  if (quantity === 0) { await db.cartItem.deleteMany({ where: { cartId: cart.id, offerId } }); return; }
+  // só altera item que JÁ está neste carrinho (oferta de fora não entra por aqui — isso é addItem)
+  if (!(await db.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } }, select: { cartId: true } }))) throw new NotFoundError("Item do carrinho");
+  await assertAddable(offerId, quantity);
+  await db.cartItem.update({ where: { cartId_offerId: { cartId: cart.id, offerId } }, data: { quantity } });
+}
+
+export async function removeItem(token: string, rawOfferId: unknown) {
+  const offerId = offerIdSchema.parse(rawOfferId);
+  const cart = await db.cart.findUnique({ where: { sessionToken: token } });
+  if (!cart) return;
+  await db.cartItem.deleteMany({ where: { cartId: cart.id, offerId } });
+}
+
+export async function clearCart(token: string) {
+  const cart = await db.cart.findUnique({ where: { sessionToken: token } });
+  if (cart) await db.cartItem.deleteMany({ where: { cartId: cart.id } });
+}
+
+/** Cupom: só o código vem do cliente; o desconto é sempre recalculado em getCart. */
+export async function applyCoupon(token: string, rawCode: unknown, customerId: string | null = null) {
+  const code = z.string().trim().min(3).max(30).parse(rawCode).toUpperCase();
+  const cart = await findOrCreate(token, customerId);
+  const view = await getCart(token, customerId);
+  const r = await validateCoupon(code, view.subtotalCents, cart.customerId);
+  if (!r.valid) throw new ValidationError(r.reason, "coupon");
+  await db.cart.update({ where: { id: cart.id }, data: { couponCode: code } });
+}
+export async function removeCoupon(token: string) {
+  const cart = await db.cart.findUnique({ where: { sessionToken: token } });
+  if (cart) await db.cart.update({ where: { id: cart.id }, data: { couponCode: null } });
+}
+
+/**
+ * Mesclagem visitante → logado, determinística:
+ *  - itens do visitante vencem em quantidade quando maior (o que ele acabou de escolher);
+ *  - nada é descartado em silêncio: a soma é limitada apenas pelas regras da oferta na leitura seguinte;
+ *  - cupom do visitante só entra se o carrinho do cliente não tiver um.
+ * Devolve o token do carrinho que deve continuar em uso.
+ */
+export async function mergeGuestCart(guestToken: string, customerId: string): Promise<string> {
+  return db.$transaction(async (tx) => {
+    const guest = await tx.cart.findUnique({ where: { sessionToken: guestToken }, include: { items: true } });
+    const mine = await tx.cart.findFirst({ where: { customerId }, orderBy: { updatedAt: "desc" }, include: { items: true } });
+    if (!guest || guest.items.length === 0) { if (mine) return mine.sessionToken; if (guest) { await tx.cart.update({ where: { id: guest.id }, data: { customerId } }); } return guestToken; }
+    if (!mine) { await tx.cart.update({ where: { id: guest.id }, data: { customerId } }); return guestToken; }
+    for (const gi of guest.items) {
+      const existing = mine.items.find((i) => i.offerId === gi.offerId);
+      if (existing) { if (gi.quantity > existing.quantity) await tx.cartItem.update({ where: { cartId_offerId: { cartId: mine.id, offerId: gi.offerId } }, data: { quantity: gi.quantity } }); }
+      else await tx.cartItem.create({ data: { cartId: mine.id, offerId: gi.offerId, productId: gi.productId, quantity: gi.quantity } });
+    }
+    if (!mine.couponCode && guest.couponCode) await tx.cart.update({ where: { id: mine.id }, data: { couponCode: guest.couponCode } });
+    await tx.cartItem.deleteMany({ where: { cartId: guest.id } });
+    await tx.cart.delete({ where: { id: guest.id } });
+    return mine.sessionToken;
+  });
+}
+
+export function newCartToken() { return crypto.randomUUID(); }

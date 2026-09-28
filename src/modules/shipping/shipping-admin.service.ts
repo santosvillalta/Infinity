@@ -1,0 +1,125 @@
+/**
+ * Administração comercial do frete (Etapa 23B). Tudo continua nas MESMAS fontes da Etapa 13:
+ * settings `store.origin_zip`/`store.pickup_address` e `shipping_methods.config` da tabela própria.
+ * O "Testar frete" chama o MESMO `quoteShipping` do checkout — nada de cotação paralela.
+ */
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { updateSetting, getSetting } from "@/modules/settings/settings.service";
+import { clearShippingCache, getOriginZip, quoteShipping } from "./shipping.service";
+import { env } from "@config/env";
+
+export type TableRule = { zipFrom: string; zipTo: string; maxWeightGrams: number; priceCents: number; etaDays?: number | null };
+type TableConfig = { rules?: TableRule[]; freeAboveCents?: number | null };
+
+const onlyDigits = (v: string) => v.replace(/\D/g, "");
+const zip8 = z.string().transform(onlyDigits).refine((v) => v.length === 8, "CEP deve ter 8 dígitos.");
+
+async function tableMethod() { return db.shippingMethod.findFirst({ where: { provider: "internal_table" } }); }
+
+export async function getShippingSettings(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const [origin, pickupRaw, method] = await Promise.all([getOriginZip(), getSetting<string>("store.pickup_address", ""), tableMethod()]);
+  const cfg = (method?.config as TableConfig | null) ?? {};
+  const semMedidas = await db.product.findMany({ where: { status: "active", deletedAt: null, OR: [{ weightGrams: null }, { heightMm: null }, { widthMm: null }, { lengthMm: null }] }, select: { id: true, sku: true, name: true } });
+  return {
+    originZip: origin,
+    pickupAddress: pickupRaw && !pickupRaw.startsWith("[CONFIGURAR") ? pickupRaw : "",
+    table: { exists: !!method, isActive: method?.isActive ?? false, displayName: method?.displayName ?? "Envio padrão", freeAboveCents: cfg.freeAboveCents ?? null,
+      rules: [...(cfg.rules ?? [])].sort((a, b) => a.zipFrom.localeCompare(b.zipFrom) || a.maxWeightGrams - b.maxWeightGrams) },
+    melhorEnvio: env.ME_CLIENT_SECRET ? (env.ME_SANDBOX ? "sandbox" : "producao") : "nao_configurado",
+    activeProductsWithoutDimensions: semMedidas,
+  };
+}
+
+export async function setOriginAndPickup(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const i = z.object({ originZip: z.string().optional().default(""), pickupAddress: z.string().trim().max(300).optional().default("") }).parse(raw);
+  const zip = onlyDigits(i.originZip);
+  if (zip && zip.length !== 8) throw new ValidationError("CEP de origem deve ter 8 dígitos.", "originZip");
+  await updateSetting(user, "store.origin_zip", zip ? `${zip.slice(0, 5)}-${zip.slice(5)}` : "[CONFIGURAR_CEP_ORIGEM]");
+  await updateSetting(user, "store.pickup_address", i.pickupAddress || "[CONFIGURAR_RETIRADA]");
+  clearShippingCache();
+}
+
+async function saveTable(user: SessionUser, change: (cfg: TableConfig, method: { displayName: string; isActive: boolean }) => { cfg: TableConfig; displayName?: string; isActive?: boolean }, action: string) {
+  const before = await tableMethod();
+  const cur = { cfg: (before?.config as TableConfig | null) ?? { rules: [] }, displayName: before?.displayName ?? "Envio padrão", isActive: before?.isActive ?? true };
+  const next = change(structuredClone(cur.cfg), { displayName: cur.displayName, isActive: cur.isActive });
+  const data = { config: next.cfg as never, displayName: next.displayName ?? cur.displayName, isActive: next.isActive ?? cur.isActive };
+  const saved = before
+    ? await db.shippingMethod.update({ where: { id: before.id }, data })
+    : await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", ...data } });
+  await audit({ actorType: "user", actorId: user.id, action, entityType: "shipping_method", entityId: saved.id, before: before?.config ?? null, after: next.cfg });
+  clearShippingCache();
+}
+
+export const ruleSchema = z.object({
+  zipFrom: zip8, zipTo: zip8,
+  maxWeightKg: z.coerce.number().positive("Informe o peso máximo em kg.").max(1000),
+  priceCents: z.coerce.number().int().min(0, "Preço não pode ser negativo."),
+  etaDays: z.coerce.number().int().min(0).max(120).optional().nullable(),
+});
+
+export async function addTableRule(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const r = ruleSchema.parse(raw);
+  if (r.zipFrom > r.zipTo) throw new ValidationError("O CEP inicial deve ser menor ou igual ao final.", "zipFrom");
+  const rule: TableRule = { zipFrom: r.zipFrom, zipTo: r.zipTo, maxWeightGrams: Math.round(r.maxWeightKg * 1000), priceCents: r.priceCents, etaDays: r.etaDays ?? null };
+  await saveTable(user, (cfg) => {
+    const rules = cfg.rules ?? [];
+    if (rules.some((x) => x.zipFrom === rule.zipFrom && x.zipTo === rule.zipTo && x.maxWeightGrams === rule.maxWeightGrams)) throw new ValidationError("Já existe uma faixa com esses CEPs e peso — remova-a antes de cadastrar outro valor.", "zipFrom");
+    return { cfg: { ...cfg, rules: [...rules, rule] } };
+  }, "shipping.table.rule_added");
+}
+
+export async function removeTableRule(user: SessionUser, index: number) {
+  requirePermission(user, "settings.write");
+  const s = await getShippingSettings(user);
+  const target = s.table.rules[index];
+  if (!target) throw new NotFoundError("Faixa de frete");
+  await saveTable(user, (cfg) => ({ cfg: { ...cfg, rules: (cfg.rules ?? []).filter((x) => !(x.zipFrom === target.zipFrom && x.zipTo === target.zipTo && x.maxWeightGrams === target.maxWeightGrams && x.priceCents === target.priceCents)) } }), "shipping.table.rule_removed");
+}
+
+/** Frete grátis EXPLÍCITO acima de um valor (null = sem frete grátis). */
+export async function setTableOptions(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const i = z.object({ displayName: z.string().trim().min(2, "Dê um nome para o envio.").max(60), freeAboveCents: z.coerce.number().int().min(1).optional().nullable(), isActive: z.coerce.boolean() }).parse(raw);
+  await saveTable(user, (cfg) => ({ cfg: { ...cfg, freeAboveCents: i.freeAboveCents ?? null }, displayName: i.displayName, isActive: i.isActive }), "shipping.table.options");
+}
+
+/**
+ * Simula a cotação que o CHECKOUT faria, com o mesmo cotador. Pacote definido por um produto real
+ * (usa suas medidas × embalagem) ou por peso/medidas informados. Sem opção → diz isso; nunca "grátis".
+ */
+export const testSchema = z.object({
+  destinationZip: zip8,
+  offerId: z.string().uuid().optional().nullable(),
+  quantity: z.coerce.number().int().min(1).max(1000).default(1),
+  weightKg: z.coerce.number().positive().max(1000).optional().nullable(),
+  heightCm: z.coerce.number().positive().max(300).optional().nullable(),
+  widthCm: z.coerce.number().positive().max(300).optional().nullable(),
+  lengthCm: z.coerce.number().positive().max(300).optional().nullable(),
+  subtotalCents: z.coerce.number().int().min(0).default(0),
+});
+export async function testShippingQuote(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const i = testSchema.parse(raw);
+  let pkg;
+  if (i.offerId) {
+    const offer = await db.productOffer.findUnique({ where: { id: i.offerId }, include: { product: true } });
+    if (!offer) throw new NotFoundError("Produto");
+    const p = offer.product;
+    if (!p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm) throw new ValidationError(`"${p.name}" não tem peso e medidas cadastrados — sem isso não há cotação.`, "offerId");
+    pkg = { weightGrams: p.weightGrams * offer.packQty, heightMm: p.heightMm, widthMm: p.widthMm, lengthMm: p.lengthMm, quantity: i.quantity, unitPriceCents: 0 };
+  } else {
+    if (!i.weightKg || !i.heightCm || !i.widthCm || !i.lengthCm) throw new ValidationError("Escolha um produto ou informe peso e as três medidas do pacote.", "weightKg");
+    pkg = { weightGrams: Math.round(i.weightKg * 1000), heightMm: Math.round(i.heightCm * 10), widthMm: Math.round(i.widthCm * 10), lengthMm: Math.round(i.lengthCm * 10), quantity: i.quantity, unitPriceCents: 0 };
+  }
+  clearShippingCache(); // o teste deve refletir a configuração que acabou de ser salva
+  const r = await quoteShipping(i.destinationZip, [pkg], i.subtotalCents);
+  return { options: r.options, unavailableReason: r.options.length ? null : (r.unavailableReason ?? "Nenhuma opção de entrega disponível para este CEP."), usedFallback: r.usedFallback };
+}

@@ -1,0 +1,55 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Check, Loader2, Lock, MessageCircle, QrCode, Receipt } from "lucide-react";
+import { payOrderAction, type PayState } from "@/app/(storefront)/pedido/[id]/actions";
+import { formatBRL } from "@/lib/money";
+
+type Payment = { method: string; status: string; installments: number; pixQrCode: string | null; pixQrBase64: string | null; pixExpiresAt: Date | null; boletoUrl: string | null; boletoBarcode: string | null; cardBrand: string | null; cardLast4: string | null } | null;
+
+const STATUS_LABEL: Record<string, string> = { pending: "Aguardando pagamento", in_analysis: "Pagamento em análise", approved: "Pagamento aprovado", rejected: "Pagamento recusado", cancelled: "Pagamento cancelado", refunded: "Pagamento estornado", partially_refunded: "Estorno parcial", chargeback: "Contestado" };
+const METHODS = [{ code: "pix", label: "PIX", Icon: QrCode }, { code: "boleto", label: "Boleto", Icon: Receipt }] as const;
+
+/**
+ * Pagamento do pedido: escolher a forma e acompanhar. O valor é SEMPRE `orders.totalCents` (servidor); o navegador manda
+ * só o método. Cobrança é idempotente por pedido+método (Etapa 14): repetir o clique ou recarregar não cobra duas vezes.
+ * Cartão exige o SDK do gateway (token no navegador) — por isso só PIX e boleto por enquanto.
+ */
+export function PaymentBox({ orderId, email, status, payment, gatewayReady, whatsappUrl, totalCents, preferred }: { orderId: string; email: string | null; status: string; payment: Payment; gatewayReady: boolean; whatsappUrl: string | null; totalCents: number; preferred: string | null }) {
+  const [state, action, pending] = useActionState<PayState, FormData>(payOrderAction, {});
+  const [method, setMethod] = useState<string>(preferred === "boleto" ? "boleto" : "pix");
+  if (status === "cancelled") return <section className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">Este pedido foi cancelado.</section>;
+  const retry = payment && (payment.status === "rejected" || payment.status === "cancelled");
+
+  return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
+    <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
+    {payment && <p className="mb-3 font-medium">{STATUS_LABEL[payment.status] ?? "Situação do pagamento em atualização"}{payment.cardLast4 ? ` · cartão final ${payment.cardLast4}` : ""}</p>}
+    {state.error && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{state.error}</p>}
+
+    {payment?.status === "approved" ? <p>Recebemos seu pagamento. Já vamos preparar o envio.</p>
+      : payment?.pixQrCode && !retry ? (<div>
+          <p className="mb-2">Pague pelo PIX para confirmar o pedido. A confirmação é automática.</p>
+          {payment.pixQrBase64 && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`data:image/png;base64,${payment.pixQrBase64}`} alt="QR Code do PIX" className="h-48 w-48" />)}
+          <p className="mt-2 break-all rounded-xl bg-st-soft p-2.5 font-mono text-xs">{payment.pixQrCode}</p>
+          {payment.pixExpiresAt && <p className="mt-1 text-xs text-st-muted">Válido até {new Date(payment.pixExpiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}.</p>}
+        </div>)
+      : payment?.boletoUrl && !retry ? <p><a className="font-medium underline" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
+      : gatewayReady ? (<form action={action} className="grid gap-3">
+          <input type="hidden" name="orderId" value={orderId} />
+          {email && <input type="hidden" name="email" value={email} />}
+          <input type="hidden" name="method" value={method} />
+          {retry && <p>Não foi possível concluir o pagamento. Tente novamente ou escolha outra forma.</p>}
+          <fieldset><legend className="mb-2 font-medium">Forma de pagamento</legend>
+            <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">
+              {METHODS.map(({ code, label, Icon }) => { const on = method === code;
+                return (<label key={code} className={`relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line hover:border-st-line-strong"}`}>
+                  <input type="radio" name="metodo" value={code} checked={on} onChange={() => setMethod(code)} className="absolute inset-0 m-0 cursor-pointer appearance-none rounded-full opacity-0" />
+                  {on ? <Check className="h-4 w-4" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}{label}</label>); })}
+            </div></fieldset>
+          <button disabled={pending} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
+            {pending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Gerando pagamento…</> : <><Lock className="h-4 w-4" aria-hidden />Pagar {formatBRL(totalCents)} com {method === "pix" ? "PIX" : "boleto"}</>}</button>
+        </form>)
+      : <p>O pagamento online ainda não está ativo nesta loja. Seus itens estão separados e combinamos o pagamento com você pelos contatos informados.{whatsappUrl && <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />Fale conosco</a></>}</p>}
+  </section>);
+}

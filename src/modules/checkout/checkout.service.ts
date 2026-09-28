@@ -1,0 +1,397 @@
+/**
+ * CHECKOUT — cria o pedido a partir do carrinho.
+ * Regras (briefing Etapa 12):
+ *  - tudo é revalidado e recalculado aqui: itens, ofertas, quantidades, preços, cupom, disponibilidade;
+ *  - o navegador envia apenas identificação, contato, endereço, entrega e observações;
+ *  - pedido + snapshots + reserva de estoque acontecem numa ÚNICA transação (nunca pedido sem reserva
+ *    nem reserva sem pedido), com idempotência por chave (retry não duplica);
+ *  - frete real é Etapa 13 e pagamento é Etapa 14: aqui só existe um método de entrega PROVISÓRIO,
+ *    com custo zero e sem prazo, explicitamente marcado como "a combinar".
+ */
+import { z } from "zod";
+import { db, Prisma, type Db } from "@/lib/db";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
+import { getCart } from "@/modules/cart/cart.service";
+import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
+import { validateCoupon } from "@/modules/coupons/coupons.service";
+import { costAt } from "@/modules/costs/costs.service";
+import { getStock, InsufficientStockError } from "@/modules/inventory/inventory.service";
+import { getSetting } from "@/modules/settings/settings.service";
+import { checkoutConfig } from "@config/checkout";
+import { ReservationStatus } from "@/generated/prisma/enums";
+import { sendOrderEmail } from "@/modules/notifications/notifications.service";
+import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
+
+type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+
+/**
+ * Entrega provisória: usada apenas quando NÃO há cotação possível (sem CEP de origem, sem medidas,
+ * sem transportadora disponível). Custo zero, sem prazo — nunca finge ser um cálculo real.
+ */
+export const PROVISIONAL_SHIPPING = { provider: PROVISIONAL_OPTION.providerId, serviceCode: PROVISIONAL_OPTION.serviceCode, displayName: PROVISIONAL_OPTION.displayName, costCents: 0, priceStatus: PROVISIONAL_OPTION.priceStatus, etaDays: null, provisional: true } as const;
+
+const zipSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 8, "CEP deve ter 8 dígitos");
+
+export const checkoutInputSchema = z.object({
+  name: z.string().trim().min(3, "Informe o nome completo").max(120),
+  email: z.string().trim().toLowerCase().email("E-mail inválido"),
+  phone: z.string().trim().min(10, "Telefone inválido").max(20),
+  document: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\D/g, "") : null)),
+  address: z.object({
+    zip: zipSchema, street: z.string().trim().min(3).max(150), number: z.string().trim().min(1).max(20),
+    complement: z.string().trim().max(60).optional().nullable(), district: z.string().trim().min(2).max(80),
+    city: z.string().trim().min(2).max(80), state: z.string().trim().length(2).toUpperCase(),
+    recipient: z.string().trim().max(120).optional().nullable(),
+  }),
+  notes: z.string().trim().max(500).optional().nullable(),
+  /** Identificador da opção escolhida ("provider:service"). Preço e prazo são recotados no servidor. */
+  shippingOptionId: z.string().trim().max(120).optional().nullable(),
+  /** Enviado pelo navegador só para desduplicar retries; nunca influencia valores. */
+  idempotencyKey: z.string().uuid().optional(),
+  /**
+   * O que a tela de revisão MOSTROU (valores que vieram do servidor). Nunca é usado para cobrar: serve só
+   * para RECUSAR o pedido se o recalculado divergir — preço, frete ou carrinho não mudam em silêncio (24B.1).
+   */
+  expected: z.object({
+    totalCents: z.number().int().min(0).max(1_000_000_000),
+    shippingCents: z.number().int().min(0).max(100_000_000),
+    lines: z.array(z.object({ offerId: z.string().uuid(), quantity: z.number().int().positive().max(100_000), unitPriceCents: z.number().int().min(0).max(1_000_000_000) }).strict()).max(checkoutConfig.maxItemsPerCart),
+  }).strict().optional(),
+});
+export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
+export type CheckoutExpected = NonNullable<CheckoutInput["expected"]>;
+
+/**
+ * O pedido recalculado divergiu do que o cliente revisou. Nada é gravado (a transação é desfeita).
+ * `reason` orienta a tela: preço → revisar valores; frete → recalcular entrega; carrinho → voltar ao carrinho.
+ */
+export class CheckoutChangedError extends ValidationError {
+  constructor(public readonly reason: "price" | "shipping" | "cart", public readonly changedOfferIds: string[] = []) {
+    super(reason === "price" ? "O preço foi atualizado. Revise antes de continuar."
+      : reason === "shipping" ? "O valor do frete mudou. Calcule novamente as opções de entrega."
+      : "Seu carrinho mudou. Revise os itens antes de continuar.", reason === "shipping" ? "shipping" : reason === "cart" ? "cart" : "price");
+    this.name = "CheckoutChangedError";
+  }
+}
+
+/** Compara o recalculado com o revisado. Puro; só aponta divergência — nunca escolhe o valor do navegador. */
+export function compareWithExpected(expected: CheckoutExpected | undefined, actual: { lines: { offerId: string; quantity: number; unitPriceCents: number }[]; shippingCents: number; totalCents: number }): CheckoutChangedError | null {
+  if (!expected) return null;
+  const key = (l: { offerId: string; quantity: number }) => `${l.offerId}:${l.quantity}`;
+  const seen = new Set(expected.lines.map(key));
+  if (expected.lines.length !== actual.lines.length || actual.lines.some((l) => !seen.has(key(l)))) return new CheckoutChangedError("cart");
+  const changed = actual.lines.filter((l) => expected.lines.find((e) => e.offerId === l.offerId)!.unitPriceCents !== l.unitPriceCents).map((l) => l.offerId);
+  if (changed.length) return new CheckoutChangedError("price", changed);
+  if (expected.shippingCents !== actual.shippingCents) return new CheckoutChangedError("shipping");
+  if (expected.totalCents !== actual.totalCents) return new CheckoutChangedError("price");   // ex.: cupom deixou de valer
+  return null;
+}
+
+/**
+ * Formulário do checkout → entrada do serviço. Função pura para ser testada sem navegador:
+ * foi aqui que a Etapa 21 encontrou o `shippingOptionId` sendo descartado.
+ * Nenhum campo monetário é lido do formulário.
+ */
+export function checkoutInputFromForm(fd: { get(name: string): FormDataEntryValue | null }): Record<string, unknown> {
+  const str = (k: string) => { const v = fd.get(k); return v == null ? null : String(v); };
+  return {
+    name: str("name"), email: str("email"), phone: str("phone"), document: str("document") || null,
+    notes: str("notes") || null, shippingOptionId: str("shippingOptionId") || null, idempotencyKey: str("idempotencyKey") || undefined,
+    address: { zip: str("zip"), street: str("street"), number: str("number"), complement: str("complement") || null,
+      district: str("district"), city: str("city"), state: str("state"), recipient: str("recipient") || null },
+  };
+}
+
+export type CheckoutResult = { orderId: string; orderNumber: string; totalCents: number; reused: boolean };
+
+/** Erro com a lista do que o cliente precisa corrigir no carrinho. */
+export class CheckoutBlockedError extends ValidationError {
+  constructor(public readonly issues: string[]) { super(issues[0] ?? "Revise os itens do carrinho.", "cart"); this.name = "CheckoutBlockedError"; }
+}
+
+/** Resumo para a tela de revisão — sempre do servidor, nunca do navegador. */
+export async function getCheckoutSummary(cartToken: string, customerId: string | null = null, destinationZip?: string | null) {
+  const cart = await getCart(cartToken, customerId);
+  const { packages, missingDimensions, subtotalCents } = destinationZip ? await packagesForCart(cartToken) : { packages: [], missingDimensions: [] as string[], subtotalCents: cart.subtotalCents };
+  const quote = destinationZip ? await quoteShipping(destinationZip, packages, subtotalCents).catch(() => null) : null;
+  const shippingOptions = quote?.options ?? [];
+  return {
+    shippingOptions: shippingOptions.map((o) => ({ ...o, id: optionId(o) })),
+    shippingUnavailableReason: quote?.unavailableReason ?? (missingDimensions.length ? `Itens sem medidas cadastradas: ${missingDimensions.join(", ")}.` : null),
+    shippingMissingDimensions: missingDimensions,
+    lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents,
+    shipping: PROVISIONAL_SHIPPING, shippingCents: PROVISIONAL_SHIPPING.costCents,
+    totalCents: Math.max(0, cart.subtotalCents - cart.discountCents) + PROVISIONAL_SHIPPING.costCents,
+    coupon: cart.coupon, couponProblem: cart.couponProblem,
+    issues: cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`)),
+    ready: cart.checkoutReady, minOrderCents: cart.minOrderCents, empty: cart.lines.length === 0,
+  };
+}
+
+/**
+ * Revisão final (24B.1): os MESMOS cálculos de `placeOrder` — preço por `getCart`/`resolveUnitPrice`, cupom
+ * revalidado, frete RECOTADO por `resolveSelectedOption` (o navegador manda só o id da opção) e
+ * total = subtotal − desconto + frete. A tela mostra isto e devolve em `expected`; se o pedido recalculado
+ * divergir, `placeOrder` recusa. Lança `ShippingUnavailableError`/`ValidationError("shipping")` como o pedido.
+ */
+export async function getCheckoutReview(cartToken: string, customerId: string | null, destinationZip: unknown, shippingOptionId: string | null) {
+  const cart = await getCart(cartToken, customerId);
+  const issues = cart.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
+  const base = { lines: cart.lines, subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, coupon: cart.coupon, issues, ready: cart.checkoutReady, empty: cart.lines.length === 0 };
+  if (!cart.checkoutReady) return { ...base, shipping: null, totalCents: null };
+  const { packages, subtotalCents } = await packagesForCart(cartToken);
+  const o = await resolveSelectedOption(destinationZip, packages, subtotalCents, shippingOptionId);
+  return { ...base,
+    shipping: { id: optionId(o), name: o.displayName, priceCents: o.priceCents, priceStatus: o.priceStatus, etaDays: o.etaDays, estimated: o.estimated, note: o.note ?? null },
+    totalCents: cart.subtotalCents - cart.discountCents + o.priceCents };
+}
+export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
+
+async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string | null) {
+  if (customerId) {
+    return tx.customer.update({ where: { id: customerId }, data: { name: input.name, phone: input.phone, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
+  }
+  const existing = await tx.customer.findUnique({ where: { email: input.email } });
+  if (existing) return tx.customer.update({ where: { id: existing.id }, data: { name: input.name, phone: input.phone } });
+  return tx.customer.create({ data: { email: input.email, name: input.name, phone: input.phone, isGuest: true, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
+}
+
+/**
+ * Cria o pedido. Transação única: valida → recalcula → grava pedido e itens (com snapshots) → reserva estoque.
+ * Qualquer falha desfaz tudo (sem pedido órfão, sem reserva órfã). Idempotente por `idempotencyKey`.
+ */
+export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown): Promise<CheckoutResult> {
+  const input = checkoutInputSchema.parse(raw);
+
+  if (input.idempotencyKey) {
+    const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true } });
+    if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
+  }
+
+  const view = await getCart(cartToken, customerId);
+  if (view.lines.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
+  const issues = view.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
+  if (issues.length) throw new CheckoutBlockedError(issues);
+  const minOrderCents = await getSetting<number>("checkout.min_order_cents", checkoutConfig.minOrderCentsFallback);
+
+  const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
+  const now = new Date();
+
+  // FRETE: recotado aqui, com as medidas reais e o CEP informado. O navegador só mandou o identificador.
+  const { packages, subtotalCents: cartSubtotal } = await packagesForCart(cartToken);
+  const chosen = await resolveSelectedOption(input.address.zip, packages, cartSubtotal, input.shippingOptionId);
+
+  let createdOrderId = "";
+  try {
+    const out = await db.$transaction(async (tx) => {
+      const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
+      if (!cart || cart.items.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
+
+      // trava os produtos envolvidos (ordem determinística) antes de recalcular disponibilidade
+      const productIds = [...new Set(cart.items.map((i) => i.offer.productId))].sort();
+      await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+
+      const items: Prisma.OrderItemCreateManyOrderInput[] = [];
+      let subtotalCents = 0;
+      for (const item of cart.items) {
+        const { offer } = item; const p = offer.product;
+        const label = `${p.name} (${offer.label})`;
+        if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+        if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
+        if (item.quantity < offer.minQty || (item.quantity - offer.minQty) % offer.qtyStep !== 0) throw new CheckoutBlockedError([`${label}: quantidade inválida para esta opção.`]);
+
+        // PREÇO SEMPRE RESOLVIDO AQUI (o navegador não envia preço algum)
+        const price = await resolveUnitPrice({ offerId: offer.id, channelCode: "site", quantity: item.quantity }, tx);
+        const baseUnits = item.quantity * offer.packQty;
+
+        if (!p.allowBackorder) {
+          const stock = await getStock(p.id, tx);
+          if (baseUnits > stock.available) throw new CheckoutBlockedError([`${label}: esta quantidade não está mais disponível em estoque. Ajuste no carrinho.`]);
+        }
+        subtotalCents += price.lineTotalCents;
+        items.push({
+          productId: p.id, offerId: offer.id, skuSnapshot: p.sku, nameSnapshot: p.name, offerLabelSnapshot: offer.label,
+          packQtySnapshot: offer.packQty, quantity: item.quantity, baseUnits,
+          unitPriceCents: price.unitPriceCents, totalCents: price.lineTotalCents,
+          unitCostSnapshotCents: p.kind === "simple" ? await costAt(p.id, now) : null,
+          // 26A.4: de onde veio o preço (mesmo cálculo acima — nada recalculado) → desempenho real de promoções
+          priceSource: price.source, promotionId: price.promotionId, regularUnitPriceCents: price.regularPriceCents,
+        });
+      }
+
+      let discountCents = 0; let couponCode: string | null = null;
+      if (cart.couponCode) {
+        const c = await validateCoupon(cart.couponCode, subtotalCents, cart.customerId ?? customerId);
+        if (c.valid) { discountCents = c.discountCents; couponCode = c.code; }
+      }
+      if (subtotalCents - discountCents < minOrderCents) throw new CheckoutBlockedError([`Pedido mínimo de R$ ${(minOrderCents / 100).toFixed(2)}.`]);
+
+      const shippingCents = chosen.priceCents;
+      const totalCents = subtotalCents - discountCents + shippingCents;
+      // o cliente revisou valores do servidor; se algo mudou desde então, recusa (nada é gravado) em vez de cobrar diferente
+      const changed = compareWithExpected(input.expected, { lines: items.map((i) => ({ offerId: i.offerId!, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), shippingCents, totalCents });
+      if (changed) throw changed;
+
+      const customer = await upsertCustomer(tx, input, customerId);
+
+      const order = await tx.order.create({
+        data: {
+          channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "site",
+          idempotencyKey: input.idempotencyKey ?? null,
+          subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents, couponCode,
+          customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document },
+          shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
+          shippingSelected: { provider: chosen.providerId, serviceCode: chosen.serviceCode, displayName: chosen.displayName, costCents: chosen.priceCents,
+            /** "quoted" | "free" | "not_quoted": distingue frete grátis real de frete ainda não cotado. */
+            priceStatus: chosen.priceStatus, etaDays: chosen.etaDays, estimated: chosen.estimated, provisional: chosen.priceStatus === "not_quoted" },
+          notesCustomer: input.notes ?? null,
+          items: { createMany: { data: items } },
+        },
+      });
+
+      // endereço salvo para a conta do cliente (evita repedir na próxima compra)
+      const addr = order.shippingAddress as Record<string, string>;
+      const already = await tx.address.findFirst({ where: { customerId: customer.id, zip: addr.zip, number: addr.number } });
+      if (!already) await tx.address.create({ data: { customerId: customer.id, recipient: addr.recipient, zip: addr.zip, street: addr.street, number: addr.number, complement: addr.complement ?? null, district: addr.district, city: addr.city, state: addr.state, isDefault: true } });
+
+      // RESERVA na mesma transação — pedido e reserva nascem juntos ou nenhum dos dois existe.
+      // Quantidades são AGREGADAS por produto: duas ofertas do mesmo produto (100 e 1.000 un.) geram
+      // uma única reserva, respeitando o índice único (order_id, product_id) WHERE status = 'active'.
+      const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
+      const needByProduct = new Map<string, number>();
+      let allowBackorderAll = true;
+      for (const it of items) {
+        const p = cart.items.find((c) => c.offerId === it.offerId)!.offer.product;
+        if (!p.allowBackorder) allowBackorderAll = false;
+        const lines = p.kind === "bundle" && p.bundleStockMode === "from_components"
+          ? (await tx.bundleItem.findMany({ where: { bundleProductId: p.id } })).map((b) => ({ productId: b.componentProductId, quantity: b.quantity * it.quantity }))
+          : [{ productId: p.id, quantity: it.baseUnits }];
+        if (p.kind === "bundle" && p.bundleStockMode === "from_components" && lines.length === 0) throw new CheckoutBlockedError([`${p.name}: composição do kit não confirmada.`]);
+        for (const line of lines) needByProduct.set(line.productId, (needByProduct.get(line.productId) ?? 0) + line.quantity);
+      }
+      for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
+        const stock = await getStock(productId, tx);
+        if (quantity > stock.available && !allowBackorderAll) throw new InsufficientStockError(productId, stock.available, quantity);
+        await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
+      }
+
+      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+      await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, customerId: customer.id } });
+      if (couponCode) await tx.couponRedemption.create({ data: { couponId: (await tx.coupon.findUniqueOrThrow({ where: { code: couponCode } })).id, orderId: order.id, customerId: customer.id } });
+
+      await audit({ actorType: customerId ? "customer" : "system", actorId: customerId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
+        after: { number: String(order.number), subtotalCents, discountCents, shippingCents, totalCents, items: items.length, shipping: optionId(chosen), shippingPriceStatus: chosen.priceStatus } }, tx);
+
+      createdOrderId = order.id;
+      return { orderId: order.id, orderNumber: String(order.number), totalCents, reused: false };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
+    // aviso "pedido recebido" só depois que a transação confirmou (Etapa 15); falha de e-mail não desfaz o pedido
+    if (createdOrderId) await sendOrderEmail(createdOrderId, "order_placed").catch(() => undefined);
+    return out;
+  } catch (e) {
+    // corrida de idempotência: outra requisição criou o pedido enquanto esta rodava — pela chave única (P2002) ou
+    // porque, quando esta leu o carrinho, a primeira já o tinha consumido (duplo clique/retry → mesmo pedido, nunca erro)
+    if (input.idempotencyKey && ((e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") || e instanceof CheckoutBlockedError)) {
+      const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true } });
+      if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
+    }
+    throw e;
+  }
+}
+
+/** Consulta pública do pedido criado (sem dados internos): usada na página de confirmação. */
+export async function getOrderConfirmation(orderId: string) {
+  const o = await db.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, number: true, status: true, placedAt: true, subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, customerSnapshot: true, shippingAddress: true, shippingSelected: true, notesCustomer: true,
+      items: { select: { nameSnapshot: true, skuSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true } },
+      reservations: { select: { expiresAt: true, status: true }, where: { status: ReservationStatus.active }, take: 1 } },
+  });
+  if (!o) return null;
+  const { reservations, ...rest } = o;
+  return { ...rest, number: String(o.number), reservationExpiresAt: reservations[0]?.expiresAt ?? null };
+}
+
+// ------------------------------------------------------------------ conversão de orçamento (Etapa 16)
+export const quoteOrderSchema = checkoutInputSchema.omit({ shippingOptionId: true, idempotencyKey: true }).partial({ name: true, email: true, phone: true });
+
+/**
+ * Cria um pedido a partir de um orçamento aceito, reaproveitando as MESMAS regras do checkout:
+ * validação de produto/oferta/quantidade, snapshots, reserva de estoque agregada por produto e
+ * `awaiting_payment`. A diferença é a origem do preço: aqui vale o **preço negociado do orçamento**
+ * (aprovado pelo administrador), não o preço de catálogo — por isso o total também é somado aqui.
+ * Idempotente por `orders.quoteId` (único): converter duas vezes devolve o mesmo pedido.
+ */
+export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: { userId?: string } = {}): Promise<CheckoutResult> {
+  const existing = await db.order.findUnique({ where: { quoteId }, select: { id: true, number: true, totalCents: true } });
+  if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
+
+  const quote = await db.quote.findUnique({ where: { id: quoteId }, include: { items: { include: { offer: { include: { product: true } } } } } });
+  if (!quote) throw new NotFoundError("Orçamento");
+  if (quote.status !== "accepted") throw new ValidationError("Só orçamentos aceitos pelo cliente viram pedido.", "status");
+  if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
+  if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
+  if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
+
+  const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
+  const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
+  const now = new Date();
+
+  const out = await db.$transaction(async (tx) => {
+    const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
+    await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+
+    const items: Prisma.OrderItemCreateManyOrderInput[] = [];
+    let subtotalCents = 0;
+    for (const qi of quote.items) {
+      const offer = qi.offer!; const p = offer.product; const label = `${p.name} (${offer.label})`;
+      if (p.status !== "active" || p.deletedAt) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+      if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
+      const baseUnits = qi.quantity * offer.packQty;
+      if (!p.allowBackorder) {
+        const stock = await getStock(p.id, tx);
+        if (baseUnits > stock.available) throw new CheckoutBlockedError([`${label}: estoque insuficiente (disponível para ${Math.floor(stock.available / offer.packQty)} unidade(s)).`]);
+      }
+      subtotalCents += qi.unitPriceCents! * qi.quantity;
+      items.push({ productId: p.id, offerId: offer.id, skuSnapshot: p.sku, nameSnapshot: p.name, offerLabelSnapshot: offer.label, packQtySnapshot: offer.packQty,
+        quantity: qi.quantity, baseUnits, unitPriceCents: qi.unitPriceCents!, totalCents: qi.unitPriceCents! * qi.quantity, priceSource: "quote",
+        unitCostSnapshotCents: p.kind === "simple" ? await costAt(p.id, now) : null });
+    }
+
+    const discountCents = Math.min(quote.discountCents, subtotalCents);
+    const shippingCents = quote.shippingCents ?? 0;
+    const shippingStatus = quote.shippingCents == null ? "not_quoted" : quote.shippingCents === 0 ? "free" : "quoted";
+    const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
+    const order = await tx.order.create({ data: {
+      channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id,
+      subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents: subtotalCents - discountCents + shippingCents,
+      customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document ?? quote.document },
+      shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
+      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: quote.shippingCents == null ? "A combinar após a confirmação" : "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: shippingStatus === "not_quoted" },
+      notesCustomer: input.notes ?? quote.message ?? null,
+      items: { createMany: { data: items } },
+    } });
+
+    const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
+    const needByProduct = new Map<string, number>();
+    for (const it of items) needByProduct.set(it.productId, (needByProduct.get(it.productId) ?? 0) + it.baseUnits);
+    for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
+      const stock = await getStock(productId, tx);
+      const p = quote.items.find((i) => i.offer!.productId === productId)!.offer!.product;
+      if (quantity > stock.available && !p.allowBackorder) throw new InsufficientStockError(productId, stock.available, quantity);
+      await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
+    }
+
+    await tx.quote.update({ where: { id: quote.id }, data: { status: "converted" } });
+    await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "quote.converted", entityType: "quote", entityId: quote.id,
+      before: { status: quote.status }, after: { status: "converted", orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents } }, tx);
+    await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
+      after: { number: String(order.number), source: "quote", quoteId: quote.id, subtotalCents, discountCents, shippingCents, items: items.length } }, tx);
+
+    return { orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents, reused: false };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
+
+  await sendOrderEmail(out.orderId, "order_placed").catch(() => undefined);
+  return out;
+}

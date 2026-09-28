@@ -1,0 +1,251 @@
+"use client";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Check, Clock, Info, Loader2, MessageCircle, Minus, PackageSearch, Plus, ShoppingBag, Truck } from "lucide-react";
+import { formatBRL } from "@/lib/money";
+import type { PublicOffer } from "@/modules/catalog/catalog.service";
+import { priceForAction, shippingForAction, type ShippingEstimate } from "@/app/(storefront)/p/[slug]/actions";
+import { addToCartAction } from "@/app/(storefront)/carrinho/actions";
+import { publicOfferAvailabilityLabels } from "@config/labels";
+import { etaLabel, formatZipInput, perUnitLabel, physicalUnits, quantityNoun, savingsPercent, shippingPriceLabel, snapQuantity, stepQuantity } from "./purchase-model";
+
+type ServerPrice = { unitPriceCents: number; lineTotalCents: number; regularPriceCents: number; onSale: boolean };
+type Props = {
+  offers: PublicOffer[]; baseUnit: { one: string; many: string }; purchasable: boolean; availabilityLabel: string;
+  leadTimeDays: number | null; whatsappUrl: string | null; productName: string;
+  /** página de exemplo (dev): nada é enviado ao servidor; compra e frete desativados com aviso. */
+  demo?: boolean;
+};
+
+const initialPrice = (o: PublicOffer | undefined): ServerPrice | null =>
+  o?.price ? { unitPriceCents: o.price.unitPriceCents, lineTotalCents: o.price.unitPriceCents * o.minQty, regularPriceCents: o.price.regularPriceCents, onSale: o.price.onSale } : null;
+
+/**
+ * Compra: preço (destaque) → packs → disponibilidade/prazo → quantidade + botão → ações secundárias → frete.
+ * O preço NUNCA é calculado aqui: toda troca de pack/quantidade pergunta ao servidor, e carrinho/checkout
+ * revalidam tudo (oferta ativa, produto publicado, mínimo, passo, estoque). A UI só ajuda a montar um pedido válido.
+ */
+export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel, leadTimeDays, whatsappUrl, productName, demo = false }: Props) {
+  const start0 = offers.find((o) => o.isDefault && o.price) ?? offers.find((o) => o.price) ?? offers.find((o) => o.isDefault) ?? offers[0];
+  const [offerId, setOfferId] = useState(start0?.id ?? "");
+  const offer = offers.find((o) => o.id === offerId);
+  const [qty, setQty] = useState(start0?.minQty ?? 1);
+  const [qtyText, setQtyText] = useState(String(start0?.minQty ?? 1));
+  const [price, setPrice] = useState<ServerPrice | null>(initialPrice(start0));
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [pricing, startPricing] = useTransition();
+  const [cart, addAction, adding] = useActionState(addToCartAction, {});
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const [ctaVisible, setCtaVisible] = useState(true);
+  const ids = { group: useId(), qty: useId(), qtyHelp: useId(), cartMsg: useId() };
+
+  const refresh = (id: string, q: number) => {
+    if (demo) return;
+    startPricing(async () => {
+      const r = await priceForAction(id, q);
+      if (r.ok) { setPrice(r); setPriceError(null); } else { setPrice(null); setPriceError(r.reason); }
+    });
+  };
+  const chooseOffer = (o: PublicOffer) => { setOfferId(o.id); setQty(o.minQty); setQtyText(String(o.minQty)); setPrice(initialPrice(o)); setPriceError(null); if (o.price) refresh(o.id, o.minQty); };
+  const commitQty = (q: number) => {
+    if (!offer) return;
+    const valid = snapQuantity(q, offer.minQty, offer.qtyStep);
+    setQty(valid); setQtyText(String(valid));
+    if (offer.price) refresh(offer.id, valid);
+  };
+  const onType = (text: string) => {
+    setQtyText(text.replace(/\D/g, "").slice(0, 6));
+    if (debounce.current) clearTimeout(debounce.current);
+    const n = Number(text);
+    if (offer && Number.isInteger(n) && n >= offer.minQty && (n - offer.minQty) % offer.qtyStep === 0) {
+      setQty(n);
+      debounce.current = setTimeout(() => { if (offer.price) refresh(offer.id, n); }, 350);
+    }
+  };
+
+  // barra fixa no celular: só quando o botão principal saiu da tela (acima) e a compra é possível
+  useEffect(() => {
+    const el = ctaRef.current; if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setCtaVisible(e.isIntersecting || e.boundingClientRect.top > 0), { threshold: 0 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+
+  if (!offer) return (<div className="rounded-2xl border border-st-line bg-st-surface p-5">
+    <p className="font-semibold">Sem opções de compra no momento</p>
+    <p className="mt-1 text-sm text-st-muted">Peça um orçamento e retornamos com a disponibilidade e os valores.</p>
+    <Link href="/orcamento" className="st-btn st-btn-primary mt-4 w-full">Solicitar orçamento</Link></div>);
+
+  // comprável = o SERVIDOR derivou este pack como comprável (preço + estoque para a menor compra válida); o carrinho revalida
+  const canBuy = !demo && purchasable && offer.purchasable && !!offer.price && !!price && !priceError;
+  const unavailableNow = !demo && offer.availability === "out_of_stock";
+  const isPack = offer.packQty > 1;
+  const offerStatus = publicOfferAvailabilityLabels[offer.availability] ?? availabilityLabel;
+  const shown = price ? (qty > 1 ? price.lineTotalCents : price.unitPriceCents) : null;
+  const save = price?.onSale ? savingsPercent(price.unitPriceCents, price.regularPriceCents) : null;
+  const unitRef = price ? perUnitLabel(price.unitPriceCents, offer.packQty, baseUnit) : null;
+  const quoteHref = demo ? "/orcamento" : `/orcamento?produto=${offer.id}`;
+  const waHref = whatsappUrl ? `${whatsappUrl}?text=${encodeURIComponent(`Olá! Tenho interesse em ${productName} (${offer.label}).`)}` : null;
+  const priceCaption = isPack ? (qty > 1 ? `Total de ${qty} pacotes de ${offer.label}` : `Preço do pacote de ${offer.label}`) : qty > 1 ? `Total de ${qty} ${baseUnit.many}` : "Preço";
+
+  return (<div className="grid gap-7">
+    {/* ===== 1. Preço em destaque ===== */}
+    <div aria-live="polite">
+      <p className="text-sm text-st-muted">{demo || !offer.price ? "Preço" : priceCaption}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {demo ? <span className="text-[2.1rem] font-semibold leading-none tracking-tight text-st-muted sm:text-[2.5rem]">Preço a definir</span>
+          : shown != null ? <span className="text-[2.4rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[2.9rem]">{formatBRL(shown)}</span>
+          : <span className="text-[2.1rem] font-semibold leading-none tracking-tight sm:text-[2.5rem]">Sob consulta</span>}
+        {price?.onSale && <span className="text-base text-st-muted line-through tabular-nums">{formatBRL(qty > 1 ? price.regularPriceCents * qty : price.regularPriceCents)}</span>}
+        {save != null && <span className="rounded-full bg-[color-mix(in_srgb,var(--st-g)_18%,transparent)] px-2.5 py-0.5 text-sm font-semibold">−{save}%</span>}
+        {pricing && <Loader2 className="h-5 w-5 animate-spin text-st-muted" aria-label="Atualizando preço" />}
+      </div>
+      <p className="mt-2 text-sm text-st-muted">
+        {[price && qty > 1 && isPack ? `${formatBRL(price.unitPriceCents)} por pacote` : null, unitRef, physicalUnits(qty, offer.packQty, baseUnit)].filter(Boolean).join(" · ")}
+      </p>
+      {priceError && <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{priceError}</p>}
+    </div>
+
+    {/* ===== 2. Packs (ofertas do MESMO produto) ===== */}
+    {offers.length > 1 && <fieldset>
+      <legend id={ids.group} className="mb-3 text-sm font-semibold">Escolha o pack</legend>
+      <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {offers.map((o) => { const on = o.id === offerId; const per = o.price ? perUnitLabel(o.price.unitPriceCents, o.packQty, baseUnit) : null;
+          const out = o.availability === "out_of_stock";
+          return (<label key={o.id} className={`relative flex min-h-[5.25rem] cursor-pointer flex-col justify-center rounded-2xl border px-4 py-3 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
+            {/* rádio nativo invisível cobrindo o cartão: clique/toque em qualquer ponto, teclado (setas) e leitor de tela */}
+            <input type="radio" name="oferta" value={o.id} checked={on} onChange={() => chooseOffer(o)} className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-2xl opacity-0" />
+            {/* celular estreito: o rótulo pode quebrar ("10.000 / unidades") em vez de encostar no círculo de seleção */}
+            <span className="pr-7 text-[0.95rem] font-semibold leading-tight sm:whitespace-nowrap">{o.label}</span>
+            <span className="mt-1 text-sm tabular-nums text-st-muted">{demo ? "Preço a definir" : o.price ? formatBRL(o.price.unitPriceCents) : "Sob consulta"}</span>
+            {out ? <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Indisponível no momento</span> : per && <span className="text-xs text-st-muted">{per}</span>}
+            <span aria-hidden className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
+          </label>); })}
+      </div>
+    </fieldset>}
+
+    {/* ===== 3. Disponibilidade e prazo ===== */}
+    <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {/* estado do PACK selecionado (derivado no servidor), não do produto inteiro */}
+      <li className="inline-flex items-center gap-2"><span aria-hidden className={`h-2.5 w-2.5 rounded-full ${offer.availability === "in_stock" ? "bg-[var(--st-g)]" : offer.availability === "out_of_stock" ? "bg-amber-500" : "bg-st-line-strong"}`} />
+        <span className="font-medium">{offerStatus}{demo ? " (exemplo)" : ""}</span></li>
+      {leadTimeDays != null && <li className="inline-flex items-center gap-2 text-st-muted"><Clock className="h-4 w-4" aria-hidden />Envio em até {leadTimeDays} {leadTimeDays === 1 ? "dia útil" : "dias úteis"}</li>}
+    </ul>
+
+    {/* ===== 4. Quantidade + compra ===== */}
+    <div ref={ctaRef} className="grid gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="shrink-0">
+          {/* o seletor conta o que o carrinho conta: pacotes (pack) ou unidades (oferta unitária) */}
+          <label htmlFor={ids.qty} className="mb-2 block text-sm font-semibold">{isPack ? "Quantidade de pacotes" : "Quantidade"}</label>
+          <div className="inline-flex items-center rounded-full border border-st-line-strong bg-st-surface">
+            <button type="button" aria-label="Diminuir" disabled={qty <= offer.minQty} onClick={() => commitQty(stepQuantity(qty, -1, offer.minQty, offer.qtyStep))}
+              className="st-icon-btn h-[3.25rem] w-12 disabled:cursor-not-allowed disabled:opacity-35"><Minus className="h-4 w-4" aria-hidden /></button>
+            <span className="flex h-[3.25rem] items-center gap-1.5 px-1">
+              <input id={ids.qty} inputMode="numeric" pattern="[0-9]*" value={qtyText} aria-describedby={ids.qtyHelp}
+                onChange={(e) => onType(e.target.value)} onBlur={() => commitQty(Number(qtyText))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commitQty(Number(qtyText)); } }}
+                style={{ width: `${Math.max(3, qtyText.length) + 0.5}ch` }}
+                className="h-full bg-transparent text-right text-base font-semibold tabular-nums outline-none" />
+              <span aria-hidden className="min-w-[4.5rem] text-sm text-st-muted">{quantityNoun(qty, offer.packQty, baseUnit)}</span>
+            </span>
+            <button type="button" aria-label="Aumentar" onClick={() => commitQty(stepQuantity(qty, 1, offer.minQty, offer.qtyStep))}
+              className="st-icon-btn h-[3.25rem] w-12"><Plus className="h-4 w-4" aria-hidden /></button>
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          {canBuy ? <form id="form-carrinho" action={addAction} className="grid">
+            <input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="quantity" value={qty} />
+            {/* não desabilita durante o recálculo de preço: o blur do campo dispara o recálculo no meio do clique e o clique
+                se perdia (24B.1). Seguro: `addItem` revalida oferta, quantidade, preço e estoque no servidor. */}
+            <button disabled={adding} aria-describedby={ids.cartMsg} className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base disabled:opacity-60">
+              <ShoppingBag className="h-5 w-5" aria-hidden />{adding ? "Adicionando…" : "Adicionar ao carrinho"}</button>
+          </form>
+            : demo ? <button type="button" disabled className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Compra desativada no exemplo</button>
+            : unavailableNow ? <button type="button" disabled aria-describedby={ids.qtyHelp} className="st-btn st-btn-primary min-h-[3.25rem] w-full cursor-not-allowed text-base opacity-50">Indisponível no momento</button>
+            : <Link href={quoteHref} className="st-btn st-btn-primary min-h-[3.25rem] w-full text-base">Solicitar orçamento</Link>}
+        </div>
+      </div>
+      <div id={ids.qtyHelp}>
+        <p className="text-sm"><span className="text-st-muted">Total: </span><span className="font-semibold tabular-nums">{physicalUnits(qty, offer.packQty, baseUnit)}</span>
+          {isPack && <span className="text-st-muted"> ({qty} × {offer.label})</span>}</p>
+        <p className="mt-0.5 text-xs text-st-muted">{offer.minQty > 1 ? `Mínimo de ${offer.minQty} ${quantityNoun(offer.minQty, offer.packQty, baseUnit)}` : ""}{offer.qtyStep > 1 ? `${offer.minQty > 1 ? ", " : ""}de ${offer.qtyStep} em ${offer.qtyStep}` : ""}</p>
+      </div>
+      <div id={ids.cartMsg} aria-live="polite">
+        {cart.ok && <p className="flex flex-wrap items-center gap-x-2 rounded-xl bg-[color-mix(in_srgb,var(--st-g)_12%,transparent)] px-3.5 py-2.5 text-sm"><Check className="h-4 w-4" aria-hidden />Adicionado ao carrinho. <Link href="/carrinho" className="font-semibold underline">Ver carrinho</Link></p>}
+        {cart.error && <p role="alert" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{cart.error}</p>}
+      </div>
+    </div>
+
+    {/* ===== 5. Ações secundárias / compra indisponível (estado proposital) ===== */}
+    {canBuy ? <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      <Link href={quoteHref} className="inline-flex min-h-10 items-center text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Comprar em quantidade? Peça um orçamento</span></Link>
+      {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted hover:text-st-ink"><MessageCircle className="h-4 w-4" aria-hidden /><span className="st-link py-0.5">Tirar dúvida no WhatsApp</span></a>}
+    </div>
+      : <div className="rounded-2xl bg-st-soft p-4">
+        <p className="flex items-start gap-2.5 text-sm"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{demo ? "Página de exemplo: a compra online fica ativa quando o produto for publicado com preço."
+            : unavailableNow ? `O pacote de ${offer.label} está indisponível no momento. Escolha um pacote menor ou peça um orçamento para esta quantidade.`
+            : "A compra online deste item ainda não está disponível. Peça um orçamento e respondemos com disponibilidade e valores."}</span></p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {waHref && <a href={waHref} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary min-h-11 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+          <Link href={quoteHref} className="st-btn st-btn-secondary min-h-11 text-sm"><PackageSearch className="h-4 w-4" aria-hidden />Pedir ajuda técnica</Link>
+        </div>
+      </div>}
+
+    <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
+
+    {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
+    {canBuy && !ctaVisible && <div className="fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+      <div className="mx-auto flex max-w-xl items-center gap-3">
+        <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
+          <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>
+        <button type="submit" form="form-carrinho" disabled={adding} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>
+      </div>
+    </div>}
+  </div>);
+}
+
+/** Estimativa de frete por CEP. Tudo no servidor; "sem opção" nunca vira frete grátis. */
+function ShippingEstimator({ offerId, quantity, demo, disabled }: { offerId: string; quantity: number; demo: boolean; disabled: boolean }) {
+  const [zip, setZip] = useState("");
+  const [result, setResult] = useState<ShippingEstimate | { ok: "demo" } | null>(null);
+  const [pending, start] = useTransition();
+  const ids = { zip: useId(), err: useId() };
+  useEffect(() => { setResult(null); }, [offerId, quantity]);
+  const zipError = result && result.ok === false && result.field === "zip" ? result.message : null;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = zip.replace(/\D/g, "");
+    if (digits.length !== 8) { setResult({ ok: false, field: "zip", message: "Informe um CEP com 8 dígitos." }); return; }
+    if (demo) { setResult({ ok: "demo" }); return; }
+    start(async () => setResult(await shippingForAction(digits, offerId, quantity)));
+  };
+
+  return (<section aria-labelledby={`${ids.zip}-t`} className="border-t border-st-line pt-6">
+    <h2 id={`${ids.zip}-t`} className="flex items-center gap-2 text-sm font-semibold"><Truck className="h-4 w-4" aria-hidden />Frete e prazo</h2>
+    {disabled ? <p className="mt-2 text-sm text-st-muted">Esta opção é sob consulta: o frete é combinado junto com o orçamento.</p> : <>
+      <form onSubmit={submit} className="mt-3 flex max-w-md gap-2" noValidate>
+        <label htmlFor={ids.zip} className="sr-only">CEP de entrega</label>
+        <input id={ids.zip} inputMode="numeric" autoComplete="postal-code" placeholder="CEP de entrega" value={zip} onChange={(e) => setZip(formatZipInput(e.target.value))}
+          aria-invalid={zipError ? true : undefined} aria-describedby={zipError ? ids.err : undefined}
+          className={`h-11 min-w-0 flex-1 rounded-full border bg-st-surface px-4 text-sm tabular-nums outline-none transition-colors focus:border-st-ink ${zipError ? "border-amber-600" : "border-st-line"}`} />
+        <button disabled={pending} className="st-btn st-btn-secondary min-h-11 shrink-0 px-4 text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}Calcular</button>
+      </form>
+      <div aria-live="polite" className="mt-3 empty:mt-0">
+        {zipError && <p id={ids.err} className="text-sm text-amber-700 dark:text-amber-300">{zipError}</p>}
+        {result?.ok === "demo" && <p className="text-sm text-st-muted">Página de exemplo: o frete não é calculado aqui. Em um produto publicado, as opções da transportadora e a retirada aparecem neste espaço.</p>}
+        {result && result.ok === false && result.field !== "zip" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{result.message}</p>}
+        {result?.ok === true && result.options.length === 0 && <p className="rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">
+          {result.unavailableReason ?? "Não foi possível calcular o frete para este CEP."} <Link href="/institucional/contato" className="font-medium underline">Fale conosco</Link> para combinar o envio.</p>}
+        {result?.ok === true && result.options.length > 0 && <ul className="grid max-w-md gap-1.5">
+          {result.options.map((o) => (<li key={o.id} className="flex items-start justify-between gap-3 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">
+            <span className="min-w-0"><span className="block font-medium">{o.name}</span>
+              {(etaLabel(o.etaDays, o.estimated) || o.note) && <span className="block text-xs text-st-muted">{[etaLabel(o.etaDays, o.estimated), o.note].filter(Boolean).join(" · ")}</span>}</span>
+            <span className="shrink-0 font-semibold tabular-nums">{shippingPriceLabel(o)}</span></li>))}
+          <li className="px-1 pt-1 text-xs text-st-muted">Estimativa. O valor final é confirmado no checkout.</li>
+        </ul>}
+      </div>
+    </>}
+  </section>);
+}

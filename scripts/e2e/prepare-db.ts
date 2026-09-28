@@ -1,0 +1,37 @@
+/**
+ * Prepara o banco para os E2E (roda antes do Playwright). Só dados de TESTE, marcados como tal:
+ * produto de demonstração publicado, tabela de frete de teste e dois usuários (admin e estoque).
+ * Nada disso vai para produção — o seed real continua sem preços, estoque ou frete inventados.
+ */
+import { hash } from "@node-rs/argon2";
+import { db } from "@/lib/db";
+import { roles } from "@config/roles";
+import { setChannelPrice } from "@/modules/pricing/pricing.service";
+import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { recordMovement } from "@/modules/inventory/inventory.service";
+import { updateSetting } from "@/modules/settings/settings.service";
+import { assertNotProduction } from "@/lib/runtime-guard";
+
+export const E2E = { adminEmail: "admin@infinity.local", adminPassword: "dev-only-change-me", stockEmail: "estoque@e2e.local", stockPassword: "e2e-estoque-123" };
+
+async function main() {
+  assertNotProduction("scripts/e2e/prepare-db.ts");
+  const admin = { id: (await db.user.findFirstOrThrow({ where: { email: E2E.adminEmail } })).id, email: "", name: "", roles: ["admin"], permissions: [...roles.admin] } as never;
+  const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
+  const offers = await db.productOffer.findMany({ where: { productId: pix.id } });
+  await db.product.update({ where: { id: pix.id }, data: { needsReview: false, shortDescription: "Pixel para reposição em painéis P3.9 outdoor (dado de teste E2E)." } });
+  for (const o of offers) await setChannelPrice(admin, { channelCode: "site", offerId: o.id, regularPriceCents: o.packQty === 100 ? 4975 : o.packQty === 500 ? 18573 : 34935 });
+  await addImage(admin, pix.id, { url: "/uploads/demo.jpg", alt: "Pixel P3.9" });
+  await updateProduct(admin, pix.id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+  await recordMovement(admin, { productId: pix.id, type: "in_", quantity: 50_000, note: "estoque de teste E2E" });
+  await setProductStatus(admin, pix.id, "active");
+  await updateSetting(admin, "store.origin_zip", "01001-000");
+  await updateSetting(admin, "store.pickup_address", "Endereço de retirada de teste E2E");
+  await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio padrão (teste)", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 500000, priceCents: 2500, etaDays: 3 }] } } });
+  const estoqueRole = await db.role.findUniqueOrThrow({ where: { code: "estoque" } });
+  const u = await db.user.create({ data: { email: E2E.stockEmail, name: "Operador de estoque", passwordHash: await hash(E2E.stockPassword), isActive: true } });
+  await db.userRole.create({ data: { userId: u.id, roleId: estoqueRole.id } });
+  console.log("banco E2E pronto");
+  await db.$disconnect();
+}
+main().catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

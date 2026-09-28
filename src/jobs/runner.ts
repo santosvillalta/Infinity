@@ -1,0 +1,80 @@
+/**
+ * EXECUTOR DE JOBS — Etapa 22. Um único processo (`pnpm jobs:run` / serviço `worker` no compose).
+ * - Cada job já é idempotente (Etapas 8, 14, 16).
+ * - Trava por `pg_try_advisory_lock`: duas cópias do worker (deploy sobreposto, reinício) nunca rodam o
+ *   mesmo job ao mesmo tempo — a segunda simplesmente pula a rodada.
+ * - Logs em JSON de uma linha (stdout), sem dados pessoais nem segredos.
+ * - SIGTERM/SIGINT: termina a rodada atual e sai (reinício seguro).
+ */
+import { db } from "@/lib/db";
+import { run as expireReservations } from "./expire-reservations";
+import { run as pollPayments } from "./poll-payments";
+import { run as expireQuotes } from "./expire-quotes";
+import { purgeOldEvents } from "@/modules/analytics/collect";
+import { observeAttention } from "@/modules/attention/attention.service";
+import { syncPendingTracking } from "@/modules/shipping/tracking.service";
+import { retryDeliveries } from "@/modules/notifications/deliveries.service";
+
+export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
+
+export const JOBS: JobDef[] = [
+  { name: "expire-reservations", lockKey: 22_001, everySeconds: 60, run: expireReservations },
+  { name: "poll-payments", lockKey: 22_002, everySeconds: 300, run: pollPayments },
+  { name: "expire-quotes", lockKey: 22_003, everySeconds: 3600, run: expireQuotes },
+  { name: "purge-analytics", lockKey: 22_004, everySeconds: 86_400, run: () => purgeOldEvents() },
+  { name: "observe-attention", lockKey: 22_005, everySeconds: 86_400, run: () => observeAttention() },
+  // Etapa 25: rastreio de envios vivos (original e reverso). Claim + cooldown por envio; sem provider que rastreie, não chama nada.
+  { name: "sync-tracking", lockKey: 22_006, everySeconds: 3600, run: () => syncPendingTracking() },
+  // Etapa 26: reenvio de avisos por e-mail que falharam/ficaram pendentes (claim atômico; nunca duplica mensagem nem aviso)
+  { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
+];
+
+export function log(event: string, data: Record<string, unknown> = {}) {
+  process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), component: "jobs", event, ...data })}\n`);
+}
+
+/** Roda um job sob trava de sessão no Postgres. Retorna "skipped" se outra instância está com a trava. */
+export async function runWithLock(job: JobDef): Promise<{ status: "ok" | "skipped" | "error"; result?: unknown; error?: string; ms: number }> {
+  const started = Date.now();
+  return db.$transaction(async (tx) => {
+    const [{ locked }] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(${job.lockKey}) AS locked`;
+    if (!locked) return { status: "skipped" as const, ms: Date.now() - started };
+    try {
+      const result = await job.run();
+      return { status: "ok" as const, result, ms: Date.now() - started };
+    } catch (e) {
+      // mensagem curta e sem stack com dados: suficiente para diagnóstico, sem vazar conteúdo
+      return { status: "error" as const, error: (e as Error).name + ": " + String((e as Error).message).slice(0, 200), ms: Date.now() - started };
+    }
+  }, { timeout: 10 * 60_000, maxWait: 10_000 });
+}
+
+async function loop() {
+  let stopping = false;
+  const stop = (sig: string) => { log("shutdown.requested", { signal: sig }); stopping = true; };
+  process.on("SIGTERM", () => stop("SIGTERM")); process.on("SIGINT", () => stop("SIGINT"));
+  const lastRun = new Map<string, number>();
+  log("started", { jobs: JOBS.map((j) => ({ name: j.name, everySeconds: j.everySeconds })) });
+  while (!stopping) {
+    for (const job of JOBS) {
+      if (stopping) break;
+      if (Date.now() - (lastRun.get(job.name) ?? 0) < job.everySeconds * 1000) continue;
+      lastRun.set(job.name, Date.now());
+      const r = await runWithLock(job).catch((e) => ({ status: "error" as const, error: String(e).slice(0, 200), ms: 0 }));
+      log(`job.${r.status}`, { job: job.name, ms: r.ms, ...(r.status === "ok" ? { result: r.result } : {}), ...(r.status === "error" ? { error: r.error } : {}) });
+    }
+    for (let i = 0; i < 10 && !stopping; i++) await new Promise((res) => setTimeout(res, 1000));
+  }
+  await db.$disconnect();
+  log("stopped");
+}
+
+/** `--once`: roda cada job uma vez e sai (útil para cron externo ou verificação pós-deploy). */
+async function once() {
+  for (const job of JOBS) { const r = await runWithLock(job); log(`job.${r.status}`, { job: job.name, ms: r.ms, ...(r.status === "ok" ? { result: r.result } : {}), ...(r.status === "error" ? { error: r.error } : {}) }); }
+  await db.$disconnect();
+}
+
+if (process.argv[1] && /runner/.test(process.argv[1])) {
+  (process.argv.includes("--once") ? once() : loop()).catch(async (e) => { log("fatal", { error: String(e).slice(0, 200) }); await db.$disconnect(); process.exit(1); });
+}

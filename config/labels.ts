@@ -1,0 +1,102 @@
+/**
+ * Dicionário de rótulos em português (Etapa 23A). Nenhum enum técnico chega à tela:
+ * toda situação exibida ao administrador passa por aqui. `tone` define a cor E o texto —
+ * o estado nunca depende só de cor (acessibilidade).
+ */
+export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
+export type LabelDef = { label: string; tone: Tone; help?: string };
+
+export const productStatusLabels: Record<string, LabelDef> = {
+  draft: { label: "Rascunho", tone: "neutral", help: "Ainda não aparece na loja" },
+  active: { label: "Publicado", tone: "success", help: "Visível e vendável na loja" },
+  inactive: { label: "Fora do ar", tone: "warning", help: "Existe, mas não aparece na loja" },
+  archived: { label: "Arquivado", tone: "danger", help: "Fora de linha; mantido pelo histórico" },
+};
+
+export const orderStatusLabels: Record<string, LabelDef> = {
+  awaiting_payment: { label: "Aguardando pagamento", tone: "warning" },
+  paid: { label: "Pago", tone: "success" },
+  preparing: { label: "Em preparação", tone: "info" },
+  shipped: { label: "Enviado", tone: "info" },
+  delivered: { label: "Entregue", tone: "success" },
+  cancelled: { label: "Cancelado", tone: "neutral" },
+  refunded: { label: "Estornado", tone: "danger" },
+};
+
+export const quoteStatusLabels: Record<string, LabelDef> = {
+  new_: { label: "Novo", tone: "warning" },
+  in_progress: { label: "Em análise", tone: "info" },
+  sent: { label: "Enviado ao cliente", tone: "info" },
+  accepted: { label: "Aceito", tone: "success" },
+  rejected: { label: "Recusado", tone: "neutral" },
+  expired: { label: "Expirado", tone: "neutral" },
+  converted: { label: "Virou pedido", tone: "success" },
+};
+
+export const paymentStatusLabels: Record<string, LabelDef> = {
+  pending: { label: "Aguardando", tone: "warning" },
+  in_analysis: { label: "Em análise", tone: "info" },
+  approved: { label: "Aprovado", tone: "success" },
+  rejected: { label: "Recusado", tone: "danger" },
+  cancelled: { label: "Cancelado", tone: "neutral" },
+  refunded: { label: "Estornado", tone: "danger" },
+  partially_refunded: { label: "Estorno parcial", tone: "warning" },
+  chargeback: { label: "Contestado", tone: "danger" },
+};
+
+export const paymentMethodLabels: Record<string, LabelDef> = {
+  pix: { label: "PIX", tone: "info" },
+  credit_card: { label: "Cartão de crédito", tone: "info" },
+  debit_card: { label: "Cartão de débito", tone: "info" },
+  boleto: { label: "Boleto", tone: "info" },
+};
+
+export const shipmentStatusLabels: Record<string, LabelDef> = {
+  pending: { label: "A preparar", tone: "warning" },
+  label_created: { label: "Etiqueta criada", tone: "info" },
+  posted: { label: "Postado", tone: "info" },
+  in_transit: { label: "Em trânsito", tone: "info" },
+  delivered: { label: "Entregue", tone: "success" },
+  returned: { label: "Devolvido", tone: "danger" },
+  lost: { label: "Extraviado", tone: "danger" },
+};
+
+export const importStatusLabels: Record<string, LabelDef> = {
+  pending: { label: "Aguardando", tone: "neutral" },
+  validating: { label: "Validando", tone: "info" },
+  validated: { label: "Prévia pronta", tone: "info" },
+  applied: { label: "Importada", tone: "success" },
+  failed: { label: "Falhou", tone: "danger" },
+  rolled_back: { label: "Desfeita", tone: "neutral" },
+};
+
+export const importRowStatusLabels: Record<string, LabelDef> = {
+  ok: { label: "Sem problema", tone: "success" },
+  warning: { label: "Atenção", tone: "warning" },
+  error: { label: "Erro", tone: "danger" },
+};
+
+export const readinessStatusLabels: Record<string, LabelDef> = {
+  READY: { label: "Pronto", tone: "success" },
+  WARNING: { label: "Atenção", tone: "warning" },
+  BLOCKED: { label: "Falta configurar", tone: "danger" },
+};
+
+/** Disponibilidade PÚBLICA em faixa (loja) — nunca o número de estoque. Reexportado por `components/store/ui` como `AVAILABILITY_LABEL`. */
+export const publicAvailabilityLabels: Record<string, string> = { in_stock: "Disponível", low_stock: "Poucas unidades", out_of_stock: "Indisponível", backorder: "Sob encomenda", quote_only: "Sob consulta" };
+
+/** Estado público de UM pack/oferta na página de produto (derivado no servidor; nunca quantidade). */
+export const publicOfferAvailabilityLabels: Record<string, string> = { in_stock: "Disponível", out_of_stock: "Indisponível no momento", backorder: "Sob encomenda", quote_only: "Sob consulta" };
+
+/** Unidade física de estoque (`products.base_unit`) → texto na loja. Usado na página de produto e no carrinho. */
+export const baseUnitLabels: Record<string, { one: string; many: string }> = {
+  un: { one: "unidade", many: "unidades" }, kit: { one: "kit", many: "kits" }, m: { one: "metro", many: "metros" }, kg: { one: "kg", many: "kg" },
+};
+
+export const allLabelDicts = { productStatusLabels, orderStatusLabels, quoteStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, importStatusLabels, importRowStatusLabels, readinessStatusLabels };
+
+/** Rótulo de uma situação. Sem entrada no dicionário, devolve um texto neutro legível (nunca o enum cru). */
+export function labelFor(dict: Record<string, LabelDef>, value: string | null | undefined): LabelDef {
+  if (!value) return { label: "—", tone: "neutral" };
+  return dict[value] ?? { label: value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), tone: "neutral" };
+}

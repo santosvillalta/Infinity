@@ -1,0 +1,138 @@
+/**
+ * Prévia da ETAPA 25 (logística e pós-venda operacional) — SÓ banco `_test`, nunca produção. Precisa de
+ * LOGISTICS_PROVIDER_MODE=fixture e PAYMENT_GATEWAY_MODE=fixture (adapters de TESTE — nada sai da máquina).
+ * Cliente FICTÍCIO Fábio (fabio.teste@exemplo.com, senha em accounts.ts). Tudo pelos SERVIÇOS reais: checkout, pagamento
+ * aprovado pelo fluxo de pagamento (estoque consumido de verdade), expedição, solicitações, devolução, recebimento,
+ * inspeção, estorno. Cenários (um pedido cada):
+ *   A enviado com rastreio (eventos da transportadora de teste) · B cancelamento aguardando análise (hold) ·
+ *   C cancelamento aprovado aguardando execução · D devolução autorizada · E devolução com etiqueta reversa ·
+ *   F devolução em trânsito reverso · G recebida aguardando inspeção · H recebida PARCIALMENTE (3 → 2) ·
+ *   I inspeção com volta ao estoque · J inspeção danificado · K reembolso pendente (manual) · L reembolso concluído ·
+ *   M rastreio sem provider suportado · N rastreio com falha de sincronização.
+ * Uso: `tsx scripts/e2e/prepare-stage25.ts` (cenários fixos; idempotente) · `--fresh` (um pedido entregue + devolução
+ * aprovada NOVOS para o E2E operar sem depender de estado anterior; imprime JSON).
+ */
+import { db } from "@/lib/db";
+import { roles } from "@config/roles";
+import { assertNotProduction } from "@/lib/runtime-guard";
+import { hashPassword } from "@/lib/password";
+import * as Cart from "@/modules/cart/cart.service";
+import { placeOrder } from "@/modules/checkout/checkout.service";
+import { applyPaymentStatus } from "@/modules/payments/payments.service";
+import { changeOrderStatus, registerShipment } from "@/modules/orders/orders.service";
+import { createAfterSalesRequest, changeAfterSalesStatus, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
+import { authorizeReturn, createReturnShipment, inspectReturnItem, receiveReturn } from "@/modules/returns/returns.service";
+import { requestRefund } from "@/modules/payments/refunds.service";
+import { syncTracking } from "@/modules/shipping/tracking.service";
+import { E2E_ACCOUNTS } from "./accounts";
+import { randomUUID } from "node:crypto";
+
+const EMAIL = "fabio.teste@exemplo.com";
+const ADDR = { zip: "04567-000", street: "Rua de Teste", number: "250", district: "Bairro Teste", city: "São Paulo", state: "SP" };
+type Admin = Parameters<typeof registerShipment>[0];
+/** Solicitação pelo serviço real; o limite por cliente (10/h, em memória) é zerado só NESTE processo de fixture. */
+const ask = (customerId: string, input: Parameters<typeof createAfterSalesRequest>[1]) => { resetAfterSalesLimiterForTests(customerId); return createAfterSalesRequest(customerId, input); };
+
+async function order(customerId: string, qty = 1, packQty = 100) {
+  const t = Cart.newCartToken();
+  const product = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
+  const offer = await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: product.id, packQty } } });
+  await Cart.addItem(t, null, offer.id, qty);
+  const o = await placeOrder(t, customerId, { name: "Fábio Teste", email: EMAIL, phone: "11900000005", address: ADDR, shippingOptionId: "internal_table:table" });
+  return { id: o.orderId, number: o.orderNumber };
+}
+/** Pagamento de TESTE aprovado pelo FLUXO real (reserva consumida). `manual` = sem id no gateway → estorno vira pendente manual. */
+async function pay(orderId: string, manual = false) {
+  const o = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { totalCents: true } });
+  const p = await db.payment.create({ data: { orderId, gateway: "fixture", method: "pix", status: "pending", amountCents: o.totalCents, externalId: manual ? null : `fx-pay-${orderId.slice(0, 8)}` } });
+  await applyPaymentStatus(p.id, "approved", { source: "manual", raw: { fixture: true } });
+}
+async function ship(admin: Admin, orderId: string, code: string | null, trackingProvider: string | null = null, deliver = false) {
+  await changeOrderStatus(admin, orderId, "preparing");
+  const s = await registerShipment(admin, orderId, { provider: "Transportadora (teste)", serviceName: "Envio padrão (teste)", trackingCode: code, markShipped: true, trackingProvider });
+  if (deliver) await changeOrderStatus(admin, orderId, "delivered");
+  return s.id;
+}
+/** Entregue + devolução solicitada e APROVADA. */
+async function returnApproved(admin: Admin, customerId: string, qty = 1) {
+  const o = await order(customerId, qty); await pay(o.id); await ship(admin, o.id, `TESTE${o.number}BR`, null, true);
+  const r = await ask(customerId, { orderNumber: o.number, type: "return", reason: "incompatible", details: "Não serviu no meu painel (teste)." });
+  await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: 1 });
+  const item = await db.orderItem.findFirstOrThrow({ where: { orderId: o.id }, select: { id: true } });
+  return { ...o, requestId: r.id, orderItemId: item.id };
+}
+async function authorized(admin: Admin, customerId: string, qty = 1) {
+  const r = await returnApproved(admin, customerId, qty);
+  const rc = await authorizeReturn(admin, { requestId: r.requestId, items: [{ orderItemId: r.orderItemId, quantity: qty }] });
+  return { ...r, returnCaseId: rc.id };
+}
+async function received(admin: Admin, customerId: string, qty = 1, got = qty) {
+  const r = await authorized(admin, customerId, qty);
+  const ri = await db.returnItem.findFirstOrThrow({ where: { returnCaseId: r.returnCaseId }, select: { id: true } });
+  await receiveReturn(admin, { returnCaseId: r.returnCaseId, version: 1, items: [{ returnItemId: ri.id, quantityReceived: got }] });
+  return { ...r, returnItemId: ri.id };
+}
+
+async function main() {
+  assertNotProduction("scripts/e2e/prepare-stage25.ts");
+  const dbName = new URL((process.env.DATABASE_URL ?? "").replace(/^postgres(ql)?:/, "http:")).pathname.slice(1);
+  if (!dbName.endsWith("_test")) throw new Error(`Recusado: "${dbName}" não é um banco _test.`);
+  if (process.env.LOGISTICS_PROVIDER_MODE !== "fixture" || process.env.PAYMENT_GATEWAY_MODE !== "fixture") throw new Error("Defina LOGISTICS_PROVIDER_MODE=fixture e PAYMENT_GATEWAY_MODE=fixture.");
+  const u = await db.user.findFirstOrThrow({ where: { email: "admin@infinity.local" }, select: { id: true } });
+  const admin = { id: u.id, email: "admin@infinity.local", name: "Admin (prévia)", roles: ["admin"], permissions: [...roles.admin] } as Admin;
+  let fabio = await db.customer.findUnique({ where: { email: EMAIL } });
+  const fresh = process.argv.includes("--fresh");
+  // mapa dos cenários gravado numa auditoria MARCADORA (E2E localiza por número, sem raspar texto; rodada parcial é retomada)
+  const marker = await db.auditLog.findFirst({ where: { action: "fixture.stage25.scenarios" }, orderBy: { createdAt: "desc" } });
+  if (process.argv.includes("--json")) { console.log(JSON.stringify(marker?.after ?? null)); return db.$disconnect(); }
+  // o limite REAL de solicitações por cliente (10/h) vale no site; aqui é fixture de teste num processo próprio
+  const relax = () => { if (fabio) resetAfterSalesLimiterForTests(fabio.id); };
+  if (fresh) {
+    if (!fabio) throw new Error("Rode primeiro sem --fresh.");
+    relax();
+    const r = await returnApproved(admin, fabio.id, 3);
+    const c = await order(fabio.id); await pay(c.id); await changeOrderStatus(admin, c.id, "preparing");
+    const cr = await ask(fabio.id, { orderNumber: c.number, type: "cancel", reason: "changed_mind" });
+    console.log(JSON.stringify({ returnOrder: r.number, returnRequestId: r.requestId, cancelOrder: c.number, cancelOrderId: c.id, cancelRequestId: cr.id }));
+    return db.$disconnect();
+  }
+  // `--novo-conjunto`: cria um CONJUNTO NOVO de A–N (os antigos ficam como estão) quando uma revisão manual já consumiu
+  // os cenários (ex.: estorno pendente confirmado no painel). Nunca edita estorno/estoque existente para "voltar" o cenário.
+  if (marker && !process.argv.includes("--novo-conjunto")) { console.log("cenários da Etapa 25 já existem — nada a fazer"); return db.$disconnect(); }
+  fabio ??= await db.customer.create({ data: { email: EMAIL, name: "Fábio Teste", phone: "11900000005", isGuest: false, emailVerifiedAt: new Date(), passwordHash: await hashPassword(E2E_ACCOUNTS[EMAIL]) } });
+  const f = fabio.id; const out: Record<string, string> = {};
+  const step = <T,>(v: T) => { relax(); return v; };
+  relax();
+
+  { const o = await order(f); await pay(o.id); const sid = await ship(admin, o.id, `FX${o.number}SAIUBR`, "fixture"); await syncTracking({ kind: "shipment", id: sid }, { force: true }); out.A = o.number; }
+  { const o = await order(f); await pay(o.id); await changeOrderStatus(admin, o.id, "preparing");
+    await ask(f, { orderNumber: o.number, type: "cancel", reason: "changed_mind", details: "Pedi em duplicidade (teste)." }); out.B = o.number; }
+  { const o = await order(f, 2); await pay(o.id);
+    const r = await ask(f, { orderNumber: o.number, type: "cancel", reason: "delay" }); await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: 1 }); out.C = o.number; }
+  out.D = (await authorized(admin, f)).number;
+  { const r = await authorized(admin, f); await createReturnShipment(admin, { mode: "provider", returnCaseId: r.returnCaseId, providerId: "fixture", idempotencyKey: randomUUID() }); out.E = r.number; }
+  { const r = await authorized(admin, f);
+    const s = await createReturnShipment(admin, { mode: "manual", returnCaseId: r.returnCaseId, carrier: "Transportadora (teste)", serviceName: "Reversa (teste)", trackingCode: `REVFX${r.number}BR`, trackingProvider: "fixture", idempotencyKey: randomUUID() });
+    await syncTracking({ kind: "return", id: s.id }, { force: true }); out.F = r.number; }
+  out.G = (await received(admin, f)).number;
+  out.H = (await received(admin, f, 3, 2)).number;
+  { const r = await received(admin, f, 2); await inspectReturnItem(admin, { returnItemId: r.returnItemId, condition: "as_new", decisions: [{ kind: "restock", quantity: 2 }], idempotencyKey: randomUUID() }); out.I = r.number; }
+  { const r = await received(admin, f); await inspectReturnItem(admin, { returnItemId: r.returnItemId, condition: "damaged", note: "Conector quebrado (teste).", decisions: [{ kind: "damaged", quantity: 1 }], idempotencyKey: randomUUID() }); out.J = r.number; }
+  { const o = await order(f); await pay(o.id, true); await ship(admin, o.id, `TESTE${o.number}BR`, null, true);
+    const r = await ask(f, { orderNumber: o.number, type: "return", reason: "damaged" }); await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: 1 });
+    const it = await db.orderItem.findFirstOrThrow({ where: { orderId: o.id } }); const rc = await authorizeReturn(admin, { requestId: r.id, items: [{ orderItemId: it.id, quantity: 1 }] });
+    const ri = await db.returnItem.findFirstOrThrow({ where: { returnCaseId: rc.id } }); await receiveReturn(admin, { returnCaseId: rc.id, version: 1, items: [{ returnItemId: ri.id, quantityReceived: 1 }] });
+    await inspectReturnItem(admin, { returnItemId: ri.id, decisions: [{ kind: "quarantine", quantity: 1 }], idempotencyKey: randomUUID() });
+    await requestRefund(admin, { orderId: o.id, reason: "return", returnCaseId: rc.id, idempotencyKey: randomUUID() }); out.K = o.number; }
+  { const r = await received(admin, f); await inspectReturnItem(admin, { returnItemId: r.returnItemId, condition: "opened", decisions: [{ kind: "restock", quantity: 1 }], idempotencyKey: randomUUID() });
+    await requestRefund(admin, { orderId: r.id, reason: "return", returnCaseId: r.returnCaseId, idempotencyKey: randomUUID() }); out.L = r.number; }
+  { const o = await order(f); await pay(o.id); const sid = await ship(admin, o.id, `TESTE${o.number}BR`);
+    await db.shipment.update({ where: { id: sid }, data: { trackingProvider: "melhorenvio" } }); await syncTracking({ kind: "shipment", id: sid }, { force: true }); out.M = o.number; }
+  { const o = await order(f); await pay(o.id); const sid = await ship(admin, o.id, `FX${o.number}FALHABR`, "fixture"); await syncTracking({ kind: "shipment", id: sid }, { force: true }); out.N = o.number; }
+
+  step(null);
+  await db.auditLog.create({ data: { actorType: "system", action: "fixture.stage25.scenarios", entityType: "fixture", entityId: "stage25", after: out } });
+  console.log(`Etapa 25 pronta em ${dbName}: ${Object.entries(out).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+  await db.$disconnect();
+}
+main().catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

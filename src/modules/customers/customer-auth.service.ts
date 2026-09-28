@@ -1,0 +1,353 @@
+/**
+ * AUTENTICAÇÃO DO CLIENTE (24B.2) — separada do painel (Auth.js + `users`). Nada aqui toca `users`, papéis ou permissões.
+ *  - conta: nome + e-mail + senha (Argon2id, `@/lib/password`) → código de CONFIRMAÇÃO por e-mail → conta ativa.
+ *    O código de confirmação só vale no navegador que provou a senha (token aleatório em cookie httpOnly; no banco o
+ *    SHA-256) e a senha aplicada é a que ESSE navegador escolheu (`pending_password_hash`). Assim, um cadastro alheio
+ *    com o mesmo e-mail nunca faz o dono ativar uma conta com a senha de outra pessoa.
+ *  - login: e-mail + senha. Erro sempre "E-mail ou senha inválidos." (mesmo custo de Argon2id exista ou não a conta).
+ *    Conta não confirmada só é revelada a quem acertou a senha → novo código de confirmação.
+ *  - recuperação: e-mail → código de uso único (resposta neutra) → nova senha. Revoga TODAS as sessões.
+ *  - troca logado: exige a senha atual; mantém a sessão atual e revoga as demais.
+ *  - códigos: 6 dígitos (`randomInt`), HMAC no banco, validade curta, tentativas limitadas, só o último vale, uso único.
+ *  - sessão: token aleatório (256 bits) só no cookie; no banco só o SHA-256; revogável; novo token a cada login.
+ *  - vínculo: pedidos já ficam no `Customer` do e-mail (checkout); a conta só os mostra DEPOIS que o e-mail é comprovado
+ *    (confirmação ou redefinição por código). A 1ª comprovação é auditada (`customer.email_verified` + nº de pedidos).
+ *  - nada de senha, hash, código, token ou e-mail em log, auditoria ou analytics.
+ */
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import { db, Prisma } from "@/lib/db";
+import { env } from "@config/env";
+import { customerAccount } from "@config/customer-account";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { hashPassword, spendPasswordTime, verifyPassword } from "@/lib/password";
+import { audit } from "@/modules/audit/audit.service";
+import { sendAccessCodeEmail, sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
+import { customerPasswordError } from "./password-policy";
+
+const C = customerAccount;
+const emailSchema = z.string().trim().toLowerCase().max(254).email();
+const codeSchema = z.string().trim().regex(new RegExp(`^\\d{${C.code.length}}$`));
+const orderNumberSchema = z.string().trim().regex(/^\d{1,12}$/);
+const nameSchema = z.string().trim().min(2).max(120);
+/** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
+const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
+
+export type Purpose = "order_lookup" | "verify_email" | "password_reset";
+export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
+export type Session = { token: string; expiresAt: Date };
+/** vínculo do navegador com a confirmação pendente (vai para cookie httpOnly) */
+export type ConfirmationTicket = { token: string; email: string; expiresAt: Date };
+type Field = "name" | "email" | "password" | "confirm" | "current";
+export type Invalid = { status: "invalid"; field: Field; message: string };
+
+// ---------------------------------------------------------------- limites (em memória: por processo)
+const L = {
+  reqIp: createRateLimiter(C.rate.requestPerIp), reqEmail: createRateLimiter(C.rate.requestPerEmail),
+  verIp: createRateLimiter(C.rate.verifyPerIp),
+  loginIpEmail: createRateLimiter(C.rate.loginPerIpEmail), loginIp: createRateLimiter(C.rate.loginPerIp), loginEmail: createRateLimiter(C.rate.loginPerEmail),
+  signupIp: createRateLimiter(C.rate.signupPerIp), signupEmail: createRateLimiter(C.rate.signupPerEmail),
+  resendEmail: createRateLimiter(C.rate.resendPerEmail),
+  resetIp: createRateLimiter(C.rate.resetPerIp), resetEmail: createRateLimiter(C.rate.resetPerEmail),
+  change: createRateLimiter(C.rate.passwordChangePerCustomer),
+};
+const K = {
+  reqIp: (ip: string) => `conta-pedir-ip:${ip}`, reqEmail: (e: string) => `conta-pedir-email:${e}`, verIp: (ip: string) => `conta-validar-ip:${ip}`,
+  loginIpEmail: (ip: string, e: string) => `conta-login-ip-email:${ip}|${e}`, loginIp: (ip: string) => `conta-login-ip:${ip}`, loginEmail: (e: string) => `conta-login-email:${e}`,
+  signupIp: (ip: string) => `conta-cadastro-ip:${ip}`, signupEmail: (e: string) => `conta-cadastro-email:${e}`, resendEmail: (e: string) => `conta-reenvio-email:${e}`,
+  resetIp: (ip: string) => `conta-recuperar-ip:${ip}`, resetEmail: (e: string) => `conta-recuperar-email:${e}`, change: (id: string) => `conta-trocar-senha:${id}`,
+};
+export function resetCustomerAuthLimitsForTests(ip: string, email?: string, customerId?: string) {
+  L.reqIp.reset(K.reqIp(ip)); L.verIp.reset(K.verIp(ip)); L.loginIp.reset(K.loginIp(ip)); L.signupIp.reset(K.signupIp(ip)); L.resetIp.reset(K.resetIp(ip));
+  if (email) {
+    L.reqEmail.reset(K.reqEmail(email)); L.loginIpEmail.reset(K.loginIpEmail(ip, email)); L.loginEmail.reset(K.loginEmail(email));
+    L.signupEmail.reset(K.signupEmail(email)); L.resendEmail.reset(K.resendEmail(email)); L.resetEmail.reset(K.resetEmail(email));
+  }
+  if (customerId) L.change.reset(K.change(customerId));
+}
+
+// ---------------------------------------------------------------- segredos
+let processKey: string | null = null;
+function secret(): string {
+  // em produção AUTH_SECRET/APP_ENCRYPTION_KEY são obrigatórios (config/env); em dev sem eles, chave do processo
+  return env.AUTH_SECRET ?? env.APP_ENCRYPTION_KEY ?? (processKey ??= randomBytes(32).toString("hex"));
+}
+const codeHash = (purpose: Purpose, email: string, code: string, orderId: string | null) =>
+  createHmac("sha256", secret()).update(`${purpose}|${email}|${orderId ?? ""}|${code}`).digest("hex");
+export const sessionTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
+const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;
+function newTicket(email: string): ConfirmationTicket {
+  return { token: randomBytes(32).toString("base64url"), email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) };
+}
+
+/** Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. */
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; binding?: string; pendingPasswordHash?: string } = {}) {
+  const code = newCode();
+  const orderId = o.orderId ?? null;
+  await db.$transaction(async (tx) => {
+    await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
+    await tx.customerAccessCode.create({ data: { email, purpose, orderId, codeHash: codeHash(purpose, email, code, orderId), bindingHash: o.binding ?? null,
+      pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
+  });
+  // envio fora da resposta: o tempo não denuncia nada e falha de e-mail não vira mensagem diferente
+  if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
+  else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+}
+
+/** Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. */
+async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; binding?: string } = {}) {
+  const orderId = o.orderId ?? null; const binding = o.binding ?? null;
+  const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number; pending_password_hash: string | null }[]>`
+    SELECT id, code_hash, attempts, pending_password_hash FROM customer_access_codes
+    WHERE email = ${email} AND purpose = ${purpose} AND consumed_at IS NULL AND expires_at > now()
+      AND order_id IS NOT DISTINCT FROM ${orderId}::uuid AND binding_hash IS NOT DISTINCT FROM ${binding}::char(64)
+    ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+  const row = rows[0];
+  if (!row || row.attempts >= C.code.maxAttempts) return null;
+  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId))) {
+    await tx.customerAccessCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 }, ...(row.attempts + 1 >= C.code.maxAttempts ? { consumedAt: new Date() } : {}) } });
+    return null;
+  }
+  await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });   // uso único
+  return { pendingPasswordHash: row.pending_password_hash };
+}
+
+/** 1ª comprovação do e-mail: conta ativa, pedidos que já estavam no cadastro deste e-mail passam a aparecer (auditado). */
+async function markVerified(tx: Prisma.TransactionClient, customerId: string, via: "confirmation" | "password_reset") {
+  const orders = await tx.order.count({ where: { customerId } });
+  await audit({ actorType: "customer", actorId: customerId, action: "customer.email_verified", entityType: "customer", entityId: customerId, after: { ordersLinked: orders, via } }, tx);
+}
+
+// ---------------------------------------------------------------- cadastro
+export type SignupResult = { status: "sent"; ticket: ConfirmationTicket } | Invalid | { status: "limited" };
+
+/**
+ * Cadastro. Resposta IGUAL exista ou não conta com o e-mail ("enviamos um código"):
+ *  - e-mail novo → conta pendente (não verificada) + código preso a este navegador;
+ *  - e-mail sem conta confirmada (compra como visitante ou cadastro não confirmado) → só o código, com a senha escolhida
+ *    guardada NO CÓDIGO (a conta só recebe a senha ao confirmar);
+ *  - conta já confirmada → nenhum código; e-mail avisando "você já tem conta" (entrar / esqueci minha senha).
+ */
+export async function signUp(raw: unknown, ctx: { ip: string }): Promise<SignupResult> {
+  const r = raw as { name?: unknown; email?: unknown; password?: unknown; confirm?: unknown } | null;
+  const name = nameSchema.safeParse(r?.name);
+  if (!name.success) return { status: "invalid", field: "name", message: "Informe seu nome." };
+  const email = emailSchema.safeParse(r?.email);
+  if (!email.success) return { status: "invalid", field: "email", message: "Informe um e-mail válido." };
+  const password = rawPassword(r?.password);
+  const weak = customerPasswordError(password, { email: email.data });
+  if (weak) return { status: "invalid", field: "password", message: weak };
+  if (password !== r?.confirm) return { status: "invalid", field: "confirm", message: "As senhas não são iguais." };
+  if (!L.signupIp.hit(K.signupIp(ctx.ip)).allowed || !L.signupEmail.hit(K.signupEmail(email.data)).allowed) return { status: "limited" };
+
+  const pending = await hashPassword(password);   // sempre (mesmo custo em todos os casos)
+  const ticket = newTicket(email.data);
+  const existing = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
+  if (existing?.deletedAt) return { status: "sent", ticket };
+  if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  if (!existing) {
+    await db.$transaction(async (tx) => {
+      const c = await tx.customer.create({ data: { email: email.data, name: name.data, passwordHash: pending, isGuest: false, emailVerifiedAt: null }, select: { id: true } });
+      await audit({ actorType: "customer", actorId: c.id, action: "customer.account_created", entityType: "customer", entityId: c.id, after: { verified: false } }, tx);
+    }).catch((e) => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e; });   // corrida com outro cadastro: segue neutro
+  }
+  await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: pending });
+  return { status: "sent", ticket };
+}
+
+// ---------------------------------------------------------------- login
+export type LoginResult = { status: "ok"; customerId: string; session: Session } | { status: "unverified"; ticket: ConfirmationTicket } | { status: "invalid" } | { status: "limited" };
+
+export async function logInWithPassword(raw: unknown, ctx: { ip: string }): Promise<LoginResult> {
+  const r = raw as { email?: unknown; password?: unknown } | null;
+  const email = emailSchema.safeParse(r?.email); const password = rawPassword(r?.password);
+  if (!email.success || !password) return { status: "invalid" };
+  const allowed = [L.loginIpEmail.hit(K.loginIpEmail(ctx.ip, email.data)), L.loginIp.hit(K.loginIp(ctx.ip)), L.loginEmail.hit(K.loginEmail(email.data))].every((h) => h.allowed);
+  if (!allowed) return { status: "limited" };
+
+  const c = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, passwordHash: true, emailVerifiedAt: true, deletedAt: true } });
+  // sem conta, sem senha (visitante/conta antiga por código) ou excluída: mesmo custo e mesma resposta
+  const ok = c?.passwordHash && !c.deletedAt ? await verifyPassword(c.passwordHash, password) : await spendPasswordTime(password);
+  if (!ok || !c?.passwordHash) return { status: "invalid" };
+  L.loginIpEmail.reset(K.loginIpEmail(ctx.ip, email.data));
+  if (!c.emailVerifiedAt) {
+    // só quem acertou a senha chega aqui: novo código preso a este navegador
+    const ticket = newTicket(email.data);
+    await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });
+    return { status: "unverified", ticket };
+  }
+  const session = await createSession(db, c.id);
+  return { status: "ok", customerId: c.id, session };
+}
+
+// ---------------------------------------------------------------- confirmação de e-mail
+/** Reenvia o código — só para o navegador que já provou a senha desse e-mail. Resposta neutra. */
+export async function resendConfirmation(ticket: { token?: unknown; email?: unknown } | null): Promise<{ status: "sent" } | { status: "limited" }> {
+  const email = emailSchema.safeParse(ticket?.email);
+  if (!email.success || !validToken(ticket?.token)) return { status: "sent" };
+  if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
+  const binding = sessionTokenHash(ticket.token);
+  const prev = await db.customerAccessCode.findFirst({ where: { email: email.data, purpose: "verify_email", bindingHash: binding, pendingPasswordHash: { not: null } },
+    orderBy: { createdAt: "desc" }, select: { pendingPasswordHash: true } });
+  const c = await db.customer.findUnique({ where: { email: email.data }, select: { emailVerifiedAt: true, deletedAt: true } });
+  if (prev?.pendingPasswordHash && c && !c.emailVerifiedAt && !c.deletedAt) await issueCode(email.data, "verify_email", { binding, pendingPasswordHash: prev.pendingPasswordHash });
+  return { status: "sent" };
+}
+
+export type ConfirmResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" };
+
+/** Código + navegador certo → e-mail comprovado, senha escolhida aplicada, sessão aberta. */
+export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown } | null, ctx: { ip: string }): Promise<ConfirmResult> {
+  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  const code = codeSchema.safeParse((raw as { code?: unknown } | null)?.code); const email = emailSchema.safeParse(ticket?.email);
+  if (!code.success || !email.success || !validToken(ticket?.token)) return { ok: false, reason: "invalid" };
+  // tentativa errada precisa PERSISTIR (contador) — por isso a validação tem transação própria
+  const used = await db.$transaction((tx) => consumeCode(tx, email.data, "verify_email", code.data, { binding: sessionTokenHash(ticket.token as string) }));
+  if (!used?.pendingPasswordHash) return { ok: false, reason: "invalid" };
+  const pending = used.pendingPasswordHash;
+  return db.$transaction(async (tx) => {
+    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
+    // já confirmada por outro caminho (ex.: redefinição): a senha pendente NÃO sobrescreve
+    if (!c || c.deletedAt || c.emailVerifiedAt) return { ok: false as const, reason: "invalid" as const };
+    const now = new Date();
+    await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now } });
+    await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
+    await markVerified(tx, c.id, "confirmation");
+    return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
+  });
+}
+
+// ---------------------------------------------------------------- recuperação / redefinição
+/** "Esqueci minha senha": mesma resposta exista ou não a conta. Código só se houver cadastro com o e-mail. */
+export async function requestPasswordReset(raw: unknown, ctx: { ip: string }): Promise<RequestResult> {
+  const email = emailSchema.safeParse((raw as { email?: unknown } | null)?.email);
+  if (!email.success) return { status: "invalid", field: "email" };
+  if (!L.resetIp.hit(K.resetIp(ctx.ip)).allowed || !L.resetEmail.hit(K.resetEmail(email.data)).allowed) return { status: "limited" };
+  const c = await db.customer.findUnique({ where: { email: email.data }, select: { deletedAt: true } });
+  if (c && !c.deletedAt) await issueCode(email.data, "password_reset");
+  return { status: "sent" };
+}
+
+export type ResetResult = { ok: true } | { ok: false; reason: "invalid" | "limited" } | { ok: false; reason: "password"; field: "password" | "confirm"; message: string };
+
+/** Código + nova senha. Senha trocada, código consumido (sem replay), TODAS as sessões revogadas, e-mail comprovado. */
+export async function resetPassword(raw: unknown, ctx: { ip: string }): Promise<ResetResult> {
+  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  const r = raw as { email?: unknown; code?: unknown; password?: unknown; confirm?: unknown } | null;
+  const email = emailSchema.safeParse(r?.email); const code = codeSchema.safeParse(r?.code);
+  if (!email.success || !code.success) return { ok: false, reason: "invalid" };
+  // política antes de gastar a tentativa do código
+  const password = rawPassword(r?.password);
+  const weak = customerPasswordError(password, { email: email.data });
+  if (weak) return { ok: false, reason: "password", field: "password", message: weak };
+  if (password !== r?.confirm) return { ok: false, reason: "password", field: "confirm", message: "As senhas não são iguais." };
+  const newHash = await hashPassword(password);
+
+  const used = await db.$transaction((tx) => consumeCode(tx, email.data, "password_reset", code.data));
+  if (!used) return { ok: false, reason: "invalid" };
+  const done = await db.$transaction(async (tx) => {
+    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
+    if (!c || c.deletedAt) return false;
+    const now = new Date();
+    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now, emailVerifiedAt: c.emailVerifiedAt ?? now, isGuest: false } });
+    const revoked = await tx.customerSession.updateMany({ where: { customerId: c.id, revokedAt: null }, data: { revokedAt: now } });
+    // confirmações pendentes (de qualquer navegador) deixam de valer: nenhuma senha pendente sobrescreve a nova
+    await tx.customerAccessCode.updateMany({ where: { email: email.data, purpose: "verify_email", consumedAt: null }, data: { consumedAt: now } });
+    await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
+    if (!c.emailVerifiedAt) await markVerified(tx, c.id, "password_reset");
+    await audit({ actorType: "customer", actorId: c.id, action: "customer.password_reset", entityType: "customer", entityId: c.id, after: { sessionsRevoked: revoked.count } }, tx);
+    return true;
+  });
+  if (!done) return { ok: false, reason: "invalid" };
+  void sendAccountSecurityEmail(email.data, { kind: "password_changed" });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- troca de senha (logado)
+export type ChangeResult = { ok: true } | { ok: false; reason: "limited" } | { ok: false; reason: "no_password" } | { ok: false; reason: "field"; field: "current" | "password" | "confirm"; message: string };
+
+/** Exige a senha atual (conferida no servidor). Mantém a sessão atual e revoga as demais. */
+export async function changePassword(customerId: string, currentSessionToken: string | null | undefined, raw: unknown): Promise<ChangeResult> {
+  if (!L.change.hit(K.change(customerId)).allowed) return { ok: false, reason: "limited" };
+  const r = raw as { current?: unknown; password?: unknown; confirm?: unknown } | null;
+  const c = await db.customer.findUnique({ where: { id: customerId }, select: { id: true, email: true, passwordHash: true, deletedAt: true } });
+  if (!c || c.deletedAt || !c.passwordHash) return { ok: false, reason: "no_password" };
+  const current = rawPassword(r?.current);
+  if (!current || !(await verifyPassword(c.passwordHash, current))) return { ok: false, reason: "field", field: "current", message: "A senha atual não confere." };
+  const password = rawPassword(r?.password);
+  const weak = customerPasswordError(password, { email: c.email });
+  if (weak) return { ok: false, reason: "field", field: "password", message: weak };
+  if (password !== r?.confirm) return { ok: false, reason: "field", field: "confirm", message: "As senhas não são iguais." };
+  if (password === current) return { ok: false, reason: "field", field: "password", message: "A nova senha precisa ser diferente da atual." };
+  const newHash = await hashPassword(password);
+  const keep = validToken(currentSessionToken) ? sessionTokenHash(currentSessionToken) : "";
+  await db.$transaction(async (tx) => {
+    const now = new Date();
+    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now } });
+    const revoked = await tx.customerSession.updateMany({ where: { customerId: c.id, revokedAt: null, tokenHash: { not: keep } }, data: { revokedAt: now } });
+    await audit({ actorType: "customer", actorId: c.id, action: "customer.password_changed", entityType: "customer", entityId: c.id, after: { otherSessionsRevoked: revoked.count } }, tx);
+  });
+  void sendAccountSecurityEmail(c.email, { kind: "password_changed" });
+  return { ok: true };
+}
+
+/** Para a tela "Segurança": só fatos, nada sensível. */
+export async function getCustomerSecurity(customerId: string) {
+  const [c, sessions] = await Promise.all([
+    db.customer.findUnique({ where: { id: customerId }, select: { passwordHash: true, passwordChangedAt: true } }),
+    db.customerSession.count({ where: { customerId, revokedAt: null, expiresAt: { gt: new Date() } } }),
+  ]);
+  return { hasPassword: !!c?.passwordHash, passwordChangedAt: c?.passwordChangedAt ?? null, activeSessions: sessions };
+}
+
+// ---------------------------------------------------------------- consulta de pedido sem conta
+/** Mesma resposta exista ou não o pedido/e-mail. Só há código se o número E o e-mail da compra baterem. */
+export async function requestOrderLookupCode(raw: unknown, ctx: { ip: string }): Promise<RequestResult> {
+  const r = raw as { email?: unknown; orderNumber?: unknown } | null;
+  const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber);
+  if (!email.success) return { status: "invalid", field: "email" };
+  if (!num.success) return { status: "invalid", field: "order" };
+  if (!L.reqIp.hit(K.reqIp(ctx.ip)).allowed || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
+  const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, customerSnapshot: true } });
+  if (order && String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase() === email.data) await issueCode(email.data, "order_lookup", { orderId: order.id, orderNumber: num.data });
+  return { status: "sent" };
+}
+
+export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string }): Promise<{ ok: true; orderId: string } | { ok: false; reason: "invalid" | "limited" }> {
+  const r = raw as { email?: unknown; orderNumber?: unknown; code?: unknown } | null;
+  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber); const code = codeSchema.safeParse(r?.code);
+  if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
+  const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
+  if (!order) return { ok: false, reason: "invalid" };
+  const valid = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
+  return valid ? { ok: true, orderId: order.id } : { ok: false, reason: "invalid" };
+}
+
+// ---------------------------------------------------------------- sessão
+async function createSession(tx: Prisma.TransactionClient | typeof db, customerId: string): Promise<Session> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + C.session.ttlDays * 86_400_000);
+  await tx.customerSession.create({ data: { customerId, tokenHash: sessionTokenHash(token), expiresAt } });
+  return { token, expiresAt };
+}
+
+export type CustomerIdentity = { id: string; name: string; email: string; phone: string | null };
+
+/** Token do cookie → cliente (ou null). Sessão revogada/expirada, cliente excluído ou e-mail não comprovado → null. */
+export async function resolveCustomerSession(token: string | null | undefined): Promise<CustomerIdentity | null> {
+  if (!validToken(token)) return null;
+  const s = await db.customerSession.findUnique({ where: { tokenHash: sessionTokenHash(token) },
+    select: { id: true, expiresAt: true, revokedAt: true, lastSeenAt: true, customer: { select: { id: true, name: true, email: true, phone: true, emailVerifiedAt: true, deletedAt: true } } } });
+  if (!s || s.revokedAt || s.expiresAt <= new Date() || !s.customer.emailVerifiedAt || s.customer.deletedAt) return null;
+  if (Date.now() - s.lastSeenAt.getTime() > C.session.touchEveryMinutes * 60_000) await db.customerSession.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
+  const { id, name, email, phone } = s.customer;
+  return { id, name, email, phone };
+}
+
+export async function revokeCustomerSession(token: string | null | undefined) {
+  if (!token) return;
+  await db.customerSession.updateMany({ where: { tokenHash: sessionTokenHash(token), revokedAt: null }, data: { revokedAt: new Date() } });
+}

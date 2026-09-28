@@ -1,0 +1,41 @@
+import { db, Prisma } from "@/lib/db";
+import type { ProductListFilter } from "./products.schema";
+
+/** Acesso ADMINISTRATIVO. Pode retornar tudo; quem chama já passou por requirePermission. */
+export const adminProductInclude = {
+  category: true, brand: true,
+  images: { orderBy: { sortOrder: "asc" as const } },
+  offers: { orderBy: { sortOrder: "asc" as const } },
+  aliases: true,
+  bundleItems: { include: { component: { select: { id: true, sku: true, name: true } } } },
+  costs: { orderBy: { validFrom: "desc" as const }, take: 5 },
+  listings: { select: { id: true, externalTitle: true, externalSku: true, externalPriceCents: true, externalStock: true, skuMismatch: true, titleIncomplete: true, needsReview: true } },
+} satisfies Prisma.ProductInclude;
+
+export type AdminProduct = Prisma.ProductGetPayload<{ include: typeof adminProductInclude }>;
+
+export async function findAdminProductById(id: string) {
+  return db.product.findFirst({ where: { id, deletedAt: null }, include: adminProductInclude });
+}
+
+export async function listAdminProducts(f: ProductListFilter) {
+  const where: Prisma.ProductWhereInput = {
+    deletedAt: null,
+    ...(f.status ? { status: f.status } : {}),
+    ...(f.categoryId ? { categoryId: f.categoryId } : {}),
+    ...(f.needsReview !== undefined ? { needsReview: f.needsReview } : {}),
+    ...(f.q ? { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { sku: { contains: f.q.toUpperCase() } }, { aliases: { some: { alias: { contains: f.q, mode: "insensitive" } } } }] } : {}),
+  };
+  const [items, total] = await Promise.all([
+    db.product.findMany({ where, orderBy: [{ updatedAt: "desc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize,
+      include: { category: { select: { name: true } }, brand: { select: { name: true } }, images: { where: { isPrimary: true }, take: 1 }, offers: { select: { id: true, label: true, packQty: true } } } }),
+    db.product.count({ where }),
+  ]);
+  return { items, total, page: f.page, pageSize: f.pageSize };
+}
+
+export async function skuExists(sku: string) { return !!(await db.product.findUnique({ where: { sku }, select: { id: true } })); }
+export async function slugExists(slug: string, exceptId?: string) {
+  const p = await db.product.findUnique({ where: { slug }, select: { id: true } });
+  return !!p && p.id !== exceptId;
+}

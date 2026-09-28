@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { navCategories, storeContact } from "@/modules/catalog/catalog.service";
+import { getCart } from "@/modules/cart/cart.service";
+import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
+import { JsonLd } from "@/components/store/json-ld";
+import { SiteHeader } from "@/components/store/site-header";
+import { BrandMark, BrandName } from "@/components/store/brand";
+import { readCartToken } from "@/modules/cart/cart.session";
+import { currentCustomer } from "@/lib/customer-session";
+
+/** Só rotas que existem. "Portfólio" entra quando houver página própria (hoje não há). */
+const FOOTER_GROUPS = [
+  { title: "Comprar", links: [{ href: "/c", label: "Produtos" }, { href: "/#categorias", label: "Categorias" }, { href: "/carrinho", label: "Carrinho" }] },
+  { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/orcamento", label: "Orçamento" }] },
+  { title: "Cliente", links: [{ href: "/minha-conta", label: "Minha conta" }, { href: "/meus-pedidos", label: "Meus pedidos" }, { href: "/orcamento", label: "Acompanhar orçamento" }, { href: "/institucional/contato", label: "Atendimento" }] },
+  { title: "Infinity", links: [{ href: "/institucional/sobre", label: "Sobre" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/garantia", label: "Garantia" }] },
+  { title: "Políticas", links: [{ href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/termos", label: "Termos de uso" }] },
+];
+
+export default async function StoreLayout({ children }: { children: React.ReactNode }) {
+  const token = await readCartToken();
+  const cart = token ? await getCart(token) : null;
+  const [organization, contact, categories, customer] = await Promise.all([organizationJsonLd(), storeContact(), navCategories(), currentCustomer()]);
+  const account = customer ? { firstName: customer.name.trim().split(/\s+/)[0] || "Minha conta" } : null;   // só o primeiro nome vai ao cliente
+  return (
+    <div className="store flex min-h-screen flex-col">
+      <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
+      <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
+      <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>
+      <footer className="mt-16 border-t border-st-line bg-st-surface text-sm">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
+          <div>
+            <div className="flex items-center gap-2.5"><BrandMark id="marca-rodape" /><BrandName name={contact.name} /></div>
+            <p className="mt-3 max-w-xs text-st-muted">Peças e manutenção de painéis de LED</p>
+            {(contact.legalName || contact.cnpj || contact.address) && <address className="mt-4 not-italic text-xs leading-relaxed text-st-muted">
+              {contact.legalName && <div>{contact.legalName}</div>}{contact.cnpj && <div>CNPJ {contact.cnpj}</div>}{contact.address && <div>{contact.address}</div>}</address>}
+          </div>
+          <nav aria-label="Rodapé" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-5">
+            {FOOTER_GROUPS.map((g) => (<div key={g.title}>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em]">{g.title}</h2>
+              <ul>{g.links.map((l) => <li key={l.label}><Link href={l.href} className="inline-flex min-h-10 items-center text-st-muted hover:text-st-ink"><span className="st-link py-0.5">{l.label}</span></Link></li>)}</ul>
+            </div>))}
+          </nav>
+        </div>
+        <div className="st-rgb-line opacity-60" aria-hidden />
+      </footer>
+      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp"
+        className="fixed bottom-5 right-5 z-30 rounded-full bg-green-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:-translate-y-0.5">WhatsApp</a>}
+    </div>
+  );
+}

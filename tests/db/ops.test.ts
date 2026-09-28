@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { hash } from "@node-rs/argon2";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { roles } from "@config/roles";
+import type { SessionUser } from "@/modules/auth/rbac";
+import { runReadiness, formatReadiness, KNOWN_WEAK_PASSWORDS } from "@/modules/ops/readiness";
+import { assertNotProduction, assertStrongAdminPassword, isProductionRuntime } from "@/lib/runtime-guard";
+import { buildSecurityHeaders } from "@config/security-headers";
+import { JOBS, runWithLock } from "@/jobs/runner";
+import { setChannelPrice } from "@/modules/pricing/pricing.service";
+import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { recordMovement } from "@/modules/inventory/inventory.service";
+import { updateSetting } from "@/modules/settings/settings.service";
+
+const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+/** Valores sentinela: se aparecerem em qualquer saída, houve vazamento. */
+const SEGREDOS = { AUTH_SECRET: "SENTINELA-AUTH-SECRET-0123456789-abcdef", MP_ACCESS_TOKEN: "APP_USR-SENTINELA-TOKEN-999", MP_WEBHOOK_SECRET: "SENTINELA-WEBHOOK-777",
+  RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
+const ENV_PRODUCAO = { DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br", AUTH_URL: "https://loja.dominio-real.com.br",
+  EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", ...SEGREDOS };
+
+beforeAll(async () => { process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me"; await truncateAll(); await runSeed(); });
+afterAll(async () => { await truncateAll(); await db.$disconnect(); });
+
+describe("Etapa 22 — readiness", () => {
+  it("ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos", async () => {
+    const r = await runReadiness({ DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" });
+    expect(r.status).toBe("BLOCKED");
+    const bloqueados = r.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id);
+    for (const id of ["AUTH_SECRET", "AUTH_URL", "APP_ENCRYPTION_KEY", "SITE_URL", "MP_CREDENTIALS", "MP_WEBHOOK_SECRET", "MP_WEBHOOK_URL", "EMAIL", "CATALOG_READY", "SHIPPING", "LEGAL_COMPANY", "LEGAL_POLICIES", "ADMIN"]) {
+      expect(bloqueados, id).toContain(id);
+    }
+    expect(r.checks.find((c) => c.id === "MIGRATIONS")!.status).toBe("READY");
+    expect(r.checks.find((c) => c.id === "ADMIN")!.detail).toMatch(/senha conhecida/);        // admin do seed usa senha de dev
+    expect(r.checks.find((c) => c.id === "UNQUOTED")!.status).toBe("READY");                  // allow_unquoted_shipping = false
+    expect(formatReadiness(r)).toContain("BLOCKED FOR PRODUCTION");
+  });
+
+  it("nunca imprime valor de segredo (relatório, JSON e texto)", async () => {
+    const r = await runReadiness(ENV_PRODUCAO);
+    const saida = JSON.stringify(r) + formatReadiness(r);
+    for (const v of Object.values(SEGREDOS)) expect(saida).not.toContain(v);
+    expect(r.checks.find((c) => c.id === "AUTH_SECRET")!.status).toBe("READY");
+    expect(r.checks.find((c) => c.id === "MP_WEBHOOK_URL")!.detail).toBe("https://loja.dominio-real.com.br/api/webhooks/mercadopago");
+  });
+
+  it("credencial de TESTE do Mercado Pago, segredo curto e domínio sem HTTPS são bloqueados", async () => {
+    const r = await runReadiness({ ...ENV_PRODUCAO, MP_ACCESS_TOKEN: "TEST-123", AUTH_SECRET: "curto", NEXT_PUBLIC_SITE_URL: "http://loja.dominio-real.com.br", APP_ENCRYPTION_KEY: "abc" });
+    const s = (id: string) => r.checks.find((c) => c.id === id)!;
+    expect(s("MP_CREDENTIALS")).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/TESTE/) });
+    expect(s("AUTH_SECRET").status).toBe("BLOCKED");
+    expect(s("APP_ENCRYPTION_KEY").status).toBe("BLOCKED");
+    expect(s("SITE_URL")).toMatchObject({ status: "BLOCKED", detail: "não usa HTTPS" });
+  });
+
+  it("com credenciais, domínio, dados legais, catálogo completo, frete e admin forte, não sobra BLOCKED", async () => {
+    // dados de TESTE, criados só nesta suíte para provar que o verificador libera quando tudo existe
+    const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
+    const off = await db.productOffer.findFirstOrThrow({ where: { productId: pix.id, packQty: 100 } });
+    await db.product.update({ where: { id: pix.id }, data: { needsReview: false, shortDescription: "descrição de teste" } });
+    await setChannelPrice(admin, { channelCode: "site", offerId: off.id, regularPriceCents: 4975 });
+    await addImage(admin, pix.id, { url: "/uploads/t.jpg" });
+    await updateProduct(admin, pix.id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+    await recordMovement(admin, { productId: pix.id, type: "in_", quantity: 100 });
+    await setProductStatus(admin, pix.id, "active");
+    for (const [k, v] of [["store.legal_name", "Razão Social de Teste LTDA"], ["store.cnpj", "00.000.000/0001-00"], ["store.address", "Endereço de teste"], ["store.origin_zip", "01001-000"], ["store.email", "contato@dominio-real.com.br"],
+      ["policies.privacy_html", "<p>teste</p>"], ["policies.returns_html", "<p>teste</p>"], ["policies.shipping_html", "<p>teste</p>"]] as const) await updateSetting(admin, k, v);
+    await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 30000, priceCents: 2500 }] } } });
+    await db.user.updateMany({ data: { passwordHash: await hash("Uma-Senha-Forte-De-Teste-2026!"), email: "dono@dominio-real.com.br" } });
+    const r = await runReadiness(ENV_PRODUCAO);
+    expect(r.checks.filter((c) => c.status === "BLOCKED")).toEqual([]);
+    expect(r.checks.find((c) => c.id === "CATALOG_READY")).toMatchObject({ status: "READY", detail: expect.stringMatching(/^1 produto/) });
+    expect(["READY", "WARNING"]).toContain(r.status);
+    expect(formatReadiness(r)).toContain("READY FOR PRODUCTION");
+  });
+
+  it("allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear", async () => {
+    await updateSetting(admin, "checkout.allow_unquoted_shipping", true);
+    expect((await runReadiness(ENV_PRODUCAO)).checks.find((c) => c.id === "UNQUOTED")!.status).toBe("WARNING");
+    await updateSetting(admin, "checkout.allow_unquoted_shipping", false);
+    await db.user.updateMany({ data: { passwordHash: await hash("admin123") } });
+    expect((await runReadiness(ENV_PRODUCAO)).checks.find((c) => c.id === "ADMIN")!.status).toBe("BLOCKED");
+    expect(KNOWN_WEAK_PASSWORDS).toContain("dev-only-change-me");
+  });
+
+  it("migration não aplicada é detectada", async () => {
+    // o banco de teste pode ter sido migrado pelo script psql de sandbox (`_local_migrations`) OU por `prisma migrate deploy`
+    // (`_prisma_migrations`, ex.: Windows) — `readiness` lê os dois; o teste tira a migration de TODOS os registros existentes
+    const NAME = "20260917180003_checkout_idempotency";
+    const [t] = await db.$queryRaw<{ prisma: string | null; local: string | null }[]>`SELECT to_regclass('public._prisma_migrations')::text AS prisma, to_regclass('public._local_migrations')::text AS local`;
+    expect(t.prisma || t.local).toBeTruthy();
+    if (t.local) await db.$executeRawUnsafe(`DELETE FROM "_local_migrations" WHERE name = '${NAME}'`);
+    if (t.prisma) await db.$executeRawUnsafe(`UPDATE "_prisma_migrations" SET rolled_back_at = now() WHERE migration_name = '${NAME}'`);
+    try {
+      const r = await runReadiness(ENV_PRODUCAO);
+      expect(r.checks.find((c) => c.id === "MIGRATIONS")).toMatchObject({ status: "BLOCKED", detail: expect.stringContaining(NAME) });
+    } finally {
+      if (t.local) await db.$executeRawUnsafe(`INSERT INTO "_local_migrations"(name) VALUES ('${NAME}') ON CONFLICT DO NOTHING`);
+      if (t.prisma) await db.$executeRawUnsafe(`UPDATE "_prisma_migrations" SET rolled_back_at = NULL WHERE migration_name = '${NAME}'`);
+    }
+  });
+});
+
+describe("Etapa 22 — guardas de produção", () => {
+  it("scripts de demonstração/fixture são bloqueados em produção e liberados em teste/E2E", () => {
+    expect(isProductionRuntime({ NODE_ENV: "production" })).toBe(true);
+    expect(isProductionRuntime({ NODE_ENV: "production", APP_ENV: "e2e" })).toBe(false);
+    expect(isProductionRuntime({ NODE_ENV: "development" })).toBe(false);
+    expect(() => assertNotProduction("publish-demo", { NODE_ENV: "production" })).toThrow(/bloqueado em produção/);
+    expect(() => assertNotProduction("publish-demo", { NODE_ENV: "production", APP_ENV: "e2e" })).not.toThrow();
+  });
+
+  it("senha fraca/de desenvolvimento do administrador é recusada em produção", () => {
+    const prod = { NODE_ENV: "production" };
+    for (const p of ["dev-only-change-me", "admin123", "curta", "somenteletrasminusculas"]) expect(() => assertStrongAdminPassword(p, prod)).toThrow(/fraca/);
+    expect(() => assertStrongAdminPassword("Uma-Senha-Forte-2026", prod)).not.toThrow();
+    expect(() => assertStrongAdminPassword("dev-only-change-me", { NODE_ENV: "development" })).not.toThrow();
+  });
+
+  it("o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção", async () => {
+    await db.userRole.deleteMany(); await db.user.deleteMany();
+    const antes = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV };
+    (process.env as Record<string, string>).NODE_ENV = "production"; delete process.env.APP_ENV;
+    try { await expect(runSeed()).rejects.toThrow(/fraca para produção|provisório/); }
+    finally { (process.env as Record<string, string | undefined>).NODE_ENV = antes.NODE_ENV; if (antes.APP_ENV) process.env.APP_ENV = antes.APP_ENV; }
+    expect(await db.user.count()).toBe(0); // nenhum admin fraco criado
+  });
+
+  it("todos os scripts de demonstração chamam a guarda antes de tocar no banco", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const arquivos = [...readdirSync("scripts/dev").filter((f) => f.endsWith(".ts")).map((f) => `scripts/dev/${f}`), "scripts/e2e/prepare-db.ts", "scripts/e2e/seed-attention.ts"];
+    for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMatch(/async function main\(\) \{\n\s+assertNotProduction\(/);
+  });
+});
+
+describe("Etapa 22 — headers de segurança", () => {
+  it("HTTPS: CSP, anti-framing, nosniff, referrer e HSTS; HTTP: sem HSTS", () => {
+    const https = Object.fromEntries(buildSecurityHeaders({ siteUrl: "https://loja.dominio-real.com.br", s3PublicUrl: "https://cdn.dominio-real.com.br/x" }).map((h) => [h.key, h.value]));
+    expect(https["Strict-Transport-Security"]).toMatch(/max-age=31536000/);
+    expect(https["X-Frame-Options"]).toBe("DENY");
+    expect(https["X-Content-Type-Options"]).toBe("nosniff");
+    expect(https["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+    const csp = https["Content-Security-Policy"];
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toMatch(/img-src [^;]*data:/);                      // QR Code do PIX em base64
+    expect(csp).toMatch(/img-src [^;]*https:\/\/cdn\.dominio-real\.com\.br/);
+    expect(csp).toMatch(/script-src [^;]*https:\/\/sdk\.mercadopago\.com/);
+    expect(csp).toMatch(/frame-src [^;]*mercadopago/);
+    expect(csp).not.toContain("unsafe-eval");                       // só em desenvolvimento
+    const http = Object.fromEntries(buildSecurityHeaders({ siteUrl: "http://localhost:3000" }).map((h) => [h.key, h.value]));
+    expect(http["Strict-Transport-Security"]).toBeUndefined();
+    expect(http["Content-Security-Policy"]).not.toContain("upgrade-insecure-requests");
+  });
+});
+
+describe("Etapa 22 — imagens persistentes", () => {
+  it("rota /uploads serve imagem do diretório configurado e bloqueia traversal e tipos não permitidos", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "uploads-"));
+    process.env.UPLOAD_DIR = dir;
+    mkdirSync(path.join(dir, "products", "p1"), { recursive: true });
+    writeFileSync(path.join(dir, "products", "p1", "a.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
+    writeFileSync(path.join(dir, "segredo.txt"), "nao");
+    const envMod = await import("@config/env");
+    (envMod.env as { UPLOAD_DIR?: string }).UPLOAD_DIR = dir;
+    const { GET } = await import("@/app/uploads/[...path]/route");
+    const call = (p: string[]) => GET(new Request("http://x"), { params: Promise.resolve({ path: p }) });
+    const ok = await call(["products", "p1", "a.jpg"]);
+    expect(ok.status).toBe(200); expect(ok.headers.get("content-type")).toBe("image/jpeg");
+    expect((await call(["..", "..", "etc", "passwd"])).status).toBe(404);
+    expect((await call(["segredo.txt"])).status).toBe(404);
+    expect((await call(["products", "p1", "nao-existe.jpg"])).status).toBe(404);
+    expect((await call([".env"])).status).toBe(404);
+    const { LocalFileStorage } = await import("@/integrations/storage/local/local-storage");
+    const saved = await new LocalFileStorage().put("products/p2/b.png", Buffer.from([1, 2, 3]));
+    expect(saved.url).toBe("/uploads/products/p2/b.png");
+    expect((await call(["products", "p2", "b.png"])).status).toBe(200); // gravado fora de public/ e servido pela rota
+  });
+});
+
+describe("Etapa 22 — jobs e health", () => {
+  it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos
+    for (const job of JOBS) {
+      expect((await runWithLock(job)).status).toBe("ok");
+      expect((await runWithLock(job)).status).toBe("ok");
+    }
+  });
+
+  it("duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres)", async () => {
+    let execucoes = 0;
+    const lento = { name: "teste", lockKey: 99_999, everySeconds: 1, run: async () => { execucoes += 1; await new Promise((r) => setTimeout(r, 300)); return execucoes; } };
+    const [a, b] = await Promise.all([runWithLock(lento), runWithLock(lento)]);
+    expect([a.status, b.status].sort()).toEqual(["ok", "skipped"]);
+    expect(execucoes).toBe(1);
+  });
+
+  it("health responde ok com banco e não expõe configuração", async () => {
+    const { GET } = await import("@/app/api/health/route");
+    const res = await GET();
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, db: "ok" });
+    expect(JSON.stringify(body)).not.toMatch(/DATABASE_URL|postgres|secret|token/i);
+  });
+});
+
+describe("Etapa 23A — regressão do pacote de exportação", () => {
+  it("o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { mkdtempSync, existsSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    const zip = path.join(dir, "pacote.zip");
+    execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pipe", timeout: 180_000 });
+    execFileSync("unzip", ["-q", zip, "-d", dir]);
+    const raiz = path.join(dir, path.basename(process.cwd()));
+    // pastas de código cujo NOME coincide com o de artefatos excluídos — foi assim que o pacote anterior quebrou
+    for (const f of ["src/modules/storage/storage.service.ts", "src/modules/storage/ports/file-storage.ts", "src/integrations/storage/local/local-storage.ts",
+      "src/integrations/storage/s3/s3-storage.ts", "src/app/uploads/[...path]/route.ts", "package.json", "pnpm-lock.yaml", ".env.example"]) {
+      expect(existsSync(path.join(raiz, f)), f).toBe(true);
+    }
+    for (const f of [".env", "node_modules", ".next", "src/generated", "storage", "backups"]) expect(existsSync(path.join(raiz, f)), f).toBe(false);
+  }, 240_000);
+});

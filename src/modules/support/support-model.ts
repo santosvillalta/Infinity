@@ -1,0 +1,72 @@
+/**
+ * ATENDIMENTO — regras PURAS (sem banco): texto seguro, leitura/não lida, efeito de cada mensagem no estado, decisão de
+ * notificação e assunto gerado pelo servidor. Testado em `__tests__/support-model.test.ts`.
+ */
+import { categoryLabel, supportConfig, type SupportStatus } from "@config/support";
+
+/**
+ * Texto de mensagem: TEXTO SIMPLES. Remove controles (menos quebra de linha/tab), caracteres de direção (bidi — usados
+ * para disfarçar texto) e zero-width; normaliza quebras. `<`, `>`, `&` e "javascript:" ficam como TEXTO — a tela escapa
+ * (React) e nada é renderizado como HTML/Markdown/link. Retorna null se sobrar menos que o mínimo.
+ */
+export function cleanMessage(raw: unknown, max: number = supportConfig.messageMax): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .replace(/[​-‏‪-‮⁦-⁩﻿]/g, "")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim();
+  if (s.length < supportConfig.messageMin || s.length > max) return null;
+  return s;
+}
+
+/** Há algo novo para quem lê? (último do OUTRO lado depois da última leitura). */
+export function hasUnread(lastFromOtherSide: Date | null | undefined, lastRead: Date | null | undefined): boolean {
+  if (!lastFromOtherSide) return false;
+  return !lastRead || lastFromOtherSide.getTime() > lastRead.getTime();
+}
+
+/** Cliente escreveu: sempre volta para a equipe; se estava resolvido, REABRE (política simples, documentada). */
+export function onCustomerMessage(status: SupportStatus): { to: SupportStatus; reopened: boolean } {
+  return { to: "waiting_staff", reopened: status === "resolved" };
+}
+
+/**
+ * 26A.2 — relógio da equipe quando o CLIENTE escreve: se a equipe já devia resposta, a espera CONTINUA (mensagens
+ * seguidas não zeram o tempo — nem escondem atraso, nem viram forma de "furar a fila"); senão começa agora.
+ */
+export function waitingSinceOnCustomerMessage(status: SupportStatus, current: Date | null, now: Date): Date {
+  return status === "waiting_staff" && current ? current : now;
+}
+
+/** Equipe respondeu: aguarda o cliente — ou fica resolvido quando a pessoa marcou "responder e resolver". */
+export function onStaffReply(resolveAfter: boolean): { to: SupportStatus } {
+  return { to: resolveAfter ? "resolved" : "waiting_customer" };
+}
+
+/**
+ * E-mail de "nova resposta": um por resposta, MAS sem empilhar avisos que a pessoa ainda não viu. Se já houve aviso de
+ * resposta e o cliente não abriu o atendimento desde então, a nova resposta não gera outro e-mail (ela aparece na conta).
+ */
+export function shouldNotifyCustomer(previousNotifiedAt: Date | null | undefined, customerLastReadAt: Date | null | undefined): boolean {
+  if (!previousNotifiedAt) return true;
+  return !!customerLastReadAt && customerLastReadAt.getTime() >= previousNotifiedAt.getTime();
+}
+
+/** Assunto gerado no servidor (sem texto livre): "Entrega · Pedido #123", "Devolução do pedido #123", "Manutenção de painel". */
+export function subjectFor(category: string, orderNumber: string | null, isReturn = false): string {
+  if (isReturn && orderNumber) return `Devolução do pedido #${orderNumber}`;
+  return orderNumber ? `${categoryLabel(category)} · Pedido #${orderNumber}` : categoryLabel(category);
+}
+
+/** Trecho curto da última mensagem (só painel). */
+export function snippet(body: string, max: number = supportConfig.snippetMax): string {
+  const one = body.replace(/\s+/g, " ").trim();
+  return one.length > max ? `${one.slice(0, max - 1)}…` : one;
+}
+
+/** Textos das mensagens de SISTEMA (só eventos úteis). O texto vem daqui, nunca do usuário. */
+export const SYSTEM_TEXT: Record<string, string> = {
+  reopened_by_customer: "Atendimento reaberto pela sua nova mensagem.",
+  reopened_by_staff: "Atendimento reaberto pela equipe.",
+  resolved: "Atendimento marcado como resolvido.",
+};

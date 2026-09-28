@@ -1,0 +1,39 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { runAdminAction } from "@/lib/admin-action";
+import { fromDecimal } from "@/lib/money";
+import { setChannelPrice, setPriceTiers } from "@/modules/pricing/pricing.service";
+import { db } from "@/lib/db";
+
+const money = (v: FormDataEntryValue | null) => (v && String(v).trim() ? fromDecimal(String(v)) : null);
+const date = (v: FormDataEntryValue | null) => (v && String(v).trim() ? new Date(`${v}:00-03:00`) : null); // datetime-local em horário de SP
+const back = (offerId: string, r: { error?: string }) => { revalidatePath("/admin/precos"); revalidatePath(`/admin/precos/${offerId}`); redirect(`/admin/precos/${offerId}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
+
+/** Tela simples: só o novo preço. O sistema decide canal (site), vigência, histórico, auditoria. */
+export async function quickPriceAction(fd: FormData) {
+  const offerId = String(fd.get("offerId"));
+  const r = await runAdminAction(async (u) => {
+    const current = await db.channelPrice.findFirst({ where: { offerId, channel: { code: "site" } } });
+    await setChannelPrice(u, { channelCode: "site", offerId, regularPriceCents: money(fd.get("price")), isActive: true,
+      promoPriceCents: current?.promoPriceCents, promoStartsAt: current?.promoStartsAt, promoEndsAt: current?.promoEndsAt, wholesalePriceCents: current?.wholesalePriceCents, wholesaleMinQty: current?.wholesaleMinQty });
+  });
+  back(offerId, r);
+}
+/** "Mais opções": promocional com período, atacado, ativo/inativo. */
+export async function advancedPriceAction(fd: FormData) {
+  const offerId = String(fd.get("offerId"));
+  const r = await runAdminAction(async (u) => {
+    await setChannelPrice(u, { channelCode: "site", offerId, regularPriceCents: money(fd.get("price")), promoPriceCents: money(fd.get("promo")), promoStartsAt: date(fd.get("promoStart")), promoEndsAt: date(fd.get("promoEnd")),
+      wholesalePriceCents: money(fd.get("wholesale")), wholesaleMinQty: fd.get("wholesaleMin") ? Number(fd.get("wholesaleMin")) : null, isActive: fd.get("isActive") === "on" });
+  });
+  back(offerId, r);
+}
+export async function tiersAction(fd: FormData) {
+  const offerId = String(fd.get("offerId")); const channelPriceId = String(fd.get("channelPriceId"));
+  const r = await runAdminAction(async (u) => {
+    const tiers = String(fd.get("tiers") ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [q, p] = l.split(/[;=]/); return { minQty: Number(q), unitPriceCents: fromDecimal(p.trim()) }; });
+    await setPriceTiers(u, channelPriceId, tiers);
+  });
+  back(offerId, r);
+}

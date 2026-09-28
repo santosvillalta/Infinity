@@ -1,0 +1,52 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { runAdminAction, formToObject } from "@/lib/admin-action";
+import { backWith } from "@/lib/admin-feedback";
+import { fromDecimal } from "@/lib/money";
+import * as S from "@/modules/shipping/shipping-admin.service";
+import type { ShippingOption } from "@/modules/shipping/ports/shipping-provider";
+
+const done = (r: { error?: string }, ok: string, hash = "") => { revalidatePath("/admin/frete"); backWith(`/admin/frete${hash}`, r, ok); };
+
+export async function saveOriginAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => { await S.setOriginAndPickup(u, formToObject(fd)); });
+  done(r, "Origem e retirada salvas.");
+}
+export async function addRuleAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => {
+    const price = String(fd.get("price") ?? "").trim();
+    if (!price) return { error: "Informe o valor do frete para esta faixa (use 0 somente se for grátis de propósito)." };
+    await S.addTableRule(u, { zipFrom: fd.get("zipFrom"), zipTo: fd.get("zipTo"), maxWeightKg: String(fd.get("maxWeightKg") ?? "").replace(",", "."), priceCents: fromDecimal(price), etaDays: fd.get("etaDays") || null });
+  });
+  done(r, "Faixa de frete adicionada.", "#tabela");
+}
+export async function removeRuleAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => { await S.removeTableRule(u, Number(fd.get("index"))); });
+  done(r, "Faixa removida.", "#tabela");
+}
+export async function saveTableOptionsAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => {
+    const free = String(fd.get("freeAbove") ?? "").trim();
+    await S.setTableOptions(u, { displayName: fd.get("displayName"), freeAboveCents: free ? fromDecimal(free) : null, isActive: fd.get("isActive") === "on" });
+  });
+  done(r, "Opções da tabela salvas.", "#tabela");
+}
+
+export type QuoteTestState = { error?: string; options?: (ShippingOption & { priceLabel: string })[]; unavailable?: string | null; zip?: string };
+export async function testQuoteAction(_: QuoteTestState, fd: FormData): Promise<QuoteTestState> {
+  let out: Awaited<ReturnType<typeof S.testShippingQuote>> | null = null;
+  const r = await runAdminAction(async (u) => {
+    out = await S.testShippingQuote(u, { destinationZip: fd.get("destinationZip"), offerId: fd.get("offerId") || null, quantity: fd.get("quantity") || 1,
+      weightKg: String(fd.get("weightKg") ?? "").replace(",", ".") || null, heightCm: fd.get("heightCm") || null, widthCm: fd.get("widthCm") || null, lengthCm: fd.get("lengthCm") || null,
+      subtotalCents: String(fd.get("subtotal") ?? "").trim() ? fromDecimal(String(fd.get("subtotal"))) : 0 });
+  });
+  if (r.error || !out) return { error: r.error ?? "Não foi possível testar." };
+  const o = out as Awaited<ReturnType<typeof S.testShippingQuote>>;
+  const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return { zip: String(fd.get("destinationZip")), unavailable: o.unavailableReason,
+    options: o.options.map((x) => ({ ...x, priceLabel:
+      x.providerId === "pickup" ? "Sem custo (cliente retira)"
+      : x.priceStatus === "free" ? "Grátis (frete grátis configurado)"
+      : x.priceStatus === "not_quoted" ? "A combinar (sem cotação)"
+      : brl(x.priceCents) })) };
+}

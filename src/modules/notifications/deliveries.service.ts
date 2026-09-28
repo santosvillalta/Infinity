@@ -1,0 +1,100 @@
+/**
+ * LOG DE ENTREGA + RETRY (Etapa 26). Padrão "outbox": a linha `pending` nasce NA MESMA transação da mensagem; o envio
+ * acontece depois do commit. Assim:
+ *  - e-mail fora ≠ atendimento fora: a mensagem já está gravada, a falha só vira `failed` (código) e o job tenta de novo;
+ *  - retry nunca duplica a mensagem (só reenvia o aviso) e nunca manda o mesmo aviso duas vezes: `event_key` único +
+ *    "claim" atômico (UPDATE … WHERE status <> 'sent' AND next_attempt_at <= now()) antes de chamar o provedor;
+ *  - sem Resend configurado NÃO fingimos envio: `failed/not_configured` (o adapter de console nem é chamado — ele
+ *    registraria o destinatário no log).
+ * Nada de destinatário, assunto, corpo ou mensagem do provedor gravado aqui: só template, entidade, status e código.
+ */
+import { db, Prisma } from "@/lib/db";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
+import { supportConfig } from "@config/support";
+import { getEmailSender } from "./notifications.service";
+import { publicBaseUrl, supportTemplates, type SupportTemplate } from "./templates";
+
+type Tx = Prisma.TransactionClient;
+export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
+const RETRYABLE: DeliveryError[] = ["send_failed", "not_configured"];
+
+/** Enfileira (idempotente pelo `eventKey`). Chame DENTRO da transação que criou o fato. */
+export async function enqueueDelivery(tx: Tx, d: { eventKey: string; template: SupportTemplate; entityType: "support_case"; entityId: string }, now = new Date()) {
+  // tempos pelo relógio da APLICAÇÃO (o claim compara com ele): misturar com now() do banco deixava a entrega presa
+  // em "pending" quando o relógio do Postgres/Docker estava à frente (achado dos testes; mesma classe do risco da 23C.2)
+  await tx.notificationDelivery.createMany({ data: [{ ...d, channel: "email", nextAttemptAt: now, createdAt: now, updatedAt: now }], skipDuplicates: true });
+}
+
+/** Monta o e-mail do atendimento lendo o estado ATUAL (destinatário resolvido na hora; nada guardado). */
+async function renderSupport(template: SupportTemplate, caseId: string, eventKey: string) {
+  const c = await db.supportCase.findUnique({ where: { id: caseId }, select: { number: true, category: true, status: true, customer: { select: { email: true, deletedAt: true } }, order: { select: { number: true } } } });
+  if (!c) return { error: "entity_missing" as const };
+  if (!c.customer.email || c.customer.deletedAt) return { error: "no_recipient" as const };
+  const base = publicBaseUrl();
+  if (!base) return { error: "no_public_url" as const };
+  const ctx = { number: String(c.number), category: c.category, orderNumber: c.order ? String(c.order.number) : null, link: `${base}/minha-conta/suporte/${c.number}` };
+  const mail = template === "support_reply" ? supportTemplates.support_reply({ ...ctx, resolved: eventKey.endsWith(":resolved") }) : supportTemplates[template](ctx);
+  return { to: c.customer.email, mail };
+}
+
+/**
+ * Tenta UMA entrega. `force` (reenvio manual) ignora a espera, nunca o "já enviado". Devolve o status final.
+ * Nunca lança por falha do provedor.
+ */
+export async function deliver(id: string, opts: { force?: boolean; now?: Date } = {}): Promise<"sent" | "failed" | "skipped"> {
+  const now = opts.now ?? new Date();
+  const next = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
+  // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
+  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number }[]>`
+    UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
+    WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
+    RETURNING id, template, entity_id::text, event_key, attempts`;
+  const d = claimed[0];
+  if (!d) return "skipped";
+  const fail = async (code: DeliveryError, provider: string | null = null) => {
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, updatedAt: new Date() } });
+    console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
+    return "failed" as const;
+  };
+  const r = await renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key).catch(() => ({ error: "send_failed" as const }));
+  if ("error" in r && r.error) return fail(r.error);
+  if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");
+  const sender = getEmailSender();
+  if (sender.id === "console") return fail("not_configured", "console");
+  try {
+    await sender.send({ to: r.to, ...r.mail });
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
+    return "sent";
+  } catch {
+    return fail("send_failed", sender.id);
+  }
+}
+
+/** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis, com teto de tentativas. */
+export async function retryDeliveries(now = new Date()) {
+  const due = await db.notificationDelivery.findMany({
+    where: { nextAttemptAt: { lte: now }, attempts: { lt: supportConfig.emailRetry.maxAttempts },
+      OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
+    orderBy: { nextAttemptAt: "asc" }, take: supportConfig.emailRetry.batch, select: { id: true } });
+  const out = { sent: 0, failed: 0, skipped: 0 };
+  for (const x of due) out[await deliver(x.id, { now })] += 1;
+  return out;
+}
+
+/** Entregas de um atendimento (painel): status e código — nada de destinatário. */
+export const deliveriesFor = (caseId: string) => db.notificationDelivery.findMany({ where: { entityType: "support_case", entityId: caseId }, orderBy: { createdAt: "desc" }, take: 20,
+  select: { id: true, template: true, status: true, attempts: true, lastError: true, provider: true, sentAt: true, createdAt: true } });
+
+/** Reenvio manual pelo painel (`support.manage`), auditado. Já enviado → recusado (não duplica aviso). */
+export async function resendDelivery(user: SessionUser, id: string) {
+  requirePermission(user, "support.manage");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundError("Envio");
+  const d = await db.notificationDelivery.findUnique({ where: { id }, select: { id: true, status: true, entityId: true, template: true } });
+  if (!d) throw new NotFoundError("Envio");
+  if (d.status === "sent") throw new ValidationError("Este aviso já foi enviado — nada foi repetido.", "id");
+  const r = await deliver(d.id, { force: true });
+  await audit({ actorType: "user", actorId: user.id, action: "support.email.resend", entityType: "support_case", entityId: d.entityId, after: { template: d.template, result: r } });
+  return r;
+}

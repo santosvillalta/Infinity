@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+node_modules
+.next
+storage
+public/uploads
+test-results
+playwright-report
+*.log
+*.tsbuildinfo
+.git
+backups
+.next-preview
+.next-e2e
+# qualquer distDir alternativo de build/teste (NEXT_DIST_DIR=.next-<nome>)
+.next-*

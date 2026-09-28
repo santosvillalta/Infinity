@@ -1,0 +1,270 @@
+@import "tailwindcss";
+:root { --background: #ffffff; --foreground: #111827; }
+@media (prefers-color-scheme: dark) { :root { --background: #0b1220; --foreground: #e5e7eb; } }
+body { background: var(--background); color: var(--foreground); }
+
+/* ===== Loja pública — fundação visual (Etapa 24A.1) =====
+   Tudo escopado em `.store` (layout de `app/(storefront)`): o painel admin não é afetado.
+   Base neutra (off-white / grafite); RGB só como acento de marca, estados e microinterações. */
+@theme inline {
+  --color-st-bg: var(--st-bg);
+  --color-st-surface: var(--st-surface);
+  --color-st-soft: var(--st-soft);
+  --color-st-ink: var(--st-ink);
+  --color-st-muted: var(--st-muted);
+  --color-st-line: var(--st-line);
+  --color-st-line-strong: var(--st-line-strong);
+}
+
+/* ===== Painel admin — tokens semânticos (Etapa 26A.1) =====
+   Escopo `.adm` (casca do painel): a loja não é afetada. Grafite/off-white, RGB só como acento.
+   Use as classes semânticas (`bg-ad-raised`, `text-ad-muted`, `border-ad-line`…) em código novo.
+   A escala `slate` do Tailwind é REMAPEADA aqui para um grafite neutro: as telas antigas perdem o tom azulado
+   sem precisar reescrever cada página (utilitários do Tailwind v4 leem `var(--color-slate-*)`). */
+@theme inline {
+  --color-ad-base: var(--ad-base);
+  --color-ad-raised: var(--ad-raised);
+  --color-ad-subtle: var(--ad-subtle);
+  --color-ad-ink: var(--ad-ink);
+  --color-ad-ink-2: var(--ad-ink-2);
+  --color-ad-muted: var(--ad-muted);
+  --color-ad-line: var(--ad-line);
+  --color-ad-line-strong: var(--ad-line-strong);
+  --color-ad-accent: var(--ad-accent);
+  --color-ad-on-accent: var(--ad-on-accent);
+  --color-ad-focus: var(--ad-focus);
+  --color-ad-success: var(--ad-success); --color-ad-success-bg: var(--ad-success-bg);
+  --color-ad-warning: var(--ad-warning); --color-ad-warning-bg: var(--ad-warning-bg);
+  --color-ad-info: var(--ad-info); --color-ad-info-bg: var(--ad-info-bg);
+  --color-ad-danger: var(--ad-danger); --color-ad-danger-bg: var(--ad-danger-bg);
+  --color-ad-neutral: var(--ad-neutral); --color-ad-neutral-bg: var(--ad-neutral-bg);
+}
+.adm {
+  /* superfícies */
+  --ad-base: #f5f5f2;        /* fundo da página */
+  --ad-raised: #ffffff;      /* cartões, painéis */
+  --ad-subtle: #eeeeea;      /* áreas secundárias, sidebar, cabeçalho de tabela */
+  /* texto */
+  --ad-ink: #17181c; --ad-ink-2: #3c3f46; --ad-muted: #62656d;
+  /* bordas */
+  --ad-line: #e2e2dd; --ad-line-strong: #c8c8c2;
+  /* ação principal = grafite; foco = azul do RGB (sempre visível) */
+  --ad-accent: #17181c; --ad-on-accent: #f5f5f2; --ad-focus: #2f6fed;
+  --ad-rgb: linear-gradient(90deg, #ff4a5a, #19c37d 50%, #3b7bff);
+  /* situação — cor nunca sozinha: sempre com texto */
+  --ad-success: #106b45; --ad-success-bg: #e6f4ec;
+  --ad-warning: #8a5300; --ad-warning-bg: #fbf0db;
+  --ad-info: #0b5d86;    --ad-info-bg: #e3f1f8;
+  --ad-danger: #a4232e;  --ad-danger-bg: #fbe7e8;
+  --ad-neutral: #4a4d54; --ad-neutral-bg: #ededea;
+  --ad-shadow: 0 1px 2px rgb(23 24 28 / 0.05), 0 8px 24px -16px rgb(23 24 28 / 0.25);
+  /* séries dos gráficos (26A.3b): cada métrica tem sua cor fixa; situação usa success/warning/danger */
+  --ad-c-revenue: #2f6fed; --ad-c-orders: #7c4dcc; --ad-c-profit: #12915a; --ad-c-ticket: #d9731a;
+  --ad-c-conv: #0e8fa3; --ad-c-site: #2f6fed; --ad-c-ml: #e0a800;
+  --color-slate-50: #f7f7f5; --color-slate-100: #efefec; --color-slate-200: #e2e2dd; --color-slate-300: #cbcbc5;
+  --color-slate-400: #9c9ea4; --color-slate-500: #6c6f77; --color-slate-600: #53565d; --color-slate-700: #3c3f46;
+  --color-slate-800: #2a2c31; --color-slate-900: #1d1e22; --color-slate-950: #141518;
+  background: var(--ad-base); color: var(--ad-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .adm {
+    /* grafite (não azul-marinho, não preto puro) */
+    --ad-base: #18191c; --ad-raised: #212226; --ad-subtle: #1c1d20;
+    --ad-ink: #ecebe7; --ad-ink-2: #c9c8c3; --ad-muted: #a09fa0;
+    --ad-line: #303136; --ad-line-strong: #45474d;
+    --ad-accent: #ecebe7; --ad-on-accent: #18191c; --ad-focus: #6f9bff;
+    --ad-success: #7fd8a8; --ad-success-bg: #193025;
+    --ad-warning: #f2c46b; --ad-warning-bg: #33291a;
+    --ad-info: #8cc9ea;    --ad-info-bg: #172a35;
+    --ad-danger: #f3979e;  --ad-danger-bg: #3a1c1f;
+    --ad-neutral: #c9c8c3; --ad-neutral-bg: #2a2b2f;
+    --ad-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -16px rgb(0 0 0 / 0.6);
+    --ad-c-revenue: #6f9bff; --ad-c-orders: #b193f0; --ad-c-profit: #4fd08f; --ad-c-ticket: #f5a05a;
+    --ad-c-conv: #4cc6d8; --ad-c-site: #6f9bff; --ad-c-ml: #f2cc4a;
+    /* a escala slate NÃO inverte no escuro (as telas usam `dark:*-slate-*` pressupondo a ordem normal);
+       só os extremos escuros ficam grafite em vez de quase-preto */
+    --color-slate-900: #212226; --color-slate-950: #18191c;
+  }
+}
+.adm :focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+.adm .ad-rgb-line { height: 2px; background: var(--ad-rgb); }
+@media (prefers-reduced-motion: reduce) { .adm *, .adm *::before, .adm *::after { animation: none !important; transition-duration: 0.01ms !important; } }
+
+/* Em `@layer components`: utilitários do Tailwind (ex.: `lg:hidden`, `w-full`) continuam tendo prioridade. */
+@layer components {
+.store {
+  --st-bg: #f6f6f3;
+  --st-surface: #ffffff;
+  --st-soft: #efefeb;
+  --st-ink: #16181d;
+  --st-muted: #5b606a;
+  --st-line: #e3e3de;
+  --st-line-strong: #c9c9c3;
+  --st-r: #ff4a5a;
+  --st-g: #19c37d;
+  --st-b: #3b7bff;
+  --st-rgb: linear-gradient(90deg, var(--st-r), var(--st-g) 50%, var(--st-b));
+  --st-shadow: 0 1px 2px rgb(22 24 29 / 0.04), 0 12px 32px -12px rgb(22 24 29 / 0.18);
+  --st-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  background: var(--st-bg);
+  color: var(--st-ink);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .store {
+    --st-bg: #0f1013;
+    --st-surface: #16171b;
+    --st-soft: #1d1f24;
+    --st-ink: #ededea;
+    --st-muted: #a2a6ae;
+    --st-line: #26282e;
+    --st-line-strong: #383b43;
+    --st-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
+  }
+}
+
+/* Largura das páginas: as páginas existentes mantêm 72rem + 1rem de respiro (igual ao layout anterior).
+   Uma página que declara `data-layout="full"` (a Home) ocupa a largura toda e cuida do próprio container. */
+.store .st-page { width: 100%; max-width: 72rem; margin-inline: auto; padding: 1rem; }
+.store .st-page:has(> [data-layout="full"]) { max-width: none; padding: 0; }
+
+/* Foco sempre visível e equivalente ao hover. */
+.store :focus-visible { outline: 2px solid var(--st-ink); outline-offset: 3px; border-radius: 6px; }
+
+/* Faixa RGB de marca (fina, nunca área grande). */
+.store .st-rgb-line { height: 2px; background: var(--st-rgb); }
+
+/* Link de navegação: sublinhado RGB que se preenche da esquerda. */
+.store .st-link {
+  background-image: var(--st-rgb);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 2px;
+  transition: background-size 260ms var(--st-ease), color 160ms ease;
+}
+.store .st-link[aria-current="page"] { background-size: 100% 2px; }
+.store .st-link:focus-visible, .store a:focus-visible > .st-link { background-size: 100% 2px; }
+
+/* Botões. */
+.store .st-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  min-height: 3rem; padding: 0 1.4rem; border-radius: 999px; font-weight: 600; font-size: 0.95rem; white-space: nowrap;
+  overflow: hidden; isolation: isolate;
+  transition: transform 180ms var(--st-ease), box-shadow 220ms var(--st-ease), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.store .st-btn-primary { background: var(--st-ink); color: var(--st-bg); }
+.store .st-btn-primary::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--st-rgb);
+  transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--st-ease);
+}
+.store .st-btn-secondary { background: var(--st-surface); color: var(--st-ink); border: 1px solid var(--st-line-strong); }
+.store .st-btn:focus-visible { transform: translateY(-1px); box-shadow: var(--st-shadow); }
+.store .st-btn-primary:focus-visible::after { transform: scaleX(1); }
+.store .st-btn:active { transform: translateY(0) scale(0.985); }
+.store .st-shift { transition: transform 220ms var(--st-ease); }
+.store .st-btn:focus-visible .st-shift, .store .st-card:focus-within .st-shift { transform: translateX(3px); }
+
+/* Botão de ícone (menu, carrinho): alvo de toque ≥ 44px. */
+.store .st-icon-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.75rem; min-height: 2.75rem; border-radius: 999px;
+  transition: background-color 160ms ease, transform 160ms var(--st-ease);
+}
+.store .st-icon-btn:active { transform: scale(0.94); background: var(--st-soft); }
+
+/* Cartão de intenção: eleva, ganha borda e uma faixa RGB que se preenche no topo.
+   Só transform/sombra — nada muda de tamanho, então o layout não pula. */
+.store .st-card {
+  position: relative; background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 1.25rem;
+  transition: transform 260ms var(--st-ease), box-shadow 260ms var(--st-ease), border-color 200ms ease;
+}
+.store .st-card::before {
+  content: ""; position: absolute; left: 1.25rem; right: 1.25rem; top: -1px; height: 2px; border-radius: 2px;
+  background: var(--st-rgb); transform: scaleX(0); transform-origin: left; transition: transform 420ms var(--st-ease);
+}
+.store .st-card:focus-within { transform: translateY(-3px); box-shadow: var(--st-shadow); border-color: var(--st-line-strong); }
+.store .st-card:focus-within::before { transform: scaleX(1); }
+.store .st-card:active { transform: translateY(-1px); }
+/* Link "esticado": o CTA principal cobre o cartão inteiro (toque em qualquer ponto); links secundários ficam acima. */
+.store .st-stretch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.store .st-above { position: relative; z-index: 1; }
+
+/* Faixa de destaque (manutenção): grafite nos dois temas, texto claro. */
+.store .st-band { --st-band-ink: #f2f1ec; --st-band-muted: #a9adb5; --st-band-line: #2e3139; background: #15171c; color: var(--st-band-ink); }
+@media (prefers-color-scheme: dark) { .store .st-band { background: #1b1d23; box-shadow: inset 0 0 0 1px var(--st-line); } }
+.store .st-band :focus-visible { outline-color: var(--st-band-ink); }
+.store .st-btn-light { background: var(--st-band-ink, #f2f1ec); color: #15171c; }
+.store .st-btn-light::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--st-rgb);
+  transform: scaleX(0); transform-origin: left; transition: transform 320ms var(--st-ease);
+}
+.store .st-btn-light:focus-visible::after { transform: scaleX(1); }
+.store .st-btn-outline-light { color: var(--st-band-ink, #f2f1ec); border: 1px solid var(--st-band-line, #2e3139); }
+
+/* Tile de categoria: ícone desliza, fundo preenche suavemente. */
+.store .st-tile {
+  position: relative; display: flex; align-items: center; gap: 0.85rem; min-height: 4.25rem; padding: 0.9rem 1rem;
+  background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 1rem; overflow: hidden; isolation: isolate;
+  transition: transform 220ms var(--st-ease), border-color 200ms ease, box-shadow 240ms var(--st-ease);
+}
+.store .st-tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--st-soft); transform: scaleX(0); transform-origin: left; transition: transform 360ms var(--st-ease); }
+.store .st-tile-icon { transition: transform 260ms var(--st-ease); }
+.store .st-tile:focus-visible { border-color: var(--st-ink); }
+.store .st-tile:focus-visible::before { transform: scaleX(1); }
+.store .st-tile:active { transform: scale(0.985); }
+
+/* Card de produto expansivo. A faixa extra sobe DENTRO da área da imagem (overflow hidden): não cobre o card
+   vizinho nem empurra o layout. Escala pequena (3%) cabe no espaço entre cards e no respiro do container. */
+.store .st-product {
+  position: relative; display: flex; flex-direction: column; height: 100%; background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 1rem;
+  transition: transform 300ms var(--st-ease), box-shadow 300ms var(--st-ease), border-color 200ms ease;
+}
+.store .st-zoom { transition: transform 600ms var(--st-ease); }
+.store .st-product-more {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 0.7rem 0.95rem 0.8rem;
+  background: color-mix(in srgb, var(--st-surface) 90%, transparent); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--st-line);
+  opacity: 0; visibility: hidden; transform: translateY(100%);
+  transition: opacity 180ms ease, transform 300ms var(--st-ease), visibility 0s linear 300ms;
+}
+.store .st-product:active { transform: scale(0.985); }
+@media (hover: none) { .store .st-product-more { display: none; } }
+
+/* Hover só em dispositivos com ponteiro fino — no toque nada depende dele. */
+@media (hover: hover) {
+  .store .st-btn-light:hover::after { transform: scaleX(1); }
+  .store .st-btn-outline-light:hover { border-color: var(--st-band-ink, #f2f1ec); }
+  .store .st-tile:hover { transform: translateY(-2px); border-color: var(--st-line-strong); box-shadow: var(--st-shadow); }
+  .store .st-tile:hover::before { transform: scaleX(1); }
+  .store .st-tile:hover .st-tile-icon { transform: translateX(2px) rotate(-6deg); }
+  .store .st-tile:hover .st-shift { transform: translateX(3px); }
+  .store .st-product:hover, .store .st-product:focus-visible {
+    z-index: 20; transform: translateY(-4px) scale(1.03); box-shadow: var(--st-shadow); border-color: var(--st-line-strong);
+  }
+  .store .st-product:hover .st-zoom, .store .st-product:focus-visible .st-zoom { transform: scale(1.07); }
+  .store .st-product:hover .st-product-more, .store .st-product:focus-visible .st-product-more {
+    opacity: 1; visibility: visible; transform: translateY(0); transition: opacity 160ms ease, transform 300ms var(--st-ease), visibility 0s;
+  }
+  .store .st-product:hover .st-shift, .store .st-product:focus-visible .st-shift { transform: translateX(3px); }
+  .store .st-link:hover, .store a:hover > .st-link { background-size: 100% 2px; }
+  .store .st-btn:hover { transform: translateY(-1px); box-shadow: var(--st-shadow); }
+  .store .st-btn-primary:hover::after { transform: scaleX(1); }
+  .store .st-btn-secondary:hover { border-color: var(--st-ink); }
+  .store .st-btn:hover .st-shift, .store .st-card:hover .st-shift { transform: translateX(3px); }
+  .store .st-icon-btn:hover { background: var(--st-soft); }
+  .store .st-card:hover { transform: translateY(-3px); box-shadow: var(--st-shadow); border-color: var(--st-line-strong); }
+  .store .st-card:hover::before { transform: scaleX(1); }
+}
+
+/* Arte do painel da Home: varredura de luz discreta. */
+@keyframes st-scan { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+.store .st-scan { animation: st-scan 5.5s var(--st-ease) infinite; }
+@keyframes st-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.store .st-pulse { animation: st-pulse 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .store *, .store *::before, .store *::after { animation: none !important; transition-duration: 0.01ms !important; }
+  .store .st-card:hover, .store .st-card:focus-within, .store .st-btn:hover, .store .st-btn:focus-visible,
+  .store .st-tile:hover, .store .st-product:hover, .store .st-product:focus-visible, .store .st-zoom, .store .st-tile-icon { transform: none !important; }
+}
+}

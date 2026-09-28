@@ -1,0 +1,131 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { currentUser } from "@/lib/auth";
+import { getOrder, ADMIN_MOVABLE } from "@/modules/orders/orders.service";
+import { NotFoundError } from "@/lib/errors";
+import { formatBRL } from "@/lib/money";
+import { canTransition } from "@config/order-status";
+import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
+import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
+import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction } from "../actions";
+import { ConfirmButton } from "@/components/admin/confirm-button";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
+import { randomUUID } from "node:crypto";
+import { listRefunds, refundSummary } from "@/modules/payments/refunds.service";
+import { trackingEventsFor } from "@/modules/shipping/tracking.service";
+import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
+import { refreshTrackingAction } from "../../pos-venda/actions";
+import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
+import { REFUND_STATUS_LABEL } from "@config/returns";
+
+/** "Entregue" aqui é CONFIRMAÇÃO MANUAL (envio sem rastreamento integrado) — registrada e auditada em nome de quem confirma. */
+const LABEL: Record<string, string> = { preparing: "Marcar em preparação", shipped: "Marcar como enviado", delivered: "Confirmar entrega (manual)" };
+
+export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
+  const user = (await currentUser())!;
+  const { id } = await params; const { erro, ok } = await searchParams;
+  let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
+  const addr = o.shippingAddress as Record<string, string>;
+  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string } | null;
+  const shipment = o.shipments[0] ?? null;
+  const payment = o.payments[0] ?? null;
+  const canWrite = user.permissions.includes("orders.status");
+  const H = () => <input type="hidden" name="orderId" value={o.id} />;
+  const pv = await activeRequestsForOrder(o.id);   // 24B.3: solicitação do cliente em andamento (aviso antes de expedir/cancelar)
+  // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
+  const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
+  const canRefund = user.permissions.includes("refunds.execute");
+  const [summary, refunds, events] = await Promise.all([refundSummary(o.id), listRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : []]);
+  const trackers = selectableTrackingProviders();
+  const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
+
+  return (<div>
+    <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
+      description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
+      actions={<StatusBadge value={o.status} dict={orderStatusLabels} />} />
+    {pv.length > 0 && <Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert>}
+    {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
+    <div className="mb-4 grid gap-2 sm:grid-cols-3" aria-label="Situação do pedido, do pagamento e do envio">
+      <Card className="p-3"><p className="text-xs text-slate-500">Pedido</p><StatusBadge value={o.status} dict={orderStatusLabels} /></Card>
+      <Card className="p-3"><p className="text-xs text-slate-500">Pagamento</p>{payment ? <StatusBadge value={payment.status} dict={paymentStatusLabels} /> : <span className="text-sm text-slate-500">sem pagamento</span>}</Card>
+      <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
+    </div>
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}
+
+    <div className="grid gap-4 md:grid-cols-2">
+      <Section title="Cliente">
+        <p className="text-sm">{c.name}<br />{c.email}<br />{c.phone}{c.document ? <><br />Documento: {c.document}</> : null}</p>
+      </Section>
+      <Section title="Entrega">
+        <p className="text-sm">{addr.recipient} · {addr.street}, {addr.number}{addr.complement ? ` - ${addr.complement}` : ""}<br />{addr.district} · {addr.city}/{addr.state} · CEP {addr.zip}</p>
+        <p className="mt-2 text-xs opacity-70">Método: {ship?.displayName ?? "—"}{ship?.priceStatus === "not_quoted" && " (a combinar)"}</p>
+      </Section>
+    </div>
+
+    <Section title="Itens">
+      <table className="w-full text-sm"><tbody>
+        {o.items.map((i) => (<tr key={i.id} className="border-b border-black/5">
+          <td className="py-1">{i.quantity}× {i.nameSnapshot} <span className="opacity-60">({i.offerLabelSnapshot})</span><span className="block font-mono text-xs opacity-60">{i.skuSnapshot}</span></td>
+          <td className="text-right">{formatBRL(i.totalCents)}{o.canSeeCost && i.unitCostSnapshotCents != null && <span className="block text-xs opacity-60">custo {formatBRL(i.unitCostSnapshotCents * i.baseUnits)}</span>}</td></tr>))}
+      </tbody></table>
+      <div className="mt-3 text-sm">
+        <div className="flex justify-between"><span>Subtotal</span><span>{formatBRL(o.subtotalCents)}</span></div>
+        {o.discountCents > 0 && <div className="flex justify-between"><span>Desconto {o.couponCode}</span><span>− {formatBRL(o.discountCents)}</span></div>}
+        <div className="flex justify-between"><span>Frete cobrado</span><span>{formatBRL(o.shippingCents)}</span></div>
+        <div className="flex justify-between font-semibold"><span>Total</span><span>{formatBRL(o.totalCents)}</span></div>
+      </div>
+    </Section>
+
+    <Section title="Pagamento">
+      {payment ? (<p className="text-sm">{labelFor(paymentMethodLabels, payment.method).label} · {labelFor(paymentStatusLabels, payment.status).label}{payment.installments > 1 ? ` · ${payment.installments}×` : ""}{payment.cardLast4 ? ` · final ${payment.cardLast4}` : ""}
+        {o.canSeeCost && payment.gatewayFeeCents != null && <span className="block text-xs opacity-60">taxa do gateway {formatBRL(payment.gatewayFeeCents)}</span>}</p>) : <p className="text-sm opacity-60">Sem pagamento registrado.</p>}
+      {canWrite && <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {o.status === "awaiting_payment" && <form action={cancelAction} className="space-y-1"><H />
+          <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>
+          <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message="Cancelar este pedido? A reserva de estoque será liberada.">Cancelar pedido</ConfirmButton></div></form>}
+        {canRefund && summary && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
+          <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
+          <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
+        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
+      </div>}
+      {refunds.length > 0 && <ul className="mt-3 space-y-1 text-sm" aria-label="Estornos">{refunds.map((x) => <li key={x.id}>{fmtD(x.createdAt)} — {formatBRL(x.amountCents)} · {REFUND_STATUS_LABEL[x.status]?.admin ?? x.status}{x.status === "manual_pending" ? " (confirme no pós-venda)" : ""}</li>)}</ul>}
+    </Section>
+
+    <Section title="Expedição">
+      {shipment ? <p className="mb-3 text-sm">{shipment.provider} · {shipment.serviceName} · {shipment.trackingCode ?? "sem rastreio"} · {labelFor(shipmentStatusLabels, shipment.status).label}
+        {o.canSeeCost && shipment.costCents != null && <span className="block text-xs opacity-60">custo real do envio {formatBRL(shipment.costCents)}</span>}
+        <span className="block text-xs opacity-70">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : "Sem rastreio automático."}</span></p> : <p className="mb-3 text-sm opacity-60">Ainda não expedido.</p>}
+      {shipment?.trackingError && <Alert kind="warn">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? "Falha na última atualização do rastreio."} O cliente continua vendo o último estado válido.</Alert>}
+      {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
+      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><button className={btnGhost}>Atualizar rastreio</button></form>}
+      {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
+      {canWrite && !hold && <form action={shipmentAction} className="flex flex-wrap items-end gap-2"><H />
+        <label className="text-xs">Transportadora<input name="provider" required defaultValue={shipment?.provider ?? ""} className={input} /></label>
+        <label className="text-xs">Serviço<input name="serviceName" required defaultValue={shipment?.serviceName ?? ""} className={input} /></label>
+        <label className="text-xs">Rastreio<input name="trackingCode" defaultValue={shipment?.trackingCode ?? ""} className={input} /></label>
+        {trackers.length > 0 && <label className="text-xs">Rastreio automático<select name="trackingProvider" defaultValue={shipment?.trackingProvider ?? ""} className={input}><option value="">Nenhum</option>{trackers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+        <label className="text-xs">Custo real (R$)<input name="costCents" defaultValue={shipment?.costCents != null ? (shipment.costCents / 100).toFixed(2).replace(".", ",") : ""} className={input} /></label>
+        <label className="text-xs"><input type="checkbox" name="markShipped" /> marcar como enviado</label>
+        <button className={btnGhost}>Salvar expedição</button></form>}
+    </Section>
+
+    {canWrite && <Section title="Situação">
+      <div className="flex flex-wrap gap-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
+        <form key={s} action={changeStatusAction}><H /><input type="hidden" name="status" value={s} />{s === "delivered"
+          ? <ConfirmButton variant="secondary" message="Confirmar que o cliente recebeu o pedido? Use quando o envio não tiver rastreamento automático. Fica registrado em seu nome.">{LABEL[s]}</ConfirmButton>
+          : <button className={btn}>{LABEL[s]}</button>}</form>))}
+        {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className="text-sm opacity-60">Nenhuma mudança disponível neste status.</span>}</div>
+    </Section>}
+
+    <Section title="Observação interna (não vai para o cliente)">
+      {canWrite ? <form action={noteAction}><H /><textarea name="note" rows={3} defaultValue={o.notesInternal ?? ""} className={input} /><button className={`${btnGhost} mt-2`}>Salvar</button></form> : <p className="text-sm">{o.notesInternal ?? "—"}</p>}
+      {o.notesCustomer && <p className="mt-3 text-sm"><b>Observação do cliente:</b> {o.notesCustomer}</p>}
+    </Section>
+
+    <Section title="Histórico">
+      <ul className="space-y-1 text-xs">{o.history.map((h) => (<li key={h.id} className="opacity-80">{h.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} — {h.action}</li>))}</ul>
+    </Section>
+  </div>);
+}

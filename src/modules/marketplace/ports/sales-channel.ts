@@ -1,0 +1,28 @@
+/**
+ * Porta de canal de venda — SOMENTE LEITURA nesta fase (Etapa 20).
+ * Não existe método de escrita aqui: publicar/editar/pausar anúncio, alterar preço ou estoque
+ * no marketplace não é possível pela interface. Sincronização futura exigirá nova porta + confirmação.
+ */
+export type ChannelAccount = { id: string; nickname: string | null; siteId: string | null; email: string | null };
+export type ExternalListing = {
+  externalId: string; title: string; sku: string | null; priceCents: number | null; promoPriceCents: number | null;
+  /** Quantidade anunciada no canal: dado EXTERNO, nunca estoque físico. */
+  availableQuantity: number | null; status: string | null; permalink: string | null; raw?: unknown;
+};
+export type ExternalOrderItem = { externalItemId: string; sku: string | null; title: string; quantity: number; unitPriceCents: number; feeCents: number; shippingCents: number };
+export type ExternalOrder = { externalOrderId: string; orderedAt: Date; status: string | null; items: ExternalOrderItem[]; raw?: unknown };
+export type Page<T> = { items: T[]; total: number | null; nextOffset: number | null };
+
+export interface SalesChannelReader {
+  id: string;
+  isConfigured(): boolean;
+  getAccount(): Promise<ChannelAccount>;
+  listListings(offset?: number, limit?: number): Promise<Page<ExternalListing>>;
+  listOrders(since: Date, offset?: number, limit?: number): Promise<Page<ExternalOrder>>;
+}
+
+/** Erros normalizados: a interface administrativa mostra o estado sem vazar detalhe do provedor. */
+export type ChannelErrorKind = "not_configured" | "unauthorized" | "token_expired" | "rate_limited" | "timeout" | "unavailable" | "invalid_response";
+export class ChannelError extends Error {
+  constructor(public readonly kind: ChannelErrorKind, message: string, public readonly retryAfterSeconds?: number) { super(message); this.name = "ChannelError"; }
+}

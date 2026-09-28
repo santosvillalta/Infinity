@@ -1,0 +1,39 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Headset, LayoutGrid, LogOut, Package, ShieldCheck, UserRound } from "lucide-react";
+import { logoutAction } from "@/app/(storefront)/entrar/actions";
+
+const ITEMS = [
+  { href: "/minha-conta", label: "Visão geral", Icon: LayoutGrid, match: (p: string) => p === "/minha-conta" },
+  { href: "/minha-conta/pedidos", label: "Meus pedidos", Icon: Package, match: (p: string) => p.startsWith("/minha-conta/pedidos") },
+  { href: "/minha-conta/suporte", label: "Atendimento", Icon: Headset, match: (p: string) => p.startsWith("/minha-conta/suporte") },
+  { href: "/minha-conta/dados", label: "Meus dados", Icon: UserRound, match: (p: string) => p.startsWith("/minha-conta/dados") },
+  { href: "/minha-conta/seguranca", label: "Segurança", Icon: ShieldCheck, match: (p: string) => p.startsWith("/minha-conta/seguranca") },
+];
+
+/**
+ * Navegação curta da conta: abas roláveis no celular, coluna no desktop. "Sair" é POST (server action).
+ * Etapa 26: "Atendimento" mostra um ponto + texto para leitor de tela quando há resposta nova (sem piscar).
+ * 26A: o ponto é o indicador GLOBAL — some ao abrir a lista (persistido no servidor); cada conversa segue "Nova resposta".
+ */
+export function AccountNav({ supportUnread = 0 }: { supportUnread?: number }) {
+  const pathname = usePathname() ?? "";
+  return (<nav aria-label="Minha conta" className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0">
+    <ul className="flex gap-2 lg:flex-col lg:gap-1">
+      {ITEMS.map(({ href, label, Icon, match }) => {
+        // na própria LISTA o global já está "visto" (o servidor grava nesta visita; o layout pode ter contado antes)
+        const onInbox = pathname === "/minha-conta/suporte";
+        const dot = href === "/minha-conta/suporte" && supportUnread > 0 && !onInbox; const on = match(pathname);
+        return (<li key={href} className="shrink-0"><Link href={href} aria-current={on ? "page" : undefined} prefetch={href === "/minha-conta/suporte" ? false : undefined}
+          // `relative`: o texto sr-only (absoluto) fica DENTRO da faixa rolável — sem isso ele esticava a página em 320 px
+          className={`relative flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors lg:rounded-xl ${on ? "bg-st-ink text-st-bg" : "bg-st-soft text-st-ink hover:bg-st-line lg:bg-transparent"}`}>
+          <Icon className="h-4 w-4" aria-hidden />{label}
+          {dot && <><span aria-hidden className="h-2 w-2 rounded-full" style={{ background: "var(--st-rgb)" }} data-testid="suporte-nova-resposta" />
+            <span className="sr-only">{supportUnread === 1 ? "(1 resposta nova)" : `(${supportUnread} respostas novas)`}</span></>}
+        </Link></li>); })}
+      <li className="shrink-0 lg:mt-3 lg:border-t lg:border-st-line lg:pt-3"><form action={logoutAction}>
+        <button className="flex min-h-11 items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-sm font-medium text-st-muted hover:text-st-ink lg:rounded-xl"><LogOut className="h-4 w-4" aria-hidden />Sair</button></form></li>
+    </ul>
+  </nav>);
+}

@@ -1,0 +1,48 @@
+# Etapa 22 — referência PORTÁTIL de produção (Postgres 16 + app + worker + migrations).
+# O provedor de hospedagem ainda não foi escolhido: adapte este arquivo ao destino (VPS com Docker,
+# plataforma gerenciada etc.). Segredos vêm de `.env.production` (NUNCA versionado).
+# Ordem: `docker compose -f docker-compose.prod.yml run --rm migrate` → `up -d app worker`.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-infinity_store}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"], interval: 10s, timeout: 5s, retries: 5 }
+
+  migrate:
+    build: { context: ., target: tools }
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy } }
+    command: ["pnpm", "db:migrate"]
+    restart: "no"
+
+  app:
+    build: { context: ., target: app, args: { NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL:?defina o domínio público (A6)}" } }
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment: { UPLOAD_DIR: /data/uploads, PRIVATE_UPLOAD_DIR: /data/private }
+    depends_on: { db: { condition: service_healthy } }
+    # imagens públicas e anexos PRIVADOS de clientes (fotos de manutenção) persistem entre deploys (instância única)
+    volumes: ["uploads:/data/uploads", "private:/data/private"]
+    ports: ["127.0.0.1:3000:3000"]        # exposto só ao proxy HTTPS da máquina
+    stop_grace_period: 30s
+
+  worker:
+    build: { context: ., target: tools }
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy } }
+    command: ["pnpm", "jobs:run"]
+    stop_grace_period: 60s
+
+volumes:
+  pgdata: {}
+  uploads: {}
+  private: {}

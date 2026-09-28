@@ -1,0 +1,64 @@
+/**
+ * PÓS-VENDA (24B.3) — rótulos, motivos e limites num lugar só. Só o servidor decide elegibilidade (modules/after-sales).
+ * NÃO há política automática de aprovação: toda solicitação vai para ANÁLISE de uma pessoa. O prazo de 7 dias do aviso
+ * público de devolução é INFORMATIVO aqui (a elegibilidade legal depende de data de recebimento, natureza e política).
+ */
+import { SUPPORT_CATEGORIES, type SupportCategory } from "./support";
+
+export const AFTER_SALES_TYPES = ["cancel", "return"] as const;
+export type AfterSalesType = (typeof AFTER_SALES_TYPES)[number];
+
+export const AFTER_SALES_STATUSES = ["open", "under_review", "approved", "rejected", "completed"] as const;
+export type AfterSalesStatus = (typeof AFTER_SALES_STATUSES)[number];
+export const ACTIVE_AFTER_SALES: readonly AfterSalesStatus[] = ["open", "under_review", "approved"];
+
+/** Transições humanas (painel). Nenhuma delas dispara efeito externo. */
+export const AFTER_SALES_TRANSITIONS: Record<AfterSalesStatus, readonly AfterSalesStatus[]> = {
+  open: ["under_review", "approved", "rejected"],
+  under_review: ["approved", "rejected"],
+  approved: ["completed"],
+  rejected: [],
+  completed: [],
+};
+
+export const TYPE_LABEL: Record<AfterSalesType, string> = { cancel: "Cancelamento", return: "Devolução" };
+
+/** O que o CLIENTE lê (sem nota interna). */
+export const STATUS_PUBLIC: Record<AfterSalesStatus, { label: string; hint: string }> = {
+  open: { label: "Solicitação recebida", hint: "Recebemos sua solicitação. Em breve ela entra em análise." },
+  under_review: { label: "Em análise", hint: "Nossa equipe está analisando. Você recebe um e-mail quando houver decisão." },
+  approved: { label: "Aprovada", hint: "Sua solicitação foi aprovada. Vamos informar os próximos passos por e-mail." },
+  rejected: { label: "Não aprovada", hint: "Sua solicitação não foi aprovada. Se precisar, fale com o atendimento." },
+  completed: { label: "Concluída", hint: "O atendimento desta solicitação foi concluído." },
+};
+
+export const REASONS: Record<AfterSalesType, { code: string; label: string }[]> = {
+  cancel: [
+    { code: "changed_mind", label: "Desisti da compra" }, { code: "delay", label: "Demora no pagamento ou na preparação" },
+    { code: "payment_issue", label: "Problema com o pagamento" }, { code: "wrong_product", label: "Comprei o item errado" }, { code: "other", label: "Outro motivo" },
+  ],
+  return: [
+    { code: "changed_mind", label: "Desistência" }, { code: "wrong_product", label: "Recebi um produto diferente do pedido" },
+    { code: "damaged", label: "Produto chegou danificado" }, { code: "incompatible", label: "Não é compatível com meu equipamento" }, { code: "other", label: "Outro motivo" },
+  ],
+};
+/** Rótulo do motivo NO CONTEXTO do tipo ("changed_mind" é "Desisti da compra" no cancelamento e "Desistência" na devolução). */
+export const reasonLabel = (type: string, code: string) => REASONS[type as AfterSalesType]?.find((r) => r.code === code)?.label ?? "Outro motivo";
+
+export const afterSalesConfig = {
+  detailsMax: 500,
+  internalNoteMax: 2000,
+  /** prazo INFORMATIVO do aviso público (dias corridos após o recebimento) */
+  returnNoticeDays: 7,
+  /** solicitações criadas por cliente por hora (a idempotência já impede duplicatas por pedido/tipo) */
+  rate: { perCustomer: { max: 10, windowMs: 60 * 60_000 } },
+  /** Tópicos de ajuda do pedido (suporte contextual). Etapa 26: derivados da fonte única `config/support.ts`. */
+  supportTopics: SUPPORT_CATEGORIES.filter((c) => c.orderContext).map(({ code, label }) => ({ code, label })),
+} as const;
+export type SupportTopic = SupportCategory;
+
+/**
+ * Rastreamento externo: SÓ transportadoras com URL pública conhecida e segura entram aqui (código validado por regex e
+ * codificado; host fixo — sem open redirect). Vazio de propósito: nenhuma URL foi confirmada nesta etapa (Etapa 25).
+ */
+export const TRACKING_LINKS: { provider: RegExp; code: RegExp; url: (code: string) => string }[] = [];

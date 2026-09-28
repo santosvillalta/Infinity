@@ -1,0 +1,180 @@
+/**
+ * PRONTIDÃO PARA PRODUÇÃO — Etapa 22.
+ * Verifica tudo que o código REALMENTE exige para receber pedidos reais e classifica cada item em
+ * READY / WARNING / BLOCKED. Nunca devolve valor de segredo: só "presente/ausente/formato".
+ * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
+ */
+import { readdirSync } from "node:fs";
+import path from "node:path";
+import { verify } from "@node-rs/argon2";
+import { db } from "@/lib/db";
+
+export type CheckStatus = "READY" | "WARNING" | "BLOCKED";
+export type Check = { id: string; area: string; label: string; status: CheckStatus; detail: string; ref?: string;
+  /** "comercial" = o administrador resolve pelo painel; "tecnica" = infraestrutura/provedor/segredo (Etapa 23B). */
+  scope?: "comercial" | "tecnica"; action?: { label: string; href: string } };
+
+/** Onde cada item se resolve. Itens técnicos não têm ação no painel — dependem de infraestrutura. */
+const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { label: string; href: string } }> = {
+  DATABASE_URL: { scope: "tecnica" }, DATABASE_CONNECTION: { scope: "tecnica" }, MIGRATIONS: { scope: "tecnica" },
+  AUTH_SECRET: { scope: "tecnica" }, AUTH_URL: { scope: "tecnica" }, APP_ENCRYPTION_KEY: { scope: "tecnica" }, SITE_URL: { scope: "tecnica" },
+  DOMAIN_MATCH: { scope: "tecnica" }, MP_CREDENTIALS: { scope: "tecnica" }, MP_WEBHOOK_SECRET: { scope: "tecnica" }, MP_WEBHOOK_URL: { scope: "tecnica" },
+  EMAIL: { scope: "tecnica" }, IMAGES_STORAGE: { scope: "tecnica" }, MERCADO_LIVRE: { scope: "tecnica", action: { label: "Ver integrações", href: "/admin/integracoes" } },
+  SEED_PASSWORD_ENV: { scope: "tecnica" },
+  MELHOR_ENVIO: { scope: "tecnica", action: { label: "Configurar frete", href: "/admin/frete" } },
+  ADMIN: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
+  CATALOG_READY: { scope: "comercial", action: { label: "Revisar produtos", href: "/admin/produtos?status=draft" } },
+  CATALOG_PRICES: { scope: "comercial", action: { label: "Configurar preços", href: "/admin/precos?sem=1" } },
+  CATALOG_STOCK: { scope: "comercial", action: { label: "Ajustar estoque", href: "/admin/estoque" } },
+  CATALOG_IMAGES: { scope: "comercial", action: { label: "Revisar produtos", href: "/admin/produtos" } },
+  CATALOG_DIMENSIONS: { scope: "comercial", action: { label: "Revisar medidas", href: "/admin/produtos" } },
+  SHIPPING: { scope: "comercial", action: { label: "Configurar frete", href: "/admin/frete" } },
+  UNQUOTED: { scope: "comercial", action: { label: "Configurar frete", href: "/admin/frete" } },
+  LEGAL_COMPANY: { scope: "comercial", action: { label: "Preencher dados da empresa", href: "/admin/empresa" } },
+  LEGAL_POLICIES: { scope: "comercial", action: { label: "Editar políticas", href: "/admin/politicas" } },
+  CONTACT_EMAIL: { scope: "comercial", action: { label: "Preencher dados da empresa", href: "/admin/empresa" } },
+};
+export type Readiness = { status: CheckStatus; checks: Check[]; generatedAt: string };
+
+/** Senhas conhecidas de desenvolvimento/teste: nunca aceitáveis em produção. */
+export const KNOWN_WEAK_PASSWORDS = ["dev-only-change-me", "e2e-estoque-123", "admin", "admin123", "123456", "12345678", "password", "senha", "senha123", "infinity", "changeme"];
+
+type Env = Record<string, string | undefined>;
+const present = (v?: string) => !!v && v.trim() !== "" && !v.includes("[CONFIGURAR");
+const isPlaceholderUrl = (v?: string) => !v || /localhost|127\.0\.0\.1|\[CONFIGURAR|exemplo\.com|example\.com/.test(v);
+const isHttps = (v?: string) => !!v && v.startsWith("https://");
+const realSetting = (v: unknown) => typeof v === "string" ? v.trim() !== "" && !v.startsWith("[CONFIGURAR") : v !== null && v !== undefined;
+
+async function getSettingRaw(key: string): Promise<unknown> {
+  return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
+}
+
+function envChecks(env: Env): Check[] {
+  const c: Check[] = [];
+  const add = (x: Check) => c.push(x);
+  add({ id: "DATABASE_URL", area: "infra", label: "Banco de dados configurado", status: present(env.DATABASE_URL) ? "READY" : "BLOCKED", detail: present(env.DATABASE_URL) ? "definido" : "ausente" });
+  const secretOk = present(env.AUTH_SECRET) && (env.AUTH_SECRET ?? "").length >= 32;
+  add({ id: "AUTH_SECRET", area: "segurança", label: "Segredo de sessão (AUTH_SECRET)", status: secretOk ? "READY" : "BLOCKED", detail: !present(env.AUTH_SECRET) ? "ausente" : secretOk ? "definido (tamanho adequado)" : "curto demais (mín. 32 caracteres)" });
+  add({ id: "AUTH_URL", area: "segurança", label: "URL pública do login (AUTH_URL)", status: isPlaceholderUrl(env.AUTH_URL) ? "BLOCKED" : isHttps(env.AUTH_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.AUTH_URL) ? "ausente ou provisória" : isHttps(env.AUTH_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
+  const keyOk = present(env.APP_ENCRYPTION_KEY) && (() => { try { return Buffer.from(env.APP_ENCRYPTION_KEY!, "base64").length >= 32; } catch { return false; } })();
+  add({ id: "APP_ENCRYPTION_KEY", area: "segurança", label: "Chave de criptografia de tokens", status: keyOk ? "READY" : "BLOCKED", detail: !present(env.APP_ENCRYPTION_KEY) ? "ausente" : keyOk ? "definida (32 bytes)" : "formato inválido (esperado 32 bytes em base64)" });
+  add({ id: "SITE_URL", area: "domínio", label: "Domínio público (NEXT_PUBLIC_SITE_URL)", status: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "BLOCKED" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "provisório — site fica noindex e sem URL de webhook" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
+  if (!isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && !isPlaceholderUrl(env.AUTH_URL) && new URL(env.NEXT_PUBLIC_SITE_URL!).host !== new URL(env.AUTH_URL!).host)
+    add({ id: "DOMAIN_MATCH", area: "domínio", label: "AUTH_URL e domínio público coincidem", status: "WARNING", detail: "hosts diferentes — confirme se é intencional" });
+  const mp = present(env.MP_ACCESS_TOKEN) && present(env.MP_PUBLIC_KEY);
+  add({ id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", status: mp ? ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "BLOCKED" : "READY") : "BLOCKED", detail: !mp ? "ausentes — sem pagamento online" : (env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "credencial de TESTE em produção" : "definidas", ref: "A3/D1" });
+  add({ id: "MP_WEBHOOK_SECRET", area: "pagamento", label: "Segredo do webhook do Mercado Pago", status: present(env.MP_WEBHOOK_SECRET) ? "READY" : "BLOCKED", detail: present(env.MP_WEBHOOK_SECRET) ? "definido" : "ausente — nenhum webhook é aceito", ref: "A3/D1" });
+  add({ id: "MP_WEBHOOK_URL", area: "pagamento", label: "URL pública do webhook", status: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? `${new URL(env.NEXT_PUBLIC_SITE_URL!).origin}/api/webhooks/mercadopago` : "depende do domínio (A6)", ref: "A6" });
+  const fromOk = present(env.EMAIL_FROM) && !/localhost|\[CONFIGURAR/.test(env.EMAIL_FROM ?? "");
+  add({ id: "EMAIL", area: "e-mail", label: "E-mail transacional (Resend)", status: present(env.RESEND_API_KEY) && fromOk ? "READY" : "BLOCKED", detail: !present(env.RESEND_API_KEY) ? "RESEND_API_KEY ausente — clientes não recebem confirmação" : !fromOk ? "EMAIL_FROM ausente ou provisório" : "definido", ref: "A7" });
+  const s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_PUBLIC_URL"].every((k) => present(env[k]));
+  add({ id: "IMAGES_STORAGE", area: "imagens", label: "Armazenamento de imagens", status: s3 || present(env.UPLOAD_DIR) ? "READY" : "WARNING", detail: s3 ? "S3/R2" : present(env.UPLOAD_DIR) ? "disco persistente (UPLOAD_DIR) — exige volume montado e instância única" : "UPLOAD_DIR não definido: usando ./storage/uploads — confirme que é um volume persistente" });
+  add({ id: "MELHOR_ENVIO", area: "frete", label: "Melhor Envio", status: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "WARNING" : "READY") : "WARNING", detail: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "configurado em SANDBOX" : "produção") : "não configurado — depende da tabela própria" });
+  add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET) ? "credenciais definidas" : "não configurada — importação por arquivo cobre (opcional)" });
+  // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
+  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
+  add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
+  add({ id: "TRACKING", area: "frete", label: "Rastreio automático e etiqueta reversa", status: "WARNING", detail: "integração real pendente: nenhum provider real rastreia/emite etiqueta (Melhor Envio exige etiqueta comprada pela plataforma) — rastreio segue como código informado" });
+  if (present(env.SEED_ADMIN_PASSWORD)) add({ id: "SEED_PASSWORD_ENV", area: "segurança", label: "SEED_ADMIN_PASSWORD fora do ambiente de produção", status: "WARNING", detail: "remova a senha do ambiente depois do bootstrap do administrador" });
+  return c;
+}
+
+/** Migrations: todas as pastas de prisma/migrations aplicadas (tabela do Prisma ou, em sandbox, a local). */
+async function migrationsCheck(): Promise<Check> {
+  const dir = path.join(process.cwd(), "prisma", "migrations");
+  const expected = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const applied = new Set<string>();
+  // `prisma migrate deploy` registra em _prisma_migrations; o script psql de sandbox, em _local_migrations
+  const [t] = await db.$queryRaw<{ prisma: string | null; local: string | null }[]>`SELECT to_regclass('public._prisma_migrations')::text AS prisma, to_regclass('public._local_migrations')::text AS local`;
+  if (t?.prisma) for (const r of await db.$queryRawUnsafe<{ name: string }[]>(`SELECT migration_name AS name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`)) applied.add(r.name);
+  if (t?.local) for (const r of await db.$queryRawUnsafe<{ name: string }[]>(`SELECT name FROM "_local_migrations"`)) applied.add(r.name);
+  const pending = expected.filter((m) => !applied.has(m));
+  return { id: "MIGRATIONS", area: "banco", label: "Migrations aplicadas", status: pending.length ? "BLOCKED" : "READY", detail: pending.length ? `${pending.length} pendente(s): ${pending.join(", ")} — rode \`pnpm db:migrate\`` : `${expected.length} aplicada(s)` };
+}
+
+async function adminCheck(): Promise<Check> {
+  const admins = await db.user.findMany({ where: { isActive: true, roles: { some: { role: { code: "admin" } } } }, select: { email: true, passwordHash: true } });
+  if (admins.length === 0) return { id: "ADMIN", area: "segurança", label: "Administrador com senha forte", status: "BLOCKED", detail: "nenhum administrador ativo — rode o bootstrap (`pnpm db:seed` com SEED_ADMIN_PASSWORD forte)" };
+  let weak = 0; let local = 0;
+  for (const a of admins) {
+    if (/\.local$|@exemplo\.|@example\./.test(a.email)) local += 1;
+    for (const p of KNOWN_WEAK_PASSWORDS) { if (await verify(a.passwordHash, p).catch(() => false)) { weak += 1; break; } }
+  }
+  if (weak) return { id: "ADMIN", area: "segurança", label: "Administrador com senha forte", status: "BLOCKED", detail: `${weak} administrador(es) com senha conhecida/de desenvolvimento — troque antes de publicar` };
+  if (local) return { id: "ADMIN", area: "segurança", label: "Administrador com senha forte", status: "WARNING", detail: `${local} administrador(es) com e-mail provisório (.local/exemplo)` };
+  return { id: "ADMIN", area: "segurança", label: "Administrador com senha forte", status: "READY", detail: `${admins.length} administrador(es) sem senha conhecida` };
+}
+
+/** Catálogo comercialmente pronto: produto ativo com preço no site, estoque, foto, descrição e medidas. */
+async function catalogChecks(): Promise<Check[]> {
+  const site = await db.salesChannel.findUnique({ where: { code: "site" } });
+  // Avalia ativos E rascunhos: são os rascunhos que precisam de preço/foto/medidas/estoque para poder ser ativados.
+  const candidatos = await db.product.findMany({ where: { status: { in: ["active", "draft"] }, deletedAt: null },
+    select: { sku: true, status: true, shortDescription: true, descriptionHtml: true, weightGrams: true, heightMm: true, widthMm: true, lengthMm: true, stockOnHandCached: true, allowBackorder: true, saleMode: true,
+      images: { select: { id: true }, take: 1 }, channelPrices: { where: { channelId: site?.id, isActive: true }, select: { id: true }, take: 1 } } });
+  const ativos = candidatos.filter((p) => p.status === "active");
+  const vendaveis = candidatos.filter((p) => p.saleMode !== "quote");
+  const semPreco = vendaveis.filter((p) => p.channelPrices.length === 0).map((p) => p.sku);
+  const semFoto = candidatos.filter((p) => p.images.length === 0).map((p) => p.sku);
+  const semDescricao = candidatos.filter((p) => !p.shortDescription && !p.descriptionHtml).map((p) => p.sku);
+  const semMedidas = vendaveis.filter((p) => !p.weightGrams || !p.heightMm || !p.widthMm || !p.lengthMm).map((p) => p.sku);
+  const semEstoque = vendaveis.filter((p) => p.stockOnHandCached <= 0 && !p.allowBackorder).map((p) => p.sku);
+  const prontos = vendaveis.filter((p) => p.status === "active" && p.channelPrices.length && p.images.length && (p.shortDescription || p.descriptionHtml) && p.weightGrams && p.heightMm && p.widthMm && p.lengthMm && (p.stockOnHandCached > 0 || p.allowBackorder));
+  const lista = (xs: string[]) => (xs.length ? xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "") : "");
+  return [
+    { id: "CATALOG_READY", area: "catálogo", label: "Produtos prontos para vender", status: prontos.length > 0 ? "READY" : "BLOCKED", detail: prontos.length > 0 ? `${prontos.length} produto(s) com preço, estoque, foto, descrição e medidas` : `nenhum produto ativo comercialmente completo (ativos: ${ativos.length}, rascunhos: ${candidatos.length - ativos.length})`, ref: "B16/B12/A2/A8" },
+    { id: "CATALOG_PRICES", area: "catálogo", label: "Preços do site", status: semPreco.length ? "WARNING" : "READY", detail: semPreco.length ? `${semPreco.length} produto(s) sem preço: ${lista(semPreco)}` : "todos os produtos têm preço", ref: "B16" },
+    { id: "CATALOG_STOCK", area: "catálogo", label: "Estoque físico", status: semEstoque.length ? "WARNING" : "READY", detail: semEstoque.length ? `${semEstoque.length} sem estoque físico: ${lista(semEstoque)}` : "ok", ref: "A8" },
+    { id: "CATALOG_IMAGES", area: "catálogo", label: "Fotos e descrições", status: semFoto.length || semDescricao.length ? "WARNING" : "READY", detail: [semFoto.length ? `${semFoto.length} sem foto: ${lista(semFoto)}` : "", semDescricao.length ? `${semDescricao.length} sem descrição: ${lista(semDescricao)}` : ""].filter(Boolean).join(" · ") || "ok", ref: "B12" },
+    { id: "CATALOG_DIMENSIONS", area: "frete", label: "Peso e medidas para frete", status: semMedidas.length ? "WARNING" : "READY", detail: semMedidas.length ? `${semMedidas.length} sem medidas: ${lista(semMedidas)}` : "ok", ref: "A2" },
+  ];
+}
+
+async function shippingCheck(env: Env): Promise<Check[]> {
+  const origin = String((await getSettingRaw("store.origin_zip")) ?? "").replace(/\D/g, "");
+  const table = await db.shippingMethod.findFirst({ where: { provider: "internal_table", isActive: true } });
+  const rules = ((table?.config as { rules?: unknown[] } | null)?.rules ?? []).length;
+  const pickup = realSetting(await getSettingRaw("store.pickup_address"));
+  const me = present(env.ME_CLIENT_SECRET);
+  const allowUnquoted = (await getSettingRaw("checkout.allow_unquoted_shipping")) === true;
+  const cotavel = origin.length === 8 && (me || rules > 0);
+  return [
+    { id: "SHIPPING", area: "frete", label: "Frete cotável", status: cotavel || pickup ? "READY" : "BLOCKED",
+      detail: origin.length !== 8 ? "CEP de origem ausente (A1)" : cotavel ? (me ? "Melhor Envio" : `tabela própria (${rules} faixa(s))`) + (pickup ? " + retirada" : "") : pickup ? "apenas retirada na loja" : "sem Melhor Envio e sem tabela própria", ref: "A1" },
+    { id: "UNQUOTED", area: "frete", label: "Pedido sem frete calculado", status: allowUnquoted ? "WARNING" : "READY", detail: allowUnquoted ? "allow_unquoted_shipping = true — pedidos podem sair \"a combinar\"" : "bloqueado (padrão seguro)" },
+  ];
+}
+
+async function legalChecks(): Promise<Check[]> {
+  const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
+    ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
+  const faltando = [!realSetting(legal) && "razão social", !realSetting(cnpj) && "CNPJ", !realSetting(address) && "endereço"].filter(Boolean);
+  const politicas = [!realSetting(privacy) && "privacidade", !realSetting(returns) && "trocas e devoluções", !realSetting(shippingPolicy) && "envio"].filter(Boolean);
+  return [
+    { id: "LEGAL_COMPANY", area: "legal", label: "Dados da empresa no site", status: faltando.length ? "BLOCKED" : "READY", detail: faltando.length ? `faltam: ${faltando.join(", ")}` : "ok", ref: "C1" },
+    { id: "LEGAL_POLICIES", area: "legal", label: "Políticas publicadas (CDC/LGPD)", status: politicas.length ? "BLOCKED" : "READY", detail: politicas.length ? `faltam: ${politicas.join(", ")}` : "ok", ref: "C2/C3" },
+    { id: "CONTACT_EMAIL", area: "legal", label: "E-mail de contato da loja", status: realSetting(email) ? "READY" : "WARNING", detail: realSetting(email) ? "definido" : "ausente" },
+  ];
+}
+
+/** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
+export async function runReadiness(env: Env = process.env): Promise<Readiness> {
+  const checks: Check[] = [...envChecks(env)];
+  try {
+    await db.$queryRaw`SELECT 1`;
+    checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()));
+  } catch {
+    checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
+  }
+  for (const c of checks) Object.assign(c, RESOLUCAO[c.id] ?? { scope: "tecnica" });
+  const status: CheckStatus = checks.some((c) => c.status === "BLOCKED") ? "BLOCKED" : checks.some((c) => c.status === "WARNING") ? "WARNING" : "READY";
+  return { status, checks, generatedAt: new Date().toISOString() };
+}
+
+export function formatReadiness(r: Readiness): string {
+  const icon = { READY: "✔", WARNING: "!", BLOCKED: "✖" } as const;
+  const lines = r.checks.map((c) => `${icon[c.status]} ${c.status.padEnd(7)} ${c.label}${c.ref ? ` [${c.ref}]` : ""} — ${c.detail}`);
+  const verdict = r.status === "BLOCKED" ? "BLOCKED FOR PRODUCTION" : r.status === "WARNING" ? "READY FOR PRODUCTION (com avisos)" : "READY FOR PRODUCTION";
+  return [...lines, "", `Resultado: ${verdict}`, `Bloqueantes: ${r.checks.filter((c) => c.status === "BLOCKED").length} · Avisos: ${r.checks.filter((c) => c.status === "WARNING").length}`].join("\n");
+}

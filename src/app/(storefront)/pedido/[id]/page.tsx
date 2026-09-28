@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { ArrowRight, CheckCircle2, Clock, Mail, UserRound } from "lucide-react";
+import { currentCustomer } from "@/lib/customer-session";
+import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
+import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
+import { storeContact } from "@/modules/catalog/catalog.service";
+import { getPublicPaymentState, getGateway } from "@/modules/payments/payments.service";
+import { PaymentBox } from "@/components/store/payment-box";
+import { ReturnNotice } from "@/components/store/product/return-notice";
+import { formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
+import { formatBRL } from "@/lib/money";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Pedido criado", robots: { index: false } };
+
+/** Confirmação: só LEITURA (recarregar não cria pedido nem cobrança). Valores do pedido gravado — nunca recalculados aqui. */
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pagamento?: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { pagamento } = await searchParams;
+  const owned = parseOwnedOrders((await cookies()).get(ORDERS_COOKIE)?.value);
+  const me = await currentCustomer();
+  // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
+  if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
+  const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
+  const [order, contact, payment] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id)]);
+  const gatewayReady = (() => { try { return getGateway().isConfigured(); } catch { return false; } })();
+  if (!order) notFound();
+  const addr = order.shippingAddress as Record<string, string>;
+  const shipping = order.shippingSelected as { displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted" } | null;
+  const at = (d: Date) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+  return (<div className="mx-auto max-w-2xl">
+    <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400"><CheckCircle2 className="h-5 w-5" aria-hidden />Pedido confirmado.</p>
+    <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Pedido nº {order.number} recebido</h1>
+    {/* Como vou acompanhar? — só canais que existem de fato. WhatsApp NÃO envia atualizações hoje (sem integração oficial). */}
+    <p className="mt-2 flex items-start gap-2 text-st-muted"><Mail className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />As atualizações importantes deste pedido são enviadas para o e-mail informado na compra.</p>
+    {inAccount
+      ? <Link href={`/minha-conta/pedidos/${order.number}`} className="st-btn st-btn-secondary mt-4 min-h-11"><UserRound className="h-4 w-4" aria-hidden />Acompanhar na minha conta<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+      : <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
+        <p className="font-semibold">Acompanhe este pedido pela sua conta</p>
+        <p className="mt-1 text-sm text-st-muted">Crie a conta com o mesmo e-mail da compra: este pedido aparece lá, com pagamento, envio e documentos, depois que você confirmar o e-mail.</p>
+        <Link href="/criar-conta?voltar=/minha-conta/pedidos" className="st-btn st-btn-primary mt-3 min-h-11">Criar conta para acompanhar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+        {/* 24B.3: solicitar cancelamento/devolução exige a conta (senha + e-mail comprovado) — o acesso de visitante é só leitura */}
+        <p className="mt-3 text-sm text-st-muted">Cancelamento ou devolução são solicitados pela conta: <Link href="/entrar?voltar=/minha-conta/pedidos" className="underline underline-offset-4">entre</Link> com o e-mail da compra.</p>
+      </div>}
+    {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="underline" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
+    {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
+
+    <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />
+
+    <section aria-labelledby="itens-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
+      <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>
+      <ul className="grid gap-2.5">{order.items.map((i, n) => (<li key={n} className="flex justify-between gap-3">
+        <span className="min-w-0"><span className="block font-medium">{i.nameSnapshot}</span>
+          <span className="block text-st-muted">{i.packQtySnapshot > 1 ? `${i.quantity} ${i.quantity === 1 ? "pacote" : "pacotes"} de ${i.offerLabelSnapshot} · ${(i.quantity * i.packQtySnapshot).toLocaleString("pt-BR")} unidades` : `${i.quantity} ${i.quantity === 1 ? "unidade" : "unidades"}`}</span></span>
+        <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
+      <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4">
+        <div className="flex justify-between gap-3"><dt>Produtos</dt><dd className="tabular-nums">{formatBRL(order.subtotalCents)}</dd></div>
+        {order.discountCents > 0 && <div className="flex justify-between gap-3 text-green-700 dark:text-green-400"><dt>Desconto (cupom {order.couponCode})</dt><dd className="tabular-nums">−{formatBRL(order.discountCents)}</dd></div>}
+        <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
+        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(order.totalCents)}</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="entrega-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
+      <h2 id="entrega-t" className="mb-1 text-lg font-semibold">Entrega</h2>
+      <p>{addr.recipient}</p>
+      <p className="text-st-muted">{addr.street}, {addr.number}{addr.complement ? ` — ${addr.complement}` : ""} · {addr.district} · {addr.city}/{addr.state} · CEP {formatZipInput(addr.zip ?? "")}</p>
+    </section>
+    <div className="mt-4"><ReturnNotice policyHref="/institucional/trocas" /></div>
+    <Link href="/c" className="mt-6 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
+  </div>);
+}

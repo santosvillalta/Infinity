@@ -1,0 +1,256 @@
+/**
+ * PEDIDOS — Etapa 15.
+ * Regras:
+ *  - transições SEMPRE por `config/order-status.ts`; efeitos de pagamento continuam sendo do módulo payments
+ *    (aqui o administrador só move `paid → preparing → shipped → delivered`);
+ *  - cancelar/estornar passa por `payments.service` (não se duplica a regra da Etapa 14);
+ *  - RBAC: leitura `orders.read`, mudança `orders.status`; custo/margem só com `costs.read`/`finance.read`;
+ *  - toda mudança gera `audit_logs`; e-mails transacionais são idempotentes por (pedido, tipo);
+ *  - a área do cliente só devolve dados públicos e exige e-mail + número do pedido.
+ */
+import { z } from "zod";
+import { db, Prisma } from "@/lib/db";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
+import { orderStatusLabels } from "@config/labels";
+import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { canTransition } from "@config/order-status";
+import { sendOrderEmail } from "@/modules/notifications/notifications.service";
+import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.service";
+import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
+import { ACTIVE_AFTER_SALES } from "@config/after-sales";
+import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
+import type { OrderStatus } from "@/generated/prisma/enums";
+
+/** Status que o administrador move diretamente. `paid`, `cancelled` e `refunded` vêm do fluxo de pagamento. */
+export const ADMIN_MOVABLE: OrderStatus[] = ["preparing", "shipped", "delivered"];
+
+export const orderFilterSchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(["awaiting_payment", "paid", "preparing", "shipped", "delivered", "cancelled", "refunded"]).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type OrderFilter = z.infer<typeof orderFilterSchema>;
+
+export async function listOrders(user: SessionUser, raw: unknown) {
+  requirePermission(user, "orders.read");
+  const f = orderFilterSchema.parse(raw ?? {});
+  const where: Prisma.OrderWhereInput = {
+    ...(f.status ? { status: f.status } : {}),
+    ...(f.from || f.to ? { placedAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
+    ...(f.q
+      ? { OR: [
+          ...(/^\d+$/.test(f.q) ? [{ number: BigInt(f.q) }] : []),
+          { customerSnapshot: { path: ["email"], string_contains: f.q.toLowerCase() } },
+          { customerSnapshot: { path: ["name"], string_contains: f.q } },
+          { items: { some: { skuSnapshot: { contains: f.q.toUpperCase() } } } },
+        ] }
+      : {}),
+  };
+  const [rows, total] = await Promise.all([
+    db.order.findMany({ where, orderBy: { placedAt: "desc" }, skip: (f.page - 1) * f.pageSize, take: f.pageSize,
+      select: { id: true, number: true, status: true, placedAt: true, totalCents: true, customerSnapshot: true, shippingSelected: true,
+        _count: { select: { items: true } }, payments: { select: { method: true, status: true }, orderBy: { createdAt: "desc" }, take: 1 },
+        shipments: { select: { status: true, trackingCode: true }, orderBy: { createdAt: "desc" }, take: 1 } } }),
+    db.order.count({ where }),
+  ]);
+  return { items: rows.map((o) => ({ ...o, number: String(o.number) })), total, page: f.page, pageSize: f.pageSize };
+}
+
+/** Contadores para as abas do painel. */
+export async function orderCounters(user: SessionUser) {
+  requirePermission(user, "orders.read");
+  const grouped = await db.order.groupBy({ by: ["status"], _count: { _all: true } });
+  return Object.fromEntries(grouped.map((g) => [g.status, g._count._all])) as Partial<Record<OrderStatus, number>>;
+}
+
+/** Detalhe do pedido. Custo por item só para quem pode ver custos. */
+export async function getOrder(user: SessionUser, orderId: string) {
+  requirePermission(user, "orders.read");
+  const o = await db.order.findUnique({ where: { id: orderId },
+    include: { items: true, payments: { orderBy: { createdAt: "desc" }, include: { transactions: { orderBy: { occurredAt: "desc" }, take: 10 } } },
+      shipments: { orderBy: { createdAt: "desc" } }, customer: { select: { id: true, email: true, name: true, phone: true } } } });
+  if (!o) throw new NotFoundError("Pedido");
+  const canSeeCost = user.permissions.includes("costs.read") || user.permissions.includes("finance.read");
+  const items = o.items.map((i) => (canSeeCost ? i : { ...i, unitCostSnapshotCents: null }));
+  const history = await db.auditLog.findMany({ where: { entityType: "order", entityId: orderId }, orderBy: { createdAt: "desc" }, take: 30 });
+  return { ...o, number: String(o.number), items, history, canSeeCost };
+}
+
+/**
+ * Move o pedido dentro da máquina de estados (uso administrativo).
+ * Idempotente: mover para o status atual não faz nada. Não altera estoque nem pagamento —
+ * `paid`, `cancelled` e `refunded` só chegam pelo fluxo de pagamento (Etapa 14).
+ */
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Trava o pedido — 1º passo da ORDEM DE LOCK (config/logistics.ts). Toda decisão que depende do estado do pedido
+ * (expedir, marcar enviado, solicitar cancelamento, executar cancelamento, criar devolução) é revalidada DEPOIS disto,
+ * dentro da mesma transação — nunca com leitura feita antes (Etapa 25.1).
+ */
+export async function lockOrder(tx: Tx, orderId: string) {
+  const [row] = await tx.$queryRaw<{ id: string; status: OrderStatus }[]>`SELECT id, status::text AS status FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+  return row ?? null;
+}
+
+/**
+ * HOLD OPERACIONAL DE EXPEDIÇÃO: cancelamento ativo (recebido/em análise/aprovado) impede a mercadoria de sair
+ * enquanto a solicitação não for resolvida. NÃO muda o status do pedido e não aceita o cancelamento.
+ * Chamar SEMPRE com o pedido já travado (`lockOrder`) — a solicitação também trava o pedido ao nascer.
+ */
+export async function shippingHold(tx: Tx, orderId: string) {
+  return tx.afterSalesRequest.findFirst({ where: { orderId, type: "cancel", status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, status: true } });
+}
+
+export async function changeOrderStatus(user: SessionUser, orderId: string, next: OrderStatus, note?: string) {
+  requirePermission(user, "orders.status");
+  if (!ADMIN_MOVABLE.includes(next)) throw new ValidationError("Este status é definido pelo fluxo de pagamento (aprovar, cancelar ou estornar).", "status");
+  const exists = await db.order.findUnique({ where: { id: orderId }, select: { id: true } });
+  if (!exists) throw new NotFoundError("Pedido");
+  const out = await db.$transaction(async (tx) => {
+    // tudo revalidado com o pedido TRAVADO (corrida com solicitação de cancelamento / outra aba)
+    const order = await lockOrder(tx, orderId);
+    if (!order) throw new NotFoundError("Pedido");
+    if (order.status === next) return { changed: false as const, before: order.status };
+    if (!canTransition(order.status, next)) throw new ConflictError(`Não é possível ir de “${orderStatusLabels[order.status]?.label ?? order.status}” para “${orderStatusLabels[next]?.label ?? next}”.`, "status");
+    if (next === "shipped") {
+      const shipment = await tx.shipment.findFirst({ where: { orderId } });
+      if (!shipment) throw new ValidationError("Registre a expedição (transportadora e rastreio) antes de marcar como enviado.", "shipment");
+      if (await shippingHold(tx, orderId)) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");
+    }
+    const now = new Date();
+    await tx.order.update({ where: { id: orderId }, data: { status: next, ...(next === "shipped" ? { shippedAt: now } : {}), ...(next === "delivered" ? { deliveredAt: now } : {}) } });
+    // Confirmação MANUAL de entrega (envio sem rastreamento integrado, Etapa 23B): o envio acompanha o pedido,
+    // com o evento registrado como manual — pedido e envio não ficam em contradição. Pagamento não é tocado.
+    if (next === "delivered") {
+      const shp = await tx.shipment.findFirst({ where: { orderId, status: { not: "delivered" } } });
+      if (shp) {
+        const events = Array.isArray(shp.events) ? (shp.events as unknown[]) : [];
+        await tx.shipment.update({ where: { id: shp.id }, data: { status: "delivered", deliveredAt: now,
+          events: [...events, { at: now.toISOString(), status: "delivered", source: "manual", by: user.id }] as never } });
+      }
+    }
+    await audit({ actorType: "user", actorId: user.id, action: `order.status.${next}`, entityType: "order", entityId: orderId, before: { status: order.status }, after: { status: next, note: note ?? null } }, tx);
+    return { changed: true as const, before: order.status };
+  });
+  if (!out.changed) return { changed: false, status: next };
+  if (next === "shipped") await sendOrderEmail(orderId, "order_shipped");
+  if (next === "delivered") await sendOrderEmail(orderId, "order_delivered");
+  return { changed: true, status: next };
+}
+
+export const shipmentInputSchema = z.object({
+  provider: z.string().trim().min(2).max(40),
+  serviceName: z.string().trim().min(2).max(60),
+  trackingCode: z.string().trim().max(60).optional().nullable(),
+  /** Custo real pago pela loja — informação administrativa, nunca exibida ao cliente. */
+  costCents: z.coerce.number().int().min(0).optional().nullable(),
+  markShipped: z.coerce.boolean().default(false),
+  /** Etapa 25: adapter de rastreio automático (código de config/logistics). Validado contra os disponíveis NESTE ambiente. */
+  trackingProvider: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
+}).strict();
+
+/**
+ * Registra ou atualiza a expedição. Idempotente: um shipment por pedido (atualiza o existente).
+ * Não inventa transportadora nem prazo: usa o que o administrador informar ou o método escolhido no pedido.
+ */
+export async function registerShipment(user: SessionUser, orderId: string, raw: unknown) {
+  requirePermission(user, "orders.status");
+  const input = shipmentInputSchema.parse(raw);
+  if (input.trackingProvider && !selectableTrackingProviders().some((p) => p.id === input.trackingProvider))
+    throw new ValidationError("Rastreio automático indisponível para esta opção.", "trackingProvider");
+  const r = await db.$transaction(async (tx) => {
+    // Etapa 25.1: pedido travado ANTES de qualquer checagem — a solicitação de cancelamento também trava o pedido,
+    // então "expedir" e "pedir cancelamento" ficam em série e cada um revalida o que o outro fez.
+    const order = await lockOrder(tx, orderId);
+    if (!order) throw new NotFoundError("Pedido");
+    if (!["paid", "preparing", "shipped"].includes(order.status)) throw new ConflictError("Só é possível expedir pedidos pagos.", "status");
+    // HOLD: enquanto a mercadoria não saiu, cancelamento em andamento impede a expedição (correção de dado de
+    // envio já expedido continua permitida — ali não há mais o que segurar)
+    if (order.status !== "shipped" && (await shippingHold(tx, orderId))) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");
+    const existing = await tx.shipment.findFirst({ where: { orderId } });
+    const trackingChanged = (existing?.trackingCode ?? null) !== (input.trackingCode ?? null) || (existing?.trackingProvider ?? null) !== (input.trackingProvider ?? null);
+    const data = { provider: input.provider, serviceName: input.serviceName, trackingCode: input.trackingCode ?? null, costCents: input.costCents ?? null,
+      trackingProvider: input.trackingProvider ?? null,
+      // novo código/provider → o estado de sincronização anterior não vale mais
+      ...(trackingChanged ? { trackingUrl: null, trackingSyncedAt: null, trackingAttemptedAt: null, trackingError: null } : {}),
+      status: (input.trackingCode ? "posted" : "label_created") as "posted" | "label_created",
+      postedAt: input.trackingCode ? existing?.postedAt ?? new Date() : null };
+    const shipment = existing
+      ? await tx.shipment.update({ where: { id: existing.id }, data })
+      : await tx.shipment.create({ data: { ...data, orderId } });
+    await audit({ actorType: "user", actorId: user.id, action: existing ? "shipment.updated" : "shipment.created", entityType: "order", entityId: orderId,
+      before: existing ? { trackingCode: existing.trackingCode, provider: existing.provider, trackingProvider: existing.trackingProvider } : null,
+      after: { provider: data.provider, serviceName: data.serviceName, trackingCode: data.trackingCode, trackingProvider: data.trackingProvider } }, tx);
+    return { shipment, orderStatus: order.status };
+  });
+  if (input.markShipped && r.orderStatus !== "shipped") await changeOrderStatus(user, orderId, "shipped");
+  return r.shipment;
+}
+
+/** Cancelamento administrativo — delega para o fluxo de pagamento (Etapa 14) e avisa o cliente. */
+export async function cancelOrder(user: SessionUser, orderId: string, reason: string) {
+  await cancelOrderPayment(user, orderId, reason);
+  await sendOrderEmail(orderId, "order_cancelled");
+}
+
+/** Estorno administrativo — delega para o fluxo de pagamento e avisa o cliente. */
+export async function refundOrder(user: SessionUser, orderId: string, amountCents?: number, idempotencyKey?: string) {
+  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded"] } } });
+  if (!payment) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+  const r = await refundPayment(user, payment.id, amountCents, idempotencyKey);
+  // o aviso "pedido estornado" só sai quando o dinheiro de fato voltou (pendente manual/falha não avisam isso)
+  if (r.status === "succeeded") await sendOrderEmail(orderId, "order_refunded");
+  return r;
+}
+
+/** Observação interna do pedido (não vai para o cliente). */
+export async function setInternalNote(user: SessionUser, orderId: string, note: string) {
+  requirePermission(user, "orders.status");
+  const before = await db.order.findUnique({ where: { id: orderId }, select: { notesInternal: true } });
+  if (!before) throw new NotFoundError("Pedido");
+  await db.$transaction(async (tx) => {
+    await tx.order.update({ where: { id: orderId }, data: { notesInternal: note.slice(0, 2000) } });
+    await audit({ actorType: "user", actorId: user.id, action: "order.note.updated", entityType: "order", entityId: orderId, before: { notesInternal: before.notesInternal }, after: { notesInternal: note.slice(0, 2000) } }, tx);
+  });
+}
+
+// ------------------------------------------------------------------ área do cliente
+const PUBLIC_ORDER_SELECT = {
+  id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true,
+  subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true,
+  shippingAddress: true, shippingSelected: true, notesCustomer: true,
+  items: { select: { nameSnapshot: true, skuSnapshot: true, offerLabelSnapshot: true, quantity: true, unitPriceCents: true, totalCents: true } },
+  shipments: { select: { provider: true, serviceName: true, trackingCode: true, status: true, postedAt: true, deliveredAt: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  payments: { select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, cardBrand: true, cardLast4: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+} as const;
+
+/** Pedidos de um cliente autenticado. */
+export async function listCustomerOrders(customerId: string) {
+  const rows = await db.order.findMany({ where: { customerId }, orderBy: { placedAt: "desc" }, select: PUBLIC_ORDER_SELECT, take: 50 });
+  return rows.map((o) => ({ ...o, number: String(o.number) }));
+}
+
+/** Consulta pública por número + e-mail (visitante). Não vaza pedido de outra pessoa. */
+export async function findCustomerOrder(params: { orderNumber: string; email: string }) {
+  const parsed = z.object({ orderNumber: z.string().trim().regex(/^\d+$/, "Número inválido"), email: z.string().trim().toLowerCase().email("E-mail inválido") }).parse(params);
+  const order = await db.order.findUnique({ where: { number: BigInt(parsed.orderNumber) }, select: { ...PUBLIC_ORDER_SELECT, customerSnapshot: true } });
+  if (!order) return null;
+  const email = String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase();
+  if (email !== parsed.email) return null;
+  const { customerSnapshot, ...rest } = order;
+  void customerSnapshot;
+  return { ...rest, number: String(order.number) };
+}
+
+/** Rastreio público: só o que a transportadora informou. */
+export async function getTracking(orderNumber: string, email: string) {
+  const order = await findCustomerOrder({ orderNumber, email });
+  if (!order) return null;
+  const s = order.shipments[0] ?? null;
+  return { number: order.number, status: order.status, shipment: s };
+}

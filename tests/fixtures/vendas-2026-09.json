@@ -1,0 +1,104 @@
+{
+ "source": "gestao-lucro.xlsx / aba Vendas (30/08–11/09/2026), 11 linhas transcritas sem alteração",
+ "rows": [
+  {
+   "date": "2026-09-02",
+   "line": "2000014828964057",
+   "sku": "8806096037775",
+   "qty": 1,
+   "unitPrice": 52.6,
+   "fee": 9.47,
+   "shipping": 13.85
+  },
+  {
+   "date": "2026-08-30",
+   "line": "2000014786614925",
+   "sku": "DH",
+   "qty": 1,
+   "unitPrice": 197.5,
+   "fee": 35.55,
+   "shipping": -0.99
+  },
+  {
+   "date": "2026-08-30",
+   "line": "2000014784835273",
+   "sku": "DH",
+   "qty": 1,
+   "unitPrice": 197.5,
+   "fee": 35.55,
+   "shipping": 20.45
+  },
+  {
+   "date": "2026-09-08",
+   "line": "2000014927453409",
+   "sku": "8806096037775",
+   "qty": 1,
+   "unitPrice": 49.48,
+   "fee": 8.91,
+   "shipping": 13.85
+  },
+  {
+   "date": "2026-09-09",
+   "line": "2000018366447032",
+   "sku": "8806096037775",
+   "qty": 1,
+   "unitPrice": 51.02,
+   "fee": 7.4,
+   "shipping": 13.85
+  },
+  {
+   "date": "2026-09-10",
+   "line": "2000014962594813",
+   "sku": "Receiving/receiver Card Novastar Mrv208-n Para Painel De Led 5v",
+   "qty": 1,
+   "unitPrice": 215.93,
+   "fee": 38.87,
+   "shipping": 24.45
+  },
+  {
+   "date": "2026-09-10",
+   "line": "2000014976722795",
+   "sku": "P3.9",
+   "qty": 1,
+   "unitPrice": 332.5,
+   "fee": 49.35,
+   "shipping": 24.45
+  },
+  {
+   "date": "2026-09-11",
+   "line": "2000014989927267-A",
+   "sku": "P3.9",
+   "qty": 1,
+   "unitPrice": 332.5,
+   "fee": 49.2,
+   "shipping": 33.2
+  },
+  {
+   "date": "2026-09-11",
+   "line": "2000014989927267-B",
+   "sku": "8806096037775",
+   "qty": 1,
+   "unitPrice": 51.02,
+   "fee": 7.55,
+   "shipping": 5.1
+  },
+  {
+   "date": "2026-09-08",
+   "line": "2000014931446481-A",
+   "sku": "P3.9",
+   "qty": 1,
+   "unitPrice": 292.37,
+   "fee": 52.62,
+   "shipping": 12.85
+  },
+  {
+   "date": "2026-09-08",
+   "line": "2000014931446481-B",
+   "sku": "Kit 1.000 Un-pixel P3.9 Outdoor #1921-manutencao 5v",
+   "qty": 1,
+   "unitPrice": 288.91,
+   "fee": 52.01,
+   "shipping": 12.7
+  }
+ ]
+}

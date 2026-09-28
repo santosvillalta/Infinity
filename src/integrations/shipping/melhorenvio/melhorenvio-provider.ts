@@ -1,0 +1,46 @@
+import type { ShippingProvider, QuoteInput, ShippingOption } from "@/modules/shipping/ports/shipping-provider";
+import { env } from "@config/env";
+import { shippingConfig } from "@config/shipping";
+
+/**
+ * Melhor Envio — cotação real (`POST /api/v2/me/shipment/calculate`, docs oficiais consultadas na Etapa 2).
+ * Sem credenciais (docs/05 A4) `isConfigured()` é false e o serviço nem chama: cai no fallback.
+ * Nunca inventa preço/prazo: usa só o que a API devolve; erro, timeout ou resposta inválida → [].
+ */
+type ApiService = { id?: number; name?: string; company?: { name?: string }; price?: string | number; custom_price?: string | number; delivery_time?: number; custom_delivery_time?: number; error?: string };
+
+export class MelhorEnvioProvider implements ShippingProvider {
+  id = "melhorenvio";
+  constructor(private readonly token?: string, private readonly sandbox = env.ME_SANDBOX, private readonly fetchImpl: typeof fetch = fetch) {}
+  private baseUrl() { return this.sandbox ? "https://sandbox.melhorenvio.com.br" : "https://melhorenvio.com.br"; }
+  isConfigured() { return !!(this.token ?? env.ME_CLIENT_SECRET); }
+
+  async quote(input: QuoteInput): Promise<ShippingOption[]> {
+    const token = this.token ?? env.ME_CLIENT_SECRET;
+    if (!token) return [];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), shippingConfig.quoteTimeoutMs);
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl()}/api/v2/me/shipment/calculate`, {
+        method: "POST", signal: controller.signal,
+        headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}`, "User-Agent": "Infinity Technology Store" },
+        body: JSON.stringify({
+          from: { postal_code: input.originZip }, to: { postal_code: input.destinationZip },
+          products: input.packages.map((p, i) => ({ id: String(i), width: p.widthMm / 10, height: p.heightMm / 10, length: p.lengthMm / 10, weight: p.weightGrams / 1000, insurance_value: p.unitPriceCents / 100, quantity: p.quantity })),
+        }),
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as ApiService[];
+      if (!Array.isArray(data)) return [];
+      return data.filter((s) => !s.error && (s.price ?? s.custom_price) != null).map((s) => {
+        const price = Number(s.custom_price ?? s.price);
+        const eta = s.custom_delivery_time ?? s.delivery_time ?? null;
+        return {
+          providerId: this.id, serviceCode: String(s.id ?? s.name ?? "service"),
+          displayName: [s.company?.name, s.name].filter(Boolean).join(" ") || "Envio",
+          priceCents: Math.round(price * 100), priceStatus: "quoted", etaDays: typeof eta === "number" ? eta : null, estimated: false,
+        } satisfies ShippingOption;
+      }).filter((o) => Number.isFinite(o.priceCents) && o.priceCents >= 0);
+    } catch { return []; } finally { clearTimeout(timer); }
+  }
+}

@@ -1,0 +1,30 @@
+import { ZodError } from "zod";
+import { currentUser } from "@/lib/auth";
+import { DomainError } from "@/lib/errors";
+import { ForbiddenError } from "@/modules/auth/rbac";
+import type { SessionUser } from "@/modules/auth/rbac";
+
+export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string };
+
+/** Envelopa uma Server Action do painel: exige sessão, converte erros de domínio em mensagens, nunca vaza stack. */
+export async function runAdminAction(fn: (user: SessionUser) => Promise<ActionState | void>): Promise<ActionState> {
+  const user = await currentUser();
+  if (!user) return { error: "Sessão expirada. Entre novamente." };
+  try {
+    return (await fn(user)) ?? { ok: true };
+  } catch (e) {
+    if (e instanceof ZodError) { const i = e.issues[0]; return { error: `${i.path.join(".") || "campo"}: ${i.message}`, field: String(i.path[0] ?? "") }; }
+    if (e instanceof ForbiddenError || e instanceof DomainError) return { error: e.message, field: (e as DomainError).field };
+    if (e && typeof e === "object" && "digest" in e) throw e; // NEXT_REDIRECT
+    console.error(e);
+    return { error: "Erro inesperado. Verifique os logs." };
+  }
+}
+
+/** FormData → objeto simples (checkbox ausente = false; vazio = undefined). */
+export function formToObject(fd: FormData, checkboxes: string[] = []): Record<string, unknown> {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === "string" && !k.startsWith("$")) o[k] = v === "" ? undefined : v;
+  for (const c of checkboxes) o[c] = fd.get(c) === "on" || fd.get(c) === "true";
+  return o;
+}

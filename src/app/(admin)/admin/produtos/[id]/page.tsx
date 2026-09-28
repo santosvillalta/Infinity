@@ -1,0 +1,300 @@
+import { ImpactPanel } from "@/components/admin/impact-panel";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { currentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { NotFoundError } from "@/lib/errors";
+import { formatBRL } from "@/lib/money";
+import { getProduct, publicationChecklist, missingSentence } from "@/modules/products/products.service";
+import { getProductSummary } from "@/modules/insights/insights.service";
+import { listCategories } from "@/modules/categories/categories.service";
+import { listBrands } from "@/modules/brands/brands.service";
+import { getStock, listMovements } from "@/modules/inventory/inventory.service";
+import { productStatusLabels } from "@config/labels";
+import { Feedback, PageHeader, Section, StatusBadge, Button, ButtonLink, Input, Select, Textarea, FieldLabel, Card, Badge, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
+import { PageFeedback } from "@/components/admin/page-feedback";
+import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ImageDropzone } from "@/components/admin/image-dropzone";
+import * as A from "../actions";
+import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
+import { resolveRange } from "@/modules/insights/insights.service";
+import { ValidationError } from "@/lib/errors";
+import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
+import { FunnelView, pct1 } from "@/components/admin/analytics-ui";
+
+const TABS = [
+  { key: "informacoes", label: "Informações" }, { key: "venda", label: "Venda" }, { key: "estoque", label: "Estoque" },
+  { key: "fotos", label: "Fotos" }, { key: "medidas", label: "Frete e medidas" }, { key: "seo", label: "Busca (SEO)" },
+  { key: "desempenho", label: "Desempenho" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
+const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
+
+export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
+  const user = (await currentUser())!;
+  const { id } = await params; const sp = await searchParams;
+  const tab: Tab = (TABS.find((t) => t.key === sp.aba)?.key ?? "informacoes");
+  let p; try { p = await getProduct(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const [checklist, categories, brands, resumo] = await Promise.all([publicationChecklist(id), listCategories(user), listBrands(user), getProductSummary(user, id)]);
+  const falta = missingSentence(checklist);
+  const canWrite = user.permissions.includes("products.write");
+  const H = () => <><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$tab" value={tab} /></>;
+
+  return (<div>
+    <PageHeader title={p.name} breadcrumbs={[{ label: "Produtos", href: "/admin/produtos" }, { label: p.name }]}
+      description={`Código ${p.sku}${p.kind === "bundle" ? " · kit" : ""}`}
+      actions={<><StatusBadge value={p.status} dict={productStatusLabels} />{p.status === "active" && <ButtonLink href={`/p/${p.slug}`} target="_blank" variant="secondary" size="sm">Ver na loja</ButtonLink>}</>} />
+    <PageFeedback sp={sp} />
+
+    {/* resumo operacional (23C.1): só números com fonte real; cada um leva ao detalhe */}
+    <section aria-label="Resumo do produto" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <Card className="p-3"><p className="text-xs text-slate-500">Estoque</p><p className="text-lg font-semibold tabular-nums">{resumo.stock.onHand}</p><p className="text-xs text-slate-500">{resumo.stock.reserved} reservado · {resumo.stock.available} disponível</p></Card>
+      <Card className="p-3"><p className="text-xs text-slate-500">Preço atual</p><p className="text-lg font-semibold">{resumo.price ? formatBRL(resumo.price.cents) : "sem preço"}</p>{resumo.price?.offerLabel && <p className="text-xs text-slate-500">{resumo.price.offerLabel}</p>}</Card>
+      {resumo.sales ? <>
+        <Link href={`/admin/indicadores/itens?periodo=ano&produto=${p.id}`} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs text-slate-500">Unidades vendidas (total)</p><p className="text-lg font-semibold tabular-nums">{resumo.sales.units}</p><p className="text-xs text-sky-800 dark:text-sky-300">ver vendas →</p></Link>
+        <Link href={`/admin/indicadores/faturamento?periodo=ano&produto=${p.id}`} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs text-slate-500">Receita (total)</p><p className="text-lg font-semibold tabular-nums">{formatBRL(resumo.sales.revenueCents)}</p><p className="text-xs text-sky-800 dark:text-sky-300">ver vendas →</p></Link>
+        <Card className="p-3"><p className="text-xs text-slate-500">Custo e margem</p>{resumo.canSeeCost
+          ? <><p className="text-lg font-semibold">{resumo.currentCostCents == null ? "sem custo" : formatBRL(resumo.currentCostCents)}</p><p className="text-xs text-slate-500">{resumo.sales.marginRatio == null ? "margem indisponível" : `margem ${(resumo.sales.marginRatio * 100).toFixed(1).replace(".", ",")}%`}</p></>
+          : <p className="text-xs text-slate-500">visível só para quem tem acesso a custos</p>}</Card>
+      </> : <Card className="p-3 lg:col-span-3"><p className="text-xs text-slate-500">Vendas e receita visíveis só para quem tem acesso ao financeiro.</p></Card>}
+    </section>
+    {resumo.recentOrders && resumo.recentOrders.length > 0 && <p className="-mt-2 mb-4 text-xs text-slate-500">Pedidos recentes: {resumo.recentOrders.map((r, i) => (
+      <span key={r.id}>{i > 0 && ", "}<Link className="underline" href={`/admin/pedidos/${r.orderId}/itens/${r.id}`}>#{String(r.order.number)} ({r.quantity}×)</Link></span>))}</p>}
+
+    {/* checklist de publicação — regras reais (publicationChecklist) */}
+    <Card className="mb-4 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">{p.status === "active" ? "Produto publicado" : falta ? "O que falta para publicar" : "Pronto para publicar"}</h2>
+          {p.status !== "active" && falta && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Este produto ainda não pode aparecer na loja porque falta: {falta}.</p>}
+        </div>
+        {canWrite && (p.status === "active" || !falta) && <div className="basis-full"><ImpactPanel action={p.status === "active" ? "product.unpublish" : "product.publish"} /></div>}
+        {canWrite && <div className="flex flex-wrap gap-2">
+          {p.status !== "active" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="active" /><Button type="submit" disabled={!!falta} title={falta ? `Falta: ${falta}` : undefined}>Publicar na loja</Button></form>}
+          {p.status === "active" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="inactive" /><ConfirmButton message="Tirar o produto da loja? Ele continua cadastrado e pode ser publicado de novo.">Tirar da loja</ConfirmButton></form>}
+          {p.status === "inactive" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="draft" /><Button type="submit" variant="secondary">Voltar a rascunho</Button></form>}
+          {p.status !== "archived" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="archived" /><ConfirmButton message="Arquivar este produto? Ele sai do catálogo, mas o histórico de vendas é mantido.">Arquivar</ConfirmButton></form>}
+        </div>}
+      </div>
+      <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        {checklist.map((c) => (
+          <li key={c.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className={c.ok ? "text-emerald-700" : c.required ? "text-red-700" : "text-amber-700"}>{c.ok ? "✓" : c.required ? "✕" : "!"}</span>
+            <span>{c.label}<span className="sr-only">{c.ok ? ": ok" : c.required ? ": pendente, obrigatório" : ": recomendado"}</span></span>
+            {!c.ok && <Link href={`?aba=${c.tab}`} className="text-xs text-sky-800 underline underline-offset-2 dark:text-sky-300">{c.required ? "resolver" : "recomendado"}</Link>}
+          </li>
+        ))}
+      </ul>
+    </Card>
+
+    <nav aria-label="Seções do produto" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+      {TABS.map((t) => (
+        <Link key={t.key} href={`?aba=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
+          className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === t.key ? "border-sky-600 font-medium text-sky-900 dark:text-sky-100" : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400"}`}>
+          {t.label}{checklist.some((c) => c.tab === t.key && c.required && !c.ok) && <span className="ml-1 text-red-700" aria-label="(pendente)">•</span>}
+        </Link>))}
+    </nav>
+
+    {tab === "desempenho" && <DesempenhoTab productId={p.id} user={user} sp={sp} />}
+
+    {tab === "informacoes" && <Section title="Informações do produto">
+      <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H /><input type="hidden" name="$checks" value="isFeatured,needsReview" />
+        <FieldLabel label="Nome"><Input name="name" required defaultValue={p.name} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Código (SKU)" hint="Não muda depois de criado: é a referência do histórico."><Input value={p.sku} disabled readOnly /></FieldLabel>
+        <FieldLabel label="Categoria"><Select name="categoryId" defaultValue={p.categoryId ?? ""} disabled={!canWrite}><option value="">— sem categoria —</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></FieldLabel>
+        <FieldLabel label="Marca"><Select name="brandId" defaultValue={p.brandId ?? ""} disabled={!canWrite}><option value="">— sem marca —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></FieldLabel>
+        <FieldLabel label="Resumo" className="md:col-span-2" hint="Uma frase que aparece junto do preço."><Input name="shortDescription" defaultValue={p.shortDescription ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Descrição" className="md:col-span-2"><Textarea name="descriptionHtml" rows={6} defaultValue={p.descriptionHtml ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Especificações técnicas" className="md:col-span-2"><Textarea name="technicalHtml" rows={4} defaultValue={p.technicalHtml ?? ""} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Como é vendido"><Select name="saleMode" defaultValue={p.saleMode} disabled={!canWrite}><option value="both">Compra direta e orçamento</option><option value="direct">Só compra direta</option><option value="quote">Só orçamento</option></Select></FieldLabel>
+        <FieldLabel label="Garantia (vazio = texto padrão da loja)"><Input name="warrantyText" defaultValue={p.warrantyText ?? ""} disabled={!canWrite} /></FieldLabel>
+        <div className="flex flex-wrap gap-6 text-sm md:col-span-2">
+          <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
+          <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
+        </div>
+        {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar informações</Button> <span className="ml-2 text-xs text-slate-500">Pode salvar incompleto: o produto só é publicado quando o checklist estiver completo.</span></div>}
+      </form>
+    </Section>}
+
+    {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} />}
+    {tab === "estoque" && <EstoqueTab productId={p.id} kind={p.kind} stockMin={p.stockMin} canAdjust={user.permissions.includes("inventory.write")} user={user} H={H} />}
+
+    {tab === "fotos" && <Section title="Fotos" description="A primeira foto marcada como principal aparece no catálogo. JPG, PNG ou WEBP, até 5 MB cada.">
+      {p.images.length === 0 && <EmptyState title="Nenhuma foto ainda" description="A foto é obrigatória para publicar." />}
+      <ul className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {p.images.map((img, i) => (
+          <li key={img.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={img.url} alt={img.alt ?? `Foto ${i + 1} de ${p.name}`} className="aspect-square w-full rounded object-cover" />
+            <div className="mt-2 flex items-center justify-between gap-1">
+              {img.isPrimary ? <Badge tone="success">Principal</Badge> : canWrite ? <form action={A.setPrimaryImageAction}><H /><input type="hidden" name="imageId" value={img.id} /><Button size="sm" variant="ghost" type="submit">Tornar principal</Button></form> : <span />}
+              {canWrite && <div className="flex gap-1">
+                <form action={A.moveImageAction}><H /><input type="hidden" name="imageId" value={img.id} /><input type="hidden" name="dir" value="up" /><Button size="sm" variant="ghost" type="submit" disabled={i === 0} aria-label={`Mover foto ${i + 1} para antes`}>↑</Button></form>
+                <form action={A.moveImageAction}><H /><input type="hidden" name="imageId" value={img.id} /><input type="hidden" name="dir" value="down" /><Button size="sm" variant="ghost" type="submit" disabled={i === p.images.length - 1} aria-label={`Mover foto ${i + 1} para depois`}>↓</Button></form>
+              </div>}
+            </div>
+            {canWrite && <form action={A.removeImageAction} className="mt-1"><H /><input type="hidden" name="imageId" value={img.id} /><ConfirmButton size="sm" message="Remover esta foto?">Remover</ConfirmButton></form>}
+          </li>))}
+      </ul>
+      {canWrite && <ImageDropzone action={A.uploadImageAction} productId={p.id} />}
+    </Section>}
+
+    {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete.">
+      <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />
+        <FieldLabel label="Peso (kg)" hint="Ex.: 0,250 para 250 g"><Input name="weightKg" inputMode="decimal" defaultValue={num(p.weightGrams, 1000)} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" defaultValue={num(p.heightMm, 10)} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" defaultValue={num(p.widthMm, 10)} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" defaultValue={num(p.lengthMm, 10)} disabled={!canWrite} /></FieldLabel>
+        <FieldLabel label="Prazo para despachar (dias úteis)" hint="Vazio = prazo padrão da loja"><Input name="leadTimeDays" type="number" min={1} defaultValue={p.leadTimeDays ?? ""} disabled={!canWrite} /></FieldLabel>
+        {canWrite && <div className="flex items-end sm:col-span-2 lg:col-span-3"><Button type="submit">Salvar medidas</Button></div>}
+      </form>
+      <p className="mt-3 text-xs text-slate-500">Para conferir o valor do frete com essas medidas, use <Link href="/admin/frete#testar" className="underline">Frete → Testar frete</Link>.</p>
+    </Section>}
+
+    {tab === "seo" && <>
+      <Section title="Como aparece no Google" description="Opcional. Sem preenchimento, usamos o nome e o resumo do produto.">
+        <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H />
+          <FieldLabel label="Endereço da página" hint="Só letras minúsculas, números e hífen."><Input name="slug" defaultValue={p.slug} pattern="[a-z0-9-]+" disabled={!canWrite} /></FieldLabel>
+          <FieldLabel label="Título para buscadores"><Input name="seoTitle" defaultValue={p.seoTitle ?? ""} maxLength={70} disabled={!canWrite} /></FieldLabel>
+          <FieldLabel label="Descrição para buscadores" className="md:col-span-2"><Input name="seoDescription" defaultValue={p.seoDescription ?? ""} maxLength={160} disabled={!canWrite} /></FieldLabel>
+          <FieldLabel label="Palavras-chave"><Input name="seoKeywords" defaultValue={p.seoKeywords ?? ""} disabled={!canWrite} /></FieldLabel>
+          <FieldLabel label="Endereço canônico (avançado)" hint="Deixe vazio, salvo orientação de SEO."><Input name="canonicalUrl" defaultValue={p.canonicalUrl ?? ""} disabled={!canWrite} /></FieldLabel>
+          {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>}
+        </form>
+        <div className="mt-4 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" aria-label="Prévia no buscador">
+          <p className="text-xs text-slate-500">Prévia no buscador</p>
+          <p className="text-sky-800 dark:text-sky-300">{p.seoTitle || p.name}</p>
+          <p className="text-xs text-emerald-800 dark:text-emerald-300">…/p/{p.slug}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">{p.seoDescription || p.shortDescription || "Sem descrição — o buscador escolherá um trecho da página."}</p>
+        </div>
+      </Section>
+      <Section title="Identificadores externos" description="Códigos usados no Mercado Livre ou em planilhas antigas que apontam para este produto (usados na importação de vendas).">
+        <ul className="mb-3 space-y-1 text-sm">{p.aliases.map((a) => (
+          <li key={a.alias} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-1 dark:border-slate-800"><span className="font-mono text-xs">{a.alias}</span>
+            <Badge tone={a.status === "resolved" ? "success" : "warning"}>{a.status === "resolved" ? "confirmado" : "a confirmar"}</Badge>
+            {canWrite && <form action={A.removeAliasAction} className="ml-auto"><H /><input type="hidden" name="alias" value={a.alias} /><ConfirmButton size="sm" message="Remover este identificador?">Remover</ConfirmButton></form>}</li>))}
+          {p.aliases.length === 0 && <li className="text-slate-500">Nenhum.</li>}</ul>
+        {canWrite && <form action={A.addAliasAction} className="flex flex-wrap items-end gap-2"><H /><FieldLabel label="Novo identificador"><Input name="alias" required /></FieldLabel><input type="hidden" name="source" value="manual" /><Button type="submit" variant="secondary">Adicionar</Button></form>}
+      </Section>
+    </>}
+  </div>);
+}
+
+type Prod = Awaited<ReturnType<typeof getProduct>>;
+
+async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () => React.ReactNode }) {
+  const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
+  const prices = await db.channelPrice.findMany({ where: { productId: p.id, channelId: site.id } });
+  const comps = p.kind === "bundle" ? await db.product.findMany({ where: { kind: "simple", deletedAt: null, id: { not: p.id } }, select: { id: true, sku: true, name: true }, orderBy: { name: "asc" } }) : [];
+  return (<>
+    <Section title="Opções de venda e preços" description="Cada opção é uma forma de vender (ex.: 100 unidades). O preço vale para a loja própria; o Mercado Livre tem preço separado.">
+      <DataTable caption="Opções de venda">
+        <THead><TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>
+        <TBody>{p.offers.map((o) => { const cp = prices.find((x) => x.offerId === o.id);
+          return (<TR key={o.id}>
+            <TD label="Opção"><span className="font-medium">{o.label}</span>{o.isDefault && <span className="ml-1 text-xs text-slate-500">padrão</span>}</TD>
+            <TD label="Unidades">{o.packQty}</TD>
+            <TD label="Mín. por pedido">{o.minQty}{o.qtyStep > 1 && <span className="text-xs text-slate-500"> (de {o.qtyStep} em {o.qtyStep})</span>}</TD>
+            <TD label="Preço no site">{canWrite ? (
+              <form action={A.setOfferPriceAction} className="flex items-center gap-1"><H /><input type="hidden" name="offerId" value={o.id} />
+                <label className="sr-only" htmlFor={`preco-${o.id}`}>Preço de {o.label}</label>
+                <Input id={`preco-${o.id}`} name="price" inputMode="decimal" placeholder="0,00" defaultValue={brl(cp?.regularPriceCents)} className="w-28" />
+                <Button size="sm" type="submit" variant="secondary">Salvar</Button></form>)
+              : (cp ? formatBRL(cp.regularPriceCents) : "—")}
+              {cp?.promoPriceCents != null && <span className="block text-xs text-slate-500">promocional {formatBRL(cp.promoPriceCents)}</span>}
+            </TD>
+            <TD label="Situação"><Badge tone={o.isActive ? "success" : "neutral"}>{o.isActive ? "À venda" : "Desativada"}</Badge>
+              {canWrite && <form action={A.toggleOfferAction} className="inline"><H /><input type="hidden" name="offerId" value={o.id} /><input type="hidden" name="isActive" value={String(!o.isActive)} /><Button size="sm" variant="link" type="submit">{o.isActive ? "desativar" : "reativar"}</Button></form>}
+            </TD></TR>); })}</TBody>
+      </DataTable>
+      <p className="mt-2 text-xs text-slate-500">Promocional com data, atacado e preço por quantidade: <Link href={`/admin/precos`} className="underline">Preços</Link>. Toda alteração fica no histórico.</p>
+      {canWrite && <form action={A.addOfferAction} className="mt-4 flex flex-wrap items-end gap-2"><H />
+        <FieldLabel label="Nova opção"><Input name="label" required placeholder="Ex.: 500 unidades" /></FieldLabel>
+        <FieldLabel label="Unidades por opção"><Input name="packQty" type="number" min={1} required className="w-28" /></FieldLabel>
+        <FieldLabel label="Mín. por pedido"><Input name="minQty" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
+        <Button type="submit" variant="secondary">Criar opção</Button></form>}
+    </Section>
+    {p.kind === "bundle" && <Section title="Composição do kit" description="Quais peças formam o kit e quantas de cada. Informe somente quando a composição estiver confirmada.">
+      {p.bundleItems.length === 0 && <EmptyState title="Composição ainda não informada" description="Sem ela o kit não pode ser publicado nem ter custo calculado." />}
+      <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (
+        <li key={b.componentProductId} className="flex items-center gap-2 border-b border-slate-100 py-1 dark:border-slate-800">
+          <span>{b.quantity} × {b.component.name} <span className="font-mono text-xs text-slate-500">{b.component.sku}</span></span>
+          {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
+        </li>))}</ul>
+      {canWrite && <form action={A.addBundleComponentAction} className="flex flex-wrap items-end gap-2"><H />
+        <FieldLabel label="Peça"><Select name="componentProductId" required defaultValue=""><option value="" disabled>Escolha…</option>{comps.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.sku})</option>)}</Select></FieldLabel>
+        <FieldLabel label="Quantidade no kit"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
+        <Button type="submit" variant="secondary">Adicionar ao kit</Button></form>}
+    </Section>}
+  </>);
+}
+
+async function EstoqueTab({ productId, kind, stockMin, canAdjust, user, H }: { productId: string; kind: string; stockMin: number; canAdjust: boolean; user: Parameters<typeof listMovements>[0]; H: () => React.ReactNode }) {
+  const [s, movs] = await Promise.all([getStock(productId), listMovements(user, productId, 15)]);
+  const derivado = s.source === "from_components";
+  const TIPO: Record<string, string> = { in_: "Entrada", out: "Saída", adjustment: "Ajuste", loss: "Perda", return_: "Devolução", sale: "Venda", cancellation: "Cancelamento de venda", inventory_count: "Contagem", bundle_assembly: "Montagem de kit" };
+  return (<>
+    <div className="grid gap-3 sm:grid-cols-4">
+      {[["Em estoque", s.onHand], ["Reservado para pedidos", s.reserved], ["Disponível para vender", s.available], ["Alerta abaixo de", stockMin]].map(([l, v]) => (
+        <Card key={String(l)} className="p-4"><p className="text-xs text-slate-500">{l}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{String(v)}</p></Card>))}
+    </div>
+    {s.available <= stockMin && <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">Estoque no mínimo ou abaixo.</p>}
+    {derivado ? <Section title="Estoque do kit" description="Calculado pelas peças que o compõem — ajuste o estoque de cada peça.">
+      <ul className="text-sm">{(s.components ?? []).map((c) => <li key={c.productId}>{c.quantityPerKit} × {c.sku}: {c.available} disponível(is)</li>)}</ul>
+    </Section> : canAdjust && <Section title="Ajustar estoque" description="Cada ajuste vira um registro no histórico — nada é apagado.">
+      <form action={A.adjustStockAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><H />
+        <FieldLabel label="Tipo"><Select name="kind" defaultValue="entrada">
+          <option value="entrada">Entrada (chegou mercadoria)</option><option value="saida">Saída (perda, uso, amostra)</option><option value="correcao">Correção (contei e o certo é…)</option></Select></FieldLabel>
+        <FieldLabel label="Quantidade" hint="Na correção, informe o total contado."><Input name="quantity" type="number" min={0} required /></FieldLabel>
+        <FieldLabel label="Motivo"><Input name="reason" required minLength={3} placeholder="Ex.: compra do fornecedor" /></FieldLabel>
+        <FieldLabel label="Observação (opcional)"><Input name="note" /></FieldLabel>
+        <div className="sm:col-span-2 lg:col-span-4"><Button type="submit">Registrar ajuste</Button></div>
+      </form>
+    </Section>}
+    <Section title="Últimas movimentações">
+      <DataTable caption="Movimentações de estoque">
+        <THead><TH>Quando</TH><TH>Tipo</TH><TH>Quantidade</TH><TH>Motivo</TH></THead>
+        <TBody>{movs.map((m) => (<TR key={m.id}>
+          <TD label="Quando"><span className="text-xs">{m.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
+          <TD label="Tipo">{TIPO[m.type] ?? "Movimento"}</TD>
+          <TD label="Quantidade"><span className={m.quantity < 0 ? "text-red-700" : "text-emerald-700"}>{m.quantity > 0 ? "+" : ""}{m.quantity}</span></TD>
+          <TD label="Motivo"><span className="text-xs">{m.note ?? "—"}</span></TD></TR>))}</TBody>
+      </DataTable>
+      {movs.length === 0 && <EmptyState title="Nenhuma movimentação" description={kind === "bundle" ? "Kits usam o estoque das peças." : "Registre a primeira entrada acima."} />}
+      <p className="mt-2 text-xs text-slate-500">Histórico completo e estornos em <Link href={`/admin/estoque/${productId}`} className="underline">Estoque</Link>.</p>
+    </Section>
+  </>);
+}
+
+/**
+ * Desempenho do produto (Etapa 23C.2): "muita gente olha? coloca no carrinho? desiste onde? compra? está melhor que antes?"
+ * Funil do produto (site), vendas de todos os canais, estoque e período anterior. Tudo leva ao detalhe.
+ */
+async function DesempenhoTab({ productId, user, sp }: { productId: string; user: Parameters<typeof getProductAnalytics>[0]; sp: Record<string, string | undefined> }) {
+  let f = analyticsInput.parse({ periodo: sp.periodo, de: sp.de, ate: sp.ate }); let erro: string | null = null;
+  try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; f = analyticsInput.parse({}); }
+  const a = await getProductAnalytics(user, productId, f);
+  const per = { periodo: f.periodo, de: f.de, ate: f.ate };
+  const c = a.current, pv = a.previous;
+  const Item = ({ label, value, href, children }: { label: string; value: string; href?: string; children?: React.ReactNode }) => {
+    const body = <><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>{children}</>;
+    return href ? <Link href={href} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-800 dark:bg-slate-900">{body}</Link> : <Card className="p-3">{body}</Card>;
+  };
+  return (<>
+    {erro && <Feedback kind="error">{erro}</Feedback>}
+    <PeriodFilter base={`/admin/produtos/${productId}`} f={{ ...f, aba: "desempenho" } as never} />
+    <section aria-label="Desempenho do produto" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Item label="Sessões que viram o produto" value={String(c.funnel.steps[0].sessions)} href={`/admin/analytics/etapa/view${qs({ ...per, produto: productId })}`}><Delta cur={c.funnel.steps[0].sessions} prev={pv.funnel.steps[0].sessions} /></Item>
+      <Item label="Adicionaram ao carrinho" value={`${c.funnel.steps[1].sessions} · ${pct1(c.funnel.steps[1].rateFromPrevious)}`} href={`/admin/analytics/etapa/cart${qs({ ...per, produto: productId })}`}><Delta cur={c.funnel.steps[1].rateFromPrevious} prev={pv.funnel.steps[1].rateFromPrevious} kind="ratio" /></Item>
+      <Item label="Conversão (viu → comprou)" value={pct1(c.funnel.finalConversion)} href={`/admin/analytics${qs({ ...per, produto: productId })}`}><Delta cur={c.funnel.finalConversion} prev={pv.funnel.finalConversion} kind="ratio" /></Item>
+      <Item label="Estoque disponível" value={String(a.stock.available)} href={`/admin/produtos/${productId}?aba=estoque`}><p className="text-xs text-slate-500">{a.stock.reserved} reservado</p></Item>
+      <Item label="Unidades vendidas (todos os canais)" value={String(c.sales.units)} href={`/admin/indicadores/itens${qs({ ...per, produto: productId })}`}><Delta cur={c.sales.units} prev={pv.sales.units} /></Item>
+      {a.visibility.canFin && <Item label="Receita (todos os canais)" value={formatBRL(c.sales.revenueCents ?? 0)} href={`/admin/indicadores/faturamento${qs({ ...per, produto: productId })}`}><Delta cur={c.sales.revenueCents} prev={pv.sales.revenueCents} /></Item>}
+      {a.visibility.canCost && <Item label="Lucro" value={c.sales.profitCents == null ? "indisponível" : formatBRL(c.sales.profitCents)} href={`/admin/indicadores/lucro${qs({ ...per, produto: productId })}`}><p className="text-xs text-slate-500">{c.sales.marginRatio == null ? (c.sales.units ? "há venda sem custo cadastrado" : "sem vendas no período") : `margem ${pct1(c.sales.marginRatio)}`}</p></Item>}
+    </section>
+    <Section title="Onde as sessões param" description="Funil deste produto na loja própria. O Mercado Livre não fornece visitas nem carrinho.">
+      <FunnelView funnel={c.funnel} previous={pv.funnel} stepHref={(s) => `/admin/analytics/etapa/${s}${qs({ ...per, produto: productId })}`} />
+    </Section>
+  </>);
+}

@@ -1,0 +1,56 @@
+!.env.example
+*.pdf
+.env
+.env.*
+.env.production
+.next
+backups/
+coverage
+node_modules
+out
+playwright-report
+public/uploads
+src/generated
+storage/
+storage/uploads-e2e/
+test-results
+.next-preview
+.next-e2e
+# qualquer distDir alternativo de build/teste (NEXT_DIST_DIR=.next-<nome>) — só artefato regenerável
+/.next-*/
+# Secrets / certificados / chaves privadas
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+*.jks
+*.keystore
+
+# Bancos, dumps e exports
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# Arquivos temporários do sistema/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Credenciais/configurações locais sensíveis
+*.secret
+*.secrets
+credentials.json
+secrets.json
+# Configuração local do Claude
+.claude/
+
+# Cache incremental do TypeScript
+*.tsbuildinfo

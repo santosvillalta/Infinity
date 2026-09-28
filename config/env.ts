@@ -1,0 +1,76 @@
+/**
+ * Configuração TÉCNICA validada na inicialização.
+ * Regra: segredos e infraestrutura vivem aqui (via process.env);
+ * configuração comercial/operacional vive na tabela `settings` (ver config/README.md).
+ * Variáveis de integração são opcionais em dev: cada adapter verifica `isConfigured()`
+ * e cai no provisório documentado (sandbox, console, tabela interna).
+ */
+import "dotenv/config"; // scripts (seed, importadores) rodam fora do Next → carregam .env aqui
+import { z } from "zod";
+
+const optional = z.string().trim().optional().transform((v) => (v === "" ? undefined : v));
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().url().optional(),
+  NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
+  AUTH_SECRET: optional,
+  APP_ENCRYPTION_KEY: optional,
+  MP_PUBLIC_KEY: optional,
+  MP_ACCESS_TOKEN: optional,
+  MP_WEBHOOK_SECRET: optional,
+  ME_CLIENT_ID: optional,
+  ME_CLIENT_SECRET: optional,
+  ME_SANDBOX: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  RESEND_API_KEY: optional,
+  EMAIL_FROM: z.string().default("Infinity Technology <no-reply@localhost>"),
+  S3_ENDPOINT: optional,
+  S3_BUCKET: optional,
+  S3_ACCESS_KEY: optional,
+  S3_SECRET_KEY: optional,
+  S3_PUBLIC_URL: optional,
+  ML_CLIENT_ID: optional,
+  ML_CLIENT_SECRET: optional,
+  /** IA para interpretar insights (23D.2): "none" (padrão) ou "anthropic". Chave só no servidor. */
+  AI_PROVIDER: z.enum(["none", "anthropic"]).default("none"),
+  AI_MODEL: optional,
+  ANTHROPIC_API_KEY: optional,
+  /** Diretório persistente das imagens quando não há S3/R2 (Etapa 22). Em container, monte um volume aqui. */
+  UPLOAD_DIR: optional,
+  /** 24A.4: anexos PRIVADOS de clientes (fora da rota pública /uploads). Padrão ./storage/private */
+  PRIVATE_UPLOAD_DIR: optional,
+  /** Busca de endereço no checkout: viacep (padrão) | none (desligada) | fixture (dados de teste; recusado em produção). */
+  ADDRESS_LOOKUP_PROVIDER: z.enum(["viacep", "none", "fixture"]).default("viacep"),
+  /** E-mail: auto (Resend se configurado, senão log) | outbox (arquivos em storage/dev-outbox; recusado em produção). */
+  EMAIL_TRANSPORT: z.enum(["auto", "outbox"]).default("auto"),
+  /**
+   * Etapa 25 — adapters de TESTE (nunca integração real): "fixture" liga o provider logístico de teste (rastreio e
+   * etiqueta reversa fictícios) / o gateway de pagamento de teste (estorno fictício). Ignorados e recusados em produção
+   * (`isProductionRuntime`); o readiness acusa se estiverem ligados.
+   */
+  LOGISTICS_PROVIDER_MODE: z.enum(["real", "fixture"]).default("real"),
+  PAYMENT_GATEWAY_MODE: z.enum(["real", "fixture"]).default("real"),
+  /** URL pública usada pelo Auth.js em produção (A6). */
+  AUTH_URL: optional,
+  /** Distingue produção real de execuções de teste/E2E que também usam NODE_ENV=production. */
+  APP_ENV: optional,
+  SEED_ADMIN_EMAIL: z.string().email().default("admin@infinity.local"),
+  SEED_ADMIN_PASSWORD: optional,
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Em produção, o que é obrigatório para o site funcionar com segurança. */
+const productionRequired: (keyof Env)[] = ["DATABASE_URL", "AUTH_SECRET", "APP_ENCRYPTION_KEY"];
+
+export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+  const env = envSchema.parse(raw);
+  // Durante `next build` (NEXT_PHASE=phase-production-build) não há segredos: só exige em runtime.
+  if (env.NODE_ENV === "production" && raw.NEXT_PHASE !== "phase-production-build") {
+    const missing = productionRequired.filter((k) => !env[k]);
+    if (missing.length) throw new Error(`Variáveis obrigatórias em produção ausentes: ${missing.join(", ")}`);
+  }
+  return env;
+}
+
+export const env: Env = parseEnv();
