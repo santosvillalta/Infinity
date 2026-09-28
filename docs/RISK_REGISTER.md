@@ -1,0 +1,75 @@
+# RISK REGISTER — Etapa 26B (auditoria de 28/09/2026)
+
+> Base: código em `82e7d56` (branch `claude/clever-fermi-xd1w02`), banco PostgreSQL 16 efêmero `_test`, CI GitHub Actions.
+> Só entra aqui o que foi VERIFICADO no código, em teste ou em execução. "Não verificado" é dito explicitamente.
+> Severidade: CRITICAL (impede lançamento público) · HIGH (corrigir/mitigar antes do lançamento) · MEDIUM (backlog com mitigação) · LOW.
+> Probabilidade/impacto: Alta · Média · Baixa. "Bloqueia" = bloqueia a fase indicada do `PRODUCTION_ROLLOUT_PLAN.md`.
+
+## Resumo
+
+| Severidade | Abertos | Observação |
+|---|---|---|
+| CRITICAL | 0 | Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
+| HIGH | 9 | R-01 … R-09 |
+| MEDIUM | 14 | R-10 … R-23 |
+| LOW | 9 | R-24 … R-32 |
+
+## HIGH
+
+| ID | Risco | Área | Prob. | Impacto | Reproduzível / frequência | Evidência | Mitigação atual | Risco residual | Bloqueia | Próxima ação |
+|---|---|---|---|---|---|---|---|---|---|---|
+| R-01 | **Limite de login do painel contornável por `X-Forwarded-For` forjado** | Segurança / auth admin | Alta (se o proxy só acrescentar o IP) | Alto: força bruta sem teto por IP; o atacante pode forjar o "IP confiável" que libera o bloqueio da conta | Sim, por construção | `src/lib/auth.ts:22` e `src/lib/request-ip.ts:6` usam o PRIMEIRO valor de `X-Forwarded-For` (controlado pelo cliente atrás de nginx/Caddy padrão); `isTrustedIp` em `src/modules/auth/auth.service.ts` compara esse valor com a auditoria. Nenhuma configuração de proxy documentada no repositório | Limite por conta (20 falhas/15 min) segura ataque distribuído SEM IP confiável forjado; argon2 encarece cada tentativa | Alto enquanto o proxy não sobrescrever o header | Fase 1 | Definir o IP a partir de fonte confiável (header do proxy que SOBRESCREVE, ou o último salto confiável) e documentar a config do proxy; teste com header forjado |
+| R-02 | **Admin com fator único (sem MFA)** | Segurança / admin takeover | Média | Crítico se ocorrer: preços, pedidos, PII de clientes, estornos (vão ao pagador original, não ao atacante) | n/a | Nenhum TOTP/WebAuthn no código; `THREAT_MODEL_ADMIN.md` já recomenda | Senha forte obrigatória (política 14+ caracteres), limites de login (ver R-01), sessão 8 h, papéis lidos do banco a cada requisição | Alto | Fase 3 (público); aceitável em Fase 1–2 com R-01 corrigido e poucos admins | Plano em `SECURITY_HARDENING_PLAN.md` §Admin |
+| R-03 | **Estorno com resposta AMBÍGUA do gateway é tratado como falha definitiva** | Financeiro / refunds | Baixa–Média (timeout/queda de rede) | Alto: estorno executado no MP mas marcado `failed` libera o teto; novo pedido com outra chave pode estornar de novo (parcial) | Não reproduzido (sem gateway real); por leitura de código | `src/modules/payments/refunds.service.ts:137-140` — qualquer exceção → `failed`; `mercadopago-gateway.ts` `call()` sem timeout nem distinção 4xx×rede | Concorrência e chave idempotente provadas (`stage25-returns`, clique duplo = 1 estorno); o MP recusa estorno acima do valor pago | Médio: duplicação limitada ao valor pago, mas é dinheiro | Fase 2 (primeiro estorno real) | Estado `unknown`/reconciliação: exceção de rede/timeout ⇒ `processing` + consulta ao gateway antes de liberar o teto; timeout explícito |
+| R-04 | **Backup não cobre arquivos** (anexos privados, documentos, imagens) e não tem criptografia nem cópia offsite automática | Recuperação | Média | Alto: perda de documentos/anexos de clientes após falha de disco | Sim | `scripts/ops/backup.sh` = `pg_dump` apenas; `docker-compose.prod.yml` usa volumes `uploads`/`private` sem rotina de backup | Banco: backup→restore **provado em 28/09** (formato produção, 20/20 migrations, contagens idênticas, app sobe) | Alto para arquivos; baixo para banco | Fase 2 | Backup dos volumes + criptografia + offsite + teste de restore dos ARQUIVOS |
+| R-05 | **CI não é um portão confiável**: E2E vermelho estrutural e branch de trabalho sem CI | CI / qualidade | Alta | Médio–Alto: regressão pode chegar à produção | Sim: 2/2 execuções no `main` falharam só no E2E | GitHub Actions run 36476870363: install, migrations, typecheck, lint, Vitest, build OK; E2E falhou (20 min). `ci.yml` só roda em push `main`/PR. Suíte E2E exige fixtures que o `reset.sh` não cria (mapa em `BUG_TRIAGE.md` B-05) | Rodada E2E preparada manualmente: 94 + 3 pulados, 0 falhas (28/09) | Alto | Fase 1 | Tornar o E2E autocontido (fixtures no reset + env de fixture no `webServer`) e exigir CI verde |
+| R-06 | **Pagamento online nunca homologado com credenciais reais** | Pagamento | n/a | Alto: primeiro pagamento real é um teste em produção | Sim | `pnpm ops:readiness`: MP e segredo do webhook BLOCKED; cartão desativado na UI ("ainda não está disponível") | Adapter coberto por testes (HMAC real, mapeamento de status, idempotência); pedido sem pagamento online segue com contato manual | Alto | Fase 2 | Homologar Pix/boleto no sandbox MP com domínio HTTPS real; roteiro em `LAUNCH_READINESS.md` G-PAYMENT |
+| R-07 | **E-mail transacional não configurado** (Resend) | Operação / cliente | n/a | Alto: cliente sem confirmação de pedido, códigos de acesso e redefinição de senha | Sim | `ops:readiness`: RESEND_API_KEY BLOCKED | Adapter console/outbox em dev/teste | Alto | Fase 1 | Configurar domínio de envio + Resend; testar entrega real |
+| R-08 | **LGPD: sem fluxo de direitos do titular e políticas não publicadas** | Privacidade / legal | Média | Alto (legal/reputacional) | Sim | Nenhum fluxo de exclusão/anonimização/exportação (`deletedAt` existe em `customers`, sem uso para o titular); `ops:readiness`: políticas (privacidade, trocas, envio) e dados da empresa BLOCKED | Coleta mínima (ver `LAUNCH_READINESS.md` §Privacidade); analytics com expurgo (`purgeOldEvents`) | Alto | Fase 3 | Procedimento manual documentado já na Fase 2; políticas publicadas; fluxo de exclusão/anonimização no pós-lançamento |
+| R-09 | **Configuração de produção incompleta** (domínio/HTTPS, `AUTH_URL`, senha forte do admin, dados da empresa) | Infra / config | n/a | Alto | Sim | `pnpm ops:readiness` → "BLOCKED FOR PRODUCTION", 9 bloqueantes | O próprio verificador impede declarar pronto | Alto | Fase 1 | Preencher e rodar `ops:readiness` + `ops:smoke` no ambiente alvo |
+
+## MEDIUM
+
+| ID | Risco | Área | Evidência | Mitigação atual | Bloqueia | Próxima ação |
+|---|---|---|---|---|---|---|
+| R-10 | Upload de imagem de PRODUTO confia no MIME do navegador; sem checagem de conteúdo nem remoção de EXIF (GPS de quem fotografou pode ir público) | Upload / privacidade | `src/app/(admin)/admin/produtos/actions.ts:140-144` usa `file.type`; anexos de cliente usam `sanitizeImage` | Exige `products.write`; extensão fixa .jpg/.png/.webp | Fase 3 | Reusar `sanitizeImage` (mesma função dos anexos) |
+| R-11 | E-mails de pedido/pagamento/estorno/pós-venda/devolução sem fila de reenvio | Notificações | Só atendimento usa `notification_deliveries` + job `retry-notifications`; demais: `try/catch` + audit `email.failed` | Falha não desfaz pedido/estorno (provado por leitura: envio após a operação) | Fase 2 | Levar para o outbox existente |
+| R-12 | Mercado Pago e Resend sem timeout de rede | Resiliência | `mercadopago-gateway.ts call()`, `resend-sender.ts` sem `AbortSignal` (ML, ME, ViaCEP, Anthropic têm) | — | Fase 2 | Timeout explícito + tratamento (liga com R-03) |
+| R-13 | Rate limits em memória (por processo) | Segurança / escala | `src/lib/rate-limit.ts` (documentado) | Compose de produção = 1 instância | Escala horizontal | Postgres/Redis antes de >1 instância |
+| R-14 | Sessão do admin (JWT 8 h) sem revogação sob demanda / logout global / lista de dispositivos | Auth admin | `src/lib/auth.config.ts` (jwt 8 h); revogação só por troca de senha ou desativação (`session-user.ts:18`) | Troca de senha derruba sessões; desativação vale na hora | Fase 3 | `sessionsValidAfter` por usuário + "sair de todos" |
+| R-15 | Conceder papel `admin` não exige reautenticação (step-up) | Auth admin | `setUserRoles` só `requirePermission("users.write")` | Último admin protegido; auditoria `user.*` | Fase 3 | Step-up (senha/MFA) para papéis e usuários |
+| R-16 | `console.error(e)` com objeto completo pode levar valores de entrada (PII) ao log | Logs / PII | `src/lib/admin-action.ts:19`, `orcamento/actions.ts:22`, `p/[slug]/actions.ts:37`; erro do MP embute 200 caracteres do corpo | Demais pontos logam só `e.name` | Fase 2 | Logar nome/código + id de correlação |
+| R-17 | CSP com `script-src 'unsafe-inline'` | XSS (defesa em profundidade) | `config/security-headers.ts:16` | React escapa; nenhum `dangerouslySetInnerHTML` com dado de usuário (só JSON-LD escapado); HSTS com HTTPS | Pós-lançamento | CSP com nonce |
+| R-18 | `next-auth@5.0.0-beta.32` (beta) em produção | Dependências | `package.json` | Uso restrito ao painel; sessão revalidada no banco | Pós-lançamento | Acompanhar versão estável; não subir major automaticamente |
+| R-19 | Listas possivelmente sem limite (95 `findMany` sem `take` na mesma linha) | Performance | Heurística; não auditado item a item | Paginação nas telas principais (pedidos do cliente, painel) | Fase 4 | Auditoria item a item + teste de carga (`PRODUCTION_ROLLOUT_PLAN.md`) |
+| R-20 | Pedidos do cliente ordenados só por `placedAt` (sem desempate) | Dados / paginação | `customer-account.service.ts:35` | Empates raros | Pós-lançamento | `orderBy: [{ placedAt: "desc" }, { number: "desc" }]` |
+| R-21 | Hydration #418 intermitente em `/minha-conta/pedidos` | Frontend | 1/9 rodadas completas; 0/125 direcionadas (`HANDOFF_26A.md`) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | Captura persistente (`BUG_TRIAGE.md` B-04) |
+| R-22 | PDF de anexo sem antivírus (conteúdo ativo em streams comprimidos passa pelo filtro) | Upload | `attachment-validate.ts` (declarado no próprio arquivo) | Privado, download como anexo, `nosniff`, CSP `sandbox` | Pós-lançamento | Scanner (ClamAV) no pipeline de upload |
+| R-23 | Observabilidade limitada a logs stdout + auditoria; sem métricas/alertas | Ops | Sem Sentry/OTel/alertas no código; jobs logam JSON | `ops:readiness`, `/api/health`, auditoria de falhas (`email.failed`, `refund.failed`, `payment.webhook.amount_mismatch`) | Fase 2 | Alertas mínimos listados em `LAUNCH_READINESS.md` G-OBSERVABILITY |
+
+## LOW
+
+| ID | Risco | Evidência | Próxima ação |
+|---|---|---|---|
+| R-24 | Vulnerabilidades só em ferramentas de dev/build (vitest critical com UI ligada, vite/esbuild dev server, playwright download, postcss/CSS próprio, deepmerge-ts via CLI Prisma) — nenhuma no runtime | `pnpm audit` 28/09: 1 critical, 5 high, 7 moderate, todas em dev/build; `next@15.5.25` sem advisory | Atualizar ferramentas de teste em janela própria (majors não automáticos) |
+| R-25 | Webhook sem janela de tempo (`ts`) anti-replay | `verifyWebhook` não compara `ts` com o relógio | Efeito idempotente + status relido do gateway (provado: replay 20× = 1 efeito); opcional: janela de 5 min |
+| R-26 | Drift real conhecido do `db:verify` (índices DESC, default de `candidate_product_ids`) | `docs/banco.md` | Migration nova quando conveniente |
+| R-27 | E2E/prévia migra por `psql` (`_local_migrations`), produção por Prisma — backup de banco de teste parece "não migrado" | Prova de restore de 28/09 | Documentar; nunca usar `db:migrate:psql` em produção |
+| R-28 | `THREAT_MODEL_ADMIN.md` desatualizado (lista como pendentes itens da 26A.7 já corrigidos) | comparado com `stage26a-webhook/auth` | Atualizar na próxima revisão de segurança |
+| R-29 | Checagem de Origin duplicada inline em 3 rotas | `api/suporte`, `api/pos-venda/fotos`, `api/manutencao` | Extrair helper (sem mudar regra) |
+| R-30 | pnpm 9 executa scripts de instalação sem allowlist (hoje só esbuild, prisma, unrs-resolver) | varredura de `node_modules` | `onlyBuiltDependencies` |
+| R-31 | Skeleton de carregamento do painel removido (efeito colateral da correção de navegação) | `HANDOFF_26A.md` | Decisão de produto; reintroduzir só com prova A/B |
+| R-32 | Aviso de lint (`eslint-disable` sem uso) | `src/lib/admin-redirect.ts:9` | Remover |
+
+## Itens verificados SEM risco aberto (evidência)
+- **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.
+- **Webhook MP**: 15 testes (`stage26a-webhook.test.ts`) — assinatura, id, tamanho, id do corpo × assinado, status/valor adulterados, replay, concorrência, falha após gravar.
+- **Refund**: RBAC (`rbac-26a-refunds`), teto sob `FOR UPDATE`, clique duplo = 1, concorrência com chaves diferentes ≤ pago (`stage25-returns`), idempotência com estoque (`refund-stock`).
+- **Estoque**: última unidade disputada → 1 pedido (`checkout.test.ts`), reservas concorrentes, trigger de não-negativo, expiração idempotente.
+- **IDOR**: pedido, rastreio, documento, pós-venda, atendimento+anexo, etiqueta, fotos, carrinho, pagar pedido alheio, endereço (`deleteMany { id, customerId }`) — rotas e serviços.
+- **CSRF**: Server Actions (checagem Origin×Host do Next) + rotas `POST` com Origin obrigatório; E2E "remover endereço" com Origin de outro site.
+- **SQL**: `$queryRawUnsafe` só com SQL fixo (`readiness.ts`); demais `$queryRaw` parametrizado.
+- **SSRF**: todas as chamadas de saída para hosts fixos (MP, ME, ML, Resend, ViaCEP com `redirect:"error"`, Anthropic).
+- **XSS**: sem HTML de usuário renderizado; políticas como texto; testes de XSS em atendimento e busca.
+- **Open redirect**: allowlists `safeAdminPath` e `safeBack`.
+- **Restore**: provado 28/09 (ver R-04).
