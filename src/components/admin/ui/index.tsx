@@ -4,6 +4,7 @@
  * As páginas não escrevem mais classes soltas.
  */
 import Link from "next/link";
+import { useId } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "./cn";
 import { labelFor, type LabelDef, type Tone } from "@config/labels";
@@ -57,14 +58,16 @@ export function FieldLabel({ label, hint, children, className }: { label: string
 }
 
 // ------------------------------------------------------------------ superfícies
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-xl border border-ad-line bg-ad-raised shadow-[var(--ad-shadow)]", className)}>{children}</div>;
+export function Card({ className, children, as: Tag = "div", ...aria }: { className?: string; children: React.ReactNode; as?: "div" | "section"; "aria-labelledby"?: string }) {
+  return <Tag {...aria} className={cn("rounded-xl border border-ad-line bg-ad-raised shadow-[var(--ad-shadow)]", className)}>{children}</Tag>;
 }
-export function Section({ title, description, actions, children, className }: { title: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+/** `landmark`: vira `<section>` nomeada pelo título (região navegável por leitor de tela) — só em blocos principais de painel. */
+export function Section({ title, description, actions, children, className, landmark = false }: { title: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; landmark?: boolean }) {
+  const headingId = useId();
   return (
-    <Card className={cn("mt-6", className)}>
+    <Card className={cn("mt-6", className)} {...(landmark ? { as: "section" as const, "aria-labelledby": headingId } : {})}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
-        <div className="min-w-0"><h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>{description && <p className="mt-0.5 text-xs text-ad-muted">{description}</p>}</div>
+        <div className="min-w-0"><h2 id={landmark ? headingId : undefined} className="text-[15px] font-semibold tracking-tight">{title}</h2>{description && <p className="mt-0.5 text-xs text-ad-muted">{description}</p>}</div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5">{children}</div>

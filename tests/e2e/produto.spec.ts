@@ -10,7 +10,8 @@ async function openDemo(page: Page) {
 }
 
 test("produto em rascunho e inexistente não abrem (404, sem indexação)", async ({ page }) => {
-  expect((await page.goto("/p/pcb-modulo-led-p3-9"))?.status()).toBe(404);   // rascunho no seed
+  // rascunho no seed que NENHUM spec/fixture publica (o PCB-P39 é publicado pelo fluxos-criticos 23B no mesmo lote)
+  expect((await page.goto("/p/circuito-integrado-pendente"))?.status()).toBe(404);
   expect((await page.goto("/p/nao-existe-mesmo"))?.status()).toBe(404);
 });
 

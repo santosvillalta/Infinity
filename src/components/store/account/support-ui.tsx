@@ -87,8 +87,8 @@ function Composer({ limits, label, submitLabel, placeholder, build, onDone, disa
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-st-soft"><X className="h-4 w-4" aria-hidden /></button></li>))}</ul>}
     </div>
     <div aria-live="polite" className="empty:hidden">{msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-3.5 py-2.5 text-sm ${msg.ok ? "bg-st-soft" : "bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100"}`}>{msg.text}</p>}</div>
-    <div><button type="submit" disabled={pending || disabled} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
-      {pending ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}{pending ? "Enviando…" : submitLabel}</button></div>
+    <div><button type="submit" disabled={pending || disabled} className="st-btn st-btn-primary min-h-12 w-full whitespace-normal text-center disabled:opacity-60 sm:w-auto">
+      {pending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="h-4 w-4 shrink-0" aria-hidden />}{pending ? "Enviando…" : submitLabel}</button></div>
   </form>);
 }
 
