@@ -54,3 +54,5 @@ secrets.json
 
 # Cache incremental do TypeScript
 *.tsbuildinfo
+# Template seguro de variáveis de ambiente
+!.env.example
