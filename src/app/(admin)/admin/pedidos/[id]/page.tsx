@@ -15,16 +15,16 @@ import { randomUUID } from "node:crypto";
 import { listRefunds, refundSummary } from "@/modules/payments/refunds.service";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
-import { refreshTrackingAction } from "../../pos-venda/actions";
+import { refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { RefundEntry } from "@/components/admin/refund-entry";
 import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
-import { REFUND_STATUS_LABEL } from "@config/returns";
 
 /** "Entregue" aqui é CONFIRMAÇÃO MANUAL (envio sem rastreamento integrado) — registrada e auditada em nome de quem confirma. */
 const LABEL: Record<string, string> = { preparing: "Marcar em preparação", shipped: "Marcar como enviado", delivered: "Confirmar entrega (manual)" };
 
-export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
+export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; msg?: string; aviso?: string }> }) {
   const user = (await currentUser())!;
-  const { id } = await params; const { erro, ok } = await searchParams;
+  const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
@@ -52,7 +52,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <Card className="p-3"><p className="text-xs text-slate-500">Pagamento</p>{payment ? <StatusBadge value={payment.status} dict={paymentStatusLabels} /> : <span className="text-sm text-slate-500">sem pagamento</span>}</Card>
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
-    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}
+    {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
 
     <div className="grid gap-4 md:grid-cols-2">
       <Section title="Cliente">
@@ -86,11 +86,13 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message="Cancelar este pedido? A reserva de estoque será liberada.">Cancelar pedido</ConfirmButton></div></form>}
         {canRefund && summary && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
+          {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
         {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
-      {refunds.length > 0 && <ul className="mt-3 space-y-1 text-sm" aria-label="Estornos">{refunds.map((x) => <li key={x.id}>{fmtD(x.createdAt)} — {formatBRL(x.amountCents)} · {REFUND_STATUS_LABEL[x.status]?.admin ?? x.status}{x.status === "manual_pending" ? " (confirme no pós-venda)" : ""}</li>)}</ul>}
+      {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} back={`/admin/pedidos/${o.id}`}>
+        {x.status === "manual_pending" ? <span className="text-slate-500">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}
     </Section>
 
     <Section title="Expedição">

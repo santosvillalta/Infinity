@@ -5,7 +5,7 @@ import { fromDecimal, formatBRL } from "@/lib/money";
 import { changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { authorizeReturn, cancelReturn, createReturnShipment, inspectReturnItem, receiveReturn, resolveQuarantine } from "@/modules/returns/returns.service";
-import { cancelManualRefund, confirmManualRefund, requestRefund } from "@/modules/payments/refunds.service";
+import { cancelManualRefund, confirmManualRefund, requestRefund, verifyRefundWithGateway } from "@/modules/payments/refunds.service";
 import { refreshTrackingAsAdmin } from "@/modules/shipping/tracking.service";
 import { STATUS_PUBLIC } from "@config/after-sales";
 
@@ -28,16 +28,19 @@ export async function changeAfterSalesAction(to: string, fd: FormData) {
 }
 
 export async function executeCancellationAction(fd: FormData) {
-  let msg = "Cancelamento executado.";
+  let msg = "Cancelamento executado."; let warning: string | undefined;
   const r = await runAdminAction(async (u) => {
     const out = await executeCancellation(u, { requestId: s(fd, "requestId"), idempotencyKey: s(fd, "k") });
     msg = out.kind === "cancelled" ? "Pedido cancelado e reserva de estoque liberada."
       : out.kind === "already_done" ? "Este cancelamento já tinha sido executado — nada foi repetido."
       : out.refund.status === "succeeded" ? `Estorno de ${formatBRL(out.refund.amountCents)} concluído; pedido estornado.`
       : out.refund.status === "manual_pending" ? `Estorno de ${formatBRL(out.refund.amountCents)} registrado como PENDENTE (sem gateway ativo): devolva pelo meio de pagamento e confirme aqui.`
+      : out.refund.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.refund.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
+      : out.refund.status === "processing" ? `Estorno de ${formatBRL(out.refund.amountCents)} aceito e em processamento no meio de pagamento. O valor fica reservado até a conclusão.`
       : "O meio de pagamento recusou o estorno. Nada foi devolvido — tente de novo ou use o estorno manual.";
+    if (out.kind === "refund" && out.refund.status === "unknown") warning = msg;
   });
-  backWith(back(fd), r, msg);
+  backWith(back(fd), r, msg, warning);
 }
 
 export async function authorizeReturnAction(fd: FormData) {
@@ -83,17 +86,21 @@ export async function quarantineAction(fd: FormData) {
 }
 
 export async function refundAction(fd: FormData) {
-  let msg = "";
+  let msg = ""; let warning: string | undefined;
   const r = await runAdminAction(async (u) => {
     const amount = s(fd, "amount");
     const out = await requestRefund(u, { orderId: s(fd, "orderId"), reason: s(fd, "reason"), returnCaseId: s(fd, "returnCaseId"), afterSalesRequestId: s(fd, "afterSalesRequestId"),
       ...(amount ? { amountCents: fromDecimal(amount) } : {}), idempotencyKey: s(fd, "k") });
     msg = out.status === "succeeded" ? `Estorno de ${formatBRL(out.amountCents)} concluído.` : out.status === "manual_pending"
       ? `Estorno de ${formatBRL(out.amountCents)} PENDENTE (sem gateway ativo): devolva pelo meio de pagamento e confirme aqui.`
-      : out.status === "failed" ? "O meio de pagamento recusou o estorno. Nada foi devolvido." : "Estorno em processamento.";
+      : out.status === "failed" ? "O meio de pagamento recusou o estorno. Nada foi devolvido."
+      : out.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
+      : "Estorno aceito e em processamento no meio de pagamento. O valor fica reservado até a conclusão.";
+    // resultado desconhecido vai em DESTAQUE como atenção — nem sucesso, nem "falhou"
     if (out.status === "failed") return { error: msg };
+    if (out.status === "unknown") warning = msg;
   });
-  backWith(back(fd), r, msg);
+  backWith(back(fd), r, msg, warning);
 }
 
 export async function confirmManualRefundAction(fd: FormData) {
@@ -103,6 +110,25 @@ export async function confirmManualRefundAction(fd: FormData) {
 export async function cancelManualRefundAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await cancelManualRefund(u, String(fd.get("refundId") ?? "")); });
   backWith(back(fd), r, "Estorno manual cancelado — o valor voltou a ficar disponível.");
+}
+
+/**
+ * 26C.3 — "Verificar situação no Mercado Pago" de um estorno sem resultado final. Só CONSULTA o gateway (nunca cria estorno);
+ * permissão `refunds.execute` no serviço. Serve às duas telas (pós-venda e pedido) pelo campo `back` restrito ao painel.
+ */
+export async function verifyRefundAction(fd: FormData) {
+  let msg = ""; let warning: string | undefined;
+  const r = await runAdminAction(async (u) => {
+    const out = await verifyRefundWithGateway(u, String(fd.get("refundId") ?? ""));
+    msg = out.status === "succeeded" ? "Confirmado no Mercado Pago: o estorno foi concluído."
+      : out.status === "failed" ? "Verificado: o Mercado Pago NÃO executou este estorno. Nada foi devolvido e o valor voltou a ficar disponível."
+      : out.status === "processing" ? "O Mercado Pago aceitou o estorno e ainda está processando. O valor continua reservado."
+      : out.status === "skipped" ? (out.code === "cooldown" ? "Verificado há poucos segundos — aguarde um instante antes de consultar de novo." : "Este estorno já tem resultado final.")
+      : "Ainda sem confirmação do Mercado Pago. O valor continua reservado — não faça outro estorno; a verificação automática continua.";
+    if (out.status === "unknown" || out.status === "processing") warning = msg;
+  });
+  const to = s(fd, "back");
+  backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg, warning);
 }
 
 export async function refreshTrackingAction(fd: FormData) {

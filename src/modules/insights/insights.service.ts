@@ -9,6 +9,7 @@
  *  - Permissões por dado: financeiro exige `finance.read`; custo por linha exige `costs.read`;
  *    operação/pedido exige `orders.read`; endereço completo nunca sai daqui (só cidade/UF).
  */
+import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -345,6 +346,11 @@ export async function getNavBadges(user: SessionUser): Promise<Record<string, { 
     // 24B.3/25: pós-venda aguardando a EQUIPE — mesmo critério da aba "Precisa de ação" (NEEDS_ACTION, after-sales.service)
     const pv = await pendingAfterSalesCount();
     if (pv) b["/admin/pos-venda"] = { count: pv, severity: "atencao", hint: "solicitação(ões) que precisam de ação da equipe" };
+  }
+  if (hasPermission(user, "refunds.execute")) {
+    // 26C.3: estorno com resultado NÃO confirmado pelo gateway — dinheiro possivelmente devolvido, valor reservado até verificar
+    const u = await unconfirmedRefundCount();
+    if (u) b["/admin/pedidos"] = { count: u, severity: "acao", hint: "estorno(s) com resultado não confirmado pelo Mercado Pago — verificar" };
   }
   if (hasPermission(user, "support.read")) {
     // Etapa 26: atendimentos aguardando a EQUIPE (fato objetivo; sem SLA nem "atrasado")

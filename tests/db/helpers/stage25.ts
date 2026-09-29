@@ -13,7 +13,7 @@ import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import { changeOrderStatus, registerShipment } from "@/modules/orders/orders.service";
 import { applyPaymentStatus, setGatewayForTests } from "@/modules/payments/payments.service";
-import type { PaymentGateway } from "@/modules/payments/ports/payment-gateway";
+import { GatewayCallError, type PaymentGateway } from "@/modules/payments/ports/payment-gateway";
 
 export const admin: SessionUser = { id: "00000000-0000-4000-8000-000000000401", email: "adm25@x", name: "Admin 25", roles: ["admin"], permissions: [...roles.admin] };
 export const atendimento: SessionUser = { id: "00000000-0000-4000-8000-000000000402", email: "at25@x", name: "Atendimento 25", roles: ["atendimento"], permissions: [...roles.atendimento] };
@@ -32,9 +32,11 @@ export const testGateway: PaymentGateway = {
   getPayment: async (id) => ({ externalId: id, status: "approved" }),
   refund: async (externalId, amountCents) => {
     gatewayCalls.refund.push({ externalId, amountCents });
-    if (failRefund) throw new Error("recusado pelo gateway de teste");
+    // 26C.3: recusa do gateway = evidência de NÃO execução (erro genérico agora significaria resultado DESCONHECIDO)
+    if (failRefund) throw new GatewayCallError("not_executed", "http_400", 400);
     return { externalId, refundedCents: amountCents ?? 0, status: amountCents != null ? "partially_refunded" : "refunded" };
   },
+  listRefunds: async () => [],
   cancel: async () => undefined,
   verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }),
 };

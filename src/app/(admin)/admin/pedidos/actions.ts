@@ -6,7 +6,8 @@ import { fromDecimal } from "@/lib/money";
 import { changeOrderStatus, registerShipment, cancelOrder, refundOrder, setInternalNote } from "@/modules/orders/orders.service";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
-const done = (id: string, r: { error?: string }) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos"); redirect(`/admin/pedidos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
+const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
+  redirect(`/admin/pedidos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : warning ? `?aviso=${encodeURIComponent(warning)}` : "?ok=1"}`); };
 
 export async function changeStatusAction(fd: FormData) {
   const id = String(fd.get("orderId"));
@@ -26,12 +27,15 @@ export async function cancelAction(fd: FormData) {
 }
 export async function refundAction(fd: FormData) {
   const id = String(fd.get("orderId"));
+  let warning: string | undefined;
   done(id, await runAdminAction(async (u) => {
     const partial = String(fd.get("amount") ?? "").trim();
     const r = await refundOrder(u, id, partial ? fromDecimal(partial) : undefined, fd.get("k") ? String(fd.get("k")) : undefined);   // chave do formulário: clique duplo = 1 estorno
     if (r.status === "failed") return { error: "O meio de pagamento recusou o estorno. Nada foi devolvido." };
     if (r.status === "manual_pending") return { error: "Sem gateway ativo: o estorno ficou PENDENTE (manual). Devolva pelo meio de pagamento e confirme no pós-venda do pedido." };
-  }));
+    // resultado desconhecido: ATENÇÃO (nem sucesso, nem "não foi possível")
+    if (r.status === "unknown") warning = "O Mercado Pago não confirmou o resultado do estorno. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).";
+  }), warning);
 }
 export async function noteAction(fd: FormData) {
   const id = String(fd.get("orderId"));

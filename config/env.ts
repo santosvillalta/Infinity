@@ -51,6 +51,11 @@ export const envSchema = z.object({
   LOGISTICS_PROVIDER_MODE: z.enum(["real", "fixture"]).default("real"),
   PAYMENT_GATEWAY_MODE: z.enum(["real", "fixture"]).default("real"),
   /**
+   * 26C.3 (R-12) — tempo máximo de cada chamada HTTP ao gateway de pagamento (ms). Estourou = chamada abortada e resultado
+   * DESCONHECIDO (nunca "falhou"): o estorno fica reservado até a conciliação. Padrão 20 s; 3–60 s.
+   */
+  PAYMENT_GATEWAY_TIMEOUT_MS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(3_000).max(60_000).default(20_000)),
+  /**
    * 26C.1 (R-01) — de onde vem o IP do cliente. Header de encaminhamento só vale se a INFRAESTRUTURA garante quem o
    * escreveu. `none` (padrão seguro): nenhum header é confiável → IP indisponível (a proteção por conta continua).
    * `x-real-ip`: o proxy confiável SOBRESCREVE X-Real-IP com o endereço do par. `x-forwarded-for`: o proxy confiável

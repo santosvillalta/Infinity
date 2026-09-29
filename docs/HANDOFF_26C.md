@@ -94,7 +94,7 @@ logava `FATAL: database "infinity" does not exist` a cada 10 s.
 | Flags de adapter de teste só no shell do dev | servidor/fixtures sem fixture | `playwright.config.ts` fixa as flags para o servidor e para os specs |
 | Migrations do E2E por `psql` (`_local_migrations`) | não provava o caminho de produção | `prisma migrate deploy` (psql só com `E2E_MIGRATE_WITH_PSQL=1`, fora do CI) |
 | `checkout-endereco` × `conta` no mesmo servidor | limite de CEP 30/min por IP; sem proxy todos os navegadores caem na chave `"local"` (R-33) → `conta` falhava por timing | suíte `endereco` com banco e servidor PRÓPRIOS; defeito de produto registrado (R-33), não corrigido aqui |
-| Importação ML com data fixa `2026-09-10` | 23C.2 ("Este ano") quebraria em 2027 | data relativa (hoje, fuso da loja) |
+| Importação ML com data fixa `2026-09-10` | 23C.2 ("Este ano") quebraria em 2027 | ~~data relativa (hoje)~~ → corrigido em 26C.3 (abaixo): importador com data sempre no passado + alinhamento de analytics |
 | `produto.spec` × `fluxos-criticos` (PCB publicado) | dependência de ordem | já corrigida em `34e9ec4` (rascunho que nenhum spec publica) |
 | Senha fictícia do admin repetida em 7 specs | manutenção/erro | `E2E_STAFF` em `scripts/e2e/accounts.ts` (fonte única) |
 | Host do navegador (`127.0.0.1`) ≠ `NEXT_PUBLIC_SITE_URL` (`localhost`) | cookie de sessão não acompanha → falhas falsas | `baseURL` = host canônico + a config RECUSA hosts divergentes |
@@ -205,3 +205,174 @@ CLIENTE: cadastro/login (`conta`) → produto (`produto`, `fluxos-criticos`) →
 `checkout`) → Minha Conta (`conta`, `pos-compra`). ADMIN: login → pedido → operação/expedição (`fluxos-criticos`, `stage25`).
 PÓS-VENDA: solicitação → análise → fluxo permitido (`pos-compra`, `stage25`). ATENDIMENTO: cliente → equipe → cliente
 (`stage26`, `stage26a`). Segurança: RBAC, IDOR, CSRF, mass assignment, XSS (`conta`, `pos-compra`, `stage26`, `fluxos-criticos`).
+
+## 26C.3 — R-03 / R-12: estorno ambíguo + timeout + conciliação financeira (Mercado Pago)
+
+### Causa do risco antigo
+`refunds.service.ts` (Etapa 25) chamava o gateway uma vez e tratava QUALQUER exceção como `failed`. `failed` sai do teto
+(`processing/succeeded/manual_pending`). Timeout, queda de conexão ou 5xx depois de o Mercado Pago executar o estorno →
+ledger `failed` → teto liberado → outro estorno (outra chave) podia devolver o MESMO dinheiro de novo. Agravantes:
+`fetch` sem timeout (podia ficar pendurado), erro genérico sem classificação, id do estorno no MP nunca guardado (o
+`external_id` recebia o id do PAGAMENTO), nenhuma consulta posterior, `processing` órfão (queda do processo) preso para
+sempre, e o webhook do pagamento (`approved` no MP após estorno parcial) rebaixava `partially_refunded` → `approved`.
+
+### Fluxo antigo → fluxo novo
+- Antes: `requestRefund` → ledger `processing` (reserva) → `gateway.refund()` → ok = `succeeded` · exceção = `failed` (libera).
+- Agora: `requestRefund` → ledger `processing` (reserva; chave `refund-<id>` estável) → **uma** chamada com timeout →
+  `classifyRefundAttempt` → `succeeded` · `processing` (MP `in_process`) · `failed` (SÓ com evidência) · `unknown` (dúvida:
+  continua reservado) → gravação condicional (`WHERE status='processing'`, com auditoria) → conciliação resolve o resto.
+
+### REFUND STATE MACHINE
+```
+                 ┌───────────── gateway não configurado ─────────────► manual_pending ──confirmar──► succeeded
+                 │                                                            └──cancelar (equipe)──► failed
+ (criado) ─► processing ──(1 chamada, timeout 20 s)──┬─ approved (valor igual) ─────────────────────► succeeded
+   reserva       │                                   ├─ in_process ─► processing (id do MP, agenda) ─┐
+                 │                                   ├─ recusa 400/401/403/404/422, não enviado,      │
+                 │                                   │  rejected/cancelled ─────────────────────────► failed
+                 │                                   └─ timeout/reset/5xx/408/409/429/ilegível/       │
+                 │                                      valor divergente/erro inesperado ─► unknown ──┤
+                 └─ processo caiu antes de gravar: fica processing (reservado) ───────────────────────┤
+                                                                                                       ▼
+                                   CONCILIAÇÃO (só consulta GET /v1/payments/{id}/refunds):
+                                     encontrado approved → succeeded · in_process → processing
+                                     rejected/cancelled → failed · consulta falhou → sem mudança
+                                     não encontrado: com id do MP → sem mudança (nunca "falhou");
+                                                     sem id e depois de 30 min → failed (not_found_at_provider)
+```
+Conta no teto (valor reservado/consumido): `processing`, `succeeded`, `manual_pending`, **`unknown`**. Só `failed` libera.
+Trigger `trg_refunds_within_paid` (2ª barreira) atualizado para incluir `unknown`.
+
+### Classificação de erros (adapter real `mercadopago-gateway.ts`)
+| Situação | Resultado | Por quê |
+|---|---|---|
+| 2xx com estorno `approved` e valor igual | succeeded | confirmação explícita |
+| 2xx `in_process`/`authorized`/`pending` | processing | aceito, sem conclusão |
+| 2xx `rejected`/`cancelled` | failed | o MP diz que não executou |
+| 2xx sem id/valor, JSON inválido, situação desconhecida, valor divergente | unknown | o pedido chegou; pode ter executado |
+| HTTP 400, 401, 403, 404, 422 | failed | o MP avaliou e recusou (nada executado) |
+| HTTP 408, 409, 425, 429, 5xx, qualquer outro | unknown | o SDK oficial repete estes com a MESMA chave = "pode ter acontecido" |
+| timeout (`AbortSignal.timeout`), ECONNRESET/EPIPE/socket fechado, erro de rede sem código | unknown | o corpo pode ter chegado |
+| DNS (ENOTFOUND/EAI_AGAIN), ECONNREFUSED, conexão/TLS não estabelecidos | failed | a requisição não saiu desta máquina |
+| qualquer erro NÃO classificado no serviço | unknown | erro genérico nunca prova "não aconteceu" |
+Fonte verificada: SDK oficial `mercadopago/sdk-nodejs` (`X-Idempotency-Key` em todo POST; `DEFAULT_RETRY_ON = [429,500,502,503,504]`
++ erros de rede repetidos com a mesma chave; `GET /v1/payments/{id}/refunds` e `/refunds/{refund_id}`; campos `id`, `amount`,
+`status` `approved`/`in_process`, `date_created`). O site de documentação do MP estava bloqueado pelo proxy desta sessão.
+**Não homologado com o MP real (R-06).**
+
+### Timeout
+`PAYMENT_GATEWAY_TIMEOUT_MS` (config tipada `config/env.ts`, 3–60 s, padrão 20 s, `.env.example`), aplicado a TODA chamada ao
+MP (`AbortSignal.timeout` no `fetch`, cobre também a leitura do corpo). Estouro = `unknown` em estorno. Na criação de
+cobrança o comportamento anterior foi mantido (ver R-37).
+
+### Idempotência
+- Formulário: chave gerada no servidor ao renderizar (`idempotency_key` única) — clique duplo/refresh = o mesmo estorno.
+- Gateway: `X-Idempotency-Key = refund-<id do estorno>` (derivada do id do ledger → nunca muda por timeout, reinício, refresh ou
+  conciliação). Uma nova chave só existe para uma NOVA operação financeira, e essa passa pelo teto (que reserva o `unknown`).
+- Sem retry automático de criação: a conciliação só CONSULTA. (Repetir o POST com a mesma chave seria seguro enquanto o MP
+  guardar a chave, mas a janela de retenção não é documentada — não dependemos dela.)
+
+### REFUND RECONCILIATION FLOW
+1. Gatilhos: botão "Verificar situação no Mercado Pago" (`refunds.execute`), job `reconcile-refunds` (a cada 2 min, lote 20,
+   `pg_try_advisory_xact_lock` 22_008) e webhook do pagamento (evidência nova; best-effort, nunca derruba o webhook).
+2. Claim atômico (`UPDATE … RETURNING`): estorno em `processing/unknown`, modo gateway, sem consulta nos últimos 30 s (lease);
+   o job exige ainda agenda vencida (`next_reconcile_at`) ou `processing` com mais de 10 min. Simultâneos = UMA consulta.
+3. Consulta FORA de transação (`listRefunds`), com timeout.
+4. Decisão SOB LOCK (pedido → pagamento → estorno), revalidando o estado; estornos do MP já atribuídos a outras linhas são
+   excluídos (e `payment_refunds_provider_refund_uq` é a 2ª barreira). Casamento: por id do MP quando conhecido; senão mesmo
+   valor, criado depois do registro local (−5 min de tolerância de relógio), o mais antigo primeiro.
+5. Resultado auditado (`refund.reconciled.succeeded|failed|processing`; verificação manual inconclusiva =
+   `refund.reconcile.checked`). `succeeded` executa os efeitos de conclusão UMA vez (status do pagamento, e-mail, conclusão do
+   cancelamento).
+6. Backoff: 2 min × 2^tentativas, teto 6 h; após 20 tentativas o job para (`next_reconcile_at = null`) — o estorno continua
+   reservado, visível e verificável manualmente. Nunca libera saldo por cansaço.
+
+### Crash window
+Gateway executou → processo cai antes de gravar: o estorno fica `processing` (reservado desde antes da chamada). Depois de 10 min
+o job consulta, encontra o estorno no MP e conclui. Se a resposta original chegar depois (processo lento, não morto), a gravação
+condicional não encontra mais `processing` e NÃO repete efeitos (teste "crash window"). Queda ANTES de enviar: o MP não tem o
+estorno → após 30 min vira `failed` e o saldo volta. Risco residual: o MP executar um POST mais de 30 min depois de
+recebê-lo (não documentado nem observado) — o estorno ficaria no MP sem linha no ledger (ver R-38).
+
+### Webhook
+Continua com as proteções da 26A.7 (assinatura, limite de corpo, id numérico, corpo ≠ assinado, tópico, inbox idempotente,
+status/valor relidos do gateway). Novo: após aplicar o status do pagamento, concilia os estornos pendentes daquele pagamento.
+Regressão corrigida: webhook/polling com `approved` não rebaixa `partially_refunded`/`refunded` (o MP mantém `approved` após
+estorno parcial).
+
+### Pagamento, pedido, estoque, cancelamento, notificações
+- `unknown`/`processing` não mexem em pagamento, pedido nem estoque. Pagamento só muda quando um estorno CONCLUI
+  (`partially_refunded`/`refunded` pelo `applyPaymentStatus` de sempre; estoque segue a regra 23B).
+- Cancelamento: decisão continua `approved`; nova execução é recusada (sem saldo); conciliação concluída fecha a solicitação.
+- E-mail: "reembolso iniciado" na solicitação (já existia); "reembolso concluído" só depois de `succeeded` (inclusive por
+  conciliação). Nenhum e-mail de "concluído" ou "falhou" em `unknown`.
+
+### UX (admin e cliente)
+- Admin (pedido e pós-venda): `unknown` = "Resultado ainda não confirmado" + "Não faça outro estorno. A Infinity está verificando
+  se o Mercado Pago processou esta devolução. O valor fica reservado…", motivo humano (sem payload), id do MP quando existe,
+  última/próxima verificação e o botão "Verificar situação no Mercado Pago". Sem botão de "tentar de novo". Retorno da ação em
+  ATENÇÃO (novo canal `aviso`), nunca "Não foi possível". `failed` agora diz "Não executado — nada foi devolvido (motivo)".
+- Pós-venda: "Executar cancelamento" some enquanto o estorno do cancelamento não tem resultado; estorno sem confirmação entra na
+  fila "Precisa de ação". Lista de pedidos: aviso + filtro `?estorno=sem_confirmacao`; menu "Pedidos" com contador (`refunds.execute`).
+- Cliente: "Reembolso em processamento" (nada interno; nunca "concluído" antes da confirmação).
+- Readiness: `REFUNDS_UNCONFIRMED` (WARNING) e `PAYMENT_HOMOLOGATION` (BLOCKED até `MP_HOMOLOGATED_AT` registrar a homologação real).
+- Central de Atenção: NÃO usada — o motor é de insights analíticos (vendas/produto); acoplar dinheiro nele seria forçado.
+  Detecção fica em: menu, lista de pedidos, fila do pós-venda, readiness, auditoria e saída do job (`unresolved`).
+
+### Dados persistidos (migration `20261006120000_refund_reconciliation`, aditiva)
+`payment_refunds`: status `unknown` (CHECK), `provider_refund_id` (id do estorno no MP; único por pagamento), `reconcile_attempts`,
+`last_reconciled_at`, `next_reconcile_at`, `last_reconcile_code` (código normalizado ≤ 60). `failure_code` passa a guardar o
+código normalizado da tentativa. Nada de corpo, cabeçalho, token ou dado do pagador. Resposta do estorno: allowlist
+`safeRefundRaw` (id, payment_id, amount, status, date_created). `payment_transactions.raw` já era allowlist (`safeRaw`, 26A.7)
+e não muda. PAN/CVV: nunca chegam ao servidor (inalterado); nenhum escopo PCI novo.
+
+### Rollback
+Script manual `docs/rollback/20261006120000_refund_reconciliation.down.sql` (junto com o rollback do CÓDIGO). Recusa se houver
+estorno `unknown`; preserva o histórico (id, valor, status, datas, auditoria) e remove só os metadados de conciliação.
+Provado em banco `_test` descartável: apply (21) → rollback (20; CHECK original) → reapply (21); com uma linha `unknown` o
+script é RECUSADO e nada muda. Backup do `_test` antes: `pg_dump -Fc` (scratchpad da sessão).
+
+### Riscos residuais
+- R-06: nada disto foi homologado com o Mercado Pago real (semântica verificada pelo SDK oficial, não por chamada real).
+- R-37: criação de COBRANÇA com resposta perdida continua apagando o registro local (comportamento anterior, fora do escopo).
+- R-38: casamento por valor na conciliação pode atribuir a uma linha `unknown` um estorno de mesmo valor feito FORA da Infinity
+  (painel do MP) — o dinheiro devolvido bate, a atribuição pode trocar; estornos do MP sem linha no ledger não são listados.
+- R-33 (IP/limites da loja), R-35 (actions sem SHA), R-36 (traces), B-08 (TypeError do admin desativado), #418: inalterados.
+
+### Evidência de validação 26C.3 (29/09, modo CI local — env limpo, banco recriado, build de produção)
+| Etapa | Resultado |
+|---|---|
+| migrate / typecheck / lint | OK / 0 erros / 0 erros (1 aviso conhecido, R-32) |
+| Vitest completo | 90/90 arquivos, **949/949** (novos: `mp-refund.test.ts` 41, `stage26c3-refunds.test.ts` 27); os 2 novos 3× seguidos: 68/68 |
+| Build de produção | OK |
+| E2E `main` | 98 passed, 3 skipped (por desenho), 0 failed — inclui `stage26c3.spec.ts` 4/4 |
+| E2E `endereco` | 6/6 |
+| Migration | apply → rollback → reapply em `_test` descartável; rollback recusado com linha `unknown` |
+Testes que existiam e mudaram: 7 gateways falsos ganharam `listRefunds` (método novo da porta); o helper da Etapa 25 passou a
+lançar RECUSA tipada (`GatewayCallError("not_executed")`) onde lançava `Error` genérico — mesmo significado ("recusado pelo
+gateway"), que pela nova regra precisa ser explícito; `ops.test.ts` inclui o job novo no inventário e a data de homologação no
+ambiente "produção completa". Nenhuma asserção removida, nenhum `.skip`.
+
+### LINKS PARA REVISÃO VISUAL
+Sem servidor público nesta sessão: as telas foram exercitadas pelo E2E (capturas em `test-results/stage26c3/`, fora do git).
+Para revisar localmente: `pnpm e2e:prepare` + `pnpm build` + `pnpm start -p 3200` (com o env de fixture do `playwright.config.ts`),
+depois `tsx scripts/e2e/prepare-stage25.ts --refund-probe` → abrir `/admin/pedidos/<orderId>` como admin, estornar `0,17`.
+
+### Correção da fixture temporal de analytics (PR #2, CI run 36514921118)
+- **Falha:** `fluxos-criticos.spec.ts` › 23C.1 "card → detalhe" no CI real iniciado às 00:02 de SP. A data "hoje" que a 26C.2 pôs
+  no CSV é gravada pelo importador às 12:00 de SP (regra de produção, mantida); o período "Este ano" termina em `now`. Resultado:
+  entre 00:00 e 12:00 de SP (03:00–15:00 UTC) as vendas ficavam no FUTURO, fora do período. Em 1º de janeiro de manhã nenhuma
+  data de CSV resolveria. Defeito da fixture da 26C.2, não do código da 26C.3.
+- **Correção (só teste/fixture; nenhuma regra de produto alterada):**
+  - o teste do IMPORTADOR usa `pastImportDate(now)` = dia de SP de agora − 36 h (12:00 desse dia sempre no passado). As asserções
+    não mudam: prévia, NEEDS_REVIEW, 2 pedidos, reimportar = 0. O custo continua vigente (seed desde 2026-08-30);
+  - os blocos 23C.1/23C.2 chamam no `beforeAll` a fixture `scripts/e2e/align-analytics-clock.ts`, que move só o `ordered_at` das
+    2 vendas fictícias (`9100000000001/2`) para `yearSafeTimestamp(now) = max(início do ano em SP, now − 60 s)`. Valores, itens e
+    custos do importador não mudam. Faltando menos de 2 min para a virada do ano em SP, a fixture espera o ano novo; a causa do
+    timeout do hook, 3 min, está documentada.
+- **Prova:**
+  - `tests/scripts/analytics-clock.test.ts`: 39 casos contra o `resolveRange` REAL, cobrindo 1/1 00:00:30, 1/1 00:01, 1/1 antes e
+    depois do meio-dia, dia comum antes e depois do meio-dia (inclui o horário do CI vermelho), 31/12 12:00 e 23:59, viradas UTC
+    ≠ SP, 29/02, virada do ano e leitura atrasada;
+  - reprodução local às 00:18 de SP: a versão anterior do spec FALHA no mesmo teste; a corrigida passa às 00:20;
+  - E2E completo às 00:23–00:30 de SP: `main` 98 + 3 pulados, `endereco` 6/6.

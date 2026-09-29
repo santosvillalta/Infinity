@@ -21,7 +21,7 @@ const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: 
 const SEGREDOS = { AUTH_SECRET: "SENTINELA-AUTH-SECRET-0123456789-abcdef", MP_ACCESS_TOKEN: "APP_USR-SENTINELA-TOKEN-999", MP_WEBHOOK_SECRET: "SENTINELA-WEBHOOK-777",
   RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
 const ENV_PRODUCAO = { DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br", AUTH_URL: "https://loja.dominio-real.com.br",
-  EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", CLIENT_IP_SOURCE: "x-real-ip", ...SEGREDOS };
+  EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", CLIENT_IP_SOURCE: "x-real-ip", MP_HOMOLOGATED_AT: "2026-10-15", ...SEGREDOS };
 
 beforeAll(async () => { process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me"; await truncateAll(); await runSeed(); });
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
@@ -31,7 +31,7 @@ describe("Etapa 22 — readiness", () => {
     const r = await runReadiness({ DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "http://localhost:3000" });
     expect(r.status).toBe("BLOCKED");
     const bloqueados = r.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id);
-    for (const id of ["AUTH_SECRET", "AUTH_URL", "APP_ENCRYPTION_KEY", "SITE_URL", "MP_CREDENTIALS", "MP_WEBHOOK_SECRET", "MP_WEBHOOK_URL", "EMAIL", "CATALOG_READY", "SHIPPING", "LEGAL_COMPANY", "LEGAL_POLICIES", "ADMIN"]) {
+    for (const id of ["AUTH_SECRET", "AUTH_URL", "APP_ENCRYPTION_KEY", "SITE_URL", "MP_CREDENTIALS", "MP_WEBHOOK_SECRET", "MP_WEBHOOK_URL", "EMAIL", "CATALOG_READY", "SHIPPING", "LEGAL_COMPANY", "LEGAL_POLICIES", "ADMIN", "PAYMENT_HOMOLOGATION"]) {
       expect(bloqueados, id).toContain(id);
     }
     expect(r.checks.find((c) => c.id === "MIGRATIONS")!.status).toBe("READY");
@@ -194,7 +194,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");

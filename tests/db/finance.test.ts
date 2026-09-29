@@ -35,6 +35,7 @@ class FakeGateway implements PaymentGateway {
   async createPayment(): Promise<PaymentResult> { return { externalId: `mp-${Math.random().toString(36).slice(2)}`, status: "approved", feeCents: 0 }; }
   async getPayment(externalId: string): Promise<PaymentStatusResult> { return { externalId, status: "approved" }; }
   async refund(externalId: string) { return { externalId, refundedCents: 0, status: "refunded" as const }; }
+  async listRefunds() { return []; }
   async cancel() {}
   verifyWebhook() { return { valid: false, externalEventId: null, resourceId: null }; }
 }

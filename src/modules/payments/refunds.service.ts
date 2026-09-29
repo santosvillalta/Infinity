@@ -5,7 +5,10 @@
  *  - idempotência: `idempotency_key` única (clique duplo/retry = o mesmo estorno); gateway recebe a chave do estorno;
  *  - trigger `payment_refunds_within_paid` como 2ª barreira;
  *  - sem gateway configurado → `manual_pending` (alguém devolve fora do sistema e confirma) — sucesso nunca é inventado;
- *  - falha do gateway → `failed` (libera o teto; nada devolvido);
+ *  - 26C.3 (R-03): resultado do gateway CLASSIFICADO. `failed` só com EVIDÊNCIA de que não executou (recusa, requisição não
+ *    enviada, ausência confirmada na consulta depois da janela); timeout/queda/5xx/resposta ilegível → `unknown`: o valor
+ *    continua RESERVADO no teto até a conciliação (`reconcileRefund`: só CONSULTA o gateway, nunca cria estorno) provar o
+ *    resultado. Não existe "tentar de novo" para `unknown` — o mesmo dinheiro nunca pode ser devolvido duas vezes;
  *  - status do PAGAMENTO só muda quando o estorno CONCLUI (parcial/total) — pelo `applyPaymentStatus` de sempre, que mantém a
  *    regra da 23B: pedido que já saiu não repõe estoque; retorno físico só por devolução → recebimento → inspeção.
  */
@@ -17,9 +20,14 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { sendRefundEmail } from "@/modules/notifications/notifications.service";
 import { applyPaymentStatus, getGateway } from "./payments.service";
+import { GatewayCallError, type ProviderRefund, type RefundResult } from "./ports/payment-gateway";
+import { paymentsConfig } from "@config/payments";
 
 type Tx = Prisma.TransactionClient;
-export const ACTIVE_REFUND_STATUSES = ["processing", "succeeded", "manual_pending"] as const;
+/** Estados que CONTAM no teto (dinheiro devolvido ou possivelmente devolvido). `unknown` conta: dúvida = valor reservado. */
+export const ACTIVE_REFUND_STATUSES = ["processing", "succeeded", "manual_pending", "unknown"] as const;
+/** Sem resultado final no gateway: entram na conciliação. */
+export const UNRESOLVED_REFUND_STATUSES = ["processing", "unknown"] as const;
 export const REFUND_REASONS = ["cancellation", "return", "adjustment"] as const;
 
 type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null };
@@ -34,7 +42,8 @@ async function lockOrderPayment(tx: Tx, orderId: string): Promise<LockedPayment 
 async function sums(tx: Tx | typeof db, where: Prisma.PaymentRefundWhereInput) {
   const rows = await tx.paymentRefund.groupBy({ by: ["status"], where, _sum: { amountCents: true } });
   const by = (s: string) => rows.find((r) => r.status === s)?._sum.amountCents ?? 0;
-  return { succeeded: by("succeeded"), processing: by("processing"), manual: by("manual_pending"), active: by("succeeded") + by("processing") + by("manual_pending") };
+  return { succeeded: by("succeeded"), processing: by("processing"), manual: by("manual_pending"), unknown: by("unknown"),
+    active: by("succeeded") + by("processing") + by("manual_pending") + by("unknown") };
 }
 
 /**
@@ -75,7 +84,41 @@ export const refundRequestSchema = z.object({
   idempotencyKey: z.string().min(8).max(80),
 }).strict();
 
-export type RefundOutcome = { refundId: string; status: "succeeded" | "failed" | "manual_pending" | "processing"; amountCents: number; reused: boolean };
+export type RefundOutcome = { refundId: string; status: "succeeded" | "failed" | "manual_pending" | "processing" | "unknown"; amountCents: number; reused: boolean };
+
+/**
+ * Resultado de UMA tentativa de estorno no gateway → estado do ledger (26C.3). Pura (testável sem banco).
+ *  - retorno com estorno `approved` e valor igual → `succeeded`;  `in_process` → `processing` (aceito; conciliação conclui);
+ *  - estorno `rejected`/`cancelled` ou `GatewayCallError("not_executed")` → `failed` (evidência de que não executou);
+ *  - QUALQUER outra coisa (timeout, reset, 5xx, 429, resposta ilegível, situação desconhecida, valor divergente, erro
+ *    inesperado) → `unknown`: pode ter executado.
+ * Retorno sem `providerStatus` (gateways anteriores à 26C.3): o contrato antigo era "retornou = concluiu" e o valor
+ * devolvido não era informado com confiança — por isso a conferência de valor só vale quando há `providerStatus`.
+ */
+export type AttemptClass = { state: "succeeded" | "processing" | "failed" | "unknown"; code: string | null; providerRefundId: string | null };
+export function classifyRefundAttempt(amountCents: number, result: RefundResult | null, error: unknown): AttemptClass {
+  if (error != null || !result) {
+    if (error instanceof GatewayCallError) return { state: error.outcome === "not_executed" ? "failed" : "unknown", code: error.code, providerRefundId: null };
+    return { state: "unknown", code: "unexpected_error", providerRefundId: null };
+  }
+  const id = result.providerRefundId ?? null;
+  if (result.providerStatus == null) return { state: "succeeded", code: null, providerRefundId: id };
+  switch (result.providerStatus) {
+    case "approved": return result.refundedCents === amountCents ? { state: "succeeded", code: null, providerRefundId: id } : { state: "unknown", code: "amount_mismatch", providerRefundId: id };
+    case "in_process": return { state: "processing", code: "provider_in_process", providerRefundId: id };
+    case "rejected": return { state: "failed", code: "provider_rejected", providerRefundId: id };
+    case "cancelled": return { state: "failed", code: "provider_cancelled", providerRefundId: id };
+    default: return { state: "unknown", code: "provider_status_unrecognized", providerRefundId: id };
+  }
+}
+
+/** Próxima verificação automática: base × 2^tentativas, com teto; depois do limite de tentativas o job para (null). */
+export function nextReconcileAt(now: Date, attempts: number) {
+  const c = paymentsConfig.refundReconcile;
+  if (attempts >= c.maxAutoAttempts) return null;
+  const minutes = Math.min(c.baseBackoffMinutes * 2 ** attempts, c.maxBackoffMinutes);
+  return new Date(now.getTime() + minutes * 60_000);
+}
 
 export async function requestRefund(user: SessionUser, raw: unknown): Promise<RefundOutcome> {
   requirePermission(user, "refunds.execute");
@@ -127,18 +170,46 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   await sendRefundEmail(r.id, "requested").catch(() => undefined);
   if (r.mode === "manual") return { refundId: r.id, status: "manual_pending", amountCents: r.amountCents, reused: false };
 
-  // chamada EXTERNA fora da transação (sem segurar lock); chave = id do estorno → retry não duplica no gateway
-  try {
-    const g = await getGateway(prepared.gatewayId).refund(prepared.externalId!, r.amountCents, `refund-${r.id}`);
-    await db.paymentRefund.update({ where: { id: r.id }, data: { status: "succeeded", externalId: g.externalId ?? null, completedAt: new Date(), updatedAt: new Date() } });
-    await audit({ actorType: "user", actorId: user.id, action: "refund.succeeded", entityType: "order", entityId: r.orderId, after: { refundId: r.id, amountCents: r.amountCents } });
-    await afterRefundCompleted(r.id, user);
-    return { refundId: r.id, status: "succeeded", amountCents: r.amountCents, reused: false };
-  } catch (e) {
-    await db.paymentRefund.update({ where: { id: r.id }, data: { status: "failed", failureCode: "gateway_error", updatedAt: new Date() } });
-    await audit({ actorType: "user", actorId: user.id, action: "refund.failed", entityType: "order", entityId: r.orderId, after: { refundId: r.id, error: (e as Error)?.name ?? "erro" } });
-    return { refundId: r.id, status: "failed", amountCents: r.amountCents, reused: false };
-  }
+  // chamada EXTERNA fora da transação (sem segurar lock); chave = id do estorno → a mesma operação lógica nunca vira dois
+  // estornos no gateway. UMA tentativa: sem retry cego — resultado desconhecido fica reservado e vai para a conciliação.
+  let result: RefundResult | null = null; let error: unknown = null;
+  try { result = await getGateway(prepared.gatewayId).refund(prepared.externalId!, r.amountCents, `refund-${r.id}`); } catch (e) { error = e; }
+  const c = classifyRefundAttempt(r.amountCents, result, error);
+  const final = await persistAttempt(r.id, c, user, prepared.externalId);
+  // efeitos de conclusão só para quem FEZ a transição (se a conciliação chegou antes, ela já os executou)
+  if (final.moved && final.status === "succeeded") await afterRefundCompleted(r.id, user);
+  return { refundId: r.id, status: final.status, amountCents: r.amountCents, reused: false };
+}
+
+/**
+ * Grava o resultado da tentativa SÓ se o estorno ainda está `processing` (a conciliação pode ter chegado antes). Se o
+ * processo cair antes daqui, o estorno fica `processing` — reservado — e a conciliação resolve depois (crash window).
+ */
+async function persistAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
+  const now = new Date();
+  let c = attempt;
+  const data: Prisma.PaymentRefundUpdateManyMutationInput =
+    c.state === "succeeded" ? { status: "succeeded", providerRefundId: c.providerRefundId, externalId: paymentExternalId, completedAt: now, failureCode: null, nextReconcileAt: null }
+    : c.state === "processing" ? { status: "processing", providerRefundId: c.providerRefundId, lastReconcileCode: c.code, nextReconcileAt: nextReconcileAt(now, 0) }
+    : c.state === "failed" ? { status: "failed", failureCode: c.code ?? "gateway_rejected", providerRefundId: c.providerRefundId, nextReconcileAt: null }
+    : { status: "unknown", failureCode: c.code, providerRefundId: c.providerRefundId, nextReconcileAt: nextReconcileAt(now, 0) };
+  const moved = await db.$transaction(async (tx) => {
+    let n: number;
+    try { n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { ...data, updatedAt: now } })).count; }
+    catch (e) {
+      // id do gateway já atribuído a outra linha (não deveria acontecer): sem ele, e sem afirmar nada → desconhecido
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { status: "unknown", failureCode: "provider_id_conflict", nextReconcileAt: nextReconcileAt(now, 0), updatedAt: now } })).count;
+      c = { ...c, state: "unknown", code: "provider_id_conflict" };
+    }
+    if (!n) return null;
+    const r = await tx.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { orderId: true, paymentId: true, amountCents: true } });
+    await audit({ actorType: "user", actorId: user.id, action: `refund.${c.state}`, entityType: "order", entityId: r.orderId,
+      before: { status: "processing" }, after: { refundId, paymentId: r.paymentId, amountCents: r.amountCents, status: c.state, code: c.code, providerRefundId: c.providerRefundId } }, tx);
+    return c.state;
+  });
+  if (moved) return { status: moved, moved: true };
+  return { status: (await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { status: true } })).status as RefundOutcome["status"], moved: false };
 }
 
 /** Efeitos de um estorno CONCLUÍDO: status do pagamento (parcial/total) pelo fluxo de sempre; aviso; fecha cancelamento. */
@@ -207,5 +278,142 @@ async function lockOrderPaymentAny(tx: Tx, orderId: string) {
 /** Estornos do pedido (painel; o cliente recebe só situação + valor pelo DTO próprio). */
 export async function listRefunds(orderId: string) {
   return db.paymentRefund.findMany({ where: { orderId }, orderBy: { createdAt: "desc" },
-    select: { id: true, amountCents: true, status: true, mode: true, reason: true, returnCaseId: true, afterSalesRequestId: true, failureCode: true, createdAt: true, completedAt: true } });
+    select: { id: true, amountCents: true, status: true, mode: true, reason: true, returnCaseId: true, afterSalesRequestId: true, failureCode: true, createdAt: true, completedAt: true,
+      providerRefundId: true, lastReconciledAt: true, nextReconcileAt: true, lastReconcileCode: true, reconcileAttempts: true } });
+}
+
+// ============================================================================ CONCILIAÇÃO (26C.3)
+/**
+ * CONCILIAÇÃO de um estorno sem resultado final (`unknown`, ou `processing` que ficou para trás). Só CONSULTA o gateway
+ * (`listRefunds`) — nunca cria, repete ou cancela estorno. Fluxo:
+ *   1. claim atômico (cooldown/agenda + backoff): cliques, job e webhook simultâneos → UMA consulta;
+ *   2. consulta FORA de transação (sem segurar lock durante rede);
+ *   3. decisão SOB LOCK (pedido → pagamento → estorno), revalidando o estado. Um estorno do gateway só é atribuído a UMA
+ *      linha do ledger (os já atribuídos são excluídos; índice único como 2ª barreira):
+ *        encontrado `approved` → succeeded · `in_process` → processing · `rejected/cancelled` → failed;
+ *        não encontrado → continua reservado; só vira failed se não há id do gateway E já passou a janela de tolerância;
+ *        consulta falhou → nada muda (continua reservado).
+ */
+export type ReconcileResult = { status: "succeeded" | "failed" | "processing" | "unknown" | "skipped"; code: string | null; changed: boolean };
+type ReconcileTrigger = "manual" | "job" | "webhook";
+
+export async function verifyRefundWithGateway(user: SessionUser, refundId: string): Promise<ReconcileResult> {
+  requirePermission(user, "refunds.execute");
+  if (!z.string().uuid().safeParse(refundId).success) throw new NotFoundError("Estorno");
+  return reconcileRefund(refundId, { trigger: "manual", actor: user });
+}
+
+export async function reconcileRefund(refundId: string, o: { trigger: ReconcileTrigger; actor?: SessionUser | null; now?: Date }): Promise<ReconcileResult> {
+  const now = o.now ?? new Date();
+  const cfg = paymentsConfig.refundReconcile;
+  // 1) claim: TODOS os gatilhos respeitam o intervalo mínimo desde a última consulta (lease — manual + job + webhook
+  //    simultâneos = uma consulta só); além disso o job só pega o que está agendado (ou processing antigo)
+  const cooldown = new Date(now.getTime() - cfg.manualCooldownSeconds * 1000);
+  const stale = new Date(now.getTime() - cfg.staleProcessingMinutes * 60_000);
+  const claimed = o.trigger === "job"
+    ? await db.$queryRaw<{ id: string; reconcile_attempts: number }[]>`UPDATE payment_refunds SET last_reconciled_at = ${now}, reconcile_attempts = reconcile_attempts + 1
+        WHERE id = ${refundId}::uuid AND mode = 'gateway' AND status IN ('processing','unknown')
+          AND ((next_reconcile_at IS NOT NULL AND next_reconcile_at <= ${now}) OR (status = 'processing' AND next_reconcile_at IS NULL AND created_at < ${stale}))
+          AND (last_reconciled_at IS NULL OR last_reconciled_at < ${cooldown})
+        RETURNING id, reconcile_attempts`
+    : await db.$queryRaw<{ id: string; reconcile_attempts: number }[]>`UPDATE payment_refunds SET last_reconciled_at = ${now}, reconcile_attempts = reconcile_attempts + 1
+        WHERE id = ${refundId}::uuid AND mode = 'gateway' AND status IN ('processing','unknown')
+          AND (last_reconciled_at IS NULL OR last_reconciled_at < ${cooldown})
+        RETURNING id, reconcile_attempts`;
+  if (!claimed.length) {
+    const cur = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { status: true, lastReconcileCode: true } });
+    if (!cur) throw new NotFoundError("Estorno");
+    return { status: "skipped", code: (UNRESOLVED_REFUND_STATUSES as readonly string[]).includes(cur.status) ? "cooldown" : "already_final", changed: false };
+  }
+  const attempts = claimed[0].reconcile_attempts;
+  const row = await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { orderId: true, paymentId: true, payment: { select: { gateway: true, externalId: true } } } });
+
+  // 2) consulta (sem lock)
+  let list: ProviderRefund[] | null = null; let queryCode: string | null = null;
+  const gw = getGateway(row.payment.gateway);
+  if (!gw.isConfigured() || !row.payment.externalId) queryCode = "gateway_unavailable";
+  else {
+    try { list = await gw.listRefunds(row.payment.externalId); }
+    catch (e) { queryCode = e instanceof GatewayCallError ? `query_${e.code}` : "query_failed"; }
+  }
+
+  // 3) decisão sob lock, revalidando
+  const decided = await db.$transaction(async (tx) => {
+    await lockOrderPaymentAny(tx, row.orderId);
+    const [cur] = await tx.$queryRaw<{ status: string; amount_cents: number; provider_refund_id: string | null; created_at: Date }[]>`
+      SELECT status, amount_cents, provider_refund_id, created_at FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
+    if (!(UNRESOLVED_REFUND_STATUSES as readonly string[]).includes(cur.status)) return { status: "skipped" as const, code: "already_final", changed: false, from: cur.status };
+    const later = nextReconcileAt(now, attempts);
+    const keep = async (code: string) => {
+      await tx.paymentRefund.update({ where: { id: refundId }, data: { lastReconcileCode: code, nextReconcileAt: later, updatedAt: now } });
+      if (o.trigger === "manual") await audit({ actorType: "user", actorId: o.actor?.id ?? null, action: "refund.reconcile.checked", entityType: "order", entityId: row.orderId,
+        after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: cur.status, result: "inconclusive", code } }, tx);
+      return { status: cur.status as "processing" | "unknown", code, changed: false, from: cur.status };
+    };
+    if (!list) return keep(queryCode ?? "query_failed");
+
+    let match: ProviderRefund | undefined;
+    if (cur.provider_refund_id) match = list.find((x) => x.providerRefundId === cur.provider_refund_id);
+    else {
+      const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: row.paymentId, providerRefundId: { not: null }, id: { not: refundId } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
+      const since = cur.created_at.getTime() - cfg.clockSkewMinutes * 60_000;
+      match = list.filter((x) => !taken.has(x.providerRefundId) && x.amountCents === cur.amount_cents && (x.createdAt == null || x.createdAt.getTime() >= since))
+        .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0))[0];
+    }
+    if (!match) {
+      // com id do gateway já conhecido o estorno FOI aceito: sumiço da lista nunca prova "não executado"
+      const graceOver = now.getTime() - cur.created_at.getTime() >= cfg.notFoundGraceMinutes * 60_000;
+      if (cur.provider_refund_id || !graceOver) return keep(cur.provider_refund_id ? "not_listed_by_id" : "not_found_yet");
+      return move("failed", { failureCode: "not_found_at_provider" }, "not_found_at_provider");
+    }
+    if (match.amountCents !== cur.amount_cents) return keep("amount_mismatch");
+    if (match.status === "approved") return move("succeeded", { providerRefundId: match.providerRefundId, completedAt: now }, "found_approved");
+    if (match.status === "in_process") return move("processing", { providerRefundId: match.providerRefundId }, "found_in_process");
+    if (match.status === "rejected" || match.status === "cancelled") return move("failed", { providerRefundId: match.providerRefundId, failureCode: `provider_${match.status}` }, `found_${match.status}`);
+    return keep("provider_status_unrecognized");
+
+    async function move(to: "succeeded" | "failed" | "processing", extra: Prisma.PaymentRefundUpdateInput, code: string) {
+      await tx.paymentRefund.update({ where: { id: refundId }, data: { ...extra, status: to, lastReconcileCode: code, nextReconcileAt: to === "processing" ? later : null, updatedAt: now } });
+      await audit({ actorType: o.actor ? "user" : "system", actorId: o.actor?.id ?? null, action: `refund.reconciled.${to}`, entityType: "order", entityId: row.orderId,
+        before: { status: cur.status }, after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: to, code, trigger: o.trigger, providerRefundId: (extra.providerRefundId as string | undefined) ?? cur.provider_refund_id } }, tx);
+      return { status: to, code, changed: to !== cur.status, from: cur.status };
+    }
+  });
+  if (decided.status === "succeeded" && decided.changed) await afterRefundCompleted(refundId, o.actor ?? null);
+  return { status: decided.status, code: decided.code, changed: decided.changed };
+}
+
+/** Job `reconcile-refunds`: estornos agendados (`unknown`/`processing` com próxima verificação vencida) + `processing` antigo. */
+export async function reconcilePendingRefunds(now = new Date()) {
+  const cfg = paymentsConfig.refundReconcile;
+  const stale = new Date(now.getTime() - cfg.staleProcessingMinutes * 60_000);
+  const due = await db.paymentRefund.findMany({ where: { mode: "gateway", OR: [
+      { status: { in: [...UNRESOLVED_REFUND_STATUSES] }, nextReconcileAt: { lte: now } },
+      { status: "processing", nextReconcileAt: null, createdAt: { lt: stale } },
+    ] }, orderBy: [{ nextReconcileAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }], take: cfg.batch, select: { id: true } });
+  const counts = { checked: 0, succeeded: 0, failed: 0, pending: 0, skipped: 0, errors: 0 };
+  for (const { id } of due) {
+    const r = await reconcileRefund(id, { trigger: "job", now }).catch(() => null);
+    if (!r) { counts.errors += 1; continue; }
+    counts.checked += r.status === "skipped" ? 0 : 1;
+    if (r.status === "succeeded") counts.succeeded += 1; else if (r.status === "failed") counts.failed += 1; else if (r.status === "skipped") counts.skipped += 1; else counts.pending += 1;
+  }
+  return { ...counts, unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
+}
+
+/** Webhook do pagamento chegou: nova evidência → verifica os estornos sem resultado final daquele pagamento (best-effort). */
+export async function reconcileRefundsForPayment(paymentId: string) {
+  const open = await db.paymentRefund.findMany({ where: { paymentId, mode: "gateway", status: { in: [...UNRESOLVED_REFUND_STATUSES] } }, select: { id: true }, take: 10 });
+  for (const { id } of open) await reconcileRefund(id, { trigger: "webhook" }).catch(() => undefined);
+  return { checked: open.length };
+}
+
+/** Filtro dos estornos SEM resultado confirmado: `unknown` (qualquer idade) + `processing` antigo (processo pode ter caído). */
+export function unconfirmedRefundWhere(now = new Date()): Prisma.PaymentRefundWhereInput {
+  const stale = new Date(now.getTime() - paymentsConfig.refundReconcile.staleProcessingMinutes * 60_000);
+  return { mode: "gateway", OR: [{ status: "unknown" }, { status: "processing", createdAt: { lt: stale } }] };
+}
+/** Indicador do painel / readiness. */
+export async function unconfirmedRefundCount() {
+  return db.paymentRefund.count({ where: unconfirmedRefundWhere() });
 }

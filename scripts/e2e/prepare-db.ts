@@ -32,6 +32,9 @@ async function main() {
   const estoqueRole = await db.role.findUniqueOrThrow({ where: { code: "estoque" } });
   const u = await db.user.create({ data: { email: E2E.stockEmail, name: "Operador de estoque", passwordHash: await hash(E2E.stockPassword), isActive: true } });
   await db.userRole.create({ data: { userId: u.id, roleId: estoqueRole.id } });
+  const atendimentoRole = await db.role.findUniqueOrThrow({ where: { code: "atendimento" } });
+  const at = await db.user.create({ data: { email: E2E_STAFF.atendimento.email, name: "Atendimento (teste)", passwordHash: await hash(E2E_STAFF.atendimento.password), isActive: true } });
+  await db.userRole.create({ data: { userId: at.id, roleId: atendimentoRole.id } });
   console.log("banco E2E pronto");
   await db.$disconnect();
 }
