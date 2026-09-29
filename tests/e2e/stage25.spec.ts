@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
+import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
  * Etapa 25 — logística e pós-venda operacional. Alvo: prévia `_test` preparada por scripts/e2e/prepare-stage25.ts, servidor
@@ -36,7 +36,7 @@ async function customer(browser: Browser, email: string, viewport = { width: 128
 async function admin(page: Page) {
   watch(page);
   await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill("admin@infinity.local"); await page.getByLabel(/senha/i).fill("dev-only-change-me");
+  await page.getByLabel(/e-mail/i).fill(E2E_STAFF.admin.email); await page.getByLabel(/senha/i).fill(E2E_STAFF.admin.password);
   await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
 }
 /** Ação sensível do painel: abre, confirma "Entendi", envia. */

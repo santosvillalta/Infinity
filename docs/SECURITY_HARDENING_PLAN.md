@@ -54,3 +54,21 @@ O 26C.1 não muda sessão nem Auth.js: `loginWithCredentials` continua sendo o �
 ## 9. Processo
 - Revisar `THREAT_MODEL_ADMIN.md` (R-28) e `SECURITY_BASELINE.md` a cada item acima concluído.
 - Cada correção: teste que falha antes e passa depois; commit separado da auditoria.
+
+## 10. CI / supply chain (26C.2)
+Feito (`.github/workflows/ci.yml`):
+- `permissions: contents: read` (least privilege) e `actions/checkout` com `persist-credentials: false` (o token não fica no `.git` do runner).
+- Nenhum secret do repositório no job: `AUTH_SECRET`/`APP_ENCRYPTION_KEY` são gerados no job, mascarados (`::add-mask::`) e
+  descartados; banco `postgres:16` efêmero do serviço. PR de fork não recebe segredos (padrão do GitHub para `pull_request`).
+- E2E hermético: `playwright.config.ts` RECUSA rodar com qualquer credencial real de integração ou `AI_PROVIDER≠none`, e com
+  `DATABASE_URL` que não termine em `_test`.
+- Nenhum `env`/`printenv`/`cat .env` no workflow. O log do servidor anexado ao artefato mascara credenciais de URL de banco.
+- Artefatos só quando o E2E falha, retenção 7 dias; sem `.env`. Os traces contêm cookies das contas FICTÍCIAS, válidos só
+  para o segredo efêmero do job (R-36).
+- `concurrency` com cancelamento e `timeout-minutes: 60` (sem job pendurado consumindo minutos).
+- Sem `continue-on-error`, `|| true`, retries ou `.skip` para esconder falha.
+
+Recomendado (não aplicado por código — configuração do repositório / próxima revisão):
+- **Proteção do `main`**: PR obrigatório, status check `ci / verify` obrigatório, sem push direto, sem force-push.
+- **Fixar actions por SHA** (R-35) + Dependabot para `github-actions`.
+- Se o repositório virar público: revisar a exposição dos artefatos (R-36) e exigir aprovação para workflows de forks.

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /** Os dados abaixo existem só no banco de E2E (scripts/e2e/prepare-db.ts). */
-const ADMIN = { email: "admin@infinity.local", password: "dev-only-change-me" };
-const ESTOQUE = { email: "estoque@e2e.local", password: "e2e-estoque-123" };
+const ADMIN = E2E_STAFF.admin;
+const ESTOQUE = E2E_STAFF.estoque;
 const PRODUTO = "/p/pixel-led-p3-9-outdoor";
 const INTERNOS = ["unitCost", "costCents", "marginRatio", "profitCents", "stockOnHand", "stockReserved", "marketplaceFee", "gatewayFee", "needsReview", "notesInternal", "idempotencyKey", "externalPriceCents"];
 
@@ -140,11 +141,13 @@ test.describe.serial("painel administrativo", () => {
 
   test("importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica", async ({ page }) => {
     await login(page, ADMIN);
+    // data RELATIVA (hoje, no fuso da loja): o 23C.2 abre "Este ano" e precisa destas vendas no período em qualquer data
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
     const csv = ["date,line,sku,qty,unitPrice,fee,shipping",
-      "2026-09-10,9100000000001,DH,1,197.5,35.55,12.00",
-      "2026-09-10,9100000000002-A,DH,1,197.5,35.55,-0.99",
-      "2026-09-10,9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0",
-      "2026-09-10,9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1"].join("\n");
+      `${hoje},9100000000001,DH,1,197.5,35.55,12.00`,
+      `${hoje},9100000000002-A,DH,1,197.5,35.55,-0.99`,
+      `${hoje},9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0`,
+      `${hoje},9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1`].join("\n");
     await page.goto("/admin/importacao");
     await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Gerar prévia" }).click();

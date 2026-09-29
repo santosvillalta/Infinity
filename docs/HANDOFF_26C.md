@@ -77,3 +77,112 @@ Padrão `none`: nada a configurar; login funciona; só o limite por conta atua. 
 - `tests/db/ops.test.ts` (+1): readiness BLOCKED/WARNING conforme a política; ambiente de produção completo inclui a política.
 - A/B HTTP pelo endpoint real do Auth.js (antigo × novo) — resultado acima.
 - Geral: typecheck, lint (0 erros), Vitest 881/881, build.
+
+## 26C.2 — R-05: CI autocontido, determinístico e confiável — MITIGADO LOCALMENTE + AGUARDANDO PROVA NO CI REMOTO
+
+### Causa das falhas anteriores do CI (GitHub Actions run 36476870363, `main`, 28/09)
+Tudo passava até o build; o E2E falhava (103 testes: 38 falhas, 24 não executados, 38 aprovados, 19,7 min) porque o
+`webServer` do Playwright só rodava `reset.sh` = migrations por `psql` + seed + `prepare-db` + `seed-attention`, e subia o
+servidor SEM os adapters de fixture. Os specs de busca, conta, checkout, pós-compra, Etapa 25/26/26A e endereço exigem
+fixtures e variáveis que só existiam em preparo MANUAL (a "prévia"). Ruído adicional: `pg_isready -U infinity` sem `-d`
+logava `FATAL: database "infinity" does not exist` a cada 10 s.
+
+### Dependências implícitas encontradas (e o que foi feito)
+| Dependência | Efeito | Correção |
+|---|---|---|
+| 8 scripts de fixture rodados à mão | specs falhavam no CI | `reset.sh` virou o FIXTURE RUNNER único (todas, em ordem) |
+| Flags de adapter de teste só no shell do dev | servidor/fixtures sem fixture | `playwright.config.ts` fixa as flags para o servidor e para os specs |
+| Migrations do E2E por `psql` (`_local_migrations`) | não provava o caminho de produção | `prisma migrate deploy` (psql só com `E2E_MIGRATE_WITH_PSQL=1`, fora do CI) |
+| `checkout-endereco` × `conta` no mesmo servidor | limite de CEP 30/min por IP; sem proxy todos os navegadores caem na chave `"local"` (R-33) → `conta` falhava por timing | suíte `endereco` com banco e servidor PRÓPRIOS; defeito de produto registrado (R-33), não corrigido aqui |
+| Importação ML com data fixa `2026-09-10` | 23C.2 ("Este ano") quebraria em 2027 | data relativa (hoje, fuso da loja) |
+| `produto.spec` × `fluxos-criticos` (PCB publicado) | dependência de ordem | já corrigida em `34e9ec4` (rascunho que nenhum spec publica) |
+| Senha fictícia do admin repetida em 7 specs | manutenção/erro | `E2E_STAFF` em `scripts/e2e/accounts.ts` (fonte única) |
+| Host do navegador (`127.0.0.1`) ≠ `NEXT_PUBLIC_SITE_URL` (`localhost`) | cookie de sessão não acompanha → falhas falsas | `baseURL` = host canônico + a config RECUSA hosts divergentes |
+
+### CI ARCHITECTURE
+- **Banco**: serviço `postgres:16` do job (efêmero, `infinity_store_test`). Guardas: `db-guard.sh` (nome termina em
+  `_test`, antes de qualquer DROP), `truncateAll` (Vitest) e `playwright.config.ts` (recusa `DATABASE_URL` sem `_test`).
+- **Ordem**: checkout → `pnpm install --frozen-lockfile` → ferramentas do sistema → `prisma generate` →
+  `prisma migrate deploy` → typecheck → lint → Vitest (usa e trunca o banco) → build (sem banco) → Chromium →
+  `pnpm test:e2e` → artefatos se o E2E falhar. Passo que falha interrompe os seguintes (E2E não roda sem build).
+- **Lifecycle do E2E** (`scripts/e2e/run.sh`): para cada suíte (`main`, depois `endereco` — as duas sempre rodam; o status
+  é a falha de qualquer uma): o `webServer` do Playwright executa `reset.sh` (DROP SCHEMA → `prisma migrate deploy` →
+  seed → 9 fixtures, ~22 s) e `next start` do build de produção em `127.0.0.1:${E2E_PORT:-3200}`; espera o `/api/health`
+  real (até 300 s); roda os specs com 1 worker; encerra o servidor. Nada depende do estado do Vitest nem da suíte anterior.
+- **Fixture runner**: `pnpm e2e:prepare` (= `reset.sh`). Mapa spec → fixture na tabela abaixo.
+- **Hermético**: a config recusa rodar com credencial real (`MP_*`, `RESEND_API_KEY`, `ME_CLIENT_SECRET`, `ML_CLIENT_SECRET`,
+  `ANTHROPIC_API_KEY`, `S3_*`) ou `AI_PROVIDER≠none`; adapters de TESTE ligados (logística, pagamento, endereço, e-mail em
+  arquivo). Sem credencial, MP/Resend/Melhor Envio/ML ficam inativos por construção. Conexões de fundo do Chromium
+  (google.com, gvt1) não são da aplicação e são recusadas pelo proxy do ambiente local.
+- **Sem retries** (inclusive no CI): numa jornada `describe.serial` a repetição reexecuta passos que mudam o estado e
+  gera falhas secundárias enganosas (observado na 1ª simulação); a evidência vem do trace da primeira falha.
+- **Keep-alive do servidor de E2E (`--keepAliveTimeout 600000`)** — causa comprovada, não "timeout maior por via das
+  dúvidas". Na 1ª série de 3 rodadas, `pos-compra.spec.ts:137` (CSRF) falhou 1× com `ECONNRESET`: o servidor ABORTOU a
+  action forjada corretamente (`Invalid Server Actions request` no log), mas a conexão caiu antes da resposta. Mecanismo:
+  o agente HTTP do Playwright (`page.request`) é keep-alive, global entre testes e sem timeout de ociosidade; o `next start`
+  fecha sockets ociosos em 5 s + 1 s de folga (Node 22). Reaproveitar um socket com ~6,0 s de ociosidade = RST.
+  Reprodução isolada (`next start` + agente keep-alive, 400 conexões por varredura, ociosidade 5,900–6,100 s a cada
+  0,5 ms): 29, 24 e 7 `ECONNRESET` nas 3 varreduras; com `--keepAliveTimeout 600000`: 0 de 1.600 (e 0 de 400 entre 5,3 e
+  85 s). 600 s > duração de uma suíte (~4 min, servidor novo por suíte). Só no servidor de TESTE; produção inalterada
+  (recomendação de deploy: `keepAliveTimeout` do Node MAIOR que o idle timeout do proxy, para o mesmo motivo).
+- **Artefatos** (`e2e-artifacts/<suíte>/`, fora de `test-results/`, ignorado pelo git): relatório HTML, traces
+  (`retain-on-failure`: DOM, rede, console), screenshots de falha e `server.log` com URL de banco mascarada. No CI:
+  `upload-artifact` só quando o E2E falha, retenção 7 dias. Os traces contêm cookies e senhas digitadas das contas FICTÍCIAS
+  (cookies válidos só para o `AUTH_SECRET` efêmero daquele job) — R-36. Provado com spec-sonda temporário que falha de
+  propósito (apagado): trace + screenshot + relatório + `server.log` gerados; 0 ocorrência da senha do banco, de URL de
+  banco com credencial, de nomes de segredo ou de `.env`.
+- **Segurança do workflow**: `permissions: contents: read`; `persist-credentials: false`; nenhum secret do repositório
+  (segredos gerados no job e mascarados com `::add-mask::`); PR de fork não recebe segredos; nenhum `env`/`printenv`/`cat .env`;
+  cache só do store do pnpm; `concurrency` cancela execuções velhas do mesmo ref; `timeout-minutes: 60`.
+- **Actions externas**: `actions/checkout@v4`, `pnpm/action-setup@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`
+  (tags de major, não SHA). Risco de supply chain registrado (R-35): fixar por SHA na próxima revisão.
+- **Gatilhos**: `pull_request` (todo PR, inclusive para o `main`), `push` no `main`, `workflow_dispatch`. Branches
+  `claude/*` só rodam via PR (evita custo duplicado). Recomendado (não alterado por código): proteger o `main` —
+  PR obrigatório, status check `ci / verify` obrigatório, merge bloqueado com CI vermelho.
+- **Comandos**: `pnpm test:e2e` (completo, como o CI) · `pnpm test:e2e:smoke` (fluxos-criticos, conta, produto, catálogo) ·
+  `pnpm e2e:prepare` (só o banco) · `E2E_SUITE=all pnpm exec playwright test <spec>` (um spec, banco novo) ·
+  `E2E_BASE_URL=… ` (servidor já no ar, sem reset). Local: `.env.test` com `DATABASE_URL` `_test`; `PW_CHROMIUM_PATH` se
+  não houver o Chromium do Playwright.
+- **Troubleshooting**: "E2E recusado: …" = ambiente inválido (a mensagem diz qual); webServer não sobe = ver
+  `e2e-artifacts/<suíte>/server.log` e a saída `E2E fixture: <nome>` (a última impressa é a que falhou); falha de spec =
+  `pnpm exec playwright show-trace e2e-artifacts/<suíte>/results/<teste>/trace.zip`.
+
+### Evidência de validação (29/09, modo CI local)
+Simulação do `ci.yml` com `env -i` (só o env que o workflow define + Chromium local), `CI=true`, segredos aleatórios por
+rodada, banco `_test` recriado pelo próprio pipeline:
+| Rodada | migrate | typecheck | lint | Vitest | build | E2E `main` | E2E `endereco` | ECONNRESET / #418 |
+|---|---|---|---|---|---|---|---|---|
+| 1 (completa) | OK 1 s | OK 5 s | OK 9 s | 881/881, 150 s | OK 77 s | 94 ✓ + 3 pulados, 3,9 min | 6/6 | 0 / 0 |
+| 2 (E2E) | — | — | — | — | — | 94 ✓ + 3 pulados, 4,1 min | 6/6 | 0 / 0 |
+| 3 (E2E) | — | — | — | — | — | 94 ✓ + 3 pulados, 4,0 min | 6/6 | 0 / 0 |
+Smoke (`pnpm test:e2e:smoke`): 47 ✓ + 3 pulados, 106 s com recriação do banco. Nenhum `next-server` órfão ao fim.
+Série anterior (antes do `--keepAliveTimeout`): 1 falha em 3 rodadas (`ECONNRESET`, acima) — por isso a série foi refeita
+do zero. Os 3 pulados são por desenho (`test.skip` condicional pré-existente, não adicionado aqui).
+NÃO executado: ordem aleatória/reversa de specs (opcional; `workers: 1` segue a ordem de arquivos do Playwright e cada
+suíte recria o banco — independência entre arquivos garantida pelas fixtures, não testada por permutação).
+**Falta**: execução VERDE real no GitHub Actions (exige push/PR — aguardando autorização). Até lá R-05 = MITIGADO
+LOCALMENTE + AGUARDANDO PROVA NO CI REMOTO.
+
+### Mapa spec → fixture (todas preparadas pelo `reset.sh`)
+| Spec | Dados | Fixture |
+|---|---|---|
+| `catalogo`, `manutencao` | catálogo do seed | seed |
+| `produto` | produto publicado + rascunho que nenhum spec publica (`circuito-integrado-pendente`) | seed + `prepare-db` |
+| `fluxos-criticos` | admin, operador de estoque, pixel publicado, frete de teste | `prepare-db` (jornadas `describe.serial`: pedido → painel; importação → canais) |
+| `atencao` | 25 sessões sem compra, produto parado há 70 dias | `seed-attention` |
+| `checkout` | vários produtos publicados | `prepare-preview` |
+| `checkout-endereco` | produto publicado; endereços fictícios | `prepare-preview` + `ADDRESS_LOOKUP_PROVIDER=fixture` (suíte própria) |
+| `conta` | Ana/Bruno/Carla/Diego | `prepare-accounts` + `EMAIL_TRANSPORT=outbox` |
+| `busca` | produtos, vocabulário, eventos relativos a "agora" | `prepare-search` |
+| `pos-compra` | Elisa, pedidos A–J | `prepare-after-sales` |
+| `stage25` | Fábio, A–N; `--fresh` por execução | `prepare-stage25` + adapters de logística/pagamento |
+| `stage26` | atendimentos A–K; `--fresh`/`--replied` por execução | `prepare-stage26` |
+| `stage26a` | Q/P/R/W/U/M/T | `prepare-stage26 --26a` |
+`describe.serial` só existe DENTRO de um arquivo (jornadas em que o passo seguinte usa o que o anterior criou); nenhum
+spec depende de outro arquivo.
+
+### Fluxos E2E críticos cobertos
+CLIENTE: cadastro/login (`conta`) → produto (`produto`, `fluxos-criticos`) → carrinho → checkout → pedido (`fluxos-criticos`,
+`checkout`) → Minha Conta (`conta`, `pos-compra`). ADMIN: login → pedido → operação/expedição (`fluxos-criticos`, `stage25`).
+PÓS-VENDA: solicitação → análise → fluxo permitido (`pos-compra`, `stage25`). ATENDIMENTO: cliente → equipe → cliente
+(`stage26`, `stage26a`). Segurança: RBAC, IDOR, CSRF, mass assignment, XSS (`conta`, `pos-compra`, `stage26`, `fluxos-criticos`).

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /** E2E focado da 23D.3 — Centro de Atenção em desktop e celular. Dados: scripts/e2e/seed-attention.ts. */
-const ADMIN = { email: "admin@infinity.local", password: "dev-only-change-me" };
+const ADMIN = E2E_STAFF.admin;
 async function login(page: Page) {
   await page.goto("/admin/login");
   await page.getByLabel(/e-mail/i).fill(ADMIN.email);

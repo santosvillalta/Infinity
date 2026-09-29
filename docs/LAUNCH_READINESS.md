@@ -6,7 +6,7 @@
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
 O núcleo transacional está bem construído e testado (865 testes Vitest, CI Linux verde exceto E2E, E2E preparado 94/94
 não-pulados). O que impede: configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
-`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), CI sem portão confiável (R-05), backup sem
+`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), CI sem portão confiável comprovado (R-05 — E2E autocontido em 26C.2, verde no modo CI local; falta a prova no GitHub Actions), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
 ## Evidência de base (28/09)
@@ -14,6 +14,7 @@ arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código 
 |---|---|
 | Vitest | 87 arquivos, 865/865 (banco `_test` local) |
 | CI Linux (run 36476870363) | install, migrations, typecheck, lint, Vitest, build OK; **E2E falhou** (não autocontido) |
+| CI local em modo CI (26C.2, 29/09) | env limpo, banco recriado pelo próprio pipeline, `prisma migrate deploy`, build de produção: `pnpm test:e2e` verde em 3 rodadas seguidas (`HANDOFF_26C.md` §26C.2) — **ainda não executado no GitHub Actions** |
 | E2E preparado (fixtures) | 94 passados + 3 pulados por desenho; endereço 6/6 (rodada 9) |
 | Build de produção | OK |
 | Backup → restore (formato produção) | **Provado**: 20/20 migrations, contagens idênticas, app sobe e responde |
@@ -62,7 +63,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Cache | PRONTO | sem cache compartilhado de área privada (`Cache-Control: private, no-store`) |
 | | Logs | RESSALVA | R-16 |
 | | Monitoring | BLOQUEADO | R-23 |
-| | CI | BLOQUEADO | R-05 |
+| | CI | BLOQUEADO até a 1ª execução verde no GitHub Actions | R-05 (mitigado localmente em 26C.2) |
 | | Build / deploy | RESSALVA | Dockerfile + compose; proxy HTTPS não documentado (R-01) |
 
 ## PAYMENT DATA FLOW
@@ -88,7 +89,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
-| G-CI | CI verde de ponta a ponta, E2E autocontido, rodando no branch de release | **Aberto** (R-05) |
+| G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main`; `main` protegido com status check obrigatório | **Aberto — aguardando prova**: E2E autocontido e workflow endurecido (26C.2); verde no modo CI local; falta execução verde real no GitHub Actions e a proteção de branch |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) |
 | G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam |
 
@@ -100,7 +101,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 
 ## Test strategy
 1. Vitest (unit + banco `_test`) — portão de todo commit (hoje 865).
-2. E2E autocontido no CI (B-03) — portão de merge.
+2. E2E autocontido no CI (B-03, 26C.2: `pnpm test:e2e` = suítes `main` + `endereco`, banco e fixtures recriados por suíte; `pnpm test:e2e:smoke` para iteração) — portão de merge.
 3. Regressão direcionada repetida (≥3×) para bugs intermitentes; nunca aceitar "passou uma vez".
 4. Captura persistente de falhas raras (B-04).
 5. Failure injection controlada (abaixo) antes da Fase 2.

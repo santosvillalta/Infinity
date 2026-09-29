@@ -11,8 +11,9 @@ import { addImage, setProductStatus, updateProduct } from "@/modules/products/pr
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { assertNotProduction } from "@/lib/runtime-guard";
+import { E2E_STAFF } from "./accounts";
 
-export const E2E = { adminEmail: "admin@infinity.local", adminPassword: "dev-only-change-me", stockEmail: "estoque@e2e.local", stockPassword: "e2e-estoque-123" };
+export const E2E = { adminEmail: E2E_STAFF.admin.email, adminPassword: E2E_STAFF.admin.password, stockEmail: E2E_STAFF.estoque.email, stockPassword: E2E_STAFF.estoque.password };
 
 async function main() {
   assertNotProduction("scripts/e2e/prepare-db.ts");

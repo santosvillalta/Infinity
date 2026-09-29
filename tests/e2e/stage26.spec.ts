@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
+import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
  * Etapa 26 — ATENDIMENTO. Alvo: prévia `_test` preparada por prepare-stage25.ts + prepare-stage26.ts (servidor com
@@ -38,7 +38,7 @@ async function customer(browser: Browser, email: string) {
   await page.getByRole("button", { name: "Entrar", exact: true }).click(); await page.waitForURL(/\/minha-conta/);
   return { ctx, page };
 }
-async function adminLogin(browser: Browser, email = "admin@infinity.local", password = "dev-only-change-me") {
+async function adminLogin(browser: Browser, email: string = E2E_STAFF.admin.email, password: string = E2E_STAFF.admin.password) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
   await page.goto("/admin/login");
   await page.getByLabel(/e-mail/i).fill(email); await page.getByLabel(/senha/i).fill(password);
@@ -186,7 +186,7 @@ test.describe("Etapa 26 — segurança", () => {
   });
 
   test("papel sem permissão de suporte não entra no atendimento do painel nem baixa anexo", async ({ browser }) => {
-    const { ctx, page } = await adminLogin(browser, "estoque@e2e.local", "e2e-estoque-123");
+    const { ctx, page } = await adminLogin(browser, E2E_STAFF.estoque.email, E2E_STAFF.estoque.password);
     await page.goto("/admin/atendimento");
     await expect(page).toHaveURL(/sem-permissao=1/);
     await expect(page.getByRole("link", { name: "Atendimento" })).toHaveCount(0);

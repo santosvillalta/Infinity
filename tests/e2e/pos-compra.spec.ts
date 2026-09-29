@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
+import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
  * 24B.3 — pós-compra (cliente + painel). Alvo: prévia `_test` com scripts/e2e/prepare-after-sales.ts (cliente fictícia Elisa,
@@ -165,7 +165,7 @@ test.describe("pós-compra — painel", () => {
   test("fila de pós-venda com contador; detalhe com pedido, cliente, motivo, histórico; decidir não mexe no pedido", async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto("/admin/login");
-    await page.getByLabel(/e-mail/i).fill("admin@infinity.local"); await page.getByLabel(/senha/i).fill("dev-only-change-me");
+    await page.getByLabel(/e-mail/i).fill(E2E_STAFF.admin.email); await page.getByLabel(/senha/i).fill(E2E_STAFF.admin.password);
     await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
     await page.goto("/admin/pos-venda");
     await expect(page.getByRole("heading", { name: "Pós-venda" })).toBeVisible();
