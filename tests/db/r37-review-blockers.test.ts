@@ -132,12 +132,12 @@ describe("BLOQUEADOR 1 — ausência na busca não prova que não houve cobranç
     expect(fake.calls).toBe(1);
   });
 
-  it("falha REALMENTE definitiva (recusa 400 do POST): nova tentativa com NOVA chave e estoque revalidado", async () => {
+  it("falha REALMENTE definitiva (requisição que nem saiu): nova tentativa com NOVA chave e estoque revalidado", async () => {
     await setAvailable(UNIT);
     const A = await newOrder("def"); fake.modes = ["reject"];
     await expect(Pay.payOrder({ orderId: A.orderId, method: "pix" })).rejects.toThrow(Pay.PaymentUnavailableError);
     const [t1] = await db.payment.findMany({ where: { orderId: A.orderId } });
-    expect(t1).toMatchObject({ creationStatus: "failed", failureCode: "http_400" });
+    expect(t1).toMatchObject({ creationStatus: "failed", failureCode: "not_sent_refused" });
     // a reserva venceu e a unidade foi vendida a outro: a nova tentativa revalida e NÃO cobra
     await db.stockReservation.updateMany({ where: { orderId: A.orderId, status: "active" }, data: { expiresAt: ago(1) } });
     await expireReservations(new Date());
@@ -153,13 +153,67 @@ describe("BLOQUEADOR 1 — ausência na busca não prova que não houve cobranç
     expect(await db.stockReservation.count({ where: { orderId: A.orderId, status: "active" } })).toBe(1);
   });
 
-  it("adapter do MP: só 400/401/403/422 do POST são recusa; 404/409/429/5xx na criação = desconhecido; sem conexão = não enviado", async () => {
+  // verificação final do PR #4: nenhuma documentação INTEGRAL do MP pôde ser consultada que prove "4xx no POST /v1/payments ⇒
+  // cobrança não criada" — o status HTTP sozinho não prova. Toda resposta HTTP da criação sem cobrança identificável = UNKNOWN.
+  it("adapter do MP (matriz): QUALQUER resposta HTTP sem cobrança = desconhecido (com corpo de erro do MP, sem corpo, malformado, código desconhecido); só 'nem saiu' é definitivo", async () => {
     const input = { orderId: randomUUID(), orderNumber: "1", amountCents: 10_000, method: "pix" as const, description: "Pedido 1", idempotencyKey: "pay-x", externalReference: "INF-1-abc", payer: { name: "Ana", email: "a@exemplo.com" } };
-    const mp = (status: number) => new MercadoPagoGateway("APP_USR-teste", "segredo", (async () => new Response("{}", { status })) as unknown as typeof fetch, 80);
-    for (const s of [400, 401, 403, 422]) await expect(mp(s).createPayment(input)).rejects.toMatchObject({ outcome: "not_executed" });
-    for (const s of [404, 408, 409, 429, 500, 502, 503]) await expect(mp(s).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
-    const refused = new MercadoPagoGateway("APP_USR-teste", "segredo", (async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); }) as unknown as typeof fetch, 80);
-    await expect(refused.createPayment(input)).rejects.toMatchObject({ outcome: "not_executed", code: "not_sent_refused" });
+    const mp = (res: () => Response) => new MercadoPagoGateway("APP_USR-teste", "segredo", (async () => res()) as unknown as typeof fetch, 80);
+    const mpError = (status: number) => JSON.stringify({ message: "invalid parameter", error: "bad_request", status, cause: [{ code: 2067, description: "Invalid user identification number" }] });
+    for (const s of [400, 401, 403, 404, 408, 409, 418, 422, 429, 500, 502, 503, 599]) {
+      await expect(mp(() => new Response(mpError(s), { status: s })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown", httpStatus: s });   // corpo de erro do MP
+      await expect(mp(() => new Response(null, { status: s })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });                    // sem corpo
+      await expect(mp(() => new Response("<html>gateway</html>", { status: s })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" }); // malformado
+    }
+    for (const body of [null, "", "not json", JSON.stringify({ status: "pending" })])                                                                      // 2xx sem cobrança
+      await expect(mp(() => new Response(body, { status: 201 })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
+    const neverSent = (code: string) => new MercadoPagoGateway("APP_USR-teste", "segredo", (async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code } }); }) as unknown as typeof fetch, 80);
+    for (const [code, out] of [["ECONNREFUSED", "not_sent_refused"], ["ENOTFOUND", "not_sent_dns"], ["UND_ERR_CONNECT_TIMEOUT", "not_sent_connect_timeout"]] as const)
+      await expect(neverSent(code).createPayment(input)).rejects.toMatchObject({ outcome: "not_executed", code: out });
+    for (const code of ["ECONNRESET", "UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT"]) await expect(neverSent(code).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
+  });
+
+  it("serviço + adapter REAL: 400 com corpo de erro do MP ⇒ UNKNOWN; nova tentativa (inclusive outra forma) bloqueada; 1 POST só", async () => {
+    await setAvailable(UNIT);
+    const A = await newOrder("mp400");
+    let posts = 0;
+    const f = (async (url: string, init: RequestInit) => {
+      if (init.method === "POST") { posts += 1; return new Response(JSON.stringify({ message: "bad request", status: 400, cause: [{ code: 4020, description: "invalid" }] }), { status: 400 }); }
+      if (url.includes("/v1/payments/search")) return new Response(JSON.stringify({ results: [], paging: { total: 0 } }), { status: 200 });
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+    Pay.setGatewayForTests(new MercadoPagoGateway("APP_USR-teste", "segredo", f, 80));
+    const t = await Pay.payOrder({ orderId: A.orderId, method: "pix" });
+    expect(t.confirming).toBe(true);
+    expect(await db.payment.findUniqueOrThrow({ where: { id: t.paymentId } })).toMatchObject({ creationStatus: "unknown", failureCode: "http_400" });
+    for (const method of ["pix", "boleto"] as const) expect((await Pay.payOrder({ orderId: A.orderId, method })).paymentId).toBe(t.paymentId);
+    expect(await reconcilePaymentCreation(t.paymentId, { trigger: "manual", actor: admin, now: later(60 * 24) })).toMatchObject({ status: "unknown" });
+    expect(posts).toBe(1);
+    expect(await db.payment.count({ where: { orderId: A.orderId } })).toBe(1);
+  });
+
+  it("serviço + adapter REAL: conexão recusada (nem saiu) ⇒ FAILED ⇒ nova tentativa com NOVA chave, estoque revalidado, cobrança criada", async () => {
+    await setAvailable(UNIT);
+    const A = await newOrder("mpref");
+    const keys: string[] = [];
+    let n = 0;
+    const f = (async (_url: string, init: RequestInit) => {
+      if (init.method !== "POST") return new Response("{}", { status: 404 });
+      n += 1;
+      if (n === 1) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+      keys.push((init.headers as Record<string, string>)["X-Idempotency-Key"]);
+      return new Response(JSON.stringify({ id: 700000001, status: "pending", transaction_amount: 100, point_of_interaction: { transaction_data: { qr_code: "000201OK" } } }), { status: 201 });
+    }) as unknown as typeof fetch;
+    Pay.setGatewayForTests(new MercadoPagoGateway("APP_USR-teste", "segredo", f, 80));
+    await expect(Pay.payOrder({ orderId: A.orderId, method: "pix" })).rejects.toThrow(Pay.PaymentUnavailableError);
+    const [t1] = await db.payment.findMany({ where: { orderId: A.orderId } });
+    expect(t1).toMatchObject({ creationStatus: "failed", failureCode: "not_sent_refused" });
+    await db.stockReservation.updateMany({ where: { orderId: A.orderId, status: "active" }, data: { expiresAt: ago(1) } });
+    await expireReservations(new Date());                                                       // a reserva venceu nesse meio-tempo
+    const t2 = await Pay.payOrder({ orderId: A.orderId, method: "pix" });
+    expect(t2.paymentId).not.toBe(t1.id);
+    expect(keys).toEqual([`pay-${t2.paymentId}`]);
+    expect(await db.payment.findUniqueOrThrow({ where: { id: t2.paymentId } })).toMatchObject({ creationStatus: "created", externalId: "700000001" });
+    expect(await db.stockReservation.count({ where: { orderId: A.orderId, status: "active" } })).toBe(1);   // estoque revalidado/realocado
   });
 
   it("legado sem referência própria e não localizado: continua UNKNOWN visível (`legacy_not_found`), nunca liberado por prazo", async () => {

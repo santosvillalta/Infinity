@@ -409,7 +409,7 @@ apagar, conciliação por `external_reference` exclusiva, índice "uma tentativa
 o PEDIDO; `payment_exceptions` = dinheiro recebido fora do fluxo normal. Dimensões separadas (Order ≠ Payment ≠ Reservation).
 ```
  TENTATIVA   requesting ──2xx com id──────────────────────► created ──► status pending/in_analysis/approved/rejected/cancelled…
- (gravada    │  └─4xx de recusa / não enviado ─────────────► failed   (evidência de NÃO criação)
+ (gravada    │  └─requisição que NEM SAIU (not_sent_*) ────► failed   (única prova de NÃO criação; 4xx ⇒ unknown)
   antes)     └─timeout/reset/5xx/inválida/erro/queda ──────► unknown ─┬─ consulta acha 1 ─────► created
                                                                        ├─ >1 / consulta falhou ─► unknown (revisão)
                                                                        └─ nada (qualquer prazo) ► unknown (not_found_yet) — NUNCA
@@ -491,8 +491,9 @@ legado pré-migration com UMA cobrança do mesmo valor). 1 resultado ⇒ `attach
 diferente ⇒ conflito + exceção `unmatched_provider_payment`; valor diferente ⇒ continua `unknown`) ⇒ `applyPaymentStatus`
 (liquidação atômica). >1 ⇒ `unknown` (`multiple_found`, revisão). 0 ⇒ continua `unknown` (`not_found_yet`; legado:
 `legacy_not_found`) SEM prazo de encerramento: backoff 1→60 min por 30 consultas e depois a cada 6 h, sempre visível
-(`PAYMENTS_UNCONFIRMED`, filtro `?pagamento=sem_confirmacao`). Nova tentativa só com evidência de encerramento: recusa do
-próprio POST (400/401/403/422), requisição que nem saiu, ou a cobrança encontrada recusada/cancelada no gateway.
+(`PAYMENTS_UNCONFIRMED`, filtro `?pagamento=sem_confirmacao`). Nova tentativa só com evidência de encerramento: requisição
+que nem saiu, ou a cobrança encontrada recusada/cancelada no gateway (incl. cartão recusado, que o MP devolve como cobrança
+criada com status `rejected`). Qualquer resposta HTTP de erro na criação ⇒ `unknown` (verificação final, abaixo).
 
 ### Webhook
 Proteções da 26A.7 intactas (assinatura, limite de corpo, id numérico, corpo × assinado, tópico, inbox idempotente, status e
@@ -554,8 +555,8 @@ era liberada enquanto a 1ª podia existir (a exceção de `af9f443` só detectav
 (`payment-creation.service.ts`): busca vazia ⇒ continua `unknown` (`not_found_yet`/`legacy_not_found`) sem prazo; o job
 nunca desiste (depois de 30 consultas com backoff, a cada 6 h — `reviewBackoffMinutes`); `notFoundGraceMinutes` removido
 de `creationReconcile`. O prazo da reserva (hold de 60 min) é só do estoque. Classificação da criação
-(`mercadopago-gateway.ts`, `CREATE_REJECTED_STATUS`): só 400/401/403/422 do POST (validação/autorização, chave nova, uma
-chamada) e requisição que nem saiu (DNS/conexão recusada/sem conexão) são "não criada"; 404/408/409/429/5xx ⇒ desconhecido.
+(`mercadopago-gateway.ts`): nesta rodada, 400/401/403/422 ainda eram "não criada" — REVISTO na verificação final (abaixo):
+só a requisição que nem saiu prova não criação.
 Tentativas `failed` liberadas pela regra anterior continuam cobertas pela exceção `order_already_paid`.
 **B2 — decisão manual não dispensa estoque nem devolução.** Causa: `resolveExceptionManually` gravava `resolution = manual`
 e o trigger só olhava exceção ABERTA ⇒ "Registrar decisão" liberava preparação/envio com 0 movimento de venda. Correção:
@@ -594,6 +595,28 @@ nem sobre o prazo de validade da chave em `/v1/payments` — por isso nenhuma re
 POST de uma tentativa (uma chave = uma chamada), então o prazo da chave não é usado. Verificar tudo na homologação (R-06).
 Evidência: `tests/db/r37-review-blockers.test.ts` (20 testes; dos 13 primeiros, 9 falham no código de `af9f443`; o de deadlock falha com `40P01` e o de estorno fora de ordem falha sem as respectivas correções; 20 passam com o código final);
 testes antigos ajustados à regra nova sem remover asserções (`r37-payment-creation`, `r37-stock-settlement`, `r37-rollback`).
+
+### Verificação final — classificação da resposta de CRIAÇÃO (30/09/2026, sobre `1d8d594`)
+Caminho: `call()` lê o corpo mas, com `!res.ok`, classifica SÓ pelo status (`classifyHttpFailure`) e descarta o corpo →
+`createPayment` → `payOrder`: `not_executed` ⇒ `failed` (tentativa encerrada, nova liberada); `unknown` ⇒ tentativa viva.
+Evidência disponível: documentação oficial INTEGRAL do MP inacessível (domínio bloqueado pela rede da sessão; nenhum espelho
+oficial permitido encontrado); o código-fonte do SDK oficial (`mercadopago/sdk-nodejs`, `utils/config`/`restClient`) só
+mostra que o SDK repete com a MESMA chave em 429/500/502/503/504 e não repete 4xx — política de retry, não garantia de que
+um 4xx signifique "nada criado". Portanto nenhum 4xx de `POST /v1/payments` está PROVADO definitivo. Decisão:
+| Resposta da criação | Classificação | Evidência |
+|---|---|---|
+| 2xx com cobrança (id válido) | criada | resposta com o id da cobrança |
+| 2xx sem corpo / malformado / sem id | desconhecido | a requisição chegou; resultado ilegível |
+| 400, 401, 403, 422 (com corpo de erro do MP, sem corpo ou malformado) | **desconhecido** (antes: não criada) | status/corpo não provam não criação sem documentação integral |
+| 404, 408, 409, 429, 5xx, código desconhecido | desconhecido | idem |
+| timeout, reset, socket fechado, cabeçalhos atrasados | desconhecido | pode ter sido processada |
+| DNS, conexão recusada, conexão não estabelecida (`not_sent_*`) | **não criada** (`failed`) | fato do transporte: nenhum byte chegou ao servidor |
+Nova tentativa legítima continua possível: "nem saiu", ou cobrança encontrada `rejected`/`cancelled` (cartão recusado vem
+como cobrança criada `rejected`). Consequência operacional: erro de validação do MP (ex.: CPF inválido) deixa o pedido em
+"confirmando" até a cobrança aparecer — visível em `PAYMENTS_UNCONFIRMED`; sem saída automática (REQUER REVISÃO do dono).
+Fora do escopo (estorno 26C.3, R-38): `refund` ainda trata 400/401/403/404/422 como não executado — mesma análise pendente.
+Testes: `r37-review-blockers.test.ts` (matriz de respostas; serviço+adapter real com 400 ⇒ unknown e bloqueio; conexão
+recusada ⇒ failed ⇒ nova tentativa com nova chave e estoque revalidado) — os 3 de 4xx falham no código de `1d8d594`.
 
 ### Evidência de validação (29/09/2026 — local; CI real = PR)
 | Etapa | Resultado |

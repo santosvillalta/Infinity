@@ -8,7 +8,7 @@
  * Os estornos "executados" ficam em memória do processo (servidor da prévia/E2E) para a consulta de conciliação.
  * Cobrança (R-37) — o "lado do gateway" fica em ARQUIVOS (`storage/fixture-gateway/payments`, fora do git) porque a cobrança é
  * criada num processo (fixture) e conciliada em outro (servidor). Falha injetada por `FIXTURE_PAYMENT_CREATE` no processo que
- * cria: `ok` (padrão) · `reject` (400, não criada) · `lost_before` (timeout sem criar) · `exec_timeout` (CRIA e perde a resposta).
+ * cria: `ok` (padrão) · `reject` (requisição que nem saiu, não criada) · `lost_before` (timeout sem criar) · `exec_timeout` (CRIA e perde a resposta).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -31,7 +31,7 @@ export class FixturePaymentGateway implements PaymentGateway {
   isConfigured() { return true; }
   async createPayment(i: CreatePaymentInput): Promise<PaymentResult> {
     const mode = process.env.FIXTURE_PAYMENT_CREATE ?? "ok";
-    if (mode === "reject") throw new GatewayCallError("not_executed", "http_400", 400);
+    if (mode === "reject") throw new GatewayCallError("not_executed", "not_sent_refused");   // "nem saiu" — única recusa provada na criação
     if (mode === "lost_before") throw new GatewayCallError("unknown", "timeout");
     // mesma chave = mesma cobrança (idempotência do gateway)
     const p = all().find((x) => x.idempotencyKey === i.idempotencyKey)

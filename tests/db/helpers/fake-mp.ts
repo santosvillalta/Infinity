@@ -21,7 +21,8 @@ export class FakeMP implements PaymentGateway {
     this.calls += 1;
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
     const m = this.modes.shift() ?? "ok";
-    if (m === "reject") throw new GatewayCallError("not_executed", "http_400", 400);
+    // única falha de criação PROVADA definitiva: a requisição nem saiu (conexão recusada) — status HTTP 4xx não prova (PR #4)
+    if (m === "reject") throw new GatewayCallError("not_executed", "not_sent_refused");
     if (m === "lost_before") throw new GatewayCallError("unknown", "timeout");
     if (m === "hang_before") return new Promise<PaymentResult>((res) => this.hangs.push(res));
     let c = this.charges.find((x) => x.key === i.idempotencyKey);                 // idempotência do gateway

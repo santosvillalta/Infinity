@@ -79,7 +79,7 @@ describe("17 — resultados da criação", () => {
     expect(r).toMatchObject({ confirming: false, pixQrCode: expect.stringMatching(/^QR-/) });
     expect(fake.charges[0]).toMatchObject({ key: `pay-${r.paymentId}`, ref: `INF-${o.orderNumber}-${r.paymentId}`, amountCents: 10_000 });
   });
-  it("erro definitivo (recusa 400): tentativa `failed`, nada apagado, nova tentativa = NOVA chave; total cobrado = 1", async () => {
+  it("erro definitivo (requisição que nem saiu): tentativa `failed`, nada apagado, nova tentativa = NOVA chave; total cobrado = 1", async () => {
     const o = await order100(); fake.modes = ["reject"];
     await expect(pay(o.orderId)).rejects.toThrow(Pay.PaymentUnavailableError);
     const r = await pay(o.orderId);
@@ -352,8 +352,9 @@ describe("adapter do Mercado Pago — criação e busca (sem banco)", () => {
     await expect(mp(() => json({ status: "pending" })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown", code: "invalid_response" });
     await expect(mp(() => json({ id: "abc;drop", status: "pending" })).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
   });
-  it("recusa 400 = não criada; 500/timeout/queda = desconhecido", async () => {
-    await expect(mp(() => json({}, 400)).createPayment(input)).rejects.toMatchObject({ outcome: "not_executed" });
+  // verificação final do PR #4: status HTTP 4xx não prova "não criada" (sem documentação integral do MP) — desconhecido
+  it("400/500/timeout/queda na criação = desconhecido (nunca 'não criada')", async () => {
+    await expect(mp(() => json({}, 400)).createPayment(input)).rejects.toMatchObject({ outcome: "unknown", httpStatus: 400 });
     await expect(mp(() => json({}, 500)).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
     await expect(mp(() => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }); }).createPayment(input)).rejects.toMatchObject({ outcome: "unknown" });
   });

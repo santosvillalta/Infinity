@@ -314,7 +314,7 @@ describe("6–9 — recusa, nova tentativa legítima e UNKNOWN", () => {
   });
   // revisão do PR #4: "não encontrada na busca" deixou de ser evidência de falha (fica UNKNOWN — r37-review-blockers). A
   // falha DEFINITIVA que libera nova tentativa é a recusa do próprio POST (ou requisição que nem saiu)
-  it("OBRIGATÓRIO 9: falha DEFINITIVA (recusa do gateway) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera", async () => {
+  it("OBRIGATÓRIO 9: falha DEFINITIVA (requisição que nem saiu) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera", async () => {
     await setAvailable(UNIT);
     const U = await newOrder("unk9u"); fake.modes = ["lost_before"];
     const tu = await Pay.payOrder({ orderId: U.orderId, method: "pix" });
@@ -324,7 +324,7 @@ describe("6–9 — recusa, nova tentativa legítima e UNKNOWN", () => {
     const A = await newOrder("unk9"); fake.modes = ["reject"];
     await expect(Pay.payOrder({ orderId: A.orderId, method: "pix" })).rejects.toThrow(Pay.PaymentUnavailableError);
     const t1 = { paymentId: (await db.payment.findFirstOrThrow({ where: { orderId: A.orderId } })).id };
-    expect(await db.payment.findUniqueOrThrow({ where: { id: t1.paymentId } })).toMatchObject({ creationStatus: "failed", failureCode: "http_400" });
+    expect(await db.payment.findUniqueOrThrow({ where: { id: t1.paymentId } })).toMatchObject({ creationStatus: "failed", failureCode: "not_sent_refused" });
     const t2 = await Pay.payOrder({ orderId: A.orderId, method: "pix" });
     expect(t2.paymentId).not.toBe(t1.paymentId);
     expect(fake.charges.map((c) => c.key)).toEqual([`pay-${t2.paymentId}`]);              // a 1ª nunca existiu no gateway
