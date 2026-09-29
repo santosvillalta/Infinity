@@ -98,16 +98,19 @@ describe("17 — resultados da criação", () => {
     expect(await db.payment.findUniqueOrThrow({ where: { id: r.paymentId } })).toMatchObject({ creationStatus: "created", pixQrCode: expect.stringMatching(/^QR-/) });
     expect(fake.chargedFor(o.orderNumber)).toHaveLength(1);
   });
-  it("timeout ANTES de criar: UNKNOWN; ausência só vira `failed` depois da janela; então nova tentativa é permitida", async () => {
+  // revisão do PR #4: antes, "10 min sem aparecer na busca ⇒ failed ⇒ nova tentativa". A busca não tem garantia de
+  // consistência documentada: ausência NÃO prova não criação — a tentativa continua viva e nenhuma nova cobrança sai
+  it("timeout ANTES de criar: UNKNOWN; ausência na busca (qualquer prazo) NÃO vira `failed`; nova tentativa segue bloqueada", async () => {
     const o = await order100(); fake.modes = ["lost_before"];
     const r = await pay(o.orderId);
     expect(await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(1) })).toMatchObject({ status: "unknown", code: "not_found_yet" });
     await expect(pay(o.orderId)).resolves.toMatchObject({ paymentId: r.paymentId, confirming: true });   // ainda bloqueado
-    expect(await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(paymentsConfig.creationReconcile.notFoundGraceMinutes + 1) }))
-      .toMatchObject({ status: "failed", code: "not_found_at_provider" });
-    const nova = await pay(o.orderId);
-    expect(nova.paymentId).not.toBe(r.paymentId);
-    expect(fake.chargedFor(o.orderNumber)).toHaveLength(1);
+    expect(await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(60 * 24 * 7) }))
+      .toMatchObject({ status: "unknown", code: "not_found_yet" });
+    await expect(pay(o.orderId, "boleto")).resolves.toMatchObject({ paymentId: r.paymentId, confirming: true });
+    expect(fake.calls).toBe(1);
+    expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(1);
+    expect(fake.chargedFor(o.orderNumber)).toHaveLength(0);
   });
   it("busca indisponível: continua UNKNOWN (nada inventado); várias cobranças com a mesma referência: não escolhe, audita", async () => {
     const o = await order100(); fake.modes = ["exec_timeout"];
@@ -138,10 +141,12 @@ describe("17 — resultados da criação", () => {
 });
 
 describe("cobrança TARDIA (aparece no gateway depois de a tentativa virar `failed`)", () => {
+  // tentativa LIBERADA PELA REGRA ANTERIOR à revisão do PR #4 ("10 min sem aparecer ⇒ failed"): o código atual não chega mais
+  // a este estado sozinho, mas linhas assim podem existir; a cobrança tardia delas continua tendo de ficar visível
   const failAfterGrace = async (orderId: string) => {
     fake.modes = ["lost_before"];
     const r = await pay(orderId);
-    await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(paymentsConfig.creationReconcile.notFoundGraceMinutes + 1) });
+    await db.payment.update({ where: { id: r.paymentId }, data: { creationStatus: "failed", failureCode: "not_found_at_provider", lastReconcileCode: "not_found_at_provider", nextReconcileAt: null } });
     const t = await db.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
     expect(t.creationStatus).toBe("failed");
     // o gateway "materializa" a cobrança daquela tentativa só agora
@@ -232,7 +237,7 @@ describe("8/15 — webhook e janelas de queda", () => {
     expect(await db.payment.findUniqueOrThrow({ where: { id: r.paymentId } })).toMatchObject({ status: "approved", creationStatus: "created" });
     expect(await audits("payment.created", r.paymentId)).toBe(1);
   });
-  it("A) tentativa gravada e o processo caiu ANTES de o gateway criar: `requesting` preso → job; ausência → `failed` só após a janela", async () => {
+  it("A) tentativa gravada e o processo caiu ANTES de o gateway criar: `requesting` preso → job → UNKNOWN; ausência NUNCA vira `failed`", async () => {
     const o = await order100(); fake.modes = ["hang_before"];
     void pay(o.orderId);                                                                         // nunca termina ("caiu")
     await vi.waitFor(() => expect(fake.hangs).toHaveLength(1));
@@ -242,8 +247,10 @@ describe("8/15 — webhook e janelas de queda", () => {
     expect(await reconcilePendingCreations(later(paymentsConfig.creationReconcile.staleRequestingMinutes + 1))).toMatchObject({ checked: 1, created: 0 });
     expect(await db.payment.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ creationStatus: "unknown", lastReconcileCode: "not_found_yet" });
     await expect(pay(o.orderId)).resolves.toMatchObject({ paymentId: t.id, confirming: true });  // ainda bloqueia nova cobrança
-    await reconcilePaymentCreation(t.id, { trigger: "manual", actor: admin, now: later(paymentsConfig.creationReconcile.notFoundGraceMinutes + 5) });
-    expect((await db.payment.findUniqueOrThrow({ where: { id: t.id } })).creationStatus).toBe("failed");
+    await reconcilePaymentCreation(t.id, { trigger: "manual", actor: admin, now: later(60 * 24) });
+    expect((await db.payment.findUniqueOrThrow({ where: { id: t.id } })).creationStatus).toBe("unknown");
+    await expect(pay(o.orderId, "boleto")).resolves.toMatchObject({ paymentId: t.id, confirming: true });
+    expect(fake.calls).toBe(1);
     expect(fake.chargedFor(o.orderNumber)).toHaveLength(0);
   });
   it("B) gateway CRIOU e o processo caiu antes de receber a resposta: `requesting` preso → o job encontra e completa", async () => {

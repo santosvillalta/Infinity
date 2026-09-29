@@ -152,7 +152,15 @@ export async function applyPaymentStatus(paymentId: string, next: PaymentStatus,
     await recordPurchase(result.orderId);              // analytics: compra confirmada pelo servidor, nunca pelo navegador
   }
   if (next === "refunded" || next === "chargeback") {
-    await reconcileOrderForPayment(result.orderId, next, ctx.source);
+    // cobrança DUPLICADA (aprovada depois de outro pagamento liquidar o pedido — exceção `order_already_paid`): devolvê-la
+    // encerra só a exceção; o pedido segue o pagamento que o liquidou (nunca "estornado" nem estoque devolvido por ela)
+    const duplicate = await db.paymentException.findFirst({ where: { paymentId, kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } }, select: { id: true } });
+    // evento fora de ordem: cobrança que chegou JÁ estornada/contestada sem nunca ter sido aprovada aqui (ex.: cobrança
+    // adicional aprovada e devolvida no gateway antes de a Infinity vê-la) nunca liquidou o pedido — não o estorna
+    const approvedHere = await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["approved", "partially_refunded"] } } });
+    const jumpedToRefund = approvedHere === 0 && (await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["refunded", "chargeback"] }, statusBefore: { in: ["pending", "in_analysis", "rejected", "cancelled"] } } })) > 0;
+    if (jumpedToRefund && result.changed) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: result.orderId, status: next, source: ctx.source } });
+    if (!duplicate && !jumpedToRefund) await reconcileOrderForPayment(result.orderId, next, ctx.source);
     await resolveExceptionsForRefundedPayment(paymentId);
   }
   return { changed: result.changed, orderId: result.orderId, previous: result.previous };

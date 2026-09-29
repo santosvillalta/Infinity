@@ -11,7 +11,7 @@ import { admin, atendimento, ctx, customer, estoque, orderFor, setupStore } from
 import { FakeMP } from "./helpers/fake-mp";
 import * as Pay from "@/modules/payments/payments.service";
 import { reconcilePaymentCreation } from "@/modules/payments/payment-creation.service";
-import { allocateStockForException, openPaymentExceptionCount, resolveExceptionManually, StockStillMissingError } from "@/modules/payments/payment-exceptions.service";
+import { acknowledgeException, allocateStockForException, openPaymentExceptionCount, StockStillMissingError } from "@/modules/payments/payment-exceptions.service";
 import { expireReservations, getStock, recordMovement } from "@/modules/inventory/inventory.service";
 import { changeOrderStatus, getOrder, listOrders, registerShipment } from "@/modules/orders/orders.service";
 import { listCustomerOrderSummaries } from "@/modules/customers/customer-account.service";
@@ -251,17 +251,20 @@ describe("5 — pagamento aprovado em pedido CANCELADO", () => {
       await invariants();
     }
   }, LOOP_TIMEOUT);
-  it("decisão manual exige permissão financeira e justificativa", async () => {
+  // revisão do PR #4: "decisão registrada" ENCERRAVA a exceção; agora é só CIÊNCIA — auditada, mas a pendência continua aberta
+  it("ciência registrada exige permissão financeira e justificativa — e NÃO encerra a exceção (pedido segue cancelado)", async () => {
     await setAvailable(UNIT);
     const A = await newOrder("man");
     await Pay.payOrder({ orderId: A.orderId, method: "pix" });
     await Pay.cancelOrderPayment(admin, A.orderId, "x");
     fake.charges[0].status = "approved"; await webhook(fake.charges[0].externalId);
     const [ex] = await exceptions(A.orderId);
-    await expect(resolveExceptionManually(atendimento, ex.id, "devolvido no painel do MP")).rejects.toThrow(/refunds.execute/);
-    await expect(resolveExceptionManually(admin, ex.id, "curto")).rejects.toThrow();
-    expect(await resolveExceptionManually(admin, ex.id, "Valor devolvido no painel do Mercado Pago em 29/09")).toMatchObject({ resolved: true });
-    expect(await db.paymentException.findUniqueOrThrow({ where: { id: ex.id } })).toMatchObject({ status: "resolved", resolution: "manual", resolvedBy: admin.id });
+    await expect(acknowledgeException(atendimento, ex.id, "devolvido no painel do MP")).rejects.toThrow(/refunds.execute/);
+    await expect(acknowledgeException(admin, ex.id, "curto")).rejects.toThrow();
+    expect(await acknowledgeException(admin, ex.id, "Valor devolvido no painel do Mercado Pago em 29/09")).toMatchObject({ acknowledged: true, stillOpen: true });
+    expect(await db.paymentException.findUniqueOrThrow({ where: { id: ex.id } })).toMatchObject({ status: "open", resolution: null, resolvedBy: null });
+    expect(await db.auditLog.count({ where: { action: "payment.exception.acknowledged.paid_on_cancelled_order", actorId: admin.id } })).toBeGreaterThanOrEqual(1);
+    expect(await status(A.orderId)).toBe("cancelled");
   });
 });
 
@@ -309,11 +312,19 @@ describe("6–9 — recusa, nova tentativa legítima e UNKNOWN", () => {
     expect(await db.payment.findUniqueOrThrow({ where: { id: t.paymentId } })).toMatchObject({ creationStatus: "created", method: "pix", externalId: fake.charges[0].externalId });
     expect(await db.payment.count({ where: { orderId: A.orderId } })).toBe(1);
   });
-  it("OBRIGATÓRIO 9: UNKNOWN conciliado como FAILED (não existe no gateway) → nova tentativa legítima, nova chave, estoque revalidado", async () => {
+  // revisão do PR #4: "não encontrada na busca" deixou de ser evidência de falha (fica UNKNOWN — r37-review-blockers). A
+  // falha DEFINITIVA que libera nova tentativa é a recusa do próprio POST (ou requisição que nem saiu)
+  it("OBRIGATÓRIO 9: falha DEFINITIVA (recusa do gateway) → nova tentativa legítima, nova chave, estoque revalidado; UNKNOWN sem resultado NÃO libera", async () => {
     await setAvailable(UNIT);
-    const A = await newOrder("unk9"); fake.modes = ["lost_before"];
-    const t1 = await Pay.payOrder({ orderId: A.orderId, method: "pix" });
-    expect(await reconcilePaymentCreation(t1.paymentId, { trigger: "manual", actor: admin, now: later(paymentsConfig.creationReconcile.notFoundGraceMinutes + 1) })).toMatchObject({ status: "failed" });
+    const U = await newOrder("unk9u"); fake.modes = ["lost_before"];
+    const tu = await Pay.payOrder({ orderId: U.orderId, method: "pix" });
+    expect(await reconcilePaymentCreation(tu.paymentId, { trigger: "manual", actor: admin, now: later(60 * 24) })).toMatchObject({ status: "unknown" });
+    expect((await Pay.payOrder({ orderId: U.orderId, method: "boleto" })).paymentId).toBe(tu.paymentId);
+    await setAvailable(UNIT);
+    const A = await newOrder("unk9"); fake.modes = ["reject"];
+    await expect(Pay.payOrder({ orderId: A.orderId, method: "pix" })).rejects.toThrow(Pay.PaymentUnavailableError);
+    const t1 = { paymentId: (await db.payment.findFirstOrThrow({ where: { orderId: A.orderId } })).id };
+    expect(await db.payment.findUniqueOrThrow({ where: { id: t1.paymentId } })).toMatchObject({ creationStatus: "failed", failureCode: "http_400" });
     const t2 = await Pay.payOrder({ orderId: A.orderId, method: "pix" });
     expect(t2.paymentId).not.toBe(t1.paymentId);
     expect(fake.charges.map((c) => c.key)).toEqual([`pay-${t2.paymentId}`]);              // a 1ª nunca existiu no gateway

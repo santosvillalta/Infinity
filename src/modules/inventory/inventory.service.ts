@@ -101,10 +101,21 @@ export async function reserve(raw: ReserveInput): Promise<{ reservations: { id: 
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
+/**
+ * ORDEM DE LOCK única (`orders → payments → products → stock_reservations`): o trigger de cache da reserva atualiza o
+ * PRODUTO, então quem mexe numa reserva trava o produto ANTES dela — senão cruza com a liquidação de pagamento (que trava
+ * produto → reserva) e o Postgres aborta um dos dois por deadlock (revisão do PR #4, reproduzido na suíte completa).
+ */
+async function lockReservationProduct(tx: Tx, reservationId: string) {
+  const [row] = await tx.$queryRaw<{ product_id: string }[]>`SELECT product_id FROM stock_reservations WHERE id = ${reservationId}::uuid`;
+  if (row) await tx.$queryRaw`SELECT id FROM products WHERE id = ${row.product_id}::uuid FOR UPDATE`;
+}
+
 // ------------------------------------------------------------------ consumo (pagamento aprovado)
 /** Converte a reserva em saída definitiva (movimento `sale`). Idempotente: já consumida → devolve o movimento existente. */
 export async function consume(reservationId: string, ctx: { referenceNote?: string } = {}) {
   return db.$transaction(async (tx) => {
+    await lockReservationProduct(tx, reservationId);
     const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; product_id: string; quantity: number }[]>`SELECT id, status, product_id, quantity FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
     if (!r) throw new NotFoundError("Reserva");
     if (r.status === ReservationStatus.consumed) {
@@ -121,6 +132,7 @@ export async function consume(reservationId: string, ctx: { referenceNote?: stri
 /** Libera a reserva (pagamento recusado/cancelado/expirado). Idempotente: já liberada → no-op. Consumida → erro (use cancelOrderStock). */
 export async function release(reservationId: string, reason: "rejected" | "cancelled" | "expired" | "manual") {
   return db.$transaction(async (tx) => {
+    await lockReservationProduct(tx, reservationId);
     const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus }[]>`SELECT id, status FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
     if (!r) throw new NotFoundError("Reserva");
     if (r.status === ReservationStatus.released) return { released: false, reused: true };
@@ -153,6 +165,7 @@ export async function cancelOrderStock(orderId: string, actor: { userId?: string
   let returned = 0;
   for (const r of consumed) {
     await db.$transaction(async (tx) => {
+      await lockReservationProduct(tx, r.id);
       await tx.$queryRaw`SELECT id FROM stock_reservations WHERE id = ${r.id}::uuid FOR UPDATE`;
       const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.cancellation } });
       if (already) return;
@@ -176,6 +189,7 @@ export async function expireReservations(now: Date = new Date()) {
   let n = 0;
   for (const { id } of expired) {
     const released = await db.$transaction(async (tx) => {
+      await lockReservationProduct(tx, id);
       const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; order_id: string | null; expires_at: Date }[]>`
         SELECT id, status, order_id, expires_at FROM stock_reservations WHERE id = ${id}::uuid FOR UPDATE`;
       if (!r || r.status !== ReservationStatus.active || r.expires_at >= now) return false;

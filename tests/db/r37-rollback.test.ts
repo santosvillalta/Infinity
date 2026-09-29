@@ -20,6 +20,7 @@ const tmpName = `${base.pathname.slice(1)}_r37rb${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
 const DOWN_EXC = readFileSync(path.resolve("docs/rollback/20261008120000_payment_exceptions.down.sql"), "utf8");
+const DOWN_GUARDS = readFileSync(path.resolve("docs/rollback/20261009120000_payment_exception_guards.down.sql"), "utf8");
 const DOWN_R37 = readFileSync(path.resolve("docs/rollback/20261007120000_payment_creation_reconciliation.down.sql"), "utf8");
 let c: PgClient;
 
@@ -65,6 +66,22 @@ afterAll(async () => {
 });
 
 describe("rollback FAIL-CLOSED (banco descartável)", () => {
+  // revisão do PR #4: 20261009 (guardas no banco) é revertida PRIMEIRO; com ela aplicada, 20261008 recusa
+  it("guardas (20261009): recusa com exceção aberta ou pedido pago sem estoque não resolvido por alocação/estorno; 20261008 exige a ordem", async () => {
+    const p = await payment({ status: "approved", external_id: "900000020" });
+    expect(await runDown(DOWN_EXC)).toMatch(/reverta antes a migration 20261009/);
+    await c.query(`INSERT INTO payment_exceptions (order_id, payment_id, kind) VALUES ($1, $2, 'paid_without_stock')`, [orderId, p]);
+    const before = await snapshot();
+    expect(await runDown(DOWN_GUARDS)).toMatch(/rollback recusado: há pedido pago sem estoque alocado/);
+    expect(await snapshot()).toEqual(before);
+    // e no banco a exceção não pode ser encerrada por decisão textual
+    await expect(c.query(`UPDATE payment_exceptions SET status = 'resolved', resolution = 'manual', resolved_at = now()`)).rejects.toThrow(/resolução verificável/);
+    await c.query(`UPDATE payment_exceptions SET status = 'resolved', resolution = 'stock_allocated', resolved_at = now()`);
+    expect(await runDown(DOWN_GUARDS)).toBeNull();                                            // só resolvidas de forma verificável
+    expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('trg_payment_exceptions_verifiable_resolution','trg_orders_keep_cancelled_with_payment')`)).n).toBe(0);
+    await c.query(`DELETE FROM payment_exceptions`); await c.query(`DELETE FROM payments`);
+  });
+
   it("exceções: qualquer linha (aberta ou resolvida) recusa o rollback de 20261008 sem alterar nada", async () => {
     const p = await payment({ status: "approved", external_id: "900000001" });
     await c.query(`INSERT INTO payment_exceptions (order_id, payment_id, kind, status, resolution, resolved_at) VALUES ($1, $2, 'paid_on_cancelled_order', 'resolved', 'refunded', now())`, [orderId, p]);
@@ -108,9 +125,10 @@ describe("rollback FAIL-CLOSED (banco descartável)", () => {
     expect((await snapshot()).creationCol).toBe(0);
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM payments`)).n).toBe(2);
     expect((await one<{ id: string }>(`SELECT id FROM payments WHERE external_id = '900000010'`)).id).toBe(legacy);
-    expect(deploy()).toMatch(/successfully applied|No pending migrations/i);           // reaplica as duas
+    expect(deploy()).toMatch(/successfully applied|No pending migrations/i);           // reaplica as três
     expect((await snapshot()).creationCol).toBe(1);
     expect((await snapshot()).exceptionsTable).toBe("payment_exceptions");
+    expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname IN ('trg_payment_exceptions_verifiable_resolution','trg_orders_keep_cancelled_with_payment')`)).n).toBe(2);
     expect((await one<{ s: string }>(`SELECT creation_status AS s FROM payments WHERE id = $1`, [legacy])).s).toBe("created");
   });
 });

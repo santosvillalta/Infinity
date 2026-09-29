@@ -4,9 +4,13 @@
  *                             estoque do pedido já não existe → pedido PAGO, porém SEM expedição (serviço + trigger no banco);
  *   paid_on_cancelled_order   pagamento aprovado depois do cancelamento → o pedido continua cancelado, o dinheiro continua lá;
  *   unmatched_provider_payment cobrança do gateway que não pôde ser ligada à tentativa dona (outra tentativa viva).
- * Política: preservar a verdade financeira. NADA de estorno, reabertura ou cancelamento automático. Resolução só por domínio:
- *   estoque alocado (paid_without_stock) · pagamento estornado por completo (automático ao concluir o estorno) · decisão
- *   registrada com justificativa por quem move dinheiro (`refunds.execute`). Tudo auditado.
+ * Política: preservar a verdade financeira. NADA de estorno, reabertura ou cancelamento automático. Três coisas distintas
+ * (revisão do PR #4 — antes, uma decisão TEXTUAL encerrava a exceção e liberava a expedição sem baixa do item faltante):
+ *   RECONHECER  — "Registrar ciência": quem viu e o que foi combinado (auditoria). NÃO encerra, NÃO libera nada;
+ *   RESOLVER    — só com evidência verificável: estoque alocado e baixado (paid_without_stock) · valor devolvido, confirmado
+ *                 pelo estorno total do ledger/webhook ou pela CONSULTA ao gateway da cobrança da exceção;
+ *   LIBERAR ENVIO — `paid_without_stock` só libera preparação/envio quando resolvida por alocação (ou estorno total). O banco
+ *                 repete as regras (migration 20261009: resolução só verificável; expedição e reabertura bloqueadas).
  */
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
@@ -29,14 +33,21 @@ export async function openPaymentException(tx: Tx, e: { orderId: string; payment
   return rows[0]?.id ?? null;
 }
 
-/** Pedido tem exceção de estoque aberta? (bloqueia preparação/envio — o trigger no banco é a 2ª barreira) */
+/**
+ * Pedido com pagamento recebido SEM estoque alocado? Bloqueia preparação/envio enquanto a exceção não foi resolvida por
+ * alocação ou estorno total (o trigger no banco é a 2ª barreira, com a mesma regra).
+ */
 export async function openStockExceptionFor(tx: Tx | typeof db, orderId: string) {
-  return tx.paymentException.findFirst({ where: { orderId, status: "open", kind: "paid_without_stock" }, select: { id: true } });
+  return tx.paymentException.findFirst({ where: { orderId, kind: "paid_without_stock",
+    OR: [{ status: "open" }, { resolution: { notIn: ["stock_allocated", "refunded"] } }, { resolution: null }] }, select: { id: true } });
 }
 
 /** Pagamento concluído como estornado/contestado por inteiro: as exceções dele estão resolvidas (dinheiro devolvido). */
 export async function resolveExceptionsForRefundedPayment(paymentId: string) {
-  const open = await db.paymentException.findMany({ where: { paymentId, status: "open", kind: { in: ["paid_without_stock", "paid_on_cancelled_order"] } }, select: { id: true, orderId: true, kind: true } });
+  const pay = await db.payment.findUnique({ where: { id: paymentId }, select: { externalId: true } });
+  const candidates = await db.paymentException.findMany({ where: { paymentId, status: "open" }, select: { id: true, orderId: true, kind: true, detail: true } });
+  // `unmatched_provider_payment` só quando a cobrança da exceção é ESTA (cobrança duplicada estornada) — nunca a de outra
+  const open = candidates.filter((e) => e.kind !== "unmatched_provider_payment" || (!!pay?.externalId && (e.detail as { externalId?: string | null }).externalId === pay.externalId));
   for (const e of open) {
     const moved = await db.paymentException.updateMany({ where: { id: e.id, status: "open" }, data: { status: "resolved", resolution: "refunded", resolvedAt: new Date() } });
     if (moved.count) await audit({ actorType: "system", action: `payment.exception.resolved.${e.kind}`, entityType: "order", entityId: e.orderId, after: { exceptionId: e.id, resolution: "refunded" } });
@@ -76,19 +87,65 @@ export class StockStillMissingError extends ConflictError {
   }
 }
 
-/** Decisão registrada (ex.: estorno parcial combinado com o cliente, valor devolvido no painel do gateway). Exige justificativa. */
-export async function resolveExceptionManually(user: SessionUser, exceptionId: string, note: string) {
+/**
+ * "Registrar ciência" (ex.: "cliente avisado; estorno parcial combinado"): RECONHECE a ocorrência — auditoria nominal com
+ * justificativa. NÃO encerra a exceção, NÃO libera expedição, NÃO substitui estoque nem devolução (revisão do PR #4).
+ */
+export async function acknowledgeException(user: SessionUser, exceptionId: string, note: string) {
   requirePermission(user, "refunds.execute");
   if (!z.string().uuid().safeParse(exceptionId).success) throw new NotFoundError("Exceção");
-  const text = z.string().trim().min(10, "Descreva a decisão tomada (mínimo 10 caracteres).").max(500).parse(note);
-  const e = await db.paymentException.findUnique({ where: { id: exceptionId }, select: { orderId: true, kind: true } });
+  const text = z.string().trim().min(10, "Descreva o que foi verificado/combinado (mínimo 10 caracteres).").max(500).parse(note);
+  const e = await db.paymentException.findUnique({ where: { id: exceptionId }, select: { orderId: true, kind: true, status: true } });
   if (!e) throw new NotFoundError("Exceção");
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${e.orderId}::uuid FOR UPDATE`;
-    const moved = await tx.paymentException.updateMany({ where: { id: exceptionId, status: "open" }, data: { status: "resolved", resolution: "manual", resolutionNote: text, resolvedBy: user.id, resolvedAt: new Date() } });
-    if (moved.count) await audit({ actorType: "user", actorId: user.id, action: `payment.exception.resolved.${e.kind}`, entityType: "order", entityId: e.orderId, after: { exceptionId, resolution: "manual", note: text } }, tx);
-    return { resolved: moved.count > 0 };
-  });
+  await audit({ actorType: "user", actorId: user.id, action: `payment.exception.acknowledged.${e.kind}`, entityType: "order", entityId: e.orderId,
+    after: { exceptionId, note: text, status: e.status } });
+  return { acknowledged: true, stillOpen: e.status === "open" };
+}
+
+
+/**
+ * "Verificar devolução no Mercado Pago": só CONSULTA (nunca executa estorno). Resolve a exceção apenas se o gateway provar,
+ * para a MESMA cobrança da exceção (id conferido na resposta), que o valor não está mais retido:
+ *   estornada → a soma dos estornos APROVADOS listados cobre o valor INTEGRAL da cobrança (parcial não quita);
+ *   cancelada/recusada (nunca capturada) ou contestada (revertida ao pagador).
+ * Cobrança com linha local → a situação entra pelo fluxo de sempre (`applyPaymentStatus`, que resolve as exceções dela);
+ * cobrança sem linha local → encerra com a evidência auditada. Falha/timeout/resposta ambígua ⇒ lança ou devolve "não
+ * confirmado" — nada muda.
+ */
+export async function verifyExceptionAtGateway(user: SessionUser, exceptionId: string) {
+  requirePermission(user, "refunds.execute");
+  if (!z.string().uuid().safeParse(exceptionId).success) throw new NotFoundError("Exceção");
+  const e = await db.paymentException.findUnique({ where: { id: exceptionId }, include: { payment: { select: { id: true, gateway: true, externalId: true } } } });
+  if (!e) throw new NotFoundError("Exceção");
+  if (e.status !== "open") return { resolved: false, already: true, providerStatus: null as string | null, code: "already_resolved" };
+  const chargeId = (e.detail as { externalId?: string | null }).externalId ?? e.payment.externalId;
+  if (!chargeId) throw new ConflictError("Esta exceção não tem cobrança identificada no gateway para verificar.", "exception");
+  const { getGateway, applyPaymentStatus } = await import("./payments.service");
+  const gw = getGateway(e.payment.gateway);
+  const remote = await gw.getPayment(chargeId);                          // falha/timeout: propaga — nada é alterado
+  let code = "still_held"; let refundedCents: number | null = null;
+  if (remote.externalId !== chargeId) code = "provider_id_mismatch";
+  else if (remote.status === "refunded") {
+    const refunds = await gw.listRefunds(chargeId);
+    refundedCents = refunds.filter((r) => r.status === "approved").reduce((sum, r) => sum + r.amountCents, 0);
+    code = remote.amountCents != null && refundedCents >= remote.amountCents ? "refund_confirmed" : "refund_amount_unconfirmed";
+  } else if (remote.status === "cancelled" || remote.status === "rejected" || remote.status === "chargeback") code = `provider_${remote.status}`;
+  const confirmed = code === "refund_confirmed" || code.startsWith("provider_") && code !== "provider_id_mismatch";
+  if (confirmed && chargeId === e.payment.externalId) {
+    // a cobrança é a do pagamento local: a situação real entra pelo fluxo de sempre (resolve as exceções dela)
+    await applyPaymentStatus(e.payment.id, remote.status, { source: "poll", raw: remote.raw });
+  } else if (confirmed) {
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${e.orderId}::uuid FOR UPDATE`;
+      const moved = await tx.paymentException.updateMany({ where: { id: exceptionId, status: "open" }, data: { status: "resolved", resolution: "refunded", resolvedBy: user.id, resolvedAt: new Date() } });
+      if (moved.count) await audit({ actorType: "user", actorId: user.id, action: `payment.exception.resolved.${e.kind}`, entityType: "order", entityId: e.orderId,
+        after: { exceptionId, resolution: "refunded", evidence: { externalId: chargeId, providerStatus: remote.status, refundedCents, amountCents: remote.amountCents ?? null } } }, tx);
+    });
+  }
+  const now = await db.paymentException.findUniqueOrThrow({ where: { id: exceptionId }, select: { status: true } });
+  await audit({ actorType: "user", actorId: user.id, action: "payment.exception.verified", entityType: "order", entityId: e.orderId,
+    after: { exceptionId, externalId: chargeId, providerStatus: remote.status, refundedCents, code, resolved: now.status === "resolved" } });
+  return { resolved: now.status === "resolved", already: false, providerStatus: remote.status as string | null, code };
 }
 
 // ------------------------------------------------------------------ leitura (painel, readiness, cliente)

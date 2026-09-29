@@ -3,7 +3,7 @@
  * injeta falhas depois/antes de criar e responde à busca por referência. Nada sai da máquina.
  */
 import { randomUUID } from "node:crypto";
-import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
+import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 
 export type Mode = "ok" | "reject" | "lost_before" | "exec_timeout" | "exec_reset" | "exec_500" | "exec_invalid" | "exec_plain_error" | "hang" | "hang_before";
@@ -14,6 +14,8 @@ export type Charge = { externalId: string; key: string; ref: string; amountCents
 export class FakeMP implements PaymentGateway {
   id = "teste"; modes: Mode[] = []; searchDown = false; statusOnCreate: PaymentStatus = "pending";
   charges: Charge[] = []; calls = 0; hangs: ((r: PaymentResult) => void)[] = []; delayMs = 0;
+  /** Estornos feitos NO PAINEL do gateway (fora da Infinity), por cobrança. */
+  providerRefunds = new Map<string, ProviderRefund[]>();
   isConfigured() { return true; }
   async createPayment(i: Parameters<PaymentGateway["createPayment"]>[0]): Promise<PaymentResult> {
     this.calls += 1;
@@ -37,7 +39,14 @@ export class FakeMP implements PaymentGateway {
   async getPayment(externalId: string) { const c = this.charges.find((x) => x.externalId === externalId); if (!c) throw new GatewayCallError("unknown", "http_404"); return this.view(c); }
   async findPaymentsByReference(ref: string) { if (this.searchDown) throw new GatewayCallError("unknown", "http_503", 503); return this.charges.filter((x) => x.ref === ref).map((c) => this.view(c)); }
   async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: "partially_refunded" as const }; }
-  async listRefunds() { return []; }
+  async listRefunds(externalId: string) { return [...(this.providerRefunds.get(externalId) ?? [])]; }
+  /** Estorno pelo PAINEL do gateway: parcial mantém a cobrança "approved" (como o MP); o total a deixa "refunded". */
+  refundInPanel(externalId: string, cents: number) {
+    const c = this.charges.find((x) => x.externalId === externalId)!;
+    const list = [...(this.providerRefunds.get(externalId) ?? []), { providerRefundId: nextGatewayId(), amountCents: cents, status: "approved" as const, createdAt: new Date() }];
+    this.providerRefunds.set(externalId, list);
+    if (list.reduce((s, x) => s + x.amountCents, 0) >= c.amountCents) c.status = "refunded";
+  }
   async cancel() { /* nada */ }
   verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
     return { valid: true, externalEventId: `${q["data.id"]}:${randomUUID()}`, resourceId: q["data.id"] ?? null };

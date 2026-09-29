@@ -412,11 +412,13 @@ o PEDIDO; `payment_exceptions` = dinheiro recebido fora do fluxo normal. Dimens�
  (gravada    │  └─4xx de recusa / não enviado ─────────────► failed   (evidência de NÃO criação)
   antes)     └─timeout/reset/5xx/inválida/erro/queda ──────► unknown ─┬─ consulta acha 1 ─────► created
                                                                        ├─ >1 / consulta falhou ─► unknown (revisão)
-                                                                       └─ nada após 10 min ─────► failed (not_found_at_provider)
+                                                                       └─ nada (qualquer prazo) ► unknown (not_found_yet) — NUNCA
+                                                                          failed por tempo/busca vazia (revisão do PR #4)
  PAGAMENTO   approved ─► liquidação ATÔMICA (abaixo) · rejected/cancelled no gateway ─► encerra SÓ a tentativa (pedido segue
              aguardando; nova tentativa permitida) · refunded/chargeback ─► pedido estornado (fluxo 23B) + exceções resolvidas
  PEDIDO      awaiting_payment ─aprovado─► paid ─► preparing ─► shipped ─► delivered   (cancelado só por ação explícita)
- EXCEÇÃO     open ─► resolved (stock_allocated | refunded | manual)
+ EXCEÇÃO     open ─► resolved (stock_allocated | refunded — SÓ verificável; `manual` recusado no serviço e no banco)
+             "Registrar ciência" = auditoria nominal; NÃO encerra nem libera expedição
 ```
 
 ### IDEMPOTENCY LIFECYCLE (mesma tentativa × nova tentativa legítima)
@@ -438,8 +440,9 @@ na aprovação tardia; (d) estado NEEDS_REVIEW quando confirmado sem estoque. **
 — duplicaria a reserva existente (duas fontes de verdade para o mesmo estoque).
 - **(a)** `expireReservations` decide cada reserva SOB LOCK dela e NÃO libera reserva de pedido cuja cobrança está
   `requesting`/`unknown` há menos de **60 min** (`creationReconcile.reservationHoldMaxMinutes`). Por que 60: a conciliação
-  resolve quase tudo em ≤ 10 min (janela de "não encontrada") + margem para indisponibilidade do MP. **Teto rígido** contado da
-  criação da tentativa: depois dele a reserva expira normalmente — estoque nunca fica preso para sempre.
+  resolve quase tudo em minutos + margem para indisponibilidade do MP. **Teto rígido** contado da criação da tentativa: depois
+  dele a reserva expira normalmente — estoque nunca fica preso para sempre. O teto é do ESTOQUE: liberar a reserva NÃO encerra
+  a tentativa (ela continua `unknown`, viva, bloqueando nova cobrança) — revisão do PR #4.
 - **Abuso/DoS:** `unknown` só nasce de falha do gateway (não é acionável pelo cliente); 1 tentativa viva por pedido; teto de
   60 min por tentativa; no máximo 5 tentativas por pedido (cada nova realoca por 1 TTL). Reservar estoque sem pagar já é
   possível pelo checkout (30 min) — o hold não abre vetor novo além disso.
@@ -462,9 +465,11 @@ SOB LOCK: aprovação e cancelamento concorrentes ⇒ ou paga (cancelamento recu
 ### EXCEÇÕES FINANCEIRO-OPERACIONAIS (`payment_exceptions`, migration `20261008120000`)
 | Tipo | Quando | Efeito | Resolução válida |
 |---|---|---|---|
-| `paid_without_stock` | aprovado sem estoque suficiente | pedido pago, **preparação/expedição bloqueadas** (serviço + trigger `trg_orders_block_fulfillment_without_stock`) | "Alocar estoque agora" (só com TODO o faltante disponível; senão nada muda) · estorno total concluído (automático) · decisão registrada (`refunds.execute`, justificativa ≥ 10) |
-| `paid_on_cancelled_order` | aprovado depois do cancelamento | pedido continua cancelado; dinheiro preservado | estorno total concluído · decisão registrada |
-| `unmatched_provider_payment` | 2ª cobrança com a referência de uma tentativa, ou cobrança tardia de tentativa encerrada com outra viva | cobrança fica no MP sem vínculo | decisão registrada (conferir/devolver no painel do MP) |
+| `paid_without_stock` | aprovado sem estoque suficiente | pedido pago, **preparação/expedição bloqueadas** até resolução POR ALOCAÇÃO ou ESTORNO TOTAL (serviço + trigger `trg_orders_block_fulfillment_without_stock`, regra endurecida em `20261009`) | "Alocar estoque agora" (só com TODO o faltante disponível; baixa na mesma transação; senão nada muda) · estorno total concluído (automático). Estorno PARCIAL e ciência NÃO liberam |
+| `paid_on_cancelled_order` | aprovado depois do cancelamento | pedido continua cancelado — não reabre nem expede (trigger `trg_orders_keep_cancelled_with_payment`) | estorno total concluído · "Verificar devolução no Mercado Pago" com o valor devolvido na consulta |
+| `unmatched_provider_payment` | 2ª cobrança com a referência de uma tentativa; cobrança tardia de tentativa encerrada com outra viva; cobrança aprovada em pedido já liquidado por outro pagamento (`order_already_paid`) | cobrança no MP sem vínculo / a mais; devolvê-la NÃO estorna o pedido legítimo | devolver no painel do MP → "Verificar devolução no Mercado Pago" (consulta prova) ou webhook de estorno da própria cobrança |
+"Registrar ciência" (`refunds.execute`, justificativa ≥ 10): auditoria nominal (`payment.exception.acknowledged.*`) — a
+exceção continua ABERTA. Encerrar exige evidência verificável; o banco recusa `resolution = manual` (`20261009`).
 Abertura idempotente (única por pagamento+tipo), na mesma transação da decisão, auditada (`payment.exception.opened.*`).
 **Nada de estorno, reabertura ou cancelamento automático.** Visível em: bloco vermelho no pedido do painel (itens faltantes,
 ações), lista `/admin/pedidos` (aviso + filtro `?pagamento=excecao`), contador do menu "Pedidos", readiness
@@ -484,7 +489,10 @@ Gatilhos: job `poll-payments` (lote 20, backoff 1→60 min, 30 tentativas), "Ver
 consultas; `GET /v1/payments/search?external_reference=<ref>` (só consulta; correspondência EXATA; nunca por valor, exceto o
 legado pré-migration com UMA cobrança do mesmo valor). 1 resultado ⇒ `attachProviderPayment` (lock da tentativa; id
 diferente ⇒ conflito + exceção `unmatched_provider_payment`; valor diferente ⇒ continua `unknown`) ⇒ `applyPaymentStatus`
-(liquidação atômica). >1 ⇒ `unknown` (`multiple_found`, revisão). 0 ⇒ `unknown` até 10 min, depois `failed`.
+(liquidação atômica). >1 ⇒ `unknown` (`multiple_found`, revisão). 0 ⇒ continua `unknown` (`not_found_yet`; legado:
+`legacy_not_found`) SEM prazo de encerramento: backoff 1→60 min por 30 consultas e depois a cada 6 h, sempre visível
+(`PAYMENTS_UNCONFIRMED`, filtro `?pagamento=sem_confirmacao`). Nova tentativa só com evidência de encerramento: recusa do
+próprio POST (400/401/403/422), requisição que nem saiu, ou a cobrança encontrada recusada/cancelada no gateway.
 
 ### Webhook
 Proteções da 26A.7 intactas (assinatura, limite de corpo, id numérico, corpo × assinado, tópico, inbox idempotente, status e
@@ -533,14 +541,59 @@ só guarda SKU/nome/quantidades ou id/valor da cobrança no gateway — nada do 
   A aprovada ⇒ cliente cobrado 2× sem nenhum aviso. Agora: se ESTE pagamento acaba de ser aprovado e outro já liquidou o
   pedido ⇒ exceção `unmatched_provider_payment` (`reason: order_already_paid`, `paidBy`), idempotente. Teste:
   `r37-payment-creation.test.ts` › "revisão PR #4…" (falha sem a correção, passa com ela).
-- **REQUER REVISÃO do dono (não alterado):** "Registrar decisão" (`refunds.execute` + justificativa ≥ 10) encerra QUALQUER
-  exceção, inclusive `paid_without_stock`, sem exigir estorno nem alocação — e com isso libera preparação/envio sem baixa do
-  item faltante (comprovado). É o desenho documentado ("decisão registrada", ex.: estorno parcial combinado), explícito,
-  nominal e auditado; o risco é operacional (enviar item que o sistema diz não existir). Opção futura: exigir categoria da
-  decisão e manter o bloqueio de envio para `paid_without_stock` resolvido manualmente enquanto houver item sem alocação.
+- "Registrar decisão" encerrava QUALQUER exceção, inclusive `paid_without_stock`, liberando preparação/envio sem baixa do
+  item faltante (comprovado) — tratado como BLOQUEADOR na 2ª rodada (abaixo).
 - Migration aplicada sobre dados no formato ANTIGO (banco descartável `_test`: schema de 21 migrations com pendente sem id,
   em análise sem id, Pix pendente, pago e recusado) ⇒ legados sem id viram `unknown`/`legacy_no_external_id` agendados; nenhum
   pendente inutilizável; nenhuma 2ª tentativa viva; rollback recusado depois disso.
+
+### Revisão do PR #4 — 2ª rodada: dois bloqueadores de domínio (29/09/2026, sobre `af9f443`)
+**B1 — ausência na busca não prova que não houve cobrança.** Causa: `reconcilePaymentCreation` transformava `unknown` em
+`failed` quando a busca por `external_reference` ficava vazia por 10 min; a tentativa deixava de ser viva e uma NOVA cobrança
+era liberada enquanto a 1ª podia existir (a exceção de `af9f443` só detectava depois). Correção
+(`payment-creation.service.ts`): busca vazia ⇒ continua `unknown` (`not_found_yet`/`legacy_not_found`) sem prazo; o job
+nunca desiste (depois de 30 consultas com backoff, a cada 6 h — `reviewBackoffMinutes`); `notFoundGraceMinutes` removido
+de `creationReconcile`. O prazo da reserva (hold de 60 min) é só do estoque. Classificação da criação
+(`mercadopago-gateway.ts`, `CREATE_REJECTED_STATUS`): só 400/401/403/422 do POST (validação/autorização, chave nova, uma
+chamada) e requisição que nem saiu (DNS/conexão recusada/sem conexão) são "não criada"; 404/408/409/429/5xx ⇒ desconhecido.
+Tentativas `failed` liberadas pela regra anterior continuam cobertas pela exceção `order_already_paid`.
+**B2 — decisão manual não dispensa estoque nem devolução.** Causa: `resolveExceptionManually` gravava `resolution = manual`
+e o trigger só olhava exceção ABERTA ⇒ "Registrar decisão" liberava preparação/envio com 0 movimento de venda. Correção:
+"Registrar ciência" (`acknowledgeException`) só audita; encerramento só verificável (`allocateStockForException` —
+alocação + baixa na mesma transação; estorno total; `verifyExceptionAtGateway` — consulta da cobrança da exceção);
+migration ADITIVA `20261009120000_payment_exception_guards`: trigger de expedição exige resolução por alocação/estorno,
+trigger recusa `resolution = manual`, trigger impede pedido cancelado com pagamento de sair de `cancelled`. Achado junto:
+estornar a cobrança DUPLICADA (`order_already_paid`) movia o PEDIDO legítimo para "estornado" e devolvia o estoque dele —
+agora só resolve a exceção (`applyPaymentStatus`).
+**Achado no gate completo — deadlock produto × reserva.** A liquidação da aprovação trava `products → stock_reservations`;
+`expireReservations` (hold do `1cbc279`) e `release()` travavam a RESERVA e, pelo trigger de cache
+(`stock_reservations_cache` → `UPDATE products`), o produto depois ⇒ ordem invertida ⇒ `40P01 deadlock detected` na suíte
+completa (teste "E / OBRIGATÓRIO 10"). Correção (`inventory.service.ts`, `lockReservationProduct`): trava o produto ANTES da
+reserva — também em `consume()` e `cancelOrderStock` (mesmo padrão). Ordem única em todos os caminhos de estoque:
+`orders → payments → products (ORDER BY id) → stock_reservations (ORDER BY id)`; checkout/`reserve()`/`allocateOrderStock`
+ordenam os produtos por id (sem inversão entre dois pedidos com os mesmos produtos); movimentos avulsos (entrada, ajuste,
+contagem, devolução) travam só o produto. Testes: determinístico ("ordem de lock…", falha com `40P01` no código anterior) e
+"VÁRIOS produtos" (2 pedidos × 2 produtos, liquidações + expirações simultâneas, 5 rodadas, zero erro). Nenhum retry.
+**Cobrança ADICIONAL — estorno.** Achado nesta rodada: se a cobrança adicional chegasse JÁ estornada (nunca aprovada aqui —
+evento fora de ordem), `applyPaymentStatus(refunded)` estornava o PEDIDO legítimo e devolvia o estoque dele (teste falha sem
+a correção). Regra: só um pagamento que foi APROVADO aqui (transação `approved`/`partially_refunded`) e não é a duplicada
+(`order_already_paid`) move o pedido para estornado; o salto direto para estornado fica auditado
+(`payment.refunded.without_settlement`). Estorno parcial da adicional (o MP a mantém "approved") não quita a exceção;
+total (webhook, inclusive duplicado) resolve só a exceção dela. "Verificar devolução no Mercado Pago": só consulta
+(`getPayment` + `listRefunds`, nunca estorna); confere o id da cobrança na resposta; "estornada" só conta se a soma dos
+estornos APROVADOS cobrir o valor integral; timeout/erro propaga sem alterar nada; id divergente ou valor não coberto ⇒
+continua aberta sem aplicar status.
+**Mercado Pago — fontes e limites.** NENHUMA afirmação sobre o MP foi verificada em documentação oficial INTEGRAL nesta
+revisão: as páginas (`mercadopago.com.*/developers`) estão bloqueadas pela rede da sessão. Verificado no código-fonte do SDK
+oficial (GitHub, sessão anterior): rota e parâmetros de `GET /v1/payments/search` e resposta `results`/`paging`;
+`X-Idempotency-Key` enviado em todo POST. NÃO confirmado (só trechos de resultados de busca, sem valor de garantia): `X-Idempotency-Key` obrigatória (1–64 caracteres; notícia
+"Idempotency key usage will be mandatory"); reutilização com payload diferente em 24 h ⇒ 409 (documentado na API Orders — não
+confirmado para `/v1/payments`); `GET /v1/payments/search` com `external_reference`, `sort`, `criteria`, `results`/`paging`
+(referência "Search payments"). **Nenhuma** garantia documentada encontrada sobre consistência/atraso de indexação da busca
+nem sobre o prazo de validade da chave em `/v1/payments` — por isso nenhuma regra depende delas. A Infinity nunca repete o
+POST de uma tentativa (uma chave = uma chamada), então o prazo da chave não é usado. Verificar tudo na homologação (R-06).
+Evidência: `tests/db/r37-review-blockers.test.ts` (20 testes; dos 13 primeiros, 9 falham no código de `af9f443`; o de deadlock falha com `40P01` e o de estorno fora de ordem falha sem as respectivas correções; 20 passam com o código final);
+testes antigos ajustados à regra nova sem remover asserções (`r37-payment-creation`, `r37-stock-settlement`, `r37-rollback`).
 
 ### Evidência de validação (29/09/2026 — local; CI real = PR)
 | Etapa | Resultado |

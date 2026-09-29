@@ -140,11 +140,18 @@ test.describe.serial("R-37 — cobrança com resultado não confirmado", () => {
     await ex.getByRole("button", { name: "Alocar estoque agora" }).click();
     await expect(page.locator("[data-payment-exception='paid_without_stock']")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Marcar em preparação" })).toBeVisible();
-    // pago em pedido cancelado: continua cancelado, com a decisão a registrar
+    // pago em pedido cancelado: continua cancelado; "Registrar ciência" (revisão do PR #4) NÃO encerra a pendência — só a
+    // devolução verificada no Mercado Pago encerra
     await page.goto(`/admin/pedidos/${X.cancelled.orderId}`);
     const exc = page.locator("[data-payment-exception='paid_on_cancelled_order']");
     await expect(exc).toContainText("Pagamento recebido em pedido cancelado");
-    await expect(exc.getByRole("button", { name: "Registrar decisão" })).toBeVisible();
+    await expect(exc.getByRole("button", { name: "Verificar devolução no Mercado Pago" })).toBeVisible();
+    await expect(exc.getByRole("button", { name: "Registrar decisão" })).toHaveCount(0);
+    await exc.getByLabel(/Ciência/).fill("Cliente avisado; devolução combinada por telefone (teste)");
+    page.once("dialog", (d) => d.accept());
+    await exc.getByRole("button", { name: "Registrar ciência" }).click();
+    await expect(page.getByText(/Ciência registrada\. A pendência continua aberta/)).toBeVisible();
+    await expect(page.locator("[data-payment-exception='paid_on_cancelled_order']")).toBeVisible();   // continua aberta
     await page.screenshot({ path: `${SHOTS}/pedido-pago-cancelado-1280.png`, fullPage: true });
     await ctx.close();
     const m = await staff(browser, "admin", { width: 390, height: 844 });

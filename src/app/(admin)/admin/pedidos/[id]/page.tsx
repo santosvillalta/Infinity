@@ -9,7 +9,7 @@ import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, resolveExceptionAction } from "../actions";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction } from "../actions";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -72,9 +72,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <p className="mt-1 text-xs opacity-70">Aberta em {fmtD(e.openedAt)}</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           {e.kind === "paid_without_stock" && canWrite && <form action={allocateExceptionStockAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btn}>Alocar estoque agora</button></form>}
-          {canRefund && <form action={resolveExceptionAction} className="flex flex-wrap items-end gap-1"><H /><input type="hidden" name="exceptionId" value={e.id} />
-            <label className="text-xs">Decisão registrada (obrigatória)<input name="note" required minLength={10} maxLength={500} placeholder="Ex.: estorno parcial combinado com o cliente" className={input} /></label>
-            <ConfirmButton variant="secondary" message="Registrar esta decisão e encerrar a exceção? Fica registrado em seu nome.">Registrar decisão</ConfirmButton></form>}
+          {canRefund && <form action={verifyExceptionAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btnGhost}>Verificar devolução no Mercado Pago</button></form>}
+          {canRefund && <form action={acknowledgeExceptionAction} className="flex flex-wrap items-end gap-1"><H /><input type="hidden" name="exceptionId" value={e.id} />
+            <label className="text-xs">Ciência (o que foi verificado/combinado)<input name="note" required minLength={10} maxLength={500} placeholder="Ex.: cliente avisado; estorno combinado" className={input} /></label>
+            <ConfirmButton variant="secondary" message="Registrar ciência em seu nome? A pendência CONTINUA aberta até o estoque ser alocado ou o valor ser devolvido.">Registrar ciência</ConfirmButton></form>}
         </div>
       </section>); })}
     {o.latePaymentReacquiredStock && <Alert kind="warn">Pagamento confirmado DEPOIS de a reserva expirar — o estoque ainda estava disponível e foi realocado automaticamente para este pedido.</Alert>}

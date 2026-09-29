@@ -79,7 +79,7 @@ export const REFUND_CODE_LABEL: Record<string, string> = {
   network_error: "falha de rede durante o envio", invalid_response: "resposta ilegível do meio de pagamento", unexpected_error: "erro inesperado durante o envio",
   amount_mismatch: "valor informado pelo meio de pagamento difere do pedido", provider_status_unrecognized: "situação não reconhecida no meio de pagamento",
   provider_in_process: "o meio de pagamento aceitou e ainda está processando", provider_id_conflict: "identificador do meio de pagamento em conflito",
-  not_found_yet: "ainda não aparece na consulta", not_listed_by_id: "aceito antes, mas não aparece na consulta", gateway_unavailable: "meio de pagamento indisponível para consulta",
+  not_found_yet: "ainda não aparece na consulta", legacy_not_found: "cobrança antiga (sem referência própria) ainda não localizada — verifique no painel do meio de pagamento", not_listed_by_id: "aceito antes, mas não aparece na consulta", gateway_unavailable: "meio de pagamento indisponível para consulta",
   query_failed: "a consulta falhou", found_approved: "confirmado no meio de pagamento", found_in_process: "em processamento no meio de pagamento",
   not_found_at_provider: "não existe no meio de pagamento após a janela de verificação", provider_rejected: "recusado pelo meio de pagamento",
   provider_cancelled: "cancelado no meio de pagamento", found_rejected: "recusado pelo meio de pagamento", found_cancelled: "cancelado no meio de pagamento",

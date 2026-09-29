@@ -4,7 +4,11 @@
  * (`findPaymentsByReference`) — nunca por valor, nunca criando outra cobrança:
  *   1 cobrança com a referência → anexa (id do gateway + QR/boleto) e aplica a situação pelo fluxo de sempre;
  *   mais de 1 → não escolhe: continua desconhecida, auditado para revisão humana;
- *   nenhuma → continua desconhecida; só vira `failed` (o cliente pode tentar de novo) depois da janela de tolerância;
+ *   nenhuma → continua desconhecida (`not_found_yet`) — SEM prazo que a transforme em `failed`: a busca do gateway não tem
+ *     garantia documentada de consistência/indexação, então "não aparece" NÃO prova "não foi criada" (revisão do PR #4:
+ *     a regra antiga "10 min sem resultado ⇒ failed" liberava uma 2ª cobrança enquanto a 1ª existia). A tentativa continua
+ *     VIVA (bloqueia nova cobrança, inclusive com outra forma) e visível ("Cobrança sem confirmação") até a cobrança aparecer
+ *     — por busca, webhook ou verificação manual; o estoque segue seu próprio prazo (liberar a reserva não encerra a tentativa);
  *   consulta falhou → nada muda.
  * Claim atômico com intervalo mínimo: cliente, painel, webhook e job simultâneos = UMA consulta. Backoff no job.
  */
@@ -20,11 +24,14 @@ import { attachProviderPayment, getGateway } from "./payments.service";
 export type CreationReconcileResult = { status: "created" | "failed" | "unknown" | "requesting" | "skipped"; code: string | null; changed: boolean };
 type Trigger = "job" | "manual" | "customer" | "webhook";
 
-/** Próxima verificação automática: base × 2^tentativas, com teto; depois do limite o job para (null) e a tentativa segue visível. */
+/**
+ * Próxima verificação automática: base × 2^tentativas, com teto. Depois de `maxAutoAttempts` o job NÃO para (a tentativa nunca
+ * encerra sozinha): passa a consultar a cada `reviewBackoffMinutes` — e segue visível para revisão no painel/readiness.
+ */
 export function nextCreationReconcileAt(now: Date, attempts: number) {
   const c = paymentsConfig.creationReconcile;
-  if (attempts >= c.maxAutoAttempts) return null;
-  return new Date(now.getTime() + Math.min(c.baseBackoffMinutes * 2 ** attempts, c.maxBackoffMinutes) * 60_000);
+  const minutes = attempts >= c.maxAutoAttempts ? c.reviewBackoffMinutes : Math.min(c.baseBackoffMinutes * 2 ** attempts, c.maxBackoffMinutes);
+  return new Date(now.getTime() + minutes * 60_000);
 }
 
 /** Painel: "Verificar situação no Mercado Pago" — só CONSULTA. */
@@ -87,13 +94,8 @@ export async function reconcilePaymentCreation(paymentId: string, o: { trigger: 
       after: { orderId: p.orderId, externalId: remote.externalId, status: remote.status, trigger: o.trigger } });
     return { status: "created", code: "found", changed: true };
   }
-  // nenhuma cobrança com a referência: só depois da janela isso prova "não criada"
-  if (now.getTime() - p.createdAt.getTime() < c.notFoundGraceMinutes * 60_000) return keep("not_found_yet");
-  const moved = await db.payment.updateMany({ where: { id: paymentId, externalId: null, creationStatus: { in: ["requesting", "unknown"] } },
-    data: { creationStatus: "failed", failureCode: "not_found_at_provider", lastReconcileCode: "not_found_at_provider", nextReconcileAt: null } });
-  if (moved.count) await audit({ actorType: o.actor ? "user" : "system", actorId: o.actor?.id ?? null, action: "payment.reconciled.failed", entityType: "payment", entityId: paymentId,
-    after: { orderId: p.orderId, code: "not_found_at_provider", trigger: o.trigger } });
-  return { status: "failed", code: "not_found_at_provider", changed: moved.count > 0 };
+  // nenhuma cobrança com a referência: NÃO prova "não criada" (busca sem garantia de consistência) — continua desconhecida
+  return keep(legacy ? "legacy_not_found" : "not_found_yet");
 }
 
 /** Job (dentro do `poll-payments`): tentativas desconhecidas agendadas + `requesting` antigas. Lote limitado. */

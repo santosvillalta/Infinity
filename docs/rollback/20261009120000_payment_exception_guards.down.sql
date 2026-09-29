@@ -1,0 +1,28 @@
+-- ROLLBACK de 20261009120000_payment_exception_guards (R-37, revisão do PR #4). Manual, junto com o rollback do CÓDIGO e
+-- ANTES do rollback de 20261008120000_payment_exceptions.
+-- FAIL-CLOSED: o código anterior encerrava exceções por decisão textual (`manual`) e o trigger antigo liberava expedição
+-- nesse caso. Se houver exceção `paid_without_stock` ainda não resolvida por alocação/estorno, reverter reabriria esse
+-- desvio → o script ABORTA sem alterar nada. Faça backup antes.
+BEGIN;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "payment_exceptions" WHERE "kind" = 'paid_without_stock' AND ("status" = 'open' OR "resolution" NOT IN ('stock_allocated','refunded'))) THEN
+    RAISE EXCEPTION 'rollback recusado: há pedido pago sem estoque alocado — o código anterior permitiria liberá-lo por decisão textual';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "payment_exceptions" WHERE "status" = 'open') THEN
+    RAISE EXCEPTION 'rollback recusado: há exceções de pagamento abertas — o código anterior permitiria encerrá-las sem verificação';
+  END IF;
+END $$;
+DROP TRIGGER IF EXISTS "trg_orders_keep_cancelled_with_payment" ON "orders";
+DROP FUNCTION IF EXISTS "orders_keep_cancelled_with_payment"();
+DROP TRIGGER IF EXISTS "trg_payment_exceptions_verifiable_resolution" ON "payment_exceptions";
+DROP FUNCTION IF EXISTS "payment_exceptions_verifiable_resolution"();
+CREATE OR REPLACE FUNCTION "orders_block_fulfillment_without_stock"() RETURNS trigger AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "payment_exceptions" e WHERE e."order_id" = NEW."id" AND e."status" = 'open' AND e."kind" = 'paid_without_stock') THEN
+    RAISE EXCEPTION 'pedido % com pagamento recebido sem estoque alocado: expedição bloqueada até a resolução', NEW."number"
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261009120000_payment_exception_guards';
+COMMIT;

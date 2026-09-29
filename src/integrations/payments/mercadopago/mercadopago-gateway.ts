@@ -67,6 +67,8 @@ export function safeRefundRaw(r: MpRefund & Record<string, unknown>) {
  * regra de negócio), 401/403 (credencial), 404 (pagamento inexistente), 422 (validação). Todo o resto — 408, 409 (chave
  * em uso/conflito), 425, 429 (limite: o próprio SDK repete), 5xx e códigos inesperados — é DESCONHECIDO.
  */
+/** Criação de cobrança: HTTP que prova recusa ANTES de criar (validação/autorização do POST). Os demais = desconhecido. */
+export const CREATE_REJECTED_STATUS = [400, 401, 403, 422];
 export function classifyHttpFailure(status: number): GatewayCallError {
   const definitive = [400, 401, 403, 404, 422];
   return new GatewayCallError(definitive.includes(status) ? "not_executed" : "unknown", `http_${status}`, status);
@@ -161,7 +163,15 @@ export class MercadoPagoGateway implements PaymentGateway {
     };
     // R-37: a chamada já sai com timeout e falha classificada (`call`); 2xx sem pagamento identificável = o pedido CHEGOU e
     // pode ter criado a cobrança → desconhecido (nunca "falhou")
-    const p = await this.call<MpPayment>("/v1/payments", { method: "POST", body: JSON.stringify(body), idempotencyKey: input.idempotencyKey });
+    // Revisão do PR #4 — só é "não criada" o que o contexto prova: requisição que nem saiu (DNS/conexão recusada/sem conexão)
+    // ou recusa de VALIDAÇÃO/AUTORIZAÇÃO do próprio POST (400/401/403/422) com chave nova e UMA só chamada. Qualquer outro
+    // status (404 de rota/proxy, 409 = chave já usada, 429, 5xx…) pode ter sido precedido de criação → desconhecido.
+    const p = await this.call<MpPayment>("/v1/payments", { method: "POST", body: JSON.stringify(body), idempotencyKey: input.idempotencyKey })
+      .catch((e: unknown) => {
+        if (e instanceof GatewayCallError && e.outcome === "not_executed" && e.httpStatus != null && !CREATE_REJECTED_STATUS.includes(e.httpStatus))
+          throw new GatewayCallError("unknown", e.code, e.httpStatus);
+        throw e;
+      });
     if (!p?.id || !MP_PAYMENT_ID.test(String(p.id))) throw new GatewayCallError("unknown", "invalid_response");
     return this.toResult(p);
   }
