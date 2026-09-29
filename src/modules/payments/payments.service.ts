@@ -90,15 +90,25 @@ type Settlement = { moved: boolean; stockMissing: boolean };
  *    vira `paid`. Faltou estoque → continua `paid` (o dinheiro entrou) SEM estoque inventado nem negativo, e abre a
  *    exceção `paid_without_stock`, que bloqueia preparação/envio até a resolução (nada de estorno automático);
  *  - pedido cancelado → NÃO reabre nem mexe em estoque: exceção `paid_on_cancelled_order` (dinheiro preservado, visível);
- *  - pedido já pago/adiante → nada (idempotente: webhook repetido, polling e conciliação convergem).
+ *  - pedido já pago/adiante → nada (idempotente: webhook repetido, polling e conciliação convergem); se ESTE pagamento
+ *    acabou de ser aprovado e OUTRO já liquidou o pedido → exceção `unmatched_provider_payment` (dinheiro a mais, visível).
  */
-async function settleApprovedPayment(tx: Tx, orderId: string, paymentId: string, source: string): Promise<Settlement> {
+async function settleApprovedPayment(tx: Tx, orderId: string, paymentId: string, source: string, justApproved: boolean): Promise<Settlement> {
   const [o] = await tx.$queryRaw<{ status: OrderStatus; cancelled_at: Date | null }[]>`SELECT status::text AS status, cancelled_at FROM orders WHERE id = ${orderId}::uuid`;
   if (o.status === "cancelled") {
     await openPaymentException(tx, { orderId, paymentId, kind: "paid_on_cancelled_order", detail: { cancelledAt: o.cancelled_at?.toISOString() ?? null, source } });
     return { moved: false, stockMissing: false };
   }
-  if (o.status !== "awaiting_payment") return { moved: false, stockMissing: false };
+  if (o.status !== "awaiting_payment") {
+    // pedido já liquidado por OUTRO pagamento e ESTE acaba de ser aprovado (ex.: cobrança tardia de tentativa encerrada
+    // quando a outra já não estava viva): dinheiro a mais — nunca só auditoria, sempre visível para devolução
+    const other = justApproved ? await tx.payment.findFirst({ where: { orderId, id: { not: paymentId }, status: { in: ["approved", "partially_refunded", "refunded", "chargeback"] } }, select: { id: true } }) : null;
+    if (other) {
+      const [me] = await tx.$queryRaw<{ external_id: string | null; amount_cents: number }[]>`SELECT external_id, amount_cents FROM payments WHERE id = ${paymentId}::uuid`;
+      await openPaymentException(tx, { orderId, paymentId, kind: "unmatched_provider_payment", detail: { externalId: me.external_id, amountCents: me.amount_cents, status: "approved", reason: "order_already_paid", orderStatus: o.status, paidBy: other.id } });
+    }
+    return { moved: false, stockMissing: false };
+  }
   const a = await allocateOrderStock(tx, orderId, "consume");
   await tx.order.update({ where: { id: orderId }, data: { status: "paid", paidAt: new Date() } });
   await audit({ actorType: "system", action: "order.status.paid", entityType: "order", entityId: orderId, before: { status: o.status }, after: { status: "paid", paymentStatus: "approved", source } }, tx);
@@ -133,7 +143,7 @@ export async function applyPaymentStatus(paymentId: string, next: PaymentStatus,
       changed = true;
     }
     // liquida SEMPRE que o pagamento está aprovado (mesmo sem mudança): repara uma queda anterior, sem duplicar nada
-    const settlement = (changed ? next : p.status) === "approved" ? await settleApprovedPayment(tx, p.order_id, p.id, ctx.source) : null;
+    const settlement = (changed ? next : p.status) === "approved" ? await settleApprovedPayment(tx, p.order_id, p.id, ctx.source, changed) : null;
     return { changed, orderId: p.order_id, previous: p.status, settlement };
   });
   if (result.settlement?.moved) {

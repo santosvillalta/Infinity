@@ -526,6 +526,22 @@ só guarda SKU/nome/quantidades ou id/valor da cobrança no gateway — nada do 
 - Cartão continua desligado na UI; a regra nova de nova tentativa já vale para quando for ligado.
 - R-38 (estorno por valor), NF-e (R-39/Stage 27): inalterados, fora do escopo.
 
+### Revisão final do PR #4 (29/09/2026, sobre `1cbc279`, CI run 36635340213 verde)
+- **BLOQUEADOR corrigido:** aprovação de uma cobrança num pedido JÁ liquidado por OUTRO pagamento que deixou de ser "vivo"
+  (estorno parcial/total, contestação) passava em silêncio — `settleApprovedPayment` retornava "nada" para pedido pago/adiante.
+  Cenário: tentativa A dada como `failed` (não achada em 10 min) → B aprovada → B estornada parcialmente → cobrança tardia de
+  A aprovada ⇒ cliente cobrado 2× sem nenhum aviso. Agora: se ESTE pagamento acaba de ser aprovado e outro já liquidou o
+  pedido ⇒ exceção `unmatched_provider_payment` (`reason: order_already_paid`, `paidBy`), idempotente. Teste:
+  `r37-payment-creation.test.ts` › "revisão PR #4…" (falha sem a correção, passa com ela).
+- **REQUER REVISÃO do dono (não alterado):** "Registrar decisão" (`refunds.execute` + justificativa ≥ 10) encerra QUALQUER
+  exceção, inclusive `paid_without_stock`, sem exigir estorno nem alocação — e com isso libera preparação/envio sem baixa do
+  item faltante (comprovado). É o desenho documentado ("decisão registrada", ex.: estorno parcial combinado), explícito,
+  nominal e auditado; o risco é operacional (enviar item que o sistema diz não existir). Opção futura: exigir categoria da
+  decisão e manter o bloqueio de envio para `paid_without_stock` resolvido manualmente enquanto houver item sem alocação.
+- Migration aplicada sobre dados no formato ANTIGO (banco descartável `_test`: schema de 21 migrations com pendente sem id,
+  em análise sem id, Pix pendente, pago e recusado) ⇒ legados sem id viram `unknown`/`legacy_no_external_id` agendados; nenhum
+  pendente inutilizável; nenhuma 2ª tentativa viva; rollback recusado depois disso.
+
 ### Evidência de validação (29/09/2026 — local; CI real = PR)
 | Etapa | Resultado |
 |---|---|

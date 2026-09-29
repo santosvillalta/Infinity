@@ -166,6 +166,25 @@ describe("cobrança TARDIA (aparece no gateway depois de a tentativa virar `fail
     expect(await db.payment.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ creationStatus: "failed", externalId: null });
     expect(await db.payment.findUniqueOrThrow({ where: { id: nova.paymentId } })).toMatchObject({ creationStatus: "created", status: "pending" });
   });
+  it("revisão PR #4: cobrança tardia APROVADA em pedido já pago por outra tentativa que deixou de ser viva (estorno parcial) → exceção visível, nunca dinheiro a mais silencioso", async () => {
+    const o = await order100();
+    const t = await failAfterGrace(o.orderId);
+    fake.statusOnCreate = "approved";
+    const nova = await pay(o.orderId);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("paid");
+    await Pay.refundPayment(admin, nova.paymentId, 1_000);                                        // a outra deixa de ser "viva"
+    expect((await db.payment.findUniqueOrThrow({ where: { id: nova.paymentId } })).status).toBe("partially_refunded");
+    const tardia = fake.charges.find((c) => c.key === t.attemptKey)!;
+    tardia.status = "approved";
+    await webhook(tardia.externalId);
+    expect(await db.payment.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ creationStatus: "created", status: "approved", externalId: tardia.externalId });
+    const ex = await db.paymentException.findMany({ where: { orderId: o.orderId } });
+    expect(ex).toEqual([expect.objectContaining({ paymentId: t.id, kind: "unmatched_provider_payment", status: "open" })]);
+    expect(ex[0].detail).toMatchObject({ externalId: tardia.externalId, amountCents: 10_000, reason: "order_already_paid", paidBy: nova.paymentId });
+    await webhook(tardia.externalId);                                                            // repetido: nada novo
+    expect(await db.paymentException.count({ where: { orderId: o.orderId } })).toBe(1);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("paid");
+  });
 });
 
 describe("9 — duplicidade e concorrência", () => {
