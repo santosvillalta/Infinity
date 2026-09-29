@@ -1,6 +1,6 @@
 # Infinity Technology — Loja virtual
 
-Leia `PROJECT_CONTEXT.md` primeiro. Documentação de análise e arquitetura em `docs/`:
+**Comece por [`docs/START_HERE.md`](docs/START_HERE.md)** (índice, comandos, estado atual e próximos passos). Depois `PROJECT_CONTEXT.md`. Documentação de análise e arquitetura em `docs/`:
 
 | Doc | Conteúdo |
 |---|---|
@@ -10,4 +10,3 @@ Leia `PROJECT_CONTEXT.md` primeiro. Documentação de análise e arquitetura em 
 | `04-PLANO-IMPLEMENTACAO.md` | 22 etapas com entregas e critérios de aceite |
 | `05-DADOS-PENDENTES.md` | Tudo que ainda precisa ser fornecido |
 
-Cada `.md` tem um `.pdf` correspondente.

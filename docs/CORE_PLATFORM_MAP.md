@@ -38,7 +38,8 @@ CORE-compatível: payments (Mercado Pago), shipping (Melhor Envio, tabela própr
 5. **Armazenamento local em volume** para anexos privados (sem port S3 privado exercitado).
 
 ## FUTURE (não fazer agora)
-Multi-tenancy (tenant_id + RLS), billing SaaS, white-label (tema/copy por tenant), i18n/moeda configurável, NF-e, motor de recomendação, marketplace novo.
+Multi-tenancy (tenant_id + RLS), billing SaaS, white-label (tema/copy por tenant), i18n/moeda configurável, motor de recomendação, marketplace novo.
+**NF-e NÃO é futuro**: é core obrigatório do e-commerce (STAGE 27 — `NEXT_STEPS.md`; módulo fiscal próprio atrás de port/adapter do provedor emissor).
 
 ## Regra para preservar a possibilidade
 Toda correção da fase de estabilização deve: manter integrações atrás de ports; manter regras de negócio em `modules/*` (não em UI); não acrescentar dependência do domínio LED em CORE; não criar estado global novo.

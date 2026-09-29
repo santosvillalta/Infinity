@@ -9,7 +9,7 @@
 
 | Severidade | Abertos | Observação |
 |---|---|---|
-| CRITICAL | 0 | Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
+| CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
 | HIGH | 8 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3), R-37 |
 | MEDIUM | 16 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-38 |
 | LOW | 10 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36 |
@@ -83,6 +83,12 @@
 |---|---|---|---|---|---|
 | R-37 | HIGH | Criação de COBRANÇA com resposta perdida (timeout/queda) apaga o registro local do pagamento; se o MP tiver criado a cobrança, o webhook dela é ignorado ("pagamento desconhecido") | `payments.service.ts` `payOrder` (catch → delete) — comportamento anterior à 26C.3, mantido de propósito (escopo: estorno) | Chave de idempotência `order-<id>-<método>`: nova tentativa do cliente reencontra a MESMA cobrança no MP; cartão desativado na UI | Mesmo modelo do estorno: cobrança `unknown` + consulta por `external_reference` antes de apagar (Fase 2, antes do 1º pagamento real) |
 | R-38 | MEDIUM | Conciliação casa estorno sem id do MP por VALOR (+ data): um estorno de mesmo valor feito FORA da Infinity (painel do MP) pode ser atribuído a uma linha `unknown`; estornos do MP sem linha no ledger não são listados | `refunds.service.ts` `reconcileRefund` | Dinheiro devolvido bate com o ledger (a soma é a mesma); um estorno do MP nunca vai para duas linhas (índice único + lock) | Relatório de estornos do MP sem linha no ledger; política "estorno só pela Infinity" |
+
+## Adicionados em 29/09 (continuidade)
+
+| ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
+|---|---|---|---|---|---|
+| R-39 | CRITICAL | **Não existe emissão fiscal (NF-e)**: sem nota, nenhuma venda real pode ser feita — o site não é operacional para lançamento | não há módulo fiscal; `order_documents` só guarda DANFE/XML de TESTE (`source = test_fixture`); requisito "Central Fiscal" em `PROJECT_CONTEXT.md` §11r | Nenhuma venda real acontece hoje (produção não publicada) | STAGE 27 (27A–27E) — diretrizes em `NEXT_STEPS.md`; gate `G-FISCAL` |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.
