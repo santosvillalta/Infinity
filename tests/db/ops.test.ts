@@ -21,7 +21,7 @@ const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: 
 const SEGREDOS = { AUTH_SECRET: "SENTINELA-AUTH-SECRET-0123456789-abcdef", MP_ACCESS_TOKEN: "APP_USR-SENTINELA-TOKEN-999", MP_WEBHOOK_SECRET: "SENTINELA-WEBHOOK-777",
   RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
 const ENV_PRODUCAO = { DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br", AUTH_URL: "https://loja.dominio-real.com.br",
-  EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", ...SEGREDOS };
+  EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", CLIENT_IP_SOURCE: "x-real-ip", ...SEGREDOS };
 
 beforeAll(async () => { process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me"; await truncateAll(); await runSeed(); });
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
@@ -46,6 +46,16 @@ describe("Etapa 22 — readiness", () => {
     for (const v of Object.values(SEGREDOS)) expect(saida).not.toContain(v);
     expect(r.checks.find((c) => c.id === "AUTH_SECRET")!.status).toBe("READY");
     expect(r.checks.find((c) => c.id === "MP_WEBHOOK_URL")!.detail).toBe("https://loja.dominio-real.com.br/api/webhooks/mercadopago");
+  });
+
+  it("26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável)", async () => {
+    const c = async (e: Record<string, string>) => (await runReadiness({ ...ENV_PRODUCAO, ...e })).checks.find((x) => x.id === "CLIENT_IP_SOURCE")!;
+    expect(await c({ CLIENT_IP_SOURCE: "" })).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/não configurada/) });
+    expect(await c({ CLIENT_IP_SOURCE: "none" })).toMatchObject({ status: "BLOCKED" });
+    expect(await c({ CLIENT_IP_SOURCE: "cf-connecting-ip" })).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/inválido/) });
+    expect(await c({ CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: "9" })).toMatchObject({ status: "BLOCKED" });
+    expect(await c({ CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: "2" })).toMatchObject({ status: "WARNING", detail: expect.stringMatching(/2 salto/) });
+    expect(await c({ CLIENT_IP_SOURCE: "x-real-ip" })).toMatchObject({ status: "WARNING", detail: expect.stringMatching(/origin sem acesso direto/) });
   });
 
   it("credencial de TESTE do Mercado Pago, segredo curto e domínio sem HTTPS são bloqueados", async () => {

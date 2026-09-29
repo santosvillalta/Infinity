@@ -50,6 +50,15 @@ export const envSchema = z.object({
    */
   LOGISTICS_PROVIDER_MODE: z.enum(["real", "fixture"]).default("real"),
   PAYMENT_GATEWAY_MODE: z.enum(["real", "fixture"]).default("real"),
+  /**
+   * 26C.1 (R-01) — de onde vem o IP do cliente. Header de encaminhamento só vale se a INFRAESTRUTURA garante quem o
+   * escreveu. `none` (padrão seguro): nenhum header é confiável → IP indisponível (a proteção por conta continua).
+   * `x-real-ip`: o proxy confiável SOBRESCREVE X-Real-IP com o endereço do par. `x-forwarded-for`: o proxy confiável
+   * ACRESCENTA ao X-Forwarded-For e o IP é o valor a `TRUSTED_PROXY_HOPS` posições da DIREITA (nunca o primeiro).
+   * Só é seguro se o processo Next não for acessível sem passar pelo proxy. Ver docs/HANDOFF_26C.md.
+   */
+  CLIENT_IP_SOURCE: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["none", "x-real-ip", "x-forwarded-for"]).default("none")),
+  TRUSTED_PROXY_HOPS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(5).default(1)),
   /** URL pública usada pelo Auth.js em produção (A6). */
   AUTH_URL: optional,
   /** Distingue produção real de execuções de teste/E2E que também usam NODE_ENV=production. */

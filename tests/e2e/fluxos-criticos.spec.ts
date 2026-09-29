@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /** Os dados abaixo existem só no banco de E2E (scripts/e2e/prepare-db.ts). */
-const ADMIN = { email: "admin@infinity.local", password: "dev-only-change-me" };
-const ESTOQUE = { email: "estoque@e2e.local", password: "e2e-estoque-123" };
+const ADMIN = E2E_STAFF.admin;
+const ESTOQUE = E2E_STAFF.estoque;
 const PRODUTO = "/p/pixel-led-p3-9-outdoor";
 const INTERNOS = ["unitCost", "costCents", "marginRatio", "profitCents", "stockOnHand", "stockReserved", "marketplaceFee", "gatewayFee", "needsReview", "notesInternal", "idempotencyKey", "externalPriceCents"];
 
@@ -140,11 +141,13 @@ test.describe.serial("painel administrativo", () => {
 
   test("importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica", async ({ page }) => {
     await login(page, ADMIN);
+    // data RELATIVA (hoje, no fuso da loja): o 23C.2 abre "Este ano" e precisa destas vendas no período em qualquer data
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
     const csv = ["date,line,sku,qty,unitPrice,fee,shipping",
-      "2026-09-10,9100000000001,DH,1,197.5,35.55,12.00",
-      "2026-09-10,9100000000002-A,DH,1,197.5,35.55,-0.99",
-      "2026-09-10,9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0",
-      "2026-09-10,9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1"].join("\n");
+      `${hoje},9100000000001,DH,1,197.5,35.55,12.00`,
+      `${hoje},9100000000002-A,DH,1,197.5,35.55,-0.99`,
+      `${hoje},9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0`,
+      `${hoje},9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1`].join("\n");
     await page.goto("/admin/importacao");
     await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Gerar prévia" }).click();
@@ -294,20 +297,50 @@ test.describe.serial("23B — autonomia do administrador", () => {
   test("frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis", async ({ page }) => {
     await login(page, ADMIN);
     await page.goto("/admin/frete");
+    const PRODUTO = "Pixel/lâmpada LED P3.9 outdoor — 100 unidades";
     await page.getByLabel("CEP de destino").fill("04567-000");
-    await page.getByLabel("Produto").selectOption({ label: "Pixel/lâmpada LED P3.9 outdoor — 100 unidades" });
-    await page.getByRole("button", { name: "Testar frete" }).click();
-    const resultado = page.locator('[aria-live="polite"]');
+    await page.getByLabel("Produto").selectOption({ label: PRODUTO });
+    await page.getByLabel("Quantidade").fill("2");
+    const resultado = page.locator('form [aria-live="polite"]');
+    // só confere depois que O NOVO resultado chegou (o anterior fica na tela, desatualizado, até lá)
+    const testar = async (cep: string) => {
+      await page.getByRole("button", { name: "Testar frete" }).click();
+      await expect(resultado.getByText(`Resultado para o CEP ${cep}`)).toBeVisible();
+      await expect(resultado).toHaveAttribute("aria-busy", "false");
+      await expect(page.getByRole("button", { name: "Testar frete" })).toBeEnabled();
+    };
+    await testar("04567-000");
     await expect(resultado.getByText("Envio padrão (teste)")).toBeVisible();
     await expect(resultado.getByText(/R\$\s25,00/)).toBeVisible();
     await page.getByLabel("CEP de destino").fill("69900-000");
-    await page.getByRole("button", { name: "Testar frete" }).click();
+    await testar("69900-000");
+    // o formulário NÃO perde produto e quantidade entre um teste e outro
+    await expect(page.getByLabel("Produto").locator("option:checked")).toHaveText(PRODUTO);
+    await expect(page.getByLabel("Quantidade")).toHaveValue("2");
+    await expect(resultado.getByText(/Não foi possível|Escolha um produto/)).toHaveCount(0);
     // CEP fora da tabela: a tabela não cota; sobra só a retirada (configurada no banco de teste), rotulada como tal
     await expect(resultado.getByText("Retirar na loja")).toBeVisible();
     await expect(resultado.getByText("Sem custo (cliente retira)")).toBeVisible();
     await expect(resultado.getByText("Envio padrão (teste)")).toHaveCount(0);
     await expect(resultado.getByText(/R\$\s25,00/)).toHaveCount(0);
     await expect(resultado.getByText(/Grátis/)).toHaveCount(0);              // ausência de cotação nunca vira "grátis"
+
+    // sem produto e sem pacote: a mensagem certa, vinda do servidor
+    await page.getByLabel("Produto").selectOption("");
+    await page.getByRole("button", { name: "Testar frete" }).click();
+    await expect(resultado.getByText("Escolha um produto ou informe peso e as três medidas do pacote.")).toBeVisible();
+    await expect(resultado).toHaveAttribute("aria-busy", "false");
+    // pacote manual: peso e medidas também sobrevivem a um novo teste só trocando o CEP
+    await page.getByText("Ou informe o pacote manualmente").click();
+    for (const [campo, v] of [["Peso (kg)", "0,5"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await page.getByLabel(campo).fill(v);
+    await page.getByLabel("CEP de destino").fill("04567-000");
+    await testar("04567-000");
+    await expect(resultado.getByText("Envio padrão (teste)")).toBeVisible();
+    await page.getByLabel("CEP de destino").fill("69900-000");
+    await testar("69900-000");
+    for (const [campo, v] of [["Peso (kg)", "0,5"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await expect(page.getByLabel(campo)).toHaveValue(v);
+    await expect(resultado.getByText("Envio padrão (teste)")).toHaveCount(0);
+    await expect(resultado.getByText("Retirar na loja")).toBeVisible();
   });
 
   test("dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja", async ({ page }) => {

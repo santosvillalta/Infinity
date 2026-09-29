@@ -1,13 +1,22 @@
 "use client";
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { Button, Input, Select, FieldLabel, Feedback } from "./ui";
 import type { QuoteTestState } from "@/app/(admin)/admin/frete/actions";
 
-/** Simula a cotação do checkout. Resultado vem do servidor (mesmo cotador); nada é calculado aqui. */
+/**
+ * Simula a cotação do checkout. Resultado vem do servidor (mesmo cotador); nada é calculado aqui.
+ * Envio pelo `onSubmit` (não `<form action>`): o React 19 RESETA os campos após uma form action, e o admin perdia
+ * produto/quantidade/pacote a cada teste — trocar só o CEP respondia "Escolha um produto…". Os campos ficam como estão.
+ */
 export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, fd: FormData) => Promise<QuoteTestState>; offers: { id: string; label: string }[] }) {
   const [s, formAction, pending] = useActionState(action, {});
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => formAction(fd));
+  };
   return (
-    <form action={formAction} className="space-y-3">
+    <form onSubmit={onSubmit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FieldLabel label="CEP de destino"><Input name="destinationZip" required inputMode="numeric" placeholder="00000-000" /></FieldLabel>
         <FieldLabel label="Produto" hint="Usa as medidas cadastradas do produto."><Select name="offerId" defaultValue=""><option value="">— informar pacote manualmente —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Select></FieldLabel>
@@ -22,8 +31,11 @@ export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, f
           <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" /></FieldLabel>
         </div></details>
       <Button type="submit" disabled={pending}>{pending ? "Consultando…" : "Testar frete"}</Button>
-      <div aria-live="polite">
+      {/* resultado anterior fica visível até o novo chegar, marcado como desatualizado */}
+      <div aria-live="polite" aria-busy={pending} className={pending ? "opacity-60" : undefined}>
+        {pending && (s.error || s.options) && <p className="mb-1 text-xs text-ad-muted">Atualizando…</p>}
         {s.error && <Feedback kind="error">{s.error}</Feedback>}
+        {s.options && s.zip && <p className="mb-1 text-xs text-ad-muted">Resultado para o CEP {s.zip}</p>}
         {s.options && s.options.length === 0 && <Feedback kind="warning">{s.unavailable ?? "Nenhuma opção de entrega disponível para este CEP."}</Feedback>}
         {s.options && s.options.length > 0 && (
           <ul className="divide-y divide-slate-200 rounded-md border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-800">

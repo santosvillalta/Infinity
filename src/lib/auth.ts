@@ -8,6 +8,7 @@ import { authConfig } from "./auth.config";
 import { loginWithCredentials } from "@/modules/auth/auth.service";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
+import { resolveClientIp } from "./client-ip";
 
 declare module "next-auth" {
   interface Session { user: SessionUser & DefaultSession["user"] }
@@ -19,8 +20,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(credentials, request) {
-        const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
-        const result = await loginWithCredentials(credentials, { ip, userAgent: request.headers.get("user-agent") });
+        // 26C.1 (R-01): IP só de origem CONFIÁVEL (política explícita); sem ela, null — nunca o 1º X-Forwarded-For
+        const { ip } = resolveClientIp(request.headers);
+        const result = await loginWithCredentials(credentials, { ip, userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null });
         if (!result.ok) return null;
         return { id: result.user.id, email: result.user.email, name: result.user.name, roles: result.user.roles, permissions: result.user.permissions };
       },

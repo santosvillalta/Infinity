@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
+import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
  * Etapa 26 — ATENDIMENTO. Alvo: prévia `_test` preparada por prepare-stage25.ts + prepare-stage26.ts (servidor com
@@ -38,7 +38,7 @@ async function customer(browser: Browser, email: string) {
   await page.getByRole("button", { name: "Entrar", exact: true }).click(); await page.waitForURL(/\/minha-conta/);
   return { ctx, page };
 }
-async function adminLogin(browser: Browser, email = "admin@infinity.local", password = "dev-only-change-me") {
+async function adminLogin(browser: Browser, email: string = E2E_STAFF.admin.email, password: string = E2E_STAFF.admin.password) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
   await page.goto("/admin/login");
   await page.getByLabel(/e-mail/i).fill(email); await page.getByLabel(/senha/i).fill(password);
@@ -84,17 +84,26 @@ test.describe("Etapa 26 — cliente", () => {
 
   test("equipe respondeu → indicador → abre (lê) → responde; resolvido: 'ainda preciso de ajuda' reabre", async ({ browser }) => {
     const R = run("scripts/e2e/prepare-stage26.ts", "--replied");                                  // resposta NOVA desta rodada (não lida)
+    const R2 = run("scripts/e2e/prepare-stage26.ts", "--replied");                                 // 2ª conversa não lida (várias ao mesmo tempo)
     const { ctx, page } = await customer(browser, FABIO);
+    const card = (n: string) => page.locator(`a[href="/minha-conta/suporte/${n}"]`);
+    // 26A: o ponto é o indicador GLOBAL — aparece na navegação fora da lista de atendimento
+    await page.goto("/minha-conta");
+    await expect(page.getByTestId("suporte-nova-resposta")).toBeVisible();
+    // entrar na lista apaga o global; cada conversa continua "Nova resposta" até ser aberta
     await page.goto("/minha-conta/suporte");
-    const cardC = page.locator(`a[href="/minha-conta/suporte/${R.number}"]`);
-    await expect(cardC.getByText("Nova resposta")).toBeVisible();
-    await expect(page.getByTestId("suporte-nova-resposta")).toBeVisible();                           // ponto discreto na navegação
+    await expect(card(R.number).getByText("Nova resposta")).toBeVisible();
+    await expect(card(R2.number).getByText("Nova resposta")).toBeVisible();
+    await expect(page.getByTestId("suporte-nova-resposta")).toHaveCount(0);
+    await page.goto("/minha-conta");
+    await expect(page.getByTestId("suporte-nova-resposta")).toHaveCount(0);                          // "visto" persistido no servidor
     await page.goto(`/minha-conta/suporte/${R.number}`);
     await expect(page.getByRole("list", { name: "Mensagens do atendimento" }).getByText("Equipe Infinity")).toBeVisible();
     await expect(page.getByText(/Administrador/)).toHaveCount(0);                                 // sem nome de funcionário (o autor real é o "Administrador" do seed)
     await shots(page, "cliente-detalhe-respondido");
     await page.goto("/minha-conta/suporte");
-    await expect(page.locator(`a[href="/minha-conta/suporte/${R.number}"]`).getByText("Nova resposta")).toHaveCount(0);   // lido
+    await expect(card(R.number).getByText("Nova resposta")).toHaveCount(0);                          // abrir marca SÓ esta conversa como lida
+    await expect(card(R2.number).getByText("Nova resposta")).toBeVisible();
     // responder (sem perder o texto em falha é coberto na integração); sucesso limpa e anuncia
     await page.goto(`/minha-conta/suporte/${R.number}`);
     await page.getByLabel("Sua mensagem").fill("Perfeito, obrigado! (E2E)");
@@ -177,7 +186,7 @@ test.describe("Etapa 26 — segurança", () => {
   });
 
   test("papel sem permissão de suporte não entra no atendimento do painel nem baixa anexo", async ({ browser }) => {
-    const { ctx, page } = await adminLogin(browser, "estoque@e2e.local", "e2e-estoque-123");
+    const { ctx, page } = await adminLogin(browser, E2E_STAFF.estoque.email, E2E_STAFF.estoque.password);
     await page.goto("/admin/atendimento");
     await expect(page).toHaveURL(/sem-permissao=1/);
     await expect(page.getByRole("link", { name: "Atendimento" })).toHaveCount(0);

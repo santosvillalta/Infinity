@@ -15,7 +15,14 @@ Sem Docker: instale o Postgres 16, crie o banco e as extensões `pgcrypto`, `pg_
 | `20260917180000_init` | Tabelas, enums, FKs e índices simples — **gerada** a partir de `schema.prisma` por `scripts/dev/gen-init-sql.py` |
 | `20260917180001_domain_rules` | Regras que o Prisma não expressa: índices parciais de `channel_prices` (R2), checks, `search_vector` + trigram, triggers (cache de estoque, reserva ≤ disponível, histórico de preço, SKU imutável), funções `product_cost_at`/`week_start`, views financeiras |
 
-**Verificação de deriva** (máquina com acesso a binaries.prisma.sh): `SHADOW_DATABASE_URL=postgresql://... pnpm db:verify` deve terminar sem diferença. Se acusar diferença, a fonte de verdade é `schema.prisma` + a migration de regras; gere uma nova migration com `pnpm db:migrate:dev --name <mudança>` — nunca edite migrations já aplicadas.
+**Verificação de deriva** (máquina com acesso a binaries.prisma.sh): `SHADOW_DATABASE_URL=postgresql://... pnpm db:verify`. A verdade do BANCO são as migrations aplicadas (SQL escrito à mão desde a `init`); o `schema.prisma` é o modelo do client e não expressa tudo. Por isso o comando **nunca termina sem diferença** (código 2) — conferido em 28/09 numa instalação limpa das 20 migrations. Diferença ESPERADA (não é deriva):
+- `DROP DEFAULT` nos `id` (62): o banco tem `DEFAULT gen_random_uuid()` para inserts em SQL; o schema usa `@default(uuid())` no client.
+- FKs recriadas (22 pares): o SQL usa `ON UPDATE NO ACTION`, o Prisma `ON UPDATE CASCADE`; mesmo `ON DELETE`, PKs uuid nunca mudam → mesmo efeito.
+- FKs só no banco (5: `analytics_events` ×3, `ai_interpretations`, `attention_items`, `ON DELETE SET NULL`): integridade reforçada no SQL; o schema não declara a relação.
+- Índices só no SQL (trigram, `search_vector` + coluna gerada, índices de fila/estado) e 10 índices com nome diferente do padrão do Prisma.
+- `orders.idempotency_key`: índice único PARCIAL (`WHERE ... IS NOT NULL`) no banco × `@unique` no schema — mesma garantia no Postgres.
+
+Deriva REAL conhecida, sem efeito funcional (REQUER REVISÃO; corrigir só com migration nova, nunca editando as antigas): `price_history`/`product_costs` — o schema declara o índice com `DESC`, a `init` criou ascendente (o btree atende `ORDER BY ... DESC` igual); `product_aliases.candidate_product_ids` tem `DEFAULT '{}'` no banco e nenhum `@default` no schema. Qualquer diferença FORA desta lista é deriva: gere uma nova migration com `pnpm db:migrate:dev --name <mudança>` — nunca edite migrations já aplicadas.
 
 **Ambiente sem os engines do Prisma** (como o sandbox onde as Etapas 3–4 foram executadas): `pnpm db:migrate:psql` aplica os arquivos SQL via `psql` e registra em `_local_migrations`. Para gerar o client sem download de binários: `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 PRISMA_SCHEMA_ENGINE_BINARY=/bin/true PRISMA_QUERY_ENGINE_LIBRARY=/bin/true PRISMA_QUERY_ENGINE_BINARY=/bin/true PRISMA_CLIENT_ENGINE_TYPE=client pnpm db:generate`. O client gerado usa `engineType = "client"` (query compiler WASM + `@prisma/adapter-pg`), portanto **não depende de binário nativo em runtime** em nenhum ambiente.
 

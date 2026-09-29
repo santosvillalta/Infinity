@@ -1,3 +1,12 @@
+/**
+ * Contas de EQUIPE fictícias do E2E (26C.2 — fonte única; antes a senha estava repetida em 7 specs). O admin vem do seed
+ * (`SEED_ADMIN_PASSWORD` do `reset.sh`); o operador de estoque é criado por `prepare-db.ts`. Só bancos `_test`.
+ */
+export const E2E_STAFF = {
+  admin: { email: "admin@infinity.local", password: "dev-only-change-me" },
+  estoque: { email: "estoque@e2e.local", password: "e2e-estoque-123" },
+} as const;
+
 /** Senhas FICTÍCIAS das contas de teste (só bancos `_test`; nunca usadas fora da prévia/E2E). Sem efeitos ao importar. */
 export const E2E_ACCOUNTS = {
   "ana.teste@exemplo.com": "Previa-Conta-Ana-01",

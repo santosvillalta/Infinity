@@ -43,7 +43,8 @@ export async function testQuoteAction(_: QuoteTestState, fd: FormData): Promise<
   if (r.error || !out) return { error: r.error ?? "Não foi possível testar." };
   const o = out as Awaited<ReturnType<typeof S.testShippingQuote>>;
   const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  return { zip: String(fd.get("destinationZip")), unavailable: o.unavailableReason,
+  const d = String(fd.get("destinationZip") ?? "").replace(/\D/g, "").slice(0, 8);         // só o CEP normalizado volta à tela
+  return { zip: d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : undefined, unavailable: o.unavailableReason,
     options: o.options.map((x) => ({ ...x, priceLabel:
       x.providerId === "pickup" ? "Sem custo (cliente retira)"
       : x.priceStatus === "free" ? "Grátis (frete grátis configurado)"

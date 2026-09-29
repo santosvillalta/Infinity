@@ -1,12 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
  * 24B.2.5 — busca inteligente (loja + painel). Alvo: prévia `_test` preparada por scripts/e2e/prepare-search.ts
  * (produtos de teste publicados, vocabulário de fixture e eventos fictícios). Conta do painel = fixture do banco de teste.
  * Capturas do checkpoint em test-results/busca/*.png (1440, 1280, 390, 320).
  */
-const ADMIN = { email: "admin@infinity.local", password: "dev-only-change-me" };
+const ADMIN = E2E_STAFF.admin;
 const SHOTS = "test-results/busca"; mkdirSync(SHOTS, { recursive: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 const noOverflow = async (page: Page) => expect(await page.evaluate((vw) => document.documentElement.scrollWidth <= vw, page.viewportSize()!.width)).toBe(true);
