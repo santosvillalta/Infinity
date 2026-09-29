@@ -960,6 +960,17 @@ model Payment {
   boletoBarcode   String?              @map("boleto_barcode")
   cardBrand       String?              @map("card_brand")
   cardLast4       String?              @map("card_last4") @db.Char(4)
+  /// R-37: estado da TENTATIVA de criação — requesting · created · failed (evidência de que não criou) · unknown (pode ter criado)
+  creationStatus    String    @default("created") @map("creation_status")
+  /// chave de idempotência da tentativa (gravada ANTES da chamada ao gateway)
+  attemptKey        String?   @unique @map("attempt_key")
+  /// external_reference exclusivo da tentativa (conciliação sem depender de valor)
+  externalReference String?   @unique @map("external_reference")
+  failureCode       String?   @map("failure_code")
+  reconcileAttempts Int       @default(0) @map("reconcile_attempts")
+  lastReconciledAt  DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt   DateTime? @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode String?   @map("last_reconcile_code")
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)

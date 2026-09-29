@@ -13,6 +13,7 @@ import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import * as Pay from "@/modules/payments/payments.service";
 import { MercadoPagoGateway, mapStatus } from "@/integrations/payments/mercadopago/mercadopago-gateway";
+import { GatewayCallError } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentGateway, PaymentResult, PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 
@@ -35,7 +36,9 @@ class FakeGateway implements PaymentGateway {
   cancelled: string[] = [];
   isConfigured() { return this.configured; }
   async createPayment(i: Parameters<PaymentGateway["createPayment"]>[0]): Promise<PaymentResult> {
-    if (this.failCreate) throw new Error("gateway fora do ar");
+    // R-37: "fora do ar" = a requisição NEM SAIU (conexão recusada) — recusa TIPADA. Um Error genérico agora significaria
+    // resultado DESCONHECIDO (pode ter cobrado) e nunca apaga/libera a tentativa (coberto em r37-payment-creation.test.ts).
+    if (this.failCreate) throw new GatewayCallError("not_executed", "not_sent_refused");
     this.createCalls.push({ amountCents: i.amountCents, idempotencyKey: i.idempotencyKey, cardToken: i.cardToken });
     return { externalId: `mp-${this.createCalls.length}`, status: this.status, pixQrCode: i.method === "pix" ? "000201QR" : null, boletoUrl: i.method === "boleto" ? "https://boleto" : null, cardLast4: i.cardToken ? "4417" : null, cardBrand: i.cardToken ? "visa" : null, feeCents: 199, netCents: i.amountCents - 199 };
   }
@@ -44,6 +47,7 @@ class FakeGateway implements PaymentGateway {
   }
   async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: (amountCents != null ? "partially_refunded" : "refunded") as PaymentStatus }; }
   async listRefunds() { return []; }
+  async findPaymentsByReference() { return []; }
   async cancel(externalId: string) { this.cancelled.push(externalId); }
   verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
     const id = q["data.id"] ?? null;
@@ -132,7 +136,7 @@ describe("Etapa 14 — pagamento", () => {
     const b = await Pay.payOrder({ orderId: o.orderId, method: "pix" });
     expect(b.reused).toBe(true); expect(b.paymentId).toBe(a.paymentId);
     expect(fake.createCalls.length).toBe(chamadasAntes + 1);
-    expect(fake.createCalls.at(-1)!.idempotencyKey).toBe(`order-${o.orderId}-pix`);
+    expect(fake.createCalls.at(-1)!.idempotencyKey).toBe(`pay-${a.paymentId}`);                 // R-37: chave da TENTATIVA, gravada antes da chamada
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(1);
   });
 
@@ -145,7 +149,9 @@ describe("Etapa 14 — pagamento", () => {
     fake.status = "pending"; fake.failCreate = true;
     const o = await newOrder("falha@exemplo.com");
     await expect(Pay.payOrder({ orderId: o.orderId, method: "pix" })).rejects.toThrow(Pay.PaymentUnavailableError);
-    expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(0);
+    // R-37: nada é apagado — a tentativa fica no histórico como `failed` (evidência de não criação) e NÃO é viva
+    expect(await db.payment.count({ where: { orderId: o.orderId, ...Pay.LIVE_ATTEMPT } })).toBe(0);
+    expect(await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } })).toMatchObject({ creationStatus: "failed", failureCode: "not_sent_refused", externalId: null });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
     fake.failCreate = false;
     fake.configured = false;

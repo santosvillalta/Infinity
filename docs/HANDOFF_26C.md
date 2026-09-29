@@ -376,3 +376,160 @@ depois `tsx scripts/e2e/prepare-stage25.ts --refund-probe` → abrir `/admin/ped
     ≠ SP, 29/02, virada do ano e leitura atrasada;
   - reprodução local às 00:18 de SP: a versão anterior do spec FALHA no mesmo teste; a corrigida passa às 00:20;
   - E2E completo às 00:23–00:30 de SP: `main` 98 + 3 pulados, `endereco` 6/6.
+
+---
+
+## R-37 — CHECKPOINT WIP (29/09/2026) — LEIA ANTES DA SEÇÃO SEGUINTE
+
+> Implementação INTERROMPIDA a pedido do dono (créditos). **R-37 continua ABERTO** (RISK_REGISTER inalterado). A seção
+> "R-37 — Criação de COBRANÇA…" abaixo descreve o DESENHO implementado no WIP; ela NÃO é evidência de validação.
+
+### Fatos comprovados na auditoria (código de `main` = `9055194`)
+- O `Payment` é criado ANTES da chamada ao Mercado Pago (`payOrder`, sob `FOR UPDATE` do pedido).
+- Falha genérica na chamada (timeout, 5xx, queda, qualquer erro) APAGA o `Payment` no `catch`. **Este é o núcleo do R-37**:
+  se o MP criou a cobrança, ela fica sem dono (webhook vira "pagamento desconhecido") e o cliente pode gerar outra.
+- A idempotency key atual é estável por pedido+método (`order-<id>-<método>`): trocar o método gera outra cobrança.
+- Crash entre a gravação e a resposta deixa um `Payment` `pending` sem `external_id`, sem QR/boleto — nada o recupera.
+- A reconciliação atual (`pollPendingPayments`, webhook) depende de `external_id`.
+- A reserva de estoque segue lógica independente do pagamento (expira pelo job `expire-reservations`; aprovação re-reserva).
+
+### Estado do WIP (commit "WIP R-37 payment creation reconciliation")
+COMPLETO no código (typecheck OK; lint OK nas execuções parciais):
+- migration aditiva `20261007120000_payment_creation_reconciliation` (+ rollback em `docs/rollback/…down.sql`);
+- `creation_status` requesting/created/failed/unknown, `attempt_key` `pay-<id>`, `external_reference` `INF-<nº>-<id>`, índice
+  único "uma tentativa viva por pedido"; `payOrder` não apaga mais (falha ambígua → `unknown`; só 4xx de recusa → `failed`);
+- `payment-creation.service.ts` (conciliação por `findPaymentsByReference` com claim/cooldown/backoff), `attachProviderPayment`,
+  webhook liga a cobrança pela referência, job `poll-payments` inclui a conciliação, bloqueio de cancelamento, UI cliente/admin,
+  filtro/badge/readiness `PAYMENTS_UNCONFIRMED`; adapter MP (`/v1/payments/search`) e gateway fixture.
+
+TESTADO parcialmente (execuções isoladas, banco `_test`):
+- `tests/db/r37-payment-creation.test.ts` 31/31 (principal R$ 100 → uma cobrança; erros; janelas A/B/C; webhook antes/depois;
+  10× simultâneo; cobrança tardia; RBAC; legado; adapter MP); `tests/db/payments.test.ts` 16/16 (2 asserções adaptadas à regra nova).
+- Migration: apply → rollback recusado com `unknown` → rollback → reapply provado em banco `_test` DESCARTÁVEL (já removido).
+  Também está aplicada no banco de teste efêmero `infinity_cloud_test`. **Nunca aplicada em dev nem em produção.**
+
+INCOMPLETO / NÃO VALIDADO:
+- Vitest completo, build de produção e E2E (`main` + `endereco`) NÃO rodados até o fim (execução interrompida).
+- `tests/e2e/r37.spec.ts` e `prepare-stage25.ts --payment-probe` escritos, NUNCA executados.
+- Documentos oficiais (RISK_REGISTER, LAUNCH_READINESS, SECURITY_HARDENING_PLAN, NEXT_STEPS) NÃO atualizados de propósito.
+- Revisão adversarial do diff financeiro pendente.
+
+### Próximo agente — comece por (nesta ordem)
+A. definir/confirmar a state machine da criação de pagamento (seção abaixo);
+B. impedir delete em falha ambígua (conferir no WIP);
+C. estado `unknown` / conciliação obrigatória;
+D. persistir os dados necessários (chave, referência) antes do provider;
+E. reconciliar a cobrança sem depender só de `external_id` (referência exclusiva);
+F. testar execute-then-timeout;
+G. testar webhook-before-response;
+H. testar duas abas / refresh / 10 requisições concorrentes;
+I. provar que 1 tentativa lógica gera no máximo 1 cobrança.
+Depois: Vitest completo, build, E2E completo em modo CI, docs oficiais; só então pedir revisão. Não mexer em NF-e nem em R-38.
+
+## R-37 — Criação de COBRANÇA com resultado ambíguo (29/09/2026)
+
+**Objetivo:** tornar impossível "o Mercado Pago cria a cobrança + a Infinity perde a resposta + o cliente/Infinity cria outra
+cobrança da mesma tentativa lógica". Regra: **1 pedido + 1 tentativa lógica = no máximo 1 cobrança efetiva.**
+Branch `claude/hardening-payment-creation` (base `main`). R-37 **resolvido no código**; R-06 (homologação real) continua aberto.
+
+### Auditoria (antes)
+- A linha `payments` já era gravada antes da chamada ao MP, com chave `order-<id>-<método>`; concorrência já serializada pelo
+  `FOR UPDATE` do pedido.
+- **Defeito:** o `catch` do `payOrder` APAGAVA a linha em QUALQUER erro (timeout, 5xx, queda). Se o MP tivesse criado a
+  cobrança: o webhook dela virava "pagamento desconhecido"; o cliente podia pedir de novo (mesma chave só para o MESMO método —
+  trocar Pix → boleto criava outra cobrança); a queda do processo depois da gravação deixava uma linha `pending` sem id no
+  gateway, sem QR e sem ninguém que a recuperasse; o admin podia cancelar o pedido "às cegas".
+
+### PAYMENT CREATION STATE MACHINE
+Coluna nova `payments.creation_status` (a coluna `status` continua sendo a situação do PAGAMENTO no gateway e só tem
+significado com `created`). Mapeamento para os estados pedidos:
+
+| Estado (spec) | `creation_status` | Significado | Quem sai dele |
+|---|---|---|---|
+| PENDING_REQUEST / PROCESSING | `requesting` | tentativa GRAVADA (chave e referência fixas) antes da chamada; chamada em curso | resposta (→ `created`/`failed`/`unknown`); webhook; job depois de 2 min (processo caiu) |
+| SUCCEEDED | `created` | o gateway devolveu/confirmou o id da cobrança; QR/boleto guardados; `status` segue pelo fluxo de sempre | — (a situação do pagamento continua mudando por webhook/poll) |
+| FAILED_DEFINITIVE | `failed` | **evidência** de que NÃO criou: recusa 400/401/403/404/422 ou erro antes de enviar; OU consulta pela referência vazia por mais de 10 min | — (libera NOVA tentativa, com NOVA chave e NOVA referência) |
+| UNKNOWN | `unknown` | timeout, queda de conexão, 5xx, 429, resposta sem id válido, erro inesperado — **pode ter criado** | conciliação (→ `created` / `failed` após a janela); webhook |
+
+Transições (todas auditadas: `payment.create.requested`, `payment.created`, `payment.create.failed`, `payment.create.unknown`,
+`payment.reconciled.created`, `payment.reconciled.failed`, `payment.reconcile.checked`, `payment.attach.conflict`):
+```
+                 ┌── 2xx com id ─────────────────────────────► created ──► (pending/approved/rejected/... pelo fluxo existente)
+ requesting ─────┼── 4xx de recusa / não enviado ────────────► failed  ──► nova tentativa permitida (nova chave)
+ (gravada antes) ├── timeout / 5xx / queda / resposta inválida ► unknown ─┬─ consulta acha 1 ───► created
+                 └── processo caiu (sem resposta) ──(job, 2 min)──────────┤  consulta acha >1 ──► unknown (multiple_found, revisão)
+                                                                           ├─ nada por < 10 min ─► unknown (not_found_yet)
+                                                                           └─ nada por ≥ 10 min ─► failed (not_found_at_provider)
+```
+Invariantes no banco: `attempt_key` e `external_reference` únicos; índice único parcial
+`payments_one_live_attempt_uq` = no máximo UMA tentativa viva por pedido (`requesting`/`unknown`, ou `created` com pagamento
+`pending`/`in_analysis`/`approved`). Serviço: `payOrder` sob `FOR UPDATE` do pedido devolve a tentativa viva em vez de criar
+outra — refresh, clique duplo, duas abas, repetir com OUTRA forma de pagamento: mesma tentativa, nenhuma chamada nova.
+
+### Chave e referência
+- `X-Idempotency-Key` = `pay-<id da tentativa>` (fixa desde a gravação; o SDK oficial do MP reenvia com a mesma chave).
+- `external_reference` = `INF-<nº do pedido>-<id da tentativa>` (≤ 64, `[A-Za-z0-9-]`): exclusiva por tentativa, enviada na
+  criação e usada na consulta. A conciliação **nunca** casa por valor. Exceção de legado (linhas pendentes sem id no gateway
+  criadas antes desta migration, marcadas `unknown`/`legacy_no_external_id`): a referência antiga era o nº do pedido — só anexa
+  com EXATAMENTE uma cobrança do mesmo valor.
+
+### PAYMENT RECONCILIATION FLOW
+```
+gatilhos: job poll-payments (lote 20, backoff 1→60 min, máx. 30 tentativas automáticas) · "Verificar situação no Mercado Pago"
+          (painel, orders.read) · "Verificar agora" (cliente dono do pedido) · cliente reabrindo o pagamento · webhook
+   │
+   ▼ claim atômico (UPDATE … RETURNING): só tentativas requesting/unknown SEM id no gateway, respeitando 30 s entre consultas
+   │ (job: unknown vencida ou requesting com > 2 min) — gatilhos simultâneos = UMA consulta
+   ▼ GET /v1/payments/search?external_reference=<ref>&sort=date_created&criteria=desc&limit=10 (só CONSULTA; filtro exato)
+   ├─ erro na consulta ─────────► continua unknown (query_<código>), próxima verificação com backoff
+   ├─ > 1 resultado ────────────► continua unknown (multiple_found), auditado para revisão humana — não escolhe
+   ├─ 0 resultados ─────────────► unknown (not_found_yet) até 10 min da tentativa; depois failed (not_found_at_provider)
+   └─ 1 resultado ──────────────► attachProviderPayment (transação + lock da linha):
+                                    id diferente já gravado → conflito auditado, nada muda
+                                    valor diferente → continua unknown (amount_mismatch), auditado
+                                    senão grava id + QR/boleto (GET do pagamento se a busca não trouxe), created,
+                                    e aplica a situação pelo applyPaymentStatus de sempre (aprovado → pedido pago,
+                                    estoque consumido UMA vez; recusado/cancelado → fluxo existente)
+webhook de cobrança sem linha pelo id → procura a tentativa pelo external_reference do pagamento → mesmo attach.
+```
+
+### Pedido, estoque, cliente, painel
+- **Pedido:** nunca duplicado nem apagado; continua `awaiting_payment` enquanto `unknown`. Cancelamento pelo painel é RECUSADO
+  enquanto houver tentativa `requesting`/`unknown` ("Use “Verificar situação” antes de cancelar") e o botão some.
+- **Estoque:** nenhuma regra nova. A reserva segue as regras existentes (expira pelo job `expire-reservations`; aprovação
+  re-reserva — Etapa 21). Consumo acontece só no `applyPaymentStatus(approved)`, idempotente: webhook antes da resposta + resposta
+  tardia = UM consumo (testado).
+- **Cliente:** "Estamos confirmando seu pagamento. Não é preciso pagar de novo…" + "Verificar agora"; nenhuma oferta de nova
+  cobrança, nenhum termo interno. `failed`: "Não foi possível gerar o pagamento e nada foi cobrado" + nova tentativa.
+- **Painel:** "Resultado não confirmado" no cartão do pedido; linha do pagamento "Resultado ainda não confirmado" / "Cobrança não
+  criada — nada foi cobrado"; aviso "Não gere outra cobrança nem cancele o pedido" com referência e últimas/próximas
+  verificações; botão "Verificar situação no Mercado Pago" (só consulta). Lista `/admin/pedidos` com aviso e filtro
+  `?pagamento=sem_confirmacao`; badge do menu; readiness `PAYMENTS_UNCONFIRMED` (WARNING).
+- **Cartão/PCI:** nada novo persistido; teste garante que o `cardToken` não aparece na linha nem na auditoria.
+
+### Janelas de queda (testadas)
+- **A** — tentativa gravada, processo cai antes de o gateway criar: `requesting` → job (2 min) → consulta vazia → `unknown` →
+  `failed` após 10 min → nova tentativa (nova chave). Nenhuma cobrança.
+- **B** — o gateway cria, processo cai antes da resposta: job encontra pela referência e completa. Uma cobrança.
+- **C** — resposta chega, gravação falha antes do commit (falha REAL do banco, trigger temporário no teste): continua
+  `requesting`; o cliente repetindo recebe a mesma tentativa (nenhuma chamada nova); conciliação completa. Uma cobrança.
+
+### Migration
+`20261007120000_payment_creation_reconciliation` — ADITIVA (colunas novas com default, backfill só marca legado `unknown`,
+2 índices). Rollback: `docs/rollback/20261007120000_payment_creation_reconciliation.down.sql` (recusa se houver
+`requesting`/`unknown`; preserva pagamentos). Provado em banco `_test` descartável: apply (22/22) → índice barra 2ª tentativa
+viva → rollback RECUSADO com linha `unknown` → rollback OK sem pendências (pagamento preservado) → reapply → `migrate status`
+em dia. Backup do `_test` antes de aplicar: `pg_dump` (fora do git).
+
+### Riscos residuais / interações
+- **R-06:** busca por `external_reference` verificada pelo código do SDK oficial (docs públicas bloqueadas nesta sessão), não
+  por chamada real — incluir no roteiro de homologação.
+- Cobrança que aparece no MP DEPOIS de a tentativa virar `failed` (> 10 min sem aparecer na busca) — testado: o webhook dela
+  procura a tentativa DONA da referência. Sem outra tentativa viva → anexa a ela e segue o fluxo normal (nada fica sem dono).
+  Com outra tentativa viva do mesmo pedido → o índice único barra a segunda viva, `payment.attach.conflict` é auditado, o
+  webhook fica "pagamento desconhecido" e a tentativa nova não é afetada: exige revisão manual (possível estorno). Janela de
+  10 min conservadora (`config/payments.ts` `creationReconcile.notFoundGraceMinutes`); ajustar na homologação (R-06).
+- Verificação manual de uma tentativa `requesting` recém-criada pode marcá-la `unknown` (seguro: só adia a liberação).
+- **R-38:** não tocado. Interação: nenhuma — o estorno usa o id do MP da cobrança, que agora existe também para tentativas
+  conciliadas; tentativa `failed` não tem id e não é estornável (correto: nada foi cobrado).
+- Refund (26C.3): só compatibilidade (gateways falsos ganharam `findPaymentsByReference`; rótulos de código novos).

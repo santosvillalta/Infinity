@@ -18,6 +18,7 @@ import { canTransition } from "@config/order-status";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.service";
 import { unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
+import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
@@ -33,6 +34,8 @@ export const orderFilterSchema = z.object({
   to: z.coerce.date().optional(),
   /** 26C.3: pedidos com estorno sem resultado confirmado pelo gateway (unknown / processing antigo). */
   estorno: z.enum(["sem_confirmacao"]).optional(),
+  /** R-37: pedidos com cobrança de resultado não confirmado (tentativa `unknown` / `requesting` antiga). */
+  pagamento: z.enum(["sem_confirmacao"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -44,6 +47,7 @@ export async function listOrders(user: SessionUser, raw: unknown) {
   const where: Prisma.OrderWhereInput = {
     ...(f.status ? { status: f.status } : {}),
     ...(f.estorno ? { refunds: { some: unconfirmedRefundWhere() } } : {}),
+    ...(f.pagamento ? { payments: { some: unconfirmedPaymentWhere() } } : {}),
     ...(f.from || f.to ? { placedAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
     ...(f.q
       ? { OR: [

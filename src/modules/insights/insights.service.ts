@@ -10,6 +10,7 @@
  *    operação/pedido exige `orders.read`; endereço completo nunca sai daqui (só cidade/UF).
  */
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
+import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -347,10 +348,12 @@ export async function getNavBadges(user: SessionUser): Promise<Record<string, { 
     const pv = await pendingAfterSalesCount();
     if (pv) b["/admin/pos-venda"] = { count: pv, severity: "atencao", hint: "solicitação(ões) que precisam de ação da equipe" };
   }
-  if (hasPermission(user, "refunds.execute")) {
-    // 26C.3: estorno com resultado NÃO confirmado pelo gateway — dinheiro possivelmente devolvido, valor reservado até verificar
-    const u = await unconfirmedRefundCount();
-    if (u) b["/admin/pedidos"] = { count: u, severity: "acao", hint: "estorno(s) com resultado não confirmado pelo Mercado Pago — verificar" };
+  {
+    // 26C.3 / R-37: estorno ou cobrança com resultado NÃO confirmado pelo gateway — dinheiro possivelmente movimentado
+    const u = hasPermission(user, "refunds.execute") ? await unconfirmedRefundCount() : 0;
+    const c = hasPermission(user, "orders.read") ? await unconfirmedPaymentCount() : 0;
+    if (u + c) b["/admin/pedidos"] = { count: u + c, severity: "acao",
+      hint: [u ? `${u} estorno(s)` : "", c ? `${c} cobrança(s)` : ""].filter(Boolean).join(" e ") + " com resultado não confirmado pelo Mercado Pago — verificar" };
   }
   if (hasPermission(user, "support.read")) {
     // Etapa 26: atendimentos aguardando a EQUIPE (fato objetivo; sem SLA nem "atrasado")

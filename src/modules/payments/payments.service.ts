@@ -22,9 +22,10 @@ import { env } from "@config/env";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { randomUUID } from "node:crypto";
 import { reconcileRefundsForPayment, requestRefund } from "./refunds.service";
+import { nextCreationReconcileAt, reconcilePaymentCreation, reconcilePendingCreations } from "./payment-creation.service";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
-import type { PaymentGateway } from "./ports/payment-gateway";
+import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "./ports/payment-gateway";
 import type { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordPurchase } from "@/modules/analytics/collect";
 import { isSafeResourceId, parseWebhookBody } from "./webhook-guard";
@@ -176,8 +177,29 @@ export async function payOrderAs(access: OrderAccess, raw: unknown) {
   return payOrder(raw);
 }
 
-/** Cria a cobrança para um pedido em `awaiting_payment`. O valor vem do pedido, nunca do navegador. */
-export async function payOrder(raw: unknown) {
+/**
+ * Tentativa de cobrança VIVA (R-37): em curso/desconhecida, ou criada com pagamento ativo. No máximo UMA por pedido (serviço
+ * sob lock + índice único `payments_one_live_attempt_uq`). Tentativa `failed` ou pagamento recusado/cancelado libera outra.
+ */
+export const LIVE_ATTEMPT: Prisma.PaymentWhereInput = { OR: [
+  { creationStatus: { in: ["requesting", "unknown"] } },
+  { creationStatus: "created", status: { in: ["pending", "in_analysis", "approved"] } },
+] };
+
+export type PayOutcome = { paymentId: string; status: PaymentStatus; reused: boolean; confirming: boolean; pixQrCode: string | null; pixQrBase64: string | null; boletoUrl: string | null; externalId: string | null };
+const outcome = (p: { id: string; status: PaymentStatus; creationStatus: string; pixQrCode: string | null; pixQrBase64: string | null; boletoUrl: string | null; externalId: string | null }, reused: boolean): PayOutcome =>
+  ({ paymentId: p.id, status: p.status, reused, confirming: p.creationStatus === "requesting" || p.creationStatus === "unknown", pixQrCode: p.pixQrCode, pixQrBase64: p.pixQrBase64, boletoUrl: p.boletoUrl, externalId: p.externalId });
+
+/**
+ * Cria a cobrança de um pedido em `awaiting_payment` (R-37). O valor vem do pedido, nunca do navegador.
+ *  1. sob FOR UPDATE do pedido: se já existe tentativa VIVA, devolve ESSA (clique duplo, duas abas, refresh, retry do
+ *     cliente) — em curso/desconhecida nunca gera outra cobrança (só consulta o gateway, com intervalo mínimo);
+ *  2. senão PERSISTE a tentativa ANTES da chamada: `requesting`, chave `pay-<id>` e referência exclusiva `INF-<nº>-<id>`;
+ *  3. UMA chamada ao gateway (timeout + falha classificada): criada → anexa; evidência de não criação → `failed` (o cliente
+ *     pode tentar de novo = nova tentativa, nova chave); QUALQUER outra falha → `unknown` (pode ter cobrado) → conciliação.
+ * Nada é apagado: a tentativa fica no histórico em qualquer resultado.
+ */
+export async function payOrder(raw: unknown): Promise<PayOutcome> {
   const input = payInputSchema.parse(raw);
   const order = await db.order.findUnique({ where: { id: input.orderId }, select: { id: true, number: true, status: true, totalCents: true, customerSnapshot: true } });
   if (!order) throw new NotFoundError("Pedido");
@@ -187,48 +209,87 @@ export async function payOrder(raw: unknown) {
   const gateway = getGateway();
   if (!gateway.isConfigured()) throw new PaymentUnavailableError();
 
-  // Idempotência + concorrência (Etapa 21): a verificação da cobrança existente e a criação do registro
-  // acontecem sob `FOR UPDATE` do pedido. Uma segunda chamada simultânea espera o lock e reaproveita.
   const snap = order.customerSnapshot as { name?: string; email?: string; document?: string | null; phone?: string | null };
   const claimed = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${order.id}::uuid FOR UPDATE`;
-    const existing = await tx.payment.findFirst({ where: { orderId: order.id, status: { in: ["pending", "in_analysis", "approved"] } } });
+    const existing = await tx.payment.findFirst({ where: { orderId: order.id, ...LIVE_ATTEMPT }, orderBy: { createdAt: "desc" } });
     if (existing) return { existing, payment: null };
-    const payment = await tx.payment.create({ data: { orderId: order.id, gateway: gateway.id, method: input.method, status: "pending", amountCents: order.totalCents, installments: input.installments } });
+    const id = randomUUID();
+    const payment = await tx.payment.create({ data: { id, orderId: order.id, gateway: gateway.id, method: input.method, status: "pending", amountCents: order.totalCents,
+      installments: input.installments, creationStatus: "requesting", attemptKey: `pay-${id}`, externalReference: `INF-${order.number}-${id}` } });
+    await audit({ actorType: "customer", action: "payment.create.requested", entityType: "payment", entityId: id,
+      after: { orderId: order.id, method: input.method, amountCents: order.totalCents, gateway: gateway.id, externalReference: payment.externalReference } }, tx);
     return { existing: null, payment };
   });
   if (claimed.existing) {
     const e = claimed.existing;
-    return { paymentId: e.id, status: e.status, reused: true, pixQrCode: e.pixQrCode, pixQrBase64: e.pixQrBase64, boletoUrl: e.boletoUrl, externalId: e.externalId };
+    // mesma tentativa lógica: NUNCA outra cobrança; com resultado desconhecido, aproveita para consultar o gateway
+    if (e.creationStatus === "unknown") await reconcilePaymentCreation(e.id, { trigger: "customer" }).catch(() => undefined);
+    return outcome(await db.payment.findUniqueOrThrow({ where: { id: e.id } }), true);
   }
   const payment = claimed.payment!;
 
-  let res;
+  let res: PaymentResult | null = null; let error: unknown = null;
   try {
     res = await gateway.createPayment({
       orderId: order.id, orderNumber: String(order.number), amountCents: order.totalCents, method: input.method, installments: input.installments,
       cardToken: input.cardToken, paymentMethodId: input.paymentMethodId, issuerId: input.issuerId,
       payer: { name: snap.name ?? "Cliente", email: snap.email ?? "", document: snap.document ?? null, phone: snap.phone ?? null },
-      description: `Pedido ${order.number}`, idempotencyKey: `order-${order.id}-${input.method}`,
+      description: `Pedido ${order.number}`, idempotencyKey: payment.attemptKey!, externalReference: payment.externalReference!,
     });
-  } catch (e) {
-    // não deixa cobrança fantasma: remove o registro (e suas transações) e audita a falha
-    await db.$transaction(async (tx) => {
-      await tx.paymentTransaction.deleteMany({ where: { paymentId: payment.id } });
-      await tx.payment.delete({ where: { id: payment.id } });
-    }).catch(() => undefined);
-    await audit({ actorType: "system", action: "payment.create.failed", entityType: "order", entityId: order.id, after: { method: input.method, error: String(e).slice(0, 300) } });
-    throw new PaymentUnavailableError();
+  } catch (e) { error = e; }
+
+  if (res) await attachProviderPayment(payment.id, { ...res, externalReference: payment.externalReference }, "create");
+  else {
+    const definitive = error instanceof GatewayCallError && error.outcome === "not_executed";
+    const code = error instanceof GatewayCallError ? error.code : "unexpected_error";
+    const moved = await db.payment.updateMany({ where: { id: payment.id, creationStatus: "requesting" },
+      data: definitive ? { creationStatus: "failed", failureCode: code } : { creationStatus: "unknown", failureCode: code, nextReconcileAt: nextCreationReconcileAt(new Date(), 0) } });
+    if (moved.count) await audit({ actorType: "system", action: definitive ? "payment.create.failed" : "payment.create.unknown", entityType: "payment", entityId: payment.id,
+      after: { orderId: order.id, method: input.method, amountCents: order.totalCents, code, externalReference: payment.externalReference } });
+    if (definitive && moved.count) throw new PaymentUnavailableError();
   }
+  return outcome(await db.payment.findUniqueOrThrow({ where: { id: payment.id } }), false);
+}
 
-  await db.payment.update({ where: { id: payment.id }, data: {
-    externalId: res.externalId, pixQrCode: res.pixQrCode ?? null, pixQrBase64: res.pixQrBase64 ?? null, pixExpiresAt: res.pixExpiresAt ?? null,
-    boletoUrl: res.boletoUrl ?? null, boletoBarcode: res.boletoBarcode ?? null, cardBrand: res.cardBrand ?? null, cardLast4: res.cardLast4 ?? null } });
-  await audit({ actorType: "customer", action: "payment.created", entityType: "payment", entityId: payment.id, after: { orderId: order.id, method: input.method, amountCents: order.totalCents, gateway: gateway.id, externalId: res.externalId } });
-  await applyPaymentStatus(payment.id, res.status, { source: "create", feeCents: res.feeCents, netCents: res.netCents, raw: res.raw });
-
-  const fresh = await db.payment.findUniqueOrThrow({ where: { id: payment.id } });
-  return { paymentId: fresh.id, status: fresh.status, reused: false, pixQrCode: fresh.pixQrCode, pixQrBase64: fresh.pixQrBase64, boletoUrl: fresh.boletoUrl, externalId: fresh.externalId };
+/**
+ * Anexa a cobrança do GATEWAY à tentativa local (R-37) — resposta da criação, webhook que chegou antes dela ou conciliação.
+ * Idempotente e sob lock da tentativa: o mesmo id do gateway só completa dados; id DIFERENTE ou valor divergente nunca são
+ * aceitos (auditados, tentativa segue desconhecida). Depois aplica a situação pelo fluxo de sempre (`applyPaymentStatus`).
+ */
+export async function attachProviderPayment(paymentId: string, remote: Omit<PaymentStatusResult, "externalId"> & { externalId: string }, source: "create" | "webhook" | "reconcile", externalEventId?: string | null) {
+  const r = await db.$transaction(async (tx) => {
+    const [p] = await tx.$queryRaw<{ external_id: string | null; creation_status: string; amount_cents: number; order_id: string; pix_qr_code: string | null }[]>`
+      SELECT external_id, creation_status, amount_cents, order_id, pix_qr_code FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+    if (!p) throw new NotFoundError("Pagamento");
+    if (p.external_id && p.external_id !== remote.externalId) {
+      await audit({ actorType: "system", action: "payment.attach.conflict", entityType: "payment", entityId: paymentId, after: { source, known: p.external_id, received: remote.externalId } }, tx);
+      return { ok: false as const };
+    }
+    if (remote.amountCents != null && remote.amountCents !== p.amount_cents) {
+      await tx.payment.update({ where: { id: paymentId }, data: { creationStatus: p.creation_status === "created" ? "created" : "unknown", lastReconcileCode: "amount_mismatch" } });
+      await audit({ actorType: "system", action: "payment.attach.amount_mismatch", entityType: "payment", entityId: paymentId, after: { source, expected: p.amount_cents, received: remote.amountCents } }, tx);
+      return { ok: false as const };
+    }
+    const keep = <T,>(v: T | null | undefined) => (v === undefined || v === null ? undefined : v);
+    await tx.payment.update({ where: { id: paymentId }, data: {
+      externalId: remote.externalId, creationStatus: "created", failureCode: null, nextReconcileAt: null,
+      pixQrCode: keep(remote.pixQrCode), pixQrBase64: keep(remote.pixQrBase64), pixExpiresAt: keep(remote.pixExpiresAt), boletoUrl: keep(remote.boletoUrl),
+      boletoBarcode: keep(remote.boletoBarcode), cardBrand: keep(remote.cardBrand), cardLast4: keep(remote.cardLast4) } });
+    if (p.creation_status !== "created" || !p.external_id)
+      await audit({ actorType: source === "create" ? "customer" : "system", action: "payment.created", entityType: "payment", entityId: paymentId,
+        after: { orderId: p.order_id, externalId: remote.externalId, source, previous: p.creation_status } }, tx);
+    return { ok: true as const };
+  }).catch(async (e) => {
+    // o mesmo id do gateway já está em OUTRA linha (não deveria acontecer): nada é sobrescrito
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      await audit({ actorType: "system", action: "payment.attach.conflict", entityType: "payment", entityId: paymentId, after: { source, received: remote.externalId, reason: "unique" } });
+      return { ok: false as const };
+    }
+    throw e;
+  });
+  if (r.ok) await applyPaymentStatus(paymentId, remote.status, { source: source === "create" ? "create" : source === "webhook" ? "webhook" : "poll", externalEventId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw });
+  return r;
 }
 
 export type WebhookOutcome = { accepted: boolean; duplicated: boolean; processed: boolean; reason?: string; changed?: boolean; paymentId?: string; httpStatus: 200 | 400 | 401 | 413 | 415 };
@@ -274,6 +335,20 @@ export async function handleWebhook(provider: string, headers: Record<string, st
   try {
     const remote = await gateway.getPayment(check.resourceId);
     const payment = await db.payment.findFirst({ where: { externalId: remote.externalId } });
+    // R-37: o webhook pode chegar ANTES da resposta da criação (ou ela se perdeu): a referência EXCLUSIVA da tentativa liga a
+    // cobrança à tentativa local — um pagamento só, nunca um segundo por falta da resposta
+    if (!payment && remote.externalReference) {
+      const attempt = await db.payment.findFirst({ where: { externalReference: remote.externalReference, externalId: null } });
+      if (attempt) {
+        const a = await attachProviderPayment(attempt.id, remote, "webhook", externalId);
+        if (a.ok) {
+          await reconcileRefundsForPayment(attempt.id).catch(() => undefined);
+          await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: null } });
+          return { accepted: true, duplicated, processed: true, changed: true, paymentId: attempt.id, httpStatus: 200 };
+        }
+        // conflito/valor divergente: auditado no anexo; nenhuma situação é aplicada à tentativa (segue "desconhecido")
+      }
+    }
     if (!payment) {
       await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: "pagamento desconhecido" } });
       return { accepted: true, duplicated, processed: false, reason: "pagamento desconhecido", httpStatus: 200 };
@@ -315,7 +390,9 @@ export async function pollPendingPayments(olderThanMinutes: number = paymentsCon
       if (r.changed) changed += 1;
     } catch { /* gateway indisponível: tenta na próxima rodada */ }
   }
-  return { checked: pending.length, changed, reconciled };
+  // R-37: tentativas de cobrança com resultado desconhecido / em curso há tempo demais (só consulta; lote, claim e backoff)
+  const creations = await reconcilePendingCreations();
+  return { checked: pending.length, changed, reconciled, creations };
 }
 
 /**
@@ -341,7 +418,10 @@ export async function cancelOrderPayment(user: SessionUser, orderId: string, rea
   // pedido com pagamento aprovado exige estorno (não se cancela dinheiro recebido por aqui)
   const approved = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded"] } } });
   if (approved) throw new ConflictError("Este pedido já foi pago: faça o estorno do pagamento em vez de cancelar.", "status");
-  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["pending", "in_analysis"] } } });
+  // R-37: cobrança com resultado desconhecido pode ter sido criada (e paga) no gateway — cancelar agora seria no escuro
+  const unconfirmed = await db.payment.findFirst({ where: { orderId, creationStatus: { in: ["requesting", "unknown"] } } });
+  if (unconfirmed) throw new ConflictError("O resultado da cobrança deste pedido ainda não foi confirmado pelo Mercado Pago. Use “Verificar situação” antes de cancelar.", "status");
+  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["pending", "in_analysis"] }, creationStatus: "created" } });
   if (payment?.externalId) { const gateway = getGateway(payment.gateway); await gateway.cancel(payment.externalId).catch(() => undefined); }
   if (payment) await applyPaymentStatus(payment.id, "cancelled", { source: "manual", raw: { reason } });
   else {
@@ -353,9 +433,17 @@ export async function cancelOrderPayment(user: SessionUser, orderId: string, rea
   }
 }
 
+/** R-37: cliente pede para verificar a cobrança com resultado não confirmado do PRÓPRIO pedido (só consulta). */
+export async function verifyPaymentAsCustomer(access: OrderAccess, orderId: string) {
+  if (!z.string().uuid().safeParse(orderId).success || !(await canAccessOrder(orderId, access))) throw new NotFoundError("Pedido");
+  const p = await db.payment.findFirst({ where: { orderId, creationStatus: { in: ["requesting", "unknown"] } }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  if (!p) return { status: "skipped" as const };
+  return reconcilePaymentCreation(p.id, { trigger: "customer" });
+}
+
 /** Situação do pagamento para a página pública do pedido (sem dados internos). */
 export async function getPublicPaymentState(orderId: string) {
   const p = await db.payment.findFirst({ where: { orderId }, orderBy: { createdAt: "desc" },
-    select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, boletoBarcode: true, cardBrand: true, cardLast4: true } });
+    select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, boletoBarcode: true, cardBrand: true, cardLast4: true, creationStatus: true } });
   return p;
 }

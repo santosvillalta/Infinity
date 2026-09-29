@@ -9,7 +9,7 @@ import { env } from "@config/env";
 import { GatewayCallError, type CreatePaymentInput, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund, type ProviderRefundStatus, type RefundResult, type WebhookVerification } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 
-type MpPayment = { id?: number | string; status?: string; status_detail?: string; transaction_amount?: number;
+type MpPayment = { id?: number | string; status?: string; status_detail?: string; transaction_amount?: number; external_reference?: string | null;
   point_of_interaction?: { transaction_data?: { qr_code?: string; qr_code_base64?: string; expiration_date?: string } };
   transaction_details?: { external_resource_url?: string }; barcode?: { content?: string };
   card?: { last_four_digits?: string }; payment_method_id?: string;
@@ -31,6 +31,8 @@ const methodToMp: Record<PaymentMethod, string | undefined> = { pix: "pix", bole
 
 /** Id de pagamento do Mercado Pago: numérico (26A.7). Qualquer outra coisa não chega à URL da API. */
 export const MP_PAYMENT_ID = /^\d{1,20}$/;
+/** R-37: referência da tentativa (`INF-<nº do pedido>-<uuid>`, ou o nº do pedido em pagamentos antigos). Só isso vai à query. */
+export const MP_EXTERNAL_REFERENCE = /^[A-Za-z0-9-]{1,64}$/;
 
 type MpRefund = { id?: number | string; payment_id?: number | string; amount?: number; status?: string; date_created?: string };
 
@@ -100,7 +102,7 @@ export function classifyTransportError(e: unknown): GatewayCallError {
  * nome do titular e dígitos do cartão — nada disso é necessário para conciliar, então não é persistido.
  */
 export function safeRaw(p: MpPayment & Record<string, unknown>) {
-  const pick = ["id", "status", "status_detail", "transaction_amount", "currency_id", "payment_method_id", "payment_type_id", "installments", "date_created", "date_approved", "date_last_updated", "live_mode"] as const;
+  const pick = ["id", "status", "status_detail", "transaction_amount", "currency_id", "payment_method_id", "payment_type_id", "installments", "date_created", "date_approved", "date_last_updated", "live_mode", "external_reference"] as const;
   return Object.fromEntries(pick.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
 }
 
@@ -154,20 +156,41 @@ export class MercadoPagoGateway implements PaymentGateway {
       payment_method_id: input.paymentMethodId ?? methodToMp[input.method],
       payer: { email: input.payer.email, first_name: first, last_name: restName.join(" ") || first,
         ...(input.payer.document ? { identification: { type: input.payer.document.length > 11 ? "CNPJ" : "CPF", number: input.payer.document } } : {}) },
-      external_reference: input.orderNumber,
+      external_reference: input.externalReference,
       ...(input.cardToken ? { token: input.cardToken, installments: input.installments ?? 1, ...(input.issuerId ? { issuer_id: input.issuerId } : {}) } : {}),
     };
+    // R-37: a chamada já sai com timeout e falha classificada (`call`); 2xx sem pagamento identificável = o pedido CHEGOU e
+    // pode ter criado a cobrança → desconhecido (nunca "falhou")
     const p = await this.call<MpPayment>("/v1/payments", { method: "POST", body: JSON.stringify(body), idempotencyKey: input.idempotencyKey });
-    if (!p?.id) throw new Error("Gateway não retornou o pagamento");
+    if (!p?.id || !MP_PAYMENT_ID.test(String(p.id))) throw new GatewayCallError("unknown", "invalid_response");
     return this.toResult(p);
+  }
+
+  /** Pagamento completo (situação, valor, referência da tentativa e dados de pagamento — QR/boleto) para conciliar. */
+  private toStatus(p: MpPayment): PaymentStatusResult {
+    const r = this.toResult(p);
+    return { externalId: r.externalId, status: r.status, statusDetail: r.statusDetail, feeCents: r.feeCents, netCents: r.netCents,
+      amountCents: p.transaction_amount != null ? Math.round(p.transaction_amount * 100) : null, raw: r.raw, externalReference: p.external_reference ?? null,
+      pixQrCode: r.pixQrCode, pixQrBase64: r.pixQrBase64, pixExpiresAt: r.pixExpiresAt, boletoUrl: r.boletoUrl, boletoBarcode: r.boletoBarcode, cardBrand: r.cardBrand, cardLast4: r.cardLast4 };
   }
 
   async getPayment(externalId: string): Promise<PaymentStatusResult> {
     if (!MP_PAYMENT_ID.test(externalId)) throw new Error("Identificador de pagamento inválido");
     const p = await this.call<MpPayment>(`/v1/payments/${externalId}`, { method: "GET" });
-    if (!p?.id) throw new Error("Pagamento não encontrado no gateway");
-    const r = this.toResult(p);
-    return { externalId: r.externalId, status: r.status, statusDetail: r.statusDetail, feeCents: r.feeCents, netCents: r.netCents, amountCents: p.transaction_amount != null ? Math.round(p.transaction_amount * 100) : null, raw: r.raw };
+    if (!p?.id) throw new GatewayCallError("unknown", "invalid_response");
+    return this.toStatus(p);
+  }
+
+  /**
+   * R-37 — cobranças com esta `external_reference` EXATA (GET /v1/payments/search; SDK oficial `payment.search`). Só consulta.
+   * A referência é exclusiva da tentativa, então 0 = não criada (depois da janela de tolerância), 1 = a cobrança da tentativa.
+   */
+  async findPaymentsByReference(externalReference: string): Promise<PaymentStatusResult[]> {
+    if (!MP_EXTERNAL_REFERENCE.test(externalReference)) throw new GatewayCallError("not_executed", "invalid_reference");
+    const q = new URLSearchParams({ external_reference: externalReference, sort: "date_created", criteria: "desc", limit: "10" });
+    const r = await this.call<{ results?: unknown }>(`/v1/payments/search?${q}`, { method: "GET" });
+    if (!r || !Array.isArray(r.results)) throw new GatewayCallError("unknown", "invalid_response");
+    return (r.results as MpPayment[]).filter((p) => p && p.id != null && MP_PAYMENT_ID.test(String(p.id)) && p.external_reference === externalReference).map((p) => this.toStatus(p));
   }
 
   /**

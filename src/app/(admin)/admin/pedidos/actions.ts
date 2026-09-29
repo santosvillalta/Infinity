@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { fromDecimal } from "@/lib/money";
 import { changeOrderStatus, registerShipment, cancelOrder, refundOrder, setInternalNote } from "@/modules/orders/orders.service";
+import { verifyPaymentCreation } from "@/modules/payments/payment-creation.service";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
 const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
@@ -40,4 +41,16 @@ export async function refundAction(fd: FormData) {
 export async function noteAction(fd: FormData) {
   const id = String(fd.get("orderId"));
   done(id, await runAdminAction(async (u) => { await setInternalNote(u, id, String(fd.get("note") ?? "")); }));
+}
+
+/** R-37 — "Verificar situação no Mercado Pago" de uma cobrança com resultado não confirmado: só CONSULTA (nunca cobra). */
+export async function verifyPaymentCreationAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  let warning: string | undefined;
+  done(id, await runAdminAction(async (u) => {
+    const r = await verifyPaymentCreation(u, String(fd.get("paymentId") ?? ""));
+    if (r.status === "unknown" || r.status === "skipped") warning = r.code === "cooldown" ? "Verificado há poucos segundos — aguarde um instante antes de consultar de novo."
+      : "Ainda sem confirmação do Mercado Pago. Não gere outra cobrança; a verificação automática continua.";
+    if (r.status === "failed") warning = "Verificado: o Mercado Pago NÃO criou esta cobrança. Nada foi cobrado — o cliente pode gerar um novo pagamento.";
+  }), warning);
 }

@@ -40,6 +40,7 @@ class SlowGateway implements PaymentGateway {
   async getPayment(externalId: string): Promise<PaymentStatusResult> { await new Promise((r) => setTimeout(r, 10)); return { externalId, status: this.status }; }
   async refund(externalId: string) { return { externalId, refundedCents: 0, status: "refunded" as const }; }
   async listRefunds() { return []; }
+  async findPaymentsByReference() { return []; }
   async cancel() {}
   verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
     const id = q["data.id"] ?? null; return { valid: !!id, externalEventId: id ? `${id}:${q.ts ?? "1"}` : null, resourceId: id };

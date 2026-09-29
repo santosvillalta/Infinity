@@ -12,7 +12,8 @@
  * Uso: `tsx scripts/e2e/prepare-stage25.ts` (cenários fixos; idempotente) · `--fresh` (um pedido entregue + devolução
  * aprovada NOVOS para o E2E operar sem depender de estado anterior; imprime JSON) · `--refund-probe` (26C.3: um pedido PAGO
  * e não expedido NOVO, pagamento no gateway de teste — o E2E estorna R$ 0,17, que o gateway de teste EXECUTA e perde a
- * resposta; imprime JSON).
+ * resposta; imprime JSON) · `--payment-probe` (R-37: um pedido AGUARDANDO PAGAMENTO novo; a cobrança Pix é pedida pelo serviço
+ * real ao gateway de teste em modo `exec_timeout` — o gateway CRIA a cobrança e a resposta se perde; imprime JSON).
  */
 import { db } from "@/lib/db";
 import { roles } from "@config/roles";
@@ -20,7 +21,8 @@ import { assertNotProduction } from "@/lib/runtime-guard";
 import { hashPassword } from "@/lib/password";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
-import { applyPaymentStatus } from "@/modules/payments/payments.service";
+import { applyPaymentStatus, payOrder, setGatewayForTests } from "@/modules/payments/payments.service";
+import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-gateway";
 import { changeOrderStatus, registerShipment } from "@/modules/orders/orders.service";
 import { createAfterSalesRequest, changeAfterSalesStatus, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
 import { authorizeReturn, createReturnShipment, inspectReturnItem, receiveReturn } from "@/modules/returns/returns.service";
@@ -93,6 +95,16 @@ async function main() {
     if (!fabio) throw new Error("Rode primeiro sem --refund-probe.");
     const o = await order(fabio.id); await pay(o.id);
     console.log(JSON.stringify({ orderId: o.id, orderNumber: o.number }));
+    return db.$disconnect();
+  }
+  if (process.argv.includes("--payment-probe")) {
+    if (!fabio) throw new Error("Rode primeiro sem --payment-probe.");
+    const o = await order(fabio.id);
+    // só NESTE processo de fixture: o gateway de teste cria a cobrança e "perde" a resposta (timeout)
+    setGatewayForTests(new FixturePaymentGateway()); process.env.FIXTURE_PAYMENT_CREATE = "exec_timeout";
+    const r = await payOrder({ orderId: o.id, method: "pix" });
+    if (!r.confirming) throw new Error("fixture R-37: esperado resultado não confirmado");
+    console.log(JSON.stringify({ orderId: o.id, orderNumber: o.number, paymentId: r.paymentId }));
     return db.$disconnect();
   }
   if (fresh) {

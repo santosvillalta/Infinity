@@ -84,6 +84,9 @@ export const REFUND_CODE_LABEL: Record<string, string> = {
   not_found_at_provider: "não existe no meio de pagamento após a janela de verificação", provider_rejected: "recusado pelo meio de pagamento",
   provider_cancelled: "cancelado no meio de pagamento", found_rejected: "recusado pelo meio de pagamento", found_cancelled: "cancelado no meio de pagamento",
   gateway_rejected: "recusado pelo meio de pagamento", cancelled_by_operator: "cancelado pela equipe",
+  // R-37 (criação de cobrança)
+  multiple_found: "mais de uma cobrança com a mesma referência — revisar no Mercado Pago", attach_refused: "cobrança do meio de pagamento não confere com o pedido",
+  legacy_no_external_id: "cobrança antiga sem identificador do meio de pagamento", found: "confirmado no meio de pagamento", amount_mismatch_payment: "valor divergente",
 };
 export function refundCodeLabel(code: string | null | undefined) {
   if (!code) return null;

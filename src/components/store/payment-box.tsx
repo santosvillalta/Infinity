@@ -1,10 +1,10 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Check, Loader2, Lock, MessageCircle, QrCode, Receipt } from "lucide-react";
-import { payOrderAction, type PayState } from "@/app/(storefront)/pedido/[id]/actions";
+import { Check, Clock, Loader2, Lock, MessageCircle, QrCode, Receipt, RefreshCw } from "lucide-react";
+import { payOrderAction, verifyPaymentAction, type PayState } from "@/app/(storefront)/pedido/[id]/actions";
 import { formatBRL } from "@/lib/money";
 
-type Payment = { method: string; status: string; installments: number; pixQrCode: string | null; pixQrBase64: string | null; pixExpiresAt: Date | null; boletoUrl: string | null; boletoBarcode: string | null; cardBrand: string | null; cardLast4: string | null } | null;
+type Payment = { method: string; status: string; installments: number; pixQrCode: string | null; pixQrBase64: string | null; pixExpiresAt: Date | null; boletoUrl: string | null; boletoBarcode: string | null; cardBrand: string | null; cardLast4: string | null; creationStatus?: string } | null;
 
 const STATUS_LABEL: Record<string, string> = { pending: "Aguardando pagamento", in_analysis: "Pagamento em análise", approved: "Pagamento aprovado", rejected: "Pagamento recusado", cancelled: "Pagamento cancelado", refunded: "Pagamento estornado", partially_refunded: "Estorno parcial", chargeback: "Contestado" };
 const METHODS = [{ code: "pix", label: "PIX", Icon: QrCode }, { code: "boleto", label: "Boleto", Icon: Receipt }] as const;
@@ -16,13 +16,25 @@ const METHODS = [{ code: "pix", label: "PIX", Icon: QrCode }, { code: "boleto", 
  */
 export function PaymentBox({ orderId, email, status, payment, gatewayReady, whatsappUrl, totalCents, preferred }: { orderId: string; email: string | null; status: string; payment: Payment; gatewayReady: boolean; whatsappUrl: string | null; totalCents: number; preferred: string | null }) {
   const [state, action, pending] = useActionState<PayState, FormData>(payOrderAction, {});
+  const [vState, verify, verifying] = useActionState<PayState, FormData>(verifyPaymentAction, {});
   const [method, setMethod] = useState<string>(preferred === "boleto" ? "boleto" : "pix");
   if (status === "cancelled") return <section className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">Este pedido foi cancelado.</section>;
-  const retry = payment && (payment.status === "rejected" || payment.status === "cancelled");
+  // R-37: a cobrança pode ter sido criada e a resposta se perdeu — nem "recusado" nem "aprovado", e NUNCA "pague de novo"
+  if (payment && (payment.creationStatus === "requesting" || payment.creationStatus === "unknown")) return (
+    <section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-payment-state="confirming">
+      <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
+      <p role="status" className="flex items-start gap-2 font-medium"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Estamos confirmando seu pagamento.</p>
+      <p className="mt-1 text-st-muted">Não é preciso pagar de novo. Assim que o Mercado Pago confirmar, as instruções de pagamento aparecem aqui.</p>
+      {vState.error && <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{vState.error}</p>}
+      <form action={verify} className="mt-3"><input type="hidden" name="orderId" value={orderId} />
+        <button disabled={verifying} className="st-btn st-btn-secondary min-h-11">{verifying ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Verificando…</> : <><RefreshCw className="h-4 w-4" aria-hidden />Verificar agora</>}</button>
+      </form>
+    </section>);
+  const retry = payment && (payment.status === "rejected" || payment.status === "cancelled" || payment.creationStatus === "failed");
 
   return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
     <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
-    {payment && <p className="mb-3 font-medium">{STATUS_LABEL[payment.status] ?? "Situação do pagamento em atualização"}{payment.cardLast4 ? ` · cartão final ${payment.cardLast4}` : ""}</p>}
+    {payment && payment.creationStatus !== "failed" && <p className="mb-3 font-medium">{STATUS_LABEL[payment.status] ?? "Situação do pagamento em atualização"}{payment.cardLast4 ? ` · cartão final ${payment.cardLast4}` : ""}</p>}
     {state.error && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{state.error}</p>}
 
     {payment?.status === "approved" ? <p>Recebemos seu pagamento. Já vamos preparar o envio.</p>
@@ -39,7 +51,7 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
           <input type="hidden" name="orderId" value={orderId} />
           {email && <input type="hidden" name="email" value={email} />}
           <input type="hidden" name="method" value={method} />
-          {retry && <p>Não foi possível concluir o pagamento. Tente novamente ou escolha outra forma.</p>}
+          {retry && <p>{payment?.creationStatus === "failed" ? "Não foi possível gerar o pagamento e nada foi cobrado. Tente novamente ou escolha outra forma." : "Não foi possível concluir o pagamento. Tente novamente ou escolha outra forma."}</p>}
           <fieldset><legend className="mb-2 font-medium">Forma de pagamento</legend>
             <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">
               {METHODS.map(({ code, label, Icon }) => { const on = method === code;

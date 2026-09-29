@@ -33,6 +33,7 @@ class FakeGateway implements PaymentGateway {
   async getPayment(externalId: string): Promise<PaymentStatusResult> { return { externalId, status: this.status }; }
   async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: (amountCents != null ? "partially_refunded" : "refunded") as PaymentStatus }; }
   async listRefunds() { return []; }
+  async findPaymentsByReference() { return []; }
   async cancel() {}
   verifyWebhook() { return { valid: false, externalEventId: null, resourceId: null }; }
 }
