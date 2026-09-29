@@ -13,7 +13,9 @@
  * aprovada NOVOS para o E2E operar sem depender de estado anterior; imprime JSON) · `--refund-probe` (26C.3: um pedido PAGO
  * e não expedido NOVO, pagamento no gateway de teste — o E2E estorna R$ 0,17, que o gateway de teste EXECUTA e perde a
  * resposta; imprime JSON) · `--payment-probe` (R-37: um pedido AGUARDANDO PAGAMENTO novo; a cobrança Pix é pedida pelo serviço
- * real ao gateway de teste em modo `exec_timeout` — o gateway CRIA a cobrança e a resposta se perde; imprime JSON).
+ * real ao gateway de teste em modo `exec_timeout` — o gateway CRIA a cobrança e a resposta se perde; imprime JSON) ·
+ * `--exception-probe` (R-37: dois pedidos NOVOS com dinheiro recebido fora do fluxo normal — Pix pago depois de a reserva
+ * vencer e o estoque acabar [pago sem estoque] e Pix pago depois do cancelamento; imprime JSON).
  */
 import { db } from "@/lib/db";
 import { roles } from "@config/roles";
@@ -21,7 +23,8 @@ import { assertNotProduction } from "@/lib/runtime-guard";
 import { hashPassword } from "@/lib/password";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
-import { applyPaymentStatus, payOrder, setGatewayForTests } from "@/modules/payments/payments.service";
+import { applyPaymentStatus, cancelOrderPayment, payOrder, setGatewayForTests } from "@/modules/payments/payments.service";
+import { expireReservations, getStock, recordMovement } from "@/modules/inventory/inventory.service";
 import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-gateway";
 import { changeOrderStatus, registerShipment } from "@/modules/orders/orders.service";
 import { createAfterSalesRequest, changeAfterSalesStatus, resetAfterSalesLimiterForTests } from "@/modules/after-sales/after-sales.service";
@@ -105,6 +108,29 @@ async function main() {
     const r = await payOrder({ orderId: o.id, method: "pix" });
     if (!r.confirming) throw new Error("fixture R-37: esperado resultado não confirmado");
     console.log(JSON.stringify({ orderId: o.id, orderNumber: o.number, paymentId: r.paymentId }));
+    return db.$disconnect();
+  }
+  if (process.argv.includes("--exception-probe")) {
+    if (!fabio) throw new Error("Rode primeiro sem --exception-probe.");
+    // R-37 — dinheiro recebido fora do fluxo normal, pelos SERVIÇOS reais (gateway de teste, só neste processo):
+    setGatewayForTests(new FixturePaymentGateway()); process.env.FIXTURE_PAYMENT_CREATE = "ok";
+    const pid = (await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } })).id;
+    // (1) Pix gerado → a reserva vence (job real) → o estoque acaba → o Pix antigo é pago: PAGO SEM ESTOQUE (exceção aberta).
+    //     O esgotamento é temporário e desfeito logo depois (E2E roda com 1 worker: nenhum outro spec corre em paralelo).
+    const s = await order(fabio.id);
+    const ps = await payOrder({ orderId: s.id, method: "pix" });
+    await db.stockReservation.updateMany({ where: { orderId: s.id, status: "active" }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+    await expireReservations(new Date());
+    const avail = (await getStock(pid)).available;
+    await recordMovement(admin, { productId: pid, type: "out", quantity: avail, note: "fixture R-37: esgotamento temporário" });
+    await applyPaymentStatus(ps.paymentId, "approved", { source: "webhook", raw: { fixture: true } });
+    await recordMovement(admin, { productId: pid, type: "in_", quantity: avail, note: "fixture R-37: estoque restaurado" });
+    // (2) Pix gerado → pedido cancelado pela equipe → o Pix antigo é pago: PAGO EM PEDIDO CANCELADO (exceção aberta)
+    const c = await order(fabio.id);
+    const pc = await payOrder({ orderId: c.id, method: "pix" });
+    await cancelOrderPayment(admin, c.id, "fixture R-37: cliente desistiu");
+    await applyPaymentStatus(pc.paymentId, "approved", { source: "webhook", raw: { fixture: true } });
+    console.log(JSON.stringify({ stock: { orderId: s.id, orderNumber: s.number }, cancelled: { orderId: c.id, orderNumber: c.number } }));
     return db.$disconnect();
   }
   if (fresh) {

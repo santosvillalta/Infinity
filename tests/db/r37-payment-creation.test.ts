@@ -10,49 +10,13 @@ import { admin, atendimento, ctx, customer, estoque, leitor, orderFor, setupStor
 import * as Pay from "@/modules/payments/payments.service";
 import { reconcilePaymentCreation, reconcilePendingCreations, verifyPaymentCreation, unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadopago-gateway";
-import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { runReadiness } from "@/modules/ops/readiness";
 import { paymentsConfig } from "@config/payments";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 
 // ------------------------------------------------------------------ gateway falso programável (lado do "Mercado Pago")
-type Mode = "ok" | "reject" | "lost_before" | "exec_timeout" | "exec_reset" | "exec_500" | "exec_invalid" | "exec_plain_error" | "hang" | "hang_before";
-let seq = 5_000_000_000;   // ids do gateway únicos na execução inteira (externalId é único no banco)
-type Charge = { externalId: string; key: string; ref: string; amountCents: number; method: string; status: PaymentStatus };
-class FakeMP implements PaymentGateway {
-  id = "teste"; modes: Mode[] = []; searchDown = false; statusOnCreate: PaymentStatus = "pending";
-  charges: Charge[] = []; calls = 0; hangs: ((r: PaymentResult) => void)[] = []; delayMs = 0;
-  isConfigured() { return true; }
-  async createPayment(i: Parameters<PaymentGateway["createPayment"]>[0]): Promise<PaymentResult> {
-    this.calls += 1;
-    if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
-    const m = this.modes.shift() ?? "ok";
-    if (m === "reject") throw new GatewayCallError("not_executed", "http_400", 400);
-    if (m === "lost_before") throw new GatewayCallError("unknown", "timeout");
-    if (m === "hang_before") return new Promise<PaymentResult>((res) => this.hangs.push(res));
-    let c = this.charges.find((x) => x.key === i.idempotencyKey);                 // idempotência do gateway
-    if (!c) { c = { externalId: String(++seq), key: i.idempotencyKey, ref: i.externalReference, amountCents: i.amountCents, method: i.method, status: this.statusOnCreate }; this.charges.push(c); }
-    const ok: PaymentResult = { externalId: c.externalId, status: c.status, pixQrCode: `QR-${c.externalId}` };
-    if (m === "exec_timeout") throw new GatewayCallError("unknown", "timeout");
-    if (m === "exec_reset") throw new GatewayCallError("unknown", "connection_reset");
-    if (m === "exec_500") throw new GatewayCallError("unknown", "http_500", 500);
-    if (m === "exec_invalid") throw new GatewayCallError("unknown", "invalid_response");
-    if (m === "exec_plain_error") throw new Error("qualquer coisa inesperada");
-    if (m === "hang") return new Promise<PaymentResult>((res) => this.hangs.push(res));
-    return ok;
-  }
-  private view(c: Charge): PaymentStatusResult { return { externalId: c.externalId, status: c.status, amountCents: c.amountCents, externalReference: c.ref, pixQrCode: `QR-${c.externalId}` }; }
-  async getPayment(externalId: string) { const c = this.charges.find((x) => x.externalId === externalId); if (!c) throw new GatewayCallError("unknown", "http_404"); return this.view(c); }
-  async findPaymentsByReference(ref: string) { if (this.searchDown) throw new GatewayCallError("unknown", "http_503", 503); return this.charges.filter((x) => x.ref === ref).map((c) => this.view(c)); }
-  async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: "partially_refunded" as const }; }
-  async listRefunds() { return []; }
-  async cancel() { /* nada */ }
-  verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
-    return { valid: true, externalEventId: `${q["data.id"]}:${randomUUID()}`, resourceId: q["data.id"] ?? null };
-  }
-  chargedFor(orderNumber: string) { return this.charges.filter((c) => c.ref.startsWith(`INF-${orderNumber}-`)); }
-}
+import { FakeMP, nextGatewayId, type Mode } from "./helpers/fake-mp";
 
 const A = { id: "", email: "ana.r37@exemplo.com" };
 let fake: FakeMP;
@@ -151,21 +115,25 @@ describe("17 — resultados da criação", () => {
     fake.searchDown = true;
     expect(await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(60) })).toMatchObject({ status: "unknown", code: "query_http_503" });
     fake.searchDown = false;
-    fake.charges.push({ ...fake.charges[0], externalId: String(++seq), key: "outra" });
+    fake.charges.push({ ...fake.charges[0], externalId: nextGatewayId(), key: "outra" });
     expect(await reconcilePaymentCreation(r.paymentId, { trigger: "manual", actor: admin, now: later(61) })).toMatchObject({ status: "unknown", code: "multiple_found" });
     expect(await audits("payment.reconcile.checked", r.paymentId)).toBe(2);
   });
-  it.each([["pending", "awaiting_payment"], ["approved", "paid"], ["rejected", "cancelled"]] as [PaymentStatus, string][])("situação na criação %s → pedido %s pelo fluxo de sempre", async (st, pedido) => {
+  // recusa na criação encerra a TENTATIVA (decisão R-37 de 29/09/2026 — antes cancelava o pedido)
+  it.each([["pending", "awaiting_payment"], ["approved", "paid"], ["rejected", "awaiting_payment"]] as [PaymentStatus, string][])("situação na criação %s → pedido %s", async (st, pedido) => {
     const o = await order100(); fake.statusOnCreate = st;
     await pay(o.orderId);
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe(pedido);
   });
-  it("cobrança expirada/cancelada no gateway (webhook) cancela o pedido pelo fluxo existente", async () => {
+  it("cobrança expirada/cancelada no gateway (webhook) encerra a tentativa; o pedido aceita NOVA cobrança (nova chave)", async () => {
     const o = await order100();
-    await pay(o.orderId);
+    const r1 = await pay(o.orderId);
     fake.charges[0].status = "cancelled";
     await webhook(fake.charges[0].externalId);
-    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("cancelled");
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
+    const r2 = await pay(o.orderId);
+    expect(r2.paymentId).not.toBe(r1.paymentId);
+    expect(fake.charges.map((c) => c.key)).toEqual([`pay-${r1.paymentId}`, `pay-${r2.paymentId}`]);
   });
 });
 
@@ -177,7 +145,7 @@ describe("cobrança TARDIA (aparece no gateway depois de a tentativa virar `fail
     const t = await db.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
     expect(t.creationStatus).toBe("failed");
     // o gateway "materializa" a cobrança daquela tentativa só agora
-    fake.charges.push({ externalId: String(++seq), key: t.attemptKey!, ref: t.externalReference!, amountCents: t.amountCents, method: "pix", status: "pending" });
+    fake.charges.push({ externalId: nextGatewayId(), key: t.attemptKey!, ref: t.externalReference!, amountCents: t.amountCents, method: "pix", status: "pending" });
     return t;
   };
   it("sem outra tentativa viva: o webhook liga a cobrança tardia à tentativa dona da referência (nada fica sem dono)", async () => {
@@ -319,7 +287,7 @@ describe("11/13 — pedido, admin, RBAC e acesso do cliente", () => {
   it("legado (antes da R-37): pendente sem id no gateway e sem referência própria concilia pelo nº do pedido só com UMA do mesmo valor", async () => {
     const o = await order100();
     const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: 10_000, creationStatus: "unknown", nextReconcileAt: new Date() } });
-    fake.charges.push({ externalId: String(++seq), key: "legado", ref: String(o.orderNumber), amountCents: 10_000, method: "pix", status: "pending" });
+    fake.charges.push({ externalId: nextGatewayId(), key: "legado", ref: String(o.orderNumber), amountCents: 10_000, method: "pix", status: "pending" });
     expect(await reconcilePaymentCreation(p.id, { trigger: "manual", actor: admin })).toMatchObject({ status: "created" });
   });
 });

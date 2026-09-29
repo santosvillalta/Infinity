@@ -40,5 +40,29 @@ export const paymentsConfig = {
     batch: 20,
     /** Intervalo mínimo entre consultas da MESMA tentativa (cliente, painel, webhook e job juntos). */
     cooldownSeconds: 30,
+    /**
+     * Reserva PRESERVADA enquanto a cobrança do pedido tem resultado desconhecido (`requesting`/`unknown`): o job de expiração
+     * não libera a reserva — o dinheiro pode já existir no gateway. TETO RÍGIDO contado da criação da tentativa: 60 min
+     * = janela de "não encontrada" (10) + margem para indisponibilidade do gateway. Depois disso a reserva expira normalmente
+     * (estoque não fica preso indefinidamente) e uma aprovação tardia segue a política de pagamento sem estoque.
+     */
+    reservationHoldMaxMinutes: 60,
+    /** Tentativas de cobrança por pedido (anti-abuso: cada nova tentativa realoca estoque por mais um TTL). */
+    maxAttemptsPerOrder: 5,
   },
 } as const;
+
+/** R-37: resultado da criação ainda desconhecido — pode existir cobrança no gateway. Fonte única (serviços, SQL, UI). */
+export const UNCONFIRMED_CREATION = ["requesting", "unknown"] as const;
+
+/**
+ * Exceções financeiro-operacionais (R-37): dinheiro recebido que NÃO pode seguir o fluxo normal. Nunca resolvidas por
+ * estorno/cancelamento automático — só por resolução de domínio (estoque alocado, estorno concluído ou decisão registrada).
+ */
+export const PAYMENT_EXCEPTION_KINDS = ["paid_without_stock", "paid_on_cancelled_order", "unmatched_provider_payment"] as const;
+export type PaymentExceptionKind = (typeof PAYMENT_EXCEPTION_KINDS)[number];
+export const PAYMENT_EXCEPTION_LABEL: Record<PaymentExceptionKind, { title: string; action: string }> = {
+  paid_without_stock: { title: "Pagamento recebido sem estoque disponível", action: "Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento." },
+  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: "O pedido continua cancelado. Estorne o pagamento (ou registre a decisão tomada com o cliente)." },
+  unmatched_provider_payment: { title: "Cobrança no Mercado Pago sem vínculo com o pedido", action: "Confira a cobrança no painel do Mercado Pago e devolva o valor por lá se não for devida; depois registre a decisão." },
+};

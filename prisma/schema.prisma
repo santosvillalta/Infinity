@@ -902,6 +902,7 @@ model Order {
   returnCases       ReturnCase[]
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
+  paymentExceptions PaymentException[]
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -976,9 +977,36 @@ model Payment {
   order           Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
   transactions    PaymentTransaction[]
   refunds         PaymentRefund[]
+  exceptions      PaymentException[]
 
   @@index([orderId])
   @@map("payments")
+}
+
+/// R-37: exceção financeiro-operacional — dinheiro recebido que não pode seguir o fluxo normal (sem estoque, pedido
+/// cancelado, cobrança sem vínculo). Aberta de forma idempotente (1 por pagamento+tipo); nunca resolvida automaticamente
+/// por estorno/cancelamento. `paid_without_stock` aberta bloqueia preparação/envio (serviço + trigger).
+model PaymentException {
+  id             String    @id @default(uuid()) @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  paymentId      String    @map("payment_id") @db.Uuid
+  /// paid_without_stock · paid_on_cancelled_order · unmatched_provider_payment
+  kind           String
+  /// open · resolved
+  status         String    @default("open")
+  detail         Json      @default("{}")
+  /// stock_allocated · refunded · manual
+  resolution     String?
+  resolutionNote String?   @map("resolution_note")
+  resolvedBy     String?   @map("resolved_by") @db.Uuid
+  openedAt       DateTime  @default(now()) @map("opened_at") @db.Timestamptz
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment        Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  // índice parcial `payment_exceptions_open_idx` (order_id WHERE status='open') e trigger de bloqueio: só na migration SQL
+  @@unique([paymentId, kind], map: "payment_exceptions_payment_kind_uq")
+  @@map("payment_exceptions")
 }
 
 /// Trilha de cada evento do pagamento. Idempotência por external_event_id.

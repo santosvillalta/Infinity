@@ -35,7 +35,14 @@
   ameaça = estorno duplicado · vetor = resposta ambígua/retry/concorrência · mitigação = `unknown` + reserva no teto (serviço e
   trigger) + chave estável + claim/lock + índice único · teste = executa-e-perde-a-resposta, crash window, 10× simultâneo ·
   residual = R-06 (sem homologação real), R-38 (atribuição por valor).
-- Pendente: cobrança com resposta perdida (R-37) — mesmo modelo do estorno antes do 1º pagamento real.
+- **Feito (R-37, 29/09 — fechamento com o CI do PR)**: criação de cobrança com resposta perdida. Threat model: ativo = dinheiro
+  do cliente e estoque · ameaças = 2ª cobrança da mesma tentativa, dinheiro recebido sem estoque/sem pedido, pagamento sumindo em
+  auditoria · vetores = timeout/reset/5xx, refresh/abas/10× simultâneo, troca de forma de pagamento, webhook × resposta ×
+  conciliação, expiração da reserva × aprovação tardia, cancelamento × aprovação · mitigações = tentativa persistida antes da
+  chamada com chave/referência próprias, `unknown` + conciliação só-consulta, 1 tentativa viva (serviço + índice), hold com teto,
+  liquidação atômica (pedido → pagamento → produtos → reservas), `payment_exceptions` com bloqueio de expedição (serviço +
+  trigger), recusa ≠ cancelamento, nova tentativa revalida estoque e tem limite, rollback fail-closed · testes = `r37-*.test.ts`,
+  `r37.spec.ts` · residual = R-06, R-40, exceções sem alerta ativo (R-23).
 - Janela anti-replay do `ts` do webhook — opcional (R-25).
 - Nenhum PAN/CVV no servidor — manter: cartão só via Bricks/SDK do MP com tokenização quando for ativado; revisar o fluxo inteiro antes de ligar cartão.
 

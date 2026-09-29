@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
-import { getOrder, ADMIN_MOVABLE } from "@/modules/orders/orders.service";
+import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
+import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction } from "../actions";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, resolveExceptionAction } from "../actions";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -33,6 +34,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const shipment = o.shipments[0] ?? null;
   const payment = o.payments[0] ?? null;
   const unconfirmed = !!payment && (payment.creationStatus === "unknown" || payment.creationStatus === "requesting");
+  // R-37: exceções financeiro-operacionais — a regra (bloqueio de expedição) é do serviço/banco; a tela explica e oferece a resolução
+  const openExceptions = o.paymentExceptions.filter((e) => e.status === "open");
+  const stockBlocked = openExceptions.some((e) => e.kind === "paid_without_stock");
   const canWrite = user.permissions.includes("orders.status");
   const H = () => <input type="hidden" name="orderId" value={o.id} />;
   const pv = await activeRequestsForOrder(o.id);   // 24B.3: solicitação do cliente em andamento (aviso antes de expedir/cancelar)
@@ -51,10 +55,29 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
     <div className="mb-4 grid gap-2 sm:grid-cols-3" aria-label="Situação do pedido, do pagamento e do envio">
       <Card className="p-3"><p className="text-xs text-slate-500">Pedido</p><StatusBadge value={o.status} dict={orderStatusLabels} /></Card>
-      <Card className="p-3"><p className="text-xs text-slate-500">Pagamento</p>{payment ? (unconfirmed ? <span className="text-sm font-medium text-ad-warning">Resultado não confirmado</span> : <StatusBadge value={payment.status} dict={paymentStatusLabels} />) : <span className="text-sm text-slate-500">sem pagamento</span>}</Card>
+      <Card className="p-3"><p className="text-xs text-slate-500">Pagamento</p>{payment ? (unconfirmed ? <span className="text-sm font-medium text-ad-warning">Resultado não confirmado</span> : <StatusBadge value={payment.status} dict={paymentStatusLabels} />) : <span className="text-sm text-slate-500">sem pagamento</span>}
+        {openExceptions.length > 0 && <span className="mt-1 block text-xs font-semibold text-ad-danger">Exige ação — ver abaixo</span>}</Card>
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
+
+    {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
+    {openExceptions.map((e) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
+      const d = e.detail as { items?: { sku: string; name: string; quantity: number; available: number }[]; externalId?: string; amountCents?: number | null };
+      return (<section key={e.id} role="alert" aria-label={L.title} data-payment-exception={e.kind} className="mb-4 rounded-lg border-2 border-ad-danger bg-ad-danger-bg p-4 text-sm">
+        <p className="font-semibold text-ad-danger">{L.title}</p>
+        <p className="mt-1">{L.action}</p>
+        {d.items && d.items.length > 0 && <ul className="mt-2 list-disc pl-5" aria-label="Itens sem estoque">{d.items.map((i) => <li key={i.sku}><span className="font-mono">{i.sku}</span> {i.name}: faltam {i.quantity - i.available} de {i.quantity} (disponível {i.available} na aprovação)</li>)}</ul>}
+        {d.externalId && <p className="mt-2 text-xs">Cobrança no Mercado Pago: <span className="font-mono">{d.externalId}</span>{d.amountCents != null ? ` · ${formatBRL(d.amountCents)}` : ""}</p>}
+        <p className="mt-1 text-xs opacity-70">Aberta em {fmtD(e.openedAt)}</p>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          {e.kind === "paid_without_stock" && canWrite && <form action={allocateExceptionStockAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btn}>Alocar estoque agora</button></form>}
+          {canRefund && <form action={resolveExceptionAction} className="flex flex-wrap items-end gap-1"><H /><input type="hidden" name="exceptionId" value={e.id} />
+            <label className="text-xs">Decisão registrada (obrigatória)<input name="note" required minLength={10} maxLength={500} placeholder="Ex.: estorno parcial combinado com o cliente" className={input} /></label>
+            <ConfirmButton variant="secondary" message="Registrar esta decisão e encerrar a exceção? Fica registrado em seu nome.">Registrar decisão</ConfirmButton></form>}
+        </div>
+      </section>); })}
+    {o.latePaymentReacquiredStock && <Alert kind="warn">Pagamento confirmado DEPOIS de a reserva expirar — o estoque ainda estava disponível e foi realocado automaticamente para este pedido.</Alert>}
 
     <div className="grid gap-4 md:grid-cols-2">
       <Section title="Cliente">
@@ -112,7 +135,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
       {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><button className={btnGhost}>Atualizar rastreio</button></form>}
       {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
-      {canWrite && !hold && <form action={shipmentAction} className="flex flex-wrap items-end gap-2"><H />
+      {canWrite && stockBlocked && <Alert kind="warn">{STOCK_EXCEPTION_BLOCK}</Alert>}
+      {canWrite && !hold && !stockBlocked && <form action={shipmentAction} className="flex flex-wrap items-end gap-2"><H />
         <label className="text-xs">Transportadora<input name="provider" required defaultValue={shipment?.provider ?? ""} className={input} /></label>
         <label className="text-xs">Serviço<input name="serviceName" required defaultValue={shipment?.serviceName ?? ""} className={input} /></label>
         <label className="text-xs">Rastreio<input name="trackingCode" defaultValue={shipment?.trackingCode ?? ""} className={input} /></label>
@@ -123,11 +147,12 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     </Section>
 
     {canWrite && <Section title="Situação">
+      {stockBlocked ? <p className="text-sm text-ad-danger">{STOCK_EXCEPTION_BLOCK}</p> :
       <div className="flex flex-wrap gap-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
         <form key={s} action={changeStatusAction}><H /><input type="hidden" name="status" value={s} />{s === "delivered"
           ? <ConfirmButton variant="secondary" message="Confirmar que o cliente recebeu o pedido? Use quando o envio não tiver rastreamento automático. Fica registrado em seu nome.">{LABEL[s]}</ConfirmButton>
           : <button className={btn}>{LABEL[s]}</button>}</form>))}
-        {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className="text-sm opacity-60">Nenhuma mudança disponível neste status.</span>}</div>
+        {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className="text-sm opacity-60">Nenhuma mudança disponível neste status.</span>}</div>}
     </Section>}
 
     <Section title="Observação interna (não vai para o cliente)">

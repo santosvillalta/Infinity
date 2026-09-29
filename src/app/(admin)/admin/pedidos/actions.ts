@@ -5,6 +5,7 @@ import { runAdminAction } from "@/lib/admin-action";
 import { fromDecimal } from "@/lib/money";
 import { changeOrderStatus, registerShipment, cancelOrder, refundOrder, setInternalNote } from "@/modules/orders/orders.service";
 import { verifyPaymentCreation } from "@/modules/payments/payment-creation.service";
+import { allocateStockForException, resolveExceptionManually } from "@/modules/payments/payment-exceptions.service";
 import type { OrderStatus } from "@/generated/prisma/enums";
 
 const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
@@ -53,4 +54,16 @@ export async function verifyPaymentCreationAction(fd: FormData) {
       : "Ainda sem confirmação do Mercado Pago. Não gere outra cobrança; a verificação automática continua.";
     if (r.status === "failed") warning = "Verificado: o Mercado Pago NÃO criou esta cobrança. Nada foi cobrado — o cliente pode gerar um novo pagamento.";
   }), warning);
+}
+
+/** R-37 — pagamento recebido sem estoque: "Alocar estoque agora" (só com TODO o estoque faltante disponível; senão nada muda). */
+export async function allocateExceptionStockAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  done(id, await runAdminAction(async (u) => { await allocateStockForException(u, String(fd.get("exceptionId") ?? "")); }));
+}
+
+/** R-37 — exceção de pagamento: registrar a decisão tomada (justificativa obrigatória; permissão financeira). */
+export async function resolveExceptionAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  done(id, await runAdminAction(async (u) => { await resolveExceptionManually(u, String(fd.get("exceptionId") ?? ""), String(fd.get("note") ?? "")); }));
 }

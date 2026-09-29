@@ -5,8 +5,8 @@
 > Estado de partida: [`CURRENT_STATE.md`](CURRENT_STATE.md). Riscos citados: [`RISK_REGISTER.md`](RISK_REGISTER.md).
 
 ## ORDEM ATUAL APROVADA
-1. **R-37 — cobrança com resultado ambíguo.** Mesmo princípio do estorno (26C.3): resposta perdida na criação da cobrança
-   não pode apagar o registro local nem deixar uma cobrança real do Mercado Pago sem dono (estado desconhecido + consulta).
+1. **R-37 — cobrança com resultado ambíguo.** Implementado e validado localmente (29/09; `HANDOFF_26C.md` §R-37); falta o
+   CI real verde no PR e o merge autorizado. Só então seguir para o item 2.
 2. **R-38 — eliminar/mitigar a conciliação de estorno por valor** (atribuição sem `providerRefundId`; estornos feitos fora
    da Infinity).
 3. **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;

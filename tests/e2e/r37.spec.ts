@@ -102,6 +102,59 @@ test.describe.serial("R-37 — cobrança com resultado não confirmado", () => {
     await c.ctx.close();
   });
 
+  test("exceções: pago SEM estoque bloqueia a expedição e pede ação; pago em pedido CANCELADO fica visível; cliente sem promessa de envio", async ({ browser }) => {
+    const X = JSON.parse(execFileSync(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/prepare-stage25.ts", "--exception-probe"],
+      { env: process.env, encoding: "utf8" }).trim().split("\n").pop()!) as { stock: { orderId: string; orderNumber: string }; cancelled: { orderId: string; orderNumber: string } };
+    // cliente: "em análise", nunca "já vamos preparar o envio" (desktop e celular)
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+      const c = await fabio(browser, viewport);
+      await c.page.goto(`/pedido/${X.stock.orderId}`);
+      await expect(box(c.page).locator("[data-payment-state='stock-review']")).toContainText("Estamos verificando a disponibilidade de um item");
+      await expect(box(c.page).getByText(/Já vamos preparar o envio/)).toHaveCount(0);
+      await c.page.goto(`/minha-conta/pedidos/${X.stock.orderNumber}`);
+      await expect(c.page.getByText("Pagamento recebido — em análise").first()).toBeVisible();
+      await c.page.goto(`/pedido/${X.cancelled.orderId}`);
+      await expect(c.page.locator("[data-payment-state='paid-on-cancelled']")).toContainText("Recebemos um pagamento para este pedido");
+      expect(await c.page.content()).not.toMatch(/paid_without_stock|paid_on_cancelled_order|payment_exceptions/);   // nada interno
+      await noOverflow(c.page);
+      await c.page.screenshot({ path: `${SHOTS}/cliente-excecoes-${viewport.width}.png`, fullPage: true });
+      await c.ctx.close();
+    }
+    const { ctx, page } = await staff(browser, "admin");
+    await page.goto("/admin/pedidos");
+    // o aviso da lista (o mesmo número também aparece na dica do contador do menu)
+    await expect(page.getByText(/pagamento\(s\) recebido\(s\) que exigem ação — não prepare nem envie/)).toBeVisible();
+    await page.getByRole("link", { name: "Abrir pedidos que exigem ação" }).click();
+    await expect(page).toHaveURL(/pagamento=excecao/);
+    await expect(page.getByRole("link", { name: new RegExp(`^#?${X.stock.orderNumber}$`) }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp(`^#?${X.cancelled.orderNumber}$`) }).first()).toBeVisible();
+    // pago sem estoque: bloco de ação, sem "preparar"/"expedir"
+    await page.goto(`/admin/pedidos/${X.stock.orderId}`);
+    const ex = page.locator("[data-payment-exception='paid_without_stock']");
+    await expect(ex).toContainText("Pagamento recebido sem estoque disponível");
+    await expect(ex.getByRole("listitem")).toContainText("PIX-P39-OUT");
+    await expect(page.getByRole("button", { name: "Marcar em preparação" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Salvar expedição" })).toHaveCount(0);
+    await page.screenshot({ path: `${SHOTS}/pedido-pago-sem-estoque-1280.png`, fullPage: true });
+    // o estoque voltou (fixture): "Alocar estoque agora" resolve e libera a operação
+    await ex.getByRole("button", { name: "Alocar estoque agora" }).click();
+    await expect(page.locator("[data-payment-exception='paid_without_stock']")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Marcar em preparação" })).toBeVisible();
+    // pago em pedido cancelado: continua cancelado, com a decisão a registrar
+    await page.goto(`/admin/pedidos/${X.cancelled.orderId}`);
+    const exc = page.locator("[data-payment-exception='paid_on_cancelled_order']");
+    await expect(exc).toContainText("Pagamento recebido em pedido cancelado");
+    await expect(exc.getByRole("button", { name: "Registrar decisão" })).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/pedido-pago-cancelado-1280.png`, fullPage: true });
+    await ctx.close();
+    const m = await staff(browser, "admin", { width: 390, height: 844 });
+    await m.page.goto(`/admin/pedidos/${X.cancelled.orderId}`);
+    await expect(m.page.locator("[data-payment-exception='paid_on_cancelled_order']")).toBeVisible();
+    await noOverflow(m.page);
+    await m.page.screenshot({ path: `${SHOTS}/pedido-pago-cancelado-390.png`, fullPage: true });
+    await m.ctx.close();
+  });
+
   test("cliente: 'Verificar agora' consulta e converge sem gerar outra cobrança", async ({ browser }) => {
     const Q = probe();
     const { ctx, page } = await fabio(browser);

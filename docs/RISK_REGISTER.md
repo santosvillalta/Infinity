@@ -10,8 +10,8 @@
 | Severidade | Abertos | Observação |
 |---|---|---|
 | CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
-| HIGH | 8 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3), R-37 |
-| MEDIUM | 16 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-38 |
+| HIGH | 7 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3). R-37 resolvido no código em 29/09 — fechamento definitivo com o CI real do PR |
+| MEDIUM | 17 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-38, R-40 |
 | LOW | 10 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36 |
 
 ## HIGH
@@ -81,7 +81,7 @@
 
 | ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
 |---|---|---|---|---|---|
-| R-37 | HIGH | Criação de COBRANÇA com resposta perdida (timeout/queda) apaga o registro local do pagamento; se o MP tiver criado a cobrança, o webhook dela é ignorado ("pagamento desconhecido") | `payments.service.ts` `payOrder` (catch → delete) — comportamento anterior à 26C.3, mantido de propósito (escopo: estorno) | Chave de idempotência `order-<id>-<método>`: nova tentativa do cliente reencontra a MESMA cobrança no MP; cartão desativado na UI | Mesmo modelo do estorno: cobrança `unknown` + consulta por `external_reference` antes de apagar (Fase 2, antes do 1º pagamento real) |
+| R-37 | HIGH → **RESOLVIDO NO CÓDIGO (29/09/2026); fechamento definitivo = CI Linux real verde no PR da branch `claude/hardening-payment-creation`** | ~~Criação de COBRANÇA com resposta perdida apaga o registro local~~ (+ achados da revisão: reserva expirando durante UNKNOWN, Pix pago depois da reserva, aprovação não atômica, pagamento em pedido cancelado sem alerta, recusa cancelando o pedido, rollback do WIP inseguro) | Antes: `payOrder` (catch → delete); aprovação tardia sem estoque só em auditoria. Depois: `tests/db/r37-payment-creation.test.ts`, `r37-stock-settlement.test.ts` (12 cenários obrigatórios, concorrência real), `r37-rollback.test.ts` (banco descartável), `tests/e2e/r37.spec.ts` | Tentativa persistida antes da chamada (`pay-<id>` / `INF-<nº>-<id>`), `unknown` nunca apaga nem vira falha, conciliação só-consulta, 1 tentativa viva por pedido (serviço + índice), hold da reserva com teto de 60 min, liquidação da aprovação numa transação (realoca ou abre exceção), exceções `payment_exceptions` com bloqueio de expedição (serviço + trigger) e visibilidade (painel, filtro, menu, readiness, cliente), recusa encerra só a tentativa (nova chave + estoque revalidado), rollback fail-closed — `HANDOFF_26C.md` §R-37 | R-06 (sem prova com o MP real); R-40; exceções sem alerta ativo (R-23) | Registrar o run do CI do PR; homologar busca por referência e idempotência no MP real (R-06) |
 | R-38 | MEDIUM | Conciliação casa estorno sem id do MP por VALOR (+ data): um estorno de mesmo valor feito FORA da Infinity (painel do MP) pode ser atribuído a uma linha `unknown`; estornos do MP sem linha no ledger não são listados | `refunds.service.ts` `reconcileRefund` | Dinheiro devolvido bate com o ledger (a soma é a mesma); um estorno do MP nunca vai para duas linhas (índice único + lock) | Relatório de estornos do MP sem linha no ledger; política "estorno só pela Infinity" |
 
 ## Adicionados em 29/09 (continuidade)
@@ -89,6 +89,7 @@
 | ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
 |---|---|---|---|---|---|
 | R-39 | CRITICAL | **Não existe emissão fiscal (NF-e)**: sem nota, nenhuma venda real pode ser feita — o site não é operacional para lançamento | não há módulo fiscal; `order_documents` só guarda DANFE/XML de TESTE (`source = test_fixture`); requisito "Central Fiscal" em `PROJECT_CONTEXT.md` §11r | Nenhuma venda real acontece hoje (produção não publicada) | STAGE 27 (27A–27E) — diretrizes em `NEXT_STEPS.md`; gate `G-FISCAL` |
+| R-40 | MEDIUM | **Validade do Pix/boleto maior que a reserva (30 min)**: `pixExpirationMinutes` existe em `config/payments.ts` mas NÃO é enviado ao MP (vale a validade padrão do MP) → pagamento pode chegar depois de a reserva expirar e de o estoque ser vendido | leitura de código (`mercadopago-gateway.ts` sem `date_of_expiration`); cenários provados em `r37-stock-settlement.test.ts` | R-37: aprovação tardia realoca atomicamente se houver saldo; senão pedido pago com exceção `paid_without_stock` (expedição bloqueada, visível, sem estoque negativo) | Enviar `date_of_expiration` alinhado à reserva — só junto com a homologação real (R-06) |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.

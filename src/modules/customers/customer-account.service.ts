@@ -10,7 +10,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { audit } from "@/modules/audit/audit.service";
-import { deadlineText, deliveryLabel, headline, isActive, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "./order-view";
+import { attentionOf, deadlineText, deliveryLabel, headline, isActive, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "./order-view";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { afterSalesBanner, canRequest, trackingUrl } from "@/modules/after-sales/after-sales-model";
 import { listCustomerAfterSales } from "@/modules/after-sales/after-sales.service";
@@ -25,7 +25,9 @@ const ORDER_SELECT = {
   id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true,
   subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
   items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true }, orderBy: { id: "asc" as const } },
-  payments: { select: { status: true, method: true, amountCents: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  payments: { select: { status: true, method: true, amountCents: true, creationStatus: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  // R-37: só o TIPO da exceção aberta (dinheiro recebido fora do fluxo normal) — nenhum detalhe interno
+  paymentExceptions: { where: { status: "open" }, select: { kind: true } },
   // Etapa 25: id (só servidor — eventos), link de rastreio JÁ validado e última sincronização; nada disso vai cru ao cliente
   shipments: { select: { id: true, status: true, trackingCode: true, provider: true, serviceName: true, postedAt: true, deliveredAt: true, trackingUrl: true, trackingSyncedAt: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
   // 24B.3: solicitação de pós-venda ATIVA mais recente — no mesmo SELECT da lista (sem N+1)
@@ -40,7 +42,7 @@ const visibleSources = () => (isProductionRuntime() ? ["fiscal_provider"] : ["fi
 function toInput(o: OrderRow): ViewInput {
   const sel = (o.shippingSelected ?? null) as ViewInput["shippingSelected"];
   return { status: o.status, placedAt: o.placedAt, paidAt: o.paidAt, shippedAt: o.shippedAt, deliveredAt: o.deliveredAt, cancelledAt: o.cancelledAt,
-    payment: o.payments[0] ?? null, shipment: o.shipments[0] ?? null, shippingSelected: sel };
+    payment: o.payments[0] ?? null, shipment: o.shipments[0] ?? null, shippingSelected: sel, attention: attentionOf(o.paymentExceptions) };
 }
 
 export type CustomerOrderSummaryDTO = ReturnType<typeof toSummary>;

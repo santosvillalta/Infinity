@@ -106,15 +106,25 @@ describe("Etapa 14 — pagamento", () => {
     expect(await db.auditLog.count({ where: { action: "order.status.paid", entityId: o.orderId } })).toBe(1);
   });
 
-  it("pagamento recusado libera a reserva e cancela o pedido; estoque volta a ficar disponível", async () => {
+  // R-37 (decisão do dono, 29/09/2026): recusa do cartão encerra a TENTATIVA, não o pedido. Antes: pedido cancelado e
+  // reserva liberada — o cliente ficava impedido de tentar de novo. Agora: pedido aguardando, reserva mantida (expira pelo
+  // prazo normal), nova tentativa legítima com NOVA chave.
+  it("pagamento recusado encerra só a tentativa: pedido segue aguardando, reserva mantida, nova tentativa com nova chave", async () => {
     fake.status = "rejected";
     const o = await newOrder("recusado@exemplo.com");
     const disponivelAntes = (await getStock(pix)).available;
-    await Pay.payOrder({ orderId: o.orderId, method: "credit_card", cardToken: "tok_123" });
+    const r1 = await Pay.payOrder({ orderId: o.orderId, method: "credit_card", cardToken: "tok_123" });
     const order = await db.order.findUniqueOrThrow({ where: { id: o.orderId } });
-    expect(order.status).toBe("cancelled");
-    expect((await getStock(pix)).available).toBe(disponivelAntes + 200);
-    expect(await db.stockReservation.count({ where: { orderId: o.orderId, status: "released" } })).toBe(1);
+    expect(order.status).toBe("awaiting_payment");
+    expect((await getStock(pix)).available).toBe(disponivelAntes);
+    expect(await db.stockReservation.count({ where: { orderId: o.orderId, status: "active" } })).toBe(1);
+    fake.status = "approved";
+    const r2 = await Pay.payOrder({ orderId: o.orderId, method: "pix" });
+    expect(r2.paymentId).not.toBe(r1.paymentId);
+    expect(fake.createCalls.at(-1)!.idempotencyKey).toBe(`pay-${r2.paymentId}`);
+    expect(fake.createCalls.at(-2)!.idempotencyKey).toBe(`pay-${r1.paymentId}`);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("paid");
+    expect((await getStock(pix)).available).toBe(disponivelAntes);                   // a mesma reserva foi baixada (sem duplicar)
   });
 
   it("cartão: só token, bandeira e últimos 4 dígitos são guardados — nunca número ou CVV", async () => {
