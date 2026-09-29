@@ -94,7 +94,7 @@ logava `FATAL: database "infinity" does not exist` a cada 10 s.
 | Flags de adapter de teste só no shell do dev | servidor/fixtures sem fixture | `playwright.config.ts` fixa as flags para o servidor e para os specs |
 | Migrations do E2E por `psql` (`_local_migrations`) | não provava o caminho de produção | `prisma migrate deploy` (psql só com `E2E_MIGRATE_WITH_PSQL=1`, fora do CI) |
 | `checkout-endereco` × `conta` no mesmo servidor | limite de CEP 30/min por IP; sem proxy todos os navegadores caem na chave `"local"` (R-33) → `conta` falhava por timing | suíte `endereco` com banco e servidor PRÓPRIOS; defeito de produto registrado (R-33), não corrigido aqui |
-| Importação ML com data fixa `2026-09-10` | 23C.2 ("Este ano") quebraria em 2027 | data relativa (hoje, fuso da loja) |
+| Importação ML com data fixa `2026-09-10` | 23C.2 ("Este ano") quebraria em 2027 | ~~data relativa (hoje)~~ → corrigido em 26C.3 (abaixo): importador com data sempre no passado + alinhamento de analytics |
 | `produto.spec` × `fluxos-criticos` (PCB publicado) | dependência de ordem | já corrigida em `34e9ec4` (rascunho que nenhum spec publica) |
 | Senha fictícia do admin repetida em 7 specs | manutenção/erro | `E2E_STAFF` em `scripts/e2e/accounts.ts` (fonte única) |
 | Host do navegador (`127.0.0.1`) ≠ `NEXT_PUBLIC_SITE_URL` (`localhost`) | cookie de sessão não acompanha → falhas falsas | `baseURL` = host canônico + a config RECUSA hosts divergentes |
@@ -357,3 +357,22 @@ ambiente "produção completa". Nenhuma asserção removida, nenhum `.skip`.
 Sem servidor público nesta sessão: as telas foram exercitadas pelo E2E (capturas em `test-results/stage26c3/`, fora do git).
 Para revisar localmente: `pnpm e2e:prepare` + `pnpm build` + `pnpm start -p 3200` (com o env de fixture do `playwright.config.ts`),
 depois `tsx scripts/e2e/prepare-stage25.ts --refund-probe` → abrir `/admin/pedidos/<orderId>` como admin, estornar `0,17`.
+
+### Correção da fixture temporal de analytics (PR #2, CI run 36514921118)
+- **Falha:** `fluxos-criticos.spec.ts` › 23C.1 "card → detalhe" no CI real iniciado às 00:02 de SP. A data "hoje" que a 26C.2 pôs
+  no CSV é gravada pelo importador às 12:00 de SP (regra de produção, mantida); o período "Este ano" termina em `now`. Resultado:
+  entre 00:00 e 12:00 de SP (03:00–15:00 UTC) as vendas ficavam no FUTURO, fora do período. Em 1º de janeiro de manhã nenhuma
+  data de CSV resolveria. Defeito da fixture da 26C.2, não do código da 26C.3.
+- **Correção (só teste/fixture; nenhuma regra de produto alterada):**
+  - o teste do IMPORTADOR usa `pastImportDate(now)` = dia de SP de agora − 36 h (12:00 desse dia sempre no passado). As asserções
+    não mudam: prévia, NEEDS_REVIEW, 2 pedidos, reimportar = 0. O custo continua vigente (seed desde 2026-08-30);
+  - os blocos 23C.1/23C.2 chamam no `beforeAll` a fixture `scripts/e2e/align-analytics-clock.ts`, que move só o `ordered_at` das
+    2 vendas fictícias (`9100000000001/2`) para `yearSafeTimestamp(now) = max(início do ano em SP, now − 60 s)`. Valores, itens e
+    custos do importador não mudam. Faltando menos de 2 min para a virada do ano em SP, a fixture espera o ano novo; a causa do
+    timeout do hook, 3 min, está documentada.
+- **Prova:**
+  - `tests/scripts/analytics-clock.test.ts`: 39 casos contra o `resolveRange` REAL, cobrindo 1/1 00:00:30, 1/1 00:01, 1/1 antes e
+    depois do meio-dia, dia comum antes e depois do meio-dia (inclui o horário do CI vermelho), 31/12 12:00 e 23:59, viradas UTC
+    ≠ SP, 29/02, virada do ano e leitura atrasada;
+  - reprodução local às 00:18 de SP: a versão anterior do spec FALHA no mesmo teste; a corrigida passa às 00:20;
+  - E2E completo às 00:23–00:30 de SP: `main` 98 + 3 pulados, `endereco` 6/6.

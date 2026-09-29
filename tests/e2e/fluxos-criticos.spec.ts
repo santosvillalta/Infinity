@@ -1,5 +1,16 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
+import { pastImportDate, YEAR_TURN_GUARD_MS } from "../../scripts/e2e/analytics-clock";
+
+/**
+ * Analytics "Este ano" (23C.1/23C.2): as vendas fictícias do ML (criadas pelo teste do importador) são alinhadas para dentro
+ * do ano corrente e nunca no futuro, em qualquer dia/horário (scripts/e2e/analytics-clock.ts). O Playwright precisa do
+ * DATABASE_URL `_test` (mesmo das outras fixtures).
+ */
+const alignAnalyticsClock = () => JSON.parse(execFileSync(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/align-analytics-clock.ts"],
+  { env: process.env, encoding: "utf8" }).trim().split("\n").pop()!) as { orderedAt: string; count: number };
 
 /** Os dados abaixo existem só no banco de E2E (scripts/e2e/prepare-db.ts). */
 const ADMIN = E2E_STAFF.admin;
@@ -141,13 +152,14 @@ test.describe.serial("painel administrativo", () => {
 
   test("importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica", async ({ page }) => {
     await login(page, ADMIN);
-    // data RELATIVA (hoje, no fuso da loja): o 23C.2 abre "Este ano" e precisa destas vendas no período em qualquer data
-    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    // data SEMPRE no passado (dia de SP de agora − 36 h): o importador grava 12:00 desse dia — nunca uma venda no futuro.
+    // Este teste cobre o IMPORTADOR; o período "Este ano" dos blocos 23C.1/23C.2 é garantido pelo alinhamento deles.
+    const dia = pastImportDate(new Date());
     const csv = ["date,line,sku,qty,unitPrice,fee,shipping",
-      `${hoje},9100000000001,DH,1,197.5,35.55,12.00`,
-      `${hoje},9100000000002-A,DH,1,197.5,35.55,-0.99`,
-      `${hoje},9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0`,
-      `${hoje},9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1`].join("\n");
+      `${dia},9100000000001,DH,1,197.5,35.55,12.00`,
+      `${dia},9100000000002-A,DH,1,197.5,35.55,-0.99`,
+      `${dia},9100000000002-B,RCV-NOVA-MRV208N,1,270,40,0`,
+      `${dia},9100000000003,SKU-QUE-NAO-EXISTE,1,10,1,1`].join("\n");
     await page.goto("/admin/importacao");
     await page.locator('input[type="file"]').setInputFiles({ name: "vendas-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Gerar prévia" }).click();
@@ -438,6 +450,8 @@ test.describe.serial("23B — autonomia do administrador", () => {
 });
 
 test.describe.serial("23C.1 — visão geral e drill-down", () => {
+  // vendas fictícias do ML dentro de "Este ano" e nunca no futuro (perto da virada do ano o alinhamento espera o ano novo)
+  test.beforeAll(() => { test.setTimeout(YEAR_TURN_GUARD_MS + 60_000); const a = alignAnalyticsClock(); expect(a.count).toBe(2); expect(Date.parse(a.orderedAt)).toBeLessThanOrEqual(Date.now()); });
   test("card → detalhe: total do card = soma das linhas; pedido do detalhe abre", async ({ page }) => {
     await login(page, ADMIN);
     await page.goto("/admin?periodo=ano");
@@ -503,6 +517,8 @@ test.describe.serial("23C.1 — visão geral e drill-down", () => {
 });
 
 test.describe.serial("23C.2 — analytics, funil e canais", () => {
+  // vendas fictícias do ML dentro de "Este ano" e nunca no futuro (perto da virada do ano o alinhamento espera o ano novo)
+  test.beforeAll(() => { test.setTimeout(YEAR_TURN_GUARD_MS + 60_000); const a = alignAnalyticsClock(); expect(a.count).toBe(2); expect(Date.parse(a.orderedAt)).toBeLessThanOrEqual(Date.now()); });
   test("visita real ao produto cria sessão pseudônima (httpOnly); Sec-GPC não cria nada", async ({ browser }) => {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();
