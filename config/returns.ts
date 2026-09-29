@@ -64,11 +64,38 @@ export const DECISION_LABEL: Record<InspectionDecision | QuarantineDecision, str
 };
 
 export const REFUND_STATUS_LABEL: Record<string, { admin: string; public: string }> = {
-  processing: { admin: "Enviando ao meio de pagamento", public: "Reembolso solicitado" },
+  processing: { admin: "Em processamento no meio de pagamento", public: "Reembolso em processamento" },
   succeeded: { admin: "Concluído", public: "Reembolso concluído" },
-  failed: { admin: "Falhou — nada foi devolvido", public: "" },
+  // `failed` (26C.3) = há EVIDÊNCIA de que o meio de pagamento não devolveu (recusa, requisição não enviada, ausência confirmada)
+  failed: { admin: "Não executado — nada foi devolvido", public: "" },
   manual_pending: { admin: "Pendente — devolução manual (sem gateway)", public: "Reembolso em andamento" },
+  // 26C.3: resposta perdida (timeout/queda/erro do gateway). NUNCA "falhou": o valor fica reservado até a verificação
+  unknown: { admin: "Resultado ainda não confirmado", public: "Reembolso em processamento" },
 };
+
+/** Motivo técnico normalizado (failure_code / last_reconcile_code) → texto para a equipe. Sem detalhe do gateway. */
+export const REFUND_CODE_LABEL: Record<string, string> = {
+  timeout: "o meio de pagamento não respondeu a tempo", connection_reset: "a conexão caiu durante o envio", response_lost: "a resposta se perdeu",
+  network_error: "falha de rede durante o envio", invalid_response: "resposta ilegível do meio de pagamento", unexpected_error: "erro inesperado durante o envio",
+  amount_mismatch: "valor informado pelo meio de pagamento difere do pedido", provider_status_unrecognized: "situação não reconhecida no meio de pagamento",
+  provider_in_process: "o meio de pagamento aceitou e ainda está processando", provider_id_conflict: "identificador do meio de pagamento em conflito",
+  not_found_yet: "ainda não aparece na consulta", not_listed_by_id: "aceito antes, mas não aparece na consulta", gateway_unavailable: "meio de pagamento indisponível para consulta",
+  query_failed: "a consulta falhou", found_approved: "confirmado no meio de pagamento", found_in_process: "em processamento no meio de pagamento",
+  not_found_at_provider: "não existe no meio de pagamento após a janela de verificação", provider_rejected: "recusado pelo meio de pagamento",
+  provider_cancelled: "cancelado no meio de pagamento", found_rejected: "recusado pelo meio de pagamento", found_cancelled: "cancelado no meio de pagamento",
+  gateway_rejected: "recusado pelo meio de pagamento", cancelled_by_operator: "cancelado pela equipe",
+};
+export function refundCodeLabel(code: string | null | undefined) {
+  if (!code) return null;
+  const base = code.startsWith("query_") ? "query_failed" : code;
+  if (REFUND_CODE_LABEL[base]) return REFUND_CODE_LABEL[base];
+  if (/^http_5\d\d$/.test(code)) return "erro no servidor do meio de pagamento";
+  if (code === "http_429") return "limite de requisições do meio de pagamento";
+  if (["http_408", "http_409", "http_425"].includes(code)) return "o meio de pagamento não confirmou o processamento";
+  if (/^http_\d{3}$/.test(code)) return "o meio de pagamento recusou a requisição";
+  if (code.startsWith("not_sent_")) return "a requisição não chegou a ser enviada";
+  return "motivo técnico registrado na auditoria";
+}
 
 export const returnsConfig = {
   /** Fotos do cliente na solicitação (JPEG/PNG/WebP; conteúdo verificado no servidor; metadados removidos). */

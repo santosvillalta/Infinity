@@ -99,8 +99,9 @@ export const NEEDS_ACTION: Prisma.AfterSalesRequestWhereInput = { OR: [
   { status: "approved", type: "cancel" },
   { status: "approved", type: "return", returnCase: null },
   { returnCase: { status: { in: ["received", "inspecting"] } } },
-  { refunds: { some: { status: "manual_pending" } } },
-  { returnCase: { refunds: { some: { status: "manual_pending" } } } },
+  // estorno manual a confirmar · 26C.3: estorno com resultado NÃO confirmado pelo gateway (verificar no Mercado Pago)
+  { refunds: { some: { status: { in: ["manual_pending", "unknown"] } } } },
+  { returnCase: { refunds: { some: { status: { in: ["manual_pending", "unknown"] } } } } },
 ] };
 const needsAction = (r: { type: string; status: string; returnCase: { status: string; refunds: { id: string }[] } | null; refunds: { id: string }[] }) =>
   ["open", "under_review"].includes(r.status) || (r.status === "approved" && (r.type === "cancel" || !r.returnCase))
@@ -116,8 +117,8 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
   const [rows, total, counts, action, returns] = await Promise.all([
     db.afterSalesRequest.findMany({ where, orderBy: { createdAt: "asc" }, skip: (f.page - 1) * size, take: size,
       select: { id: true, type: true, status: true, reason: true, createdAt: true, order: { select: { id: true, number: true, status: true, customerSnapshot: true, totalCents: true } },
-        returnCase: { select: { status: true, refunds: { where: { status: "manual_pending" }, select: { id: true }, take: 1 } } },
-        refunds: { where: { status: "manual_pending" }, select: { id: true }, take: 1 } } }),
+        returnCase: { select: { status: true, refunds: { where: { status: { in: ["manual_pending", "unknown"] } }, select: { id: true }, take: 1 } } },
+        refunds: { where: { status: { in: ["manual_pending", "unknown"] } }, select: { id: true }, take: 1 } } }),
     db.afterSalesRequest.count({ where }),
     db.afterSalesRequest.groupBy({ by: ["status"], _count: { _all: true } }),
     db.afterSalesRequest.count({ where: NEEDS_ACTION }),

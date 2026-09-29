@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { run as expireReservations } from "./expire-reservations";
 import { run as pollPayments } from "./poll-payments";
 import { run as expireQuotes } from "./expire-quotes";
+import { run as reconcileRefunds } from "./reconcile-refunds";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -27,6 +28,8 @@ export const JOBS: JobDef[] = [
   { name: "sync-tracking", lockKey: 22_006, everySeconds: 3600, run: () => syncPendingTracking() },
   // Etapa 26: reenvio de avisos por e-mail que falharam/ficaram pendentes (claim atômico; nunca duplica mensagem nem aviso)
   { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
+  // 26C.3: estornos com resultado desconhecido/processando antigo — só CONSULTA o gateway (backoff por estorno; lote limitado)
+  { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

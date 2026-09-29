@@ -11,7 +11,7 @@ import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { reverseLabelProviders, selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
-import { DECISION_LABEL, REFUND_STATUS_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
+import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
 import { formatBRL } from "@/lib/money";
@@ -19,7 +19,8 @@ import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textare
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
-  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction } from "../actions";
+  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction } from "../actions";
+import { RefundEntry } from "@/components/admin/refund-entry";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pós-venda — solicitação" };
@@ -115,12 +116,15 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
                   description="Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro."
                   preview={[{ label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Cancelado" }, { label: "Solicitação", before: "Aprovada", after: "Concluída" }]}>
                   <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
-              : canRefund && summary
+              : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === "unknown" || x.status === "processing"))
+                ? <Feedback kind="warning">O estorno deste cancelamento ainda não tem resultado confirmado pelo Mercado Pago. NÃO execute de novo: o valor está reservado. Use “Verificar situação no Mercado Pago” em Reembolso.</Feedback>
+              : canRefund && summary && summary.availableCents > 0
                 ? <OpsAction action={executeCancellationAction} title="Cancelar com estorno total" submitLabel={`Estornar ${brl(summary.availableCents)}`} danger actionKey="refund.execute"
                     description="Pedido pago e ainda não expedido: devolve o valor pelo meio de pagamento. Quando o estorno concluir, o pedido fica estornado e a venda volta ao estoque (a mercadoria não saiu)."
                     preview={[{ label: "Estorno disponível", before: brl(summary.availableCents), after: brl(0) }, { label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Estornado (ao concluir)" }]}
                     warning={summary.gateway === "mercadopago" ? undefined : "Sem gateway ativo para este pagamento, o estorno fica PENDENTE (manual) até você confirmar aqui que devolveu o dinheiro."}>
                     <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
+                : canRefund && summary ? <p className="text-sm text-slate-500">Não há valor disponível para estornar neste pagamento (veja Reembolso).</p>
                 : <p className="text-sm text-slate-500">Pedido pago: o estorno é executado pelo financeiro ou por um administrador — encaminhe esta solicitação (já aprovada).</p>}
         </Section>}
 
@@ -200,13 +204,12 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
         </Section>}
 
         {summary && (refunds.length > 0 || (rc && ceiling != null && canRefund)) && <Section title="Reembolso">
-          <p className="text-sm">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)} · disponível <b>{brl(summary.availableCents)}</b></p>
-          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-2">
-            <span>{fmt(x.createdAt)} — {brl(x.amountCents)} · {REFUND_STATUS_LABEL[x.status]?.admin ?? x.status}{x.returnCaseId ? " · devolução" : x.reason === "cancellation" ? " · cancelamento" : ""}</span>
+          <p className="text-sm">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
+          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} back={`/admin/pos-venda/${r.id}`}>
             {x.status === "manual_pending" && canRefund && <>
               <form action={confirmManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" className="min-h-11 sm:min-h-9">Confirmar que devolvi</Button></form>
               <form action={cancelManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar estorno pendente</Button></form></>}
-          </li>)}</ul>}
+          </RefundEntry>)}</ul>}
           {rc && ceiling != null && canRefund && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className="mt-3">
             <OpsAction action={refundAction} title="Reembolsar devolução" submitLabel="Reembolsar" danger actionKey="refund.execute"
               description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}

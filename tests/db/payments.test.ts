@@ -43,6 +43,7 @@ class FakeGateway implements PaymentGateway {
     return { externalId, status: this.status, feeCents: 199, amountCents: this.remoteAmountCents ?? undefined };
   }
   async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: (amountCents != null ? "partially_refunded" : "refunded") as PaymentStatus }; }
+  async listRefunds() { return []; }
   async cancel(externalId: string) { this.cancelled.push(externalId); }
   verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
     const id = q["data.id"] ?? null;

@@ -6,7 +6,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@config/env";
-import type { CreatePaymentInput, PaymentGateway, PaymentResult, PaymentStatusResult, RefundResult, WebhookVerification } from "@/modules/payments/ports/payment-gateway";
+import { GatewayCallError, type CreatePaymentInput, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund, type ProviderRefundStatus, type RefundResult, type WebhookVerification } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
 
 type MpPayment = { id?: number | string; status?: string; status_detail?: string; transaction_amount?: number;
@@ -32,6 +32,69 @@ const methodToMp: Record<PaymentMethod, string | undefined> = { pix: "pix", bole
 /** Id de pagamento do Mercado Pago: numérico (26A.7). Qualquer outra coisa não chega à URL da API. */
 export const MP_PAYMENT_ID = /^\d{1,20}$/;
 
+type MpRefund = { id?: number | string; payment_id?: number | string; amount?: number; status?: string; date_created?: string };
+
+/** Situação do ESTORNO no Mercado Pago → vocabulário da porta. Desconhecida = `unrecognized` (nunca vira sucesso nem falha). */
+export function mapRefundStatus(s: string | undefined): ProviderRefundStatus {
+  switch (s) {
+    case "approved": return "approved";
+    case "in_process": case "authorized": case "pending": return "in_process";
+    case "rejected": return "rejected";
+    case "cancelled": return "cancelled";
+    default: return "unrecognized";
+  }
+}
+
+/** Estorno do MP → porta. Sem id numérico ou valor válido = inutilizável (null). */
+export function parseRefund(r: MpRefund | null | undefined): ProviderRefund | null {
+  if (!r || typeof r !== "object") return null;
+  const id = r.id != null ? String(r.id) : "";
+  if (!MP_PAYMENT_ID.test(id) || typeof r.amount !== "number" || !Number.isFinite(r.amount) || r.amount <= 0) return null;
+  const created = r.date_created ? new Date(r.date_created) : null;
+  return { providerRefundId: id, amountCents: Math.round(r.amount * 100), status: mapRefundStatus(r.status), createdAt: created && !Number.isNaN(created.getTime()) ? created : null };
+}
+
+/** O que se guarda de um estorno do gateway: só id, pagamento, valor, situação e data (nada de pagador/cartão). */
+export function safeRefundRaw(r: MpRefund & Record<string, unknown>) {
+  const pick = ["id", "payment_id", "amount", "status", "date_created"] as const;
+  return Object.fromEntries(pick.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
+}
+
+/**
+ * Falha HTTP → efeito financeiro (26C.3). `not_executed` só quando o gateway AVALIOU e RECUSOU a requisição: 400 (inválida /
+ * regra de negócio), 401/403 (credencial), 404 (pagamento inexistente), 422 (validação). Todo o resto — 408, 409 (chave
+ * em uso/conflito), 425, 429 (limite: o próprio SDK repete), 5xx e códigos inesperados — é DESCONHECIDO.
+ */
+export function classifyHttpFailure(status: number): GatewayCallError {
+  const definitive = [400, 401, 403, 404, 422];
+  return new GatewayCallError(definitive.includes(status) ? "not_executed" : "unknown", `http_${status}`, status);
+}
+
+/** Código normalizado de um erro de transporte (fetch/undici). */
+export function transportCode(e: unknown): string {
+  const err = e as { name?: string; code?: string; cause?: { code?: string; name?: string } } | null;
+  if (err?.name === "TimeoutError" || err?.name === "AbortError" || err?.cause?.name === "TimeoutError") return "timeout";
+  const code = err?.cause?.code ?? err?.code ?? "";
+  if (["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "ETIMEDOUT"].includes(code)) return "timeout";
+  if (["ECONNRESET", "EPIPE", "UND_ERR_SOCKET", "UND_ERR_CLOSED"].includes(code)) return "connection_reset";
+  if (["ENOTFOUND", "EAI_AGAIN"].includes(code)) return "not_sent_dns";
+  if (code === "ECONNREFUSED") return "not_sent_refused";
+  if (code === "UND_ERR_CONNECT_TIMEOUT") return "not_sent_connect_timeout";
+  if (/^(CERT_|ERR_TLS_|UNABLE_TO_VERIFY|DEPTH_ZERO|SELF_SIGNED)/.test(code)) return "not_sent_tls";
+  return "network_error";
+}
+
+/**
+ * Erro ANTES de qualquer resposta HTTP. Só é `not_executed` quando a requisição comprovadamente não saiu desta máquina
+ * (DNS, conexão recusada, conexão/TLS não estabelecidos). Timeout, reset e erro de rede genérico = DESCONHECIDO: o corpo
+ * pode ter chegado e o gateway pode ter executado.
+ */
+export function classifyTransportError(e: unknown): GatewayCallError {
+  if (e instanceof GatewayCallError) return e;
+  const code = transportCode(e);
+  return new GatewayCallError(code.startsWith("not_sent_") ? "not_executed" : "unknown", code);
+}
+
 /**
  * O que guardamos do pagamento (26A.7 — minimização): só o operacional. O objeto do MP traz e-mail/CPF do pagador,
  * nome do titular e dígitos do cartão — nada disso é necessário para conciliar, então não é persistido.
@@ -43,21 +106,30 @@ export function safeRaw(p: MpPayment & Record<string, unknown>) {
 
 export class MercadoPagoGateway implements PaymentGateway {
   id = "mercadopago";
-  constructor(private readonly accessToken = env.MP_ACCESS_TOKEN, private readonly webhookSecret = env.MP_WEBHOOK_SECRET, private readonly fetchImpl: typeof fetch = fetch) {}
+  constructor(private readonly accessToken = env.MP_ACCESS_TOKEN, private readonly webhookSecret = env.MP_WEBHOOK_SECRET, private readonly fetchImpl: typeof fetch = fetch,
+    private readonly timeoutMs: number = env.PAYMENT_GATEWAY_TIMEOUT_MS) {}
   isConfigured() { return !!this.accessToken; }
 
+  /**
+   * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
+   * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
+   */
   private async call<T>(path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
     if (!this.accessToken) return null;
     const { idempotencyKey, ...rest } = init;
+    let res: Response;
     try {
-      const res = await this.fetchImpl(`https://api.mercadopago.com${path}`, {
+      res = await this.fetchImpl(`https://api.mercadopago.com${path}`, {
         ...rest,
+        signal: AbortSignal.timeout(this.timeoutMs),
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.accessToken}`, ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}), ...(rest.headers ?? {}) },
       });
-      const body = (await res.json().catch(() => null)) as T | null;
-      if (!res.ok) throw new Error(`Mercado Pago ${res.status}: ${JSON.stringify(body)?.slice(0, 200)}`);
-      return body;
-    } catch (e) { throw e instanceof Error ? e : new Error("Falha na comunicação com o gateway"); }
+    } catch (e) { throw classifyTransportError(e); }
+    let text: string;
+    try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
+    if (!res.ok) throw classifyHttpFailure(res.status);
+    if (!text) return null;
+    try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
   }
 
   private toResult(p: MpPayment): PaymentResult {
@@ -98,15 +170,30 @@ export class MercadoPagoGateway implements PaymentGateway {
     return { externalId: r.externalId, status: r.status, statusDetail: r.statusDetail, feeCents: r.feeCents, netCents: r.netCents, amountCents: p.transaction_amount != null ? Math.round(p.transaction_amount * 100) : null, raw: r.raw };
   }
 
+  /**
+   * Estorno (POST /v1/payments/{id}/refunds). `X-Idempotency-Key` = chave do LEDGER (`refund-<id do estorno>`): a mesma
+   * operação lógica nunca vira dois estornos no gateway. O SDK oficial repete este POST com a MESMA chave em erro de rede e
+   * 429/5xx — ou seja, para o Mercado Pago esses casos são "pode ter acontecido", nunca "não aconteceu".
+   * Aqui NÃO há retry automático: resultado desconhecido volta como `GatewayCallError("unknown")` e a conciliação consulta.
+   */
   async refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult> {
-    if (!MP_PAYMENT_ID.test(externalId)) throw new Error("Identificador de pagamento inválido");
-    // chave do LEDGER quando existe (Etapa 25): a antiga `refund-<id>-<valor>` fazia dois estornos parciais de mesmo valor
-    // virarem um só no gateway; mantida como fallback para chamadas antigas
-    const r = await this.call<{ id?: number; amount?: number; status?: string }>(`/v1/payments/${externalId}/refunds`, {
+    if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
+    const r = await this.call<MpRefund>(`/v1/payments/${externalId}/refunds`, {
       method: "POST", body: JSON.stringify(amountCents != null ? { amount: amountCents / 100 } : {}), idempotencyKey: idempotencyKey ?? `refund-${externalId}-${amountCents ?? "full"}`,
     });
-    const refunded = r?.amount != null ? Math.round(r.amount * 100) : (amountCents ?? 0);
-    return { externalId, refundedCents: refunded, status: amountCents != null ? "partially_refunded" : "refunded", raw: r };
+    // 2xx sem estorno identificável: o pedido chegou e pode ter sido executado — nunca "falhou"
+    const parsed = r ? parseRefund(r) : null;
+    if (!parsed) throw new GatewayCallError("unknown", "invalid_response");
+    return { externalId, refundedCents: parsed.amountCents, status: amountCents != null ? "partially_refunded" : "refunded",
+      providerRefundId: parsed.providerRefundId, providerStatus: parsed.status, raw: safeRefundRaw(r as MpRefund & Record<string, unknown>) };
+  }
+
+  /** Estornos do pagamento (GET /v1/payments/{id}/refunds) — só consulta, para a conciliação. */
+  async listRefunds(externalId: string): Promise<ProviderRefund[]> {
+    if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
+    const list = await this.call<unknown>(`/v1/payments/${externalId}/refunds`, { method: "GET" });
+    if (!Array.isArray(list)) throw new GatewayCallError("unknown", "invalid_response");
+    return list.map((x) => parseRefund(x as MpRefund)).filter((x): x is ProviderRefund => x != null);
   }
 
   async cancel(externalId: string): Promise<void> {

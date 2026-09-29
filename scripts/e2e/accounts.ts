@@ -5,6 +5,8 @@
 export const E2E_STAFF = {
   admin: { email: "admin@infinity.local", password: "dev-only-change-me" },
   estoque: { email: "estoque@e2e.local", password: "e2e-estoque-123" },
+  // 26C.3: papel Atendimento (decide pós-venda, NUNCA executa/verifica estorno) — prova de RBAC na tela
+  atendimento: { email: "atendimento@e2e.local", password: "e2e-atendimento-123" },
 } as const;
 
 /** Senhas FICTÍCIAS das contas de teste (só bancos `_test`; nunca usadas fora da prévia/E2E). Sem efeitos ao importar. */

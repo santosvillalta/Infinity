@@ -21,7 +21,7 @@ import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-g
 import { env } from "@config/env";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { randomUUID } from "node:crypto";
-import { requestRefund } from "./refunds.service";
+import { reconcileRefundsForPayment, requestRefund } from "./refunds.service";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import type { PaymentGateway } from "./ports/payment-gateway";
@@ -74,6 +74,10 @@ export async function applyPaymentStatus(paymentId: string, next: PaymentStatus,
     const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string }[]>`SELECT id, status, order_id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
     if (!p) throw new NotFoundError("Pagamento");
     if (p.status === next) return { changed: false, orderId: p.order_id, previous: p.status };
+    // 26C.3: estorno parcial no Mercado Pago mantém o PAGAMENTO "approved" lá; o webhook/polling seguinte não pode
+    // desfazer aqui um estorno já confirmado pelo ledger (partially_refunded/refunded → approved seria regressão)
+    if ((ctx.source === "webhook" || ctx.source === "poll") && next === "approved" && (p.status === "partially_refunded" || p.status === "refunded"))
+      return { changed: false, orderId: p.order_id, previous: p.status };
     await tx.payment.update({ where: { id: p.id }, data: { status: next, ...(ctx.feeCents != null ? { gatewayFeeCents: ctx.feeCents } : {}), ...(ctx.netCents != null ? { netCents: ctx.netCents } : {}) } });
     await tx.paymentTransaction.create({ data: { paymentId: p.id, kind: ctx.source === "create" ? "create" : ctx.source === "webhook" ? "webhook" : ctx.source === "poll" ? "poll" : ctx.source === "refund" ? "refund" : "cancel", externalEventId: ctx.externalEventId ?? null, statusBefore: p.status, statusAfter: next, raw: (ctx.raw ?? null) as never } });
     return { changed: true, orderId: p.order_id, previous: p.status };
@@ -281,6 +285,9 @@ export async function handleWebhook(provider: string, headers: Record<string, st
       return { accepted: true, duplicated, processed: false, reason: "valor divergente", httpStatus: 200 };
     }
     const applied = await applyPaymentStatus(payment.id, remote.status, { source: "webhook", externalEventId: externalId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw });
+    // 26C.3: o Mercado Pago avisa o PAGAMENTO quando um estorno acontece — evidência nova para estornos sem resultado final.
+    // Só consulta (nunca cria estorno); falha aqui não derruba o webhook (o job concilia depois).
+    await reconcileRefundsForPayment(payment.id).catch(() => undefined);
     await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: null } });
     return { accepted: true, duplicated, processed: true, changed: applied.changed, paymentId: payment.id, httpStatus: 200 };
   } catch (e) {

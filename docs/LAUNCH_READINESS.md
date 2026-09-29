@@ -45,8 +45,8 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Atendimento, pós-venda (painel) | PRONTO | E2E `stage26`, `stage26a`, `pos-compra` |
 | | Upload de imagem de produto | RESSALVA | R-10 |
 | CORE | Orders, OrderItems | PRONTO | idempotência, clique duplo, snapshot |
-| | Payments | RESSALVA | R-06, R-12 |
-| | Refunds | RESSALVA | R-03 (resposta ambígua) |
+| | Payments | RESSALVA | R-06 (homologação real); R-12 resolvido para o MP (26C.3); R-37 (cobrança com resposta perdida) |
+| | Refunds | PRONTO NA ARQUITETURA / RESSALVA | R-03 resolvido (26C.3: `unknown` reserva o teto + conciliação); falta homologar com o MP real (R-06) |
 | | Reservations, InventoryMovements | PRONTO | concorrência e última unidade provadas |
 | | Shipments, Tracking, Returns | RESSALVA | fluxo provado com fixture; sem provider real de rastreio/etiqueta |
 | | Notifications | RESSALVA | R-07, R-11 |
@@ -86,7 +86,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | Gate | Critério | Estado |
 |---|---|---|
 | G-SECURITY | Nenhum CRITICAL aberto; R-01 corrigido E configurado (`CLIENT_IP_SOURCE` + origin sem acesso direto); senha do admin trocada | **Aberto** (código de R-01 pronto; configuração de produção pendente) |
-| G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** |
+| G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED) e R-37 |
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
@@ -112,7 +112,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | Falha | Esperado | Como testar |
 |---|---|---|
 | MP fora/500/resposta inválida | pedido continua `awaiting_payment`; nada pago; mensagem clara | adapter de teste que lança/retorna lixo (padrão dos testes existentes) |
-| MP timeout em ESTORNO | estado `unknown`/`processing`, teto preservado (hoje falha — R-03) | gateway de teste que executa e depois lança |
+| MP timeout em ESTORNO | estado `unknown`/`processing`, teto preservado | **EXECUTADO (26C.3)**: gateway falso programável (executa e perde a resposta, reset, 500, ilegível, fora do ar 1 min/10 min/1 h, queda do processo) + adapter real com timeout real — `tests/db/stage26c3-refunds.test.ts` |
 | Webhook duplicado/atrasado/fora de ordem | um efeito; status do gateway | já coberto (`stage26a-webhook`) |
 | Melhor Envio fora | tabela própria + retirada; nunca "grátis" | fixture de logística com erro |
 | Resend fora | pedido/estorno intactos; `email.failed` auditado; atendimento reenvia | sender que lança |

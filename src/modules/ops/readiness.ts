@@ -4,6 +4,7 @@
  * READY / WARNING / BLOCKED. Nunca devolve valor de segredo: só "presente/ausente/formato".
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
+import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -65,6 +66,11 @@ function envChecks(env: Env): Check[] {
   add({ id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", status: mp ? ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "BLOCKED" : "READY") : "BLOCKED", detail: !mp ? "ausentes — sem pagamento online" : (env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "credencial de TESTE em produção" : "definidas", ref: "A3/D1" });
   add({ id: "MP_WEBHOOK_SECRET", area: "pagamento", label: "Segredo do webhook do Mercado Pago", status: present(env.MP_WEBHOOK_SECRET) ? "READY" : "BLOCKED", detail: present(env.MP_WEBHOOK_SECRET) ? "definido" : "ausente — nenhum webhook é aceito", ref: "A3/D1" });
   add({ id: "MP_WEBHOOK_URL", area: "pagamento", label: "URL pública do webhook", status: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? `${new URL(env.NEXT_PUBLIC_SITE_URL!).origin}/api/webhooks/mercadopago` : "depende do domínio (A6)", ref: "A6" });
+  // 26C.3 (R-06): código de estorno/conciliação pronto NÃO é homologação. Só vira READY quando alguém registra, depois do
+  // roteiro real (Pix, boleto, webhook, estorno parcial/total e conciliação com o Mercado Pago de produção), a data em MP_HOMOLOGATED_AT.
+  const homolog = /^\d{4}-\d{2}-\d{2}$/.test(env.MP_HOMOLOGATED_AT ?? "") && !Number.isNaN(Date.parse(env.MP_HOMOLOGATED_AT!));
+  add({ id: "PAYMENT_HOMOLOGATION", area: "pagamento", label: "Homologação real do Mercado Pago", status: homolog ? "READY" : "BLOCKED",
+    detail: homolog ? `registrada em ${env.MP_HOMOLOGATED_AT}` : "não registrada — Pix, boleto, webhook, estorno e conciliação ainda não foram provados com o Mercado Pago real (R-06). Defina MP_HOMOLOGATED_AT (AAAA-MM-DD) só depois do roteiro", ref: "R-06" });
   const fromOk = present(env.EMAIL_FROM) && !/localhost|\[CONFIGURAR/.test(env.EMAIL_FROM ?? "");
   add({ id: "EMAIL", area: "e-mail", label: "E-mail transacional (Resend)", status: present(env.RESEND_API_KEY) && fromOk ? "READY" : "BLOCKED", detail: !present(env.RESEND_API_KEY) ? "RESEND_API_KEY ausente — clientes não recebem confirmação" : !fromOk ? "EMAIL_FROM ausente ou provisório" : "definido", ref: "A7" });
   const s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_PUBLIC_URL"].every((k) => present(env[k]));
@@ -88,6 +94,13 @@ function envChecks(env: Env): Check[] {
 }
 
 /** Migrations: todas as pastas de prisma/migrations aplicadas (tabela do Prisma ou, em sandbox, a local). */
+/** 26C.3: estorno com resultado não confirmado pelo gateway (dinheiro possivelmente devolvido; valor reservado). */
+async function refundsCheck(): Promise<Check> {
+  const n = await unconfirmedRefundCount();
+  return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: n ? "WARNING" : "READY",
+    detail: n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "nenhum estorno pendente de confirmação" };
+}
+
 async function migrationsCheck(): Promise<Check> {
   const dir = path.join(process.cwd(), "prisma", "migrations");
   const expected = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
@@ -171,7 +184,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()));
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

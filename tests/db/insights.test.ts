@@ -32,7 +32,7 @@ const estoque: SessionUser = { ...admin, roles: ["estoque"], permissions: [...ro
 const nobody: SessionUser = { ...admin, roles: [], permissions: [] };
 const SEMANA = { periodo: "personalizado", de: "2026-09-07", ate: "2026-09-13" };
 const gw: PaymentGateway = { id: "mercadopago", isConfigured: () => true, createPayment: async () => ({ externalId: `mp-${Math.random()}`, status: "approved", feeCents: 150 }),
-  getPayment: async (e) => ({ externalId: e, status: "approved" }), refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), cancel: async () => {},
+  getPayment: async (e) => ({ externalId: e, status: "approved" }), refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), listRefunds: async () => [], cancel: async () => {},
   verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }) };
 let pix = ""; let off100 = ""; let pcb = ""; let pcbOffer = ""; let pedidoCupom = ""; let pedidoSemEnvio = ""; let pedidoSemCusto = ""; let semCustoProd = "";
 

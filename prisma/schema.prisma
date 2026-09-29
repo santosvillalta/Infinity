@@ -1634,12 +1634,19 @@ model PaymentRefund {
   afterSalesRequestId String?   @map("after_sales_request_id") @db.Uuid
   returnCaseId        String?   @map("return_case_id") @db.Uuid
   amountCents         Int       @map("amount_cents")
+  /// processing · succeeded · failed (evidência de NÃO executado) · manual_pending · unknown (26C.3: resultado desconhecido — valor reservado)
   status              String
   mode                String
   reason              String
   idempotencyKey      String    @unique @map("idempotency_key")
+  /// legado (Etapa 25): id do PAGAMENTO no gateway. O id do ESTORNO no gateway é `providerRefundId` (26C.3).
   externalId          String?   @map("external_id")
   failureCode         String?   @map("failure_code")
+  providerRefundId    String?   @map("provider_refund_id")
+  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
+  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode   String?   @map("last_reconcile_code")
   requestedBy         String?   @map("requested_by") @db.Uuid
   confirmedBy         String?   @map("confirmed_by") @db.Uuid
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -1650,6 +1657,7 @@ model PaymentRefund {
   request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
   returnCase          ReturnCase?        @relation(fields: [returnCaseId], references: [id], onDelete: Restrict)
 
+  @@unique([paymentId, providerRefundId], map: "payment_refunds_provider_refund_uq")
   @@index([paymentId])
   @@index([orderId])
   @@map("payment_refunds")

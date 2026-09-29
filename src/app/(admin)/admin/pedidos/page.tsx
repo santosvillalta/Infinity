@@ -2,7 +2,8 @@ import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { listOrders, orderCounters } from "@/modules/orders/orders.service";
 import { formatBRL } from "@/lib/money";
-import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card } from "@/components/admin/ui";
+import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
+import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from "@config/labels";
 
 
@@ -11,12 +12,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const user = (await currentUser())!;
   const sp = await searchParams;
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
-    listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page }),
+    listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined }),
     orderCounters(user),
   ]);
+  const semConfirmacao = await unconfirmedRefundCount();
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
     <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
+    {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
+    {sp.estorno === "sem_confirmacao"
+      ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
+      : semConfirmacao > 0 && <Feedback kind="warning">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className="underline" href="/admin/pedidos?estorno=sem_confirmacao">Ver pedidos</Link></Feedback>}
     <FilterTabs current={sp.status}
       items={[{ label: "Todos", href: "/admin/pedidos" },
         ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
@@ -42,6 +48,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"
       description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
     </Card>
-    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}&page=${n}`} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
+    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}${sp.estorno === "sem_confirmacao" ? "&estorno=sem_confirmacao" : ""}&page=${n}`} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
   </div>);
 }

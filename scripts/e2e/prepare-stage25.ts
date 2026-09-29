@@ -10,7 +10,9 @@
  *   I inspeção com volta ao estoque · J inspeção danificado · K reembolso pendente (manual) · L reembolso concluído ·
  *   M rastreio sem provider suportado · N rastreio com falha de sincronização.
  * Uso: `tsx scripts/e2e/prepare-stage25.ts` (cenários fixos; idempotente) · `--fresh` (um pedido entregue + devolução
- * aprovada NOVOS para o E2E operar sem depender de estado anterior; imprime JSON).
+ * aprovada NOVOS para o E2E operar sem depender de estado anterior; imprime JSON) · `--refund-probe` (26C.3: um pedido PAGO
+ * e não expedido NOVO, pagamento no gateway de teste — o E2E estorna R$ 0,17, que o gateway de teste EXECUTA e perde a
+ * resposta; imprime JSON).
  */
 import { db } from "@/lib/db";
 import { roles } from "@config/roles";
@@ -87,6 +89,12 @@ async function main() {
   if (process.argv.includes("--json")) { console.log(JSON.stringify(marker?.after ?? null)); return db.$disconnect(); }
   // o limite REAL de solicitações por cliente (10/h) vale no site; aqui é fixture de teste num processo próprio
   const relax = () => { if (fabio) resetAfterSalesLimiterForTests(fabio.id); };
+  if (process.argv.includes("--refund-probe")) {
+    if (!fabio) throw new Error("Rode primeiro sem --refund-probe.");
+    const o = await order(fabio.id); await pay(o.id);
+    console.log(JSON.stringify({ orderId: o.id, orderNumber: o.number }));
+    return db.$disconnect();
+  }
   if (fresh) {
     if (!fabio) throw new Error("Rode primeiro sem --fresh.");
     relax();

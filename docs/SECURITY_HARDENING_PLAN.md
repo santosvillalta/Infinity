@@ -29,7 +29,13 @@
 - HSTS já ativo com domínio HTTPS (`config/security-headers.ts:35`).
 
 ## 3. Pagamento
-- Timeout e estado `unknown` para chamadas ao MP (criar, consultar, estornar) — **Fase 2** (R-03, R-12).
+- **Feito (26C.3)**: timeout explícito em toda chamada ao MP (`PAYMENT_GATEWAY_TIMEOUT_MS`); falhas classificadas; estorno com
+  resposta perdida = `unknown` (valor reservado, nunca "falhou"); conciliação só-consulta (manual `refunds.execute`, job com
+  lock/backoff, webhook); id do estorno no MP guardado; allowlist da resposta. Threat model: ativo = dinheiro do cliente/loja ·
+  ameaça = estorno duplicado · vetor = resposta ambígua/retry/concorrência · mitigação = `unknown` + reserva no teto (serviço e
+  trigger) + chave estável + claim/lock + índice único · teste = executa-e-perde-a-resposta, crash window, 10× simultâneo ·
+  residual = R-06 (sem homologação real), R-38 (atribuição por valor).
+- Pendente: cobrança com resposta perdida (R-37) — mesmo modelo do estorno antes do 1º pagamento real.
 - Janela anti-replay do `ts` do webhook — opcional (R-25).
 - Nenhum PAN/CVV no servidor — manter: cartão só via Bricks/SDK do MP com tokenização quando for ativado; revisar o fluxo inteiro antes de ligar cartão.
 
