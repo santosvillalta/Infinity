@@ -58,3 +58,7 @@ manutenção, analytics, busca/sugestões, health, webhook MP, auth), downloads 
 - `refunds.execute`: admin + financeiro (migration `20261002120000_rbac_refunds`, rollback `scripts/dev/rollback-26a-rbac.sql`).
 - Sessão: sem snapshot de permissões no JWT; política única `adminRouteDecision` + `hasPermission` com usuário do banco.
 - Correções planejadas no 26A.7: limite do webhook MP (tamanho + não persistir corpo de requisição sem assinatura válida além do necessário), validação de `resourceId`, limitadores de login admin por e-mail e por IP, helper único de redirect seguro do painel.
+
+## Atualização 28/09 (26B/26C.1)
+- 26A.7 CONCLUÍDO (provado por `tests/db/stage26a-webhook.test.ts`, 15 testes): corpo do webhook não é gravado antes da assinatura, limite de 16 KB, `resourceId` numérico estrito, id do corpo = id assinado.
+- BRUTE FORCE / CREDENTIAL STUFFING (26C.1 — R-01): IP só de origem confiável (`lib/client-ip.ts`, `CLIENT_IP_SOURCE`); limite por CONTA sempre (20 falhas/15 min, e-mail normalizado); IP e IP+conta só com IP confiável (sem balde comum); "IP confiável" que desbloqueava a conta REMOVIDO; auditoria com IP resolvido ou nulo. Lacunas: configurar o proxy e fechar o origin no deploy; bloqueio renovável por ataque sustentado (R-34); limitadores da loja ainda no 1º XFF (R-33). Detalhes: `docs/HANDOFF_26C.md`.

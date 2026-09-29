@@ -9,7 +9,7 @@ const buckets = new Map<string, Bucket>();
 export type RateLimitResult = { allowed: boolean; remaining: number; retryAfterSeconds: number; count: number };
 
 export function createRateLimiter(opts: { max: number; windowMs: number; now?: () => number }) {
-  const now = opts.now ?? Date.now;
+  const now = opts.now ?? (() => Date.now());   // lido a cada uso (relógio simulado nos testes alcança os limitadores do módulo)
   return {
     hit(key: string): RateLimitResult {
       const t = now();

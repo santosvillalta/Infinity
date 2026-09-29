@@ -10,15 +10,15 @@
 | Severidade | Abertos | Observação |
 |---|---|---|
 | CRITICAL | 0 | Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
-| HIGH | 9 | R-01 … R-09 |
-| MEDIUM | 14 | R-10 … R-23 |
+| HIGH | 9 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 |
+| MEDIUM | 16 | R-10 … R-23, R-33, R-34 |
 | LOW | 9 | R-24 … R-32 |
 
 ## HIGH
 
 | ID | Risco | Área | Prob. | Impacto | Reproduzível / frequência | Evidência | Mitigação atual | Risco residual | Bloqueia | Próxima ação |
 |---|---|---|---|---|---|---|---|---|---|---|
-| R-01 | **Limite de login do painel contornável por `X-Forwarded-For` forjado** | Segurança / auth admin | Alta (se o proxy só acrescentar o IP) | Alto: força bruta sem teto por IP; o atacante pode forjar o "IP confiável" que libera o bloqueio da conta | Sim, por construção | `src/lib/auth.ts:22` e `src/lib/request-ip.ts:6` usam o PRIMEIRO valor de `X-Forwarded-For` (controlado pelo cliente atrás de nginx/Caddy padrão); `isTrustedIp` em `src/modules/auth/auth.service.ts` compara esse valor com a auditoria. Nenhuma configuração de proxy documentada no repositório | Limite por conta (20 falhas/15 min) segura ataque distribuído SEM IP confiável forjado; argon2 encarece cada tentativa | Alto enquanto o proxy não sobrescrever o header | Fase 1 | Definir o IP a partir de fonte confiável (header do proxy que SOBRESCREVE, ou o último salto confiável) e documentar a config do proxy; teste com header forjado |
+| R-01 | **Limite de login do painel contornável por `X-Forwarded-For` forjado** — **MITIGADO NO CÓDIGO (26C.1) + REQUER CONFIGURAÇÃO DE PRODUÇÃO** | Segurança / auth admin | Baixa no código; depende do proxy do deploy | Alto | Antes: sim (A/B HTTP 28/09: senha certa + XFF com o IP do dono entrava com a conta bloqueada). Depois: não | `src/lib/client-ip.ts` (política explícita `CLIENT_IP_SOURCE`, padrão `none`); bypass por "IP confiável" removido; auditoria sem IP forjado; testes `client-ip.test.ts`, `stage26a-auth.test.ts`, `ops.test.ts` | Proteção por conta sempre; camadas de IP só com origem confiável; readiness BLOCKED sem política | Origin acessível direto ou proxy mal configurado reabre o problema; bloqueio sustentado da conta (R-34) | Fase 1 (configuração) | Escolher o proxy, configurar `CLIENT_IP_SOURCE`, bloquear acesso direto ao origin, teste manual (`docs/HANDOFF_26C.md`) |
 | R-02 | **Admin com fator único (sem MFA)** | Segurança / admin takeover | Média | Crítico se ocorrer: preços, pedidos, PII de clientes, estornos (vão ao pagador original, não ao atacante) | n/a | Nenhum TOTP/WebAuthn no código; `THREAT_MODEL_ADMIN.md` já recomenda | Senha forte obrigatória (política 14+ caracteres), limites de login (ver R-01), sessão 8 h, papéis lidos do banco a cada requisição | Alto | Fase 3 (público); aceitável em Fase 1–2 com R-01 corrigido e poucos admins | Plano em `SECURITY_HARDENING_PLAN.md` §Admin |
 | R-03 | **Estorno com resposta AMBÍGUA do gateway é tratado como falha definitiva** | Financeiro / refunds | Baixa–Média (timeout/queda de rede) | Alto: estorno executado no MP mas marcado `failed` libera o teto; novo pedido com outra chave pode estornar de novo (parcial) | Não reproduzido (sem gateway real); por leitura de código | `src/modules/payments/refunds.service.ts:137-140` — qualquer exceção → `failed`; `mercadopago-gateway.ts` `call()` sem timeout nem distinção 4xx×rede | Concorrência e chave idempotente provadas (`stage25-returns`, clique duplo = 1 estorno); o MP recusa estorno acima do valor pago | Médio: duplicação limitada ao valor pago, mas é dinheiro | Fase 2 (primeiro estorno real) | Estado `unknown`/reconciliação: exceção de rede/timeout ⇒ `processing` + consulta ao gateway antes de liberar o teto; timeout explícito |
 | R-04 | **Backup não cobre arquivos** (anexos privados, documentos, imagens) e não tem criptografia nem cópia offsite automática | Recuperação | Média | Alto: perda de documentos/anexos de clientes após falha de disco | Sim | `scripts/ops/backup.sh` = `pg_dump` apenas; `docker-compose.prod.yml` usa volumes `uploads`/`private` sem rotina de backup | Banco: backup→restore **provado em 28/09** (formato produção, 20/20 migrations, contagens idênticas, app sobe) | Alto para arquivos; baixo para banco | Fase 2 | Backup dos volumes + criptografia + offsite + teste de restore dos ARQUIVOS |
@@ -60,6 +60,13 @@
 | R-30 | pnpm 9 executa scripts de instalação sem allowlist (hoje só esbuild, prisma, unrs-resolver) | varredura de `node_modules` | `onlyBuiltDependencies` |
 | R-31 | Skeleton de carregamento do painel removido (efeito colateral da correção de navegação) | `HANDOFF_26A.md` | Decisão de produto; reintroduzir só com prova A/B |
 | R-32 | Aviso de lint (`eslint-disable` sem uso) | `src/lib/admin-redirect.ts:9` | Remover |
+
+## Adicionados em 26C.1
+
+| ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
+|---|---|---|---|---|---|
+| R-33 | MEDIUM | Limitadores da LOJA (login/cadastro/redefinição do cliente, busca, checkout, endereço, frete do produto, manutenção) ainda usam o 1º `X-Forwarded-For` (forjável) | `lib/request-ip.ts:6` e 5 cópias inline | Login/redefinição do cliente também têm limites por e-mail; checkout tem idempotência e valores do servidor | Política própria (por e-mail/sessão) + `resolveClientIp`; não usar chave comum quando o IP for desconhecido |
+| R-34 | MEDIUM | Atacante que sabe o e-mail do admin e continua errando mantém a conta em espera enquanto durar o ataque (bloqueio temporário renovável) | `ADMIN_LOGIN_RATE.accountFailures` (20/15 min, sem desbloqueio por IP desde 26C.1) | Nada permanente; expira 15 min após o ataque parar (teste com relógio simulado) | Cookie de dispositivo assinado (OWASP) + MFA/passkeys + break-glass |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.

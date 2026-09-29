@@ -6,7 +6,7 @@
 
 | Controle | Estado hoje (evidência) | Classificação |
 |---|---|---|
-| Limite de login (IP+conta, IP, conta, IP confiável) | Implementado e testado (`stage26a-auth`, 7 testes) — **mas o IP é forjável** (R-01) | **PRODUCTION BLOCKER** (Fase 1): IP de fonte confiável + doc do proxy |
+| Limite de login (conta sempre; IP e IP+conta só com IP confiável) | **26C.1**: política explícita `CLIENT_IP_SOURCE` (padrão `none`), bypass por "IP confiável" removido, auditoria sem IP forjado; 12 testes + A/B HTTP | **PRODUCTION BLOCKER (config)**: definir `CLIENT_IP_SOURCE` e fechar o acesso direto ao origin (Fase 1) |
 | Sem enumeração (mesma resposta; hash dummy) | Implementado (`spendPasswordTime`; teste "conta inexistente se comporta igual") | ok |
 | Política de senha forte do admin | Implementada; `ops:readiness` bloqueia senha conhecida | ok (trocar a senha do seed antes da Fase 1) |
 | Cookies da sessão | Auth.js (httpOnly; `__Secure-` com HTTPS) | ok com `AUTH_URL` HTTPS |
@@ -15,7 +15,8 @@
 | Revogação | Troca de senha e desativação derrubam sessão (revalida no banco a cada requisição) | parcial → **POST-LAUNCH**: "sair de todos", `sessionsValidAfter`, lista de dispositivos |
 | Mudança de papel | Efeito imediato; último admin protegido; auditado | falta step-up → **POST-LAUNCH** |
 | Mudança de e-mail de staff | Não existe (superfície ausente) | ok — quando existir: confirmação no e-mail antigo + step-up |
-| **MFA obrigatório para admins** | Não existe | **PRODUCTION BLOCKER para Fase 3 (público)**; aceitável na Fase 1–2 com poucos admins e R-01 corrigido |
+| **MFA obrigatório para admins** | Não existe | **PRODUCTION BLOCKER para Fase 3 (público)**; aceitável na Fase 1–2 com poucos admins e R-01 configurado |
+| Cookie de dispositivo assinado (OWASP) contra DoS de bloqueio (R-34) | Não existe | POST-LAUNCH (antes, se houver ataque sustentado); não usar IP como identidade |
 | WebAuthn/passkeys + 2ª chave reserva | Não existe | POST-LAUNCH (preferido ao TOTP como fator principal) |
 | TOTP | Não existe | Fase 3 (fator mínimo viável) |
 | Recovery codes offline | Não existe | Fase 3 (junto com MFA) — o dono não pode depender só do e-mail |
@@ -23,7 +24,7 @@
 | Step-up auth (papéis, estorno alto, config de pagamento) | Não existe | POST-LAUNCH |
 
 ## 2. Rede / cabeçalhos
-- IP de cliente: único helper (`lib/request-ip.ts`) usado também por `lib/auth.ts`; ler de header SOBRESCRITO pelo proxy ou `TRUST_PROXY_HOPS`. **Fase 1.**
+- IP de cliente (painel): `lib/client-ip.ts` com política explícita `CLIENT_IP_SOURCE`/`TRUSTED_PROXY_HOPS` — **feito em 26C.1**; falta configurar no deploy e fechar o origin (Fase 1). Loja (`lib/request-ip.ts` + 5 cópias): migrar para o mesmo resolvedor com política própria para IP desconhecido (R-33).
 - CSP com nonce (remover `'unsafe-inline'` de `script-src`) — POST-LAUNCH (R-17).
 - HSTS já ativo com domínio HTTPS (`config/security-headers.ts:35`).
 
@@ -44,9 +45,12 @@
 - Nada no runtime com advisory (28/09). Ferramentas de dev/build com advisories (R-24): atualizar em janela própria.
 - `next-auth` beta: acompanhar (R-18). `onlyBuiltDependencies` no pnpm (R-30). Nenhum major automático.
 
-## 7. Escala
+## 7. Arquitetura preservada para MFA
+O 26C.1 não muda sessão nem Auth.js: `loginWithCredentials` continua sendo o único ponto de verificação de senha, o que permite encaixar depois um 2º fator (TOTP/passkey), recovery codes, step-up e revogação de sessão (`sessionsValidAfter`) sem refazer o login.
+
+## 8. Escala
 - Rate limits em memória → armazenamento compartilhado antes de 2+ instâncias (R-13).
 
-## 8. Processo
+## 9. Processo
 - Revisar `THREAT_MODEL_ADMIN.md` (R-28) e `SECURITY_BASELINE.md` a cada item acima concluído.
 - Cada correção: teste que falha antes e passa depois; commit separado da auditoria.

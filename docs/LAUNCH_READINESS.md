@@ -6,7 +6,7 @@
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
 O núcleo transacional está bem construído e testado (865 testes Vitest, CI Linux verde exceto E2E, E2E preparado 94/94
 não-pulados). O que impede: configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
-`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01), CI sem portão confiável (R-05), backup sem
+`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), CI sem portão confiável (R-05), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
 ## Evidência de base (28/09)
@@ -37,7 +37,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | CLIENTE | Cadastro, confirmação, login, recuperação, sessão | RESSALVA | E2E `conta` A–J; depende de e-mail real (R-07) |
 | | Minha Conta, pedidos, documentos | PRONTO | IDOR testado; #418 intermitente (R-21) |
 | | Atendimento, pós-venda | PRONTO | E2E `stage25`, `stage26`, `stage26a`; IDOR/CSRF/XSS |
-| ADMIN | Login / sessão | BLOQUEADO | R-01 (IP forjável); R-02 (MFA) para Fase 3 |
+| ADMIN | Login / sessão | RESSALVA | R-01 mitigado no código (26C.1): IP só de origem confiável, sem bypass por IP; falta `CLIENT_IP_SOURCE` + origin fechado no deploy; R-34; R-02 (MFA) para Fase 3 |
 | | RBAC | PRONTO | `rbac-26a*`, `admin-route-guard` |
 | | Overview, pedidos, operação, produtos, preços, promoções, categorias, estoque, frete, financeiro | PRONTO | E2E `fluxos-criticos` 29/29, navegação corrigida (`34e9ec4`), frete (`82e7d56`) |
 | | Atendimento, pós-venda (painel) | PRONTO | E2E `stage26`, `stage26a`, `pos-compra` |
@@ -83,7 +83,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 ## Launch gates
 | Gate | Critério | Estado |
 |---|---|---|
-| G-SECURITY | Nenhum CRITICAL aberto; R-01 corrigido; senha do admin trocada | **Aberto** (R-01) |
+| G-SECURITY | Nenhum CRITICAL aberto; R-01 corrigido E configurado (`CLIENT_IP_SOURCE` + origin sem acesso direto); senha do admin trocada | **Aberto** (código de R-01 pronto; configuração de produção pendente) |
 | G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** |
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
