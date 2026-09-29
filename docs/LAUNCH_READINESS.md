@@ -4,8 +4,9 @@
 > configuração de produção e monitoramento. Riscos: `RISK_REGISTER.md` · bugs: `BUG_TRIAGE.md`.
 
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
-O núcleo transacional está bem construído e testado (Vitest 881/881; CI Linux do GitHub Actions verde de ponta a ponta
-desde 26C.2, incluindo E2E autocontido — run 36508494768). O que impede: configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
+O núcleo transacional está bem construído e testado (Vitest 988/988; CI Linux do GitHub Actions verde de ponta a ponta
+desde 26C.2, incluindo E2E autocontido — último: run 36517492741). O que impede: **não existe emissão fiscal — NF-e é obrigatória
+para qualquer venda real (R-39, STAGE 27)**; configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
 `ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
@@ -92,6 +93,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
 | G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main` | **FECHADO / PASS** — run 36508494768 (commit `d8a5554`, 29/09/2026, 12m34s), todas as etapas verdes. Recomendação separada (não é critério deste gate): proteger o `main` com status check `ci / verify` obrigatório e fixar actions por SHA (R-35) |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) |
+| G-FISCAL | NF-e emitida para toda venda real (emissão manual no mínimo), Central Fiscal com XML/DANFE, cancelamento/devolução, homologação feita e idempotência provada (STAGE 27, `NEXT_STEPS.md`) | **Aberto** — não existe módulo fiscal (R-39); bloqueia a Fase 1 |
 | G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam |
 
 ## Backup / restore plan
