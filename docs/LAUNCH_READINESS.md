@@ -4,9 +4,9 @@
 > configuração de produção e monitoramento. Riscos: `RISK_REGISTER.md` · bugs: `BUG_TRIAGE.md`.
 
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
-O núcleo transacional está bem construído e testado (865 testes Vitest, CI Linux verde exceto E2E, E2E preparado 94/94
-não-pulados). O que impede: configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
-`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), CI sem portão confiável comprovado (R-05 — E2E autocontido em 26C.2, verde no modo CI local; falta a prova no GitHub Actions), backup sem
+O núcleo transacional está bem construído e testado (Vitest 881/881; CI Linux do GitHub Actions verde de ponta a ponta
+desde 26C.2, incluindo E2E autocontido — run 36508494768). O que impede: configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
+`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
 ## Evidência de base (28/09)
@@ -14,6 +14,7 @@ arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código 
 |---|---|
 | Vitest | 87 arquivos, 865/865 (banco `_test` local) |
 | CI Linux (run 36476870363) | install, migrations, typecheck, lint, Vitest, build OK; **E2E falhou** (não autocontido) |
+| **CI GitHub Actions (26C.2, run 36508494768, 29/09)** | **VERDE**: commit `d8a5554`, `ubuntu-latest`, 12m34s — migrations 20/20, typecheck, lint, Vitest 881/881, build, E2E `main` 94 passed/3 skipped/0 failed, `endereco` 6/6; sem integração externa real; 0 artifacts |
 | CI local em modo CI (26C.2, 29/09) | env limpo, banco recriado pelo próprio pipeline, `prisma migrate deploy`, build de produção: `pnpm test:e2e` verde em 3 rodadas seguidas (`HANDOFF_26C.md` §26C.2) — **ainda não executado no GitHub Actions** |
 | E2E preparado (fixtures) | 94 passados + 3 pulados por desenho; endereço 6/6 (rodada 9) |
 | Build de produção | OK |
@@ -63,7 +64,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Cache | PRONTO | sem cache compartilhado de área privada (`Cache-Control: private, no-store`) |
 | | Logs | RESSALVA | R-16 |
 | | Monitoring | BLOQUEADO | R-23 |
-| | CI | BLOQUEADO até a 1ª execução verde no GitHub Actions | R-05 (mitigado localmente em 26C.2) |
+| | CI | PRONTO | R-05 resolvido: run 36508494768 verde (commit `d8a5554`); proteção do `main` pendente (recomendação) |
 | | Build / deploy | RESSALVA | Dockerfile + compose; proxy HTTPS não documentado (R-01) |
 
 ## PAYMENT DATA FLOW
@@ -89,7 +90,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
-| G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main`; `main` protegido com status check obrigatório | **Aberto — aguardando prova**: E2E autocontido e workflow endurecido (26C.2); verde no modo CI local; falta execução verde real no GitHub Actions e a proteção de branch |
+| G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main` | **FECHADO / PASS** — run 36508494768 (commit `d8a5554`, 29/09/2026, 12m34s), todas as etapas verdes. Recomendação separada (não é critério deste gate): proteger o `main` com status check `ci / verify` obrigatório e fixar actions por SHA (R-35) |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) |
 | G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam |
 

@@ -9,14 +9,14 @@
 |---|---|---|---|---|---|---|---|
 | B-01 | HIGH | Estorno com erro de rede/timeout vira `failed` mesmo que o gateway tenha executado | `refunds.service.ts:137-140` | leitura de código; sem teste de resposta ambígua | não observado (sem gateway real) | Fase 2 | R-03 |
 | B-02 | HIGH | IP do cliente lido do 1º `X-Forwarded-For` (forjável) | `lib/auth.ts:22`, `lib/request-ip.ts:6` | leitura de código + ausência de config de proxy | sempre, se o proxy acrescentar | Fase 1 | R-01 |
-| B-03 | HIGH | `pnpm test:e2e`/CI não prepara as fixtures que os specs exigem — **CORRIGIDO LOCALMENTE (26C.2), AGUARDANDO PROVA NO GITHUB ACTIONS** | `scripts/e2e/reset.sh`, `playwright.config.ts`, `ci.yml` | CI 2/2 vermelho no E2E; depois da correção, modo CI local em 3 rodadas seguidas do zero (resultado em `HANDOFF_26C.md` §26C.2) | sempre (antes) | Fase 1 | R-05 |
-| B-04 | MEDIUM | Hydration #418 em `/minha-conta/pedidos?pagina=1` | desconhecido; captura persistente ativa desde 26C.2 (trace + screenshot em `e2e-artifacts/`) | 1/9 rodadas completas; 0/125 direcionadas | raro | não | R-21 |
+| B-03 | HIGH | ~~`pnpm test:e2e`/CI não prepara as fixtures que os specs exigem~~ — **RESOLVIDO (26C.2)** | `scripts/e2e/reset.sh`, `playwright.config.ts`, `ci.yml` | Antes: CI 2/2 vermelho no E2E. Depois: 3 rodadas locais em modo CI limpas e GitHub Actions run 36508494768 (PR #1, commit `d8a5554`, `ubuntu-latest`, 29/09/2026, 12m34s): 20/20 migrations por `prisma migrate deploy`; typecheck 0 erros; lint 0 erros + 1 aviso conhecido (R-32); Vitest 881/881; build de produção OK; E2E `main` 94 passed / 3 skipped / 0 failed; E2E `endereco` 6/6; 0 `ECONNRESET`; 0 #418; nenhuma integração externa real chamada; 0 artifacts (nenhuma falha) | — | — | R-05 (resolvido) |
+| B-04 | MEDIUM | Hydration #418 em `/minha-conta/pedidos?pagina=1` — **REQUER REVISÃO** | desconhecido; captura persistente ativa desde 26C.2 (trace + screenshot em `e2e-artifacts/`) | 1/9 rodadas completas; 0/125 direcionadas | raro | não | R-21 |
 | B-05 | MEDIUM | Upload de imagem de produto aceita qualquer conteúdo com MIME declarado de imagem e publica EXIF | `admin/produtos/actions.ts:140` | leitura de código | sempre | Fase 3 | R-10 |
 | B-06 | LOW | Pedidos com mesmo `placedAt` podem trocar de página | `customer-account.service.ts:35` | leitura de código | raro | não | R-20 |
 | B-07 | LOW | Documento de ameaças desatualizado | `THREAT_MODEL_ADMIN.md` | comparação com testes 26A.7 | — | não | R-28 |
 | B-08 | LOW | Painel: usuário desativado com sessão viva que abre `/admin` gera `TypeError: Cannot read properties of null (reading 'permissions')` no log do servidor. O layout redireciona corretamente para o login (sem dado exposto), mas a página renderiza em paralelo com `currentUser()!` | `src/app/(admin)/admin/page.tsx:63` | log do servidor do E2E `fluxos-criticos` "desativar encerra o acesso", presente em todos os logs de servidor desde a Etapa 23B | sempre nesse fluxo | não | ruído de log; mascara erro real. Correção sugerida: `if (!user) redirect("/admin/login")` na página (tocar auth ⇒ etapa própria) |
 
-## B-03 — mapa spec × fixture (para tornar o E2E autocontido)
+## B-03 — mapa spec × fixture (histórico da 26B; aplicado em 26C.2 — mapa vigente em `HANDOFF_26C.md` §26C.2)
 
 | Spec | Precisa (além de `reset.sh` = migrations + seed + `prepare-db` + `seed-attention`) | Env do servidor | Env do Playwright |
 |---|---|---|---|

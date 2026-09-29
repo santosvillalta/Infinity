@@ -78,7 +78,7 @@ Padrão `none`: nada a configurar; login funciona; só o limite por conta atua. 
 - A/B HTTP pelo endpoint real do Auth.js (antigo × novo) — resultado acima.
 - Geral: typecheck, lint (0 erros), Vitest 881/881, build.
 
-## 26C.2 — R-05: CI autocontido, determinístico e confiável — MITIGADO LOCALMENTE + AGUARDANDO PROVA NO CI REMOTO
+## 26C.2 — R-05: CI autocontido, determinístico e confiável — RESOLVIDO (prova real no GitHub Actions, 29/09/2026)
 
 ### Causa das falhas anteriores do CI (GitHub Actions run 36476870363, `main`, 28/09)
 Tudo passava até o build; o E2E falhava (103 testes: 38 falhas, 24 não executados, 38 aprovados, 19,7 min) porque o
@@ -160,8 +160,27 @@ Série anterior (antes do `--keepAliveTimeout`): 1 falha em 3 rodadas (`ECONNRES
 do zero. Os 3 pulados são por desenho (`test.skip` condicional pré-existente, não adicionado aqui).
 NÃO executado: ordem aleatória/reversa de specs (opcional; `workers: 1` segue a ordem de arquivos do Playwright e cada
 suíte recria o banco — independência entre arquivos garantida pelas fixtures, não testada por permutação).
-**Falta**: execução VERDE real no GitHub Actions (exige push/PR — aguardando autorização). Até lá R-05 = MITIGADO
-LOCALMENTE + AGUARDANDO PROVA NO CI REMOTO.
+### Prova real no GitHub Actions (fecha R-05, B-03 e G-CI)
+Run **36508494768** (evento `pull_request`, PR #1 → `main`), commit **`d8a5554`**, `ubuntu-latest`, 29/09/2026,
+**12m34s** (01:33:51 → 01:46:25 UTC), 1 job (`verify`), conclusão **success**, 1ª tentativa (sem re-execução).
+| Etapa | Resultado | Duração |
+|---|---|---|
+| Postgres 16 do job (health check no banco `_test`) | OK | 23 s |
+| `pnpm install --frozen-lockfile` | OK | 20 s |
+| Migrations (`prisma migrate deploy`) | 20 encontradas, 20 aplicadas | 2 s |
+| Typecheck | 0 erros | 24 s |
+| Lint | 0 erros; 1 aviso conhecido (R-32) | 14 s |
+| Vitest | 88/88 arquivos, 881/881 testes | 2m46s |
+| Build de produção (sem banco) | OK | 1m48s |
+| E2E `main` | 94 passed, 3 skipped (por desenho), 0 failed | 5,1 min |
+| E2E `endereco` | 6 passed, 0 failed | 42 s |
+| Artefatos | etapa pulada (só roda na falha); 0 artifacts | — |
+Log: 0 `ECONNRESET`, 0 #418, 0 falha de rede/DNS, nenhuma URL de MP/ML/Melhor Envio/Resend/Anthropic/S3/serviço de CEP;
+fixtures recriadas nas duas suítes (9 + 9). Ruído esperado: `prisma:error` de testes de concorrência do Vitest (todos
+passam); aviso do GitHub de Node 20 nas actions `@v4` (tratar com R-35).
+**Continua aberto** (não resolvido por esta etapa): R-33 (IP/limite da loja), R-35 (actions sem SHA), R-36 (traces com
+cookies/senhas fictícias), B-08 (TypeError do admin desativado), #418 (R-21/B-04, REQUER REVISÃO). Proteção do `main`:
+recomendação, não configurada.
 
 ### Mapa spec → fixture (todas preparadas pelo `reset.sh`)
 | Spec | Dados | Fixture |
