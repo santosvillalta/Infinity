@@ -6,8 +6,9 @@ description: Use after an Infinity code review determines that Claude Code must 
 # infinity-claude-handoff
 
 Transforma uma revisão concluída (`infinity-reviewer`, e `infinity-financial-review` quando houver) em uma
-**especificação de implementação** para Claude Code. O Codex só **escreve o prompt** na resposta; não cria arquivo,
-não edita, não commita — ver `AGENTS.md` §2.
+**especificação de implementação** para Claude Code. O Codex só **escreve o prompt** na resposta ao usuário, sob o
+título `CLAUDE HANDOFF` / `PROMPT PARA CLAUDE CODE` (ver `AGENTS.md` §2.2); não cria arquivo, não edita, não
+commita e **nunca publica o handoff no GitHub** (comentário, review, issue ou PR) — ver `AGENTS.md` §2.
 
 Modelo completo: [`references/handoff-template.md`](references/handoff-template.md).
 

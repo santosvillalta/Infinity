@@ -1,7 +1,9 @@
 # Invariantes financeiras — Infinity Technology
 
-> Referência da skill `infinity-financial-review`. Fonte de verdade: código atual, `PROJECT_CONTEXT.md` e
-> `docs/HANDOFF_26C.md`. Divergência entre eles e esta lista é achado.
+> Referência da skill `infinity-financial-review`. Resume o comportamento pretendido (WHAT SHOULD BE) segundo
+> `PROJECT_CONTEXT.md`, `docs/HANDOFF_26C.md` e as decisões aprovadas. O código atual mostra o que foi implementado
+> (WHAT IS) e pode conter o bug procurado. Nenhuma fonte vence automaticamente: divergências seguem a regra de
+> `infinity-reviewer/references/project-invariants.md` §0.
 
 ## 1. Efeito único
 

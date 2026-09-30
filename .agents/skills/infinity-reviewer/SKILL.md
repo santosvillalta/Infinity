@@ -58,6 +58,10 @@ Toda revisão começa registrando:
 - Desconfie de: `skip` novo, asserção removida ou afrouxada, `|| true`, `continue-on-error`, retry arbitrário,
   timeout aumentado sem causa, `catch` que engole erro, `any`/cast que esconde tipo.
 - Verifique se a documentação de status diz a verdade (ver §7).
+- Separe **WHAT IS** (código) de **WHAT SHOULD BE** (decisões e invariantes aprovadas). Nenhum dos dois vence
+  automaticamente numa divergência — investigue e classifique conforme
+  [`references/project-invariants.md`](references/project-invariants.md) §0; se não der para decidir, registre
+  como hipótese **REQUER REVISÃO**.
 
 ## 4. Segurança
 
@@ -74,7 +78,7 @@ no código revisado.
 
 | Classe | Significado |
 |---|---|
-| **BUG CONFIRMADO** | comportamento errado demonstrável por leitura do código, teste ou reprodução |
+| **BUG CONFIRMADO** | comportamento errado demonstrável por leitura do código, teste existente, log de CI ou reprodução feita por Claude (nunca por execução com escrita no checkout — `AGENTS.md` §2.1) |
 | **RISCO PLAUSÍVEL** | cenário crível ainda não demonstrado; dizer o que falta para confirmar |
 | **LIMITAÇÃO** | comportamento aceito e conhecido, com fronteira clara |
 | **DÍVIDA TÉCNICA** | funciona, mas encarece ou fragiliza mudanças futuras |

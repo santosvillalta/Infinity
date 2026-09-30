@@ -1,7 +1,25 @@
 # Invariantes do projeto — Infinity Technology
 
-> Referência da skill `infinity-reviewer`. Fonte de verdade: `PROJECT_CONTEXT.md` e o código atual.
-> Se esta lista divergir deles, **eles vencem** — e a divergência é achado de DOCUMENTAÇÃO DESATUALIZADA.
+> Referência da skill `infinity-reviewer`. Resume as decisões aprovadas em `PROJECT_CONTEXT.md` e nos docs do
+> projeto. Nenhuma fonte vence automaticamente — ver §0.
+
+## 0. Fontes: o que É × o que DEVE SER
+
+| Fonte | O que prova |
+|---|---|
+| código atual | **WHAT IS** — o comportamento implementado (que pode conter exatamente o bug procurado) |
+| documentação aprovada, decisões do proprietário, esta lista | **WHAT SHOULD BE** — o comportamento pretendido |
+| migrations, testes, CI | evidências adicionais do que foi implementado e validado |
+
+- **Nenhuma dessas fontes vence automaticamente** em toda divergência. Divergência é sinal a investigar, não algo
+  a resolver por precedência.
+- Código que contradiz decisão de negócio ou invariante aprovada → pode ser **BUG CONFIRMADO** ou
+  **RISCO PLAUSÍVEL**.
+- Documentação que não acompanhou uma mudança corretamente aprovada → pode ser **DOCUMENTAÇÃO DESATUALIZADA**.
+- Se não for possível determinar qual lado está correto → registrar como hipótese marcada **REQUER REVISÃO**
+  (decisão do proprietário), sem inventar resolução.
+- Esta lista também pode estar desatualizada: divergência entre ela e `PROJECT_CONTEXT.md`/decisões mais
+  recentes segue a mesma regra.
 
 ## 1. Fonte de verdade
 
