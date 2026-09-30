@@ -68,10 +68,11 @@ describe("POST /v1/payments/{id}/refunds", () => {
     const { g } = gw(async () => json(s, { message: "erro" }));
     expect(await failure(g.refund(PAY, 4000, "k"))).toMatchObject({ outcome: "unknown", code: `http_${s}` });
   });
-  it("HTTP 400 (recusa de negócio) → não executado; corpo do gateway NÃO vai para o erro", async () => {
+  // R-38: no POST de estorno, nenhum status HTTP prova "não executado" (sem documentação integral) → desconhecido
+  it("HTTP 400 no POST de estorno → DESCONHECIDO (não prova não execução); corpo do gateway NÃO vai para o erro", async () => {
     const { g } = gw(async () => json(400, { message: "dados do pagador: 123.456.789-00", cause: [{ code: 2 }] }));
     const e = await failure(g.refund(PAY, 4000, "k"));
-    expect(e).toMatchObject({ outcome: "not_executed", code: "http_400" });
+    expect(e).toMatchObject({ outcome: "unknown", code: "http_400" });
     expect(e.message).not.toMatch(/123\.456|pagador/);
   });
   it("2xx com JSON inválido, sem id ou sem valor → desconhecido (o pedido chegou)", async () => {

@@ -5,8 +5,9 @@
  *  - idempotência: `idempotency_key` única (clique duplo/retry = o mesmo estorno); gateway recebe a chave do estorno;
  *  - trigger `payment_refunds_within_paid` como 2ª barreira;
  *  - sem gateway configurado → `manual_pending` (alguém devolve fora do sistema e confirma) — sucesso nunca é inventado;
- *  - 26C.3 (R-03): resultado do gateway CLASSIFICADO. `failed` só com EVIDÊNCIA de que não executou (recusa, requisição não
- *    enviada, ausência confirmada na consulta depois da janela); timeout/queda/5xx/resposta ilegível → `unknown`: o valor
+ *  - 26C.3 (R-03) + R-38: resultado do gateway CLASSIFICADO. `failed` só com EVIDÊNCIA de que não executou (requisição que
+ *    nem saiu, ou o PRÓPRIO estorno — identificado pelo id — recusado/cancelado no gateway). Status HTTP de erro, busca vazia
+ *    e prazo NÃO provam nada; timeout/queda/5xx/resposta ilegível → `unknown`: o valor
  *    continua RESERVADO no teto até a conciliação (`reconcileRefund`: só CONSULTA o gateway, nunca cria estorno) provar o
  *    resultado. Não existe "tentar de novo" para `unknown` — o mesmo dinheiro nunca pode ser devolvido duas vezes;
  *  - status do PAGAMENTO só muda quando o estorno CONCLUI (parcial/total) — pelo `applyPaymentStatus` de sempre, que mantém a
@@ -31,11 +32,22 @@ export const UNRESOLVED_REFUND_STATUSES = ["processing", "unknown"] as const;
 export const REFUND_REASONS = ["cancellation", "return", "adjustment"] as const;
 
 type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null };
-/** Trava pedido → pagamento reembolsável mais recente (ORDEM DE LOCK). */
+/**
+ * Pagamento que FINANCIOU o pedido (reembolsável): aprovado/parcialmente estornado, mais recente, EXCLUINDO a cobrança
+ * adicional do R-37 (`order_already_paid`) — essa se devolve pelo painel do gateway e nunca é alvo do estorno do pedido.
+ */
+const FINANCING_PAYMENT = Prisma.sql`status IN ('approved','partially_refunded') AND NOT EXISTS (SELECT 1 FROM payment_exceptions e
+  WHERE e.payment_id = payments.id AND e.kind = 'unmatched_provider_payment' AND e.detail->>'reason' = 'order_already_paid')`;
+/** Trava pedido → pagamento reembolsável (ORDEM DE LOCK). */
 async function lockOrderPayment(tx: Tx, orderId: string): Promise<LockedPayment | null> {
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
   const [p] = await tx.$queryRaw<LockedPayment[]>`SELECT id, status::text AS status, amount_cents, gateway, external_id FROM payments
-    WHERE order_id = ${orderId}::uuid AND status IN ('approved','partially_refunded') ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+    WHERE order_id = ${orderId}::uuid AND ${FINANCING_PAYMENT} ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+  return p ?? null;
+}
+async function financingPayment(orderId: string) {
+  const [p] = await db.$queryRaw<{ id: string; gateway: string; external_id: string | null }[]>`SELECT id, gateway, external_id FROM payments
+    WHERE order_id = ${orderId}::uuid AND ${FINANCING_PAYMENT} ORDER BY created_at DESC LIMIT 1`;
   return p ?? null;
 }
 
@@ -67,7 +79,8 @@ export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof 
 
 /** Resumo para as telas (painel e cliente). */
 export async function refundSummary(orderId: string) {
-  const p = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded", "refunded"] } }, orderBy: { createdAt: "desc" }, select: { id: true, amountCents: true, gateway: true, status: true } });
+  const p = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded", "refunded"] },
+    NOT: { exceptions: { some: { kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } } } } }, orderBy: { createdAt: "desc" }, select: { id: true, amountCents: true, gateway: true, status: true } });
   if (!p) return null;
   const s = await sums(db, { paymentId: p.id });
   return { paymentId: p.id, paidCents: p.amountCents, ...s, availableCents: Math.max(0, p.amountCents - s.active), gateway: p.gateway, paymentStatus: p.status };
@@ -124,6 +137,19 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   requirePermission(user, "refunds.execute");
   const i = refundRequestSchema.parse(raw);
   if (i.reason === "return" && !i.returnCaseId) throw new ValidationError("Estorno de devolução precisa da devolução.", "returnCaseId");
+  // R-38: estornos que o GATEWAY já registrou para este pagamento e que não têm linha no ledger (feitos no painel do MP, ou
+  // de uma tentativa cuja resposta se perdeu) também consomem o teto — sem saber quais são, o teto só pode descontá-los.
+  // Consulta FORA da transação (sem segurar lock durante rede); falhou = não dá para provar o teto ⇒ nenhum estorno novo.
+  let providerRefunds: ProviderRefund[] | null = null; let target: { id: string } | null = null;
+  if (!(await db.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey }, select: { id: true } }))) {
+    const fp = await financingPayment(i.orderId);
+    const gw = fp ? getGateway(fp.gateway) : null;
+    if (fp && gw?.isConfigured() && fp.external_id) {
+      target = fp;
+      try { providerRefunds = await gw.listRefunds(fp.external_id); }
+      catch { throw new ConflictError("Não foi possível confirmar no Mercado Pago os estornos já feitos neste pagamento. Nada foi estornado — tente de novo em instantes.", "gateway"); }
+    }
+  }
   const prepared = await db.$transaction(async (tx) => {
     // pedido travado ANTES de olhar a chave: o 2º clique simultâneo espera e reencontra o estorno do 1º
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${i.orderId}::uuid FOR UPDATE`;
@@ -135,7 +161,13 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     const p = await lockOrderPayment(tx, i.orderId);
     if (!p) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
     const s = await sums(tx, { paymentId: p.id });
-    let ceiling = p.amount_cents - s.active;
+    if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
+    let unattributedCents = 0;
+    if (providerRefunds) {
+      const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: p.id, providerRefundId: { not: null } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
+      unattributedCents = providerRefunds.filter((x) => (x.status === "approved" || x.status === "in_process") && !taken.has(x.providerRefundId)).reduce((sum, x) => sum + x.amountCents, 0);
+    }
+    let ceiling = p.amount_cents - s.active - unattributedCents;
     if (i.reason === "return") {
       const rc = await tx.returnCase.findUnique({ where: { id: i.returnCaseId! }, select: { orderId: true, status: true } });
       if (!rc || rc.orderId !== i.orderId) throw new NotFoundError("Devolução");
@@ -145,15 +177,17 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
       const already = await sums(tx, { returnCaseId: i.returnCaseId! });
       ceiling = Math.min(ceiling, c.cents - already.active);
     }
-    if (ceiling <= 0) throw new ConflictError("Não há valor disponível para estornar.", "amountCents");
+    const why = unattributedCents > 0 ? ` O Mercado Pago tem ${(unattributedCents / 100).toFixed(2).replace(".", ",")} em estornos sem vínculo com o sistema (painel ou resposta perdida) — esse valor também conta.` : "";
+    if (ceiling <= 0) throw new ConflictError(`Não há valor disponível para estornar.${why}`, "amountCents");
     const amount = i.amountCents ?? ceiling;
-    if (amount > ceiling) throw new ValidationError(`Valor acima do máximo permitido (${(ceiling / 100).toFixed(2).replace(".", ",")}).`, "amountCents");
+    if (amount > ceiling) throw new ValidationError(`Valor acima do máximo permitido (${(ceiling / 100).toFixed(2).replace(".", ",")}).${why}`, "amountCents");
     const gateway = getGateway(p.gateway);
     const mode = gateway.isConfigured() && p.external_id ? "gateway" : "manual";
+    if (mode === "gateway" && !providerRefunds) throw new ConflictError("Não foi possível confirmar no Mercado Pago os estornos já feitos neste pagamento. Tente de novo.", "gateway");
     const refund = await tx.paymentRefund.create({ data: { paymentId: p.id, orderId: i.orderId, afterSalesRequestId: i.afterSalesRequestId ?? null, returnCaseId: i.returnCaseId ?? null,
       amountCents: amount, status: mode === "gateway" ? "processing" : "manual_pending", mode, reason: i.reason, idempotencyKey: i.idempotencyKey, requestedBy: user.id } });
     await audit({ actorType: "user", actorId: user.id, action: "refund.requested", entityType: "order", entityId: i.orderId,
-      before: { paidCents: p.amount_cents, refundedActiveCents: s.active, availableCents: p.amount_cents - s.active },
+      before: { paidCents: p.amount_cents, refundedActiveCents: s.active, providerUnattributedCents: unattributedCents, availableCents: p.amount_cents - s.active - unattributedCents },
       after: { refundId: refund.id, amountCents: amount, mode, reason: i.reason, returnCaseId: i.returnCaseId ?? null, afterSalesRequestId: i.afterSalesRequestId ?? null } }, tx);
     return { refund, reused: false, externalId: p.external_id, gatewayId: p.gateway };
   }).catch(async (e) => {
@@ -290,8 +324,9 @@ export async function listRefunds(orderId: string) {
  *   2. consulta FORA de transação (sem segurar lock durante rede);
  *   3. decisão SOB LOCK (pedido → pagamento → estorno), revalidando o estado. Um estorno do gateway só é atribuído a UMA
  *      linha do ledger (os já atribuídos são excluídos; índice único como 2ª barreira):
- *        encontrado `approved` → succeeded · `in_process` → processing · `rejected/cancelled` → failed;
- *        não encontrado → continua reservado; só vira failed se não há id do gateway E já passou a janela de tolerância;
+ *        pelo ID do estorno no gateway: `approved` → succeeded · `in_process` → processing · `rejected/cancelled` → failed;
+ *        sem id (resposta do POST perdida): NUNCA casa por valor/data nem vira failed por ausência/prazo (R-38) — continua
+ *        reservado, `identity_unproven`/`not_found_yet`, em revisão operacional;
  *        consulta falhou → nada muda (continua reservado).
  */
 export type ReconcileResult = { status: "succeeded" | "failed" | "processing" | "unknown" | "skipped"; code: string | null; changed: boolean };
@@ -352,20 +387,19 @@ export async function reconcileRefund(refundId: string, o: { trigger: ReconcileT
     };
     if (!list) return keep(queryCode ?? "query_failed");
 
-    let match: ProviderRefund | undefined;
-    if (cur.provider_refund_id) match = list.find((x) => x.providerRefundId === cur.provider_refund_id);
-    else {
-      const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: row.paymentId, providerRefundId: { not: null }, id: { not: refundId } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
-      const since = cur.created_at.getTime() - cfg.clockSkewMinutes * 60_000;
-      match = list.filter((x) => !taken.has(x.providerRefundId) && x.amountCents === cur.amount_cents && (x.createdAt == null || x.createdAt.getTime() >= since))
-        .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0))[0];
+    // R-38: identidade SÓ pelo id do estorno no gateway (devolvido na resposta ao NOSSO POST). Sem ele, nenhum dado da
+    // consulta prova qual estorno é o desta linha — valor/data coincidem com estorno feito no painel, outro de mesmo valor,
+    // parcial ou evento atrasado. Antes: casava o mais antigo de mesmo valor (podia atribuir estorno alheio, ou um `rejected`
+    // alheio liberava o saldo) e, sem nada na lista por 30 min, virava `failed` (liberava saldo por ausência). Agora a linha
+    // continua RESERVADA e em revisão operacional; nunca vira `failed` por ausência/prazo.
+    if (!cur.provider_refund_id) {
+      const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: row.paymentId, providerRefundId: { not: null } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
+      const unattributed = list.filter((x) => !taken.has(x.providerRefundId));
+      return keep(unattributed.length ? "identity_unproven" : "not_found_yet");
     }
-    if (!match) {
-      // com id do gateway já conhecido o estorno FOI aceito: sumiço da lista nunca prova "não executado"
-      const graceOver = now.getTime() - cur.created_at.getTime() >= cfg.notFoundGraceMinutes * 60_000;
-      if (cur.provider_refund_id || !graceOver) return keep(cur.provider_refund_id ? "not_listed_by_id" : "not_found_yet");
-      return move("failed", { failureCode: "not_found_at_provider" }, "not_found_at_provider");
-    }
+    const match = list.find((x) => x.providerRefundId === cur.provider_refund_id);
+    // com id do gateway já conhecido o estorno FOI aceito: sumiço da lista nunca prova "não executado"
+    if (!match) return keep("not_listed_by_id");
     if (match.amountCents !== cur.amount_cents) return keep("amount_mismatch");
     if (match.status === "approved") return move("succeeded", { providerRefundId: match.providerRefundId, completedAt: now }, "found_approved");
     if (match.status === "in_process") return move("processing", { providerRefundId: match.providerRefundId }, "found_in_process");

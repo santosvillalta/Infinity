@@ -1,12 +1,14 @@
-# CURRENT STATE — após o merge do PR #2 (29/09/2026)
+# CURRENT STATE — após o merge do PR #4 (30/09/2026)
 
 > Estado REAL do repositório. Fonte de cada item: os documentos citados (não repetidos aqui).
 > Atualize este arquivo ao fim de cada bloco; se divergir do código ou dos documentos oficiais, o código e os documentos
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 
 ## Referência
-- `main` = `a1992f7` (merge do PR #2). Antes: `e85dfe9` (merge do PR #1).
-- Migrations: 21 (a última é `20261006120000_refund_reconciliation`).
+- `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
+- Migrations: 24 (a última é `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
+  arquivos / 1074 testes, build, E2E `main` 103 + 3 pulados por desenho, `endereco` 6/6.
+- Histórico abaixo (PR #2):
 - CI real verde no conteúdo do `main` (run 36517492741, commit `cf3bc21`, `ubuntu-latest`): migrations 21/21, typecheck,
   lint (0 erros; 1 aviso conhecido — R-32), Vitest 91 arquivos / 988 testes, build, E2E `main` 98 passados + 3 pulados por
   desenho, E2E `endereco` 6/6, nenhuma integração externa real, 0 `ECONNRESET`, 0 #418.
@@ -29,9 +31,9 @@
 |---|---|---|
 | **Fiscal / NF-e** (R-39) | **não existe emissão fiscal**; o site NÃO é operacional para venda real sem ela | Stage 27 ([`NEXT_STEPS.md`](NEXT_STEPS.md)) |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
-| R-37 | **resolvido no código e validado localmente** (branch `claude/hardening-payment-creation`, PR para o `main` — NÃO mergeado): tentativa + conciliação, liquidação atômica da aprovação, exceções `payment_exceptions`, recusa ≠ cancelamento, rollback fail-closed; revisão do PR #4 (2 rodadas): busca vazia nunca encerra a tentativa, exceção só encerra com evidência (ciência não libera envio), migration `20261009` de guardas (`HANDOFF_26C.md` §R-37). PR #4 aberto — fecha com CI verde no último commit + autorização de merge | CI do PR #4 → autorização de merge |
+| R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| R-38 | conciliação de estorno sem `providerRefundId` casa por valor | depois do R-37 |
+| R-38 | **corrigido no código** na branch `claude/hardening-refund-reconciliation` (PR aberto, NÃO mergeado): estorno ambíguo nunca libera saldo, nada é atribuído por valor, estornos do MP sem vínculo contam no teto (`HANDOFF_26C.md` §R-38) | CI do PR → autorização de merge |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |

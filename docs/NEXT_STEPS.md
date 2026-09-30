@@ -5,10 +5,9 @@
 > Estado de partida: [`CURRENT_STATE.md`](CURRENT_STATE.md). Riscos citados: [`RISK_REGISTER.md`](RISK_REGISTER.md).
 
 ## ORDEM ATUAL APROVADA
-1. **R-37 — cobrança com resultado ambíguo.** Implementado e validado localmente (29/09; `HANDOFF_26C.md` §R-37); falta o
-   CI real verde no PR e o merge autorizado. Só então seguir para o item 2.
-2. **R-38 — eliminar/mitigar a conciliação de estorno por valor** (atribuição sem `providerRefundId`; estornos feitos fora
-   da Infinity).
+1. ~~**R-37 — cobrança com resultado ambíguo.**~~ Incorporado à `main` (PR #4, `3f41054`).
+2. **R-38 — conciliação de estorno sem atribuição por valor.** Corrigido no código (branch `claude/hardening-refund-reconciliation`,
+   PR aberto); falta o CI real e o merge autorizado.
 3. **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;
    só então registrar `MP_HOMOLOGATED_AT`.
 4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).

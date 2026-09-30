@@ -124,6 +124,7 @@ export async function verifyRefundAction(fd: FormData) {
       : out.status === "failed" ? "Verificado: o Mercado Pago NÃO executou este estorno. Nada foi devolvido e o valor voltou a ficar disponível."
       : out.status === "processing" ? "O Mercado Pago aceitou o estorno e ainda está processando. O valor continua reservado."
       : out.status === "skipped" ? (out.code === "cooldown" ? "Verificado há poucos segundos — aguarde um instante antes de consultar de novo." : "Este estorno já tem resultado final.")
+      : out.code === "identity_unproven" ? "O Mercado Pago tem estorno neste pagamento, mas nada prova que é este (a resposta do pedido de estorno se perdeu). O valor continua reservado — confira no painel do Mercado Pago e não faça outro estorno."
       : "Ainda sem confirmação do Mercado Pago. O valor continua reservado — não faça outro estorno; a verificação automática continua.";
     if (out.status === "unknown" || out.status === "processing") warning = msg;
   });
