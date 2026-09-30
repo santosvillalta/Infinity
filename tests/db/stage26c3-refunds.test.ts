@@ -25,6 +25,7 @@ class FakeProvider implements PaymentGateway {
   isConfigured() { return true; }
   async createPayment(): Promise<never> { throw new Error("não usado"); }
   async getPayment(externalId: string) { return { externalId, status: "approved" as const }; }
+  async findPaymentsByReference() { return []; }
   async cancel() { /* nada */ }
   verifyWebhook(_h: Record<string, string | null | undefined>, _b: string, q: Record<string, string | undefined>) {
     return { valid: true, externalEventId: `${q["data.id"]}:${randomUUID()}`, resourceId: q["data.id"] ?? null };

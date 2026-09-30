@@ -25,4 +25,46 @@ export const paymentsConfig = {
     /** Ação manual: intervalo mínimo entre verificações do MESMO estorno. */
     manualCooldownSeconds: 30,
   },
+  /**
+   * R-37 — conciliação de COBRANÇA com resultado desconhecido (`unknown`, ou `requesting` que ficou para trás). Só CONSULTA
+   * o gateway pela referência exclusiva da tentativa; nunca cria cobrança. "Não encontrada" só vira `failed` depois da janela.
+   */
+  creationReconcile: {
+    /** `requesting` mais velho que isto = o processo pode ter caído entre a gravação e a resposta. */
+    staleRequestingMinutes: 2,
+    // (revisão do PR #4) NÃO existe mais janela "não encontrada ⇒ failed": ausência na busca nunca encerra a tentativa.
+    baseBackoffMinutes: 1,
+    maxBackoffMinutes: 60,
+    /** Depois destas consultas com backoff, a tentativa continua viva e consultada a cada `reviewBackoffMinutes`. */
+    maxAutoAttempts: 30,
+    reviewBackoffMinutes: 360,
+    batch: 20,
+    /** Intervalo mínimo entre consultas da MESMA tentativa (cliente, painel, webhook e job juntos). */
+    cooldownSeconds: 30,
+    /**
+     * Reserva PRESERVADA enquanto a cobrança do pedido tem resultado desconhecido (`requesting`/`unknown`): o job de expiração
+     * não libera a reserva — o dinheiro pode já existir no gateway. TETO RÍGIDO contado da criação da tentativa: 60 min
+     * = tempo em que a conciliação resolve quase todos os casos + margem para indisponibilidade do gateway. O prazo é do
+     * ESTOQUE, não da cobrança: liberar a reserva NÃO encerra a tentativa nem libera nova cobrança. Depois disso a reserva expira normalmente
+     * (estoque não fica preso indefinidamente) e uma aprovação tardia segue a política de pagamento sem estoque.
+     */
+    reservationHoldMaxMinutes: 60,
+    /** Tentativas de cobrança por pedido (anti-abuso: cada nova tentativa realoca estoque por mais um TTL). */
+    maxAttemptsPerOrder: 5,
+  },
 } as const;
+
+/** R-37: resultado da criação ainda desconhecido — pode existir cobrança no gateway. Fonte única (serviços, SQL, UI). */
+export const UNCONFIRMED_CREATION = ["requesting", "unknown"] as const;
+
+/**
+ * Exceções financeiro-operacionais (R-37): dinheiro recebido que NÃO pode seguir o fluxo normal. Nunca resolvidas por
+ * estorno/cancelamento automático — só por resolução de domínio (estoque alocado, estorno concluído ou decisão registrada).
+ */
+export const PAYMENT_EXCEPTION_KINDS = ["paid_without_stock", "paid_on_cancelled_order", "unmatched_provider_payment"] as const;
+export type PaymentExceptionKind = (typeof PAYMENT_EXCEPTION_KINDS)[number];
+export const PAYMENT_EXCEPTION_LABEL: Record<PaymentExceptionKind, { title: string; action: string }> = {
+  paid_without_stock: { title: "Pagamento recebido sem estoque disponível", action: "Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento por inteiro. Estorno parcial ou ciência registrada NÃO liberam o envio." },
+  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: "O pedido continua cancelado (não reabre nem é enviado). Estorne o pagamento; a pendência só encerra com o valor devolvido." },
+  unmatched_provider_payment: { title: "Cobrança no Mercado Pago sem vínculo com o pedido", action: "Confira a cobrança no painel do Mercado Pago e devolva o valor por lá se não for devida; depois use “Verificar devolução no Mercado Pago” — a pendência só encerra com o valor devolvido." },
+};

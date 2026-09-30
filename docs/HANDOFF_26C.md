@@ -376,3 +376,265 @@ depois `tsx scripts/e2e/prepare-stage25.ts --refund-probe` → abrir `/admin/ped
     ≠ SP, 29/02, virada do ano e leitura atrasada;
   - reprodução local às 00:18 de SP: a versão anterior do spec FALHA no mesmo teste; a corrigida passa às 00:20;
   - E2E completo às 00:23–00:30 de SP: `main` 98 + 3 pulados, `endereco` 6/6.
+
+---
+
+## R-37 — Criação de COBRANÇA com resultado ambíguo + pagamento confirmado × estoque (29/09/2026)
+
+**Objetivo:** 1 tentativa lógica de pagamento = no máximo 1 cobrança; "não recebi resposta" nunca significa "pode cobrar de
+novo"; e **pagamento confirmado nunca vira "pedido normalmente pago" se o estoque necessário já não existe**.
+Branch `claude/hardening-payment-creation`: base `9055194` → `5ff14e9` (WIP, preservado) → commit de conclusão.
+Status: ver "Evidência" no fim desta seção e `RISK_REGISTER.md` (R-37 só fecha com CI Linux real verde no PR).
+
+### Histórico: WIP `5ff14e9` → conclusão
+O WIP (interrompido por créditos, não validado) implementou: tentativa persistida ANTES da chamada, `unknown` em vez de
+apagar, conciliação por `external_reference` exclusiva, índice "uma tentativa viva por pedido", UI e migration
+`20261007120000`. A revisão adversarial do WIP encontrou (e a conclusão corrigiu):
+1. **UNKNOWN × reserva (grave):** a reserva expirava pelo prazo (30 min) mesmo com a cobrança em `unknown`; outro cliente
+   comprava a última unidade; a aprovação tardia virava pedido PAGO com a falta registrada SÓ em auditoria
+   (`order.paid.stock_unavailable`) — dinheiro recebido sem estoque, invisível, com expedição liberada.
+2. **Pix pago depois da reserva (grave, sem UNKNOWN):** `pixExpirationMinutes` (30) existe em `config/payments.ts` mas NÃO é
+   enviado ao Mercado Pago (vale a validade padrão do MP, bem maior que a reserva) — mesmo desfecho do item 1.
+3. **Aprovação não atômica:** pagamento aprovado numa transação; re-reserva, baixa e pedido em outras, sem estado seguro.
+4. **Pagamento aprovado em pedido cancelado:** passava sem alerta (pedido cancelado, dinheiro recebido, nada visível).
+5. **Recusa cancelava o pedido:** `rejected/cancelled` no gateway ⇒ pedido `cancelled` — o cliente com cartão recusado não
+   podia tentar de novo (e Pix expirado cancelava o pedido).
+6. **Rollback do WIP deixava dados incompatíveis:** tentativas `failed` viravam `pending` sem id para o código antigo (que as
+   reaproveitaria como cobrança sem QR).
+7. **Minha conta:** `unknown` aparecia como "Pendente".
+8. **Nova tentativa sem revalidar estoque** (reserva expirada desde o checkout ⇒ cobrava item que podia não existir).
+
+### STATE MACHINE (tentativa × pagamento × pedido × exceção)
+`payments.creation_status` = a TENTATIVA; `payments.status` = o PAGAMENTO no gateway (só com `created`); `orders.status` =
+o PEDIDO; `payment_exceptions` = dinheiro recebido fora do fluxo normal. Dimensões separadas (Order ≠ Payment ≠ Reservation).
+```
+ TENTATIVA   requesting ──2xx com id──────────────────────► created ──► status pending/in_analysis/approved/rejected/cancelled…
+ (gravada    │  └─requisição que NEM SAIU (not_sent_*) ────► failed   (única prova de NÃO criação; 4xx ⇒ unknown)
+  antes)     └─timeout/reset/5xx/inválida/erro/queda ──────► unknown ─┬─ consulta acha 1 ─────► created
+                                                                       ├─ >1 / consulta falhou ─► unknown (revisão)
+                                                                       └─ nada (qualquer prazo) ► unknown (not_found_yet) — NUNCA
+                                                                          failed por tempo/busca vazia (revisão do PR #4)
+ PAGAMENTO   approved ─► liquidação ATÔMICA (abaixo) · rejected/cancelled no gateway ─► encerra SÓ a tentativa (pedido segue
+             aguardando; nova tentativa permitida) · refunded/chargeback ─► pedido estornado (fluxo 23B) + exceções resolvidas
+ PEDIDO      awaiting_payment ─aprovado─► paid ─► preparing ─► shipped ─► delivered   (cancelado só por ação explícita)
+ EXCEÇÃO     open ─► resolved (stock_allocated | refunded — SÓ verificável; `manual` recusado no serviço e no banco)
+             "Registrar ciência" = auditoria nominal; NÃO encerra nem libera expedição
+```
+
+### IDEMPOTENCY LIFECYCLE (mesma tentativa × nova tentativa legítima)
+- **Chave = `pay-<id da tentativa>`**, gravada com a linha ANTES da chamada; `external_reference = INF-<nº>-<id>`.
+- **MESMA tentativa ⇒ mesma linha ⇒ mesma chave:** refresh, timeout, retry técnico, duas abas, 10 requisições simultâneas,
+  troca de forma de pagamento enquanto há tentativa viva, queda do processo, conciliação (só CONSULTA), webhook (liga pela
+  referência). `payOrder` sob `FOR UPDATE` do pedido devolve a tentativa VIVA; o índice `payments_one_live_attempt_uq` é a
+  2ª barreira. Tentativa viva = `requesting`/`unknown`, ou `created` com pagamento `pending`/`in_analysis`/`approved`.
+- **NOVA tentativa ⇒ nova linha ⇒ NOVA chave** só quando nenhuma está viva: tentativa `failed` (evidência), pagamento
+  recusado (cartão) ou cancelado/expirado no gateway — e o domínio ainda permite pagar (pedido `awaiting_payment`). Antes de
+  chamar o gateway, NA MESMA TRANSAÇÃO: limite de 5 tentativas por pedido (anti-abuso) e **revalidação do estoque**
+  (reserva ativa, ou realocada agora; faltou ⇒ `StockUnavailableForPaymentError`, nada cobrado, nada realocado pela metade).
+- Não é mais pedido+método: trocar a forma de pagamento com tentativa viva devolve a MESMA tentativa (nunca 2ª cobrança);
+  depois que ela termina, a nova forma é uma nova operação.
+
+### POLÍTICA DE RESERVA DURANTE UNKNOWN (hold com teto)
+Arquiteturas avaliadas: (a) preservar a reserva durante UNKNOWN; (b) hold separado de confirmação; (c) realocar atomicamente
+na aprovação tardia; (d) estado NEEDS_REVIEW quando confirmado sem estoque. **Escolhida: (a) + (c) + (d)**; (b) descartada
+— duplicaria a reserva existente (duas fontes de verdade para o mesmo estoque).
+- **(a)** `expireReservations` decide cada reserva SOB LOCK dela e NÃO libera reserva de pedido cuja cobrança está
+  `requesting`/`unknown` há menos de **60 min** (`creationReconcile.reservationHoldMaxMinutes`). Por que 60: a conciliação
+  resolve quase tudo em minutos + margem para indisponibilidade do MP. **Teto rígido** contado da criação da tentativa: depois
+  dele a reserva expira normalmente — estoque nunca fica preso para sempre. O teto é do ESTOQUE: liberar a reserva NÃO encerra
+  a tentativa (ela continua `unknown`, viva, bloqueando nova cobrança) — revisão do PR #4.
+- **Abuso/DoS:** `unknown` só nasce de falha do gateway (não é acionável pelo cliente); 1 tentativa viva por pedido; teto de
+  60 min por tentativa; no máximo 5 tentativas por pedido (cada nova realoca por 1 TTL). Reservar estoque sem pagar já é
+  possível pelo checkout (30 min) — o hold não abre vetor novo além disso.
+- **(c)** aprovação tardia (UNKNOWN resolvido depois do teto, Pix/boleto pago depois da reserva) realoca atomicamente se ainda
+  houver saldo (auditoria `order.paid.stock_reacquired`; aviso no pedido do painel).
+- **(d)** sem saldo ⇒ exceção `paid_without_stock` (abaixo).
+
+### LIQUIDAÇÃO ATÔMICA DA APROVAÇÃO (`settleApprovedPayment`)
+Uma transação, ORDEM DE LOCK `orders → payments → products → stock_reservations` (a mesma de `config/logistics.ts`):
+grava o status do pagamento + `payment_transactions` e, se aprovado:
+- pedido `awaiting_payment` → `allocateOrderStock(consume)`: reserva ativa (mesmo vencida) é baixada; liberada é realocada
+  se houver saldo AGORA (produto travado + recálculo + trigger de não-negativo); o que faltar vira lista. Pedido → `paid`.
+  Faltou ⇒ pedido `paid` (o dinheiro entrou), NADA inventado nem negativo, o que existe é baixado, exceção
+  `paid_without_stock` aberta, e-mail "já vamos preparar o envio" NÃO sai;
+- pedido `cancelled` ⇒ NÃO reabre, NÃO mexe em estoque ⇒ exceção `paid_on_cancelled_order`;
+- pedido já pago/adiante ⇒ nada (idempotente: webhook repetido, polling, conciliação e resposta tardia convergem).
+Nunca existe "pagamento aprovado + pedido/estoque decididos depois sem estado". Cancelamento administrativo também revalida
+SOB LOCK: aprovação e cancelamento concorrentes ⇒ ou paga (cancelamento recusado) ou cancela (exceção) — testado 5×.
+
+### EXCEÇÕES FINANCEIRO-OPERACIONAIS (`payment_exceptions`, migration `20261008120000`)
+| Tipo | Quando | Efeito | Resolução válida |
+|---|---|---|---|
+| `paid_without_stock` | aprovado sem estoque suficiente | pedido pago, **preparação/expedição bloqueadas** até resolução POR ALOCAÇÃO ou ESTORNO TOTAL (serviço + trigger `trg_orders_block_fulfillment_without_stock`, regra endurecida em `20261009`) | "Alocar estoque agora" (só com TODO o faltante disponível; baixa na mesma transação; senão nada muda) · estorno total concluído (automático). Estorno PARCIAL e ciência NÃO liberam |
+| `paid_on_cancelled_order` | aprovado depois do cancelamento | pedido continua cancelado — não reabre nem expede (trigger `trg_orders_keep_cancelled_with_payment`) | estorno total concluído · "Verificar devolução no Mercado Pago" com o valor devolvido na consulta |
+| `unmatched_provider_payment` | 2ª cobrança com a referência de uma tentativa; cobrança tardia de tentativa encerrada com outra viva; cobrança aprovada em pedido já liquidado por outro pagamento (`order_already_paid`) | cobrança no MP sem vínculo / a mais; devolvê-la NÃO estorna o pedido legítimo | devolver no painel do MP → "Verificar devolução no Mercado Pago" (consulta prova) ou webhook de estorno da própria cobrança |
+"Registrar ciência" (`refunds.execute`, justificativa ≥ 10): auditoria nominal (`payment.exception.acknowledged.*`) — a
+exceção continua ABERTA. Encerrar exige evidência verificável; o banco recusa `resolution = manual` (`20261009`).
+Abertura idempotente (única por pagamento+tipo), na mesma transação da decisão, auditada (`payment.exception.opened.*`).
+**Nada de estorno, reabertura ou cancelamento automático.** Visível em: bloco vermelho no pedido do painel (itens faltantes,
+ações), lista `/admin/pedidos` (aviso + filtro `?pagamento=excecao`), contador do menu "Pedidos", readiness
+`PAYMENT_EXCEPTIONS_OPEN` (WARNING), histórico do pedido. Cliente: "Pagamento recebido — em análise" / "Recebemos seu
+pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio." (nunca promete envio);
+pedido cancelado: "Recebemos um pagamento para este pedido. Nossa equipe vai entrar em contato…". Nenhum detalhe interno.
+
+### Recusa (cartão) e expiração (Pix/boleto) no gateway
+Encerram a TENTATIVA: o pedido segue `awaiting_payment`, a reserva continua até o prazo normal, a loja mostra "Não foi
+possível concluir o pagamento. Tente novamente ou escolha outra forma." e a nova tentativa usa NOVA chave, com o estoque
+revalidado. Cancelar o PEDIDO é só ação explícita (`cancelOrderPayment`, que agora cancela o pedido pela própria transação).
+O polling de "pedidos dessincronizados" não trata mais recusado/expirado como motivo de cancelamento.
+
+### PAYMENT RECONCILIATION FLOW (inalterado do WIP, revisado)
+Gatilhos: job `poll-payments` (lote 20, backoff 1→60 min, 30 tentativas), "Verificar situação no Mercado Pago" (painel,
+`orders.read`), "Verificar agora" (cliente dono), cliente repetindo o pagamento, webhook. Claim atômico com 30 s entre
+consultas; `GET /v1/payments/search?external_reference=<ref>` (só consulta; correspondência EXATA; nunca por valor, exceto o
+legado pré-migration com UMA cobrança do mesmo valor). 1 resultado ⇒ `attachProviderPayment` (lock da tentativa; id
+diferente ⇒ conflito + exceção `unmatched_provider_payment`; valor diferente ⇒ continua `unknown`) ⇒ `applyPaymentStatus`
+(liquidação atômica). >1 ⇒ `unknown` (`multiple_found`, revisão). 0 ⇒ continua `unknown` (`not_found_yet`; legado:
+`legacy_not_found`) SEM prazo de encerramento: backoff 1→60 min por 30 consultas e depois a cada 6 h, sempre visível
+(`PAYMENTS_UNCONFIRMED`, filtro `?pagamento=sem_confirmacao`). Nova tentativa só com evidência de encerramento: requisição
+que nem saiu, ou a cobrança encontrada recusada/cancelada no gateway (incl. cartão recusado, que o MP devolve como cobrança
+criada com status `rejected`). Qualquer resposta HTTP de erro na criação ⇒ `unknown` (verificação final, abaixo).
+
+### Webhook
+Proteções da 26A.7 intactas (assinatura, limite de corpo, id numérico, corpo × assinado, tópico, inbox idempotente, status e
+valor relidos do gateway, revalidação). Cobrança sem linha pelo id ⇒ procura a tentativa pela referência ⇒ mesmo anexo.
+Webhook antes da resposta HTTP, depois dela, durante a conciliação ou duplicado ⇒ UM pagamento, UMA transição, UMA baixa.
+
+### Janelas de queda
+A (tentativa gravada, gateway não criou) e B (gateway criou, processo caiu) ⇒ `requesting` preso ⇒ job em 2 min ⇒ conclui.
+C (resposta chegou, gravação falhou antes do commit — falha REAL do banco no teste) ⇒ `requesting` ⇒ repetir devolve a mesma
+tentativa ⇒ conciliação converge. Queda no meio da liquidação ⇒ a transação inteira volta (pagamento continua não
+aprovado localmente) ⇒ o próximo webhook/poll/conciliação refaz tudo de uma vez.
+
+### Segurança de dados de pagamento
+PAN/CVV nunca chegam ao servidor (inalterado); `cardToken` não persiste nem vai à auditoria (teste). `payment_exceptions.detail`
+só guarda SKU/nome/quantidades ou id/valor da cobrança no gateway — nada do pagador. Nenhum escopo PCI novo.
+
+### Migrations e rollback (FAIL-CLOSED)
+- `20261007120000_payment_creation_reconciliation` (WIP, revisada) e `20261008120000_payment_exceptions` (nova): aditivas.
+- Rollback = script manual por migration + rollback do código, **na ordem 20261008 → 20261007**:
+  `docs/rollback/20261008120000_payment_exceptions.down.sql` ABORTA se houver QUALQUER linha em `payment_exceptions`;
+  `docs/rollback/20261007120000_payment_creation_reconciliation.down.sql` ABORTA se a tabela de exceções existir, se houver
+  pagamento com semântica nova (qualquer `creation_status` ≠ `created`, chave/referência de tentativa, código de falha ou
+  metadado de conciliação) ou pedido aguardando com tentativa recusada/expirada. Nada é convertido, apagado ou reinterpretado.
+  Na prática: só é possível reverter antes de a nova versão criar/conciliar qualquer cobrança.
+- Provado AUTOMATICAMENTE (`tests/db/r37-rollback.test.ts`, banco descartável `*_r37rb<pid>_test` criado e removido pelo
+  teste; roda também no CI): recusa com exceção (aberta ou resolvida), UNKNOWN, `requesting`, FAILED nova, legado conciliado,
+  referência nova, aprovado pela state machine nova, recusa que não cancela — banco byte-a-byte inalterado; sem dependência ⇒
+  reverte preservando pagamentos ⇒ `migrate deploy` reaplica as duas.
+
+### Riscos residuais
+- **R-06:** busca por `external_reference`, idempotência e semântica de erros verificadas pelo SDK oficial, não pelo MP real.
+- **R-40 (novo):** Pix/boleto sem `date_of_expiration` alinhado à reserva ⇒ pagamentos tardios continuam possíveis; agora
+  SEGUROS (realocação atômica ou exceção visível), mas geram trabalho operacional. Alinhar na homologação (R-06).
+- Exceções dependem de alguém olhar o painel/readiness: sem alerta ativo (observabilidade R-23).
+- `unmatched_provider_payment` não entra no ledger de estornos (a cobrança não tem linha local): devolução pelo painel do MP.
+- `unknown` com consulta falhando sempre (ou `multiple_found`) segura a reserva só até o teto e o pedido não pode ser cancelado
+  pelo painel até a verificação — é revisão humana, visível em `PAYMENTS_UNCONFIRMED`.
+- Aprovações em pedido cancelado ANTERIORES a esta versão não são detectadas retroativamente (não há produção).
+- Cartão continua desligado na UI; a regra nova de nova tentativa já vale para quando for ligado.
+- R-38 (estorno por valor), NF-e (R-39/Stage 27): inalterados, fora do escopo.
+
+### Revisão final do PR #4 (29/09/2026, sobre `1cbc279`, CI run 36635340213 verde)
+- **BLOQUEADOR corrigido:** aprovação de uma cobrança num pedido JÁ liquidado por OUTRO pagamento que deixou de ser "vivo"
+  (estorno parcial/total, contestação) passava em silêncio — `settleApprovedPayment` retornava "nada" para pedido pago/adiante.
+  Cenário: tentativa A dada como `failed` (não achada em 10 min) → B aprovada → B estornada parcialmente → cobrança tardia de
+  A aprovada ⇒ cliente cobrado 2× sem nenhum aviso. Agora: se ESTE pagamento acaba de ser aprovado e outro já liquidou o
+  pedido ⇒ exceção `unmatched_provider_payment` (`reason: order_already_paid`, `paidBy`), idempotente. Teste:
+  `r37-payment-creation.test.ts` › "revisão PR #4…" (falha sem a correção, passa com ela).
+- "Registrar decisão" encerrava QUALQUER exceção, inclusive `paid_without_stock`, liberando preparação/envio sem baixa do
+  item faltante (comprovado) — tratado como BLOQUEADOR na 2ª rodada (abaixo).
+- Migration aplicada sobre dados no formato ANTIGO (banco descartável `_test`: schema de 21 migrations com pendente sem id,
+  em análise sem id, Pix pendente, pago e recusado) ⇒ legados sem id viram `unknown`/`legacy_no_external_id` agendados; nenhum
+  pendente inutilizável; nenhuma 2ª tentativa viva; rollback recusado depois disso.
+
+### Revisão do PR #4 — 2ª rodada: dois bloqueadores de domínio (29/09/2026, sobre `af9f443`)
+**B1 — ausência na busca não prova que não houve cobrança.** Causa: `reconcilePaymentCreation` transformava `unknown` em
+`failed` quando a busca por `external_reference` ficava vazia por 10 min; a tentativa deixava de ser viva e uma NOVA cobrança
+era liberada enquanto a 1ª podia existir (a exceção de `af9f443` só detectava depois). Correção
+(`payment-creation.service.ts`): busca vazia ⇒ continua `unknown` (`not_found_yet`/`legacy_not_found`) sem prazo; o job
+nunca desiste (depois de 30 consultas com backoff, a cada 6 h — `reviewBackoffMinutes`); `notFoundGraceMinutes` removido
+de `creationReconcile`. O prazo da reserva (hold de 60 min) é só do estoque. Classificação da criação
+(`mercadopago-gateway.ts`): nesta rodada, 400/401/403/422 ainda eram "não criada" — REVISTO na verificação final (abaixo):
+só a requisição que nem saiu prova não criação.
+Tentativas `failed` liberadas pela regra anterior continuam cobertas pela exceção `order_already_paid`.
+**B2 — decisão manual não dispensa estoque nem devolução.** Causa: `resolveExceptionManually` gravava `resolution = manual`
+e o trigger só olhava exceção ABERTA ⇒ "Registrar decisão" liberava preparação/envio com 0 movimento de venda. Correção:
+"Registrar ciência" (`acknowledgeException`) só audita; encerramento só verificável (`allocateStockForException` —
+alocação + baixa na mesma transação; estorno total; `verifyExceptionAtGateway` — consulta da cobrança da exceção);
+migration ADITIVA `20261009120000_payment_exception_guards`: trigger de expedição exige resolução por alocação/estorno,
+trigger recusa `resolution = manual`, trigger impede pedido cancelado com pagamento de sair de `cancelled`. Achado junto:
+estornar a cobrança DUPLICADA (`order_already_paid`) movia o PEDIDO legítimo para "estornado" e devolvia o estoque dele —
+agora só resolve a exceção (`applyPaymentStatus`).
+**Achado no gate completo — deadlock produto × reserva.** A liquidação da aprovação trava `products → stock_reservations`;
+`expireReservations` (hold do `1cbc279`) e `release()` travavam a RESERVA e, pelo trigger de cache
+(`stock_reservations_cache` → `UPDATE products`), o produto depois ⇒ ordem invertida ⇒ `40P01 deadlock detected` na suíte
+completa (teste "E / OBRIGATÓRIO 10"). Correção (`inventory.service.ts`, `lockReservationProduct`): trava o produto ANTES da
+reserva — também em `consume()` e `cancelOrderStock` (mesmo padrão). Ordem única em todos os caminhos de estoque:
+`orders → payments → products (ORDER BY id) → stock_reservations (ORDER BY id)`; checkout/`reserve()`/`allocateOrderStock`
+ordenam os produtos por id (sem inversão entre dois pedidos com os mesmos produtos); movimentos avulsos (entrada, ajuste,
+contagem, devolução) travam só o produto. Testes: determinístico ("ordem de lock…", falha com `40P01` no código anterior) e
+"VÁRIOS produtos" (2 pedidos × 2 produtos, liquidações + expirações simultâneas, 5 rodadas, zero erro). Nenhum retry.
+**Cobrança ADICIONAL — estorno.** Achado nesta rodada: se a cobrança adicional chegasse JÁ estornada (nunca aprovada aqui —
+evento fora de ordem), `applyPaymentStatus(refunded)` estornava o PEDIDO legítimo e devolvia o estoque dele (teste falha sem
+a correção). Regra: só um pagamento que foi APROVADO aqui (transação `approved`/`partially_refunded`) e não é a duplicada
+(`order_already_paid`) move o pedido para estornado; o salto direto para estornado fica auditado
+(`payment.refunded.without_settlement`). Estorno parcial da adicional (o MP a mantém "approved") não quita a exceção;
+total (webhook, inclusive duplicado) resolve só a exceção dela. "Verificar devolução no Mercado Pago": só consulta
+(`getPayment` + `listRefunds`, nunca estorna); confere o id da cobrança na resposta; "estornada" só conta se a soma dos
+estornos APROVADOS cobrir o valor integral; timeout/erro propaga sem alterar nada; id divergente ou valor não coberto ⇒
+continua aberta sem aplicar status.
+**Mercado Pago — fontes e limites.** NENHUMA afirmação sobre o MP foi verificada em documentação oficial INTEGRAL nesta
+revisão: as páginas (`mercadopago.com.*/developers`) estão bloqueadas pela rede da sessão. Verificado no código-fonte do SDK
+oficial (GitHub, sessão anterior): rota e parâmetros de `GET /v1/payments/search` e resposta `results`/`paging`;
+`X-Idempotency-Key` enviado em todo POST. NÃO confirmado (só trechos de resultados de busca, sem valor de garantia): `X-Idempotency-Key` obrigatória (1–64 caracteres; notícia
+"Idempotency key usage will be mandatory"); reutilização com payload diferente em 24 h ⇒ 409 (documentado na API Orders — não
+confirmado para `/v1/payments`); `GET /v1/payments/search` com `external_reference`, `sort`, `criteria`, `results`/`paging`
+(referência "Search payments"). **Nenhuma** garantia documentada encontrada sobre consistência/atraso de indexação da busca
+nem sobre o prazo de validade da chave em `/v1/payments` — por isso nenhuma regra depende delas. A Infinity nunca repete o
+POST de uma tentativa (uma chave = uma chamada), então o prazo da chave não é usado. Verificar tudo na homologação (R-06).
+Evidência: `tests/db/r37-review-blockers.test.ts` (20 testes; dos 13 primeiros, 9 falham no código de `af9f443`; o de deadlock falha com `40P01` e o de estorno fora de ordem falha sem as respectivas correções; 20 passam com o código final);
+testes antigos ajustados à regra nova sem remover asserções (`r37-payment-creation`, `r37-stock-settlement`, `r37-rollback`).
+
+### Verificação final — classificação da resposta de CRIAÇÃO (30/09/2026, sobre `1d8d594`)
+Caminho: `call()` lê o corpo mas, com `!res.ok`, classifica SÓ pelo status (`classifyHttpFailure`) e descarta o corpo →
+`createPayment` → `payOrder`: `not_executed` ⇒ `failed` (tentativa encerrada, nova liberada); `unknown` ⇒ tentativa viva.
+Evidência disponível: documentação oficial INTEGRAL do MP inacessível (domínio bloqueado pela rede da sessão; nenhum espelho
+oficial permitido encontrado); o código-fonte do SDK oficial (`mercadopago/sdk-nodejs`, `utils/config`/`restClient`) só
+mostra que o SDK repete com a MESMA chave em 429/500/502/503/504 e não repete 4xx — política de retry, não garantia de que
+um 4xx signifique "nada criado". Portanto nenhum 4xx de `POST /v1/payments` está PROVADO definitivo. Decisão:
+| Resposta da criação | Classificação | Evidência |
+|---|---|---|
+| 2xx com cobrança (id válido) | criada | resposta com o id da cobrança |
+| 2xx sem corpo / malformado / sem id | desconhecido | a requisição chegou; resultado ilegível |
+| 400, 401, 403, 422 (com corpo de erro do MP, sem corpo ou malformado) | **desconhecido** (antes: não criada) | status/corpo não provam não criação sem documentação integral |
+| 404, 408, 409, 429, 5xx, código desconhecido | desconhecido | idem |
+| timeout, reset, socket fechado, cabeçalhos atrasados | desconhecido | pode ter sido processada |
+| DNS, conexão recusada, conexão não estabelecida (`not_sent_*`) | **não criada** (`failed`) | fato do transporte: nenhum byte chegou ao servidor |
+Nova tentativa legítima continua possível: "nem saiu", ou cobrança encontrada `rejected`/`cancelled` (cartão recusado vem
+como cobrança criada `rejected`). Consequência operacional: erro de validação do MP (ex.: CPF inválido) deixa o pedido em
+"confirmando" até a cobrança aparecer — visível em `PAYMENTS_UNCONFIRMED`; sem saída automática (REQUER REVISÃO do dono).
+Fora do escopo (estorno 26C.3, R-38): `refund` ainda trata 400/401/403/404/422 como não executado — mesma análise pendente.
+Testes: `r37-review-blockers.test.ts` (matriz de respostas; serviço+adapter real com 400 ⇒ unknown e bloqueio; conexão
+recusada ⇒ failed ⇒ nova tentativa com nova chave e estoque revalidado) — os 3 de 4xx falham no código de `1d8d594`.
+
+### Evidência de validação (29/09/2026 — local; CI real = PR)
+| Etapa | Resultado |
+|---|---|
+| Banco `_test` | backup `pg_dump -Fc` antes (fora do git) → `prisma migrate deploy` 23/23; dev e produção NÃO tocados |
+| Testes direcionados (Windows, `_test`) | R-37 + pagamentos + estoque + checkout + pedidos + estornos: 9 arquivos, **148/148**; `r37-rollback` **10/10**; `order-view` 9/9 |
+| Gate Linux (container `mcr.microsoft.com/playwright:v1.51.1-noble`, cópia do repositório com LF como no CI, `pnpm install --frozen-lockfile`, Postgres 16 `_test`) | migrate OK · Vitest **94/94 arquivos, 1050/1050** · build de produção OK · E2E `main` **103 passed + 3 skipped por desenho** (98 anteriores + 5 de `r37.spec.ts`) · E2E `endereco` **6/6** |
+| typecheck / lint | 0 erros / 0 erros (1 aviso conhecido, R-32) |
+| Windows (informativo) | 2 falhas só de ambiente, já conhecidas: `ops.test` exportação (sem `zip`) e guarda de scripts (checkout com CRLF); no Linux passam |
+Testes existentes que mudaram por DECISÃO de negócio (29/09, dono do projeto: "recusa ≠ cancelar pedido"): `payments.test.ts`
+"pagamento recusado…" e `r37-payment-creation.test.ts` (recusa/expiração na criação) — as asserções antigas ("pedido
+cancelado") foram trocadas por asserções MAIS FORTES da regra nova (pedido aguardando, reserva ativa, nova tentativa com nova
+chave, uma baixa). Nenhuma asserção removida sem substituto, nenhum `.skip`, nenhum retry; timeout explícito (60 s) só nos 3
+testes de corrida que repetem 5–10 ciclos completos de checkout + cobrança.
+
+### LINKS PARA REVISÃO VISUAL
+Sem servidor público nesta sessão; as telas foram exercitadas pelo E2E (capturas em `test-results/r37/`, fora do git). Para
+revisar localmente: `pnpm e2e:prepare` + `pnpm build` + `pnpm start -p 3200` (env de fixture do `playwright.config.ts`), depois
+`tsx scripts/e2e/prepare-stage25.ts --exception-probe` (imprime os ids) e `--payment-probe`. Rotas: `/admin/pedidos`,
+`/admin/pedidos?pagamento=excecao`, `/admin/pedidos/<id>` (admin), `/pedido/<id>` e `/minha-conta/pedidos/<nº>` (Fábio).
+Contas/senhas FICTÍCIAS: `scripts/e2e/accounts.ts`.

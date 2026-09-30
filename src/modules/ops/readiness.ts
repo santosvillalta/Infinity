@@ -5,6 +5,8 @@
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
+import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
+import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -100,6 +102,18 @@ async function refundsCheck(): Promise<Check> {
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: n ? "WARNING" : "READY",
     detail: n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "nenhum estorno pendente de confirmação" };
 }
+/** R-37: cobrança com resultado não confirmado (pode existir no gateway sem a resposta ter chegado). */
+async function paymentsCheck(): Promise<Check> {
+  const n = await unconfirmedPaymentCount();
+  return { id: "PAYMENTS_UNCONFIRMED", area: "pagamento", label: "Cobranças com resultado confirmado", status: n ? "WARNING" : "READY",
+    detail: n ? `${n} cobrança(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (não gere outra cobrança)` : "nenhuma cobrança pendente de confirmação" };
+}
+/** R-37: dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo) ainda sem resolução. */
+async function paymentExceptionsCheck(): Promise<Check> {
+  const n = await openPaymentExceptionCount();
+  return { id: "PAYMENT_EXCEPTIONS_OPEN", area: "pagamento", label: "Pagamentos recebidos que exigem ação", status: n ? "WARNING" : "READY",
+    detail: n ? `${n} pagamento(s) recebido(s) sem estoque, em pedido cancelado ou sem vínculo — resolva em Pedidos (filtro “exigem ação”)` : "nenhuma exceção de pagamento aberta" };
+}
 
 async function migrationsCheck(): Promise<Check> {
   const dir = path.join(process.cwd(), "prisma", "migrations");
@@ -184,7 +198,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

@@ -36,7 +36,7 @@ export const testGateway: PaymentGateway = {
     if (failRefund) throw new GatewayCallError("not_executed", "http_400", 400);
     return { externalId, refundedCents: amountCents ?? 0, status: amountCents != null ? "partially_refunded" : "refunded" };
   },
-  listRefunds: async () => [],
+  listRefunds: async () => [], findPaymentsByReference: async () => [],
   cancel: async () => undefined,
   verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }),
 };

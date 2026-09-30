@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineText, deliveryLabel, headline, itemLine, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "../order-view";
+import { attentionOf, deadlineText, deliveryLabel, headline, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "../order-view";
 
 const T0 = new Date("2026-09-10T12:00:00Z");
 const base: ViewInput = { status: "awaiting_payment", placedAt: T0, paidAt: null, shippedAt: null, deliveredAt: null, cancelledAt: null, payment: null, shipment: null, shippingSelected: { displayName: "Envio", etaDays: 3, priceStatus: "quoted" } };
@@ -46,5 +46,34 @@ describe("24B.2 — situação do pedido para o cliente", () => {
   it("itens pelo snapshot: pacotes × embalagem e total físico; unitário conta unidades", () => {
     expect(itemLine({ quantity: 2, packQtySnapshot: 500, offerLabelSnapshot: "500 unidades" })).toEqual({ qty: "2 pacotes × 500 unidades", units: "1.000 unidades" });
     expect(itemLine({ quantity: 3, packQtySnapshot: 1, offerLabelSnapshot: "Unidade" })).toEqual({ qty: "3 unidades", units: null });
+  });
+});
+
+describe("R-37 — pagamento sendo confirmado / recebido fora do fluxo normal (cliente)", () => {
+  it("cobrança com resultado desconhecido: 'Estamos confirmando seu pagamento' — nunca 'Pendente', 'Recusado' ou 'Pago'; sem ação de pagar", () => {
+    const o: ViewInput = { ...base, payment: { status: "pending", method: "pix", creationStatus: "unknown" } };
+    expect(headline(o).label).toBe("Confirmando pagamento");
+    expect(paymentLabel(o).label).toBe("Confirmando");
+    expect(nextInfo(o)).toBe("Estamos confirmando seu pagamento. Não é preciso pagar de novo.");
+    expect(pendingAction(o)).toBeNull();
+    expect(steps(o)[1].detail).toBe("Confirmando");
+  });
+  it("pago sem estoque (em análise): não promete envio", () => {
+    const o: ViewInput = { ...base, status: "paid", paidAt: at(1), payment: { status: "approved", method: "pix", creationStatus: "created" }, attention: attentionOf([{ kind: "paid_without_stock" }]) };
+    expect(headline(o)).toEqual({ label: "Pagamento recebido — em análise", tone: "warning" });
+    expect(deliveryLabel(o).label).toBe("Em análise");
+    expect(nextInfo(o)).not.toMatch(/preparando/i);
+    expect(nextInfo(o)).toMatch(/antes do envio/);
+  });
+  it("pagamento recebido em pedido cancelado: mensagem humana, sem detalhe interno", () => {
+    const o: ViewInput = { ...base, status: "cancelled", cancelledAt: at(1), payment: { status: "approved", method: "pix" }, attention: attentionOf([{ kind: "paid_on_cancelled_order" }]) };
+    expect(headline(o).label).toBe("Cancelado — pagamento recebido");
+    expect(nextInfo(o)).toMatch(/entrar em contato/);
+    expect(attentionOf([{ kind: "unmatched_provider_payment" }])).toBeNull();          // cobrança sem vínculo é assunto interno
+  });
+  it("tentativa recusada (cartão): o pedido segue aguardando e o cliente pode tentar de novo", () => {
+    const o: ViewInput = { ...base, payment: { status: "rejected", method: "credit_card", creationStatus: "created" } };
+    expect(headline(o).label).toBe("Aguardando pagamento");
+    expect(pendingAction(o)?.label).toBe("Pagamento pendente");
   });
 });

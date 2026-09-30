@@ -317,7 +317,7 @@ describe("23B — regressão do ciclo de pedido (pedido × pagamento × envio)",
     setEmailSenderForTests(new ConsoleEmailSender());
     setGatewayForTests({ id: "mercadopago", isConfigured: () => true,
       createPayment: async (i) => ({ externalId: `mp-${i.idempotencyKey}`, status: "approved" }), getPayment: async (e) => ({ externalId: e, status: "approved" }),
-      refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), listRefunds: async () => [], cancel: async () => {}, verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }) });
+      refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), listRefunds: async () => [], findPaymentsByReference: async () => [], cancel: async () => {}, verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }) });
     await updateSetting(admin, "checkout.allow_unquoted_shipping", true);
     const prod = await db.product.findFirstOrThrow({ where: { sku: "TESTE-23B" } });
     const offer = await db.productOffer.findFirstOrThrow({ where: { productId: prod.id, packQty: 1 } });

@@ -29,7 +29,8 @@
 |---|---|---|
 | **Fiscal / NF-e** (R-39) | **não existe emissão fiscal**; o site NÃO é operacional para venda real sem ela | Stage 27 ([`NEXT_STEPS.md`](NEXT_STEPS.md)) |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
-| R-37 | criação de COBRANÇA com resposta perdida apaga o registro local | próximo bloco |
+| R-37 | **resolvido no código e validado localmente** (branch `claude/hardening-payment-creation`, PR para o `main` — NÃO mergeado): tentativa + conciliação, liquidação atômica da aprovação, exceções `payment_exceptions`, recusa ≠ cancelamento, rollback fail-closed; revisão do PR #4 (2 rodadas): busca vazia nunca encerra a tentativa, exceção só encerra com evidência (ciência não libera envio), migration `20261009` de guardas (`HANDOFF_26C.md` §R-37). PR #4 aberto — fecha com CI verde no último commit + autorização de merge | CI do PR #4 → autorização de merge |
+| R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
 | R-38 | conciliação de estorno sem `providerRefundId` casa por valor | depois do R-37 |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |

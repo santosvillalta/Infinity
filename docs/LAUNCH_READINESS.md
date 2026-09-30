@@ -46,7 +46,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Atendimento, pós-venda (painel) | PRONTO | E2E `stage26`, `stage26a`, `pos-compra` |
 | | Upload de imagem de produto | RESSALVA | R-10 |
 | CORE | Orders, OrderItems | PRONTO | idempotência, clique duplo, snapshot |
-| | Payments | RESSALVA | R-06 (homologação real); R-12 resolvido para o MP (26C.3); R-37 (cobrança com resposta perdida) |
+| | Payments | RESSALVA | R-06 (homologação real); R-12 resolvido para o MP (26C.3); R-37 resolvido no código (29/09 — tentativa + conciliação + liquidação atômica + exceções; fechamento com o CI do PR); R-40 (validade do Pix × reserva) |
 | | Refunds | PRONTO NA ARQUITETURA / RESSALVA | R-03 resolvido (26C.3: `unknown` reserva o teto + conciliação); falta homologar com o MP real (R-06) |
 | | Reservations, InventoryMovements | PRONTO | concorrência e última unidade provadas |
 | | Shipments, Tracking, Returns | RESSALVA | fluxo provado com fixture; sem provider real de rastreio/etiqueta |
@@ -87,7 +87,7 @@ Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos p
 | Gate | Critério | Estado |
 |---|---|---|
 | G-SECURITY | Nenhum CRITICAL aberto; R-01 corrigido E configurado (`CLIENT_IP_SOURCE` + origin sem acesso direto); senha do admin trocada | **Aberto** (código de R-01 pronto; configuração de produção pendente) |
-| G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED) e R-37 |
+| G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED); R-37 resolvido no código (fechamento com o CI do PR); incluir R-40 na homologação |
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |

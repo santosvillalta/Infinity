@@ -7,8 +7,10 @@ export type CreatePaymentInput = {
   cardToken?: string; paymentMethodId?: string; issuerId?: string;
   payer: { name: string; email: string; document?: string | null; phone?: string | null };
   description: string;
-  /** Idempotência no gateway: mesma chave = mesma cobrança. */
+  /** Idempotência no gateway: mesma chave = mesma cobrança. R-37: uma chave por TENTATIVA (`pay-<id do pagamento>`). */
   idempotencyKey: string;
+  /** R-37: referência EXCLUSIVA da tentativa (external_reference no gateway) — permite achar a cobrança depois sem usar valor. */
+  externalReference: string;
 };
 export type PaymentResult = {
   externalId: string; status: PaymentStatus; statusDetail?: string | null;
@@ -17,7 +19,11 @@ export type PaymentResult = {
   cardBrand?: string | null; cardLast4?: string | null;
   feeCents?: number | null; netCents?: number | null; raw?: unknown;
 };
-export type PaymentStatusResult = { externalId: string; status: PaymentStatus; statusDetail?: string | null; feeCents?: number | null; netCents?: number | null; amountCents?: number | null; raw?: unknown };
+/** Consulta de pagamento. R-37: inclui a referência da tentativa e os dados de pagamento (QR/boleto) para completar uma
+ *  tentativa cuja resposta de criação se perdeu. */
+export type PaymentStatusResult = { externalId: string; status: PaymentStatus; statusDetail?: string | null; feeCents?: number | null; netCents?: number | null; amountCents?: number | null; raw?: unknown;
+  externalReference?: string | null; pixQrCode?: string | null; pixQrBase64?: string | null; pixExpiresAt?: Date | null; boletoUrl?: string | null; boletoBarcode?: string | null;
+  cardBrand?: string | null; cardLast4?: string | null };
 /**
  * Resultado de um estorno NO GATEWAY (26C.3). `providerStatus`: `approved` (dinheiro devolvido), `in_process` (aceito, ainda
  * sem conclusão), `rejected`/`cancelled` (não executado). `providerRefundId` = id do ESTORNO no gateway (não do pagamento).
@@ -47,6 +53,8 @@ export interface PaymentGateway {
   isConfigured(): boolean;
   createPayment(input: CreatePaymentInput): Promise<PaymentResult>;
   getPayment(externalId: string): Promise<PaymentStatusResult>;
+  /** R-37: cobranças com esta referência exata (conciliação de criação com resultado desconhecido). Só CONSULTA. */
+  findPaymentsByReference(externalReference: string): Promise<PaymentStatusResult[]>;
   /** `idempotencyKey` (Etapa 25): uma chave POR estorno do ledger — dois estornos parciais de mesmo valor não colidem. */
   refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult>;
   /** Estornos do pagamento no gateway (26C.3 — conciliação de resultado desconhecido). Só CONSULTA: nunca cria estorno. */

@@ -12,6 +12,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { checkoutConfig } from "@config/checkout";
+import { paymentsConfig, UNCONFIRMED_CREATION } from "@config/payments";
 import { MovementType, ReservationStatus } from "@/generated/prisma/enums";
 import { z } from "zod";
 
@@ -100,10 +101,21 @@ export async function reserve(raw: ReserveInput): Promise<{ reservations: { id: 
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
+/**
+ * ORDEM DE LOCK única (`orders → payments → products → stock_reservations`): o trigger de cache da reserva atualiza o
+ * PRODUTO, então quem mexe numa reserva trava o produto ANTES dela — senão cruza com a liquidação de pagamento (que trava
+ * produto → reserva) e o Postgres aborta um dos dois por deadlock (revisão do PR #4, reproduzido na suíte completa).
+ */
+async function lockReservationProduct(tx: Tx, reservationId: string) {
+  const [row] = await tx.$queryRaw<{ product_id: string }[]>`SELECT product_id FROM stock_reservations WHERE id = ${reservationId}::uuid`;
+  if (row) await tx.$queryRaw`SELECT id FROM products WHERE id = ${row.product_id}::uuid FOR UPDATE`;
+}
+
 // ------------------------------------------------------------------ consumo (pagamento aprovado)
 /** Converte a reserva em saída definitiva (movimento `sale`). Idempotente: já consumida → devolve o movimento existente. */
 export async function consume(reservationId: string, ctx: { referenceNote?: string } = {}) {
   return db.$transaction(async (tx) => {
+    await lockReservationProduct(tx, reservationId);
     const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; product_id: string; quantity: number }[]>`SELECT id, status, product_id, quantity FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
     if (!r) throw new NotFoundError("Reserva");
     if (r.status === ReservationStatus.consumed) {
@@ -120,6 +132,7 @@ export async function consume(reservationId: string, ctx: { referenceNote?: stri
 /** Libera a reserva (pagamento recusado/cancelado/expirado). Idempotente: já liberada → no-op. Consumida → erro (use cancelOrderStock). */
 export async function release(reservationId: string, reason: "rejected" | "cancelled" | "expired" | "manual") {
   return db.$transaction(async (tx) => {
+    await lockReservationProduct(tx, reservationId);
     const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus }[]>`SELECT id, status FROM stock_reservations WHERE id = ${reservationId}::uuid FOR UPDATE`;
     if (!r) throw new NotFoundError("Reserva");
     if (r.status === ReservationStatus.released) return { released: false, reused: true };
@@ -152,6 +165,7 @@ export async function cancelOrderStock(orderId: string, actor: { userId?: string
   let returned = 0;
   for (const r of consumed) {
     await db.$transaction(async (tx) => {
+      await lockReservationProduct(tx, r.id);
       await tx.$queryRaw`SELECT id FROM stock_reservations WHERE id = ${r.id}::uuid FOR UPDATE`;
       const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.cancellation } });
       if (already) return;
@@ -162,11 +176,80 @@ export async function cancelOrderStock(orderId: string, actor: { userId?: string
   return { returned };
 }
 
-/** Job: libera reservas vencidas. Idempotente por natureza (só age em `active`). */
+/**
+ * Job: libera reservas vencidas. Cada uma é decidida SOB LOCK da própria reserva (revalida `active` — corrida com o consumo
+ * de uma aprovação: a reserva já consumida é ignorada, nunca erro).
+ * R-37 — HOLD COM TETO: reserva de pedido cuja cobrança tem resultado DESCONHECIDO (`requesting`/`unknown`) não expira
+ * enquanto a tentativa tiver menos de `reservationHoldMaxMinutes` — o dinheiro pode já existir no gateway. Depois do teto
+ * expira normalmente (estoque nunca fica preso indefinidamente); aprovação tardia segue a política de pagamento sem estoque.
+ */
 export async function expireReservations(now: Date = new Date()) {
   const expired = await db.stockReservation.findMany({ where: { status: ReservationStatus.active, expiresAt: { lt: now } }, select: { id: true } });
-  let n = 0; for (const r of expired) { const res = await release(r.id, "expired"); if (res.released) n += 1; }
+  const holdSince = new Date(now.getTime() - paymentsConfig.creationReconcile.reservationHoldMaxMinutes * 60_000);
+  let n = 0;
+  for (const { id } of expired) {
+    const released = await db.$transaction(async (tx) => {
+      await lockReservationProduct(tx, id);
+      const [r] = await tx.$queryRaw<{ id: string; status: ReservationStatus; order_id: string | null; expires_at: Date }[]>`
+        SELECT id, status, order_id, expires_at FROM stock_reservations WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!r || r.status !== ReservationStatus.active || r.expires_at >= now) return false;
+      if (r.order_id) {
+        const [held] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM payments WHERE order_id = ${r.order_id}::uuid
+          AND creation_status IN (${Prisma.join([...UNCONFIRMED_CREATION])}) AND created_at > ${holdSince}`;
+        if (held.n > 0) return false;
+      }
+      await tx.stockReservation.update({ where: { id }, data: { status: ReservationStatus.released } });
+      await audit({ actorType: "system", action: "inventory.reservation.released.expired", entityType: "stock_reservation", entityId: id }, tx);
+      return true;
+    });
+    if (released) n += 1;
+  }
   return n;
+}
+
+export type StockShortfall = { productId: string; sku: string; name: string; quantity: number; available: number };
+/**
+ * Estoque de UM pedido, dentro da transação de quem chama (que já travou o pedido — ORDEM DE LOCK orders → payments →
+ * products → reservas). Para cada produto do pedido:
+ *   reserva `active` ou `consumed` → coberto (mesmo vencida: enquanto ativa, a unidade é deste pedido);
+ *   só `released` (expirou/foi liberada) → REALOCA a mesma quantidade se houver saldo AGORA (nova reserva), senão FALTA.
+ * `mode = "reserve"`: só garante as reservas (antes de uma NOVA cobrança). `mode = "consume"`: também dá baixa (`sale`) nas
+ * reservas ativas — pagamento aprovado. Idempotente: consumida não baixa de novo; nunca deixa saldo negativo (produto
+ * travado + recálculo + trigger `stock_reservations_within_available`). Com falta, NADA é inventado: devolve a lista.
+ */
+export async function allocateOrderStock(tx: Tx, orderId: string, mode: "reserve" | "consume", opts: { customerId?: string | null } = {}) {
+  const lines = await tx.stockReservation.findMany({ where: { orderId }, select: { productId: true }, distinct: ["productId"] });
+  const shortfall: StockShortfall[] = []; const reacquired: { productId: string; quantity: number }[] = [];
+  if (!lines.length) return { shortfall, reacquired, consumed: 0 };
+  const ids = lines.map((l) => l.productId).sort();
+  await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+  const rs = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; status: ReservationStatus; customer_id: string | null; created_at: Date }[]>`
+    SELECT id, product_id, quantity, status, customer_id, created_at FROM stock_reservations WHERE order_id = ${orderId}::uuid ORDER BY id FOR UPDATE`;
+  const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
+  for (const productId of ids) {
+    const mine = rs.filter((r) => r.product_id === productId);
+    if (mine.some((r) => r.status === ReservationStatus.active || r.status === ReservationStatus.consumed)) continue;
+    const last = mine.sort((a, b) => b.created_at.getTime() - a.created_at.getTime())[0];   // a quantidade da reserva mais recente
+    const { available } = await ownStock(tx, productId);
+    if (last.quantity > available) {
+      const p = await tx.product.findUnique({ where: { id: productId }, select: { sku: true, name: true } });
+      shortfall.push({ productId, sku: p?.sku ?? "", name: p?.name ?? "", quantity: last.quantity, available: Math.max(0, available) });
+      continue;
+    }
+    await tx.stockReservation.create({ data: { productId, quantity: last.quantity, orderId, customerId: opts.customerId ?? last.customer_id ?? undefined, expiresAt } });
+    reacquired.push({ productId, quantity: last.quantity });
+  }
+  let consumed = 0;
+  if (mode === "consume") {
+    const active = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`
+      SELECT id, product_id, quantity FROM stock_reservations WHERE order_id = ${orderId}::uuid AND status = 'active' ORDER BY id FOR UPDATE`;
+    for (const r of active) {
+      await tx.inventoryMovement.create({ data: { productId: r.product_id, type: MovementType.sale, quantity: -r.quantity, referenceType: "stock_reservation", referenceId: r.id, note: `pedido ${orderId}` } });
+      await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.consumed } });
+      consumed += 1;
+    }
+  }
+  return { shortfall, reacquired, consumed };
 }
 
 // ------------------------------------------------------------------ mutações administrativas

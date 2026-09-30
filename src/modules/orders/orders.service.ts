@@ -18,6 +18,8 @@ import { canTransition } from "@config/order-status";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.service";
 import { unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
+import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.service";
+import { openPaymentExceptionWhere, openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
@@ -25,6 +27,8 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 
 /** Status que o administrador move diretamente. `paid`, `cancelled` e `refunded` vêm do fluxo de pagamento. */
 export const ADMIN_MOVABLE: OrderStatus[] = ["preparing", "shipped", "delivered"];
+/** R-37: bloqueio de expedição por pagamento recebido sem estoque alocado (mensagem única). */
+export const STOCK_EXCEPTION_BLOCK = "Pagamento recebido sem estoque disponível para este pedido: não prepare nem envie. Aloque o estoque ou estorne o pagamento.";
 
 export const orderFilterSchema = z.object({
   q: z.string().trim().max(120).optional(),
@@ -33,6 +37,9 @@ export const orderFilterSchema = z.object({
   to: z.coerce.date().optional(),
   /** 26C.3: pedidos com estorno sem resultado confirmado pelo gateway (unknown / processing antigo). */
   estorno: z.enum(["sem_confirmacao"]).optional(),
+  /** R-37: `sem_confirmacao` = cobrança de resultado não confirmado (tentativa `unknown` / `requesting` antiga);
+   *  `excecao` = dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo). */
+  pagamento: z.enum(["sem_confirmacao", "excecao"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -44,6 +51,8 @@ export async function listOrders(user: SessionUser, raw: unknown) {
   const where: Prisma.OrderWhereInput = {
     ...(f.status ? { status: f.status } : {}),
     ...(f.estorno ? { refunds: { some: unconfirmedRefundWhere() } } : {}),
+    ...(f.pagamento === "sem_confirmacao" ? { payments: { some: unconfirmedPaymentWhere() } } : {}),
+    ...(f.pagamento === "excecao" ? { paymentExceptions: { some: openPaymentExceptionWhere } } : {}),
     ...(f.from || f.to ? { placedAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
     ...(f.q
       ? { OR: [
@@ -81,7 +90,12 @@ export async function getOrder(user: SessionUser, orderId: string) {
   const canSeeCost = user.permissions.includes("costs.read") || user.permissions.includes("finance.read");
   const items = o.items.map((i) => (canSeeCost ? i : { ...i, unitCostSnapshotCents: null }));
   const history = await db.auditLog.findMany({ where: { entityType: "order", entityId: orderId }, orderBy: { createdAt: "desc" }, take: 30 });
-  return { ...o, number: String(o.number), items, history, canSeeCost };
+  // R-37: exceções financeiro-operacionais (abertas primeiro) e pagamento confirmado DEPOIS de a reserva expirar
+  const [paymentExceptions, lateReacquired] = await Promise.all([
+    db.paymentException.findMany({ where: { orderId }, orderBy: [{ status: "asc" }, { openedAt: "desc" }] }),
+    db.auditLog.count({ where: { entityType: "order", entityId: orderId, action: "order.paid.stock_reacquired" } }),
+  ]);
+  return { ...o, number: String(o.number), items, history, canSeeCost, paymentExceptions, latePaymentReacquiredStock: lateReacquired > 0 };
 }
 
 /**
@@ -121,6 +135,8 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
     if (!order) throw new NotFoundError("Pedido");
     if (order.status === next) return { changed: false as const, before: order.status };
     if (!canTransition(order.status, next)) throw new ConflictError(`Não é possível ir de “${orderStatusLabels[order.status]?.label ?? order.status}” para “${orderStatusLabels[next]?.label ?? next}”.`, "status");
+    // R-37: pagamento recebido SEM estoque alocado — não prepara nem envia até a resolução (trigger no banco = 2ª barreira)
+    if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "status");
     if (next === "shipped") {
       const shipment = await tx.shipment.findFirst({ where: { orderId } });
       if (!shipment) throw new ValidationError("Registre a expedição (transportadora e rastreio) antes de marcar como enviado.", "shipment");
@@ -173,6 +189,7 @@ export async function registerShipment(user: SessionUser, orderId: string, raw: 
     const order = await lockOrder(tx, orderId);
     if (!order) throw new NotFoundError("Pedido");
     if (!["paid", "preparing", "shipped"].includes(order.status)) throw new ConflictError("Só é possível expedir pedidos pagos.", "status");
+    if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "shipment");
     // HOLD: enquanto a mercadoria não saiu, cancelamento em andamento impede a expedição (correção de dado de
     // envio já expedido continua permitida — ali não há mais o que segurar)
     if (order.status !== "shipped" && (await shippingHold(tx, orderId))) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");
@@ -230,7 +247,9 @@ const PUBLIC_ORDER_SELECT = {
   shippingAddress: true, shippingSelected: true, notesCustomer: true,
   items: { select: { nameSnapshot: true, skuSnapshot: true, offerLabelSnapshot: true, quantity: true, unitPriceCents: true, totalCents: true } },
   shipments: { select: { provider: true, serviceName: true, trackingCode: true, status: true, postedAt: true, deliveredAt: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
-  payments: { select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, cardBrand: true, cardLast4: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  payments: { select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, cardBrand: true, cardLast4: true, creationStatus: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  // R-37: só o TIPO da situação aberta (nenhum detalhe interno chega ao cliente)
+  paymentExceptions: { where: { status: "open" }, select: { kind: true } },
 } as const;
 
 /** Pedidos de um cliente autenticado. */

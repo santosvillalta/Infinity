@@ -27,7 +27,7 @@ const gw: PaymentGateway = {
   id: "mercadopago", isConfigured: () => true,
   createPayment: async (i) => ({ externalId: `mp-${i.idempotencyKey}`, status: "approved" }),
   getPayment: async (e) => ({ externalId: e, status: "approved" }),
-  refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), listRefunds: async () => [],
+  refund: async (e) => ({ externalId: e, refundedCents: 0, status: "refunded" }), listRefunds: async () => [], findPaymentsByReference: async () => [],
   cancel: async () => {},
   verifyWebhook: () => ({ valid: false, externalEventId: null, resourceId: null }),
 };

@@ -6,10 +6,23 @@ export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export type ViewInput = {
   status: "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
   placedAt: Date; paidAt: Date | null; shippedAt: Date | null; deliveredAt: Date | null; cancelledAt: Date | null;
-  payment: { status: string; method: string } | null;
+  /** `creationStatus` (R-37): `requesting`/`unknown` = cobrança sendo confirmada — nunca "pendente", "recusado" ou "pago". */
+  payment: { status: string; method: string; creationStatus?: string } | null;
   shipment: { status: string; trackingCode: string | null; provider: string; serviceName: string; postedAt: Date | null; deliveredAt: Date | null } | null;
   shippingSelected: { displayName?: string; etaDays?: number | null; priceStatus?: string } | null;
+  /** R-37: dinheiro recebido fora do fluxo normal (exceção aberta) — mensagem humana, sem prometer envio. */
+  attention?: "stock_review" | "paid_on_cancelled" | null;
 };
+
+/** Tipo de exceção aberta → situação mostrada ao cliente (pura; a leitura vem do serviço). */
+export function attentionOf(open: { kind: string }[] | undefined): ViewInput["attention"] {
+  if (open?.some((e) => e.kind === "paid_without_stock")) return "stock_review";
+  if (open?.some((e) => e.kind === "paid_on_cancelled_order")) return "paid_on_cancelled";
+  return null;
+}
+const confirming = (o: ViewInput) => o.status === "awaiting_payment" && (o.payment?.creationStatus === "requesting" || o.payment?.creationStatus === "unknown");
+const STOCK_REVIEW_TEXT = "Recebemos seu pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio.";
+const PAID_ON_CANCELLED_TEXT = "Recebemos um pagamento para este pedido cancelado. Nossa equipe vai entrar em contato para resolver.";
 export type Step = { key: "placed" | "payment" | "preparing" | "shipped" | "delivered"; label: string; state: "done" | "current" | "todo" | "stopped"; detail: string | null };
 export type TimelineEvent = { at: Date; label: string };
 
@@ -18,6 +31,9 @@ const SHIPMENT: Record<string, string> = { pending: "A preparar", label_created:
 
 /** Situação principal do card: uma frase + tom (a cor nunca é o único sinal: sempre há texto). */
 export function headline(o: ViewInput): { label: string; tone: Tone } {
+  if (confirming(o)) return { label: "Confirmando pagamento", tone: "info" };
+  if (o.attention === "stock_review" && (o.status === "paid" || o.status === "preparing")) return { label: "Pagamento recebido — em análise", tone: "warning" };
+  if (o.attention === "paid_on_cancelled" && o.status === "cancelled") return { label: "Cancelado — pagamento recebido", tone: "warning" };
   switch (o.status) {
     case "awaiting_payment": return o.payment?.status === "in_analysis" ? { label: "Pagamento em análise", tone: "info" } : { label: "Aguardando pagamento", tone: "warning" };
     case "paid": return { label: "Pagamento confirmado", tone: "info" };
@@ -32,6 +48,8 @@ export function headline(o: ViewInput): { label: string; tone: Tone } {
 export function paymentLabel(o: ViewInput): { label: string; tone: Tone; method: string | null } {
   const method = o.payment ? METHOD[o.payment.method] ?? null : null;
   const s = o.payment?.status;
+  if (confirming(o)) return { label: "Confirmando", tone: "info", method };
+  if (o.status === "awaiting_payment" && o.payment?.creationStatus === "failed") return { label: "Pendente", tone: "warning", method };
   if (s === "approved" || (!s && o.paidAt)) return { label: "Pago", tone: "success", method };
   if (s === "in_analysis") return { label: "Em análise", tone: "info", method };
   if (s === "rejected") return { label: "Recusado", tone: "danger", method };
@@ -44,6 +62,7 @@ export function paymentLabel(o: ViewInput): { label: string; tone: Tone; method:
 export function deliveryLabel(o: ViewInput): { label: string; tone: Tone } {
   if (o.shipment) return { label: SHIPMENT[o.shipment.status] ?? "Em atualização", tone: o.shipment.status === "delivered" ? "success" : ["returned", "lost"].includes(o.shipment.status) ? "danger" : "info" };
   if (o.status === "delivered") return { label: "Entregue", tone: "success" };
+  if (o.attention === "stock_review" && (o.status === "paid" || o.status === "preparing")) return { label: "Em análise", tone: "warning" };
   if (o.status === "paid" || o.status === "preparing") return { label: "Aguardando envio", tone: "neutral" };
   if (o.status === "awaiting_payment") return { label: "Após o pagamento", tone: "neutral" };
   if (o.status === "cancelled" || o.status === "refunded") return { label: "Não será enviado", tone: "neutral" };
@@ -61,8 +80,8 @@ export function steps(o: ViewInput): Step[] {
     ({ key, label, state: done ? "done" : stopped ? "stopped" : current ? "current" : "todo", detail });
   return [
     s("placed", "Pedido realizado", true, false),
-    s("payment", "Pagamento", paid, o.status === "awaiting_payment", paid ? "Pago" : o.status === "awaiting_payment" ? "Pendente" : null),
-    s("preparing", "Preparação", prepDone, paid && !shipped && !stopped),
+    s("payment", "Pagamento", paid, o.status === "awaiting_payment", paid ? "Pago" : confirming(o) ? "Confirmando" : o.status === "awaiting_payment" ? "Pendente" : null),
+    s("preparing", "Preparação", prepDone, paid && !shipped && !stopped, o.attention === "stock_review" && !stopped ? "Em análise" : null),
     s("shipped", "Envio", shipped, false, shipped && o.shipment ? SHIPMENT[o.shipment.status] ?? null : null),
     s("delivered", "Entrega", delivered, shipped && !delivered),
   ];
@@ -82,6 +101,9 @@ export function timeline(o: ViewInput): TimelineEvent[] {
 
 /** "O que está acontecendo" em uma frase (topo do detalhe) — só a partir do que o sistema REGISTROU. */
 export function nextInfo(o: ViewInput): string {
+  if (confirming(o)) return "Estamos confirmando seu pagamento. Não é preciso pagar de novo.";
+  if (o.attention === "stock_review" && (o.status === "paid" || o.status === "preparing")) return STOCK_REVIEW_TEXT;
+  if (o.attention === "paid_on_cancelled" && o.status === "cancelled") return PAID_ON_CANCELLED_TEXT;
   switch (o.status) {
     case "awaiting_payment": return o.payment?.status === "in_analysis" ? "Seu pagamento está em análise. Avisaremos por e-mail quando for confirmado." : "Estamos aguardando a confirmação do pagamento.";
     case "paid": case "preparing": return "Pagamento confirmado. Estamos preparando seu pedido para o envio.";
@@ -94,6 +116,7 @@ export function nextInfo(o: ViewInput): string {
 
 /** Ação que depende do cliente (destacada no card). Só pagamento pendente hoje. */
 export function pendingAction(o: ViewInput): { label: string; hint: string } | null {
+  if (confirming(o)) return null;                                  // nada a fazer: "não é preciso pagar de novo"
   if (o.status === "awaiting_payment" && o.payment?.status !== "in_analysis") return { label: "Pagamento pendente", hint: "Conclua o pagamento para prepararmos o envio." };
   return null;
 }

@@ -81,7 +81,7 @@ Um PR só entra com o CI VERDE no último commit.
 | [`PRODUCTION_ROLLOUT_PLAN.md`](PRODUCTION_ROLLOUT_PLAN.md) | fases de lançamento com critérios de entrada/saída |
 | [`SECURITY_HARDENING_PLAN.md`](SECURITY_HARDENING_PLAN.md) · [`SECURITY_BASELINE.md`](SECURITY_BASELINE.md) · [`THREAT_MODEL_ADMIN.md`](THREAT_MODEL_ADMIN.md) | segurança |
 | [`REVERSIBILITY_POLICY.md`](REVERSIBILITY_POLICY.md) | ações irreversíveis do painel |
-| [`HANDOFF_26C.md`](HANDOFF_26C.md) | 26C.1 (IP confiável), 26C.2 (CI), 26C.3 (estorno ambíguo/conciliação) |
+| [`HANDOFF_26C.md`](HANDOFF_26C.md) | 26C.1 (IP confiável), 26C.2 (CI), 26C.3 (estorno ambíguo/conciliação), R-37 (cobrança ambígua, pagamento × estoque, exceções de pagamento) |
 | `HANDOFF_24B3.md`, `HANDOFF_25.md`, `HANDOFF_26.md`, `HANDOFF_26A.md` | etapas anteriores (pós-compra, logística, atendimento, 26A) |
 | `00`–`06-*.md`, `admin-*.md`, `auth-admin.md`, `carrinho.md`, `loja-publica.md`, `seed.md`, `banco.md` | análise inicial, modelo, guias por área |
 
