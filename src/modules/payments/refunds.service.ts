@@ -31,9 +31,40 @@ export const ACTIVE_REFUND_STATUSES = ["processing", "succeeded", "manual_pendin
 export const UNRESOLVED_REFUND_STATUSES = ["processing", "unknown"] as const;
 export const REFUND_REASONS = ["cancellation", "return", "adjustment"] as const;
 /** Situação de um estorno EXTERNO que prova não execução. Qualquer outra (inclusive ausente/desconhecida) é exposição. */
-const PROVEN_NOT_EXECUTED: readonly string[] = ["rejected", "cancelled"];
 /** Revisões que bloqueiam estorno novo no pagamento até resolução comprovada (valor possivelmente devolvido e NÃO reservado). */
-export const BLOCKING_REVIEW = ["legacy_ambiguous_failed_overcommitted"] as const;
+export const BLOCKING_REVIEW = ["legacy_ambiguous_failed_overcommitted", "provider_amount_divergence"] as const;
+
+/**
+ * R-38 (3ª revisão) — grava o que o GATEWAY listou para o pagamento como evidência persistente POR IDENTIDADE (upsert por id;
+ * mudança de situação/valor vai para `previous`). Se um id COMPROVADO do ledger aparece com valor diferente do solicitado, o
+ * valor informado fica em `provider_amount_cents` (o solicitado não é reescrito) e a linha entra em revisão — a exposição usa
+ * o maior e nenhum estorno novo sai no pagamento até a resolução. Nada é associado por valor/data. Chamar dentro da transação
+ * que vai decidir (pagamento já travado).
+ */
+export async function recordProviderRefunds(tx: Tx, paymentId: string, list: ProviderRefund[], source: string) {
+  for (const x of list) {
+    await tx.$executeRaw`INSERT INTO provider_refund_observations (payment_id, provider_refund_id, amount_cents, status, source)
+      VALUES (${paymentId}::uuid, ${x.providerRefundId}, ${x.amountCents}, ${x.status}, ${source})
+      ON CONFLICT (payment_id, provider_refund_id) DO UPDATE SET
+        previous = CASE WHEN provider_refund_observations.status IS DISTINCT FROM EXCLUDED.status OR provider_refund_observations.amount_cents IS DISTINCT FROM EXCLUDED.amount_cents
+          THEN provider_refund_observations.previous || jsonb_build_array(jsonb_build_object('status', provider_refund_observations.status, 'amountCents', provider_refund_observations.amount_cents, 'until', now()))
+          ELSE provider_refund_observations.previous END,
+        status = EXCLUDED.status, amount_cents = EXCLUDED.amount_cents, source = EXCLUDED.source, last_seen_at = now()`;
+    const rows = await tx.$queryRaw<{ id: string; order_id: string; amount_cents: number; provider_amount_cents: number | null }[]>`
+      SELECT id, order_id, amount_cents, provider_amount_cents FROM payment_refunds WHERE payment_id = ${paymentId}::uuid AND provider_refund_id = ${x.providerRefundId}`;
+    for (const r of rows) {
+      if (x.amountCents === r.amount_cents || x.amountCents === r.provider_amount_cents) continue;
+      await tx.paymentRefund.update({ where: { id: r.id }, data: { providerAmountCents: x.amountCents, reviewReason: "provider_amount_divergence", updatedAt: new Date() } });
+      await audit({ actorType: "system", action: "refund.provider_amount_divergence", entityType: "order", entityId: r.order_id,
+        before: { providerAmountCents: r.provider_amount_cents }, after: { refundId: r.id, requestedCents: r.amount_cents, providerAmountCents: x.amountCents, providerRefundId: x.providerRefundId, source } }, tx);
+    }
+  }
+}
+/** Exposição (teto/barreira) e saída confirmada (estado do pagamento) — as MESMAS funções do banco para todos. */
+export async function paymentExposure(tx: Tx | typeof db, paymentId: string) {
+  const [r] = await tx.$queryRaw<{ exposure: number; out: number }[]>`SELECT payment_refund_exposure(${paymentId}::uuid) AS exposure, payment_refunded_out(${paymentId}::uuid) AS out`;
+  return { exposure: Number(r.exposure), out: Number(r.out) };
+}
 
 /**
  * Vínculo estorno ↔ solicitação de pós-venda (R-38, 2ª revisão): mesma ORDEM, tipo coerente com a finalidade e, para
@@ -131,7 +162,8 @@ export async function refundSummary(orderId: string) {
   }
   if (!p || !["approved", "partially_refunded", "refunded"].includes(p.status)) return null;
   const s = await sums(db, { paymentId: p.id });
-  return { paymentId: p.id, paidCents: p.amountCents, ...s, availableCents: Math.max(0, p.amountCents - s.active), gateway: p.gateway, paymentStatus: p.status };
+  const ev = await paymentExposure(db, p.id);                // R-38: mesma exposição do teto (ledger + evidência externa)
+  return { paymentId: p.id, paidCents: p.amountCents, ...s, externalCents: Math.max(0, ev.exposure - s.active), availableCents: Math.max(0, p.amountCents - ev.exposure), gateway: p.gateway, paymentStatus: p.status };
 }
 
 export const refundRequestSchema = z.object({
@@ -158,7 +190,7 @@ export type RefundOutcome = { refundId: string; status: "succeeded" | "failed" |
  * Retorno sem `providerStatus` (gateways anteriores à 26C.3): o contrato antigo era "retornou = concluiu" e o valor
  * devolvido não era informado com confiança — por isso a conferência de valor só vale quando há `providerStatus`.
  */
-export type AttemptClass = { state: "succeeded" | "processing" | "failed" | "unknown"; code: string | null; providerRefundId: string | null };
+export type AttemptClass = { state: "succeeded" | "processing" | "failed" | "unknown"; code: string | null; providerRefundId: string | null; providerAmountCents?: number | null };
 export function classifyRefundAttempt(amountCents: number, result: RefundResult | null, error: unknown): AttemptClass {
   if (error != null || !result) {
     if (error instanceof GatewayCallError) return { state: error.outcome === "not_executed" ? "failed" : "unknown", code: error.code, providerRefundId: null };
@@ -166,12 +198,14 @@ export function classifyRefundAttempt(amountCents: number, result: RefundResult 
   }
   const id = result.providerRefundId ?? null;
   if (result.providerStatus == null) return { state: "succeeded", code: null, providerRefundId: id };
+  // R-38 (3ª revisão): o valor que o GATEWAY informou para ESTE id fica guardado separado do solicitado (nunca reescrito)
+  const providerAmountCents = id && Number.isInteger(result.refundedCents) && result.refundedCents > 0 ? result.refundedCents : null;
   switch (result.providerStatus) {
-    case "approved": return result.refundedCents === amountCents ? { state: "succeeded", code: null, providerRefundId: id } : { state: "unknown", code: "amount_mismatch", providerRefundId: id };
-    case "in_process": return { state: "processing", code: "provider_in_process", providerRefundId: id };
+    case "approved": return result.refundedCents === amountCents ? { state: "succeeded", code: null, providerRefundId: id, providerAmountCents } : { state: "unknown", code: "amount_mismatch", providerRefundId: id, providerAmountCents };
+    case "in_process": return { state: "processing", code: providerAmountCents != null && providerAmountCents !== amountCents ? "amount_mismatch" : "provider_in_process", providerRefundId: id, providerAmountCents };
     case "rejected": return { state: "failed", code: "provider_rejected", providerRefundId: id };
     case "cancelled": return { state: "failed", code: "provider_cancelled", providerRefundId: id };
-    default: return { state: "unknown", code: "provider_status_unrecognized", providerRefundId: id };
+    default: return { state: "unknown", code: "provider_status_unrecognized", providerRefundId: id, providerAmountCents };
   }
 }
 
@@ -221,13 +255,15 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     if (blocking) throw new ConflictError("Este pagamento tem um estorno antigo sem prova de que não foi executado e que não cabe mais no saldo. Nenhum estorno novo até a revisão no Mercado Pago ser concluída.", "payment");
     const s = await sums(tx, { paymentId: p.id });
     if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
-    let unattributedCents = 0;
-    if (providerRefunds) {
-      const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: p.id, providerRefundId: { not: null } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
-      // R-38: só "recusado/cancelado" prova que um estorno externo NÃO saiu; situação ausente/desconhecida conta (conservador)
-      unattributedCents = providerRefunds.filter((x) => !PROVEN_NOT_EXECUTED.includes(x.status) && !taken.has(x.providerRefundId)).reduce((sum, x) => sum + x.amountCents, 0);
-    }
-    let ceiling = p.amount_cents - s.active - unattributedCents;
+    // R-38 (3ª revisão): a consulta vira EVIDÊNCIA persistente (por id) antes do cálculo; teto = pago − exposição (ledger com o
+    // maior entre solicitado/informado + estornos observados sem id comprovado no ledger, exceto recusados/cancelados). Só
+    // "recusado/cancelado" prova não execução; situação ausente/desconhecida conta.
+    if (providerRefunds) await recordProviderRefunds(tx, p.id, providerRefunds, "refund_request");
+    const divergent = await tx.paymentRefund.findFirst({ where: { paymentId: p.id, reviewReason: "provider_amount_divergence" }, select: { id: true } });
+    if (divergent) throw new ConflictError("O Mercado Pago informou, para um estorno deste pagamento, um valor diferente do solicitado. Nenhum estorno novo até a revisão.", "payment");
+    const ev = await paymentExposure(tx, p.id);
+    const unattributedCents = Math.max(0, ev.exposure - s.active);
+    let ceiling = p.amount_cents - ev.exposure;
     if (i.reason === "return") {
       const rc = await tx.returnCase.findUnique({ where: { id: i.returnCaseId! }, select: { orderId: true, status: true } });
       if (!rc || rc.orderId !== i.orderId) throw new NotFoundError("Devolução");
@@ -285,11 +321,17 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
 async function persistAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
   const now = new Date();
   const c = attempt;
-  const data: Prisma.PaymentRefundUpdateManyMutationInput =
+  const r0 = await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { amountCents: true } });
+  // proveniência durável: o id veio da resposta ao NOSSO POST; valor informado ≠ solicitado ⇒ revisão (bloqueia estorno novo)
+  const evidence: Prisma.PaymentRefundUpdateManyMutationInput = c.providerRefundId
+    ? { providerRefundIdSource: "post_response", ...(c.providerAmountCents != null ? { providerAmountCents: c.providerAmountCents } : {}),
+        ...(c.providerAmountCents != null && c.providerAmountCents !== r0.amountCents ? { reviewReason: "provider_amount_divergence" } : {}) }
+    : {};
+  const data: Prisma.PaymentRefundUpdateManyMutationInput = { ...evidence, ...(
     c.state === "succeeded" ? { status: "succeeded", providerRefundId: c.providerRefundId, externalId: paymentExternalId, completedAt: now, effectsAppliedAt: null, failureCode: null, nextReconcileAt: null }
     : c.state === "processing" ? { status: "processing", providerRefundId: c.providerRefundId, lastReconcileCode: c.code, nextReconcileAt: nextReconcileAt(now, 0) }
     : c.state === "failed" ? { status: "failed", failureCode: c.code ?? "gateway_rejected", providerRefundId: c.providerRefundId, nextReconcileAt: null }
-    : { status: "unknown", failureCode: c.code, providerRefundId: c.providerRefundId, nextReconcileAt: nextReconcileAt(now, 0) };
+    : { status: "unknown", failureCode: c.code, providerRefundId: c.providerRefundId, nextReconcileAt: nextReconcileAt(now, 0) }) };
   const write = (d: Prisma.PaymentRefundUpdateManyMutationInput, final: AttemptClass, conflict: string | null) => db.$transaction(async (tx) => {
     const n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { ...d, updatedAt: now } })).count;
     if (!n) return null;
@@ -512,6 +554,7 @@ export async function reconcileRefund(refundId: string, o: { trigger: ReconcileT
       return { status: cur.status as "processing" | "unknown", code, changed: false, from: cur.status };
     };
     if (!list) return keep(queryCode ?? "query_failed");
+    await recordProviderRefunds(tx, row.paymentId, list, `reconcile_${o.trigger}`);   // R-38: evidência persistente por id
 
     // R-38: identidade SÓ pelo id do estorno no gateway (devolvido na resposta ao NOSSO POST). Sem ele, nenhum dado da
     // consulta prova qual estorno é o desta linha — valor/data coincidem com estorno feito no painel, outro de mesmo valor,
@@ -562,6 +605,7 @@ export async function reconcilePendingRefunds(now = new Date()) {
   }
   // R-38: obrigação durável — estornos concluídos com efeitos pendentes (queda entre a conclusão e os efeitos)
   const effects = await completePendingRefundEffects({ now });
+  await convergePaymentsFromEvidence().catch(() => undefined);
   return { ...counts, effectsRepaired: effects.repaired, effectsErrors: effects.errors, unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
 }
 
@@ -569,8 +613,42 @@ export async function reconcilePendingRefunds(now = new Date()) {
 export async function reconcileRefundsForPayment(paymentId: string) {
   const open = await db.paymentRefund.findMany({ where: { paymentId, mode: "gateway", status: { in: [...UNRESOLVED_REFUND_STATUSES] } }, select: { id: true }, take: 10 });
   for (const { id } of open) await reconcileRefund(id, { trigger: "webhook" }).catch(() => undefined);
+  // R-38 (3ª revisão): o aviso do gateway é evidência nova — grava os estornos listados (por id) e converge o pagamento. Se uma
+  // conciliação deste pagamento acabou de consultar (e gravou a lista na mesma transação da decisão), não repete a consulta.
+  const since = new Date(Date.now() - paymentsConfig.refundReconcile.manualCooldownSeconds * 1000);
+  const fresh = await db.paymentRefund.count({ where: { paymentId, lastReconciledAt: { gte: since } } });
+  if (!fresh) await observeProviderRefunds(paymentId, "webhook").catch(() => undefined);
   await completePendingRefundEffects({ paymentId }).catch(() => undefined);           // R-38: obrigação durável pendente
   return { checked: open.length };
+}
+
+/**
+ * Consulta os estornos do pagamento no gateway (só CONSULTA), grava a evidência sob lock (pedido → pagamento) e converge o
+ * estado do pagamento — e, pelo fluxo de sempre, pedido/estoque/cancelamento — pela saída CONFIRMADA (ledger + aprovados
+ * observados). Nenhum POST. Falha da consulta = nada muda.
+ */
+export async function observeProviderRefunds(paymentId: string, source: string) {
+  const p = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true, gateway: true, externalId: true, status: true } });
+  if (!p?.externalId) return { observed: 0 };
+  const gw = getGateway(p.gateway);
+  if (!gw.isConfigured()) return { observed: 0 };
+  const list = await gw.listRefunds(p.externalId);
+  await db.$transaction(async (tx) => {
+    await lockOrderPaymentAny(tx, p.orderId);
+    await recordProviderRefunds(tx, paymentId, list, source);
+  });
+  if (list.length && (p.status === "approved" || p.status === "partially_refunded")) await applyPaymentStatus(paymentId, "partially_refunded", { source: "refund", raw: { evidence: source } });
+  return { observed: list.length };
+}
+
+/** Job: pagamentos cuja evidência externa já confirmada ainda não chegou ao estado do pagamento (queda entre gravar e convergir). */
+export async function convergePaymentsFromEvidence(batch = paymentsConfig.refundReconcile.batch) {
+  const due = await db.$queryRaw<{ id: string }[]>`SELECT p.id FROM payments p WHERE p.status IN ('approved','partially_refunded')
+    AND EXISTS (SELECT 1 FROM provider_refund_observations o WHERE o.payment_id = p.id AND o.status = 'approved')
+    AND payment_refunded_out(p.id) > (SELECT COALESCE(SUM(amount_cents),0) FROM payment_refunds r WHERE r.payment_id = p.id AND r.status = 'succeeded') ORDER BY p.id LIMIT ${batch}`;
+  let converged = 0;
+  for (const { id } of due) { const r = await applyPaymentStatus(id, "partially_refunded", { source: "refund", raw: { evidence: "job" } }).catch(() => null); if (r?.changed) converged += 1; }
+  return { converged };
 }
 
 /** Filtro dos estornos SEM resultado confirmado: `unknown` (qualquer idade) + `processing` antigo (processo pode ter caído). */

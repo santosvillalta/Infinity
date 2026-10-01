@@ -335,7 +335,7 @@ describe("7 — conclusão recuperável (obrigação durável de efeitos)", () =
     const o = await paidOrder(tag);
     const id = randomUUID();
     await db.paymentRefund.create({ data: { id, paymentId: o.paymentId, orderId: o.orderId, amountCents: cents, status: "succeeded", mode: "gateway", reason: "adjustment",
-      idempotencyKey: `crash-${id}`, providerRefundId: nextGatewayId(), completedAt: ago(5) } });           // commit de `succeeded`; o processo caiu antes dos efeitos
+      idempotencyKey: `crash-${id}`, providerRefundId: nextGatewayId(), providerRefundIdSource: "post_response", completedAt: ago(5) } });           // commit de `succeeded`; o processo caiu antes dos efeitos
     await parkOthers(o.paymentId);
     return { ...o, refundId: id };
   }

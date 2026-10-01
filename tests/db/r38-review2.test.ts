@@ -55,7 +55,7 @@ async function additionalApproved(orderId: string, orderNumber: number | string,
 async function crashedRefund(o: { orderId: string; paymentId: string }, cents: number, extra: Record<string, unknown> = {}) {
   const id = randomUUID();
   await db.paymentRefund.create({ data: { id, paymentId: o.paymentId, orderId: o.orderId, amountCents: cents, status: "succeeded", mode: "gateway", reason: "adjustment",
-    idempotencyKey: `crash-${id}`, providerRefundId: nextGatewayId(), completedAt: ago(5), ...extra } });
+    idempotencyKey: `crash-${id}`, providerRefundId: nextGatewayId(), providerRefundIdSource: "post_response", completedAt: ago(5), ...extra } });
   return id;
 }
 const parkOthers = async (keep: string[]) => {
@@ -67,7 +67,7 @@ function barrier() {
   let reached!: () => void; const hit = new Promise<void>((r) => { reached = r; });
   let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
   let used = false;
-  Pay.setWebhookBarrierForTests(async () => { if (used) return; used = true; reached(); await gate; });
+  Pay.setWebhookBarrierForTests(async (stage) => { if (used || stage !== "reference_resolved") return; used = true; reached(); await gate; });
   return { hit, release };
 }
 
@@ -246,7 +246,7 @@ describe("4 — id histórico preservado ≠ identidade comprovada", () => {
     expect(await row(id)).toMatchObject({ status: "unknown", providerRefundId: null, legacyProviderRefundId: "702" });
     await expect(refundBy(o.orderId, 7_001)).rejects.toThrow(/máximo permitido \(70,00\)/);
     // mesmo que o id tivesse ficado como identidade, linha EM REVISÃO nunca é liberada automaticamente
-    await db.paymentRefund.update({ where: { id }, data: { providerRefundId: "702", lastReconciledAt: null } });
+    await db.paymentRefund.update({ where: { id }, data: { providerRefundId: "702", providerRefundIdSource: "post_response", lastReconciledAt: null } });
     expect(await reconcileRefund(id, { trigger: "manual", actor: admin })).toMatchObject({ status: "unknown", code: "review_required_rejected" });
   });
 
@@ -335,7 +335,9 @@ describe("8 — cancelamento com parte EXTERNA + parte LOCAL", () => {
     const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: key });
     expect(out).toMatchObject({ kind: "refund", refund: { status: "succeeded", amountCents: 6_000 } });
     expect(fake.posts).toBe(1);
-    expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "approved" });   // 60 ≠ total: ainda não
+    // R-38 (3ª revisão): os R$ 40 do painel foram gravados como evidência (por id) na consulta do próprio cancelamento ⇒ saída
+    // confirmada = 100 ⇒ a solicitação conclui JÁ, sem esperar o webhook (que continua idempotente)
+    expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "completed" });
     o.charge.status = "refunded";
     await webhook(o.ext); await webhook(o.ext);
     expect(await payment(o.paymentId)).toMatchObject({ status: "refunded" });

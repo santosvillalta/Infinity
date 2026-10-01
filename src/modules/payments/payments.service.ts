@@ -38,7 +38,7 @@ let gatewayOverride: PaymentGateway | null = null;
 /** Só para testes/desenvolvimento: injeta um gateway. Em produção o registro vem de config/payments.ts. */
 export function setGatewayForTests(g: PaymentGateway | null) { gatewayOverride = g; }
 /** Barreira determinística para testes de corrida do webhook (nunca em produção). */
-let webhookBarrier: ((stage: "reference_resolved") => Promise<void>) | null = null;
+let webhookBarrier: ((stage: "reference_resolved" | "attach_locked") => Promise<void>) | null = null;
 export function setWebhookBarrierForTests(fn: typeof webhookBarrier) {
   if (fn && isProductionRuntime()) throw new ValidationError("Indisponível em produção.", "test");
   webhookBarrier = fn;
@@ -183,7 +183,9 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
 /** Status do pagamento pelo LEDGER de estornos (sob o lock do chamador): total → refunded; parcial → partially_refunded. */
 async function refundAggregateStatus(tx: Tx, p: { id: string; status: PaymentStatus; amount_cents: number }): Promise<PaymentStatus> {
   if (p.status === "refunded" || p.status === "chargeback") return p.status;               // monotônico: nunca regride
-  const [{ s }] = await tx.$queryRaw<{ s: number }[]>`SELECT COALESCE(SUM(amount_cents),0)::int AS s FROM payment_refunds WHERE payment_id = ${p.id}::uuid AND status = 'succeeded'`;
+  // R-38 (3ª revisão): saída CONFIRMADA = ledger concluído + estornos APROVADOS observados no gateway por id (mesma função do
+  // banco usada pela barreira) — ex.: R$ 60 no painel + R$ 40 pelo sistema = estornado por inteiro, sem estorno inventado
+  const [{ s }] = await tx.$queryRaw<{ s: number }[]>`SELECT payment_refunded_out(${p.id}::uuid)::int AS s`;
   if (s >= p.amount_cents) return "refunded";
   return s > 0 ? "partially_refunded" : p.status;
 }
@@ -361,10 +363,17 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
  * aceitos (auditados, tentativa segue desconhecida). Depois aplica a situação pelo fluxo de sempre (`applyPaymentStatus`).
  */
 export async function attachProviderPayment(paymentId: string, remote: Omit<PaymentStatusResult, "externalId"> & { externalId: string }, source: "create" | "webhook" | "reconcile", externalEventId?: string | null) {
+  const head = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
+  if (!head) throw new NotFoundError("Pagamento");
   const r = await db.$transaction(async (tx) => {
+    // R-38 (3ª revisão, hipótese A CONFIRMADA): ORDEM DE LOCK pedido → pagamento, igual a `applyPaymentStatus`. Antes só o
+    // pagamento era travado; a exceção inserida aqui precisa do pedido (FK) e a aprovação concorrente segurava o pedido
+    // esperando o pagamento ⇒ deadlock (40P01), reproduzido em r38-review3.test.ts.
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${head.orderId}::uuid FOR UPDATE`;
     const [p] = await tx.$queryRaw<{ external_id: string | null; creation_status: string; amount_cents: number; order_id: string; pix_qr_code: string | null }[]>`
       SELECT external_id, creation_status, amount_cents, order_id, pix_qr_code FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
     if (!p) throw new NotFoundError("Pagamento");
+    await webhookBarrier?.("attach_locked");
     if (p.external_id && p.external_id !== remote.externalId) {
       await audit({ actorType: "system", action: "payment.attach.conflict", entityType: "payment", entityId: paymentId, after: { source, known: p.external_id, received: remote.externalId } }, tx);
       // uma SEGUNDA cobrança no gateway com a referência desta tentativa: dinheiro possivelmente sem dono → visível no painel

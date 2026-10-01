@@ -85,7 +85,7 @@ afterAll(async () => { setGatewayForTests(null); await truncateAll(); await db.$
 describe("classificação pura da tentativa (sem banco)", () => {
   it("sucesso, em processamento, recusa, desconhecido, valor divergente, erro inesperado", () => {
     const res = (p: Partial<RefundResult>): RefundResult => ({ externalId: "1", refundedCents: 4000, status: "partially_refunded", ...p });
-    expect(classifyRefundAttempt(4000, res({ providerStatus: "approved", providerRefundId: "9" }), null)).toEqual({ state: "succeeded", code: null, providerRefundId: "9" });
+    expect(classifyRefundAttempt(4000, res({ providerStatus: "approved", providerRefundId: "9" }), null)).toEqual({ state: "succeeded", code: null, providerRefundId: "9", providerAmountCents: 4000 });
     expect(classifyRefundAttempt(4000, res({ providerStatus: "in_process" }), null).state).toBe("processing");
     expect(classifyRefundAttempt(4000, res({ providerStatus: "rejected" }), null).state).toBe("failed");
     expect(classifyRefundAttempt(4000, res({ providerStatus: "unrecognized" }), null).state).toBe("unknown");
@@ -212,8 +212,9 @@ describe("31 — cenários com o gateway falso", () => {
     const [x1, x2] = await Promise.all([row(r1.refundId), row(r2.refundId)]);
     expect(x1).toMatchObject({ status: "unknown", providerRefundId: null, lastReconcileCode: "identity_unproven" });
     expect(x2).toMatchObject({ status: "unknown", providerRefundId: null, lastReconcileCode: "identity_unproven" });
-    await db.paymentRefund.update({ where: { id: r1.refundId }, data: { providerRefundId: "5550001" } });
-    await expect(db.paymentRefund.update({ where: { id: r2.refundId }, data: { providerRefundId: "5550001" } })).rejects.toThrow();   // índice único
+    // (R-38, 3ª revisão: id no ledger exige origem comprovada — o índice único continua sendo a barreira testada aqui)
+    await db.paymentRefund.update({ where: { id: r1.refundId }, data: { providerRefundId: "5550001", providerRefundIdSource: "post_response" } });
+    await expect(db.paymentRefund.update({ where: { id: r2.refundId }, data: { providerRefundId: "5550001", providerRefundIdSource: "post_response" } })).rejects.toThrow(/Unique constraint/);   // índice único
   });
 });
 
@@ -276,11 +277,14 @@ describe("15/35 — crash window: gateway executou, processo 'caiu' antes de gra
     const j = await reconcilePendingRefunds(later(paymentsConfig.refundReconcile.staleProcessingMinutes + 1));
     expect(j).toMatchObject({ checked: 1, succeeded: 0, pending: 1 });
     expect(await row(x.id)).toMatchObject({ status: "processing", lastReconcileCode: "identity_unproven" });
-    expect((await refundSummary(o.orderId))!.availableCents).toBe(6000);
+    // R-38 (3ª revisão): a consulta virou EVIDÊNCIA (por id); sem identidade comprovada a linha local e o estorno listado não são
+    // deduplicados (decisão do dono, 01/10) — o resumo mostra o MESMO disponível que o teto aplica: 100 − 40 − 40
+    expect((await refundSummary(o.orderId))!.availableCents).toBe(2000);
     // a resposta finalmente chega com o id do NOSSO POST (evidência de identidade): conclui uma única vez
     fake.hangs[0]({ externalId: o.ext, refundedCents: 4000, status: "partially_refunded", providerRefundId: fake.executed.get(o.ext)![0].providerRefundId, providerStatus: "approved" });
     expect((await pending).status).toBe("succeeded");
     expect((await row(x.id)).status).toBe("succeeded");
+    expect((await refundSummary(o.orderId))!.availableCents).toBe(6000);                       // identidade comprovada: conta 1×
     expect(await audits("payment.refunded", x.id)).toBe(1);
     expect(fake.moneyOut(o.ext)).toBe(4000);
   });

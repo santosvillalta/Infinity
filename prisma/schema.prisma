@@ -982,6 +982,7 @@ model Payment {
   transactions    PaymentTransaction[]
   refunds         PaymentRefund[]
   exceptions      PaymentException[]
+  providerRefunds ProviderRefundObservation[]
 
   @@index([orderId])
   @@map("payments")
@@ -1704,6 +1705,10 @@ model PaymentRefund {
   legacyStatus        String?   @map("legacy_status")
   /// R-38 (2ª revisão): id do gateway atribuído pela conciliação ANTIGA (valor/data) — evidência histórica, NÃO identidade
   legacyProviderRefundId String? @map("legacy_provider_refund_id")
+  /// R-38 (3ª revisão): valor que o GATEWAY informou para o id deste estorno (separado do solicitado; divergência = revisão)
+  providerAmountCents    Int?    @map("provider_amount_cents")
+  /// R-38 (3ª revisão): proveniência durável do `providerRefundId` — só 'post_response' (resposta ao NOSSO POST); CHECK no banco
+  providerRefundIdSource String? @map("provider_refund_id_source")
   payment             Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
@@ -1873,4 +1878,23 @@ model NotificationDelivery {
   @@index([entityType, entityId])
   @@index([status, nextAttemptAt])
   @@map("notification_deliveries")
+}
+
+/// R-38 (3ª revisão): estorno que o GATEWAY listou para um pagamento — evidência persistente por IDENTIDADE (id do gateway),
+/// com histórico de situação/valor em `previous`. Teto, estado do pagamento e barreira de cumprimento usam esta evidência.
+model ProviderRefundObservation {
+  id               String   @id @default(uuid()) @db.Uuid
+  paymentId        String   @map("payment_id") @db.Uuid
+  providerRefundId String   @map("provider_refund_id")
+  amountCents      Int      @map("amount_cents")
+  /// approved · in_process · rejected · cancelled · unrecognized
+  status           String
+  source           String
+  previous         Json     @default("[]")
+  firstSeenAt      DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt       DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  payment          Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, providerRefundId], map: "provider_refund_observations_uq")
+  @@map("provider_refund_observations")
 }

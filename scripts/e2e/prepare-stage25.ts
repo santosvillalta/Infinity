@@ -15,7 +15,9 @@
  * resposta; imprime JSON) · `--payment-probe` (R-37: um pedido AGUARDANDO PAGAMENTO novo; a cobrança Pix é pedida pelo serviço
  * real ao gateway de teste em modo `exec_timeout` — o gateway CRIA a cobrança e a resposta se perde; imprime JSON) ·
  * `--exception-probe` (R-37: dois pedidos NOVOS com dinheiro recebido fora do fluxo normal — Pix pago depois de a reserva
- * vencer e o estoque acabar [pago sem estoque] e Pix pago depois do cancelamento; imprime JSON).
+ * vencer e o estoque acabar [pago sem estoque] e Pix pago depois do cancelamento; imprime JSON) · `--paid-states-probe` (R-38,
+ * 3ª revisão: pedidos NOVOS já pagos/estornados em que pagar NÃO é válido — pago com legado ambíguo [dois pagamentos aprovados
+ * e nenhuma identidade gravada], enviado com legado ambíguo e estornado com o QR do Pix antigo guardado; imprime JSON).
  */
 import { db } from "@/lib/db";
 import { roles } from "@config/roles";
@@ -108,6 +110,26 @@ async function main() {
     const r = await payOrder({ orderId: o.id, method: "pix" });
     if (!r.confirming) throw new Error("fixture R-37: esperado resultado não confirmado");
     console.log(JSON.stringify({ orderId: o.id, orderNumber: o.number, paymentId: r.paymentId }));
+    return db.$disconnect();
+  }
+  if (process.argv.includes("--paid-states-probe")) {
+    if (!fabio) throw new Error("Rode primeiro sem --paid-states-probe.");
+    // legado AMBÍGUO: pago pelo fluxo real; a identidade do pagamento que liquidou some (dado anterior à R-38) e há um 2º aprovado
+    const ambiguous = async (o: { id: string }) => {
+      const t = await db.order.update({ where: { id: o.id }, data: { settledPaymentId: null }, select: { totalCents: true } });
+      await db.payment.create({ data: { orderId: o.id, gateway: "fixture", method: "boleto", status: "approved", amountCents: t.totalCents, creationStatus: "failed",
+        externalId: `fx-amb-${o.id.slice(0, 8)}`, boletoUrl: "https://exemplo.invalid/boleto-antigo", boletoBarcode: "23790000000000000000000000000000000000000000" } });
+    };
+    const a = await order(fabio.id); await pay(a.id); await ambiguous(a);
+    const sh = await order(fabio.id); await pay(sh.id); await ship(admin, sh.id, `TESTE${sh.number}BR`); await ambiguous(sh);
+    // estornado com o QR do Pix ANTIGO ainda guardado no pagamento (o cliente nunca pode ver "pague pelo Pix" aqui)
+    const r = await order(fabio.id);
+    const ro = await db.order.findUniqueOrThrow({ where: { id: r.id }, select: { totalCents: true } });
+    const rp = await db.payment.create({ data: { orderId: r.id, gateway: "fixture", method: "pix", status: "pending", amountCents: ro.totalCents, externalId: `fx-qr-${r.id.slice(0, 8)}`,
+      pixQrCode: "00020126-QR-ANTIGO-DE-TESTE", pixQrBase64: null } });
+    await applyPaymentStatus(rp.id, "approved", { source: "manual", raw: { fixture: true } });
+    await applyPaymentStatus(rp.id, "refunded", { source: "webhook", raw: { fixture: true } });
+    console.log(JSON.stringify({ ambiguous: { orderId: a.id, orderNumber: a.number }, shipped: { orderId: sh.id, orderNumber: sh.number }, refunded: { orderId: r.id, orderNumber: r.number } }));
     return db.$disconnect();
   }
   if (process.argv.includes("--exception-probe")) {

@@ -842,3 +842,33 @@ Não existe "voltar só a imagem": código e schema mudam juntos.
 
 ### Evidência (01/10/2026 — VALIDADO LOCALMENTE; CI = PR #8)
 Vitest 99 arquivos / 1149 testes; typecheck; lint (só o aviso conhecido R-32); build; E2E (ver o PR).
+
+---
+
+## R-38 — 3ª revisão do PR #8 (sobre `b39a997`, 01/10/2026)
+
+Migration ADITIVA `20261012120000_r38_evidence_consistency` + rollback `docs/rollback/20261012120000_r38_evidence_consistency.down.sql`.
+`20261010` e `20261011` NÃO foram editadas (podem estar aplicadas; checksum do Prisma). Testes:
+`tests/db/r38-review3.test.ts` (15; no SHA revisado **15 falham**), `tests/db/r38-concurrency.test.ts` (3, banco descartável,
+duas conexões SQL), `tests/db/r38-legacy-rollback.test.ts` (+4: proveniência no upgrade direto e em linha que já passou por
+10/11; roles distintas na drenagem), `src/components/store/__tests__/payment-box.test.ts` (19; no componente revisado **11
+falham**), `tests/e2e/r38.spec.ts` (desktop 1280 px e celular 390 px).
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | Estorno total = R$ 60 no painel + R$ 40 pelo sistema: teto via evidência externa, mas estado do pagamento e barreira só pelo ledger ⇒ pedido seguia preparável | **Corrigido.** `provider_refund_observations`: todo estorno listado pelo gateway vira evidência persistente POR ID (histórico em `previous`). Funções do banco `payment_refund_exposure` (teto + barreira) e `payment_refunded_out` (estado do pagamento) — as MESMAS para todos. A consulta do pedido de estorno, a conciliação e o webhook gravam a evidência; o job `reconcile-refunds` converge pagamentos cuja evidência ainda não chegou ao estado. Nenhum estorno local inventado; nada associado por valor/data. Parte externa ainda `in_process`: estado conservador (não estorna o pedido), mas a exposição bloqueia a expedição |
+| 2 | Proveniência pelo marcador `found_%`, que pode ter sido sobrescrito (`query_*`, `not_listed_by_id`, `amount_mismatch`) | **Corrigido.** `provider_refund_id_source` (só `post_response`, provado pela auditoria `refund.<estado>` da resposta ao NOSSO POST) + CHECK `payment_refunds_provider_id_proven`: id no ledger ⇒ origem comprovada. `r38_demote_unproven_provider_ids()` rebaixa a evidência (`legacy_provider_refund_id`, auditoria `refund.legacy_identity_demoted`) todo id sem essa prova, qualquer que seja o código atual — no upgrade direto E em linhas que já passaram por 10/11. No SHA revisado o conciliador CONFIRMAVA a operação pelo id 808 sem proveniência |
+| 3 | Mesmo id com valor divergente (pedido R$ 40, gateway R$ 80): reservava R$ 40 e a deduplicação excluía os R$ 80 | **Corrigido.** `provider_amount_cents` guarda o valor informado, separado do solicitado (histórico não reescrito); exposição pelo MAIOR; `review_reason = provider_amount_divergence` BLOQUEIA estorno novo no pagamento até a revisão (justificativa: com a mesma identidade dizendo dois valores, nenhuma disponibilidade é segura). Coberto: approved, in_process, unrecognized e divergência descoberta só pela consulta (auditoria `refund.provider_amount_divergence`) |
+| 4 | `PaymentBox` mostrava formulário com `payment = null` e gateway pronto, mesmo em pedido pago; e QR/boleto antigos de pagamento estornado | **Corrigido.** Formulário, QR e boleto só com o pedido AGUARDANDO pagamento; pago/em preparação/enviado/entregue/estornado ⇒ estado neutro (`settled`, `settled-unidentified`, `refunded`) com orientação; retry legítimo preservado |
+| 5 | Drenagem ignorava sessão de outra role (backend_type NULO para quem não tem `pg_read_all_stats`) | **Corrigido.** Guarda conservadora em 06–12 (`backend_type = 'client backend' OR backend_type IS NULL`). Teste com operador (DDL, sem `pg_read_all_stats`) e aplicação (escrita): ociosa e com transação aberta ⇒ todos os scripts recusam antes de mudanças; a guarda antiga contava 0 sessões, a nova 1 |
+| A | Hipótese: deadlock `attachProviderPayment` × `applyPaymentStatus` | **CONFIRMADA** (`40P01 deadlock detected`, reproduzida com barreira determinística) e **corrigida**: o anexo trava pedido → pagamento, a mesma ordem da aprovação |
+| B | Hipótese: trigger de cumprimento × reserva concorrente (SQL direto) | **CONFIRMADA** na barreira do SHA revisado (expedição e reserva total confirmam juntas) e **corrigida**: a barreira trava o pagamento liquidante e é VOLÁTIL; a reserva (INSERT/ativação/aumento) trava o mesmo pagamento no trigger do ledger. Ordem: reserva antes ⇒ expedição espera e é recusada; expedição antes ⇒ o estorno pós-envio prossegue. Os fluxos pelos serviços já serializam pelo lock do PEDIDO — o teste prova a 2ª barreira (banco) |
+
+**Limitações da simulação:** gateway simulado e adapter real com `fetch` falso provam a lógica da Infinity, não o Mercado Pago
+(listagem completa, consistência, semântica de valores divergentes, saldo do gateway — R-06). Não há preview publicado: as
+telas do item 4 foram validadas no build de produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
+
+**Rollout/rollback:** sequência 12 → 11 → 10 → 09 → 08 → 07 → 06; o procedimento coordenado (manutenção + drenagem + backup +
+migrate + job até convergir) não muda. O rollback da 12 recusa com qualquer evidência gravada, valor informado ou id rebaixado
+por ela. **Reparo:** `SELECT r38_demote_unproven_provider_ids();` (idempotente) + job `reconcile-refunds` (converge
+obrigações e pagamentos com evidência, sem POST).

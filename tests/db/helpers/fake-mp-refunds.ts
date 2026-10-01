@@ -6,7 +6,9 @@
 import { FakeMP, nextGatewayId } from "./fake-mp";
 import { GatewayCallError, type ProviderRefund, type ProviderRefundStatus, type RefundResult } from "@/modules/payments/ports/payment-gateway";
 
-export type RefundMode = "ok" | "exec_timeout" | "in_process" | "dup_id" | "panel_race";
+export type RefundMode = "ok" | "exec_timeout" | "in_process" | "dup_id" | "panel_race"
+  // R-38 (3ª revisão): o gateway executa e informa, para o MESMO id, o DOBRO do valor pedido
+  | "approved_double" | "in_process_double" | "unrecognized_double";
 type Stored = ProviderRefund & { key: string | null; hidden: boolean };
 
 export class RefundMP extends FakeMP {
@@ -28,7 +30,9 @@ export class RefundMP extends FakeMP {
     if (m === "panel_race") this.panel(ext, 4_000);
     const again = (this.ledger.get(ext) ?? []).find((x) => key && x.key === key);
     if (!again && this.available(ext) < (amountCents ?? 0)) throw new GatewayCallError("unknown", "http_400", 400);
-    const r = again ?? (m === "dup_id" ? { ...this.ledger.get(ext)![0], amountCents: amountCents!, status: "approved" as const } : this.add(ext, amountCents!, key ?? null, m === "in_process" ? "in_process" : "approved"));
+    const doubled = m.endsWith("_double");
+    const st: ProviderRefundStatus = m === "in_process" || m === "in_process_double" ? "in_process" : m === "unrecognized_double" ? "unrecognized" : "approved";
+    const r = again ?? (m === "dup_id" ? { ...this.ledger.get(ext)![0], amountCents: amountCents!, status: "approved" as const } : this.add(ext, doubled ? amountCents! * 2 : amountCents!, key ?? null, st));
     if (m === "dup_id") this.ledger.get(ext)!.push({ ...r, key: key ?? null });
     if (m === "exec_timeout") throw new GatewayCallError("unknown", "timeout");
     return { externalId: ext, refundedCents: r.amountCents, status: "partially_refunded", providerRefundId: r.providerRefundId, providerStatus: r.status };

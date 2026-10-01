@@ -158,7 +158,9 @@ describe("R-38 — correspondência: nunca por valor", () => {
     await expect(refund(o.orderId, 10_000)).rejects.toThrow(/máximo permitido[\s\S]*sem vínculo/);
     expect((await refund(o.orderId)).status).toBe("succeeded");                             // o restante: 50
     expect(P.moneyOut(o.ext)).toBe(10_000);
-    await expect(refund(o.orderId, 1)).rejects.toThrow(/disponível/);
+    // R-38 (3ª revisão): painel + sistema = valor inteiro, provado por id ⇒ o pagamento fica ESTORNADO por inteiro (evidência)
+    expect((await db.payment.findUniqueOrThrow({ where: { id: o.paymentId } })).status).toBe("refunded");
+    await expect(refund(o.orderId, 1)).rejects.toThrow(/Não há pagamento aprovado/);
   });
 
   it("consulta indisponível ao pedir um estorno novo ⇒ nada é criado nem enviado (o teto não pode ser provado)", async () => {

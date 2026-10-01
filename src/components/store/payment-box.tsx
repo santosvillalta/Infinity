@@ -32,6 +32,10 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
         <button disabled={verifying} className="st-btn st-btn-secondary min-h-11">{verifying ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Verificando…</> : <><RefreshCw className="h-4 w-4" aria-hidden />Verificar agora</>}</button>
       </form>
     </section>);
+  // R-38 (3ª revisão): pagar (formulário, QR do Pix, boleto) SÓ com o pedido aguardando pagamento. Pedido pago/em diante ou
+  // estornado nunca oferece cobrança — nem quando a projeção não identifica o pagamento (legado ambíguo → `payment = null`),
+  // nem quando o pagamento mostrado foi estornado e ainda tem QR/boleto antigos.
+  if (status !== "awaiting_payment") return <SettledPayment status={status} payment={payment} whatsappUrl={whatsappUrl} />;
   const retry = payment && (payment.status === "rejected" || payment.status === "cancelled" || payment.creationStatus === "failed");
 
   return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
@@ -68,5 +72,28 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
             {pending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Gerando pagamento…</> : <><Lock className="h-4 w-4" aria-hidden />Pagar {formatBRL(totalCents)} com {method === "pix" ? "PIX" : "boleto"}</>}</button>
         </form>)
       : <p>O pagamento online ainda não está ativo nesta loja. Seus itens estão separados e combinamos o pagamento com você pelos contatos informados.{whatsappUrl && <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />Fale conosco</a></>}</p>}
+  </section>);
+}
+
+const SETTLED_MESSAGE: Record<string, string> = {
+  paid: "Recebemos seu pagamento. Já vamos preparar o envio.",
+  preparing: "Recebemos seu pagamento. Seu pedido está em preparação.",
+  shipped: "Pagamento recebido. Seu pedido já foi enviado.",
+  delivered: "Pagamento recebido. Pedido entregue.",
+  refunded: "Este pedido foi estornado. O valor é devolvido pelo mesmo meio de pagamento — o prazo para aparecer no extrato depende do seu banco ou operadora.",
+};
+/** Pedido que já passou do pagamento: situação NEUTRA e verdadeira, sem nenhuma oferta de nova cobrança. */
+function SettledPayment({ status, payment, whatsappUrl }: { status: string; payment: Payment; whatsappUrl: string | null }) {
+  const stockReview = payment?.attention === "stock_review" && status === "paid";
+  return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm"
+    data-payment-state={status === "refunded" ? "refunded" : payment ? "settled" : "settled-unidentified"}>
+    <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
+    {payment && status !== "refunded" && <p className="mb-1 font-medium">{STATUS_LABEL[payment.status] ?? "Situação do pagamento em atualização"}{payment.cardLast4 ? ` · cartão final ${payment.cardLast4}` : ""}</p>}
+    {stockReview
+      ? <p data-payment-state="stock-review">Recebemos seu pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio.</p>
+      : <p>{SETTLED_MESSAGE[status] ?? "Situação do pagamento em atualização."}</p>}
+    {!payment && status !== "refunded" && <p className="mt-1 text-st-muted">Não é preciso pagar nada agora. Se tiver dúvida sobre o pagamento deste pedido,{whatsappUrl
+      ? <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>
+      : " fale conosco pelos contatos da loja."}</p>}
   </section>);
 }

@@ -22,6 +22,7 @@ const tmpName = `${base.pathname.slice(1)}_r38rb${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
 const down = (name: string) => readFileSync(path.resolve(`docs/rollback/${name}.down.sql`), "utf8");
+const DOWN_12 = down("20261012120000_r38_evidence_consistency");
 const DOWN_11 = down("20261011120000_r38_review_guards");
 const DOWN_10 = down("20261010120000_r38_financial_identity");
 const DOWN_09 = down("20261009120000_payment_exception_guards");
@@ -36,6 +37,7 @@ async function runDown(sql: string, client: PgClient = c) {
   try { await client.query(sql); return null; }
   catch (e) { await client.query("ROLLBACK"); return (e as Error).message; }
 }
+const applied12 = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261012120000_r38_evidence_consistency' AND rolled_back_at IS NULL`)).n === 1;
 const applied11 = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261011120000_r38_review_guards' AND rolled_back_at IS NULL`)).n === 1;
 const applied10 = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261010120000_r38_financial_identity' AND rolled_back_at IS NULL`)).n === 1;
 const snapshot = async () => ({
@@ -71,7 +73,8 @@ beforeAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.query(`CREATE DATABASE "${tmpName}"`); await a.end();
   deploy();
   c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
-  expect(await runDown(DOWN_11)).toBeNull();                          // estado anterior à R-38-identidade (formato antigo)
+  expect(await runDown(DOWN_12)).toBeNull();                          // estado anterior à R-38-identidade (formato antigo)
+  expect(await runDown(DOWN_11)).toBeNull();
   expect(await runDown(DOWN_10)).toBeNull();
   await c.query(`INSERT INTO sales_channels (code, name) VALUES ('site', 'Site (teste)')`);
   await c.query(`INSERT INTO customers (email, name, updated_at) VALUES ('rb38@exemplo.com', 'Rollback R-38', now())`);
@@ -101,12 +104,18 @@ beforeAll(async () => {
   // pedido 6 (2ª revisão, item 4): `processing` associado POR VALOR a uma operação externa independente (id 706)
   L.o6 = await newOrder("paid"); L.p6 = await payment(L.o6, "approved");
   L.procByValue = await refund(L.p6, L.o6, "processing", 4_000, { provider: "706", code: "found_in_process" });
+  // pedido 7 (3ª revisão, item 2): associação antiga por valor cujo marcador `found_in_process` foi SOBRESCRITO por uma
+  // consulta posterior (`query_http_503`) — a 20261010/11 não a reconheciam; a 20261012 decide pela proveniência durável
+  L.o7 = await newOrder("paid"); L.p7 = await payment(L.o7, "approved");
+  L.procOverwritten = await refund(L.p7, L.o7, "processing", 3_000, { provider: "808", code: "query_http_503" });
   expect(deploy()).toMatch(/successfully applied/i);                  // UPGRADE como em produção
 }, 240_000);
 afterAll(async () => {
   await c?.end();
   const a = new pg.Client({ connectionString: adminUrl }); await a.connect();
-  await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.end();
+  await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`);
+  for (const r of [`r38app_${process.pid}`, `r38op_${process.pid}`]) await a.query(`DROP ROLE IF EXISTS ${r}`);
+  await a.end();
 });
 
 describe("5 — upgrade do legado: conservador, com proveniência", () => {
@@ -158,6 +167,18 @@ describe("5 — upgrade do legado: conservador, com proveniência", () => {
   });
 });
 
+describe("2 (3ª revisão) — proveniência durável do id do estorno", () => {
+  it("upgrade direto de banco antigo: id associado por valor com marcador SOBRESCRITO (`query_http_503`) é rebaixado a evidência; id do POST segue identidade com origem gravada", async () => {
+    expect(await one<Row>(`SELECT provider_refund_id, legacy_provider_refund_id, provider_refund_id_source, review_reason, status FROM payment_refunds WHERE id = $1`, [L.procOverwritten]))
+      .toMatchObject({ provider_refund_id: null, legacy_provider_refund_id: "808", provider_refund_id_source: null, review_reason: "legacy_value_association", status: "processing" });
+    expect(await one<Row>(`SELECT provider_refund_id, provider_refund_id_source FROM payment_refunds WHERE id = $1`, [L.provenById])).toMatchObject({ provider_refund_id: "701", provider_refund_id_source: "post_response" });
+    const ev = await one<{ before: Row; after: Row }>(`SELECT before, after FROM audit_logs WHERE action = 'refund.legacy_identity_demoted' AND after->>'refundId' = $1`, [L.procOverwritten]);
+    expect(ev.before).toMatchObject({ providerRefundId: "808", lastReconcileCode: "query_http_503" });
+    expect(ev.after).toMatchObject({ evidence: "808", migration: "20261012120000_r38_evidence_consistency" });
+    await expect(c.query(`UPDATE payment_refunds SET provider_refund_id = '999' WHERE id = $1`, [L.procOverwritten])).rejects.toThrow(/payment_refunds_provider_id_proven/);
+  });
+});
+
 describe("10 — compatibilidade de rollout/rollback (troca COORDENADA, nunca só a imagem)", () => {
   it("o código ANTERIOR contra o schema novo falha ao abrir exceção (alvo `ON CONFLICT (payment_id, kind)` não existe mais)", async () => {
     // a mesma instrução que `openPaymentException` executava antes da 20261010 — prova que voltar só a imagem NÃO é seguro
@@ -172,11 +193,17 @@ describe("10 — compatibilidade de rollout/rollback (troca COORDENADA, nunca s�
 describe("9 — rollback fail-closed", () => {
   it("recusa com operação externa não resolvida, efeito pendente, revisão, exceções múltiplas ou dois aprovados — banco inalterado", async () => {
     const before = await snapshot();
-    expect(await runDown(DOWN_11)).toMatch(/rollback recusado: há ids históricos rebaixados/);
+    expect(await runDown(DOWN_12)).toMatch(/rollback recusado: esta migration rebaixou ids/);
+    expect(await runDown(DOWN_11)).toMatch(/reverta antes a migration 20261012120000_r38_evidence_consistency/);
     expect(await snapshot()).toEqual(before);
+    await c.query(`DELETE FROM audit_logs WHERE action = 'refund.legacy_identity_demoted' AND after->>'migration' = '20261012120000_r38_evidence_consistency'`);
+    expect(await runDown(DOWN_12)).toBeNull();
+    expect(await applied12()).toBe(false);
+    const mid = await snapshot();                                       // a partir daqui, nada mais pode mudar nas recusas
+    expect(await runDown(DOWN_11)).toMatch(/rollback recusado: há ids históricos rebaixados/);
     expect(await runDown(DOWN_10)).toMatch(/reverta antes a migration 20261011120000_r38_review_guards/);   // sequência
     expect(await runDown(DOWN_09)).toMatch(/reverta antes a migration 20261010120000_r38_financial_identity/);
-    expect(await snapshot()).toEqual(before);
+    expect(await snapshot()).toEqual(mid);
     // resolve um bloqueio por vez (banco descartável): cada guarda seguinte continua recusando sem alteração parcial
     await c.query(`UPDATE payment_refunds SET legacy_provider_refund_id = NULL`);
     expect(await runDown(DOWN_11)).toMatch(/efeitos pendentes/);
@@ -198,7 +225,7 @@ describe("9 — rollback fail-closed", () => {
     const w = new pg.Client({ connectionString: tmpUrl }); await w.connect();
     try {
       const before = await snapshot();
-      for (const sql of [DOWN_11, DOWN_10, DOWN_09, DOWN_08, DOWN_07]) expect(await runDown(sql)).toMatch(/outras sessões conectadas/);
+      for (const sql of [DOWN_12, DOWN_11, DOWN_10, DOWN_09, DOWN_08, DOWN_07]) expect(await runDown(sql)).toMatch(/outras sessões conectadas/);
       expect(await snapshot()).toEqual(before);
       // escritor com transação ABERTA: idem (a verificação nunca roda com dado que ainda pode mudar)
       await w.query("BEGIN"); await w.query(`UPDATE payment_refunds SET status = 'unknown' WHERE id = $1`, [L.ambHttp]);
@@ -213,27 +240,78 @@ describe("9 — rollback fail-closed", () => {
     }
   });
 
+  it("(3ª revisão, item 5) ROLES distintas: operador com DDL e SEM pg_read_all_stats + conexão da APLICAÇÃO (ociosa e com transação aberta) ⇒ todos recusam antes de qualquer mudança", async () => {
+    const owner = decodeURIComponent(base.username);
+    const app = `r38app_${process.pid}`; const op = `r38op_${process.pid}`;
+    for (const r of [app, op]) await c.query(`DROP ROLE IF EXISTS ${r}`);
+    await c.query(`CREATE ROLE ${app} LOGIN PASSWORD 'app-ficticia'`);
+    await c.query(`CREATE ROLE ${op} LOGIN PASSWORD 'op-ficticia'`);
+    await c.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${app}`);
+    await c.query(`GRANT "${owner}" TO ${op}`);                           // DDL nas tabelas (dono); NÃO é membro da role da aplicação
+    expect((await one<{ s: boolean }>(`SELECT pg_has_role('${op}', 'pg_read_all_stats', 'USAGE') AS s`)).s).toBe(false);
+    const before = await snapshot();
+    const as = (role: string, pass: string) => new pg.Client({ connectionString: Object.assign(new URL(tmpUrl), { username: role, password: pass }).href });
+    await c.end();                                                       // só operador e aplicação no banco
+    const a = as(app, "app-ficticia"); const o = as(op, "op-ficticia");
+    await a.connect(); await o.connect();
+    try {
+      // o defeito, isolado: a guarda ANTIGA (só backend_type = 'client backend') não enxerga a sessão da aplicação
+      const vis = (await o.query(`SELECT count(*) FILTER (WHERE backend_type = 'client backend')::int AS old, count(*) FILTER (WHERE backend_type = 'client backend' OR backend_type IS NULL)::int AS now
+        FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`)).rows[0] as { old: number; now: number };
+      expect(vis).toEqual({ old: 0, now: 1 });
+      for (const sql of [DOWN_12, DOWN_11, DOWN_10, DOWN_09, DOWN_08, DOWN_07]) expect(await runDown(sql, o)).toMatch(/outras sessões conectadas/);   // ociosa
+      await a.query("BEGIN"); await a.query(`UPDATE orders SET updated_at = updated_at WHERE id = (SELECT id FROM orders LIMIT 1)`);
+      for (const sql of [DOWN_12, DOWN_10]) expect(await runDown(sql, o)).toMatch(/outras sessões conectadas/);                      // transação aberta
+      await a.query("ROLLBACK");
+    } finally { await a.end(); }
+    try {
+      for (let i = 0; i < 100; i++) {                                    // a sessão encerrada some da visão do operador
+        const [{ n }] = (await o.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`)).rows as { n: number }[];
+        if (n === 0) break;
+        await new Promise((res) => setTimeout(res, 20));
+      }
+      // controle positivo: sem a aplicação, o operador passa a drenagem e para na PRÓXIMA guarda (sequência) — nada aplicado
+      expect(await runDown(DOWN_09, o)).toMatch(/reverta antes a migration 20261010/);
+    } finally { await o.end(); }
+    c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
+    expect(await snapshot()).toEqual(before);
+    await c.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${app}`);
+  });
+
   it("sem dependência: reverte, PRESERVA as identidades e a reaplicação as restaura exatamente", async () => {
     expect(await runDown(DOWN_10)).toBeNull();
     expect(await snapshot()).toMatchObject({ applied: false, cols: 0 });
     expect((await one<{ s: string }>(`SELECT settled_payment_id AS s FROM r38_rollback_preserved_settlement WHERE order_id = $1`, [L.o1])).s).toBe(L.p1);
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM payment_refunds WHERE provider_refund_id IS NOT NULL`)).n).toBeGreaterThan(0);   // ids de recuperação intactos
     expect(deploy()).toMatch(/successfully applied/i);
-    expect(await applied11()).toBe(true);
+    expect(await applied11()).toBe(true); expect(await applied12()).toBe(true);
     expect((await one<{ s: string | null }>(`SELECT settled_payment_id AS s FROM orders WHERE id = $1`, [L.o1])).s).toBe(L.p1);
     expect((await one<{ t: string | null }>(`SELECT to_regclass('public.r38_rollback_preserved_settlement')::text AS t`)).t).toBeNull();
   });
 
-  it("sequência 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
+  it("sequência 12 → 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
     await c.query(`UPDATE orders SET settled_payment_id = NULL`);
-    for (const t of ["payment_refunds", "payment_exceptions", "payment_transactions", "payments"]) await c.query(`DELETE FROM ${t}`);
+    for (const t of ["provider_refund_observations", "payment_refunds", "payment_exceptions", "payment_transactions", "payments"]) await c.query(`DELETE FROM ${t}`);
+    await c.query(`DELETE FROM audit_logs WHERE action = 'refund.legacy_identity_demoted'`);
     expect(await runDown(DOWN_08)).toMatch(/reverta antes a migration 20261009/);
+    expect(await runDown(DOWN_12)).toBeNull();
     expect(await runDown(DOWN_11)).toBeNull();
     expect(await runDown(DOWN_10)).toBeNull();
     expect(await runDown(DOWN_09)).toBeNull();
     expect(await runDown(DOWN_08)).toBeNull();
     expect(await runDown(DOWN_07)).toBeNull();
     expect(deploy()).toMatch(/successfully applied/i);
-    expect(await applied10()).toBe(true); expect(await applied11()).toBe(true);
+    expect(await applied10()).toBe(true); expect(await applied11()).toBe(true); expect(await applied12()).toBe(true);
+  });
+
+  it("(3ª revisão, item 2) linha que JÁ passou pelas 20261010/11 com marcador sobrescrito: a 20261012 a rebaixa na reaplicação; a do POST mantém a identidade", async () => {
+    expect(await runDown(DOWN_12)).toBeNull();                         // banco no estado "10/11 aplicadas" (sem a 12)
+    const o = await newOrder("paid"); const p = await payment(o, "approved");
+    const done = await refund(p, o, "processing", 2_000, { provider: "909", code: "not_listed_by_id" });   // sem prova de POST
+    const post = await refund(p, o, "processing", 1_000, { provider: "910", code: "amount_mismatch", postAudit: true });
+    expect(deploy()).toMatch(/successfully applied/i);
+    expect(await one<Row>(`SELECT provider_refund_id, legacy_provider_refund_id, review_reason FROM payment_refunds WHERE id = $1`, [done]))
+      .toMatchObject({ provider_refund_id: null, legacy_provider_refund_id: "909", review_reason: "legacy_value_association" });
+    expect(await one<Row>(`SELECT provider_refund_id, provider_refund_id_source FROM payment_refunds WHERE id = $1`, [post])).toMatchObject({ provider_refund_id: "910", provider_refund_id_source: "post_response" });
   });
 });
