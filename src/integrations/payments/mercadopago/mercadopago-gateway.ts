@@ -206,11 +206,17 @@ export class MercadoPagoGateway implements PaymentGateway {
    * operação lógica nunca vira dois estornos no gateway. O SDK oficial repete este POST com a MESMA chave em erro de rede e
    * 429/5xx — ou seja, para o Mercado Pago esses casos são "pode ter acontecido", nunca "não aconteceu".
    * Aqui NÃO há retry automático: resultado desconhecido volta como `GatewayCallError("unknown")` e a conciliação consulta.
+   * R-38: "não executado" só com PROVA — a requisição nem saiu (DNS/conexão recusada ou não estabelecida) ou falhou a
+   * validação LOCAL do id (nada enviado). Qualquer resposta HTTP de erro (400/401/403/404/422 inclusive) chegou ao servidor e
+   * nenhuma documentação integral consultável prova que ela garante "nenhum estorno executado" ⇒ desconhecido (saldo reservado).
    */
   async refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult> {
     if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
     const r = await this.call<MpRefund>(`/v1/payments/${externalId}/refunds`, {
       method: "POST", body: JSON.stringify(amountCents != null ? { amount: amountCents / 100 } : {}), idempotencyKey: idempotencyKey ?? `refund-${externalId}-${amountCents ?? "full"}`,
+    }).catch((e: unknown) => {
+      if (e instanceof GatewayCallError && e.outcome === "not_executed" && e.httpStatus != null) throw new GatewayCallError("unknown", e.code, e.httpStatus);
+      throw e;
     });
     // 2xx sem estorno identificável: o pedido chegou e pode ter sido executado — nunca "falhou"
     const parsed = r ? parseRefund(r) : null;

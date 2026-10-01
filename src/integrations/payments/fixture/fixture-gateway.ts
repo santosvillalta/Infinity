@@ -3,7 +3,7 @@
  * `gateway = "fixture"` (criados por scripts de prévia em banco `_test`) e só fora de produção (`PAYMENT_GATEWAY_MODE=fixture`;
  * `getGateway` recusa em produção).
  * Estorno — comportamento determinístico pelos CENTAVOS do valor (26C.3: injeção de falha pelo MESMO serviço real):
- *   ,13 → recusa do gateway (não executado)            ,17 → EXECUTA e a resposta se perde (timeout) → resultado desconhecido
+ *   ,13 → requisição que nem saiu (não executado)           ,17 → EXECUTA e a resposta se perde (timeout) → resultado desconhecido
  *   ,19 → NÃO executa e a resposta se perde (timeout)   demais → concluído
  * Os estornos "executados" ficam em memória do processo (servidor da prévia/E2E) para a consulta de conciliação.
  * Cobrança (R-37) — o "lado do gateway" fica em ARQUIVOS (`storage/fixture-gateway/payments`, fora do git) porque a cobrança é
@@ -49,7 +49,7 @@ export class FixturePaymentGateway implements PaymentGateway {
   async findPaymentsByReference(externalReference: string): Promise<PaymentStatusResult[]> { return all().filter((x) => x.externalReference === externalReference).map(toStatus); }
   async refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult> {
     const cents = amountCents ?? 0;
-    if (cents % 100 === 13) throw new GatewayCallError("not_executed", "http_400", 400);
+    if (cents % 100 === 13) throw new GatewayCallError("not_executed", "not_sent_refused");   // R-38: "nem saiu" (única recusa provada)
     if (cents % 100 === 19) throw new GatewayCallError("unknown", "timeout");
     // mesma chave = mesmo estorno (idempotência do gateway)
     const again = idempotencyKey ? byKey.get(idempotencyKey) : undefined;

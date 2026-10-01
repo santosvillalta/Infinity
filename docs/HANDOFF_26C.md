@@ -638,3 +638,65 @@ revisar localmente: `pnpm e2e:prepare` + `pnpm build` + `pnpm start -p 3200` (en
 `tsx scripts/e2e/prepare-stage25.ts --exception-probe` (imprime os ids) e `--payment-probe`. Rotas: `/admin/pedidos`,
 `/admin/pedidos?pagamento=excecao`, `/admin/pedidos/<id>` (admin), `/pedido/<id>` e `/minha-conta/pedidos/<nº>` (Fábio).
 Contas/senhas FICTÍCIAS: `scripts/e2e/accounts.ts`.
+
+---
+
+## R-38 — Segurança da conciliação de ESTORNOS (30/09/2026)
+
+**Objetivo:** estorno ambíguo nunca libera saldo para outro estorno; devolução externa nunca é atribuída à tentativa errada;
+em nenhum cenário sai mais dinheiro que o valor pago. Branch `claude/hardening-refund-reconciliation` a partir de `main` =
+`3f41054`. Sem migration (nenhuma mudança de schema). Garantias do 26C.3 preservadas: teto em centavos no servidor sob lock,
+chave `refund-<id do ledger>`, claim/lock/backoff da conciliação, `unknown` reservando o teto, trigger de 2ª barreira, e
+nenhum estorno automático a partir das exceções do R-37.
+
+### Matriz (gatilho → estado → saldo → evidência → antes / depois)
+| Gatilho | Evidência do gateway | Antes | Depois |
+|---|---|---|---|
+| POST 2xx com estorno (`approved`/`in_process`/`rejected`/`cancelled`) | objeto do estorno com id, resposta ao NOSSO POST | pelo status | igual (identidade provada) |
+| POST com HTTP 400/401/403/404/422 | só o status (corpo descartado) | `failed` — saldo LIBERADO | **`unknown`** — reservado (`mercadopago-gateway.ts` `refund`) |
+| requisição que nem saiu / id inválido local | transporte / nada enviado | `failed` | igual (única falha provada) |
+| timeout, 5xx, 429, ilegível, valor divergente | nenhuma | `unknown` | igual |
+| conciliação SEM id do estorno | lista do pagamento (valor/data) | casava o mais antigo de mesmo valor → `succeeded`/`failed` | **nunca casa**: `unknown`/`processing` reservado, `identity_unproven` (há estorno sem vínculo) ou `not_found_yet` |
+| conciliação SEM id, nada na lista por 30 min | ausência | `failed` — saldo LIBERADO | **continua reservado** (sem prazo) |
+| conciliação COM id | objeto pelo id | pelo id | igual; sumiço da lista = `not_listed_by_id` (reservado) |
+| estorno feito no PAINEL do MP (sem linha no ledger) | lista do pagamento | ignorado no teto | **consome o teto**: teto = pago − ledger ativo − estornos do MP `approved`/`in_process` sem linha com o mesmo id; a consulta é OBRIGATÓRIA antes de um estorno novo (falhou ⇒ nada criado nem enviado) |
+| alvo do estorno do pedido | — | pagamento aprovado mais recente (podia ser a cobrança adicional do R-37) | pagamento que FINANCIOU o pedido (exclui `order_already_paid`) — também no resumo das telas |
+
+### Ciclo de idempotência
+Mesma tentativa lógica = mesma linha do ledger = mesma chave `refund-<id>` (clique duplo, retry técnico, queda, webhook e
+conciliação nunca geram POST novo — a conciliação só CONSULTA). Nova tentativa = nova linha/chave, só se o teto (agora
+incluindo os estornos sem vínculo no gateway) permitir. Gateway executa e a resposta se perde ⇒ `unknown` reservado; a resposta
+tardia do MESMO POST (processo que "voltou") traz o id e conclui a linha ainda `processing` uma única vez.
+
+### Operação (casos que não convergem)
+`identity_unproven` / `not_found_yet` ficam visíveis no pedido ("Resultado ainda não confirmado", motivo humano, próxima
+verificação), na lista `/admin/pedidos?estorno=sem_confirmacao` e na readiness `REFUNDS_UNCONFIRMED`. "Verificar situação no
+Mercado Pago" (`refunds.execute`, intervalo mínimo de 30 s por estorno, auditada) só consulta e explica que há estorno no MP sem
+prova de identidade. **Não existe botão que libere o saldo**: o valor segue reservado até o gateway prover identidade (id do
+estorno). O operador confere no painel do MP; o dinheiro reservado já reflete a pior hipótese. Decisão pendente do dono / R-06:
+como encerrar esses casos com prova (ex.: confirmar na homologação a semântica de idempotência do `POST /refunds` com a mesma
+chave, ou vínculo manual a um id do MP que nunca libere saldo).
+
+### Efeitos em dinheiro, pedido e estoque
+- Dinheiro: nenhum cenário testado devolve mais que o pago (`moneyOut ≤ pago` em todos). O teto pode ficar MENOR que o real
+  (conservador): uma resposta perdida cujo estorno já aparece no MP conta como `unknown` E como "sem vínculo".
+- Pedido/estoque: só estorno CONCLUÍDO (com identidade) move o pagamento e, se total, o pedido/estoque (regra 23B inalterada);
+  `unknown` nunca muda pedido, estoque nem e-mail de "concluído". Estorno de pedido cancelado/cancelamento aprovado só conclui
+  com o id. A cobrança adicional do R-37 nunca é alvo do estorno do pedido.
+
+### Mercado Pago — fontes e limites
+Documentação oficial integral inacessível (domínio bloqueado na rede da sessão). Código-fonte do SDK oficial
+(`mercadopago/sdk-nodejs`): o corpo do `POST /refunds` só tem `amount`; a resposta traz `id`, `amount`, `status`, `source`,
+`metadata`, `date_created` — nada que a Infinity envie e que identifique a tentativa, exceto o `id` devolvido na resposta. Não
+confirmado (e não usado como garantia): semântica da `X-Idempotency-Key` com a mesma chave depois de uma resposta perdida,
+prazo de validade da chave, consistência/atraso da listagem de estornos, significado dos 4xx no POST, limite de estorno aplicado
+pelo MP. Tudo isso vai para a homologação (R-06).
+
+### Evidência
+- `tests/db/r38-refund-reconciliation.test.ts` (11): resposta perdida após executar; 4xx ambíguo pelo adapter REAL; busca
+  vazia > 30 min; dois estornos de mesmo valor + painel; estorno do painel consumindo o teto; consulta indisponível bloqueia
+  estorno novo; id divergente; teto sob 10 pedidos simultâneos; webhook + job + manual simultâneos com evento repetido e fora de
+  ordem; falha definitiva ⇒ nova tentativa com nova chave; cobrança adicional nunca é alvo. **8 falham no código anterior.**
+- Testes existentes ajustados à regra nova sem remover asserções (`stage26c3-refunds.test.ts`, `mp-refund.test.ts`,
+  `tests/e2e/stage26c3.spec.ts`): convergência automática agora demonstrada com o id do estorno (`in_process` → `approved`);
+  resposta perdida afirma `identity_unproven` e reserva.
