@@ -1,0 +1,137 @@
+---
+name: infinity-reviewer
+description: Use when reviewing pull requests, commits, migrations, tests, architecture or release readiness in the Infinity Technology repository. Performs read-only adversarial review and produces a technical decision without modifying the repository.
+---
+
+# infinity-reviewer
+
+Revisão **read-only** e adversarial, no nível de um revisor sênior. Esta skill não edita, não formata, não commita
+e não muda de branch — ver `AGENTS.md` §2. Se a mudança tocar dinheiro, pedido, reserva, estoque, webhook ou
+conciliação, carregue também `infinity-financial-review`.
+
+## 1. Contexto antes de revisar
+
+Leia só o que for relevante para a mudança (tarefa trivial não exige tudo):
+
+| Documento | Quando |
+|---|---|
+| `docs/START_HERE.md` | sempre que não conhecer o repositório |
+| `docs/CURRENT_STATE.md` | estado de `main`, etapas concluídas, PRs abertos |
+| `docs/NEXT_STEPS.md` | o que foi planejado e o que está fora de escopo |
+| `docs/HANDOFF_26C.md` | pós-venda, estornos, pagamentos (e o HANDOFF da etapa revisada) |
+| `docs/RISK_REGISTER.md` | riscos conhecidos (R-xx) e seu status real |
+| `docs/BUG_TRIAGE.md` | bugs já triados — evitar reportar duplicata como novidade |
+| `docs/LAUNCH_READINESS.md` | revisões de prontidão de release |
+| `docs/SECURITY_HARDENING_PLAN.md` | mudanças de segurança |
+| `docs/CORE_PLATFORM_MAP.md` | acoplamentos entre módulos (superfícies indiretas) |
+| `docs/PRODUCTION_ROLLOUT_PLAN.md` | deploy, migrations em produção, rollback |
+| `PROJECT_CONTEXT.md` | regras de negócio e decisões permanentes |
+
+Invariantes do projeto: [`references/project-invariants.md`](references/project-invariants.md).
+
+## 2. Identificação obrigatória
+
+Toda revisão começa registrando:
+
+- **base** (branch e SHA);
+- **HEAD** (branch e SHA);
+- **SHA exato revisado** — se o HEAD mudar durante a revisão, a revisão vale só para o SHA registrado;
+- **intenção da mudança** (PR, prompt, risco R-xx) — e se o diff realmente cumpre essa intenção;
+- **diff** completo (`git diff <base>...<head>`), não só o resumo do PR;
+- **superfícies diretas** (arquivos alterados);
+- **superfícies indiretas** (quem chama, quem lê a mesma tabela/estado, jobs, webhooks, telas, relatórios);
+- **migrations** (aditiva? reversível? lock em tabela grande? dados legados?);
+- **rollback** (existe script? o código antigo funciona com o schema novo?);
+- **testes** (o que cobrem, o que falharia sem a correção, o que não cobrem);
+- **CI** (status no SHA revisado, jobs pulados, testes `skip`);
+- **riscos residuais**.
+
+## 3. Postura adversarial
+
+- **Não aceite "testes verdes = código correto".** Pergunte: o teste falharia no código antigo? A asserção prova o
+  comportamento ou só a ausência de exceção? O fixture reproduz o cenário real?
+- Construa cenários concretos: concorrência (duas requisições, webhook + job), crash entre dois passos, resposta
+  perdida, evento duplicado ou fora de ordem, dados legados, entrada maliciosa, usuário sem permissão, provedor
+  retornando formato inesperado.
+- Procure regressão fora do diff: outro caminho que escreve o mesmo estado, tela que lê o campo alterado, job que
+  assume a regra antiga.
+- Desconfie de: `skip` novo, asserção removida ou afrouxada, `|| true`, `continue-on-error`, retry arbitrário,
+  timeout aumentado sem causa, `catch` que engole erro, `any`/cast que esconde tipo.
+- Verifique se a documentação de status diz a verdade (ver §7).
+- Separe **WHAT IS** (código) de **WHAT SHOULD BE** (decisões e invariantes aprovadas). Nenhum dos dois vence
+  automaticamente numa divergência — investigue e classifique conforme
+  [`references/project-invariants.md`](references/project-invariants.md) §0; se não der para decidir, registre
+  como hipótese **REQUER REVISÃO**.
+
+## 4. Segurança
+
+Considere, **quando relevante para o diff**: authentication, sessions, cookies, RBAC, least privilege, ownership,
+IDOR, CSRF, XSS, SQL/ORM injection, SSRF, open redirects, mass assignment, brute force, credential stuffing,
+rate limiting, enumeration, uploads, private storage, webhooks (assinatura, replay), payment abuse, refund abuse,
+race conditions, idempotency, secrets, logs, PII, cache, CORS, CSP, dependencies, supply chain, CI/CD, backup,
+restore, admin actions, DoS, privilege escalation.
+
+**Não liste ameaças irrelevantes só para preencher relatório.** Cada ameaça citada precisa de um caminho concreto
+no código revisado.
+
+## 5. Classificação dos achados
+
+| Classe | Significado |
+|---|---|
+| **BUG CONFIRMADO** | comportamento errado demonstrável por leitura do código, teste existente, log de CI ou reprodução feita por Claude (nunca por execução com escrita no checkout — `AGENTS.md` §2.1) |
+| **RISCO PLAUSÍVEL** | cenário crível ainda não demonstrado; dizer o que falta para confirmar |
+| **LIMITAÇÃO** | comportamento aceito e conhecido, com fronteira clara |
+| **DÍVIDA TÉCNICA** | funciona, mas encarece ou fragiliza mudanças futuras |
+| **DEPENDÊNCIA DE HOMOLOGAÇÃO** | só pode ser provado com provedor real/sandbox (ex.: R-06 Mercado Pago, SEFAZ) |
+| **DOCUMENTAÇÃO DESATUALIZADA** | doc/status não corresponde ao código ou à evidência |
+
+Para cada achado relevante:
+
+- **severidade** (crítica / alta / média / baixa);
+- **arquivo**;
+- **linha ou trecho**;
+- **causa**;
+- **cenário** (entrada/estado → passo a passo);
+- **consequência** (dinheiro, estoque, dado, segurança, UX);
+- **superfície impactada**;
+- **cobertura de testes** (existe teste? falharia hoje?).
+
+## 6. Decisão
+
+Exatamente uma:
+
+- **APROVADO PARA AVANÇAR** — nenhum achado bloqueante; riscos residuais irrelevantes.
+- **APROVADO COM RISCO RESIDUAL DOCUMENTADO** — pode avançar, desde que os riscos listados estejam registrados
+  (`docs/RISK_REGISTER.md` ou HANDOFF) com dono e condição de fechamento.
+- **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** — há bug confirmado ou risco plausível grave no escopo do PR.
+- **BLOCKER DE PRODUÇÃO** — pode ir para `main`, mas impede lançamento real até ser resolvido (ex.: NF-e,
+  homologação do provedor).
+
+A decisão é recomendação técnica. **Merge continua sendo decisão humana.**
+
+Se a decisão exigir mudança, siga para a skill `infinity-claude-handoff`.
+
+## 7. Status documental
+
+Não aceite estados falsos. Distinga:
+
+| Estado | Evidência mínima |
+|---|---|
+| IMPLEMENTADO | código no branch |
+| VALIDADO LOCALMENTE | comandos e resultados locais citados |
+| CI PENDENTE | push feito, CI ainda sem resultado no SHA |
+| VALIDADO EM CI | CI verde no SHA exato |
+| RESOLVIDO | validado em CI **e** mergeado, com o critério de fechamento do risco atendido (inclusive homologação, se exigida) |
+
+Nunca aceite RESOLVIDO sem evidência adequada.
+
+## 8. Formato do relatório
+
+1. Identificação (base, HEAD, SHA revisado, PR, CI).
+2. Intenção × o que o diff faz.
+3. Superfícies diretas e indiretas.
+4. Achados (classificados, ordenados por severidade).
+5. Coisas verificadas e corretas (curto — evita retrabalho).
+6. Riscos residuais.
+7. Decisão.
+8. Próximo passo (handoff para Claude, ou nada).
