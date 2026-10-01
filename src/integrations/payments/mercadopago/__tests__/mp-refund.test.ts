@@ -69,6 +69,12 @@ describe("POST /v1/payments/{id}/refunds", () => {
     expect(await failure(g.refund(PAY, 4000, "k"))).toMatchObject({ outcome: "unknown", code: `http_${s}` });
   });
   // R-38: no POST de estorno, nenhum status HTTP prova "não executado" (sem documentação integral) → desconhecido
+  // R-38 (item 10): falha ao LER o corpo de uma resposta de erro — a requisição chegou; nada prova a não execução
+  it.each([400, 401, 403, 404, 422, 500])("HTTP %i no POST de estorno com falha na LEITURA do corpo → DESCONHECIDO", async (st) => {
+    const broken = new Response(new ReadableStream({ start(c) { c.error(Object.assign(new Error("reset"), { code: "ECONNRESET" })); } }), { status: st });
+    const { g } = gw(async () => broken);
+    expect(await failure(g.refund(PAY, 4000, "k"))).toMatchObject({ outcome: "unknown" });
+  });
   it("HTTP 400 no POST de estorno → DESCONHECIDO (não prova não execução); corpo do gateway NÃO vai para o erro", async () => {
     const { g } = gw(async () => json(400, { message: "dados do pagador: 123.456.789-00", cause: [{ code: 2 }] }));
     const e = await failure(g.refund(PAY, 4000, "k"));
@@ -89,9 +95,9 @@ describe("POST /v1/payments/{id}/refunds", () => {
 });
 
 describe("GET /v1/payments/{id}/refunds (conciliação)", () => {
-  it("lista estornos com id, valor, situação e data; ignora itens inválidos", async () => {
+  it("lista estornos com id, valor, situação e data", async () => {
     const { g, calls } = gw(async () => json(200, [
-      { id: 1, amount: 40, status: "approved", date_created: "2026-09-29T13:00:00Z" }, { id: 2, amount: 5.5, status: "in_process" }, { id: "x", amount: 1 }, { id: 3 }, { id: 4, amount: 1, status: "algo_novo" }]));
+      { id: 1, amount: 40, status: "approved", date_created: "2026-09-29T13:00:00Z" }, { id: 2, amount: 5.5, status: "in_process" }, { id: 4, amount: 1, status: "algo_novo" }]));
     const list = await g.listRefunds(PAY);
     expect(calls[0].init.method).toBe("GET");
     expect(list).toEqual([
@@ -99,6 +105,13 @@ describe("GET /v1/payments/{id}/refunds (conciliação)", () => {
       { providerRefundId: "2", amountCents: 550, status: "in_process", createdAt: null },
       { providerRefundId: "4", amountCents: 100, status: "unrecognized", createdAt: null },
     ]);
+  });
+  // R-38: antes, itens inválidos eram DESCARTADOS e a lista parcial era tratada como completa (teto calculado a menos)
+  it.each([
+    ["sem amount", { id: 3 }], ["amount zero", { id: 5, amount: 0, status: "approved" }], ["id inválido", { id: "x", amount: 1 }], ["item nulo", null],
+  ])("item ilegível (%s) ⇒ lista INCOMPLETA ⇒ desconhecido (nada é concluído com ela)", async (_n, bad) => {
+    const { g } = gw(async () => json(200, [{ id: 1, amount: 40, status: "approved" }, bad]));
+    expect(await failure(g.listRefunds(PAY))).toMatchObject({ outcome: "unknown", code: "incomplete_list" });
   });
   it("resposta que não é lista / 5xx → erro classificado (a conciliação não conclui nada)", async () => {
     expect(await failure(gw(async () => json(200, { results: [] })).g.listRefunds(PAY))).toMatchObject({ outcome: "unknown", code: "invalid_response" });

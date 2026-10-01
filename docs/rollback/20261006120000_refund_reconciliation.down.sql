@@ -5,6 +5,9 @@
 -- (provider_refund_id, tentativas, última/próxima verificação, último código). Faça backup antes.
 BEGIN;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261010120000_r38_financial_identity' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261010120000_r38_financial_identity';
+  END IF;
   IF EXISTS (SELECT 1 FROM payment_refunds WHERE status = 'unknown') THEN
     RAISE EXCEPTION 'rollback recusado: há estornos com resultado desconhecido (unknown) — concilie antes';
   END IF;

@@ -47,7 +47,7 @@ class Provider implements PaymentGateway {
   }
   async listRefunds(externalId: string) {
     if (this.listDown) throw new GatewayCallError("unknown", "http_503", 503);
-    return (this.refunds.get(externalId) ?? []).filter((x) => !x.hidden).map(({ key: _k, hidden: _h, ...x }) => ({ ...x }));
+    return (this.refunds.get(externalId) ?? []).filter((x) => !x.hidden).map((x) => ({ providerRefundId: x.providerRefundId, amountCents: x.amountCents, status: x.status, createdAt: x.createdAt }));
   }
   /** Dinheiro que saiu de fato no gateway (inclui o que a busca ainda não mostra). */
   moneyOut(externalId: string) { return (this.refunds.get(externalId) ?? []).filter((x) => x.status === "approved" || x.status === "in_process").reduce((a, x) => a + x.amountCents, 0); }

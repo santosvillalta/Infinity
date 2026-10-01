@@ -700,3 +700,96 @@ pelo MP. Tudo isso vai para a homologação (R-06).
 - Testes existentes ajustados à regra nova sem remover asserções (`stage26c3-refunds.test.ts`, `mp-refund.test.ts`,
   `tests/e2e/stage26c3.spec.ts`): convergência automática agora demonstrada com o id do estorno (`in_process` → `approved`);
   resposta perdida afirma `identity_unproven` e reserva.
+
+---
+
+## R-38 — Revisão do Codex sobre `3f41054`: identidade, conclusão recuperável e legado (01/10/2026)
+
+**Base:** `main` = `66800c9` + o commit `9ed89f4` do PR #5 (incorporado, preservado), branch `claude/affectionate-tesla-k1omga`.
+A revisão do Codex examinou `3f41054` (antes do PR #5). Cada achado foi revalidado no código atual antes de corrigir; a falha
+foi reproduzida rodando os testes novos contra o código anterior (worktree em `d45e070`, banco `_test` separado).
+Migration nova: `20261010120000_r38_financial_identity` (aditiva) + rollback `docs/rollback/20261010120000_r38_financial_identity.down.sql`.
+Esta seção SUBSTITUI, na regra de alvo do estorno, a linha "pagamento que FINANCIOU o pedido (exclui `order_already_paid`)"
+da seção anterior: o alvo agora é a IDENTIDADE gravada, nunca uma escolha por data.
+
+### Achados × situação
+| # | Achado | Já corrigido antes? | Correção nesta retomada |
+|---|---|---|---|
+| 1 | Webhook com a mesma `externalReference` e outro `externalId` DEPOIS da resposta de criação caía em "pagamento desconhecido" (cobrança sumia); a 2ª adicional da mesma tentativa era descartada (`ON CONFLICT (payment_id, kind)`) | não | webhook abre exceção `unmatched_provider_payment` (`attempt_has_other_charge`) por cobrança; unicidade por (pagamento, tipo, cobrança externa); replay = a mesma exceção; resolver uma não toca a outra nem o pedido legítimo |
+| 2 | Polling aplicava efeito por `orderId + status` (B estornada × C aprovada → pedido pago virava estornado e o estoque voltava) | não | `orders.settled_payment_id` (gravado na liquidação); `reconcileOrderForPayment` só move o pedido pelo pagamento RESPONSÁVEL, relido sob lock; legado sem identidade: só com 1 candidato |
+| 3 | `refundPayment(paymentId)` descartava o id e o estorno ia para o pagamento "mais recente" (PR #5 só excluía a adicional) | parcial (PR #5) | `paymentId` segue até gateway/ledger/conclusão; ações por pedido usam o pagamento que liquidou; legado com 2 aprovados = recusa (o operador escolhe o pagamento) |
+| 4 | 4xx no POST, busca vazia/prazo e associação por valor provavam "não executado" | **sim — PR #5 (`9ed89f4`)** | lista com item ilegível era tratada como completa → agora `incomplete_list` (inconclusiva: nada concluído, nenhum estorno novo) |
+| 5 | Legado: `failed` antigo por erro ambíguo, associação antiga por valor, `succeeded` sem id, efeitos incompletos | não | migration conservadora (abaixo) |
+| 6 | Teto local + externo | parcial (PR #5 somou estornos sem vínculo) | lista incompleta bloqueia; mesmo id conta 1×; incerteza NÃO é deduplicada por valor/data (decisão do dono, 01/10) |
+| 7 | `succeeded` durável sem os efeitos (queda entre a conclusão e pagamento/pedido/estoque/cancelamento) | não | obrigação durável `effects_applied_at`; job `reconcile-refunds` e webhook completam (idempotente, sem nova operação financeira) |
+| 8 | Agregado calculado fora do lock (total podia regredir a parcial); fallback do P2002 dentro da transação abortada (`25P02`) | não | agregado recalculado sob o lock que aplica o estado e monotônico; colisão tratada numa transação NOVA (`unknown` + `provider_id_conflict` + evidência auditada) |
+| 9 | Rollback | — | script fail-closed com `LOCK TABLE`, identidades preservadas, sequência 10 → 09 → 08 → 07 (guardas adicionadas em 09 e 06) |
+| 10 | Contrato HTTP do POST de estorno | **sim — PR #5** | falha na LEITURA do corpo de uma resposta de erro também é `unknown` (teste novo) |
+
+### Identidade
+- `orders.settled_payment_id`: gravado na MESMA transação da liquidação (`settleApprovedPayment`). Estorno por pedido,
+  cancelamento, `refundOrder`, resumo das telas e efeitos de estorno no pedido seguem essa identidade.
+- `requestRefund` aceita `paymentId` explícito (usado por `refundPayment`); a chave de idempotência não pode ser reaproveitada
+  em outro pagamento.
+- Pedido sem identidade gravada (legado com mais de um aprovado): ação por pedido é RECUSADA com mensagem; nada é escolhido por data.
+
+### Conclusão recuperável (obrigação durável)
+`succeeded` nasce com `effects_applied_at = NULL` na mesma transação que o conclui. `afterRefundCompleted` converge, de forma
+idempotente: (1) status do pagamento pelo agregado do ledger sob lock (monotônico); (2) pedido/estoque pelo pagamento
+responsável (transição sob lock e depois o estoque — idempotente; mercadoria expedida não volta); (3) cancelamento aprovado
+concluído. Só então marca a obrigação (compare-and-set) e quem marcou emite `payment.refunded`; e-mail/analytics são melhor
+esforço DEPOIS da marca (não bloqueiam a convergência). Reparo: `completePendingRefundEffects` no job (janela de graça 60 s) e
+no webhook do pagamento — nunca chama o gateway nem reenvia aviso ao cliente. Readiness `REFUNDS_UNCONFIRMED` passa a contar
+efeitos pendentes e linhas em revisão.
+
+### Teto (local + externo)
+`teto = pago − ledger ativo (processing/succeeded/manual_pending/unknown) − estornos do gateway approved/in_process cujo id não
+está no ledger`. Mesmo id = uma operação (conta 1×). Distintos somam. `unknown` sem id + estorno externo de mesmo valor: a
+identidade é incerta ⇒ AMBOS reservados (conservador; nunca deduplicar por valor/data). Lista incompleta/indisponível ⇒ nenhum
+estorno novo. **Limite que nenhum lock local resolve:** um estorno feito no painel do MP entre a consulta e o nosso POST não é
+visto. A garantia externa necessária é o próprio gateway recusar estorno acima do saldo DELE (comportamento a confirmar na
+homologação R-06); nesse caso a recusa chega como HTTP de erro ⇒ `unknown` reservado (teste "teto-corrida"). Mitigação
+operacional: política "estorno só pela Infinity".
+
+### Legado (migration `20261010120000`)
+- `failed` AMBÍGUO (status HTTP, erro genérico anterior à 26C.3, ausência na busca, recusa atribuída por valor) ⇒ `unknown`
+  (reserva) com `legacy_status = failed`, `review_reason = legacy_ambiguous_failed`, auditoria `refund.legacy_reclassified`
+  com o antes/depois — em ordem cronológica e só se couber no teto; se o teto já foi reutilizado ⇒ continua `failed` com
+  `legacy_ambiguous_failed_overcommitted` (revisão prioritária; nada forçado; trigger nunca violado).
+- `failed` COMPROVADO (`not_sent_*`, `invalid_payment_id`, recusa do PRÓPRIO estorno pelo id devolvido no POST — provado pela
+  auditoria `refund.<estado>`; estorno manual cancelado) ⇒ inalterado.
+- `succeeded`/`processing` com id atribuído pela conciliação ANTIGA por valor ⇒ status mantido + `legacy_value_association`.
+- `succeeded` sem id do gateway (contrato antigo) ⇒ mantido + `legacy_succeeded_without_provider_id`.
+- `succeeded` com efeitos coerentes ⇒ obrigação cumprida; incoerentes ⇒ pendente (o job completa).
+- `settled_payment_id` só quando inequívoco (1 aprovado aqui, fora adicionais/pedido cancelado).
+Nenhuma confirmação externa é inventada; nenhuma linha é apagada.
+
+### Rollback e recuperação
+- `20261010…down.sql`: `LOCK TABLE orders, payments, payment_refunds, payment_exceptions IN SHARE ROW EXCLUSIVE MODE` (escritor
+  concorrente espera ou é esperado; a verificação vê o dado final) e RECUSA, sem alteração parcial, se houver: estorno
+  `processing`/`unknown`; `succeeded` com efeitos pendentes; linha em revisão/reclassificada; mais de uma exceção por
+  pagamento+tipo; pedido com mais de um pagamento aprovado. Preserva as identidades em `r38_rollback_preserved_settlement`
+  (a reaplicação as restaura exatamente) e mantém `provider_refund_id`.
+- Sequência: 10 → 09 → 08 → 07 (→ 06). 09 e 06 agora recusam enquanto 10 estiver aplicada; 08 já exigia 09; 07 já exigia 08.
+- **Restore de backup NÃO desfaz operações feitas no Mercado Pago depois do backup.** Antes de retomar a operação após um
+  restore: (1) manter a loja sem estornos/cobranças novos; (2) para cada pagamento com atividade após o horário do backup,
+  consultar no MP cobranças (por referência) e estornos (por pagamento); (3) registrar no ledger o que existir no MP e não no
+  banco restaurado como revisão operacional (nunca como "falhou"); o teto já desconta estornos sem vínculo; (4) só então liberar.
+
+### Mercado Pago — o que é documentação, simulação e homologação
+- Documentação oficial: não acessível nesta sessão; nada nela foi usado como garantia.
+- Simulação (testes): gateway falso programável e o adapter REAL com `fetch` falso — provam a lógica da Infinity, não o MP.
+- Homologação (R-06, pendente): semântica da `X-Idempotency-Key` no `POST /refunds` após resposta perdida, consistência da
+  listagem, significado dos 4xx, recusa de estorno acima do saldo, cobrança adicional com a mesma `external_reference`.
+Sem evidência suficiente, todo resultado continua incerto (reservado).
+
+### Evidência (01/10/2026 — VALIDADO LOCALMENTE; CI = PR)
+- `tests/db/r38-identity-recovery.test.ts` (22): itens 1, 2, 3, 4, 6, 7, 8. Contra o código anterior: **13 falham**
+  (comportamento: adicional "desconhecida", segunda adicional descartada, polling estorna o pedido de C, estorno no pagamento
+  errado, legado escolhido por data, lista incompleta aceita, obrigação não reparada ×4, regressão total → parcial, `25P02` na
+  colisão); 9 já passavam (não regressão).
+- `tests/db/r38-legacy-rollback.test.ts` (11, banco descartável): upgrade do legado e rollback fail-closed com escritor
+  concorrente, preservação e sequência.
+- `mp-refund.test.ts`: lista incompleta (4) e falha na leitura do corpo (6). O teste antigo "ignora itens inválidos" foi
+  substituído pela regra mais estrita.
+- `r37-rollback.test.ts`: passa a reverter 10 antes de 09 (sequência obrigatória).

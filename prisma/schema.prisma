@@ -886,13 +886,16 @@ model Order {
   shippedAt         DateTime?          @map("shipped_at") @db.Timestamptz
   deliveredAt       DateTime?          @map("delivered_at") @db.Timestamptz
   cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz
+  /// R-38: pagamento que LIQUIDOU o pedido (identidade; nunca "o mais recente"). Nulo = não liquidado, ou legado ambíguo.
+  settledPaymentId  String?            @map("settled_payment_id") @db.Uuid
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  settledPayment    Payment?           @relation("OrderSettledPayment", fields: [settledPaymentId], references: [id], onDelete: Restrict)
   channel           SalesChannel       @relation(fields: [channelId], references: [id], onDelete: Restrict)
   customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
   quote             Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   items             OrderItem[]
-  payments          Payment[]
+  payments          Payment[]          @relation("OrderPayments")
   shipments         Shipment[]
   reservations      StockReservation[]
   couponRedemptions CouponRedemption[]
@@ -974,7 +977,8 @@ model Payment {
   lastReconcileCode String?   @map("last_reconcile_code")
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
-  order           Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
+  settledOrders   Order[]              @relation("OrderSettledPayment")
   transactions    PaymentTransaction[]
   refunds         PaymentRefund[]
   exceptions      PaymentException[]
@@ -1004,8 +1008,9 @@ model PaymentException {
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   payment        Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
-  // índice parcial `payment_exceptions_open_idx` (order_id WHERE status='open') e trigger de bloqueio: só na migration SQL
-  @@unique([paymentId, kind], map: "payment_exceptions_payment_kind_uq")
+  // índice parcial `payment_exceptions_open_idx` (order_id WHERE status='open') e trigger de bloqueio: só na migration SQL.
+  // R-38: unicidade por (pagamento, tipo, COBRANÇA externa) — índice de EXPRESSÃO `payment_exceptions_payment_kind_charge_uq`
+  // (só na migration SQL): duas cobranças adicionais distintas da mesma tentativa = duas exceções; o mesmo evento repetido = uma.
   @@map("payment_exceptions")
 }
 
@@ -1691,6 +1696,12 @@ model PaymentRefund {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
   completedAt         DateTime? @map("completed_at") @db.Timestamptz
+  /// R-38: efeitos do estorno CONCLUÍDO (pagamento/pedido/estoque/cancelamento) aplicados. `succeeded` + nulo = obrigação pendente
+  effectsAppliedAt    DateTime? @map("effects_applied_at") @db.Timestamptz
+  /// R-38: motivo de revisão operacional (legado ambíguo, associação antiga por valor, conflito de id do gateway)
+  reviewReason        String?   @map("review_reason")
+  /// R-38: status ORIGINAL de uma linha legada reclassificada (proveniência; nunca reescrito depois)
+  legacyStatus        String?   @map("legacy_status")
   payment             Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)

@@ -22,6 +22,8 @@ const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).hr
 const DOWN_EXC = readFileSync(path.resolve("docs/rollback/20261008120000_payment_exceptions.down.sql"), "utf8");
 const DOWN_GUARDS = readFileSync(path.resolve("docs/rollback/20261009120000_payment_exception_guards.down.sql"), "utf8");
 const DOWN_R37 = readFileSync(path.resolve("docs/rollback/20261007120000_payment_creation_reconciliation.down.sql"), "utf8");
+// R-38: sequência obrigatória 10 → 09 → 08 → 07 (provada em r38-legacy-rollback.test.ts); aqui o 10 sai antes, banco vazio
+const DOWN_R38 = readFileSync(path.resolve("docs/rollback/20261010120000_r38_financial_identity.down.sql"), "utf8");
 let c: PgClient;
 
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
@@ -58,6 +60,7 @@ beforeAll(async () => {
   await c.query(`INSERT INTO sales_channels (code, name) VALUES ('site', 'Site (teste)')`);
   await c.query(`INSERT INTO customers (email, name, updated_at) VALUES ('rb@exemplo.com', 'Rollback', now())`);
   orderId = await newOrder();
+  expect(await runDown(DOWN_R38)).toBeNull();
 }, 240_000);
 afterAll(async () => {
   await c?.end();

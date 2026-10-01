@@ -17,7 +17,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canTransition } from "@config/order-status";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.service";
-import { unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
+import { orderRefundTargetId, unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionWhere, openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
@@ -221,9 +221,10 @@ export async function cancelOrder(user: SessionUser, orderId: string, reason: st
 
 /** Estorno administrativo — delega para o fluxo de pagamento e avisa o cliente. */
 export async function refundOrder(user: SessionUser, orderId: string, amountCents?: number, idempotencyKey?: string) {
-  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded"] } } });
-  if (!payment) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
-  const r = await refundPayment(user, payment.id, amountCents, idempotencyKey);
+  // R-38: o pagamento que LIQUIDOU o pedido (identidade), nunca "algum aprovado" do pedido
+  const paymentId = await orderRefundTargetId(orderId);
+  if (!paymentId) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+  const r = await refundPayment(user, paymentId, amountCents, idempotencyKey);
   // o aviso "pedido estornado" só sai quando o dinheiro de fato voltou (pendente manual/falha não avisam isso)
   if (r.status === "succeeded") await sendOrderEmail(orderId, "order_refunded");
   return r;

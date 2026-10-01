@@ -4,7 +4,7 @@
  * READY / WARNING / BLOCKED. Nunca devolve valor de segredo: só "presente/ausente/formato".
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
-import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
+import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { readdirSync } from "node:fs";
@@ -99,8 +99,12 @@ function envChecks(env: Env): Check[] {
 /** 26C.3: estorno com resultado não confirmado pelo gateway (dinheiro possivelmente devolvido; valor reservado). */
 async function refundsCheck(): Promise<Check> {
   const n = await unconfirmedRefundCount();
-  return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: n ? "WARNING" : "READY",
-    detail: n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "nenhum estorno pendente de confirmação" };
+  const { review, effectsPending } = await refundAttentionCounts();
+  // R-38: revisão operacional (legado ambíguo, associação antiga por valor, conflito de id) e efeitos de estorno pendentes
+  const extra = [review ? `${review} em revisão operacional (conferir no painel do Mercado Pago)` : "", effectsPending ? `${effectsPending} concluído(s) com efeitos pendentes (o job reconcile-refunds completa)` : ""].filter(Boolean).join("; ");
+  const any = n + review + effectsPending;
+  return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
+    detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
 }
 /** R-37: cobrança com resultado não confirmado (pode existir no gateway sem a resposta ter chegado). */
 async function paymentsCheck(): Promise<Check> {

@@ -33,21 +33,42 @@ export const REFUND_REASONS = ["cancellation", "return", "adjustment"] as const;
 
 type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null };
 /**
- * Pagamento que FINANCIOU o pedido (reembolsável): aprovado/parcialmente estornado, mais recente, EXCLUINDO a cobrança
- * adicional do R-37 (`order_already_paid`) — essa se devolve pelo painel do gateway e nunca é alvo do estorno do pedido.
+ * Cobrança adicional do R-37 (`order_already_paid`) ou pagamento em pedido cancelado: nunca é alvo IMPLÍCITO do estorno do
+ * pedido (só por identidade explícita — `refundPayment(paymentId)`).
  */
-const FINANCING_PAYMENT = Prisma.sql`status IN ('approved','partially_refunded') AND NOT EXISTS (SELECT 1 FROM payment_exceptions e
-  WHERE e.payment_id = payments.id AND e.kind = 'unmatched_provider_payment' AND e.detail->>'reason' = 'order_already_paid')`;
-/** Trava pedido → pagamento reembolsável (ORDEM DE LOCK). */
-async function lockOrderPayment(tx: Tx, orderId: string): Promise<LockedPayment | null> {
-  await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
-  const [p] = await tx.$queryRaw<LockedPayment[]>`SELECT id, status::text AS status, amount_cents, gateway, external_id FROM payments
-    WHERE order_id = ${orderId}::uuid AND ${FINANCING_PAYMENT} ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
-  return p ?? null;
+const NOT_ORDER_FINANCING = Prisma.sql`EXISTS (SELECT 1 FROM payment_exceptions e WHERE e.payment_id = payments.id
+  AND ((e.kind = 'unmatched_provider_payment' AND e.detail->>'reason' = 'order_already_paid') OR e.kind = 'paid_on_cancelled_order'))`;
+/**
+ * ALVO do estorno — R-38: por IDENTIDADE, nunca "o pagamento aprovado mais recente":
+ *   1. pagamento pedido explicitamente (`refundPayment(paymentId)`), que precisa ser deste pedido;
+ *   2. senão, o pagamento que LIQUIDOU o pedido (`orders.settled_payment_id`);
+ *   3. legado sem identidade gravada: só se houver UM candidato aprovado (fora adicionais/pedido cancelado); vários = recusa
+ *      (o operador escolhe o pagamento) — data de criação nunca decide.
+ * Devolve o id (o chamador trava e revalida). Lança quando não há alvo inequívoco.
+ */
+async function refundTargetId(tx: Tx | typeof db, orderId: string, paymentId?: string): Promise<string | null> {
+  if (paymentId) {
+    const [p] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM payments WHERE id = ${paymentId}::uuid AND order_id = ${orderId}::uuid`;
+    if (!p) throw new NotFoundError("Pagamento");
+    return p.id;
+  }
+  const [o] = await tx.$queryRaw<{ settled_payment_id: string | null }[]>`SELECT settled_payment_id FROM orders WHERE id = ${orderId}::uuid`;
+  if (!o) throw new NotFoundError("Pedido");
+  if (o.settled_payment_id) return o.settled_payment_id;
+  const c = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM payments WHERE order_id = ${orderId}::uuid
+    AND status IN ('approved','partially_refunded') AND NOT ${NOT_ORDER_FINANCING}`;
+  if (c.length > 1) throw new ConflictError("Este pedido tem mais de um pagamento aprovado e nenhum registrado como o que o liquidou. Estorne pelo pagamento específico.", "payment");
+  return c[0]?.id ?? null;
 }
-async function financingPayment(orderId: string) {
-  const [p] = await db.$queryRaw<{ id: string; gateway: string; external_id: string | null }[]>`SELECT id, gateway, external_id FROM payments
-    WHERE order_id = ${orderId}::uuid AND ${FINANCING_PAYMENT} ORDER BY created_at DESC LIMIT 1`;
+/** Pagamento que o estorno de um PEDIDO atinge (o que o liquidou) — para telas/ações por pedido. */
+export async function orderRefundTargetId(orderId: string) { return refundTargetId(db, orderId); }
+/** Trava pedido → o pagamento ALVO (ORDEM DE LOCK) e revalida que ainda é reembolsável. */
+async function lockOrderPayment(tx: Tx, orderId: string, paymentId?: string): Promise<LockedPayment | null> {
+  await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+  const id = await refundTargetId(tx, orderId, paymentId);
+  if (!id) return null;
+  const [p] = await tx.$queryRaw<LockedPayment[]>`SELECT id, status::text AS status, amount_cents, gateway, external_id FROM payments
+    WHERE id = ${id}::uuid AND status IN ('approved','partially_refunded') FOR UPDATE`;
   return p ?? null;
 }
 
@@ -79,15 +100,24 @@ export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof 
 
 /** Resumo para as telas (painel e cliente). */
 export async function refundSummary(orderId: string) {
-  const p = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded", "refunded"] },
-    NOT: { exceptions: { some: { kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } } } } }, orderBy: { createdAt: "desc" }, select: { id: true, amountCents: true, gateway: true, status: true } });
-  if (!p) return null;
+  // R-38: o pagamento que liquidou o pedido; legado sem identidade só com um candidato (nunca o "mais recente")
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { settledPaymentId: true } });
+  const sel = { id: true, amountCents: true, gateway: true, status: true } as const;
+  let p = o?.settledPaymentId ? await db.payment.findUnique({ where: { id: o.settledPaymentId }, select: sel }) : null;
+  if (!p && o && !o.settledPaymentId) {
+    const c = await db.payment.findMany({ where: { orderId, status: { in: ["approved", "partially_refunded", "refunded"] },
+      NOT: { exceptions: { some: { OR: [{ kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } }, { kind: "paid_on_cancelled_order" }] } } } }, select: sel, take: 2 });
+    p = c.length === 1 ? c[0] : null;
+  }
+  if (!p || !["approved", "partially_refunded", "refunded"].includes(p.status)) return null;
   const s = await sums(db, { paymentId: p.id });
   return { paymentId: p.id, paidCents: p.amountCents, ...s, availableCents: Math.max(0, p.amountCents - s.active), gateway: p.gateway, paymentStatus: p.status };
 }
 
 export const refundRequestSchema = z.object({
   orderId: z.string().uuid(),
+  /** R-38: pagamento explícito (estorno por pagamento). Vazio = o pagamento que liquidou o pedido. */
+  paymentId: z.string().uuid().optional(),
   /** vazio = o máximo permitido (calculado no servidor) */
   amountCents: z.coerce.number().int().positive().optional(),
   reason: z.enum(REFUND_REASONS),
@@ -142,7 +172,8 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   // Consulta FORA da transação (sem segurar lock durante rede); falhou = não dá para provar o teto ⇒ nenhum estorno novo.
   let providerRefunds: ProviderRefund[] | null = null; let target: { id: string } | null = null;
   if (!(await db.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey }, select: { id: true } }))) {
-    const fp = await financingPayment(i.orderId);
+    const tid = await refundTargetId(db, i.orderId, i.paymentId);
+    const fp = tid ? await db.payment.findUnique({ where: { id: tid }, select: { id: true, gateway: true, externalId: true } }).then((x) => x && { id: x.id, gateway: x.gateway, external_id: x.externalId }) : null;
     const gw = fp ? getGateway(fp.gateway) : null;
     if (fp && gw?.isConfigured() && fp.external_id) {
       target = fp;
@@ -156,9 +187,10 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     const again = await tx.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey } });
     if (again) {
       if (again.orderId !== i.orderId) throw new ConflictError("Chave de estorno já usada em outro pedido.", "idempotencyKey");
+      if (i.paymentId && again.paymentId !== i.paymentId) throw new ConflictError("Chave de estorno já usada em outro pagamento.", "idempotencyKey");
       return { refund: again, reused: true, externalId: null as string | null, gatewayId: "" };
     }
-    const p = await lockOrderPayment(tx, i.orderId);
+    const p = await lockOrderPayment(tx, i.orderId, i.paymentId);
     if (!p) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
     const s = await sums(tx, { paymentId: p.id });
     if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
@@ -194,7 +226,7 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     // 2ª barreira: a mesma chave em pedido já travado por outra rota → devolve o existente, nunca um segundo estorno
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const ex = await db.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey } });
-      if (ex && ex.orderId === i.orderId) return { refund: ex, reused: true, externalId: null as string | null, gatewayId: "" };
+      if (ex && ex.orderId === i.orderId && (!i.paymentId || ex.paymentId === i.paymentId)) return { refund: ex, reused: true, externalId: null as string | null, gatewayId: "" };
     }
     throw e;
   });
@@ -218,53 +250,91 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
 /**
  * Grava o resultado da tentativa SÓ se o estorno ainda está `processing` (a conciliação pode ter chegado antes). Se o
  * processo cair antes daqui, o estorno fica `processing` — reservado — e a conciliação resolve depois (crash window).
+ * R-38 — colisão do id do gateway (índice único `payment_refunds_provider_refund_uq`): o PostgreSQL ABORTA a transação; nada
+ * é tentado dentro dela. Numa transação NOVA a linha vira `unknown` (valor continua reservado), sem o id, com a evidência
+ * do conflito auditada; a linha que já tinha o id (confirmação concorrente válida) não é tocada.
  */
 async function persistAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
   const now = new Date();
-  let c = attempt;
+  const c = attempt;
   const data: Prisma.PaymentRefundUpdateManyMutationInput =
-    c.state === "succeeded" ? { status: "succeeded", providerRefundId: c.providerRefundId, externalId: paymentExternalId, completedAt: now, failureCode: null, nextReconcileAt: null }
+    c.state === "succeeded" ? { status: "succeeded", providerRefundId: c.providerRefundId, externalId: paymentExternalId, completedAt: now, effectsAppliedAt: null, failureCode: null, nextReconcileAt: null }
     : c.state === "processing" ? { status: "processing", providerRefundId: c.providerRefundId, lastReconcileCode: c.code, nextReconcileAt: nextReconcileAt(now, 0) }
     : c.state === "failed" ? { status: "failed", failureCode: c.code ?? "gateway_rejected", providerRefundId: c.providerRefundId, nextReconcileAt: null }
     : { status: "unknown", failureCode: c.code, providerRefundId: c.providerRefundId, nextReconcileAt: nextReconcileAt(now, 0) };
-  const moved = await db.$transaction(async (tx) => {
-    let n: number;
-    try { n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { ...data, updatedAt: now } })).count; }
-    catch (e) {
-      // id do gateway já atribuído a outra linha (não deveria acontecer): sem ele, e sem afirmar nada → desconhecido
-      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
-      n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { status: "unknown", failureCode: "provider_id_conflict", nextReconcileAt: nextReconcileAt(now, 0), updatedAt: now } })).count;
-      c = { ...c, state: "unknown", code: "provider_id_conflict" };
-    }
+  const write = (d: Prisma.PaymentRefundUpdateManyMutationInput, final: AttemptClass, conflict: string | null) => db.$transaction(async (tx) => {
+    const n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "processing" }, data: { ...d, updatedAt: now } })).count;
     if (!n) return null;
     const r = await tx.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { orderId: true, paymentId: true, amountCents: true } });
-    await audit({ actorType: "user", actorId: user.id, action: `refund.${c.state}`, entityType: "order", entityId: r.orderId,
-      before: { status: "processing" }, after: { refundId, paymentId: r.paymentId, amountCents: r.amountCents, status: c.state, code: c.code, providerRefundId: c.providerRefundId } }, tx);
-    return c.state;
+    await audit({ actorType: "user", actorId: user.id, action: `refund.${final.state}`, entityType: "order", entityId: r.orderId,
+      before: { status: "processing" }, after: { refundId, paymentId: r.paymentId, amountCents: r.amountCents, status: final.state, code: final.code, providerRefundId: final.providerRefundId,
+        ...(conflict ? { conflictingProviderRefundId: conflict, attemptedState: attempt.state } : {}) } }, tx);
+    return final.state;
   });
+  let moved: AttemptClass["state"] | null;
+  try { moved = await write(data, c, null); }
+  catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+    const conflict = c.providerRefundId;
+    const asUnknown: AttemptClass = { state: "unknown", code: "provider_id_conflict", providerRefundId: null };
+    moved = await write({ status: "unknown", failureCode: "provider_id_conflict", reviewReason: "provider_id_conflict", lastReconcileCode: "provider_id_conflict",
+      nextReconcileAt: nextReconcileAt(now, 0) }, asUnknown, conflict);
+  }
   if (moved) return { status: moved, moved: true };
   return { status: (await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { status: true } })).status as RefundOutcome["status"], moved: false };
 }
 
-/** Efeitos de um estorno CONCLUÍDO: status do pagamento (parcial/total) pelo fluxo de sempre; aviso; fecha cancelamento. */
-async function afterRefundCompleted(refundId: string, user: SessionUser | null) {
-  const r = await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { paymentId: true, orderId: true, afterSalesRequestId: true, reason: true, amountCents: true, payment: { select: { amountCents: true, status: true } } } });
-  const s = await sums(db, { paymentId: r.paymentId });
-  const next = s.succeeded >= r.payment.amountCents ? "refunded" : "partially_refunded";
-  // contrato de auditoria existente (Etapa 14): todo estorno CONCLUÍDO continua gerando `payment.refunded` no pagamento
-  await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "payment.refunded", entityType: "payment", entityId: r.paymentId,
-    after: { refundId, refundedCents: r.amountCents, partial: next === "partially_refunded" } });
-  if (r.payment.status !== next) await applyPaymentStatus(r.paymentId, next, { source: "refund", raw: { refundId } });
-  await recordServerEvent({}, { type: "refund_completed", meta: { reason: r.reason } });
-  await sendRefundEmail(refundId, "completed").catch(() => undefined);
+/**
+ * EFEITOS de um estorno CONCLUÍDO — R-38: `succeeded` com `effects_applied_at` nulo é uma OBRIGAÇÃO DURÁVEL (gravada na mesma
+ * transação que concluiu). Esta função converge, de forma IDEMPOTENTE e sem nenhuma operação financeira nova:
+ *   1. status do PAGAMENTO pelo agregado do ledger recalculado SOB LOCK (`applyPaymentStatus` com origem "refund":
+ *      monotônico — total nunca regride para parcial);
+ *   2. PEDIDO/ESTOQUE pelo pagamento que liquidou o pedido (identidade; mercadoria expedida não volta ao estoque);
+ *   3. CANCELAMENTO aprovado concluído quando o estorno total conclui;
+ *   4. só então marca a obrigação como cumprida (compare-and-set) — quem marcar primeiro emite `payment.refunded` e, se
+ *      `notify`, e-mail/analytics. Uma queda em qualquer fronteira deixa a obrigação pendente; job/webhook/nova chamada
+ *      repetem 1–3 (idempotentes) e marcam. Analytics/e-mail são melhor esforço DEPOIS da marca: nunca impedem a convergência.
+ */
+async function afterRefundCompleted(refundId: string, user: SessionUser | null, notify = true) {
+  const r = await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { status: true, paymentId: true, orderId: true, afterSalesRequestId: true, reason: true, amountCents: true } });
+  if (r.status !== "succeeded") return;
+  const applied = await applyPaymentStatus(r.paymentId, "partially_refunded", { source: "refund", raw: { refundId } });
+  const fullyRefunded = applied.status === "refunded" || applied.status === "chargeback";
   // cancelamento aprovado cujo efeito (estorno total) concluiu → a solicitação é concluída pelo sistema
-  if (r.reason === "cancellation" && r.afterSalesRequestId && next === "refunded") {
+  if (r.reason === "cancellation" && r.afterSalesRequestId && fullyRefunded) {
     await db.$transaction(async (tx) => {
       const moved = await tx.afterSalesRequest.updateMany({ where: { id: r.afterSalesRequestId!, type: "cancel", status: "approved" }, data: { status: "completed", resolvedAt: new Date(), updatedAt: new Date(), version: { increment: 1 } } });
       if (moved.count) await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "after_sales.status.completed", entityType: "after_sales_request", entityId: r.afterSalesRequestId!,
         before: { status: "approved" }, after: { status: "completed", orderId: r.orderId, cause: "refund_completed" } }, tx);
     });
   }
+  const claimed = await db.$transaction(async (tx) => {
+    const n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "succeeded", effectsAppliedAt: null }, data: { effectsAppliedAt: new Date() } })).count;
+    // contrato de auditoria existente (Etapa 14): todo estorno CONCLUÍDO gera `payment.refunded` no pagamento — uma vez só
+    if (n) await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "payment.refunded", entityType: "payment", entityId: r.paymentId,
+      after: { refundId, refundedCents: r.amountCents, partial: !fullyRefunded, paymentStatus: applied.status } }, tx);
+    return n > 0;
+  });
+  if (claimed && notify) {
+    await recordServerEvent({}, { type: "refund_completed", meta: { reason: r.reason } }).catch(() => undefined);
+    await sendRefundEmail(refundId, "completed").catch(() => undefined);
+  }
+}
+
+/**
+ * Reparo da obrigação durável: estornos `succeeded` com efeitos pendentes (queda entre a conclusão e os efeitos). Só
+ * converge estado (pagamento/pedido/estoque/cancelamento) — nunca chama o gateway nem reenvia aviso ao cliente.
+ */
+export async function completePendingRefundEffects(o: { paymentId?: string; olderThanSeconds?: number; now?: Date; batch?: number } = {}) {
+  const now = o.now ?? new Date();
+  const before = new Date(now.getTime() - (o.olderThanSeconds ?? paymentsConfig.refundReconcile.effectsGraceSeconds) * 1000);
+  const due = await db.paymentRefund.findMany({ where: { status: "succeeded", effectsAppliedAt: null, ...(o.paymentId ? { paymentId: o.paymentId } : { completedAt: { lt: before } }) },
+    orderBy: { completedAt: "asc" }, take: o.batch ?? paymentsConfig.refundReconcile.batch, select: { id: true } });
+  let repaired = 0; let errors = 0;
+  for (const { id } of due) {
+    try { await afterRefundCompleted(id, null, false); repaired += 1; } catch { errors += 1; }
+  }
+  return { repaired, errors };
 }
 
 /** Estorno MANUAL: alguém devolveu o dinheiro fora do sistema e confirma aqui. Idempotente. */
@@ -313,7 +383,8 @@ async function lockOrderPaymentAny(tx: Tx, orderId: string) {
 export async function listRefunds(orderId: string) {
   return db.paymentRefund.findMany({ where: { orderId }, orderBy: { createdAt: "desc" },
     select: { id: true, amountCents: true, status: true, mode: true, reason: true, returnCaseId: true, afterSalesRequestId: true, failureCode: true, createdAt: true, completedAt: true,
-      providerRefundId: true, lastReconciledAt: true, nextReconcileAt: true, lastReconcileCode: true, reconcileAttempts: true } });
+      providerRefundId: true, lastReconciledAt: true, nextReconcileAt: true, lastReconcileCode: true, reconcileAttempts: true, paymentId: true,
+      reviewReason: true, legacyStatus: true, effectsAppliedAt: true } });
 }
 
 // ============================================================================ CONCILIAÇÃO (26C.3)
@@ -432,13 +503,16 @@ export async function reconcilePendingRefunds(now = new Date()) {
     counts.checked += r.status === "skipped" ? 0 : 1;
     if (r.status === "succeeded") counts.succeeded += 1; else if (r.status === "failed") counts.failed += 1; else if (r.status === "skipped") counts.skipped += 1; else counts.pending += 1;
   }
-  return { ...counts, unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
+  // R-38: obrigação durável — estornos concluídos com efeitos pendentes (queda entre a conclusão e os efeitos)
+  const effects = await completePendingRefundEffects({ now });
+  return { ...counts, effectsRepaired: effects.repaired, effectsErrors: effects.errors, unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
 }
 
 /** Webhook do pagamento chegou: nova evidência → verifica os estornos sem resultado final daquele pagamento (best-effort). */
 export async function reconcileRefundsForPayment(paymentId: string) {
   const open = await db.paymentRefund.findMany({ where: { paymentId, mode: "gateway", status: { in: [...UNRESOLVED_REFUND_STATUSES] } }, select: { id: true }, take: 10 });
   for (const { id } of open) await reconcileRefund(id, { trigger: "webhook" }).catch(() => undefined);
+  await completePendingRefundEffects({ paymentId }).catch(() => undefined);           // R-38: obrigação durável pendente
   return { checked: open.length };
 }
 
@@ -450,4 +524,13 @@ export function unconfirmedRefundWhere(now = new Date()): Prisma.PaymentRefundWh
 /** Indicador do painel / readiness. */
 export async function unconfirmedRefundCount() {
   return db.paymentRefund.count({ where: unconfirmedRefundWhere() });
+}
+/** R-38: estornos em revisão operacional e concluídos com efeitos pendentes (além da janela de graça) — readiness. */
+export async function refundAttentionCounts(now = new Date()) {
+  const before = new Date(now.getTime() - paymentsConfig.refundReconcile.effectsGraceSeconds * 1000);
+  const [review, effectsPending] = await Promise.all([
+    db.paymentRefund.count({ where: { reviewReason: { not: null } } }),
+    db.paymentRefund.count({ where: { status: "succeeded", effectsAppliedAt: null, completedAt: { lt: before } } }),
+  ]);
+  return { review, effectsPending };
 }

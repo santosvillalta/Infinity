@@ -230,7 +230,11 @@ export class MercadoPagoGateway implements PaymentGateway {
     if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
     const list = await this.call<unknown>(`/v1/payments/${externalId}/refunds`, { method: "GET" });
     if (!Array.isArray(list)) throw new GatewayCallError("unknown", "invalid_response");
-    return list.map((x) => parseRefund(x as MpRefund)).filter((x): x is ProviderRefund => x != null);
+    // R-38: um item ilegível (sem id/valor) é um estorno que NÃO sabemos quanto devolveu — descartá-lo tornaria a lista
+    // incompleta e o teto/conciliação calculariam a menos. Lista incompleta ⇒ consulta inconclusiva (nada é decidido).
+    const parsed = list.map((x) => parseRefund(x as MpRefund));
+    if (parsed.some((x) => x == null)) throw new GatewayCallError("unknown", "incomplete_list");
+    return parsed as ProviderRefund[];
   }
 
   async cancel(externalId: string): Promise<void> {

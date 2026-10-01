@@ -21,6 +21,8 @@ export const paymentsConfig = {
     batch: 20,
     /** Ação manual: intervalo mínimo entre verificações do MESMO estorno. */
     manualCooldownSeconds: 30,
+    /** R-38: estorno concluído com efeitos ainda pendentes há mais que isto = processo caiu entre a conclusão e os efeitos → o job completa. */
+    effectsGraceSeconds: 60,
   },
   /**
    * R-37 — conciliação de COBRANÇA com resultado desconhecido (`unknown`, ou `requesting` que ficou para trás). Só CONSULTA

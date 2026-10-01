@@ -5,6 +5,8 @@
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 
 ## Referência
+- 01/10/2026: `main` = `66800c9` (PR #6 skills do Codex, PR #7 Graphify no CLAUDE.md — só documentação). Trabalho em curso:
+  branch `claude/affectionate-tesla-k1omga` (R-38 + revisão do Codex; migration nova: 25 no total).
 - `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
 - Migrations: 24 (a última é `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
   arquivos / 1074 testes, build, E2E `main` 103 + 3 pulados por desenho, `endereco` 6/6.
@@ -33,7 +35,7 @@
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| R-38 | **corrigido no código** na branch `claude/hardening-refund-reconciliation` (PR aberto, NÃO mergeado): estorno ambíguo nunca libera saldo, nada é atribuído por valor, estornos do MP sem vínculo contam no teto (`HANDOFF_26C.md` §R-38) | CI do PR → autorização de merge |
+| R-38 | **corrigido no código** (PR #5, `9ed89f4`) **+ revisão do Codex sobre `3f41054` tratada em 01/10/2026** na branch `claude/affectionate-tesla-k1omga` (incorpora o PR #5; migration `20261010120000_r38_financial_identity`): identidade do pagamento que liquidou, conclusão recuperável, agregado sob lock, colisão de id, legado conservador, rollback fail-closed. VALIDADO LOCALMENTE; CI PENDENTE; NÃO mergeado (`HANDOFF_26C.md` §R-38) | revisão do Codex → CI verde → autorização de merge |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |

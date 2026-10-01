@@ -23,11 +23,15 @@ import type { PaymentExceptionKind } from "@config/payments";
 
 type Tx = Prisma.TransactionClient;
 
-/** Abre a exceção (idempotente: uma por pagamento+tipo). Chamar dentro da transação que decidiu o efeito. */
+/**
+ * Abre a exceção. Idempotente por (pagamento, tipo, COBRANÇA externa `detail.externalId`) — R-38: duas cobranças adicionais
+ * distintas da mesma tentativa são DUAS exceções (resolver uma nunca oculta a outra); o mesmo evento repetido é uma só.
+ * Chamar dentro da transação que decidiu o efeito.
+ */
 export async function openPaymentException(tx: Tx, e: { orderId: string; paymentId: string; kind: PaymentExceptionKind; detail: Record<string, unknown> }) {
   const rows = await tx.$queryRaw<{ id: string }[]>`INSERT INTO payment_exceptions (order_id, payment_id, kind, detail)
     VALUES (${e.orderId}::uuid, ${e.paymentId}::uuid, ${e.kind}, ${JSON.stringify(e.detail)}::jsonb)
-    ON CONFLICT (payment_id, kind) DO NOTHING RETURNING id`;
+    ON CONFLICT (payment_id, kind, (COALESCE(detail->>'externalId', ''))) DO NOTHING RETURNING id`;
   if (rows.length) await audit({ actorType: "system", action: `payment.exception.opened.${e.kind}`, entityType: "order", entityId: e.orderId,
     after: { exceptionId: rows[0].id, paymentId: e.paymentId, ...e.detail } }, tx);
   return rows[0]?.id ?? null;

@@ -5,6 +5,9 @@
 -- desvio → o script ABORTA sem alterar nada. Faça backup antes.
 BEGIN;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261010120000_r38_financial_identity' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261010120000_r38_financial_identity';
+  END IF;
   IF EXISTS (SELECT 1 FROM "payment_exceptions" WHERE "kind" = 'paid_without_stock' AND ("status" = 'open' OR "resolution" NOT IN ('stock_allocated','refunded'))) THEN
     RAISE EXCEPTION 'rollback recusado: há pedido pago sem estoque alocado — o código anterior permitiria liberá-lo por decisão textual';
   END IF;
