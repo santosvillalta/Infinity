@@ -87,6 +87,8 @@ export const REFUND_CODE_LABEL: Record<string, string> = {
   // R-38 (identidade, legado e lista incompleta)
   query_incomplete_list: "a consulta voltou incompleta (estorno sem valor legível) — nada foi concluído", incomplete_list: "a consulta voltou incompleta (estorno sem valor legível)",
   legacy_reclassified: "registro antigo sem prova de não execução — valor voltou a ficar reservado; revisar no painel do meio de pagamento",
+  review_required_rejected: "o meio de pagamento mostra recusa, mas o registro está em revisão (identidade antiga não comprovada) — valor segue reservado",
+  review_required_cancelled: "o meio de pagamento mostra cancelamento, mas o registro está em revisão (identidade antiga não comprovada) — valor segue reservado",
   // R-37 (criação de cobrança)
   multiple_found: "mais de uma cobrança com a mesma referência — revisar no Mercado Pago", attach_refused: "cobrança do meio de pagamento não confere com o pedido",
   legacy_no_external_id: "cobrança antiga sem identificador do meio de pagamento", found: "confirmado no meio de pagamento", amount_mismatch_payment: "valor divergente",

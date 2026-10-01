@@ -23,7 +23,7 @@ import { FixturePaymentGateway } from "@/integrations/payments/fixture/fixture-g
 import { env } from "@config/env";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { randomUUID } from "node:crypto";
-import { reconcileRefundsForPayment, requestRefund } from "./refunds.service";
+import { completeApprovedCancellations, reconcileRefundsForPayment, requestRefund } from "./refunds.service";
 import { nextCreationReconcileAt, reconcilePaymentCreation, reconcilePendingCreations } from "./payment-creation.service";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
@@ -32,10 +32,17 @@ import type { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordPurchase } from "@/modules/analytics/collect";
 import { attentionOf } from "@/modules/customers/order-view";
 import { isSafeResourceId, parseWebhookBody } from "./webhook-guard";
+import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment } from "./payment-identity";
 
 let gatewayOverride: PaymentGateway | null = null;
 /** Só para testes/desenvolvimento: injeta um gateway. Em produção o registro vem de config/payments.ts. */
 export function setGatewayForTests(g: PaymentGateway | null) { gatewayOverride = g; }
+/** Barreira determinística para testes de corrida do webhook (nunca em produção). */
+let webhookBarrier: ((stage: "reference_resolved") => Promise<void>) | null = null;
+export function setWebhookBarrierForTests(fn: typeof webhookBarrier) {
+  if (fn && isProductionRuntime()) throw new ValidationError("Indisponível em produção.", "test");
+  webhookBarrier = fn;
+}
 export function getGateway(id: string = paymentsConfig.gateways[0]): PaymentGateway {
   if (gatewayOverride) return gatewayOverride;
   if (id === "mercadopago") return new MercadoPagoGateway();
@@ -167,6 +174,8 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
     if (jumpedToRefund && result.changed) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: result.orderId, status: next, source: ctx.source } });
     if (!duplicate && !jumpedToRefund) await reconcileOrderForPayment(result.orderId, next, ctx.source, paymentId);
     await resolveExceptionsForRefundedPayment(paymentId);
+    // R-38: cancelamento aprovado cujo dinheiro voltou por inteiro (ex.: parte no painel + parte pelo ledger) conclui aqui
+    if (!duplicate && !jumpedToRefund) await completeApprovedCancellations(result.orderId);
   }
   return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous };
 }
@@ -360,12 +369,12 @@ export async function attachProviderPayment(paymentId: string, remote: Omit<Paym
       await audit({ actorType: "system", action: "payment.attach.conflict", entityType: "payment", entityId: paymentId, after: { source, known: p.external_id, received: remote.externalId } }, tx);
       // uma SEGUNDA cobrança no gateway com a referência desta tentativa: dinheiro possivelmente sem dono → visível no painel
       await openPaymentException(tx, { orderId: p.order_id, paymentId, kind: "unmatched_provider_payment", detail: { externalId: remote.externalId, amountCents: remote.amountCents ?? null, status: remote.status, reason: "attempt_has_other_charge" } });
-      return { ok: false as const };
+      return { ok: false as const, reason: "other_charge" as const };
     }
     if (remote.amountCents != null && remote.amountCents !== p.amount_cents) {
       await tx.payment.update({ where: { id: paymentId }, data: { creationStatus: p.creation_status === "created" ? "created" : "unknown", lastReconcileCode: "amount_mismatch" } });
       await audit({ actorType: "system", action: "payment.attach.amount_mismatch", entityType: "payment", entityId: paymentId, after: { source, expected: p.amount_cents, received: remote.amountCents } }, tx);
-      return { ok: false as const };
+      return { ok: false as const, reason: "amount_mismatch" as const };
     }
     const keep = <T,>(v: T | null | undefined) => (v === undefined || v === null ? undefined : v);
     await tx.payment.update({ where: { id: paymentId }, data: {
@@ -375,7 +384,7 @@ export async function attachProviderPayment(paymentId: string, remote: Omit<Paym
     if (p.creation_status !== "created" || !p.external_id)
       await audit({ actorType: source === "create" ? "customer" : "system", action: "payment.created", entityType: "payment", entityId: paymentId,
         after: { orderId: p.order_id, externalId: remote.externalId, source, previous: p.creation_status } }, tx);
-    return { ok: true as const };
+    return { ok: true as const, reason: null };
   }).catch(async (e) => {
     // violação de unicidade: o mesmo id do gateway já está em OUTRA linha, ou o pedido já tem OUTRA tentativa viva
     // (`payments_one_live_attempt_uq` — cobrança tardia de uma tentativa encerrada). Nada é sobrescrito.
@@ -387,7 +396,7 @@ export async function attachProviderPayment(paymentId: string, remote: Omit<Paym
         await db.$transaction((tx) => openPaymentException(tx, { orderId: p.orderId, paymentId, kind: "unmatched_provider_payment",
           detail: { externalId: remote.externalId, amountCents: remote.amountCents ?? null, status: remote.status, reason: "other_live_attempt" } }));
       }
-      return { ok: false as const };
+      return { ok: false as const, reason: "other_charge" as const };
     }
     throw e;
   });
@@ -441,29 +450,18 @@ export async function handleWebhook(provider: string, headers: Record<string, st
     // R-37: o webhook pode chegar ANTES da resposta da criação (ou ela se perdeu): a referência EXCLUSIVA da tentativa liga a
     // cobrança à tentativa local — um pagamento só, nunca um segundo por falta da resposta
     if (!payment && remote.externalReference) {
-      // R-38: tentativa JÁ ligada a OUTRA cobrança (resposta da criação chegou antes) + cobrança nova com a MESMA referência =
-      // cobrança ADICIONAL: a original fica intacta e a adicional vira exceção acionável própria (uma por cobrança; replay = a
-      // mesma). Antes caía em "pagamento desconhecido" e o dinheiro sumia da visão do painel.
-      const owner = await db.payment.findFirst({ where: { externalReference: remote.externalReference, externalId: { not: null } }, select: { id: true, orderId: true, externalId: true } });
-      if (owner && owner.externalId !== remote.externalId) {
-        await db.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM orders WHERE id = ${owner.orderId}::uuid FOR UPDATE`;
-          const opened = await openPaymentException(tx, { orderId: owner.orderId, paymentId: owner.id, kind: "unmatched_provider_payment",
-            detail: { externalId: remote.externalId, amountCents: remote.amountCents ?? null, status: remote.status, reason: "attempt_has_other_charge", source: "webhook" } });
-          if (opened) await audit({ actorType: "system", action: "payment.attach.conflict", entityType: "payment", entityId: owner.id, after: { source: "webhook", known: owner.externalId, received: remote.externalId } }, tx);
-        });
-        await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: "cobrança adicional da tentativa (exceção aberta)" } });
-        return { accepted: true, duplicated, processed: false, reason: "cobrança adicional", paymentId: owner.id, httpStatus: 200 };
-      }
-      const attempt = await db.payment.findFirst({ where: { externalReference: remote.externalReference, externalId: null } });
+      // R-38 (2ª revisão): a tentativa é encontrada pela REFERÊNCIA (única), SEM filtrar por ter ou não id do gateway, e a
+      // decisão acontece SOB O LOCK da tentativa (`attachProviderPayment`): sem id → liga; mesmo id → só atualiza; OUTRO id →
+      // cobrança ADICIONAL ⇒ exceção acionável própria (uma por cobrança; replay = a mesma). Antes eram duas buscas sem lock:
+      // se a resposta da criação ligasse a tentativa ENTRE elas, as duas falhavam e o evento era encerrado sem exceção.
+      const attempt = await db.payment.findFirst({ where: { externalReference: remote.externalReference }, select: { id: true } });
       if (attempt) {
+        await webhookBarrier?.("reference_resolved");
         const a = await attachProviderPayment(attempt.id, remote, "webhook", externalId);
-        if (a.ok) {
-          await reconcileRefundsForPayment(attempt.id).catch(() => undefined);
-          await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: null } });
-          return { accepted: true, duplicated, processed: true, changed: true, paymentId: attempt.id, httpStatus: 200 };
-        }
-        // conflito/valor divergente: auditado no anexo; nenhuma situação é aplicada à tentativa (segue "desconhecido")
+        if (a.ok) await reconcileRefundsForPayment(attempt.id).catch(() => undefined);
+        // ligado, ou conflito/valor divergente JÁ registrado na mesma transação do lock (exceção ou tentativa `unknown`)
+        await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: a.ok ? null : `tentativa: ${a.reason}` } });
+        return { accepted: true, duplicated, processed: a.ok, changed: a.ok, paymentId: attempt.id, httpStatus: 200, ...(a.ok ? {} : { reason: a.reason === "other_charge" ? "cobrança adicional" : "conferência pendente" }) };
       }
     }
     if (!payment) {
@@ -574,9 +572,13 @@ export async function verifyPaymentAsCustomer(access: OrderAccess, orderId: stri
 
 /** Situação do pagamento para a página pública do pedido (sem dados internos). */
 export async function getPublicPaymentState(orderId: string) {
-  const p = await db.payment.findFirst({ where: { orderId }, orderBy: { createdAt: "desc" },
-    select: { method: true, status: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, boletoBarcode: true, cardBrand: true, cardLast4: true, creationStatus: true } });
-  if (!p) return null;
+  // R-38: o pagamento que o CLIENTE vê é o que liquidou o pedido; a última tentativa só serve ao pedido ainda aguardando
+  // pagamento; legado ambíguo não mostra nenhum (nunca escolhe por data)
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { status: true, settledPaymentId: true,
+    payments: { select: { ...CUSTOMER_PAYMENT_SELECT, method: true, installments: true, pixQrCode: true, pixQrBase64: true, pixExpiresAt: true, boletoUrl: true, boletoBarcode: true, cardBrand: true, cardLast4: true, creationStatus: true } } } });
+  const picked = o ? customerFacingPayment(o) : null;
+  if (!picked) return null;
+  const { id: _id, createdAt: _c, exceptions: _e, ...p } = picked;
   // R-37: só o TIPO de exceção aberta (a loja nunca promete envio de pedido pago sem estoque)
   const open = await db.paymentException.findMany({ where: { orderId, status: "open" }, select: { kind: true } });
   return { ...p, attention: attentionOf(open) };

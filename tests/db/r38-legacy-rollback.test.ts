@@ -22,6 +22,7 @@ const tmpName = `${base.pathname.slice(1)}_r38rb${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
 const down = (name: string) => readFileSync(path.resolve(`docs/rollback/${name}.down.sql`), "utf8");
+const DOWN_11 = down("20261011120000_r38_review_guards");
 const DOWN_10 = down("20261010120000_r38_financial_identity");
 const DOWN_09 = down("20261009120000_payment_exception_guards");
 const DOWN_08 = down("20261008120000_payment_exceptions");
@@ -35,6 +36,7 @@ async function runDown(sql: string, client: PgClient = c) {
   try { await client.query(sql); return null; }
   catch (e) { await client.query("ROLLBACK"); return (e as Error).message; }
 }
+const applied11 = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261011120000_r38_review_guards' AND rolled_back_at IS NULL`)).n === 1;
 const applied10 = async () => (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261010120000_r38_financial_identity' AND rolled_back_at IS NULL`)).n === 1;
 const snapshot = async () => ({
   applied: await applied10(),
@@ -60,7 +62,7 @@ async function refund(pay: string, order: string, status: string, cents: number,
     [`refund.${status}`, order, JSON.stringify({ refundId: id, providerRefundId: o.provider })]);
   return id;
 }
-const r = (id: string) => one<Row>(`SELECT status, failure_code, last_reconcile_code, review_reason, legacy_status, provider_refund_id, effects_applied_at FROM payment_refunds WHERE id = $1`, [id]);
+const r = (id: string) => one<Row>(`SELECT status, failure_code, last_reconcile_code, review_reason, legacy_status, provider_refund_id, legacy_provider_refund_id, effects_applied_at FROM payment_refunds WHERE id = $1`, [id]);
 
 const L: Record<string, string> = {};
 beforeAll(async () => {
@@ -69,7 +71,8 @@ beforeAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.query(`CREATE DATABASE "${tmpName}"`); await a.end();
   deploy();
   c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
-  expect(await runDown(DOWN_10)).toBeNull();                          // estado anterior à R-38-identidade (formato antigo)
+  expect(await runDown(DOWN_11)).toBeNull();                          // estado anterior à R-38-identidade (formato antigo)
+  expect(await runDown(DOWN_10)).toBeNull();
   await c.query(`INSERT INTO sales_channels (code, name) VALUES ('site', 'Site (teste)')`);
   await c.query(`INSERT INTO customers (email, name, updated_at) VALUES ('rb38@exemplo.com', 'Rollback R-38', now())`);
 
@@ -90,6 +93,14 @@ beforeAll(async () => {
   // pedido 3: dois aprovados (identidade ambígua) · pedido 4: aguardando pagamento
   L.o3 = await newOrder("paid"); L.p3a = await payment(L.o3, "approved"); L.p3b = await payment(L.o3, "approved", "failed");
   L.o4 = await newOrder("awaiting_payment"); await payment(L.o4, "pending");
+  // pedido 5 (2ª revisão, item 3): estorno TOTAL concluído, pagamento já `refunded`, mas o PEDIDO ainda pago — a 20261010 marcava
+  // a obrigação como cumprida só olhando o pagamento
+  L.o5 = await newOrder("paid"); L.p5 = await payment(L.o5, "refunded");
+  await c.query(`INSERT INTO payment_transactions (payment_id, kind, status_before, status_after) VALUES ($1, 'webhook', 'pending', 'approved'), ($1, 'refund', 'approved', 'refunded')`, [L.p5]);
+  L.okPaymentOnly = await refund(L.p5, L.o5, "succeeded", 10_000, { provider: "707", postAudit: true });
+  // pedido 6 (2ª revisão, item 4): `processing` associado POR VALOR a uma operação externa independente (id 706)
+  L.o6 = await newOrder("paid"); L.p6 = await payment(L.o6, "approved");
+  L.procByValue = await refund(L.p6, L.o6, "processing", 4_000, { provider: "706", code: "found_in_process" });
   expect(deploy()).toMatch(/successfully applied/i);                  // UPGRADE como em produção
 }, 240_000);
 afterAll(async () => {
@@ -104,7 +115,8 @@ describe("5 — upgrade do legado: conservador, com proveniência", () => {
       expect(await r(id)).toMatchObject({ status: "unknown", legacy_status: "failed", review_reason: "legacy_ambiguous_failed", last_reconcile_code: "legacy_reclassified" });
     }
     expect(await r(L.ambHttp)).toMatchObject({ failure_code: "http_400" });
-    expect(await r(L.ambByValue)).toMatchObject({ failure_code: "provider_rejected", provider_refund_id: "702" });
+    // 2ª revisão (item 4): o id 702 foi atribuído POR VALOR — preservado como evidência, nunca como identidade
+    expect(await r(L.ambByValue)).toMatchObject({ failure_code: "provider_rejected", provider_refund_id: null, legacy_provider_refund_id: "702" });
     const ev = await one<{ before: Row; after: Row }>(`SELECT before, after FROM audit_logs WHERE action = 'refund.legacy_reclassified' AND after->>'refundId' = $1`, [L.ambHttp]);
     expect(ev.before).toMatchObject({ status: "failed", failureCode: "http_400" });
     expect(ev.after).toMatchObject({ status: "unknown", reviewReason: "legacy_ambiguous_failed" });
@@ -120,11 +132,17 @@ describe("5 — upgrade do legado: conservador, com proveniência", () => {
   });
   it("succeeded sem id do gateway e associação antiga por valor: status mantido (já reservam) + revisão; nenhuma confirmação inventada", async () => {
     expect(await r(L.okNoId)).toMatchObject({ status: "succeeded", review_reason: "legacy_succeeded_without_provider_id", provider_refund_id: null });
-    expect(await r(L.okByValue)).toMatchObject({ status: "succeeded", review_reason: "legacy_value_association", provider_refund_id: "703" });
+    expect(await r(L.okByValue)).toMatchObject({ status: "succeeded", review_reason: "legacy_value_association", provider_refund_id: null, legacy_provider_refund_id: "703" });
+    expect(await r(L.procByValue)).toMatchObject({ status: "processing", review_reason: "legacy_value_association", provider_refund_id: null, legacy_provider_refund_id: "706" });
+    expect(await r(L.provenById)).toMatchObject({ provider_refund_id: "701", legacy_provider_refund_id: null });     // id do POST continua identidade
+    expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'refund.legacy_identity_demoted' AND after->>'refundId' = ANY($1)`, [[L.ambByValue, L.okByValue, L.procByValue]])).n).toBe(3);
     expect(await r(L.okLater)).toMatchObject({ status: "succeeded", review_reason: null });
   });
   it("succeeded com efeitos INCOMPLETOS vira obrigação pendente (o job completa); coerentes ficam cumpridos", async () => {
     expect((await r(L.okNoEffects)).effects_applied_at).toBeNull();
+    // 2ª revisão (item 3): pagamento coerente, mas PEDIDO ainda pago ⇒ a 20261011 reabre o que a 20261010 marcou como cumprido
+    expect((await r(L.okPaymentOnly)).effects_applied_at).toBeNull();
+    expect((await one<{ a: Row }>(`SELECT after AS a FROM audit_logs WHERE action = 'refund.effects_reopened' AND after->>'refundId' = $1`, [L.okPaymentOnly])).a).toMatchObject({ reason: "order_status" });
     for (const id of [L.okNoId, L.okByValue, L.okLater]) expect((await r(id)).effects_applied_at).not.toBeNull();
   });
   it("identidade do pagamento que liquidou: só quando inequívoca", async () => {
@@ -140,17 +158,33 @@ describe("5 — upgrade do legado: conservador, com proveniência", () => {
   });
 });
 
+describe("10 — compatibilidade de rollout/rollback (troca COORDENADA, nunca só a imagem)", () => {
+  it("o código ANTERIOR contra o schema novo falha ao abrir exceção (alvo `ON CONFLICT (payment_id, kind)` não existe mais)", async () => {
+    // a mesma instrução que `openPaymentException` executava antes da 20261010 — prova que voltar só a imagem NÃO é seguro
+    await expect(c.query(`INSERT INTO payment_exceptions (order_id, payment_id, kind, detail) VALUES ($1, $2, 'unmatched_provider_payment', '{"externalId":"990"}'::jsonb)
+      ON CONFLICT (payment_id, kind) DO NOTHING RETURNING id`, [L.o3, L.p3a])).rejects.toThrow(/no unique or exclusion constraint matching the ON CONFLICT specification/);
+    // e o código NOVO contra o schema anterior também falharia (alvo de expressão inexistente): a troca é coordenada, com
+    // manutenção + drenagem (procedimento em docs/HANDOFF_26C.md §R-38 "Rollout e rollback coordenados")
+    expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM payment_exceptions WHERE detail->>'externalId' = '990'`)).n).toBe(0);
+  });
+});
+
 describe("9 — rollback fail-closed", () => {
   it("recusa com operação externa não resolvida, efeito pendente, revisão, exceções múltiplas ou dois aprovados — banco inalterado", async () => {
     const before = await snapshot();
-    expect(await runDown(DOWN_10)).toMatch(/rollback recusado: há estornos sem resultado final/);
+    expect(await runDown(DOWN_11)).toMatch(/rollback recusado: há ids históricos rebaixados/);
     expect(await snapshot()).toEqual(before);
-    expect(await runDown(DOWN_09)).toMatch(/reverta antes a migration 20261010120000_r38_financial_identity/);   // sequência
+    expect(await runDown(DOWN_10)).toMatch(/reverta antes a migration 20261011120000_r38_review_guards/);   // sequência
+    expect(await runDown(DOWN_09)).toMatch(/reverta antes a migration 20261010120000_r38_financial_identity/);
     expect(await snapshot()).toEqual(before);
     // resolve um bloqueio por vez (banco descartável): cada guarda seguinte continua recusando sem alteração parcial
-    await c.query(`UPDATE payment_refunds SET status = 'failed' WHERE status = 'unknown'`);
-    expect(await runDown(DOWN_10)).toMatch(/efeitos pendentes/);
+    await c.query(`UPDATE payment_refunds SET legacy_provider_refund_id = NULL`);
+    expect(await runDown(DOWN_11)).toMatch(/efeitos pendentes/);
     await c.query(`UPDATE payment_refunds SET effects_applied_at = now() WHERE status = 'succeeded'`);
+    expect(await runDown(DOWN_11)).toBeNull();
+    expect(await applied11()).toBe(false);
+    expect(await runDown(DOWN_10)).toMatch(/rollback recusado: há estornos sem resultado final/);
+    await c.query(`UPDATE payment_refunds SET status = 'failed' WHERE status IN ('unknown','processing')`);
     expect(await runDown(DOWN_10)).toMatch(/revisão operacional/);
     await c.query(`UPDATE payment_refunds SET review_reason = NULL, legacy_status = NULL`);
     expect(await runDown(DOWN_10)).toMatch(/mais de uma exceção/);
@@ -160,25 +194,23 @@ describe("9 — rollback fail-closed", () => {
     expect(await snapshot()).toMatchObject({ applied: true, cols: 4 });
   });
 
-  it("escritor CONCORRENTE: o script espera o lock, revalida com o dado novo e recusa — nada parcial", async () => {
+  it("DRENAGEM: com outra sessão conectada (aplicação/webhook/job possíveis) TODOS os scripts da sequência recusam — nada parcial", async () => {
     const w = new pg.Client({ connectionString: tmpUrl }); await w.connect();
-    const d = new pg.Client({ connectionString: tmpUrl }); await d.connect();
     try {
-      await w.query("BEGIN");
-      await w.query(`UPDATE payment_refunds SET status = 'unknown' WHERE id = $1`, [L.ambHttp]);    // escrita em curso, não confirmada
-      let settled = false;
-      const running = runDown(DOWN_10, d).finally(() => { settled = true; });
-      for (let i = 0; i < 100 && !settled; i++) {
-        const [{ n }] = (await c.query(`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_class t ON t.oid = l.relation WHERE NOT l.granted AND t.relname IN ('orders','payments','payment_refunds','payment_exceptions')`)).rows as { n: number }[];
-        if (n > 0) break;
-        await new Promise((res) => setTimeout(res, 30));
-      }
-      expect(settled).toBe(false);                                     // bloqueado esperando o escritor
-      await w.query("COMMIT");
-      expect(await running).toMatch(/sem resultado final/);
-      expect(await snapshot()).toMatchObject({ applied: true, cols: 4 });
-      await c.query(`UPDATE payment_refunds SET status = 'failed' WHERE id = $1`, [L.ambHttp]);
-    } finally { await w.end(); await d.end(); }
+      const before = await snapshot();
+      for (const sql of [DOWN_11, DOWN_10, DOWN_09, DOWN_08, DOWN_07]) expect(await runDown(sql)).toMatch(/outras sessões conectadas/);
+      expect(await snapshot()).toEqual(before);
+      // escritor com transação ABERTA: idem (a verificação nunca roda com dado que ainda pode mudar)
+      await w.query("BEGIN"); await w.query(`UPDATE payment_refunds SET status = 'unknown' WHERE id = $1`, [L.ambHttp]);
+      expect(await runDown(DOWN_10)).toMatch(/outras sessões conectadas/);
+      await w.query("ROLLBACK");
+      expect(await snapshot()).toEqual(before);
+    } finally { await w.end(); }
+    for (let i = 0; i < 50; i++) {                                     // a sessão encerrada some do pg_stat_activity
+      const [{ n }] = (await c.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'`)).rows as { n: number }[];
+      if (n === 0) break;
+      await new Promise((res) => setTimeout(res, 20));
+    }
   });
 
   it("sem dependência: reverte, PRESERVA as identidades e a reaplicação as restaura exatamente", async () => {
@@ -187,19 +219,21 @@ describe("9 — rollback fail-closed", () => {
     expect((await one<{ s: string }>(`SELECT settled_payment_id AS s FROM r38_rollback_preserved_settlement WHERE order_id = $1`, [L.o1])).s).toBe(L.p1);
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM payment_refunds WHERE provider_refund_id IS NOT NULL`)).n).toBeGreaterThan(0);   // ids de recuperação intactos
     expect(deploy()).toMatch(/successfully applied/i);
+    expect(await applied11()).toBe(true);
     expect((await one<{ s: string | null }>(`SELECT settled_payment_id AS s FROM orders WHERE id = $1`, [L.o1])).s).toBe(L.p1);
     expect((await one<{ t: string | null }>(`SELECT to_regclass('public.r38_rollback_preserved_settlement')::text AS t`)).t).toBeNull();
   });
 
-  it("sequência 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
+  it("sequência 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
     await c.query(`UPDATE orders SET settled_payment_id = NULL`);
     for (const t of ["payment_refunds", "payment_exceptions", "payment_transactions", "payments"]) await c.query(`DELETE FROM ${t}`);
     expect(await runDown(DOWN_08)).toMatch(/reverta antes a migration 20261009/);
+    expect(await runDown(DOWN_11)).toBeNull();
     expect(await runDown(DOWN_10)).toBeNull();
     expect(await runDown(DOWN_09)).toBeNull();
     expect(await runDown(DOWN_08)).toBeNull();
     expect(await runDown(DOWN_07)).toBeNull();
     expect(deploy()).toMatch(/successfully applied/i);
-    expect(await applied10()).toBe(true);
+    expect(await applied10()).toBe(true); expect(await applied11()).toBe(true);
   });
 });

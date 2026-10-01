@@ -5,6 +5,13 @@
 -- versão criar/conciliar qualquer cobrança. Faça backup antes.
 -- Ordem: primeiro docs/rollback/20261008120000_payment_exceptions.down.sql (se aplicada).
 BEGIN;
+-- DRENAGEM (R-38, 2ª revisão): o rollback só roda com a aplicação, os webhooks e os jobs PARADOS. Qualquer outra sessão
+-- conectada a este banco = escritor possível com o código de uma das duas versões ⇒ recusa antes de alterar qualquer coisa.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend') THEN
+    RAISE EXCEPTION 'rollback recusado: há outras sessões conectadas ao banco — coloque a loja em manutenção e pare aplicação, webhooks e jobs (drenagem) antes';
+  END IF;
+END $$;
 DO $$ BEGIN
   IF to_regclass('public.payment_exceptions') IS NOT NULL THEN
     RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261008120000_payment_exceptions';

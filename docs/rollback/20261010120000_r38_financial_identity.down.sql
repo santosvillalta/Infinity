@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261010120000_r38_financial_identity (R-38, revisão do Codex). Manual, junto com o rollback do CÓDIGO e
--- ANTES de qualquer rollback anterior (sequência: 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- ANTES de qualquer rollback anterior (sequência: 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
 -- FAIL-CLOSED: o código anterior (a) escolhe o pagamento do estorno pelo "mais recente", (b) aplica efeitos de pedido por
 -- orderId + status, (c) não conhece a obrigação de efeitos pendentes nem a revisão do legado e (d) só aceita UMA exceção por
 -- pagamento+tipo. Se o banco depender disso, reverter faria o código antigo agir errado → o script ABORTA sem alterar nada.
@@ -8,8 +8,18 @@
 -- Faça backup antes. Restore de backup NÃO desfaz operações feitas no Mercado Pago depois do backup: ver docs/HANDOFF_26C.md
 -- §R-38 "Rollback e recuperação" antes de retomar a operação.
 BEGIN;
+-- DRENAGEM (R-38, 2ª revisão): o rollback só roda com a aplicação, os webhooks e os jobs PARADOS. Qualquer outra sessão
+-- conectada a este banco = escritor possível com o código de uma das duas versões ⇒ recusa antes de alterar qualquer coisa.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend') THEN
+    RAISE EXCEPTION 'rollback recusado: há outras sessões conectadas ao banco — coloque a loja em manutenção e pare aplicação, webhooks e jobs (drenagem) antes';
+  END IF;
+END $$;
 LOCK TABLE "orders", "payments", "payment_refunds", "payment_exceptions" IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261011120000_r38_review_guards' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261011120000_r38_review_guards';
+  END IF;
   IF EXISTS (SELECT 1 FROM "payment_refunds" WHERE "status" IN ('processing','unknown')) THEN
     RAISE EXCEPTION 'rollback recusado: há estornos sem resultado final (processing/unknown) — concilie antes; o código anterior os atribuiria por valor/data';
   END IF;

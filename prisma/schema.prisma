@@ -1702,6 +1702,8 @@ model PaymentRefund {
   reviewReason        String?   @map("review_reason")
   /// R-38: status ORIGINAL de uma linha legada reclassificada (proveniência; nunca reescrito depois)
   legacyStatus        String?   @map("legacy_status")
+  /// R-38 (2ª revisão): id do gateway atribuído pela conciliação ANTIGA (valor/data) — evidência histórica, NÃO identidade
+  legacyProviderRefundId String? @map("legacy_provider_refund_id")
   payment             Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)

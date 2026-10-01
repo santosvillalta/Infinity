@@ -30,6 +30,26 @@ export const ACTIVE_REFUND_STATUSES = ["processing", "succeeded", "manual_pendin
 /** Sem resultado final no gateway: entram na conciliação. */
 export const UNRESOLVED_REFUND_STATUSES = ["processing", "unknown"] as const;
 export const REFUND_REASONS = ["cancellation", "return", "adjustment"] as const;
+/** Situação de um estorno EXTERNO que prova não execução. Qualquer outra (inclusive ausente/desconhecida) é exposição. */
+const PROVEN_NOT_EXECUTED: readonly string[] = ["rejected", "cancelled"];
+/** Revisões que bloqueiam estorno novo no pagamento até resolução comprovada (valor possivelmente devolvido e NÃO reservado). */
+export const BLOCKING_REVIEW = ["legacy_ambiguous_failed_overcommitted"] as const;
+
+/**
+ * Vínculo estorno ↔ solicitação de pós-venda (R-38, 2ª revisão): mesma ORDEM, tipo coerente com a finalidade e, para
+ * cancelamento, solicitação APROVADA. Trava a solicitação (ordem de lock: pedido → solicitação → pagamento).
+ */
+async function assertAfterSalesLink(tx: Tx, orderId: string, requestId: string, reason: (typeof REFUND_REASONS)[number], returnCaseId?: string) {
+  const [rq] = await tx.$queryRaw<{ order_id: string; type: string; status: string }[]>`SELECT order_id, type, status FROM after_sales_requests WHERE id = ${requestId}::uuid FOR UPDATE`;
+  if (!rq || rq.order_id !== orderId) throw new NotFoundError("Solicitação");
+  if (reason === "cancellation" && (rq.type !== "cancel" || rq.status !== "approved"))
+    throw new ConflictError("O estorno de cancelamento precisa de uma solicitação de cancelamento APROVADA deste pedido.", "afterSalesRequestId");
+  if (reason === "return") {
+    if (rq.type !== "return") throw new ConflictError("O estorno de devolução precisa da solicitação de devolução deste pedido.", "afterSalesRequestId");
+    const rc = returnCaseId ? await tx.returnCase.findUnique({ where: { id: returnCaseId }, select: { afterSalesRequestId: true } }) : null;
+    if (!rc || rc.afterSalesRequestId !== requestId) throw new ConflictError("A devolução informada não pertence a esta solicitação.", "returnCaseId");
+  }
+}
 
 type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null };
 /**
@@ -190,14 +210,22 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
       if (i.paymentId && again.paymentId !== i.paymentId) throw new ConflictError("Chave de estorno já usada em outro pagamento.", "idempotencyKey");
       return { refund: again, reused: true, externalId: null as string | null, gatewayId: "" };
     }
+    // R-38 (2ª revisão): a solicitação de pós-venda precisa ser DESTE pedido e servir a ESTA finalidade — validado aqui, sob o
+    // lock do pedido, antes de qualquer chamada ao gateway (a interface não é defesa: o servidor recebe ids arbitrários)
+    if (i.afterSalesRequestId) await assertAfterSalesLink(tx, i.orderId, i.afterSalesRequestId, i.reason, i.returnCaseId);
     const p = await lockOrderPayment(tx, i.orderId, i.paymentId);
     if (!p) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+    // R-38: legado AMBÍGUO que não coube no teto (pode ter sido executado e não está reservado) — nenhum estorno novo neste
+    // pagamento, por nenhum caminho (gateway ou manual), até a resolução comprovada. Listagem sem a operação antiga não prova nada.
+    const blocking = await tx.paymentRefund.findFirst({ where: { paymentId: p.id, reviewReason: { in: [...BLOCKING_REVIEW] } }, select: { id: true } });
+    if (blocking) throw new ConflictError("Este pagamento tem um estorno antigo sem prova de que não foi executado e que não cabe mais no saldo. Nenhum estorno novo até a revisão no Mercado Pago ser concluída.", "payment");
     const s = await sums(tx, { paymentId: p.id });
     if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
     let unattributedCents = 0;
     if (providerRefunds) {
       const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: p.id, providerRefundId: { not: null } }, select: { providerRefundId: true } })).map((x) => x.providerRefundId));
-      unattributedCents = providerRefunds.filter((x) => (x.status === "approved" || x.status === "in_process") && !taken.has(x.providerRefundId)).reduce((sum, x) => sum + x.amountCents, 0);
+      // R-38: só "recusado/cancelado" prova que um estorno externo NÃO saiu; situação ausente/desconhecida conta (conservador)
+      unattributedCents = providerRefunds.filter((x) => !PROVEN_NOT_EXECUTED.includes(x.status) && !taken.has(x.providerRefundId)).reduce((sum, x) => sum + x.amountCents, 0);
     }
     let ceiling = p.amount_cents - s.active - unattributedCents;
     if (i.reason === "return") {
@@ -300,18 +328,15 @@ async function afterRefundCompleted(refundId: string, user: SessionUser | null, 
   if (r.status !== "succeeded") return;
   const applied = await applyPaymentStatus(r.paymentId, "partially_refunded", { source: "refund", raw: { refundId } });
   const fullyRefunded = applied.status === "refunded" || applied.status === "chargeback";
-  // cancelamento aprovado cujo efeito (estorno total) concluiu → a solicitação é concluída pelo sistema
-  if (r.reason === "cancellation" && r.afterSalesRequestId && fullyRefunded) {
-    await db.$transaction(async (tx) => {
-      const moved = await tx.afterSalesRequest.updateMany({ where: { id: r.afterSalesRequestId!, type: "cancel", status: "approved" }, data: { status: "completed", resolvedAt: new Date(), updatedAt: new Date(), version: { increment: 1 } } });
-      if (moved.count) await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "after_sales.status.completed", entityType: "after_sales_request", entityId: r.afterSalesRequestId!,
-        before: { status: "approved" }, after: { status: "completed", orderId: r.orderId, cause: "refund_completed" } }, tx);
-    });
-  }
+  // cancelamento aprovado deste PEDIDO cujo dinheiro voltou por inteiro → a solicitação é concluída pelo sistema (o vínculo é
+  // revalidado: registro antigo que aponta para solicitação de OUTRO pedido nunca a conclui)
+  await completeApprovedCancellations(r.orderId, user);
   const claimed = await db.$transaction(async (tx) => {
     const n = (await tx.paymentRefund.updateMany({ where: { id: refundId, status: "succeeded", effectsAppliedAt: null }, data: { effectsAppliedAt: new Date() } })).count;
     // contrato de auditoria existente (Etapa 14): todo estorno CONCLUÍDO gera `payment.refunded` no pagamento — uma vez só
-    if (n) await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "payment.refunded", entityType: "payment", entityId: r.paymentId,
+    // (obrigação reaberta por reparo/migration não repete o registro)
+    const already = n ? await tx.auditLog.count({ where: { action: "payment.refunded", entityId: r.paymentId, after: { path: ["refundId"], equals: refundId } } }) : 0;
+    if (n && !already) await audit({ actorType: user ? "user" : "system", actorId: user?.id ?? null, action: "payment.refunded", entityType: "payment", entityId: r.paymentId,
       after: { refundId, refundedCents: r.amountCents, partial: !fullyRefunded, paymentStatus: applied.status } }, tx);
     return n > 0;
   });
@@ -319,6 +344,36 @@ async function afterRefundCompleted(refundId: string, user: SessionUser | null, 
     await recordServerEvent({}, { type: "refund_completed", meta: { reason: r.reason } }).catch(() => undefined);
     await sendRefundEmail(refundId, "completed").catch(() => undefined);
   }
+}
+
+/**
+ * Conclui as solicitações de CANCELAMENTO aprovadas do pedido cujo dinheiro voltou (R-38, 2ª revisão). Regras:
+ *   · só solicitações DESTE pedido com estorno do ledger DESTE pedido vinculado (nunca associação externa inventada);
+ *   · nenhum estorno da solicitação ainda sem resultado (processing/unknown/manual_pending) — não encerra cedo demais;
+ *   · o pagamento LIQUIDANTE (ou o dos estornos, no legado) está estornado/contestado por inteiro — pelo ledger OU pela
+ *     evidência do gateway (ex.: R$ 40 no painel + R$ 60 pelo cancelamento ⇒ webhook "refunded" conclui sem POST novo).
+ * Idempotente; chamada na conclusão de estorno, no webhook/polling que estorna o pagamento e no retry do cancelamento.
+ */
+export async function completeApprovedCancellations(orderId: string, actor: SessionUser | null = null) {
+  return db.$transaction(async (tx) => {
+    const [o] = await tx.$queryRaw<{ settled_payment_id: string | null }[]>`SELECT settled_payment_id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+    if (!o) return 0;
+    const reqs = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM after_sales_requests WHERE order_id = ${orderId}::uuid AND type = 'cancel' AND status = 'approved' ORDER BY id FOR UPDATE`;
+    let n = 0;
+    for (const q of reqs) {
+      const refunds = await tx.paymentRefund.findMany({ where: { afterSalesRequestId: q.id, orderId }, select: { status: true, paymentId: true } });
+      if (!refunds.length || refunds.some((x) => (["processing", "unknown", "manual_pending"] as string[]).includes(x.status))) continue;
+      const payIds = [...new Set(refunds.filter((x) => x.status === "succeeded").map((x) => x.paymentId))];
+      if (!payIds.length || (o.settled_payment_id && !payIds.includes(o.settled_payment_id))) continue;
+      const pays = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM payments WHERE id IN (${Prisma.join(payIds.map((x) => Prisma.sql`${x}::uuid`))}) ORDER BY id FOR UPDATE`;
+      if (!pays.every((p) => p.status === "refunded" || p.status === "chargeback")) continue;
+      await tx.afterSalesRequest.update({ where: { id: q.id }, data: { status: "completed", resolvedAt: new Date(), updatedAt: new Date(), version: { increment: 1 } } });
+      await audit({ actorType: actor ? "user" : "system", actorId: actor?.id ?? null, action: "after_sales.status.completed", entityType: "after_sales_request", entityId: q.id,
+        before: { status: "approved" }, after: { status: "completed", orderId, cause: "refund_completed" } }, tx);
+      n += 1;
+    }
+    return n;
+  });
 }
 
 /**
@@ -446,8 +501,8 @@ export async function reconcileRefund(refundId: string, o: { trigger: ReconcileT
   // 3) decisão sob lock, revalidando
   const decided = await db.$transaction(async (tx) => {
     await lockOrderPaymentAny(tx, row.orderId);
-    const [cur] = await tx.$queryRaw<{ status: string; amount_cents: number; provider_refund_id: string | null; created_at: Date }[]>`
-      SELECT status, amount_cents, provider_refund_id, created_at FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ status: string; amount_cents: number; provider_refund_id: string | null; created_at: Date; review_reason: string | null }[]>`
+      SELECT status, amount_cents, provider_refund_id, created_at, review_reason FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
     if (!(UNRESOLVED_REFUND_STATUSES as readonly string[]).includes(cur.status)) return { status: "skipped" as const, code: "already_final", changed: false, from: cur.status };
     const later = nextReconcileAt(now, attempts);
     const keep = async (code: string) => {
@@ -474,6 +529,8 @@ export async function reconcileRefund(refundId: string, o: { trigger: ReconcileT
     if (match.amountCents !== cur.amount_cents) return keep("amount_mismatch");
     if (match.status === "approved") return move("succeeded", { providerRefundId: match.providerRefundId, completedAt: now }, "found_approved");
     if (match.status === "in_process") return move("processing", { providerRefundId: match.providerRefundId }, "found_in_process");
+    // R-38: linha em revisão (legado/conflito) nunca é liberada automaticamente — a recusa fica registrada, o valor reservado
+    if ((match.status === "rejected" || match.status === "cancelled") && cur.review_reason) return keep(`review_required_${match.status}`);
     if (match.status === "rejected" || match.status === "cancelled") return move("failed", { providerRefundId: match.providerRefundId, failureCode: `provider_${match.status}` }, `found_${match.status}`);
     return keep("provider_status_unrecognized");
 
