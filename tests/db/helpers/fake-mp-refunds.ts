@@ -7,6 +7,8 @@ import { FakeMP, nextGatewayId } from "./fake-mp";
 import { GatewayCallError, type ProviderRefund, type ProviderRefundStatus, type RefundResult } from "@/modules/payments/ports/payment-gateway";
 
 export type RefundMode = "ok" | "exec_timeout" | "in_process" | "dup_id" | "panel_race"
+  // A-5 (homologação local): o gateway RECUSA com status HTTP (credencial) — nada executado; o adapter real devolve `unknown`
+  | "http_401"
   // R-38 (3ª revisão): o gateway executa e informa, para o MESMO id, o DOBRO do valor pedido
   | "approved_double" | "in_process_double" | "unrecognized_double";
 type Stored = ProviderRefund & { key: string | null; hidden: boolean };
@@ -27,6 +29,7 @@ export class RefundMP extends FakeMP {
   override async refund(ext: string, amountCents?: number, key?: string): Promise<RefundResult> {
     this.posts += 1;
     const m = this.refundModes.shift() ?? "ok";
+    if (m === "http_401") throw new GatewayCallError("unknown", "http_401", 401);
     if (m === "panel_race") this.panel(ext, 4_000);
     const again = (this.ledger.get(ext) ?? []).find((x) => key && x.key === key);
     if (!again && this.available(ext) < (amountCents ?? 0)) throw new GatewayCallError("unknown", "http_400", 400);

@@ -84,6 +84,7 @@ export const REFUND_CODE_LABEL: Record<string, string> = {
   not_found_at_provider: "não existe no meio de pagamento após a janela de verificação", provider_rejected: "recusado pelo meio de pagamento",
   provider_cancelled: "cancelado no meio de pagamento", found_rejected: "recusado pelo meio de pagamento", found_cancelled: "cancelado no meio de pagamento",
   gateway_rejected: "recusado pelo meio de pagamento", cancelled_by_operator: "cancelado pela equipe",
+  operator_closed_not_executed: "encerrado pela equipe como não executado (justificativa e prova na auditoria)",
   // R-38 (identidade, legado e lista incompleta)
   query_incomplete_list: "a consulta voltou incompleta (estorno sem valor legível) — nada foi concluído", incomplete_list: "a consulta voltou incompleta (estorno sem valor legível)",
   legacy_reclassified: "registro antigo sem prova de não execução — valor voltou a ficar reservado; revisar no painel do meio de pagamento",

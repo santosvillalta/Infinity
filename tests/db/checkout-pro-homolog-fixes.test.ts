@@ -4,17 +4,21 @@
  * docs/evidence/checkout-pro-homolog-fixes/) e passa com a correção:
  *  A-8. webhook de id que o gateway não conhece (404) → 200 sem efeito (antes: 500 e retentativas sem fim); credencial/queda
  *       continuam 500 e o evento continua reprocessável.
+ *  A-5. estorno `unknown` sem id do gateway (POST recusado com 401) pode ser ENCERRADO como não executado por ação humana
+ *       auditada, com justificativa, prova e consulta nova ao gateway; estorno externo continua contando no teto.
  *  A-7. readiness: credencial `APP_USR-` de conta de TESTE (homologação declarada) nunca aparece como READY.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
-import { customer, orderFor, setupStore } from "./helpers/stage25";
+import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
 import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import { GatewayCallError } from "@/modules/payments/ports/payment-gateway";
 import { runReadiness } from "@/modules/ops/readiness";
+import * as Refunds from "@/modules/payments/refunds.service";
+import type { SessionUser } from "@/modules/auth/rbac";
 
 const A = { id: "", email: "dora.cphf@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -87,5 +91,69 @@ describe("A-7 — readiness e credencial de conta de teste", () => {
   it("APP_USR- sem homologação declarada: READY, mas o detalhe diz que o prefixo não prova conta de produção; TEST- segue BLOCKED", async () => {
     expect(await mpCheck(base)).toMatchObject({ status: "READY", detail: expect.stringMatching(/não distingue/) });
     expect(await mpCheck({ ...base, MP_ACCESS_TOKEN: "TEST-123" })).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/TESTE/) });
+  });
+});
+
+describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
+  const later = (min: number) => new Date(Date.now() + min * 60_000);
+  const PROVA = { justification: "POST de estorno recusado com 401 (credencial de teste); o painel não mostra este estorno.", externalEvidence: "Painel MP 02/10 21:40, conferido por Ana" };
+  /** Pedido pago pelo Checkout Pro + estorno de R$ 10,00 recusado com 401 → `unknown` (como na homologação). */
+  async function stuck() {
+    const o = await opened();
+    const ext = fake.pay(o.pref);
+    mp.paidOf.set(ext, o.total);
+    await webhook(ext);
+    const [p] = await charges(o.orderId);
+    mp.refundModes = ["http_401"];
+    const r = await Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: p.id, reason: "adjustment", amountCents: 1_000, idempotencyKey: `a5-${p.id}` });
+    expect(r.status).toBe("unknown");
+    return { ...o, ext, paymentId: p.id, refundId: r.refundId };
+  }
+  const exposure = (paymentId: string) => Refunds.paymentExposure(db, paymentId).then((x) => x.exposure);
+  const row = (id: string) => db.paymentRefund.findUniqueOrThrow({ where: { id } });
+
+  it("cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto", async () => {
+    const o = await stuck();
+    mp.panel(o.ext, 500);
+    await Refunds.reconcileRefund(o.refundId, { trigger: "manual", actor: admin, now: later(1) });
+    expect((await row(o.refundId)).status).toBe("unknown");                              // a conciliação nunca resolve sem id
+    expect(await exposure(o.paymentId)).toBe(1_500);
+    const r = await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61));
+    expect(r).toMatchObject({ changed: true, releasedCents: 1_000 });
+    expect(await row(o.refundId)).toMatchObject({ status: "failed", failureCode: "operator_closed_not_executed", nextReconcileAt: null });
+    expect(await exposure(o.paymentId)).toBe(500);                                       // o estorno externo continua contando
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "refund.unknown_closed", entityId: o.orderId } });
+    expect(a).toMatchObject({ actorId: admin.id, after: expect.objectContaining({ refundId: o.refundId, justification: PROVA.justification, externalEvidence: PROVA.externalEvidence, unlinkedCents: 500 }) });
+    expect(mp.posts).toBe(1);                                                            // nada foi enviado ao gateway
+  });
+  it("recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda", async () => {
+    const o = await stuck();
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, { justification: "curta", externalEvidence: "x" }, later(61))).rejects.toThrow();
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(5))).rejects.toThrow(/Aguarde/);
+    mp.listFails = new GatewayCallError("unknown", "timeout");
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/consultar/);
+    mp.listFails = null;
+    const semPermissao: SessionUser = { ...admin, permissions: admin.permissions.filter((x) => x !== "refunds.execute") };
+    await expect(Refunds.closeUnknownRefund(semPermissao, o.refundId, PROVA, later(61))).rejects.toThrow();
+    expect((await row(o.refundId)).status).toBe("unknown");
+    expect(await exposure(o.paymentId)).toBe(1_000);
+  });
+  it("estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado", async () => {
+    const o = await stuck();
+    mp.panel(o.ext, 1_000);
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/MESMO valor/);
+    expect((await row(o.refundId)).status).toBe("unknown");
+  });
+  it("estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação", async () => {
+    const o = await stuck();
+    await db.paymentRefund.update({ where: { id: o.refundId }, data: { reviewReason: "provider_id_conflict" } });
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/revisão/);
+    const ok = await opened();
+    const ext = fake.pay(ok.pref); mp.paidOf.set(ext, ok.total); await webhook(ext);
+    const [p] = await charges(ok.orderId);
+    mp.refundModes = ["exec_timeout"];                                                   // executou, resposta perdida → unknown
+    const r = await Refunds.requestRefund(admin, { orderId: ok.orderId, paymentId: p.id, reason: "adjustment", amountCents: 700, idempotencyKey: `a5b-${p.id}` });
+    expect(r.status).toBe("unknown");
+    await expect(Refunds.closeUnknownRefund(admin, r.refundId, PROVA, later(61))).rejects.toThrow(/MESMO valor/);   // o gateway lista: protegido
   });
 });

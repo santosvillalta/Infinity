@@ -508,6 +508,61 @@ export async function cancelManualRefund(user: SessionUser, refundId: string) {
   });
 }
 
+/**
+ * A-5 (homologação local): ENCERRAR um estorno `unknown` como NÃO EXECUTADO — ação humana, auditada, com justificativa e prova
+ * externa. Existe porque um POST recusado com status HTTP (ex.: 401 "credencial") vira `unknown` (R-38: status HTTP não prova
+ * nada) e, sem id do gateway, a conciliação nunca o resolve: o valor ficava reservado para sempre.
+ * Por que é seguro: o teto (`payment_refund_exposure`) SEMPRE soma os estornos que o gateway lista sem vínculo com o ledger.
+ * Se o POST "perdido" tiver sido executado, ele aparece na lista e continua reservado pela observação — encerrar a linha
+ * libera só o que o gateway NÃO mostra. Exige, além da justificativa e da referência da prova:
+ *   - linha `unknown`, modo gateway, SEM id do gateway (com id = o gateway aceitou: só a conciliação decide), sem revisão
+ *     (legado/conflito seguem o procedimento de reparo) e mais velha que `closeUnknownMinAgeMinutes`;
+ *   - consulta NOVA e bem-sucedida da lista de estornos do pagamento, gravada como evidência (falhou = nada muda);
+ *   - nenhum estorno do gateway SEM vínculo e de MESMO valor (pode ser este — aí não se encerra: conferir no painel).
+ * Nunca cria, repete ou cancela estorno no gateway.
+ */
+const closeUnknownSchema = z.object({
+  justification: z.string().trim().min(20, "Explique em pelo menos 20 caracteres por que o estorno não foi executado.").max(500),
+  externalEvidence: z.string().trim().min(8, "Informe a prova externa (ex.: consulta no painel do Mercado Pago, data e quem conferiu).").max(300),
+});
+export async function closeUnknownRefund(user: SessionUser, refundId: string, raw: unknown, now = new Date()) {
+  requirePermission(user, "refunds.execute");
+  if (!z.string().uuid().safeParse(refundId).success) throw new NotFoundError("Estorno");
+  const i = closeUnknownSchema.parse(raw);
+  const row = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { orderId: true, paymentId: true, createdAt: true, payment: { select: { gateway: true, externalId: true } } } });
+  if (!row) throw new NotFoundError("Estorno");
+  if (now.getTime() - row.createdAt.getTime() < paymentsConfig.refundReconcile.closeUnknownMinAgeMinutes * 60_000)
+    throw new ConflictError(`Aguarde ${paymentsConfig.refundReconcile.closeUnknownMinAgeMinutes} minutos desde a solicitação: o Mercado Pago pode demorar a listar um estorno executado.`, "refund");
+  const gw = getGateway(row.payment.gateway);
+  if (!gw.isConfigured() || !row.payment.externalId) throw new ConflictError("Sem consulta ao Mercado Pago não há como provar que o estorno não foi executado. Nada foi alterado.", "gateway");
+  let list: ProviderRefund[];
+  try { list = await gw.listRefunds(row.payment.externalId); }
+  catch { throw new ConflictError("Não foi possível consultar os estornos no Mercado Pago agora. Nada foi alterado — tente de novo.", "gateway"); }
+
+  return db.$transaction(async (tx) => {
+    await lockOrderPaymentAny(tx, row.orderId);
+    const [cur] = await tx.$queryRaw<{ status: string; mode: string; amount_cents: number; provider_refund_id: string | null; legacy_provider_refund_id: string | null; review_reason: string | null }[]>`
+      SELECT status, mode, amount_cents, provider_refund_id, legacy_provider_refund_id, review_reason FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
+    if (cur.status !== "unknown" || cur.mode !== "gateway") throw new ConflictError("Só um estorno com resultado desconhecido pode ser encerrado assim.", "status");
+    if (cur.provider_refund_id || cur.legacy_provider_refund_id) throw new ConflictError("O Mercado Pago identificou este estorno: use “Verificar situação no Mercado Pago” — só a consulta decide.", "status");
+    if (cur.review_reason) throw new ConflictError("Este estorno está em revisão (registro antigo ou conflito): siga o procedimento de reparo.", "status");
+    // a lista é do id externo CONSULTADO (mesma correlação da conciliação)
+    const [pc] = await tx.$queryRaw<{ external_id: string | null }[]>`SELECT external_id FROM payments WHERE id = ${row.paymentId}::uuid`;
+    if (pc?.external_id !== row.payment.externalId) throw new ConflictError("A identificação deste pagamento no Mercado Pago mudou durante a conferência. Nada foi alterado.", "payment");
+    await recordProviderRefunds(tx, row.paymentId, list, "close_unknown");
+    const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: row.paymentId, OR: [{ providerRefundId: { not: null } }, { legacyProviderRefundId: { not: null } }] },
+      select: { providerRefundId: true, legacyProviderRefundId: true } })).flatMap((x) => [x.providerRefundId, x.legacyProviderRefundId]));
+    const unlinked = list.filter((x) => !taken.has(x.providerRefundId) && x.status !== "rejected" && x.status !== "cancelled");
+    if (unlinked.some((x) => x.amountCents === cur.amount_cents))
+      throw new ConflictError("O Mercado Pago tem um estorno sem vínculo de MESMO valor — pode ser este. Não encerre: confira no painel do Mercado Pago.", "refund");
+    await tx.paymentRefund.update({ where: { id: refundId }, data: { status: "failed", failureCode: "operator_closed_not_executed", lastReconcileCode: "operator_closed_not_executed", nextReconcileAt: null, lastReconciledAt: now, updatedAt: now } });
+    await audit({ actorType: "user", actorId: user.id, action: "refund.unknown_closed", entityType: "order", entityId: row.orderId, before: { status: "unknown" },
+      after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: "failed", justification: i.justification, externalEvidence: i.externalEvidence,
+        providerRefunds: list.map((x) => ({ id: x.providerRefundId, amountCents: x.amountCents, status: x.status })), unlinkedCents: unlinked.reduce((a, x) => a + x.amountCents, 0) } }, tx);
+    return { changed: true as const, releasedCents: cur.amount_cents };
+  });
+}
+
 /** Pedido → pagamento (qualquer situação) na ordem de lock — usado quando o estorno já existe. */
 async function lockOrderPaymentAny(tx: Tx, orderId: string) {
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;

@@ -19,7 +19,7 @@ import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textare
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
-  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction } from "../actions";
+  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction, closeUnknownRefundAction } from "../actions";
 import { RefundEntry } from "@/components/admin/refund-entry";
 
 export const dynamic = "force-dynamic";
@@ -205,7 +205,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
 
         {summary && (refunds.length > 0 || (rc && ceiling != null && canRefund)) && <Section title="Reembolso">
           <p className="text-sm">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
-          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} back={`/admin/pos-venda/${r.id}`}>
+          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} closeAction={closeUnknownRefundAction} back={`/admin/pos-venda/${r.id}`}>
             {x.status === "manual_pending" && canRefund && <>
               <form action={confirmManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" className="min-h-11 sm:min-h-9">Confirmar que devolvi</Button></form>
               <form action={cancelManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar estorno pendente</Button></form></>}
