@@ -31,7 +31,7 @@ export const EXTERNAL_CONTRACTS = {
   K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
   K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
   K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
-  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (boleto fora; saldo/carteira/débito podem aparecer)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
+  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket, debit_card, prepaid_card, account_money] (preferência aceita sem 400? saldo/pré-pago somem?)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
 } as const;
 export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
 /**
@@ -65,8 +65,12 @@ export const checkoutProConfig = {
   currency: "BRL",
   /** Parcelas oferecidas no cartão (à vista e parcelado). */
   maxInstallments: 12,
-  /** Tipos excluídos na preferência: SÓ o documentado para boleto (K8). Outros tipos que aparecerem viram `held_method`. */
-  excludedPaymentTypes: ["ticket"] as readonly string[],
+  /**
+   * Tipos excluídos na preferência (A-3 da homologação local: a página do Mercado Pago ofereceu saldo e pré-pago). Lista CURTA
+   * decidida pelo dono: boleto, débito, pré-pago e saldo em conta. Se o Mercado Pago aceita/respeita cada um é K8 (não
+   * comprovado) — ampliar só com evidência da homologação. Qualquer meio fora de cartão de crédito/Pix continua `held_method`.
+   */
+  excludedPaymentTypes: ["ticket", "debit_card", "prepaid_card", "account_money"] as readonly string[],
   /** Cobranças aceitas como pagamento do pedido: cartão de crédito e Pix. Qualquer outro meio = retida, sem efeito. */
   acceptedCharges: [{ paymentTypeId: "credit_card", method: "credit_card" }, { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" }] as const,
   /** Hosts aceitos para o link de pagamento (`init_point`): HTTPS, sem porta/credencial. Outro host = link não entregue. */

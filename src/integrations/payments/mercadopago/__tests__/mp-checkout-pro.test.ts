@@ -27,7 +27,7 @@ describe("criação da preferência", () => {
     const b = preferenceBody(INPUT);
     expect(b).toMatchObject({ external_reference: REF, binary_mode: false, expires: true, auto_return: "approved",
       items: [{ quantity: 1, currency_id: "BRL", unit_price: 123.45 }], payer: { email: "a@b.c" },
-      payment_methods: { excluded_payment_types: [{ id: "ticket" }], installments: checkoutProConfig.maxInstallments },
+      payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "debit_card" }, { id: "prepaid_card" }, { id: "account_money" }], installments: checkoutProConfig.maxInstallments },
       expiration_date_to: "2026-10-02T12:30:00.000Z", date_of_expiration: "2026-10-02T13:00:00.000Z",
       back_urls: { success: INPUT.returnUrl, pending: INPUT.returnUrl, failure: INPUT.returnUrl } });
     expect(b).not.toHaveProperty("notification_url");
