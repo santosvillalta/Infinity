@@ -25,15 +25,16 @@
 - **Por API: não funcionou.** O Mercado Pago respondeu **401 "Unauthorized use of live credentials" (código 7)**. A sondagem usou valor de R$ 999,00 de propósito, para não criar estorno. O `GET` de estornos devolveu `[]` (HTTP 200) antes disso.
 - O mesmo pagamento de teste veio com `live_mode = true`; a merchant order veio com `is_test = true`.
 - **Conclusão para D4:** neste ambiente, estorno por API com credencial de teste não é possível. Prová-lo exige a Trilha B (operação real, com autorização separada). **Não foi feita.**
-- **Pelo painel do Mercado Pago:** a conta vendedora de teste conseguiu devolver (tela "Pronto, o dinheiro será devolvido!", pagamento 181073212953, R$ 55,00). **Não confirmado:** o valor digitado (R$ 5,00 ou R$ 55,00) e se o pagamento registrou o estorno.
-- **Não provado:** que a Infinity percebe um estorno externo (cenário H-13).
+- **Pelo painel do Mercado Pago (H-13, parcial): provado.** A conta vendedora de teste devolveu **R$ 5,00** do pagamento 181073212953 (estorno 3318157175, `approved`, `source.type = collector`). Consulta posterior à API confirma **um único** estorno (o de R$ 10,00 pedido pela Infinity nunca chegou ao Mercado Pago).
+- **A Infinity percebeu o estorno externo sem ação humana** (provavelmente pelo job de convergência de estornos, `refunds.service.ts`; a execução exata não foi identificada, pois não há evento de auditoria próprio). Resultado: pagamento `partially_refunded`, observação `linked` com `status_detail = partially_refunded`, pedido continua `paid`, **nenhuma linha nova no livro de estornos**, e o estorno `unknown` de R$ 10,00 **não foi associado por valor** ao de R$ 5,00.
+- **Disponível para estornar no admin: R$ 40,00** (55 − 5 externos − 10 reservados).
+- **Bloqueio funcionou:** pedido de estorno acima do disponível foi recusado **antes do POST**, com a mensagem "O Mercado Pago tem 5,00 em estornos sem vínculo com o sistema… esse valor também conta". Nenhum estorno novo foi criado (conferido no banco).
+- **Evidência para A-5:** o valor realmente devolvível seria R$ 50,00, mas a tela só permite R$ 40,00 por causa dos R$ 10,00 `unknown` que não existem no Mercado Pago, e não há ação administrativa para encerrá-lo.
+- **Não provado:** estorno **total** externo (efeito em status do pedido, estoque e no `unknown`); notificação (webhook) real de estorno.
 
-## 3. Bloqueio de rede em andamento
+## 3. Diagnóstico de rede (corrigido)
 
-Depois do estorno no painel, todas as chamadas a `api.mercadopago.com` passaram a dar **HTTP 403 com corpo vazio** (`curl` e Python, com ou sem token, inclusive no endereço público `/sites/MLB`). **Causa não confirmada** (hipóteses: proteção por excesso de chamadas, bloqueio de IP, instabilidade do Mercado Pago, VPN). Ação combinada: esperar 30 minutos ou mais e testar apenas
-`curl -s -o /dev/null -w 'HTTP %{http_code}\n' https://api.mercadopago.com/sites/MLB`.
-
-Nota: o `.env` local guarda o token entre aspas; comandos `grep | cut` levam as aspas junto. A Infinity lê sem as aspas e não é afetada.
+Durante o teste, `curl` para `api.mercadopago.com` retornou **403 vazio**, e foi levantada a hipótese de bloqueio de IP. **A hipótese estava errada.** Os comandos de teste usavam o token **com as aspas** do `.env` (`grep | cut` as leva junto), e `/sites/MLB` sem token também dá 403. Com o token sem aspas (`tr -d "'\""`), `/users/me` respondeu **200** (conta esperada, MLB), e o worker da Infinity consultou o Mercado Pago normalmente o tempo todo. Não houve bloqueio. A Infinity lê o `.env` sem as aspas e nunca foi afetada. Lição para o roteiro: o `.env` de homologação não deve usar aspas em volta do token, ou os comandos de apoio devem removê-las.
 
 ## 4. Aberto, sem explicação
 
@@ -43,7 +44,7 @@ Nota: o `.env` local guarda o token entre aspas; comandos `grep | cut` levam as 
 
 ## 5. Não testado
 
-Estorno total; Pix (geração e abandono); parcelamento com totais maiores (K7); cancelamento com cobrança pendente (K2); segunda aprovação como exceção; concorrência; disputa (K4); relatórios (K5).
+Estorno **total** externo pelo painel (passo 9, ainda não decidido: com A-10 vira o caminho oficial e precisa ser provado); Pix (geração e abandono); parcelamento com totais maiores (K7); cancelamento com cobrança pendente (K2); segunda aprovação como exceção; concorrência; disputa (K4); relatórios (K5).
 
 ## 6. Achados no PR #9 (nenhum corrigido)
 
@@ -70,6 +71,18 @@ Cada item traz a evidência e a correção **sugerida**, para ser confirmada con
 ### A-5 — Estorno `unknown` não tem fluxo de encerramento
 - **Efeito:** 401/403 viram `unknown` e o valor fica reservado, sem tela ou ação administrativa para reconciliar, encerrar ou liberar (limitação conhecida do R-38).
 - **Sugestão:** ação administrativa auditada, com prova externa, para encerrar `unknown`.
+
+### A-10 — Decisão de produto: estorno do Checkout Pro só pelo painel do Mercado Pago
+- **Decisão (dono do projeto, 02/10/2026):** para pagamentos do **Checkout Pro**, o estorno é feito **apenas no painel do Mercado Pago**, não pelo admin da Infinity. A Infinity só **lê e reflete** o estorno externo.
+- **Motivo:** o estorno por API foi recusado em teste (D4; pode ser limite só do ambiente de teste), o painel funcionou, e o fluxo pela Infinity gerou o `unknown` preso (A-5). Menos pontos com poder de devolver dinheiro.
+- **Implementação pedida:**
+  1. Para pagamentos do Checkout Pro, **remover (ocultar/desativar) o botão "Estornar"** do admin e exibir a orientação: *"Estorne no painel do Mercado Pago; a Infinity atualiza sozinha."*
+  2. O **código de estorno não é apagado**: apenas desativado por configuração/regra, para reverter com facilidade. Estornos de outros meios de pagamento **não mudam** nesta fase.
+  3. **Garantir no servidor** (não só na tela) que a ação de estorno recusa pagamentos do Checkout Pro.
+  4. Resolver o `unknown` preso (A-5): ação administrativa auditada e justificada, com prova externa, para encerrar um estorno `unknown` e liberar o valor reservado. Estornos `unknown` já existentes continuam tratados com cuidado.
+  5. Revisar quem chamava `refundOrder`/estorno (pós-venda, trocas, devoluções) para Checkout Pro, e mostrar a mesma orientação.
+  6. Como o estorno passa a ser **externo**, a leitura precisa ser comprovada: estorno parcial já foi observado (seção 2); falta provar o **total** (status do pedido, estoque, `unknown`) e a notificação real de estorno. Sem registro de quem fez/por quê no Infinity: avaliar um registro manual opcional de motivo.
+- **Não pedido:** apagar o ledger de estornos nem as proteções de PR #8.
 
 ### A-6 — Datas assumem banco em UTC
 - **Onde:** `src/lib/db.ts` (`PrismaPg` sem tratamento de fuso).
@@ -98,7 +111,7 @@ Atualizar o roteiro com o que foi observado: estorno por API recusado em teste (
 
 ## 8. Instruções para quem for corrigir (modelo Opus 5.5)
 
-**Escopo:** corrigir A-1 a A-3 e A-5 a A-9 neste PR. **A-4 (K6)** exige análise de impacto e decisão do dono do projeto antes de mudar; entregar a análise e uma proposta, **sem alterar a regra de ambiente por conta própria**.
+**Escopo:** corrigir A-1 a A-3 e A-5 a A-10 neste PR (A-10 é decisão já tomada pelo dono do projeto; A-5 é resolvido dentro dela). **A-4 (K6)** exige análise de impacto e decisão do dono do projeto antes de mudar; entregar a análise e uma proposta, **sem alterar a regra de ambiente por conta própria**.
 
 **Regras (do `CLAUDE.md` e do histórico do PR):**
 - Responder em português do Brasil. Ler `PROJECT_CONTEXT.md` antes de mudanças relevantes.
