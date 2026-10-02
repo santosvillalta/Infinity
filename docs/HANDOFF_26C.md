@@ -819,18 +819,19 @@ os 3 restantes são não-regressão). Upgrade/rollback em `tests/db/r38-legacy-r
 | 10 | Rollout/rollback: a `20261010` remove o alvo `ON CONFLICT (payment_id, kind)` da aplicação anterior | incompatibilidade PROVADA em teste (o código anterior falha contra o schema novo, e vice-versa); troca coordenada obrigatória; todos os scripts de rollback (11 → 10 → 09 → 08 → 07 → 06) recusam com outra sessão conectada (drenagem) e travam as tabelas; identidades preservadas |
 
 ### Rollout e rollback coordenados (procedimento obrigatório — vale para TODAS as migrations R-37/R-38, 06–14)
-Não existe "voltar só a imagem": código e schema mudam juntos. **Sequência única de rollback (atualizada na 5ª revisão):
-14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — cada script recusa enquanto o seguinte estiver aplicado e com qualquer dado
+Não existe "voltar só a imagem": código e schema mudam juntos. **Sequência única de rollback (atualizada na 6ª revisão):
+15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — cada script recusa enquanto o seguinte estiver aplicado e com qualquer dado
 que a versão anterior não representa (as menções a sequências menores nas seções históricas abaixo/acima valiam no SHA daquela
 revisão).
 - **Rollout:** (1) manutenção na loja (sem checkout/estorno novos); (2) parar webhooks (o MP reenvia depois — o evento é
   idempotente), jobs e a aplicação; confirmar zero sessões no banco; (3) backup; (4) `pnpm db:migrate`; (5) subir a versão
   nova; (6) rodar `reconcile-refunds` até `REFUNDS_UNCONFIRMED` não listar efeitos pendentes NÃO retidos (a `20261011` e a
-  `20261013`/`20261014` reabrem obrigações; a barreira de cumprimento segura a expedição desses pedidos até convergirem; efeitos
+  `20261013`/`20261014` reabrem obrigações; a `20261015` deixa de aceitar origem nominal como prova — obrigações que só tinham
+  essa "prova" ficam retidas até uma consulta real; a barreira de cumprimento segura a expedição desses pedidos até convergirem; efeitos
   RETIDOS por falta de prova — `unproven_refund` — ficam para revisão humana e não impedem a saída da manutenção); (7) smoke e só
   então sair da manutenção.
-- **Rollback:** mesma drenagem (os scripts RECUSAM com outra sessão conectada) → scripts na ordem 14 → 13 → 12 → 11 → 10 → 09 →
-  08 → 07 → 06, até a versão desejada (cada um recusa sem alteração parcial se houver dado que a versão anterior não representa)
+- **Rollback:** mesma drenagem (os scripts RECUSAM com outra sessão conectada) → scripts na ordem 15 → 14 → 13 → 12 → 11 → 10 →
+  09 → 08 → 07 → 06, até a versão desejada (cada um recusa sem alteração parcial se houver dado que a versão anterior não representa)
   → imagem anterior → smoke.
 - **Restore de backup** não desfaz cobranças/estornos feitos no Mercado Pago depois do backup: antes de reabrir, conciliar
   esses pagamentos (§"Rollback e recuperação" acima).
@@ -874,7 +875,7 @@ falham**), `tests/e2e/r38.spec.ts` (desktop 1280 px e celular 390 px).
 (listagem completa, consistência, semântica de valores divergentes, saldo do gateway — R-06). Não há preview publicado: as
 telas do item 4 foram validadas no build de produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
 
-**Rollout/rollback:** sequência (no SHA desta revisão) 12 → 11 → 10 → 09 → 08 → 07 → 06 — hoje 14 → … → 06 (§"Rollout e rollback coordenados"); o procedimento coordenado (manutenção + drenagem + backup +
+**Rollout/rollback:** sequência (no SHA desta revisão) 12 → 11 → 10 → 09 → 08 → 07 → 06 — hoje 14 → … → 06 (§"Rollout e rollback coordenados" — hoje 15 → … → 06); o procedimento coordenado (manutenção + drenagem + backup +
 migrate + job até convergir) não muda. O rollback da 12 recusa com qualquer evidência gravada, valor informado ou id rebaixado
 por ela. **Reparo:** `SELECT r38_demote_unproven_provider_ids();` (idempotente) + job `reconcile-refunds` (converge
 obrigações e pagamentos com evidência, sem POST).
@@ -916,8 +917,8 @@ produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
 ## R-38 — 5ª revisão do PR #8 (sobre `4988802`, 02/10/2026)
 
 Migration ADITIVA `20261014120000_r38_refund_effects_guard` + rollback `docs/rollback/20261014120000_r38_refund_effects_guard.down.sql`.
-`20261010`–`20261013` NÃO foram editadas; o rollback da 13 passou a recusar enquanto a 14 estiver aplicada. Sequência única:
-**14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** (unificada nos cabeçalhos dos scripts e em §"Rollout e rollback coordenados").
+`20261010`–`20261013` NÃO foram editadas; o rollback da 13 passou a recusar enquanto a 14 estiver aplicada. Sequência única naquele SHA:
+**14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — hoje 15 → … → 06 (unificada nos cabeçalhos dos scripts e em §"Rollout e rollback coordenados").
 Testes: `tests/db/r38-review5.test.ts` (7, concorrência com barreira determinística, quarentena em execução, observadores),
 `tests/db/r38-review5-upgrade.test.ts` (2, banco DESCARTÁVEL: estado histórico construído no SCHEMA ANTERIOR por rollback real
 de 14 e 13 + SQL no formato antigo, depois `prisma migrate deploy` e o job real), `r38-review4.test.ts` (2 casos endurecidos),
@@ -948,3 +949,47 @@ mais de um candidato aprovado continua sem efeito automático. **Observação fo
 `stage26a.spec.ts` (atendimento, "relógio recomeçou") falhou uma vez com erro de hidratação React #418 na fila do admin; o spec
 isolado passou (5/5) e a execução completa seguinte passou (107 + 3 pulados) — causa não identificada, código não tocado por este
 PR; registrado, não tratado como causa raiz. Sem mudança de interface do cliente nesta rodada (só texto da prontidão no painel).
+
+## R-38 — 6ª revisão do PR #8 (sobre `75e1dc1`, 02/10/2026): prova NOVA em pagamento JÁ terminal
+
+Migration ADITIVA `20261015120000_r38_provider_status_confirmation` + rollback
+`docs/rollback/20261015120000_r38_provider_status_confirmation.down.sql`; 10–14 NÃO editadas; o rollback da 14 passou a recusar
+enquanto a 15 estiver aplicada. **Sequência única: 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06.** A migration é necessária:
+a prova precisa de um registro DURÁVEL que não depende de mudança de status (a transação só existe quando o status muda) e a
+função de prova (da 14, já aplicável) precisa deixar de aceitar origem nominal — só uma migration nova troca a função sem editar a 14.
+
+**Achado:** `applyPaymentStatus` só gravava `payment_transactions` quando o status mudava, e a 14 aceitava transação de
+webhook/consulta como prova: uma confirmação REAL de `refunded` sobre pagamento já `refunded` sem prova não acrescentava nada.
+Caminho concreto: `verifyExceptionAtGateway` obtinha a lista aprovada cobrindo o total, calculava `refund_confirmed`, DESCARTAVA a
+lista e reaplicava o mesmo status — obrigação seguia `unproven_refund`, exceção aberta.
+
+**Correção:**
+- `payment_provider_confirmations` (pagamento, cobrança, status terminal, valor, via): a confirmação EFETIVAMENTE recebida numa
+  consulta real (webhook → GET do pagamento, polling, verificação de exceção, conciliação da criação) é gravada em
+  `applyPaymentStatus`, sob o lock pedido → pagamento, MESMO SEM mudança de status, só se a resposta for da MESMA cobrança (id
+  externo revalidado), do MESMO valor e com o status terminal que o pagamento tem agora; idempotente (replay não duplica prova
+  nem auditoria `payment.provider_confirmation.recorded`). Divergente (outra cobrança, outro valor, status não terminal) ⇒ nada.
+- `ProviderConfirmation` só é passada por quem consultou (`handleWebhook`, `pollPendingPayments`, `attachProviderPayment` em
+  webhook/conciliação, `verifyExceptionAtGateway`). Status local, `source` nominal e corpo de webhook nunca são prova — a função
+  `payment_refund_effects_proven` deixou de aceitar transação de origem nominal (saída confirmada ≥ pago OU confirmação registrada).
+- `incorporateProviderRefunds` = CAMINHO COMUM da evidência externa: revalida a cobrança sob lock, grava por id
+  (`recordProviderRefunds`; sem valor/data; nenhum estorno local; nenhum POST) e converge (aprovado/parcial → saída confirmada;
+  terminal → efeitos). Usado pelo webhook/consulta (`observeProviderRefunds`) e pela verificação de exceção (a lista real deixa de
+  ser descartada — inclusive a insuficiente, que fica como evidência por id sem efeito terminal).
+- Dado histórico: nenhuma confirmação é inventada a partir de transações antigas; obrigação pendente que só tinha essa "prova" fica
+  RETIDA até uma consulta real ou saída confirmada (revisão humana visível na prontidão).
+
+**Testes:** `tests/db/r38-review6.test.ts` (7). No SHA revisado **6 falham** (5 financeiras, 1 só de forma do retorno; nenhuma por
+schema) — classificação, comandos, logs sanitizados e diff completo dos shims em `docs/evidence/r38-review6/README.md` (inclui a
+reprodução RECLASSIFICADA da 5ª revisão em `4988802`: 11 de 27, 9 financeiras, 2 de classificação/auditoria, 0 de schema).
+Ajustes em testes existentes (sem asserção removida): `r38-review5.test.ts` passa a declarar a confirmação nos eventos que simulam
+uma consulta ao gateway e ordena as asserções financeiras antes das de forma/versão; o caso de conciliação ganhou um estorno com id
+inédito (antes o upsert idempotente mascarava a atribuição indevida); `r37-review-blockers.test.ts` (lista real parcial de R$ 30)
+passa a exigir o estado verdadeiro — cobrança PARCIALMENTE estornada, evidência gravada por id, exceção aberta, nenhuma obrigação
+terminal; a fixture E2E (`prepare-stage25 --paid-states-probe`) declara a confirmação simulada do gateway.
+
+**#418 (atendimento do painel):** causa INDETERMINADA — ver `docs/evidence/r38-review6/README.md` (ocorrência única, trace
+perdido por sobrescrita, 5 tentativas de reprodução sem falha, componentes examinados, procedimento de coleta na próxima vez).
+
+**Limites:** a confirmação depende da semântica real do status do MP (R-06); retenções seguem sem fluxo de encerramento na
+interface; o legado sem identidade com mais de um candidato continua sem efeito automático.

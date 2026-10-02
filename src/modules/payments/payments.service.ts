@@ -135,12 +135,35 @@ async function settleApprovedPayment(tx: Tx, orderId: string, paymentId: string,
  * Aplica um status de pagamento: grava transação, atualiza o pagamento e — se aprovado — liquida pedido e estoque NA MESMA
  * transação (pedido travado antes do pagamento). Idempotente: repetir o mesmo status não duplica movimento nem transição.
  */
-export async function applyPaymentStatus(paymentId: string, requested: PaymentStatus, ctx: { source: "create" | "webhook" | "poll" | "manual" | "refund"; externalEventId?: string | null; feeCents?: number | null; netCents?: number | null; raw?: unknown }) {
+/**
+ * R-38 (6ª revisão) — o que o GATEWAY efetivamente respondeu numa CONSULTA real (GET do pagamento: webhook → consulta, polling,
+ * verificação de exceção, conciliação da criação). Só quem consultou passa isto; status local, `source` nominal e corpo de
+ * webhook nunca são confirmação.
+ */
+export type ProviderConfirmation = { externalId: string; status: PaymentStatus; amountCents: number | null | undefined; via: "webhook_query" | "poll_query" | "exception_verify" | "creation_reconcile" };
+const TERMINAL_REFUND = ["refunded", "chargeback"] as const;
+/**
+ * Incorpora a confirmação recebida como PROVA durável (`payment_provider_confirmations`), sob o lock pedido → pagamento do
+ * chamador e MESMO SEM mudança de status: só se for da MESMA cobrança (id externo revalidado), do MESMO valor e com o status
+ * terminal que o pagamento tem agora. Idempotente (replay = nada novo, sem auditoria repetida).
+ */
+async function recordProviderConfirmation(tx: Tx, p: { id: string; order_id: string; external_id: string | null; amount_cents: number }, status: PaymentStatus, c: ProviderConfirmation) {
+  if (!(TERMINAL_REFUND as readonly string[]).includes(c.status) || c.status !== status) return "not_terminal_or_divergent";
+  if (!p.external_id || c.externalId !== p.external_id) return "other_charge";
+  if (c.amountCents == null || c.amountCents !== p.amount_cents) return "amount_divergent";
+  const rows = await tx.$queryRaw<{ id: string }[]>`INSERT INTO payment_provider_confirmations (payment_id, external_id, status, amount_cents, via)
+    VALUES (${p.id}::uuid, ${c.externalId}, ${c.status}, ${c.amountCents}, ${c.via}) ON CONFLICT (payment_id, external_id, status) DO NOTHING RETURNING id`;
+  if (rows.length) await audit({ actorType: "system", action: "payment.provider_confirmation.recorded", entityType: "payment", entityId: p.id,
+    after: { orderId: p.order_id, externalId: c.externalId, status: c.status, amountCents: c.amountCents, via: c.via } }, tx);
+  return rows.length ? "recorded" : "already";
+}
+
+export async function applyPaymentStatus(paymentId: string, requested: PaymentStatus, ctx: { source: "create" | "webhook" | "poll" | "manual" | "refund"; externalEventId?: string | null; feeCents?: number | null; netCents?: number | null; raw?: unknown; confirmation?: ProviderConfirmation }) {
   const head = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
   if (!head) throw new NotFoundError("Pagamento");
   const result = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${head.orderId}::uuid FOR UPDATE`;
-    const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string; amount_cents: number }[]>`SELECT id, status, order_id, amount_cents FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+    const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string; amount_cents: number; external_id: string | null }[]>`SELECT id, status, order_id, amount_cents, external_id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
     let changed = false;
     // R-38: efeito de ESTORNO = agregado do ledger recalculado SOB O LOCK que aplica o estado (dois estornos concluindo juntos
     // nunca gravam um cálculo antigo) e monotônico (estornado por inteiro/contestado nunca regride para parcial)
@@ -155,7 +178,9 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
     }
     // liquida SEMPRE que o pagamento está aprovado (mesmo sem mudança): repara uma queda anterior, sem duplicar nada
     const settlement = (changed ? next : p.status) === "approved" ? await settleApprovedPayment(tx, p.order_id, p.id, ctx.source, changed) : null;
-    return { changed, orderId: p.order_id, previous: p.status, settlement, next };
+    // R-38 (6ª revisão): a confirmação REAL do gateway vira prova durável mesmo sem mudança de status (revalidada sob este lock)
+    const confirmation = ctx.confirmation ? await recordProviderConfirmation(tx, p, changed ? next : p.status, ctx.confirmation) : null;
+    return { changed, orderId: p.order_id, previous: p.status, settlement, next, confirmation };
   });
   const next = result.next;
   if (result.settlement?.moved) {
@@ -165,8 +190,8 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
   }
   // R-38 (4ª revisão): o banco gravou a OBRIGAÇÃO DURÁVEL (trigger) na mesma transação que estornou o pagamento; os efeitos
   // são cumpridos aqui e, se o processo cair no meio, pelo job (`completePendingPaymentRefundEffects`)
-  if (next === "refunded" || next === "chargeback") await completePaymentRefundEffects(paymentId, ctx.source, result.changed);
-  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous };
+  if (next === "refunded" || next === "chargeback" || result.confirmation === "recorded") await completePaymentRefundEffects(paymentId, ctx.source, result.changed);
+  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous, confirmation: result.confirmation };
 }
 
 /** Retenção da obrigação de efeitos (pendente, visível; nunca confundida com conclusão ou descarte legítimo). */
@@ -473,7 +498,10 @@ export async function attachProviderPayment(paymentId: string, remote: Omit<Paym
     }
     throw e;
   });
-  if (r.ok) await applyPaymentStatus(paymentId, remote.status, { source: source === "create" ? "create" : source === "webhook" ? "webhook" : "poll", externalEventId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw });
+  // R-38 (6ª revisão): webhook/conciliação chegam aqui com a resposta de uma CONSULTA real ao gateway; a resposta da criação não
+  // traz valor confirmado (nunca é prova de estorno)
+  if (r.ok) await applyPaymentStatus(paymentId, remote.status, { source: source === "create" ? "create" : source === "webhook" ? "webhook" : "poll", externalEventId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw,
+    ...(source === "create" ? {} : { confirmation: { externalId: remote.externalId, status: remote.status, amountCents: remote.amountCents, via: source === "webhook" ? "webhook_query" as const : "creation_reconcile" as const } }) });
   return r;
 }
 
@@ -547,7 +575,8 @@ export async function handleWebhook(provider: string, headers: Record<string, st
       await audit({ actorType: "system", action: "payment.webhook.amount_mismatch", entityType: "payment", entityId: payment.id, after: { expected: payment.amountCents, received: remote.amountCents } });
       return { accepted: true, duplicated, processed: false, reason: "valor divergente", httpStatus: 200 };
     }
-    const applied = await applyPaymentStatus(payment.id, remote.status, { source: "webhook", externalEventId: externalId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw });
+    const applied = await applyPaymentStatus(payment.id, remote.status, { source: "webhook", externalEventId: externalId, feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw,
+      confirmation: { externalId: remote.externalId, status: remote.status, amountCents: remote.amountCents, via: "webhook_query" } });   // consulta real (o corpo nunca decide)
     // 26C.3: o Mercado Pago avisa o PAGAMENTO quando um estorno acontece — evidência nova para estornos sem resultado final.
     // Só consulta (nunca cria estorno); falha aqui não derruba o webhook (o job concilia depois).
     await reconcileRefundsForPayment(payment.id).catch(() => undefined);
@@ -579,7 +608,8 @@ export async function pollPendingPayments(olderThanMinutes: number = paymentsCon
     if (!gateway.isConfigured()) continue;
     try {
       const remote = await gateway.getPayment(p.externalId!);
-      const r = await applyPaymentStatus(p.id, remote.status, { source: "poll", feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw });
+      const r = await applyPaymentStatus(p.id, remote.status, { source: "poll", feeCents: remote.feeCents, netCents: remote.netCents, raw: remote.raw,
+        confirmation: { externalId: remote.externalId, status: remote.status, amountCents: remote.amountCents, via: "poll_query" } });
       if (r.changed) changed += 1;
     } catch { /* gateway indisponível: tenta na próxima rodada */ }
   }

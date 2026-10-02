@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261013120000_r38_refund_effects_obligation (R-38, 4ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES
--- do rollback de 20261012 (sequência: 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está
+-- do rollback de 20261012 (sequência: 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está
 -- aplicado). FAIL-CLOSED — o código anterior:
 --   · não conhece a obrigação durável dos efeitos de pagamento estornado/contestado: obrigação PENDENTE seria perdida
 --     (pedido pago com pagamento estornado, estoque não devolvido) ⇒ recusa se houver alguma;

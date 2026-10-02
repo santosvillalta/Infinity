@@ -25,6 +25,7 @@ const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).hr
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
 process.env.DATABASE_URL = tmpUrl;                                    // os serviços (importados DEPOIS) usam o banco descartável
 const down = (name: string) => { const f = path.resolve(`docs/rollback/${name}.down.sql`); return existsSync(f) ? readFileSync(f, "utf8") : null; };
+const DOWN_15 = down("20261015120000_r38_provider_status_confirmation");
 const DOWN_14 = down("20261014120000_r38_refund_effects_guard");
 const DOWN_13 = down("20261013120000_r38_refund_effects_obligation")!;
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"], { env: { ...process.env, DATABASE_URL: tmpUrl }, stdio: "pipe", encoding: "utf8" });
@@ -91,7 +92,7 @@ beforeAll(async () => {
   }
   // ---- SCHEMA ANTERIOR (rollback real): estado histórico no formato antigo
   const run = async (sql: string | null) => { if (!sql) return; try { await c.query(sql); } catch (e) { await c.query("ROLLBACK"); throw e; } };
-  await run(DOWN_14); await run(DOWN_13);
+  await run(DOWN_15); await run(DOWN_14); await run(DOWN_13);
   expect((await q<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'payments' AND column_name = 'refund_effects_due_at'`)).n).toBe(0);
   // H1: legado 50 sem id + a mesma operação observada 50; agregado ANTIGO = estornado; queda antes do pedido
   const half = Math.floor(H.H1.amount / 2);
@@ -121,7 +122,7 @@ afterAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.end();
 });
 
-describe("upgrade real (20261013 + 20261014) sobre dado histórico", () => {
+describe("upgrade real (20261013 + 20261014 + 20261015) sobre dado histórico", () => {
   it("backfill: obrigação reaberta para H1, H1P (pedido pago) e H2 (pedido estornado com estoque pendente — além do status do pedido); controles intocados; H1 classificado como sem saída confirmada", async () => {
     for (const k of ["H1", "H1P", "H2"] as const) expect(await ob(H[k].paymentId)).toMatchObject({ due: true });
     for (const k of ["H2OK", "H2S"] as const) expect(await ob(H[k].paymentId)).toMatchObject({ due: false });

@@ -48,6 +48,9 @@ async function crashOn(name: string, when: string, run: () => Promise<unknown>) 
   try { await expect(run()).rejects.toThrow(/queda simulada/); }
   finally { await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${name} ON orders`); await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${name}()`); }   // "reinício"
 }
+/** Status terminal CONFIRMADO por consulta ao gateway (6ª revisão: só isso — ou saída confirmada — é prova). */
+const confirmed = (externalId: string, status: "refunded" | "chargeback", amountCents: number) =>
+  ({ source: "webhook" as const, confirmation: { externalId, status, amountCents, via: "webhook_query" as const } });
 const toRefunded = (orderId: string) => `NEW.status = 'refunded' AND OLD.status <> 'refunded' AND NEW.id = '${orderId}'`;
 /** Pausa o PRÓXIMO trabalhador que ler a obrigação; os seguintes passam direto. */
 function pauseNextEffectsWorker() {
@@ -70,20 +73,24 @@ describe("3 — confirmação da obrigação sob concorrência", () => {
   it("trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)", async () => {
     const o = await paidOrder("cc-chg");
     const sales = await movements(o.orderId, "sale");
-    await crashOn("r38t5_a", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "refunded", { source: "webhook" }));
+    await crashOn("r38t5_a", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "refunded", confirmed(o.ext, "refunded", o.amount)));
     const v1 = (await ob(o.paymentId)).v;
     expect(await ob(o.paymentId)).toMatchObject({ due: true, hold: null });
     const w = pauseNextEffectsWorker();
     const worker = Pay.completePaymentRefundEffects(o.paymentId, "job");
     await w.hit;                                                                                     // leu refunded/v1
-    await crashOn("r38t5_b", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "chargeback", { source: "webhook" }));
+    await crashOn("r38t5_b", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "chargeback", confirmed(o.ext, "chargeback", o.amount)));
     expect(await payment(o.paymentId)).toMatchObject({ status: "chargeback" });
-    expect(Number((await ob(o.paymentId)).v)).toBeGreaterThan(Number(v1));                         // obrigação NOVA (versão)
     w.release();
-    expect(await worker).toMatchObject({ outcome: "held", reason: "status_changed", done: false });
-    expect(await ob(o.paymentId)).toMatchObject({ due: true, hold: null });                          // a obrigação atual segue intacta
+    const stale = await worker;
+    // FINANCEIRO primeiro: a obrigação atual (chargeback) segue pendente; pedido/estoque intactos até o job
+    expect((await ob(o.paymentId)).due).toBe(true);
     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
     expect(await movements(o.orderId, "cancellation")).toBe(0);
+    // classificação/versão
+    expect(stale).toMatchObject({ outcome: "held", reason: "status_changed", done: false });
+    expect(await ob(o.paymentId)).toMatchObject({ due: true, hold: null });
+    expect(Number((await ob(o.paymentId)).v)).toBeGreaterThan(Number(v1));                         // obrigação NOVA (versão)
     await parkOthers([o.paymentId]);
     await reconcilePendingRefunds(later(2));                                                         // reinício + job
     expect(await order(o.orderId)).toMatchObject({ status: "refunded" });
@@ -98,7 +105,7 @@ describe("3 — confirmação da obrigação sob concorrência", () => {
   it("obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria", async () => {
     const o = await paidOrder("cc-reopen");
     const sales = await movements(o.orderId, "sale");
-    await crashOn("r38t5_c", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "refunded", { source: "webhook" }));
+    await crashOn("r38t5_c", toRefunded(o.orderId), () => Pay.applyPaymentStatus(o.paymentId, "refunded", confirmed(o.ext, "refunded", o.amount)));
     const w = pauseNextEffectsWorker();
     const worker = Pay.completePaymentRefundEffects(o.paymentId, "job");
     await w.hit;
@@ -119,7 +126,7 @@ describe("3 — confirmação da obrigação sob concorrência", () => {
     const extra = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "approved", amountCents: o.amount, externalId: nextGatewayId(), creationStatus: "failed" } });
     await db.paymentTransaction.create({ data: { paymentId: extra.id, kind: "webhook", statusBefore: "pending", statusAfter: "approved" } });
     await db.paymentException.create({ data: { orderId: o.orderId, paymentId: extra.id, kind: "unmatched_provider_payment", detail: { reason: "order_already_paid", externalId: extra.externalId } } });
-    await Pay.applyPaymentStatus(extra.id, "refunded", { source: "webhook" });
+    await Pay.applyPaymentStatus(extra.id, "refunded", confirmed(extra.externalId!, "refunded", o.amount));
     expect(await ob(extra.id)).toMatchObject({ due: false, hold: null });
     expect(await db.auditLog.count({ where: { action: "payment.refund_effects_discarded", entityId: extra.id, after: { path: ["reason"], equals: "additional_charge" } } })).toBe(1);
     expect(await order(o.orderId)).toMatchObject({ status: "paid", settledPaymentId: o.paymentId });
@@ -131,7 +138,8 @@ describe("3 — confirmação da obrigação sob concorrência", () => {
     await db.order.update({ where: { id: o.orderId }, data: { settledPaymentId: null } });
     const b = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "approved", amountCents: o.amount, externalId: nextGatewayId(), creationStatus: "failed" } });
     await db.paymentTransaction.create({ data: { paymentId: b.id, kind: "webhook", statusBefore: "pending", statusAfter: "approved" } });
-    await Pay.applyPaymentStatus(b.id, "refunded", { source: "webhook" });
+    await Pay.applyPaymentStatus(b.id, "refunded", confirmed(b.externalId!, "refunded", o.amount));
+    expect((await ob(b.id)).due).toBe(true);                                                          // pendência NÃO descartada
     expect(await ob(b.id)).toMatchObject({ due: true, hold: "ambiguous_identity" });
     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
     expect(await movements(o.orderId, "cancellation")).toBe(0);
@@ -185,8 +193,9 @@ describe("4 — correlação externa recusada nos observadores (troca do id exte
     fake.panel(o.ext, o.amount);
     const list = fake.listRefunds.bind(fake);
     fake.listRefunds = async (ext) => { const r = await list(ext); await db.payment.update({ where: { id: o.paymentId }, data: { externalId: nextGatewayId() } }); return r; };
-    expect(await observeProviderRefunds(o.paymentId, "webhook")).toMatchObject({ observed: 0, correlation: "rejected" });
-    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } })).toBe(0);
+    const r = await observeProviderRefunds(o.paymentId, "webhook");
+    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } })).toBe(0);   // nada atribuído (financeiro)
+    expect(r).toMatchObject({ observed: 0, correlation: "rejected" });
     expect(await payment(o.paymentId)).toMatchObject({ status: "approved" });
     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
   });
@@ -195,11 +204,13 @@ describe("4 — correlação externa recusada nos observadores (troca do id exte
     fake.refundModes = ["exec_timeout"];
     const out = await requestRefund(admin, { orderId: o.orderId, reason: "adjustment", amountCents: 4_000, idempotencyKey: randomUUID() });
     expect(out.status).toBe("unknown");
+    fake.panel(o.ext, 1_000);                                                                        // estorno NOVO na lista (id inédito)
     const list = fake.listRefunds.bind(fake);
     fake.listRefunds = async (ext) => { const x = await list(ext); await db.payment.update({ where: { id: o.paymentId }, data: { externalId: nextGatewayId() } }); return x; };
     const obsBefore = await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } });
-    expect(await reconcileRefund(out.refundId, { trigger: "manual", actor: admin })).toMatchObject({ status: "unknown", code: "query_correlation_changed", changed: false });
-    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } })).toBe(obsBefore);
+    const rec = await reconcileRefund(out.refundId, { trigger: "manual", actor: admin });
+    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } })).toBe(obsBefore);   // nada atribuído (financeiro)
+    expect(rec).toMatchObject({ status: "unknown", code: "query_correlation_changed", changed: false });
     expect(await db.paymentRefund.findUniqueOrThrow({ where: { id: out.refundId } })).toMatchObject({ status: "unknown" });
     expect(fake.posts).toBe(1);
   });

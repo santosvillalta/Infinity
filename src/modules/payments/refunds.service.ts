@@ -666,21 +666,35 @@ export async function reconcileRefundsForPayment(paymentId: string) {
  * observados). Nenhum POST. Falha da consulta = nada muda.
  */
 export async function observeProviderRefunds(paymentId: string, source: string) {
-  const p = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true, gateway: true, externalId: true, status: true } });
+  const p = await db.payment.findUnique({ where: { id: paymentId }, select: { gateway: true, externalId: true } });
   if (!p?.externalId) return { observed: 0 };
   const gw = getGateway(p.gateway);
   if (!gw.isConfigured()) return { observed: 0 };
-  const list = await gw.listRefunds(p.externalId);
-  const recorded = await db.$transaction(async (tx) => {
-    await lockOrderPaymentAny(tx, p.orderId);
-    // R-38 (5ª revisão): a lista é do id externo CONSULTADO — se mudou (escritor direto/reparo), nada é atribuído
-    const [cur] = await tx.$queryRaw<{ external_id: string | null; order_id: string }[]>`SELECT external_id, order_id FROM payments WHERE id = ${paymentId}::uuid`;
-    if (!cur || cur.external_id !== p.externalId || cur.order_id !== p.orderId) return false;
+  return incorporateProviderRefunds(paymentId, p.externalId, await gw.listRefunds(p.externalId), source);
+}
+
+/**
+ * CAMINHO COMUM da evidência externa (R-38, 6ª revisão): incorpora a lista de estornos que o gateway devolveu para a cobrança
+ * `queriedExternalId` (consulta REAL feita pelo chamador — webhook, verificação de exceção, polling) e converge, sem POST:
+ *   1. sob pedido → pagamento, revalida que o pagamento ainda é desta cobrança (id externo) — senão nada é atribuído
+ *      (troca de id externo só por escritor direto/reparo);
+ *   2. grava cada estorno por IDENTIDADE (`recordProviderRefunds`; nunca por valor/data; nenhum estorno local criado);
+ *   3. converge: aprovado/parcial → estado pela saída confirmada; estornado/contestado → efeitos (a lista pode ser a PROVA que
+ *      faltava a um pagamento retido sem prova — `payment_refund_effects_proven`).
+ */
+export async function incorporateProviderRefunds(paymentId: string, queriedExternalId: string, list: ProviderRefund[], source: string) {
+  const status = await db.$transaction(async (tx) => {
+    const [h] = await tx.$queryRaw<{ order_id: string }[]>`SELECT order_id FROM payments WHERE id = ${paymentId}::uuid`;
+    if (!h) return null;
+    await lockOrderPaymentAny(tx, h.order_id);
+    const [cur] = await tx.$queryRaw<{ external_id: string | null; order_id: string; status: string }[]>`SELECT external_id, order_id, status::text AS status FROM payments WHERE id = ${paymentId}::uuid`;
+    if (!cur || cur.external_id !== queriedExternalId || cur.order_id !== h.order_id) return null;
     await recordProviderRefunds(tx, paymentId, list, source);
-    return true;
+    return cur.status;
   });
-  if (!recorded) return { observed: 0, correlation: "rejected" as const };
-  if (list.length && (p.status === "approved" || p.status === "partially_refunded")) await applyPaymentStatus(paymentId, "partially_refunded", { source: "refund", raw: { evidence: source } });
+  if (status === null) return { observed: 0, correlation: "rejected" as const };
+  if (list.length && (status === "approved" || status === "partially_refunded")) await applyPaymentStatus(paymentId, "partially_refunded", { source: "refund", raw: { evidence: source } });
+  else if (status === "refunded" || status === "chargeback") await completePaymentRefundEffects(paymentId, source);
   return { observed: list.length };
 }
 

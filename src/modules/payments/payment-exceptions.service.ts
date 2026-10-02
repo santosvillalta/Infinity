@@ -125,19 +125,26 @@ export async function verifyExceptionAtGateway(user: SessionUser, exceptionId: s
   const chargeId = (e.detail as { externalId?: string | null }).externalId ?? e.payment.externalId;
   if (!chargeId) throw new ConflictError("Esta exceção não tem cobrança identificada no gateway para verificar.", "exception");
   const { getGateway, applyPaymentStatus } = await import("./payments.service");
+  const { incorporateProviderRefunds } = await import("./refunds.service");
   const gw = getGateway(e.payment.gateway);
   const remote = await gw.getPayment(chargeId);                          // falha/timeout: propaga — nada é alterado
   let code = "still_held"; let refundedCents: number | null = null;
+  const own = chargeId === e.payment.externalId;                         // a cobrança da exceção é a do pagamento local
   if (remote.externalId !== chargeId) code = "provider_id_mismatch";
   else if (remote.status === "refunded") {
     const refunds = await gw.listRefunds(chargeId);
+    // R-38 (6ª revisão): a lista REAL entra pelo caminho comum de evidência (por id, revalidando a cobrança sob lock) — antes
+    // era descartada e um pagamento já "refunded" sem prova continuava retido com a exceção aberta
+    if (own) await incorporateProviderRefunds(e.payment.id, chargeId, refunds, "exception_verify");
     refundedCents = refunds.filter((r) => r.status === "approved").reduce((sum, r) => sum + r.amountCents, 0);
     code = remote.amountCents != null && refundedCents >= remote.amountCents ? "refund_confirmed" : "refund_amount_unconfirmed";
   } else if (remote.status === "cancelled" || remote.status === "rejected" || remote.status === "chargeback") code = `provider_${remote.status}`;
   const confirmed = code === "refund_confirmed" || code.startsWith("provider_") && code !== "provider_id_mismatch";
-  if (confirmed && chargeId === e.payment.externalId) {
-    // a cobrança é a do pagamento local: a situação real entra pelo fluxo de sempre (resolve as exceções dela)
-    await applyPaymentStatus(e.payment.id, remote.status, { source: "poll", raw: remote.raw });
+  if (confirmed && own) {
+    // a cobrança é a do pagamento local: a situação real entra pelo fluxo de sempre (resolve as exceções dela), com a
+    // CONFIRMAÇÃO desta consulta (prova durável mesmo sem mudança de status; revalidada sob lock)
+    await applyPaymentStatus(e.payment.id, remote.status, { source: "poll", raw: remote.raw,
+      confirmation: { externalId: remote.externalId, status: remote.status, amountCents: remote.amountCents, via: "exception_verify" } });
   } else if (confirmed) {
     await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${e.orderId}::uuid FOR UPDATE`;

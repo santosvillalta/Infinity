@@ -983,6 +983,7 @@ model Payment {
   refundEffectsVersion  Int       @default(0) @map("refund_effects_version")
   /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
   refundEffectsHold     String?   @map("refund_effects_hold")
+  providerConfirmations PaymentProviderConfirmation[]
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
@@ -1906,3 +1907,20 @@ model ProviderRefundObservation {
   @@unique([paymentId, providerRefundId], map: "provider_refund_observations_uq")
   @@map("provider_refund_observations")
 }
+
+/// R-38 (6ª revisão): confirmação EFETIVAMENTE recebida do gateway (consulta real) para o status terminal de um pagamento —
+/// gravada sob lock (mesma cobrança, mesmo valor), mesmo sem mudança de status; prova para os efeitos do estorno/contestação.
+model PaymentProviderConfirmation {
+  id          String   @id @default(uuid()) @db.Uuid
+  paymentId   String   @map("payment_id") @db.Uuid
+  externalId  String   @map("external_id")
+  status      String
+  amountCents Int      @map("amount_cents")
+  via         String
+  confirmedAt DateTime @default(now()) @map("confirmed_at") @db.Timestamptz
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, externalId, status], map: "payment_provider_confirmations_uq")
+  @@map("payment_provider_confirmations")
+}
+

@@ -129,7 +129,9 @@ async function main() {
     const rp = await db.payment.create({ data: { orderId: r.id, gateway: "fixture", method: "pix", status: "pending", amountCents: ro.totalCents, externalId: `fx-qr-${r.id.slice(0, 8)}`,
       pixQrCode: "00020126-QR-ANTIGO-DE-TESTE", pixQrBase64: null } });
     await applyPaymentStatus(rp.id, "approved", { source: "manual", raw: { fixture: true } });
-    await applyPaymentStatus(rp.id, "refunded", { source: "webhook", raw: { fixture: true } });
+    // R-38 (6ª revisão): o "gateway de teste" confirmou o estorno total (consulta simulada) — origem nominal não é prova
+    await applyPaymentStatus(rp.id, "refunded", { source: "webhook", raw: { fixture: true },
+      confirmation: { externalId: rp.externalId!, status: "refunded", amountCents: ro.totalCents, via: "webhook_query" } });
     // R-38 (4ª revisão): estorno que chega ANTES da aprovação local (evento fora de ordem) — o pedido continua AGUARDANDO
     // pagamento e a tentativa guarda o QR do Pix / o boleto antigos: o instrumento encerrado nunca pode aparecer
     const fid = fabio.id;
@@ -138,7 +140,8 @@ async function main() {
       const t = await db.order.findUniqueOrThrow({ where: { id: x.id }, select: { totalCents: true } });
       const cp = await db.payment.create({ data: { orderId: x.id, gateway: "fixture", method, status: "pending", amountCents: t.totalCents, externalId: `fx-cl-${method}-${x.id.slice(0, 8)}`,
         ...(method === "pix" ? { pixQrCode: "00020126-QR-ANTIGO-DE-TESTE" } : { boletoUrl: "https://exemplo.invalid/boleto-antigo", boletoBarcode: "23790000000000000000000000000000000000000000" }) } });
-      await applyPaymentStatus(cp.id, "refunded", { source: "webhook", raw: { fixture: true } });
+      await applyPaymentStatus(cp.id, "refunded", { source: "webhook", raw: { fixture: true },
+        confirmation: { externalId: cp.externalId!, status: "refunded", amountCents: t.totalCents, via: "webhook_query" } });
       return { orderId: x.id, orderNumber: x.number };
     };
     const closedPix = await closed("pix"); const closedBoleto = await closed("boleto");
