@@ -159,7 +159,7 @@ describe("rota de retorno /pedido/[id]/retorno-mp", () => {
     const r = await ret(id, `?payment_id=${charge}&status=approved&collection_status=approved&preference_id=${pref.preferenceId}&next=https://evil.example.com&redirect=//evil.example.com`);
     expect(r.status).toBe(303);
     const loc = new URL(r.headers.get("location")!);
-    expect(loc.host).toBe("localhost:3200");
+    expect(loc.origin).toBe(new URL(CS.checkoutReturnUrl(id)).origin);                // site configurado (A-1), não o host da requisição
     expect(loc.pathname + loc.search).toBe(`/pedido/${id}?retorno=mp`);
     expect((await db.payment.findFirstOrThrow({ where: { orderId: id } })).status).toBe("pending");   // a consulta decidiu
     expect((await db.order.findUniqueOrThrow({ where: { id } })).status).toBe("awaiting_payment");
@@ -177,5 +177,16 @@ describe("rota de retorno /pedido/[id]/retorno-mp", () => {
     const r = await ret(id, `?payment_id=${charge}`);
     expect(new URL(r.headers.get("location")!).pathname).toBe(`/pedido/${id}`);
     expect(fake.getChargeCalls).toBe(calls);
+  });
+  it("A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO", async () => {
+    CS.setCheckoutProForTests({ env: { ...ON, NEXT_PUBLIC_SITE_URL: "https://loja-homolog.exemplo.com.br" } });
+    const id = await newOrder(); asBrowserOf(id);
+    const interna = (oid: string) => returnRoute(new NextRequest(`https://localhost:3000/pedido/${oid}/retorno-mp`), { params: Promise.resolve({ id: oid }) });
+    const r = await interna(id);
+    expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toBe(`https://loja-homolog.exemplo.com.br/pedido/${id}?retorno=mp`);
+    asBrowserOf(null);
+    expect((await interna(id)).headers.get("location")).toBe("https://loja-homolog.exemplo.com.br/meus-pedidos");
+    expect((await interna("nao-e-uuid")).headers.get("location")).toBe("https://loja-homolog.exemplo.com.br/meus-pedidos");
   });
 });

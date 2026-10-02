@@ -107,9 +107,16 @@ export function checkoutProGatewayFor(environment: ExpectedEnvironment): Checkou
   return g;
 }
 
+/**
+ * URL absoluta no site CONFIGURADO (`NEXT_PUBLIC_SITE_URL`) — nunca a URL vista pelo servidor: atrás de proxy/túnel ela é a
+ * interna (A-1 da homologação local: `https://localhost:3000`). Nenhum cabeçalho de proxy é usado.
+ */
+export function siteUrl(path: `/${string}`) {
+  return new URL(path, currentEnv().NEXT_PUBLIC_SITE_URL);
+}
 /** URL de retorno do navegador (`back_urls`): página da Infinity que só dispara consulta. */
 export function checkoutReturnUrl(orderId: string) {
-  return new URL(`/pedido/${orderId}/retorno-mp`, currentEnv().NEXT_PUBLIC_SITE_URL).toString();
+  return siteUrl(`/pedido/${orderId}/retorno-mp`).toString();
 }
 
 // ------------------------------------------------------------------ conferência (pura)
