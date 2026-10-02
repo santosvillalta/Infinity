@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261012120000_r38_evidence_consistency (R-38, 3ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES do
--- rollback de 20261011 (sequência: 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- rollback de 20261011 (sequência: 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
 -- FAIL-CLOSED: o código anterior não conhece a evidência externa persistente nem o valor informado pelo gateway — teto,
 -- estado do pagamento e barreira voltariam a ignorar estornos do painel e divergências de valor. Se houver qualquer evidência
 -- gravada, divergência ou id rebaixado por esta migration, o script ABORTA sem alterar nada. Requer drenagem. Backup antes.
@@ -13,6 +13,9 @@ DO $$ BEGIN
 END $$;
 LOCK TABLE "orders", "payments", "payment_refunds", "provider_refund_observations" IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261013120000_r38_refund_effects_obligation' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261013120000_r38_refund_effects_obligation';
+  END IF;
   IF EXISTS (SELECT 1 FROM "provider_refund_observations") THEN
     RAISE EXCEPTION 'rollback recusado: há estornos do gateway gravados como evidência — o código anterior os ignoraria no teto, no estado do pagamento e na expedição';
   END IF;

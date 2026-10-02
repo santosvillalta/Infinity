@@ -872,3 +872,37 @@ telas do item 4 foram validadas no build de produção LOCAL pelo E2E (capturas 
 migrate + job até convergir) não muda. O rollback da 12 recusa com qualquer evidência gravada, valor informado ou id rebaixado
 por ela. **Reparo:** `SELECT r38_demote_unproven_provider_ids();` (idempotente) + job `reconcile-refunds` (converge
 obrigações e pagamentos com evidência, sem POST).
+
+## R-38 — 4ª revisão do PR #8 (sobre `1cea344`, 02/10/2026)
+
+Migration ADITIVA `20261013120000_r38_refund_effects_obligation` + rollback
+`docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql`. `20261010`, `20261011` e `20261012` NÃO foram editadas.
+O rollback da 12 passou a recusar enquanto a 13 estiver aplicada (sequência **13 → 12 → 11 → 10 → 09 → 08 → 07 → 06**).
+Testes: `tests/db/r38-review4.test.ts` (18; no SHA revisado **17 falham** — o 18º é a não regressão "id comprovado 40 + painel 60", que já passava), `payment-box.test.ts` (+11 casos; no componente
+revisado **9 falham**), `r38-legacy-rollback.test.ts` (+1: upgrade da 13 sobre dado histórico; recusas da 13),
+`stage26c3-refunds.test.ts` (caso UNKNOWN separado em "ainda não listado aprovado" × "listado aprovado"), `tests/e2e/r38.spec.ts`
+(+2: aguardando pagamento com Pix/boleto estornados, 1280 px e 390 px). Reprodução: worktree do `1cea344` + banco
+`infinity_store_r38rev4_test` (mesmos testes; só as linhas que leem colunas novas foram neutralizadas).
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | A evidência da consulta do pedido de estorno era gravada na MESMA transação que recusava (teto, divergência) ⇒ o rollback a apagava | **Corrigido.** `recordRequestEvidence`: transação PRÓPRIA, confirmada antes da decisão, sob pedido → pagamento; revalida que o pagamento consultado ainda é deste pedido e tem o MESMO id externo consultado (senão nada é gravado — nunca em outro pagamento); depois converge o estado pelo caminho de sempre (sem POST). A decisão relê a evidência já gravada; divergência revelada pela consulta recusa com a mensagem própria e fica em revisão. Reproduzido: externo aprovado 100 + pedido 40 recusado; local 40 + externo 60 + pedido 10 recusado; externo em processamento (barreira antes/depois do job); divergência descoberta na recusa; pagamento-alvo que muda durante a consulta; id externo que muda (o SHA revisado gravava a lista no pagamento mesmo assim) |
+| 2 | `payment_refunded_out` somava estorno concluído SEM id comprovado (legado do gateway, manual) + estorno observado que pode ser a mesma operação; e usava o MAIOR valor informado | **Corrigido.** Saída confirmada = concluídos com id COMPROVADO (menor entre solicitado e informado) + MAIOR entre {concluídos sem id comprovado} e {aprovados observados sem id no ledger/associação antiga} — limite inferior comprovado, sem associação por valor/data. Exposição (teto/barreira) inalterada: conservadora. Valor maior inconclusivo eleva a reserva, não o dinheiro confirmado. Pago 100 + legado 50 sem id + id X aprovado 50 ⇒ parcial; pedido, cancelamento e estoque intactos; expedição bloqueada |
+| 3 | Efeitos do pagamento estornado só pelo gateway (sem ledger) não eram duráveis: o conversor excluía `refunded` e o reparo exigia ledger concluído | **Corrigido.** `payments.refund_effects_due_at`, gravada pelo TRIGGER do banco na mesma transação que muda o pagamento para refunded/chargeback (qualquer caminho, inclusive SQL direto). `completePaymentRefundEffects` (pedido pelo pagamento que liquidou, estoque — expedido nunca volta —, exceções, cancelamento) só então cumpre a obrigação por compare-and-set do instante exato; o job `reconcile-refunds` (`completePendingPaymentRefundEffects`) retoma após a janela de graça. Quedas reais simuladas por trigger: depois do commit do pagamento/antes do pedido; depois do pedido/antes do estoque; mercadoria expedida. Idempotente: auditoria e estoque 1×, zero POST |
+| 4 | `convergePaymentsFromEvidence` mantinha elegíveis os parciais já aplicados, por id, limitado ao lote ⇒ pendentes posteriores nunca convergiam | **Corrigido.** Elegível só quem o estado ainda muda (aprovado com saída > 0, ou parcial com saída ≥ pago); fila justa por `payments.refund_sync_attempted_at` (tentado vai para o fim). Falha recuperável: contada em `convergeErrors`, continua elegível e visível na prontidão (`convergePending`), sem monopolizar |
+| 5 | `PaymentBox` mostrava QR/boleto antigos com o pedido aguardando pagamento e o pagamento estornado/contestado (evento fora de ordem) | **Corrigido** no servidor e no componente: `isPayableInstrument` (pendente/em análise e criação concluída). `getPublicPaymentState` não devolve QR/boleto de instrumento encerrado; o componente mostra "o pagamento anterior foi estornado/contestado e não vale mais" + nova tentativa (o servidor a permite: a tentativa estornada não é viva) ou, sem gateway, orientação de contato sem prometer separação/envio; parcialmente estornado aguardando ⇒ "em conferência", sem cobrança |
+
+**Prontidão (`REFUNDS_UNCONFIRMED`)** passa a contar também: efeitos de pagamento estornado pendentes, estado atrás da saída
+confirmada e `refundedUnconfirmed` (pagamento que o agregado ANTERIOR marcou como estornado sem saída confirmada que cubra o total
+— auditado pela migration como `payment.refunded_out_unconfirmed`; NÃO regride sozinho: efeitos podem ter sido aplicados — revisão
+humana).
+
+**Upgrade (dado histórico):** a 13 reabre a obrigação de todo pagamento refunded/chargeback cujo pedido não está estornado nem
+cancelado (auditoria `payment.refund_effects_reopened`); o job a cumpre revalidando a identidade (cobrança adicional e evento fora de
+ordem continuam sem efeito no pedido). **Rollback da 13 (fail-closed):** recusa com obrigação pendente ou com pagamento cuja
+saída seria contada em dobro pela regra anterior; requer drenagem. **Reparo:** job `reconcile-refunds` (sem POST).
+
+**Limites:** gateway simulado (a completude da listagem do MP segue em R-06); `refundedUnconfirmed` e as divergências exigem
+revisão humana sem fluxo de encerramento; a página do pedido continua mostrando "Itens separados até …" (reserva real do pedido,
+fora do bloco de pagamento) mesmo com o pagamento anterior estornado. Sem preview publicado: as telas foram validadas no build de
+produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).

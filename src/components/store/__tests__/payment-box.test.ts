@@ -58,3 +58,45 @@ describe("PaymentBox — pagar só quando o pedido aguarda pagamento", () => {
     expect(html("awaiting_payment", null, false)).toMatch(/ainda não está ativo/);
   });
 });
+
+/**
+ * R-38 (4ª revisão) — evento de estorno/contestação ANTES da aprovação local (fora de ordem): o pedido continua aguardando
+ * pagamento e o pagamento guarda o QR/boleto antigos. Instrumento só em estado PAGÁVEL; a nova tentativa legítima continua
+ * (o servidor a permite: a tentativa estornada não é viva); sem gateway, orientação neutra — sem prometer separação/envio.
+ */
+const qrOrBoleto = (h: string) => /QR Code do PIX|00020126|Abrir boleto|23790000/.test(h);
+describe("PaymentBox — aguardando pagamento com instrumento ENCERRADO (4ª revisão)", () => {
+  for (const status of ["refunded", "chargeback"]) {
+    for (const [name, p] of [["Pix", pix(status)], ["boleto", boleto(status)]] as const) {
+      it(`${name} ${status}: nunca o QR/boleto antigo; nova tentativa pelo formulário, com aviso de que o anterior não vale`, () => {
+        const h = html("awaiting_payment", p);
+        expect(qrOrBoleto(h), h).toBe(false);
+        expect(h).toMatch(/data-payment-state="instrument-closed"/);
+        expect(h).toMatch(new RegExp(`<form[\\s\\S]*foi ${status === "chargeback" ? "contestado" : "estornado"} e não vale mais[\\s\\S]*Pagar R\\$`));
+      });
+      it(`${name} ${status} sem gateway: orientação neutra (fale conosco), sem QR/boleto/formulário e sem prometer separação`, () => {
+        const h = html("awaiting_payment", p, false);
+        expect(offersPayment(h), h).toBe(false);
+        expect(h).toMatch(/data-payment-state="instrument-closed"[\s\S]*fale conosco/);
+        expect(h).not.toMatch(/itens estão separados|preparar o envio/);
+      });
+    }
+  }
+  it("parcialmente estornado com o pedido aguardando: em conferência — sem QR/boleto, sem formulário, sem promessa", () => {
+    for (const p of [pix("partially_refunded"), boleto("partially_refunded")]) {
+      const h = html("awaiting_payment", p);
+      expect(offersPayment(h), h).toBe(false);
+      expect(h).toMatch(/data-payment-state="reviewing"[\s\S]*Não é preciso pagar nada agora/);
+      expect(h).not.toMatch(/preparar o envio/);
+    }
+  });
+  it("cancelado no gateway (Pix expirado): sem o QR antigo; nova tentativa legítima pelo formulário", () => {
+    const h = html("awaiting_payment", pix("cancelled"));
+    expect(qrOrBoleto(h), h).toBe(false);
+    expect(h).toMatch(/<form[\s\S]*Pagar R\$/);
+  });
+  it("boleto pendente e Pix em análise continuam mostrando o instrumento (pagável)", () => {
+    expect(html("awaiting_payment", boleto("pending"))).toMatch(/Abrir boleto/);
+    expect(html("awaiting_payment", pix("in_analysis"))).toMatch(/QR Code do PIX/);
+  });
+});

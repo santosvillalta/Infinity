@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import { Check, Clock, Loader2, Lock, MessageCircle, QrCode, Receipt, RefreshCw } from "lucide-react";
 import { payOrderAction, verifyPaymentAction, type PayState } from "@/app/(storefront)/pedido/[id]/actions";
 import { formatBRL } from "@/lib/money";
+import { isPayableInstrument } from "@/modules/payments/payment-identity";
 
 type Payment = { method: string; status: string; installments: number; pixQrCode: string | null; pixQrBase64: string | null; pixExpiresAt: Date | null; boletoUrl: string | null; boletoBarcode: string | null; cardBrand: string | null; cardLast4: string | null; creationStatus?: string; attention?: "stock_review" | "paid_on_cancelled" | null } | null;
 
@@ -37,6 +38,10 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
   // nem quando o pagamento mostrado foi estornado e ainda tem QR/boleto antigos.
   if (status !== "awaiting_payment") return <SettledPayment status={status} payment={payment} whatsappUrl={whatsappUrl} />;
   const retry = payment && (payment.status === "rejected" || payment.status === "cancelled" || payment.creationStatus === "failed");
+  // R-38 (4ª revisão): QR/boleto SÓ com a cobrança pagável (pendente/em análise). Estornada/contestada antes de o pedido ser
+  // liquidado (evento fora de ordem) = instrumento ENCERRADO: nunca o antigo; nova tentativa só pelo servidor (que a permite)
+  const payable = !!payment && isPayableInstrument(payment);
+  const closed = !!payment && (payment.status === "refunded" || payment.status === "chargeback");
 
   return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
     <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
@@ -47,7 +52,10 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
         // R-37: pago, mas o estoque do pedido não pôde ser garantido — nunca prometer envio
         ? <p data-payment-state="stock-review">Recebemos seu pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio.</p>
         : <p>Recebemos seu pagamento. Já vamos preparar o envio.</p>)
-      : payment?.pixQrCode && !retry ? (<div>
+      : payment?.status === "partially_refunded"
+        // dinheiro parcialmente devolvido com o pedido ainda aguardando: situação em conferência — nem cobrança nova, nem promessa
+        ? <p data-payment-state="reviewing">Estamos conferindo o pagamento deste pedido. Não é preciso pagar nada agora.{whatsappUrl && <> Se tiver dúvida, <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>}</p>
+      : payable && payment?.pixQrCode && !retry ? (<div>
           <p className="mb-2">Pague pelo PIX para confirmar o pedido. A confirmação é automática.</p>
           {payment.pixQrBase64 && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -55,11 +63,14 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
           <p className="mt-2 break-all rounded-xl bg-st-soft p-2.5 font-mono text-xs">{payment.pixQrCode}</p>
           {payment.pixExpiresAt && <p className="mt-1 text-xs text-st-muted">Válido até {new Date(payment.pixExpiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}.</p>}
         </div>)
-      : payment?.boletoUrl && !retry ? <p><a className="font-medium underline" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
-      : gatewayReady ? (<form action={action} className="grid gap-3">
+      : payable && payment?.boletoUrl && !retry ? <p><a className="font-medium underline" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
+      : closed && !gatewayReady ? <div data-payment-state="instrument-closed"><p>{payment?.status === "chargeback" ? "O pagamento anterior deste pedido foi contestado" : "O pagamento anterior deste pedido foi estornado"} e não vale mais — não use o PIX ou o boleto gerados antes.</p>
+          <p className="mt-1 text-st-muted">Para continuar com este pedido,{whatsappUrl ? <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</> : " fale conosco pelos contatos da loja."}</p></div>
+      : gatewayReady ? (<form action={action} className="grid gap-3" data-payment-state={closed ? "instrument-closed" : undefined}>
           <input type="hidden" name="orderId" value={orderId} />
           {email && <input type="hidden" name="email" value={email} />}
           <input type="hidden" name="method" value={method} />
+          {closed && <p>{payment?.status === "chargeback" ? "O pagamento anterior deste pedido foi contestado" : "O pagamento anterior deste pedido foi estornado"} e não vale mais — não use o PIX ou o boleto gerados antes. Se ainda quiser este pedido, gere um novo pagamento.</p>}
           {retry && <p>{payment?.creationStatus === "failed" ? "Não foi possível gerar o pagamento e nada foi cobrado. Tente novamente ou escolha outra forma." : "Não foi possível concluir o pagamento. Tente novamente ou escolha outra forma."}</p>}
           <fieldset><legend className="mb-2 font-medium">Forma de pagamento</legend>
             <div role="radiogroup" aria-label="Forma de pagamento" className="flex flex-wrap gap-2">

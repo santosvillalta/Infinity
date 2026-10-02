@@ -32,7 +32,7 @@ import type { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { recordPurchase } from "@/modules/analytics/collect";
 import { attentionOf } from "@/modules/customers/order-view";
 import { isSafeResourceId, parseWebhookBody } from "./webhook-guard";
-import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment } from "./payment-identity";
+import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment, isPayableInstrument } from "./payment-identity";
 
 let gatewayOverride: PaymentGateway | null = null;
 /** Só para testes/desenvolvimento: injeta um gateway. Em produção o registro vem de config/payments.ts. */
@@ -163,7 +163,25 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
     if (!result.settlement.stockMissing) await sendOrderEmail(result.orderId, "payment_approved").catch(() => undefined);
     await recordPurchase(result.orderId);              // analytics: compra confirmada pelo servidor, nunca pelo navegador
   }
-  if (next === "refunded" || next === "chargeback") {
+  // R-38 (4ª revisão): o banco gravou a OBRIGAÇÃO DURÁVEL (trigger) na mesma transação que estornou o pagamento; os efeitos
+  // são cumpridos aqui e, se o processo cair no meio, pelo job (`completePendingPaymentRefundEffects`)
+  if (next === "refunded" || next === "chargeback") await completePaymentRefundEffects(paymentId, ctx.source, result.changed);
+  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous };
+}
+
+/**
+ * EFEITOS de um pagamento ESTORNADO/CONTESTADO (R-38, 4ª revisão) — cumpre a obrigação durável `refund_effects_due_at`
+ * (gravada pelo trigger do banco quando o pagamento muda para refunded/chargeback, por QUALQUER caminho). Idempotente e sem
+ * nenhuma operação financeira: pedido (só pelo pagamento que o liquidou, relido sob lock), estoque (mercadoria expedida nunca
+ * volta), exceções e cancelamento aprovado; SÓ DEPOIS a obrigação é dada por cumprida (compare-and-set pelo instante gravado).
+ * Uma queda entre o commit do pagamento e o pedido, ou entre o pedido e o estoque, deixa a obrigação pendente para o job.
+ */
+export async function completePaymentRefundEffects(paymentId: string, source: string, justChanged = false) {
+  // instante da obrigação lido como TEXTO (precisão de microssegundos do banco; Date do JS truncaria e o CAS nunca casaria)
+  const [p] = await db.$queryRaw<{ orderId: string; status: PaymentStatus; due: string | null }[]>`SELECT order_id AS "orderId", status, refund_effects_due_at::text AS due
+    FROM payments WHERE id = ${paymentId}::uuid`;
+  if (!p) return { done: false };
+  if (p.status === "refunded" || p.status === "chargeback") {
     // cobrança DUPLICADA (aprovada depois de outro pagamento liquidar o pedido — exceção `order_already_paid`): devolvê-la
     // encerra só a exceção; o pedido segue o pagamento que o liquidou (nunca "estornado" nem estoque devolvido por ela)
     const duplicate = await db.paymentException.findFirst({ where: { paymentId, kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } }, select: { id: true } });
@@ -171,13 +189,15 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
     // adicional aprovada e devolvida no gateway antes de a Infinity vê-la) nunca liquidou o pedido — não o estorna
     const approvedHere = await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["approved", "partially_refunded"] } } });
     const jumpedToRefund = approvedHere === 0 && (await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["refunded", "chargeback"] }, statusBefore: { in: ["pending", "in_analysis", "rejected", "cancelled"] } } })) > 0;
-    if (jumpedToRefund && result.changed) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: result.orderId, status: next, source: ctx.source } });
-    if (!duplicate && !jumpedToRefund) await reconcileOrderForPayment(result.orderId, next, ctx.source, paymentId);
+    if (jumpedToRefund && justChanged) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: p.orderId, status: p.status, source } });
+    if (!duplicate && !jumpedToRefund) await reconcileOrderForPayment(p.orderId, p.status, source, paymentId);
     await resolveExceptionsForRefundedPayment(paymentId);
     // R-38: cancelamento aprovado cujo dinheiro voltou por inteiro (ex.: parte no painel + parte pelo ledger) conclui aqui
-    if (!duplicate && !jumpedToRefund) await completeApprovedCancellations(result.orderId);
+    if (!duplicate && !jumpedToRefund) await completeApprovedCancellations(p.orderId);
   }
-  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous };
+  // cumprida só se ninguém a REABRIU enquanto os efeitos rodavam (mesmo instante gravado)
+  const done = p.due ? (await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL WHERE id = ${paymentId}::uuid AND refund_effects_due_at = ${p.due}::timestamptz`) > 0 : false;
+  return { done };
 }
 
 /** Status do pagamento pelo LEDGER de estornos (sob o lock do chamador): total → refunded; parcial → partially_refunded. */
@@ -588,7 +608,9 @@ export async function getPublicPaymentState(orderId: string) {
   const picked = o ? customerFacingPayment(o) : null;
   if (!picked) return null;
   const { id: _id, createdAt: _c, exceptions: _e, ...p } = picked;
+  // R-38 (4ª revisão): instrumento encerrado (estornado/contestado/aprovado/recusado…) nunca sai do servidor para o cliente
+  const shown = isPayableInstrument(p) ? p : { ...p, pixQrCode: null, pixQrBase64: null, pixExpiresAt: null, boletoUrl: null, boletoBarcode: null };
   // R-37: só o TIPO de exceção aberta (a loja nunca promete envio de pedido pago sem estoque)
   const open = await db.paymentException.findMany({ where: { orderId, status: "open" }, select: { kind: true } });
-  return { ...p, attention: attentionOf(open) };
+  return { ...shown, attention: attentionOf(open) };
 }

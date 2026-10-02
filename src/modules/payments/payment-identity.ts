@@ -21,3 +21,13 @@ export function customerFacingPayment<T extends Row>(o: { status: string; settle
   const c = o.payments.filter((p) => ["approved", "partially_refunded", "refunded", "chargeback"].includes(p.status) && !isAdditional(p));
   return c.length === 1 ? c[0] : null;
 }
+
+/**
+ * R-38 (4ª revisão) — o INSTRUMENTO de pagamento (QR/código do Pix, boleto) só vale enquanto a cobrança está PAGÁVEL:
+ * criada (ou sem registro de criação, legado) e ainda pendente/em análise. Estornada, contestada, aprovada, recusada,
+ * cancelada ou parcialmente estornada = instrumento encerrado (nunca é mostrado, mesmo com o pedido aguardando pagamento).
+ */
+export const PAYABLE_PAYMENT_STATUSES = ["pending", "in_analysis"] as const;
+export function isPayableInstrument(p: { status: string; creationStatus?: string | null }) {
+  return (PAYABLE_PAYMENT_STATUSES as readonly string[]).includes(p.status) && (p.creationStatus == null || p.creationStatus === "created");
+}

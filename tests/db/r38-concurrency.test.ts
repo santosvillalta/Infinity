@@ -22,6 +22,7 @@ const tmpName = `${base.pathname.slice(1)}_r38cc${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
 const DOWN_12 = readFileSync(path.resolve("docs/rollback/20261012120000_r38_evidence_consistency.down.sql"), "utf8");
+const DOWN_13 = readFileSync(path.resolve("docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql"), "utf8");
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"], { env: { ...process.env, DATABASE_URL: tmpUrl }, stdio: "pipe", encoding: "utf8" });
 let c: PgClient;
 const one = async <T,>(sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows[0] as T;
@@ -91,6 +92,7 @@ describe("B — trigger de cumprimento × reserva de estorno concorrente (SQL di
   });
 
   it("SEM a 20261012 (barreira do SHA revisado): a expedição NÃO espera, não enxerga a reserva em curso e as duas confirmam (inconsistência reproduzida)", async () => {
+    for (const sql of [DOWN_13]) expect(await (async () => { try { await c.query(sql); return null; } catch (e) { await c.query("ROLLBACK"); return (e as Error).message; } })()).toBeNull();
     expect(await (async () => { try { await c.query(DOWN_12); return null; } catch (e) { await c.query("ROLLBACK"); return (e as Error).message; } })()).toBeNull();
     try {
       const o = await paidOrder(); const r = await client(); const s = await client();

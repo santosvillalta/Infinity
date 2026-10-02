@@ -975,6 +975,10 @@ model Payment {
   lastReconciledAt  DateTime? @map("last_reconciled_at") @db.Timestamptz
   nextReconcileAt   DateTime? @map("next_reconcile_at") @db.Timestamptz
   lastReconcileCode String?   @map("last_reconcile_code")
+  /// R-38 (4ª revisão): obrigação DURÁVEL dos efeitos do estorno/contestação (gravada pelo trigger do banco; nula = cumprida)
+  refundEffectsDueAt    DateTime? @map("refund_effects_due_at") @db.Timestamptz
+  /// R-38 (4ª revisão): última tentativa do job de convergência (fila justa: tentado vai para o fim)
+  refundSyncAttemptedAt DateTime? @map("refund_sync_attempted_at") @db.Timestamptz
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)

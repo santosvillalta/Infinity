@@ -20,7 +20,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { sendRefundEmail } from "@/modules/notifications/notifications.service";
-import { applyPaymentStatus, getGateway } from "./payments.service";
+import { applyPaymentStatus, completePaymentRefundEffects, getGateway } from "./payments.service";
 import { GatewayCallError, type ProviderRefund, type RefundResult } from "./ports/payment-gateway";
 import { paymentsConfig } from "@config/payments";
 
@@ -224,15 +224,19 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   // R-38: estornos que o GATEWAY já registrou para este pagamento e que não têm linha no ledger (feitos no painel do MP, ou
   // de uma tentativa cuja resposta se perdeu) também consomem o teto — sem saber quais são, o teto só pode descontá-los.
   // Consulta FORA da transação (sem segurar lock durante rede); falhou = não dá para provar o teto ⇒ nenhum estorno novo.
-  let providerRefunds: ProviderRefund[] | null = null; let target: { id: string } | null = null;
+  let providerRefunds: ProviderRefund[] | null = null; let target: { id: string; external_id: string } | null = null;
   if (!(await db.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey }, select: { id: true } }))) {
     const tid = await refundTargetId(db, i.orderId, i.paymentId);
     const fp = tid ? await db.payment.findUnique({ where: { id: tid }, select: { id: true, gateway: true, externalId: true } }).then((x) => x && { id: x.id, gateway: x.gateway, external_id: x.externalId }) : null;
     const gw = fp ? getGateway(fp.gateway) : null;
     if (fp && gw?.isConfigured() && fp.external_id) {
-      target = fp;
+      target = { id: fp.id, external_id: fp.external_id };
       try { providerRefunds = await gw.listRefunds(fp.external_id); }
       catch { throw new ConflictError("Não foi possível confirmar no Mercado Pago os estornos já feitos neste pagamento. Nada foi estornado — tente de novo em instantes.", "gateway"); }
+      // R-38 (4ª revisão): a consulta vira EVIDÊNCIA numa transação PRÓPRIA, confirmada ANTES da decisão — uma solicitação
+      // recusada (teto, divergência, vínculo, pagamento que mudou) nunca desfaz o que o gateway informou. Correlação: a lista
+      // é do pagamento CONSULTADO (id + id externo revalidados sob lock); nunca é gravada em outro pagamento.
+      await recordRequestEvidence(i.orderId, target, providerRefunds);
     }
   }
   const prepared = await db.$transaction(async (tx) => {
@@ -249,18 +253,16 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     if (i.afterSalesRequestId) await assertAfterSalesLink(tx, i.orderId, i.afterSalesRequestId, i.reason, i.returnCaseId);
     const p = await lockOrderPayment(tx, i.orderId, i.paymentId);
     if (!p) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+    if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
+    // R-38: a evidência da consulta JÁ está gravada (transação própria, acima) — inclusive a divergência de valor que ela
+    // revelou; teto = pago − exposição (ledger com o maior entre solicitado/informado + estornos observados sem id comprovado
+    // no ledger, exceto recusados/cancelados). Só "recusado/cancelado" prova não execução; situação ausente/desconhecida conta.
     // R-38: legado AMBÍGUO que não coube no teto (pode ter sido executado e não está reservado) — nenhum estorno novo neste
     // pagamento, por nenhum caminho (gateway ou manual), até a resolução comprovada. Listagem sem a operação antiga não prova nada.
-    const blocking = await tx.paymentRefund.findFirst({ where: { paymentId: p.id, reviewReason: { in: [...BLOCKING_REVIEW] } }, select: { id: true } });
-    if (blocking) throw new ConflictError("Este pagamento tem um estorno antigo sem prova de que não foi executado e que não cabe mais no saldo. Nenhum estorno novo até a revisão no Mercado Pago ser concluída.", "payment");
+    const blocking = await tx.paymentRefund.findMany({ where: { paymentId: p.id, reviewReason: { in: [...BLOCKING_REVIEW] } }, select: { reviewReason: true } });
+    if (blocking.some((b) => b.reviewReason === "provider_amount_divergence")) throw new ConflictError("O Mercado Pago informou, para um estorno deste pagamento, um valor diferente do solicitado. Nenhum estorno novo até a revisão.", "payment");
+    if (blocking.length) throw new ConflictError("Este pagamento tem um estorno antigo sem prova de que não foi executado e que não cabe mais no saldo. Nenhum estorno novo até a revisão no Mercado Pago ser concluída.", "payment");
     const s = await sums(tx, { paymentId: p.id });
-    if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
-    // R-38 (3ª revisão): a consulta vira EVIDÊNCIA persistente (por id) antes do cálculo; teto = pago − exposição (ledger com o
-    // maior entre solicitado/informado + estornos observados sem id comprovado no ledger, exceto recusados/cancelados). Só
-    // "recusado/cancelado" prova não execução; situação ausente/desconhecida conta.
-    if (providerRefunds) await recordProviderRefunds(tx, p.id, providerRefunds, "refund_request");
-    const divergent = await tx.paymentRefund.findFirst({ where: { paymentId: p.id, reviewReason: "provider_amount_divergence" }, select: { id: true } });
-    if (divergent) throw new ConflictError("O Mercado Pago informou, para um estorno deste pagamento, um valor diferente do solicitado. Nenhum estorno novo até a revisão.", "payment");
     const ev = await paymentExposure(tx, p.id);
     const unattributedCents = Math.max(0, ev.exposure - s.active);
     let ceiling = p.amount_cents - ev.exposure;
@@ -309,6 +311,24 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   // efeitos de conclusão só para quem FEZ a transição (se a conciliação chegou antes, ela já os executou)
   if (final.moved && final.status === "succeeded") await afterRefundCompleted(r.id, user);
   return { refundId: r.id, status: final.status, amountCents: r.amountCents, reused: false };
+}
+
+/**
+ * Evidência da consulta do pedido de estorno (R-38, 4ª revisão), gravada e CONFIRMADA antes da decisão. Sob a ordem de lock
+ * (pedido → pagamento) revalida que o pagamento consultado ainda é deste pedido e tem o MESMO id externo consultado — senão a
+ * lista não é atribuível e nada é gravado. Depois converge o estado do pagamento pela saída confirmada (mesmo caminho do
+ * webhook; sem POST). Falha na convergência não perde nada: a evidência já está gravada e o job a retoma.
+ */
+async function recordRequestEvidence(orderId: string, target: { id: string; external_id: string }, list: ProviderRefund[]) {
+  const recorded = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+    const [p] = await tx.$queryRaw<{ order_id: string; external_id: string | null; status: string }[]>`SELECT order_id, external_id, status::text AS status FROM payments WHERE id = ${target.id}::uuid FOR UPDATE`;
+    if (!p || p.order_id !== orderId || p.external_id !== target.external_id) return null;
+    await recordProviderRefunds(tx, target.id, list, "refund_request");
+    return p.status;
+  });
+  if ((recorded === "approved" || recorded === "partially_refunded") && list.some((x) => x.status === "approved"))
+    await applyPaymentStatus(target.id, "partially_refunded", { source: "refund", raw: { evidence: "refund_request" } }).catch(() => undefined);
 }
 
 /**
@@ -605,8 +625,12 @@ export async function reconcilePendingRefunds(now = new Date()) {
   }
   // R-38: obrigação durável — estornos concluídos com efeitos pendentes (queda entre a conclusão e os efeitos)
   const effects = await completePendingRefundEffects({ now });
-  await convergePaymentsFromEvidence().catch(() => undefined);
-  return { ...counts, effectsRepaired: effects.repaired, effectsErrors: effects.errors, unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
+  // R-38 (4ª revisão): estado do pagamento pela saída confirmada e, depois, a obrigação dos efeitos do pagamento estornado
+  const conv = await convergePaymentsFromEvidence(cfg.batch, now).catch(() => ({ converged: 0, errors: 1 }));
+  const payEffects = await completePendingPaymentRefundEffects({ now }).catch(() => ({ repaired: 0, errors: 1 }));
+  return { ...counts, effectsRepaired: effects.repaired, effectsErrors: effects.errors, converged: conv.converged, convergeErrors: conv.errors,
+    paymentEffectsRepaired: payEffects.repaired, paymentEffectsErrors: payEffects.errors,
+    unresolved: await db.paymentRefund.count({ where: { status: { in: [...UNRESOLVED_REFUND_STATUSES] } } }) };
 }
 
 /** Webhook do pagamento chegou: nova evidência → verifica os estornos sem resultado final daquele pagamento (best-effort). */
@@ -619,6 +643,7 @@ export async function reconcileRefundsForPayment(paymentId: string) {
   const fresh = await db.paymentRefund.count({ where: { paymentId, lastReconciledAt: { gte: since } } });
   if (!fresh) await observeProviderRefunds(paymentId, "webhook").catch(() => undefined);
   await completePendingRefundEffects({ paymentId }).catch(() => undefined);           // R-38: obrigação durável pendente
+  await completePendingPaymentRefundEffects({ paymentId }).catch(() => undefined);
   return { checked: open.length };
 }
 
@@ -641,14 +666,48 @@ export async function observeProviderRefunds(paymentId: string, source: string) 
   return { observed: list.length };
 }
 
-/** Job: pagamentos cuja evidência externa já confirmada ainda não chegou ao estado do pagamento (queda entre gravar e convergir). */
-export async function convergePaymentsFromEvidence(batch = paymentsConfig.refundReconcile.batch) {
-  const due = await db.$queryRaw<{ id: string }[]>`SELECT p.id FROM payments p WHERE p.status IN ('approved','partially_refunded')
-    AND EXISTS (SELECT 1 FROM provider_refund_observations o WHERE o.payment_id = p.id AND o.status = 'approved')
-    AND payment_refunded_out(p.id) > (SELECT COALESCE(SUM(amount_cents),0) FROM payment_refunds r WHERE r.payment_id = p.id AND r.status = 'succeeded') ORDER BY p.id LIMIT ${batch}`;
-  let converged = 0;
-  for (const { id } of due) { const r = await applyPaymentStatus(id, "partially_refunded", { source: "refund", raw: { evidence: "job" } }).catch(() => null); if (r?.changed) converged += 1; }
-  return { converged };
+/**
+ * Pagamentos cujo estado ainda NÃO reflete a saída confirmada (R-38, 4ª revisão): aprovado com saída > 0, ou parcial com
+ * saída que já cobre o total. Trabalho feito (parcial já aplicado) não fica elegível — só o que ainda muda o estado.
+ */
+const CONVERGE_DUE = Prisma.sql`p.status IN ('approved','partially_refunded')
+  AND (EXISTS (SELECT 1 FROM provider_refund_observations o WHERE o.payment_id = p.id AND o.status = 'approved')
+       OR EXISTS (SELECT 1 FROM payment_refunds r WHERE r.payment_id = p.id AND r.status = 'succeeded'))
+  AND payment_refunded_out(p.id) > 0
+  AND (p.status = 'approved' OR payment_refunded_out(p.id) >= p.amount_cents)`;
+/**
+ * Job: converge o estado do pagamento pela saída confirmada (queda entre gravar a evidência e convergir). Fila JUSTA: cada
+ * pagamento tentado vai para o fim (`refund_sync_attempted_at`) — uma falha recuperável continua elegível e contada em
+ * `errors`, mas não impede o resto do lote nas rodadas seguintes. Nenhum POST.
+ */
+export async function convergePaymentsFromEvidence(batch: number = paymentsConfig.refundReconcile.batch, now = new Date()) {
+  const due = await db.$queryRaw<{ id: string }[]>`SELECT p.id FROM payments p WHERE ${CONVERGE_DUE}
+    ORDER BY p.refund_sync_attempted_at ASC NULLS FIRST, p.id LIMIT ${batch}`;
+  let converged = 0; let errors = 0;
+  for (const { id } of due) {
+    await db.payment.update({ where: { id }, data: { refundSyncAttemptedAt: now } });
+    const r = await applyPaymentStatus(id, "partially_refunded", { source: "refund", raw: { evidence: "job" } }).catch(() => null);
+    if (!r) errors += 1; else if (r.changed) converged += 1;
+  }
+  return { converged, errors };
+}
+
+/**
+ * Job da obrigação durável dos efeitos de pagamento ESTORNADO/CONTESTADO (R-38, 4ª revisão): `refund_effects_due_at` vencido
+ * (além da janela de graça do caminho normal). Fila justa como acima; idempotente; nenhum POST, nenhuma auditoria repetida.
+ */
+export async function completePendingPaymentRefundEffects(o: { now?: Date; batch?: number; paymentId?: string } = {}) {
+  const now = o.now ?? new Date();
+  const before = new Date(now.getTime() - paymentsConfig.refundReconcile.effectsGraceSeconds * 1000);
+  const due = await db.payment.findMany({ where: { refundEffectsDueAt: o.paymentId ? { not: null } : { lt: before }, ...(o.paymentId ? { id: o.paymentId } : {}) },
+    orderBy: [{ refundSyncAttemptedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }], take: o.batch ?? paymentsConfig.refundReconcile.batch, select: { id: true } });
+  let repaired = 0; let errors = 0;
+  for (const { id } of due) {
+    await db.payment.update({ where: { id }, data: { refundSyncAttemptedAt: now } });
+    const r = await completePaymentRefundEffects(id, "job").catch(() => null);
+    if (!r) errors += 1; else if (r.done) repaired += 1;
+  }
+  return { repaired, errors };
 }
 
 /** Filtro dos estornos SEM resultado confirmado: `unknown` (qualquer idade) + `processing` antigo (processo pode ter caído). */
@@ -663,9 +722,16 @@ export async function unconfirmedRefundCount() {
 /** R-38: estornos em revisão operacional e concluídos com efeitos pendentes (além da janela de graça) — readiness. */
 export async function refundAttentionCounts(now = new Date()) {
   const before = new Date(now.getTime() - paymentsConfig.refundReconcile.effectsGraceSeconds * 1000);
-  const [review, effectsPending] = await Promise.all([
+  const [review, effectsPending, paymentEffectsPending, [cv], [ru]] = await Promise.all([
     db.paymentRefund.count({ where: { reviewReason: { not: null } } }),
     db.paymentRefund.count({ where: { status: "succeeded", effectsAppliedAt: null, completedAt: { lt: before } } }),
+    // R-38 (4ª revisão): pagamento estornado/contestado com pedido/estoque ainda por convergir
+    db.payment.count({ where: { refundEffectsDueAt: { lt: before } } }),
+    // estado do pagamento atrás da saída confirmada (o job ainda não convergiu — ou falha recuperável repetida)
+    db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM payments p WHERE ${CONVERGE_DUE}`,
+    // marcado "estornado" pela regra anterior sem saída confirmada que o cubra (revisão humana; nunca regride sozinho)
+    db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_logs a JOIN payments p ON p.id::text = a.entity_id
+      WHERE a.action = 'payment.refunded_out_unconfirmed' AND p.status = 'refunded' AND payment_refunded_out(p.id) < p.amount_cents`,
   ]);
-  return { review, effectsPending };
+  return { review, effectsPending, paymentEffectsPending, convergePending: cv.n, refundedUnconfirmed: ru.n };
 }

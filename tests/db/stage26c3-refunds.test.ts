@@ -124,14 +124,26 @@ describe("32 — TESTE PRINCIPAL: R$ 100 pago, R$ 40 executado com timeout", () 
 });
 
 describe("33/34 — estorno total desconhecido · falha definitiva", () => {
-  it("R$ 100 UNKNOWN: nenhum outro estorno pode ser criado", async () => {
+  it("R$ 100 UNKNOWN (o gateway ainda NÃO lista o estorno como aprovado): nenhum outro estorno pode ser criado", async () => {
     const o = await paid(10_000);
     fake.modes = ["exec_reset"];
     expect((await refund(o.orderId)).status).toBe("unknown");
+    fake.executed.get(o.ext)![0].status = "in_process";                 // listagem do gateway ainda sem resultado final
     for (const v of [undefined, 1, 5000, 10_000]) await expect(refund(o.orderId, v)).rejects.toThrow(/disponível|máximo/);
     expect(fake.executions).toBe(1);
     expect((await db.payment.findUniqueOrThrow({ where: { id: o.paymentId } })).status).toBe("approved");   // UNKNOWN não marca pagamento estornado
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("paid");            // nem inventa status de pedido
+  });
+  it("R$ 100 UNKNOWN e o gateway LISTA o estorno de R$ 100 APROVADO (R-38, 4ª revisão): a evidência persiste mesmo com a nova solicitação recusada e converge o pagamento; a linha local continua unknown (reservada, sem id inventado); nenhuma execução nova", async () => {
+    const o = await paid(10_000);
+    fake.modes = ["exec_reset"];
+    const r = await refund(o.orderId);
+    expect(r.status).toBe("unknown");
+    await expect(refund(o.orderId, 1)).rejects.toThrow(/disponível|Não há pagamento aprovado/);
+    expect(fake.executions).toBe(1);
+    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId, status: "approved", amountCents: 10_000 } })).toBe(1);
+    expect((await db.payment.findUniqueOrThrow({ where: { id: o.paymentId } })).status).toBe("refunded");   // dinheiro saiu (gateway, por id)
+    expect(await row(r.refundId)).toMatchObject({ status: "unknown", providerRefundId: null });
   });
   it("R$ 40 com evidência inequívoca de NÃO execução → FAILED; saldo volta a R$ 100", async () => {
     const o = await paid(10_000);
@@ -236,7 +248,9 @@ describe("36 — idempotência e 14 — concorrência", () => {
   it("D) UNKNOWN + tentativa de novo estorno do valor ambíguo com OUTRA chave: recusado", async () => {
     const o = await paid(5000); fake.modes = ["exec_timeout"];
     await refund(o.orderId, 5000);
-    await expect(refund(o.orderId, 5000)).rejects.toThrow(/disponível/);
+    // R-38 (4ª revisão): o gateway lista os R$ 50 APROVADOS — a evidência persiste e converge o pagamento antes da decisão
+    await expect(refund(o.orderId, 5000)).rejects.toThrow(/disponível|Não há pagamento aprovado/);
+    expect(fake.executions).toBe(1);
     expect(fake.moneyOut(o.ext)).toBe(5000);
   });
   it("E/F) conciliação manual + job + webhook simultâneos: UMA transição, UMA auditoria, UM 'payment.refunded'", async () => {

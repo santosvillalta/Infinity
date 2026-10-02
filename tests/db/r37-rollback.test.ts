@@ -26,6 +26,7 @@ const DOWN_R37 = readFileSync(path.resolve("docs/rollback/20261007120000_payment
 const DOWN_R38 = readFileSync(path.resolve("docs/rollback/20261010120000_r38_financial_identity.down.sql"), "utf8");
 const DOWN_R38B = readFileSync(path.resolve("docs/rollback/20261011120000_r38_review_guards.down.sql"), "utf8");
 const DOWN_R38C = readFileSync(path.resolve("docs/rollback/20261012120000_r38_evidence_consistency.down.sql"), "utf8");
+const DOWN_R38D = readFileSync(path.resolve("docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql"), "utf8");
 let c: PgClient;
 
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
@@ -62,6 +63,7 @@ beforeAll(async () => {
   await c.query(`INSERT INTO sales_channels (code, name) VALUES ('site', 'Site (teste)')`);
   await c.query(`INSERT INTO customers (email, name, updated_at) VALUES ('rb@exemplo.com', 'Rollback', now())`);
   orderId = await newOrder();
+  expect(await runDown(DOWN_R38D)).toBeNull();
   expect(await runDown(DOWN_R38C)).toBeNull();
   expect(await runDown(DOWN_R38B)).toBeNull();
   expect(await runDown(DOWN_R38)).toBeNull();

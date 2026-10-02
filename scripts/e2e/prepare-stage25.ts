@@ -17,7 +17,8 @@
  * `--exception-probe` (R-37: dois pedidos NOVOS com dinheiro recebido fora do fluxo normal — Pix pago depois de a reserva
  * vencer e o estoque acabar [pago sem estoque] e Pix pago depois do cancelamento; imprime JSON) · `--paid-states-probe` (R-38,
  * 3ª revisão: pedidos NOVOS já pagos/estornados em que pagar NÃO é válido — pago com legado ambíguo [dois pagamentos aprovados
- * e nenhuma identidade gravada], enviado com legado ambíguo e estornado com o QR do Pix antigo guardado; imprime JSON).
+ * e nenhuma identidade gravada], enviado com legado ambíguo e estornado com o QR do Pix antigo guardado; 4ª revisão: aguardando
+ * pagamento com Pix/boleto estornados antes da aprovação local; imprime JSON).
  */
 import { db } from "@/lib/db";
 import { roles } from "@config/roles";
@@ -129,7 +130,19 @@ async function main() {
       pixQrCode: "00020126-QR-ANTIGO-DE-TESTE", pixQrBase64: null } });
     await applyPaymentStatus(rp.id, "approved", { source: "manual", raw: { fixture: true } });
     await applyPaymentStatus(rp.id, "refunded", { source: "webhook", raw: { fixture: true } });
-    console.log(JSON.stringify({ ambiguous: { orderId: a.id, orderNumber: a.number }, shipped: { orderId: sh.id, orderNumber: sh.number }, refunded: { orderId: r.id, orderNumber: r.number } }));
+    // R-38 (4ª revisão): estorno que chega ANTES da aprovação local (evento fora de ordem) — o pedido continua AGUARDANDO
+    // pagamento e a tentativa guarda o QR do Pix / o boleto antigos: o instrumento encerrado nunca pode aparecer
+    const fid = fabio.id;
+    const closed = async (method: "pix" | "boleto") => {
+      const x = await order(fid);
+      const t = await db.order.findUniqueOrThrow({ where: { id: x.id }, select: { totalCents: true } });
+      const cp = await db.payment.create({ data: { orderId: x.id, gateway: "fixture", method, status: "pending", amountCents: t.totalCents, externalId: `fx-cl-${method}-${x.id.slice(0, 8)}`,
+        ...(method === "pix" ? { pixQrCode: "00020126-QR-ANTIGO-DE-TESTE" } : { boletoUrl: "https://exemplo.invalid/boleto-antigo", boletoBarcode: "23790000000000000000000000000000000000000000" }) } });
+      await applyPaymentStatus(cp.id, "refunded", { source: "webhook", raw: { fixture: true } });
+      return { orderId: x.id, orderNumber: x.number };
+    };
+    const closedPix = await closed("pix"); const closedBoleto = await closed("boleto");
+    console.log(JSON.stringify({ ambiguous: { orderId: a.id, orderNumber: a.number }, shipped: { orderId: sh.id, orderNumber: sh.number }, refunded: { orderId: r.id, orderNumber: r.number }, closedPix, closedBoleto }));
     return db.$disconnect();
   }
   if (process.argv.includes("--exception-probe")) {
