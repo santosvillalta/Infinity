@@ -7,6 +7,9 @@
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
+import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
+import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
+import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -114,6 +117,36 @@ async function refundsCheck(): Promise<Check> {
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
     detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
 }
+/**
+ * Checkout Pro — configuração (sem consultar o gateway). Desligado = READY (padrão). Ligado exige ambiente/conta ESPERADOS;
+ * `homologation` em runtime de produção é BLOQUEADO (credencial de teste com cliente real); `production` exige K1/K6
+ * comprovados e valores observados homologados. Contratos pendentes aparecem no detalhe.
+ */
+export function checkoutProConfigCheck(env: Env): Check {
+  const base = { id: "CHECKOUT_PRO", area: "pagamento", label: "Checkout Pro (Mercado Pago)", ref: "R-06" };
+  const pending = Object.entries(EXTERNAL_CONTRACTS).filter(([, c]) => !c.proven).map(([k]) => k).join(", ");
+  if (env.CHECKOUT_PRO_ENABLED !== "true") return { ...base, status: "READY", detail: `desligado (padrão) — contratos pendentes: ${pending}` };
+  const expected = env.MP_EXPECTED_ENVIRONMENT; const account = env.MP_EXPECTED_ACCOUNT_ID;
+  if (expected !== "homologation" && expected !== "production") return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ENVIRONMENT (homologation|production) — nenhuma sessão é aberta" };
+  if (!account || !/^\d{1,20}$/.test(account)) return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ACCOUNT_ID (id numérico da conta vendedora) — nenhuma sessão é aberta" };
+  const prodRuntime = env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
+  if (expected === "homologation" && prodRuntime) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
+  const blockers = productionBlockers(expected);
+  if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/CHECKOUT_PRO.md §5)` };
+  return { ...base, status: expected === "homologation" ? "WARNING" : "READY", detail: `ligado em ${expected} (conta ${account}) — contratos pendentes: ${pending}` };
+}
+/** Checkout Pro — sessões e cobranças que exigem atenção humana (sem efeito automático). */
+async function checkoutProPendingCheck(): Promise<Check> {
+  const s = await checkoutSessionAttentionCounts();
+  const c = await checkoutChargeAttentionCounts();
+  const parts = [s.unknown ? `${s.unknown} sessão(ões) com criação não confirmada (pode existir link pagável — não ofereça outro)` : "",
+    s.envMismatch ? `${s.envMismatch} sessão(ões) com conta/ambiente divergente (link não entregue)` : "",
+    s.termElapsed ? `${s.termElapsed} sessão(ões) com prazo vencido em pedido aguardando/cancelado (ainda podem receber pagamento — K2)` : "",
+    c.held ? `${c.held} cobrança(s) RETIDA(S) sem efeito (identidade, conta, ambiente, moeda, valor ou meio divergente)${c.orphans ? `, ${c.orphans} sem sessão local` : ""}` : "",
+    c.disputes ? `${c.disputes} cobrança(s) em disputa no Mercado Pago (expedição bloqueada)` : ""].filter(Boolean);
+  return { id: "CHECKOUT_PRO_PENDING", area: "pagamento", label: "Checkout Pro sem pendências", status: parts.length ? "WARNING" : "READY",
+    detail: parts.length ? `${parts.join("; ")} — confira em Pedidos (painel do pedido) e no painel do Mercado Pago` : "nenhuma sessão ou cobrança pendente" };
+}
 /** R-37: cobrança com resultado não confirmado (pode existir no gateway sem a resposta ter chegado). */
 async function paymentsCheck(): Promise<Check> {
   const n = await unconfirmedPaymentCount();
@@ -206,11 +239,11 @@ async function legalChecks(): Promise<Check[]> {
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env)];
+  const checks: Check[] = [...envChecks(env), checkoutProConfigCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

@@ -907,6 +907,7 @@ model Order {
   supportCases      SupportCase[]
   paymentExceptions PaymentException[]
   checkoutSessions  CheckoutSession[]
+  checkoutChargeObservations CheckoutChargeObservation[]
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -985,6 +986,10 @@ model Payment {
   /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
   refundEffectsHold     String?   @map("refund_effects_hold")
   providerConfirmations PaymentProviderConfirmation[]
+  /// Checkout Pro: cobrança descoberta de uma sessão (preferência). Nulo = cobrança direta (R-37). Ver migration 20261017.
+  checkoutSessionId String?  @map("checkout_session_id") @db.Uuid
+  checkoutSession   CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  checkoutChargeObservation CheckoutChargeObservation?
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
@@ -995,6 +1000,7 @@ model Payment {
   providerRefunds ProviderRefundObservation[]
 
   @@index([orderId])
+  @@index([checkoutSessionId])
   @@map("payments")
 }
 
@@ -1029,12 +1035,59 @@ model CheckoutSession {
   lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
   nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
   lastReconcileCode   String?   @map("last_reconcile_code")
+  /// 20261017: descoberta periódica de cobranças (backoff por idade) e pedido de expiração no cancelamento (efeito = K2)
+  nextDiscoveryAt     DateTime? @map("next_discovery_at") @db.Timestamptz
+  lastDiscoveredAt    DateTime? @map("last_discovered_at") @db.Timestamptz
+  discoveryAttempts   Int       @default(0) @map("discovery_attempts")
+  lastDiscoveryCode   String?   @map("last_discovery_code")
+  expireRequestedAt   DateTime? @map("expire_requested_at") @db.Timestamptz
+  expireRequestCode   String?   @map("expire_request_code")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
   order               Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  charges             Payment[]
+  chargeObservations  CheckoutChargeObservation[]
 
   @@index([orderId])
   @@map("checkout_sessions")
+}
+
+/// Checkout Pro: observação de cada cobrança do gateway ligada (ou candidata) a uma sessão — uma linha por id externo.
+/// `linked` = virou pagamento (máquina existente); `held_*` = não passou na validação: pendência visível, SEM efeito financeiro.
+model CheckoutChargeObservation {
+  id                String    @id @default(uuid()) @db.Uuid
+  externalId        String    @unique @map("external_id")
+  sessionId         String?   @map("session_id") @db.Uuid
+  orderId           String?   @map("order_id") @db.Uuid
+  paymentId         String?   @unique @map("payment_id") @db.Uuid
+  /// linked · held_identity · held_account · held_environment · held_currency · held_amount · held_method · held_conflict
+  verdict           String
+  verdictDetail     String?   @map("verdict_detail")
+  providerStatus    String?   @map("provider_status")
+  statusDetail      String?   @map("status_detail")
+  externalReference String?   @map("external_reference")
+  merchantOrderId   String?   @map("merchant_order_id")
+  collectorId       String?   @map("collector_id")
+  currencyId        String?   @map("currency_id")
+  amountCents       Int?      @map("amount_cents")
+  liveMode          Boolean?  @map("live_mode")
+  isTest            Boolean?  @map("is_test")
+  paymentTypeId     String?   @map("payment_type_id")
+  paymentMethodId   String?   @map("payment_method_id")
+  installments      Int?
+  disputeOpen       Boolean   @default(false) @map("dispute_open")
+  firstSource       String    @map("first_source")
+  lastSource        String    @map("last_source")
+  observations      Int       @default(1)
+  firstObservedAt   DateTime  @default(now()) @map("first_observed_at") @db.Timestamptz
+  lastObservedAt    DateTime  @default(now()) @map("last_observed_at") @db.Timestamptz
+  session           CheckoutSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment           Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@index([orderId])
+  @@map("checkout_charge_observations")
 }
 
 /// R-37: exceção financeiro-operacional — dinheiro recebido que não pode seguir o fluxo normal (sem estoque, pedido

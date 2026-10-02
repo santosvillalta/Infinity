@@ -7,9 +7,9 @@
 ## Referência
 - 01/10/2026: `main` = `66800c9` (PR #6 skills do Codex, PR #7 Graphify no CLAUDE.md — só documentação). Trabalho em curso:
   branch `claude/affectionate-tesla-k1omga` (R-38 + 6 revisões do Codex; migrations novas 20261010–20261015: 30 no total).
-- 02/10/2026: branch `claude/checkout-pro-sessions` a partir de `f83fc48` (head do PR #8, não mergeado): Checkout Pro 1ª
-  entrega — só o modelo de sessões, DESLIGADO por padrão e sem adapter real (migration `20261016120000_checkout_pro_sessions`,
-  31 no total). Contratos K1–K6 pendentes: `docs/CHECKOUT_PRO.md`.
+- 02/10/2026: branch `claude/checkout-pro-sessions` a partir de `f83fc48` (head do PR #8, não mergeado): Checkout Pro
+  completo (sessões, cobranças, adapter real, webhook/merchant order, retorno, job, painel, UI), DESLIGADO por padrão;
+  migrations `20261016`/`20261017` (32 no total). Contratos K1–K8 pendentes; R-06 pendente: `docs/CHECKOUT_PRO.md`.
 - `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
 - Migrations: 24 (a última é `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
   arquivos / 1074 testes, build, E2E `main` 103 + 3 pulados por desenho, `endereco` 6/6.

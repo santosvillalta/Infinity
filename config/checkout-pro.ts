@@ -29,9 +29,17 @@ export const EXTERNAL_CONTRACTS = {
   K3: { proven: false, what: "manifesto de assinatura sem x-request-id; se notificações de merchant_order e de contestação vêm assinadas", blocks: "aceitar esses webhooks (até lá: recusa e consulta)" },
   K4: { proven: false, what: "semântica de charged_back × status_detail / coverage_applied", blocks: "efeitos de contestação (até lá: retenção sem efeito)" },
   K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
-  K6: { proven: false, what: "valores de live_mode (preferência/pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "conferência de ambiente = match (até lá: unverified → link não entregue)" },
+  K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
+  K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
+  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket] (boleto fora; saldo/carteira/débito podem aparecer)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
 } as const;
 export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
+/**
+ * Contratos que a HOMOLOGAÇÃO precisa exercitar para serem comprovados: com ambiente esperado `homologation` (credenciais de
+ * conta de TESTE, banco isolado — docs/HOMOLOGACAO_R06.md) a funcionalidade roda para PRODUZIR a evidência; em `production`
+ * continua bloqueada até `proven`. K2–K5 bloqueiam suas funcionalidades nos dois ambientes.
+ */
+export const HOMOLOGATION_PROBE_CONTRACTS: readonly ExternalContractId[] = ["K1", "K6"];
 
 export const checkoutProConfig = {
   methods: CHECKOUT_PRO_METHODS,
@@ -53,6 +61,31 @@ export const checkoutProConfig = {
     homologation: { liveMode: null, isTest: null },
     production: { liveMode: null, isTest: null },
   } as Record<ExpectedEnvironment, { liveMode: boolean | null; isTest: boolean | null }>,
+  /** Moeda única aceita na cobrança. */
+  currency: "BRL",
+  /** Parcelas oferecidas no cartão (à vista e parcelado). */
+  maxInstallments: 12,
+  /** Tipos excluídos na preferência: SÓ o documentado para boleto (K8). Outros tipos que aparecerem viram `held_method`. */
+  excludedPaymentTypes: ["ticket"] as readonly string[],
+  /** Cobranças aceitas como pagamento do pedido: cartão de crédito e Pix. Qualquer outro meio = retida, sem efeito. */
+  acceptedCharges: [{ paymentTypeId: "credit_card", method: "credit_card" }, { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" }] as const,
+  /** Hosts aceitos para o link de pagamento (`init_point`): HTTPS, sem porta/credencial. Outro host = link não entregue. */
+  checkoutHosts: ["www.mercadopago.com.br", "mercadopago.com.br"] as readonly string[],
+  /** Paginação das buscas (pagamentos, merchant orders, preferências): página e teto de páginas por consulta. */
+  search: { pageSize: 50, maxPages: 20 },
+  /**
+   * Descoberta PERIÓDICA de cobranças das sessões (só consulta). Intervalo cresce com a idade da sessão; depois de `stopAfterDays`
+   * a busca do gateway já não cobre a sessão com segurança (preferências/merchant orders: 90 dias; pagamentos: 12 meses) e a
+   * descoberta automática PARA — a sessão segue pendente e visível (conciliação manual/relatório).
+   */
+  discovery: {
+    steps: [ { untilMinutes: 120, everyMinutes: 5 }, { untilMinutes: 24 * 60, everyMinutes: 30 }, { untilMinutes: 31 * 24 * 60, everyMinutes: 6 * 60 }, { untilMinutes: 85 * 24 * 60, everyMinutes: 24 * 60 } ],
+    stopAfterDays: 85,
+    cooldownSeconds: 20,
+    batch: 20,
+  },
+  /** Retorno do navegador e "verificar agora": no máximo N consultas por pedido na janela. */
+  customerRateLimit: { max: 6, windowMs: 60_000 },
   /** Descoberta de sessão com resultado desconhecido (só CONSULTA; nunca cria preferência). */
   reconcile: {
     /** `creating` mais velho que isto = o processo pode ter caído entre a gravação e a resposta. */
@@ -66,3 +99,25 @@ export const checkoutProConfig = {
     batch: 20,
   },
 } as const;
+
+/** Rótulos do painel (sessão). O texto de ação diz o que a equipe faz — nada é automático. */
+export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title: string; action?: string }> = {
+  creating: { title: "Abrindo pagamento", action: "Criação em andamento ou interrompida — a verificação automática resolve; não ofereça outro pagamento." },
+  open: { title: "Link de pagamento aberto" },
+  term_elapsed: { title: "Prazo do link vencido", action: "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." },
+  unknown: { title: "Criação não confirmada", action: "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." },
+  env_mismatch: { title: "Conta/ambiente divergente", action: "A preferência foi criada mas não confere com a conta/ambiente configurados — o link não foi entregue. Revise a configuração e o painel do Mercado Pago." },
+  failed: { title: "Não criado (nada foi enviado)" },
+  closed_proven: { title: "Encerrado (comprovado)" },
+};
+/** Rótulos do painel (cobrança observada). */
+export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
+  linked: { title: "ligada ao pedido" },
+  held_identity: { title: "RETIDA — referência/preferência não confere", action: "Confira no painel do Mercado Pago a quem pertence e devolva por lá se não for devida. Nada foi aplicado ao pedido." },
+  held_account: { title: "RETIDA — conta recebedora diferente da esperada", action: "Recebida em outra conta: confira a configuração e o painel do Mercado Pago. Nada foi aplicado ao pedido." },
+  held_environment: { title: "RETIDA — ambiente (live_mode/is_test) diferente do esperado", action: "Confira a configuração (teste × produção). Nada foi aplicado ao pedido." },
+  held_currency: { title: "RETIDA — moeda diferente de BRL", action: "Confira no painel do Mercado Pago. Nada foi aplicado ao pedido." },
+  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7). Decida e registre manualmente; nada foi aplicado." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Decida manualmente; nada foi aplicado." },
+  held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
+};

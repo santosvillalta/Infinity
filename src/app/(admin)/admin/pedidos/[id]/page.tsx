@@ -9,7 +9,9 @@ import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction } from "../actions";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
+import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
+import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_VERDICT_LABEL } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -43,7 +45,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
-  const [summary, refunds, events] = await Promise.all([refundSummary(o.id), listRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : []]);
+  const [summary, refunds, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -60,6 +62,23 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
+
+    {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
+    {cpSessions.length > 0 && <section aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className="mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
+      <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL];
+        return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
+          <p><span className="font-medium">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
+          {L?.action && <p className="mt-1 text-slate-600 dark:text-slate-300">{L.action}</p>}
+          <p className="mt-1 font-mono text-xs text-slate-500">ref {cs.externalReference}{cs.preferenceId ? ` · preferência ${cs.preferenceId}` : ""}{cs.envCheckDetail ? ` · conferência: ${cs.envCheckDetail}` : ""}{cs.failureCode ? ` · falha: ${cs.failureCode}` : ""}</p>
+          <p className="mt-1 text-xs text-slate-500">Última verificação: {fmtD(cs.lastDiscoveredAt)}{cs.lastDiscoveryCode ? ` (${cs.lastDiscoveryCode})` : ""} · próxima: {cs.nextDiscoveryAt ? fmtD(cs.nextDiscoveryAt) : "sem verificação automática (fora da janela de busca)"}{cs.expireRequestedAt ? ` · fim da vigência pedido em ${fmtD(cs.expireRequestedAt)} (${cs.expireRequestCode}) — não prova encerramento` : ""}</p>
+          {cs.chargeObservations.length > 0 && <ul className="mt-2 grid gap-1" aria-label="Cobranças observadas no Mercado Pago">{cs.chargeObservations.map((ob) => { const V = CHECKOUT_CHARGE_VERDICT_LABEL[ob.verdict as keyof typeof CHECKOUT_CHARGE_VERDICT_LABEL];
+            return <li key={ob.externalId} data-charge-verdict={ob.verdict} className={ob.verdict !== "linked" || ob.disputeOpen ? "font-medium text-ad-danger" : ""}>
+              Cobrança {ob.externalId}: {ob.providerStatus ?? "?"}{ob.statusDetail ? ` (${ob.statusDetail})` : ""} · {ob.amountCents != null ? formatBRL(ob.amountCents) : "valor ?"} · {ob.paymentTypeId ?? "?"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : ""} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== "linked" ? ` (${ob.verdictDetail})` : ""}{ob.disputeOpen ? " · DISPUTA ABERTA: expedição bloqueada" : ""}
+              {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}</li>; })}</ul>}
+          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>Verificar no Mercado Pago</button></form>}
+        </div>); })}
+    </section>}
 
     {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
     {openExceptions.map((e) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];

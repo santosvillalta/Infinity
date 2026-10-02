@@ -505,3 +505,73 @@ documentação consultada em 02/10/2026 — se a tela estiver diferente, siga o 
 5. **Não fazer agora**: não ativar credenciais de produção, não configurar a URL de produção do webhook, não fazer nenhum
    pagamento. Avise quando os itens 1–4 estiverem prontos (sem me mandar os valores) para seguirmos com o H-00.
 
+
+---
+
+## 11. Checkout Pro (hospedado) — roteiro por meio de pagamento
+
+> Vale para a branch `claude/checkout-pro-sessions` (SHA no PR), **não** para o `043c302`. Arquitetura, estados, contratos K1–K8 e
+> procedimentos de atendimento: [`CHECKOUT_PRO.md`](CHECKOUT_PRO.md). Mesmas regras deste roteiro: ambiente isolado, banco próprio,
+> credenciais só no cofre, nenhuma credencial em repositório/chat/print/log. **R-06 continua PENDENTE** até cada meio ter a
+> comprovação da coluna "operação real" da §11.4.
+
+### 11.1 Já provado com Mercado Pago SIMULADO (CI, sem credencial)
+`tests/db/checkout-pro-{sessions,charges,rollback}.test.ts`, `mp-checkout-pro.test.ts`, `checkout-pro-box.test.ts` (102 testes,
+lista em `CHECKOUT_PRO.md` §12): POST único; reaproveitamento; corridas; `unknown` nunca vira `failed`; N cobranças; duas
+aprovações → exceção; webhook × retorno × job → 1 linha; retenção por conta/moeda/valor/meio/ambiente/identidade; retorno
+forjado; timeout por fronteira; tardio sem estoque; cancelamento; disputa; estorno parcial/total; prova insuficiente;
+trabalhador antigo; rollback 17 → 16. **Não prova nenhum contrato do Mercado Pago real** — só o comportamento da Infinity dado
+cada resposta possível.
+
+### 11.2 Pré-requisitos (além da §2)
+- `CHECKOUT_PRO_ENABLED=true`, `MP_EXPECTED_ENVIRONMENT=homologation`, `MP_EXPECTED_ACCOUNT_ID=<id da conta VENDEDORA de teste>`
+  (inseridos pelo dono no cofre do ambiente isolado; o token é o da conta vendedora de teste).
+- Painel do MP → Webhooks: tópicos **Pagamentos** e **Ordens comerciais**, URL `https://<host>/api/webhooks/mercadopago`, segredo no
+  cofre. A Infinity NÃO envia `notification_url` na preferência.
+- Retorno: `https://<host>/pedido/<id>/retorno-mp` (montado pela loja). Compras em janela anônima logada como **comprador de teste**.
+- Worker rodando (job `checkout-pro`). `pnpm ops:readiness`: `CHECKOUT_PRO` = WARNING (homologação), nunca BLOCKED.
+
+### 11.3 Cenários com credenciais de TESTE (Trilha A) — o que cada um prova
+Consultas de evidência (somente leitura):
+```sql
+SELECT id, state, preference_id, external_reference, env_check, env_check_detail, observed_live_mode, term_ends_at,
+       last_discovery_code, expire_requested_at FROM checkout_sessions s WHERE s.order_id = (SELECT id FROM orders WHERE number = :pedido);
+SELECT external_id, verdict, verdict_detail, provider_status, status_detail, amount_cents, live_mode, is_test, payment_type_id,
+       installments, dispute_open, payment_id FROM checkout_charge_observations WHERE order_id = (SELECT id FROM orders WHERE number = :pedido);
+SELECT id, external_id, checkout_session_id, method, status, amount_cents FROM payments WHERE order_id = (SELECT id FROM orders WHERE number = :pedido);
+```
+| # | Cenário | Esperado na Infinity | Contrato que fecha |
+|---|---|---|---|
+| CP-01 | Cartão APRO à vista | 1 observação `linked`, 1 pagamento `approved`, pedido pago 1×; a página do retorno só diz "estamos confirmando" até a consulta | K1 (referência herdada), K6 (anotar `live_mode`/`is_test` observados) |
+| CP-02 | Cartão APRO parcelado 6× (e 12×) | `installments` gravado; `amount_cents` = pedido — anotar `transaction_amount` e o total pago | **K7** |
+| CP-03 | Cartão recusado (OTHE/FUND) e depois aprovado na MESMA preferência | 2 cobranças na sessão; pedido pago pela aprovada | N cobranças |
+| CP-04 | Cartão CONT (`in_process`) | `in_analysis`; retorno "pending" não confirma | — |
+| CP-05 | Pix gerado (fica pendente em teste) e abandono | cobrança `pending`; nenhum efeito; sessão vira `term_elapsed` no prazo | K2 parcial (anotar se o link/Pix continuam pagáveis) |
+| CP-06 | Meios exibidos na página do MP | anotar todos os meios oferecidos (boleto ausente? saldo/carteira/débito?) | **K8** |
+| CP-07 | Pagamento com saldo/carteira (se exibido) | `held_method`, nenhum efeito, pendência no painel | K8 |
+| CP-08 | Resposta perdida na criação (bloquear a saída no proxy do ambiente isolado só durante o POST) | sessão `unknown`; reabrir não faz POST; descoberta acha a preferência | K1 (busca de preferências), idempotência anotada |
+| CP-09 | Duas abas / duplo clique | 1 sessão; a 2ª aba recebe o mesmo link | — |
+| CP-10 | Duas aprovações na mesma preferência (2 abas pagando) | 2ª vira exceção "sem vínculo" visível; sem estorno automático | — |
+| CP-11 | Webhook: reenvio, fora de ordem, `merchant_order`, assinatura inválida | 1 efeito; `merchant_order` assinado → descoberta; inválido → 401 | **K3** (anotar se `merchant_order` vem assinado e com `x-request-id`) |
+| CP-12 | Fechar o navegador antes do retorno; webhook desativado | confirmação pelo job (≤ 5 min na primeira hora) | K1 (busca de pagamentos) |
+| CP-13 | Estorno parcial e total pelo painel da Infinity (cartão à vista e parcelado) | ledger + prova; parcial preservado; total → pedido estornado 1× | (R-38) |
+| CP-14 | Estorno no painel do MP | evidência por id; teto correto | (R-38) |
+| CP-15 | Cancelar o pedido com Pix pendente | expiração pedida; cancelamento do Pix lido de volta; pagamento depois → `paid_on_cancelled_order` | **K2** (anotar se a preferência expirada ainda aceita pagamento) |
+| CP-16 | Conta errada (token de OUTRA conta de teste) | `/users/me` diverge → nenhum POST; sessão `failed` (`account_mismatch`) | — |
+| CP-17 | Contestação | se simulável; senão limitação registrada | **K4** |
+| CP-18 | Relatórios "Dinheiro em conta"/"Liberações" da conta de teste | anotar colunas (id do pagamento? `external_reference`?), atraso e cobertura | **K5** |
+
+### 11.4 Liberação por meio de pagamento
+| Meio | Trilha A (teste) prova | Exige operação REAL (Trilha B, autorização separada do dono) |
+|---|---|---|
+| Cartão à vista | CP-01, 03, 04, 09–16 | 1 compra real de baixo valor aprovada + estorno total; registrar `live_mode`/`is_test` de PRODUÇÃO (K6 produção) |
+| Cartão parcelado | CP-02 (K7), CP-13 | 1 compra real parcelada com juros do comprador (K7 em produção) + estorno |
+| Pix | geração, abandono, cancelamento (CP-05, CP-15) | Pix real pago (webhook real), pago depois do prazo da preferência (K2), estorno total e parcial |
+| Contestação | — | aceite formal do dono como limitação (K4) |
+Boleto: excluído da preferência (não homologar). Produção só abre sessão com K1 e K6 comprovados e os valores de K6 gravados
+por código revisado (`CHECKOUT_PRO.md` §5). `MP_HOMOLOGATED_AT` só com o dono assinando quais meios foram liberados.
+
+### 11.5 Interromper imediatamente
+Além da §6.1: pedido confirmado a partir do retorno sem consulta; cobrança ligada a outra sessão/pedido; segunda aprovação sem
+exceção visível; link oferecido para sessão `unknown`/`term_elapsed`/`env_mismatch`; qualquer POST de preferência repetido para a
+mesma sessão.

@@ -33,7 +33,7 @@ beforeEach(() => {
   fake = new FakeCheckoutPro();
   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED });
 });
-afterAll(async () => { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null }); await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); await truncateAll(); await db.$disconnect(); });
 
 describe("1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1)", () => {
   it("padrão do ambiente: desligado, sem ambiente/conta esperados", () => {
@@ -51,12 +51,15 @@ describe("1 — desligado por padrão; ligar exige configuração explícita; se
     expect(await sessions(o.orderId)).toHaveLength(0);
     expect(fake.calls + fake.accountCalls).toBe(0);
   });
-  it("ligado mas sem gateway conectado: recusa por K1 (adapter real não existe nesta entrega)", async () => {
+  it("adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado)", async () => {
     CS.setCheckoutProForTests({ gateway: null });
     const o = await order();
-    const err = await CS.openCheckoutSession(o.orderId).catch((e) => e);
-    expect(err).toBeInstanceOf(CS.ExternalContractNotProvenError);
-    expect(err.contract).toBe("K1");
+    await expect(CS.openCheckoutSession(o.orderId)).rejects.toMatchObject({ reason: "gateway_not_configured" });
+    CS.setCheckoutProForTests({ env: { ...ON, MP_EXPECTED_ENVIRONMENT: "production" } });
+    await expect(CS.openCheckoutSession(o.orderId)).rejects.toMatchObject({ reason: "production_blocked:K1,K6" });
+    expect(() => CS.checkoutProGatewayFor("production")).toThrow(CS.ExternalContractNotProvenError);
+    expect(CS.contractAllows("K1", "homologation")).toBe(true);           // a homologação existe para comprovar K1/K6
+    expect(CS.contractAllows("K2", "homologation")).toBe(false);          // K2–K5 bloqueiam nos dois ambientes
     expect(await sessions(o.orderId)).toHaveLength(0);
   });
   it("todos os contratos externos continuam NÃO comprovados; encerramento comprovado bloqueado por K2", async () => {
@@ -79,7 +82,7 @@ describe("2 — abertura normal e reaproveitamento", () => {
     const [s] = await sessions(o.orderId);
     expect(v).toMatchObject({ sessionId: s.id, state: "open", reused: false, checkoutUrl: fake.prefs[0].checkoutUrl });
     expect(s).toMatchObject({ state: "open", idempotencyKey: `cps-${s.id}`, externalReference: `INFS-${o.orderNumber}-${s.id}`, envCheck: "match",
-      expectedEnvironment: "homologation", expectedAccountId: ACCOUNT, observedCollectorId: ACCOUNT, observedLiveMode: false, methods: ["credit_card", "pix"] });
+      expectedEnvironment: "homologation", expectedAccountId: ACCOUNT, observedCollectorId: ACCOUNT, observedLiveMode: null, methods: ["credit_card", "pix"] });
     expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
     expect(fake.calls).toBe(1);
     expect(fake.prefs[0].input).toMatchObject({ idempotencyKey: s.idempotencyKey, externalReference: s.externalReference, amountCents: s.amountCents, methods: ["credit_card", "pix"] });
@@ -165,8 +168,10 @@ describe("3 — falhas da criação", () => {
     expect(s).toMatchObject({ state: "unknown", lastReconcileCode: "not_found_yet" });
     expect(s.reconcileAttempts).toBeGreaterThan(checkoutProConfig.reconcile.maxAutoAttempts);
     expect((await CS.openCheckoutSession(o.orderId)).reused).toBe(true);
-    // cobrança direta (R-37) também bloqueada: serviço trava, trigger recusa
+    // cobrança direta (R-37) também bloqueada: com o Checkout Pro ligado o serviço recusa; desligado DEPOIS, o trigger recusa
     const mp = new FakeMP(); Pay.setGatewayForTests(mp);
+    await expect(Pay.payOrder({ orderId: o.orderId, method: "pix" })).rejects.toBeInstanceOf(Pay.PaymentUnavailableError);
+    CS.setCheckoutProForTests({ env: { ...ON, CHECKOUT_PRO_ENABLED: false } });
     expect(await sqlError(Pay.payOrder({ orderId: o.orderId, method: "pix" }))).toMatch(/payment_blocked_by_checkout_session/);
     expect(mp.calls).toBe(0);
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(0);
@@ -176,7 +181,7 @@ describe("3 — falhas da criação", () => {
     fake.modes = ["exec_500"];
     const v = await CS.openCheckoutSession(o.orderId);
     const [s0] = await sessions(o.orderId);
-    fake.extraSearch = [{ preferenceId: "pref-intrusa", externalReference: s0.externalReference, checkoutUrl: "https://x.invalid", liveMode: false, collectorId: ACCOUNT }];
+    fake.extraSearch = [{ preferenceId: "pref-intrusa", externalReference: s0.externalReference, checkoutUrl: "https://x.invalid", liveMode: false, collectorId: ACCOUNT, siteId: "MLB" }];
     expect(await CS.reconcileCheckoutSession(v.sessionId, { trigger: "manual", now: later(1) })).toEqual({ status: "unknown", code: "multiple_found" });
     fake.extraSearch = []; fake.searchDown = true;
     expect(await CS.reconcileCheckoutSession(v.sessionId, { trigger: "manual", now: later(2) })).toEqual({ status: "unknown", code: "query_timeout" });
@@ -228,26 +233,42 @@ describe("4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS"
     expect(await CS.openCheckoutSession(o.orderId)).toMatchObject({ reused: true, checkoutUrl: null });
     expect(fake.calls).toBe(1);
   });
-  it("live_mode sem valor homologado (K6 real = null) → unverified → env_mismatch sem link", async () => {
+  it("homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra", async () => {
     CS.setCheckoutProForTests({ observed: null });                                         // configuração real do repositório
     const o = await order();
+    fake.modes = ["exec_timeout"];                                                         // força a descoberta pela BUSCA
     const v = await CS.openCheckoutSession(o.orderId);
-    expect(v).toMatchObject({ state: "env_mismatch", checkoutUrl: null });
-    expect((await sessions(o.orderId))[0]).toMatchObject({ envCheck: "unverified", envCheckDetail: "live_mode_not_homologated", observedLiveMode: false });
+    await CS.reconcileCheckoutSession(v.sessionId, { trigger: "manual", now: later(1) });
+    expect((await sessions(o.orderId))[0]).toMatchObject({ state: "open", envCheck: "match", observedLiveMode: false });
   });
-  it("ambiente esperado NÃO determina live_mode: a regra é o valor HOMOLOGADO por ambiente (puro)", () => {
+  it("site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link", async () => {
+    const o = await order();
+    fake.siteId = "MLA";
+    expect(await CS.openCheckoutSession(o.orderId)).toMatchObject({ state: "env_mismatch", checkoutUrl: null });
+    const o2 = await order();
+    fake.siteId = "MLB"; fake.checkoutHost = "evil.example.com";
+    expect(await CS.openCheckoutSession(o2.orderId)).toMatchObject({ state: "env_mismatch", checkoutUrl: null });
+    expect((await sessions(o2.orderId))[0]).toMatchObject({ envCheck: "unverified", envCheckDetail: "checkout_url_not_allowed" });
+  });
+  it("ambiente esperado NÃO determina live_mode/is_test: a regra é o valor HOMOLOGADO por ambiente (puro)", () => {
     const hom = { environment: "homologation" as const, accountId: ACCOUNT, siteId: "MLB" };
     const prod = { ...hom, environment: "production" as const };
-    const pref = (liveMode: boolean | null) => ({ collectorId: ACCOUNT, liveMode });
+    const pref = (liveMode: boolean | null) => ({ collectorId: ACCOUNT, siteId: "MLB", liveMode });
     // se a homologação observar live_mode = true com a conta de teste, é esse valor que vale — não "homologação ⇒ false"
     const homTrue = { homologation: { liveMode: true, isTest: true }, production: { liveMode: true, isTest: false } };
     expect(CS.evaluatePreference(hom, pref(true), homTrue)).toEqual({ check: "match", detail: "ok" });
     expect(CS.evaluatePreference(hom, pref(false), homTrue)).toEqual({ check: "mismatch", detail: "live_mode_mismatch" });
     expect(CS.evaluatePreference(prod, pref(false), SIM_OBSERVED)).toEqual({ check: "mismatch", detail: "live_mode_mismatch" });
-    expect(CS.evaluatePreference(prod, pref(null), SIM_OBSERVED)).toEqual({ check: "unverified", detail: "live_mode_missing" });
+    expect(CS.evaluatePreference(prod, pref(null), SIM_OBSERVED)).toEqual({ check: "match", detail: "ok" });   // campo ausente no recurso
     expect(CS.evaluatePreference(prod, pref(true), checkoutProConfig.observedByEnvironment)).toEqual({ check: "unverified", detail: "live_mode_not_homologated" });
-    expect(CS.evaluatePreference(prod, { collectorId: null, liveMode: true }, SIM_OBSERVED)).toEqual({ check: "unverified", detail: "collector_missing" });
-    expect(CS.evaluatePreference(prod, { collectorId: "1", liveMode: null }, SIM_OBSERVED)).toEqual({ check: "mismatch", detail: "collector_mismatch,live_mode_missing" });
+    expect(CS.evaluatePreference(prod, { collectorId: null, siteId: "MLB", liveMode: true }, SIM_OBSERVED)).toEqual({ check: "unverified", detail: "collector_missing" });
+    expect(CS.evaluatePreference(prod, { collectorId: "1", siteId: "MLB", liveMode: null }, SIM_OBSERVED)).toEqual({ check: "mismatch", detail: "collector_mismatch" });
+    // observação de cobrança/merchant order: sem valor homologado, só a homologação aceita (registrado, nunca adotado)
+    expect(CS.evaluateObservedEnvironment("homologation", { liveMode: true, isTest: true }, checkoutProConfig.observedByEnvironment))
+      .toMatchObject({ check: "unverified", allowed: true, detail: "live_mode_not_homologated,is_test_not_homologated" });
+    expect(CS.evaluateObservedEnvironment("production", { liveMode: true }, checkoutProConfig.observedByEnvironment)).toMatchObject({ check: "unverified", allowed: false });
+    expect(CS.evaluateObservedEnvironment("production", { liveMode: true, isTest: true }, SIM_OBSERVED)).toMatchObject({ check: "mismatch", allowed: false, detail: "is_test_mismatch" });
+    expect(CS.evaluateObservedEnvironment("homologation", { liveMode: true }, SIM_OBSERVED)).toMatchObject({ check: "mismatch", allowed: false });
     expect(CS.evaluateAccount(hom, { accountId: ACCOUNT, siteId: "MLA" })).toEqual({ check: "mismatch", detail: "site_mismatch" });
   });
 });
@@ -268,23 +289,35 @@ describe("5 — prazo vencido continua bloqueando (K2); sem substituição", () 
 });
 
 describe("6 — exclusão mútua com a cobrança direta (R-37) e estoque", () => {
-  it("cobrança direta viva → sessão recusada pelo serviço E pelo trigger", async () => {
+  it("Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)", async () => {
     const o = await order();
     const mp = new FakeMP(); Pay.setGatewayForTests(mp);
+    await expect(Pay.payOrder({ orderId: o.orderId, method: "pix" })).rejects.toBeInstanceOf(Pay.PaymentUnavailableError);
+    expect(mp.calls).toBe(0);
+    expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(0);
+  });
+  it("cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger", async () => {
+    const o = await order();
+    const mp = new FakeMP(); Pay.setGatewayForTests(mp);
+    CS.setCheckoutProForTests({ env: { ...ON, CHECKOUT_PRO_ENABLED: false } });
     await Pay.payOrder({ orderId: o.orderId, method: "pix" });
+    CS.setCheckoutProForTests({ env: ON });
     await expect(CS.openCheckoutSession(o.orderId)).rejects.toBeInstanceOf(CS.LivePaymentAttemptError);
     expect(await sqlError(db.$executeRaw`INSERT INTO checkout_sessions (id, order_id, gateway, amount_cents, methods, idempotency_key, external_reference, expected_environment, expected_account_id, term_ends_at)
       VALUES (gen_random_uuid(), ${o.orderId}::uuid, 'x', 100, ARRAY['pix'], ${randomUUID()}, ${randomUUID()}, 'homologation', '1', now())`)).toMatch(/checkout_session_conflicts_live_payment/);
     expect(fake.calls + fake.accountCalls).toBe(0);
   });
-  it("CORRIDA: cobrança direta e sessão disputam o mesmo pedido → exatamente um caminho vence", async () => {
+  it("CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só)", async () => {
     const o = await order();
-    const mp = new FakeMP(); Pay.setGatewayForTests(mp);
-    const [a, b] = await Promise.allSettled([Pay.payOrder({ orderId: o.orderId, method: "pix" }), CS.openCheckoutSession(o.orderId)]);
-    const payments = await db.payment.count({ where: { orderId: o.orderId } });
-    const blocking = await db.checkoutSession.count({ where: CS.blockingSessionWhere(o.orderId) });
-    expect(payments + blocking).toBe(1);
-    expect([a.status, b.status].filter((s) => s === "fulfilled")).toHaveLength(1);
+    const { result, blockedBeforeRelease } = await raceOnOrderLock(o.orderId,
+      (tx) => tx.$executeRaw`INSERT INTO payments (id, order_id, gateway, method, status, amount_cents, creation_status, external_id, updated_at)
+        VALUES (gen_random_uuid(), ${o.orderId}::uuid, 'teste', 'pix', 'pending', 100, 'created', ${`race-${o.orderId}`}, now())`,
+      () => CS.openCheckoutSession(o.orderId));
+    expect(blockedBeforeRelease).toBe(true);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.e).toBeInstanceOf(CS.LivePaymentAttemptError);
+    expect(await db.checkoutSession.count({ where: CS.blockingSessionWhere(o.orderId) })).toBe(0);
+    expect(fake.calls).toBe(0);
   });
   it("sem estoque para realocar → nenhuma sessão, nenhum POST", async () => {
     const o = await order();

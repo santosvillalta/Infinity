@@ -1,0 +1,460 @@
+/**
+ * Checkout Pro — COBRANÇAS da sessão (banco `_test`, serviços reais, Mercado Pago SIMULADO para preferências/cobranças e
+ * `RefundMP` para estornos). Invariantes: cobrança só pela consulta POR ID e validada (identidade, conta, ambiente, moeda,
+ * valor, meio — nunca por valor/data); uma linha local por id externo mesmo com webhook × retorno × job concorrentes;
+ * primeira aprovação liquida UMA vez, as seguintes viram exceção visível sem estorno automático; disputa/status desconhecido
+ * não regridem nem produzem efeito; retorno do navegador nunca confirma; cancelamento acompanha sem declarar encerramento.
+ * Valores de K6 aqui são SIMULADOS.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { admin, ctx, customer, orderFor, setupStore } from "./helpers/stage25";
+import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
+import { RefundMP } from "./helpers/fake-mp-refunds";
+import * as Pay from "@/modules/payments/payments.service";
+import * as CS from "@/modules/payments/checkout-sessions.service";
+import * as CC from "@/modules/payments/checkout-charges.service";
+import { changeOrderStatus, cancelOrder, CHECKOUT_CHARGE_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
+import { runReadiness } from "@/modules/ops/readiness";
+import { getStock } from "@/modules/inventory/inventory.service";
+
+const A = { id: "", email: "bia.cpc@exemplo.com" };
+const ACCOUNT = "123456";
+const SIM_OBSERVED = { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } };   // K6 SIMULADO
+const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: ACCOUNT };
+let fake: FakeCheckoutPro; let mp: RefundMP;
+const later = (min: number, from = new Date()) => new Date(from.getTime() + min * 60_000);
+const order = () => orderFor(A.id, A.email, "awaiting_payment");
+const charges = (orderId: string) => db.payment.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } });
+const obs = (externalId: string) => db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId } });
+const orderOf = (id: string) => db.order.findUniqueOrThrow({ where: { id } });
+const exceptions = (orderId: string) => db.paymentException.findMany({ where: { orderId }, orderBy: { openedAt: "asc" } });
+const sales = (orderId: string) => db.inventoryMovement.count({ where: { type: "sale", note: `pedido ${orderId}` } });
+const webhook = (id: string, type = "payment") => Pay.handleWebhook("teste", {}, JSON.stringify({ type, data: { id } }), { "data.id": id });
+/** Pedido aguardando pagamento + sessão aberta no Mercado Pago simulado. */
+async function opened() {
+  const o = await order();
+  const v = await CS.openCheckoutSession(o.orderId);
+  expect(v.state).toBe("open");
+  const pref = fake.prefs.at(-1)! as Pref;
+  const total = (await orderOf(o.orderId)).totalCents;
+  return { ...o, sessionId: v.sessionId, pref, total };
+}
+
+beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
+beforeEach(() => {
+  fake = new FakeCheckoutPro(); mp = new RefundMP();
+  CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
+  Pay.setGatewayForTests(mp); Pay.setCheckoutProObservableForTests(true); Pay.setRefundEffectsBarrierForTests(null);
+});
+afterAll(async () => {
+  CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
+  await truncateAll(); await db.$disconnect();
+});
+
+describe("1 — cartão aprovado e Pix", () => {
+  it("cartão parcelado aprovado → webhook consulta POR ID, valida e cria UMA cobrança ligada; pedido pago e estoque baixado uma vez", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "card", installments: 6 });
+    expect(await webhook(id)).toMatchObject({ accepted: true, processed: true });
+    const [p] = await charges(o.orderId);
+    expect(p).toMatchObject({ externalId: id, checkoutSessionId: o.sessionId, status: "approved", method: "credit_card", installments: 6, amountCents: o.total, creationStatus: "created", attemptKey: null, externalReference: null, cardLast4: null });
+    expect(await orderOf(o.orderId)).toMatchObject({ status: "paid", settledPaymentId: p.id });
+    expect(await obs(id)).toMatchObject({ verdict: "linked", paymentId: p.id, sessionId: o.sessionId, disputeOpen: false });
+    expect(await sales(o.orderId)).toBe(1);
+    // replay do webhook / job: nada novo
+    await webhook(id); await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", now: later(5) });
+    expect(await charges(o.orderId)).toHaveLength(1);
+    expect(await sales(o.orderId)).toBe(1);
+  });
+  it("Pix pendente → pendente; depois aprovado pela descoberta periódica (sem webhook) → pago", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    expect((await charges(o.orderId))[0]).toMatchObject({ externalId: id, method: "pix", status: "pending" });
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+    fake.set(id, { status: "approved", statusDetail: "accredited" });
+    await db.checkoutSession.update({ where: { id: o.sessionId }, data: { nextDiscoveryAt: new Date(0) } });
+    const r = await CC.runCheckoutProMaintenance(later(10));
+    expect(r.discovery.linked).toBeGreaterThanOrEqual(1);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+});
+
+describe("2 — N cobranças, duas aprovações e concorrência", () => {
+  it("cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez", async () => {
+    const o = await opened();
+    const rejected = fake.pay(o.pref, { method: "card", status: "rejected", statusDetail: "cc_rejected_insufficient_amount" });
+    const pending = fake.pay(o.pref, { method: "pix", status: "pending" });
+    const paid = fake.pay(o.pref, { method: "pix", status: "approved" });
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    const ps = await charges(o.orderId);
+    expect(ps.map((p) => [p.externalId, p.status])).toEqual(expect.arrayContaining([[rejected, "rejected"], [pending, "pending"], [paid, "approved"]]));
+    expect(ps).toHaveLength(3);
+    expect(await orderOf(o.orderId)).toMatchObject({ status: "paid", settledPaymentId: ps.find((p) => p.externalId === paid)!.id });
+    expect(await sales(o.orderId)).toBe(1);
+  });
+  it("DUAS aprovações: a 2ª abre exceção visível (order_already_paid), sem estorno automático e sem baixa em dobro", async () => {
+    const o = await opened();
+    const first = fake.pay(o.pref, { method: "card" });
+    await webhook(first);
+    const second = fake.pay(o.pref, { method: "pix" });
+    await webhook(second);
+    const ps = await charges(o.orderId);
+    expect(ps.map((p) => p.status)).toEqual(["approved", "approved"]);
+    expect((await orderOf(o.orderId)).settledPaymentId).toBe(ps[0].id);
+    const ex = await exceptions(o.orderId);
+    expect(ex).toHaveLength(1);
+    expect(ex[0]).toMatchObject({ paymentId: ps[1].id, kind: "unmatched_provider_payment", status: "open" });
+    expect((ex[0].detail as { reason: string }).reason).toBe("order_already_paid");
+    expect(mp.posts).toBe(0);                                                             // nenhum estorno automático
+    expect(await sales(o.orderId)).toBe(1);
+  });
+  it("CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "card" });
+    let n = 0; let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    fake.beforeGetCharge = async () => { n += 1; if (n === 4) release(); await gate; };   // todos consultam ANTES de qualquer um gravar
+    const rs = await Promise.allSettled([
+      webhook(id), CC.handleCheckoutProReturn(o.orderId, { paymentId: id, preferenceId: o.pref.preferenceId }),
+      CC.discoverSessionCharges(o.sessionId, { trigger: "manual" }), CC.observeChargeById(id, "job"),
+    ]);
+    expect(rs.filter((r) => r.status === "rejected")).toEqual([]);
+    expect(await charges(o.orderId)).toHaveLength(1);
+    expect((await obs(id)).observations).toBeGreaterThanOrEqual(4);
+    expect(await sales(o.orderId)).toBe(1);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+});
+
+describe("3 — validação: divergência retém SEM efeito (nunca por valor/data)", () => {
+  const cases: [string, Record<string, unknown>, string, string][] = [
+    ["conta recebedora", { collectorId: "999" }, "held_account", "collector_mismatch"],
+    ["moeda", { currencyId: "USD" }, "held_currency", "USD"],
+    ["valor (K7)", { amountCents: 1 }, "held_amount", "expected_"],
+    ["meio: saldo em conta (K8)", { method: "account_money" }, "held_method", "account_money"],
+    ["meio: débito (K8)", { method: "debit" }, "held_method", "debit_card"],
+    ["ambiente: live_mode divergente do homologado", { liveMode: true }, "held_environment", "live_mode_mismatch"],
+  ];
+  it.each(cases)("%s → retida, nenhum pagamento, pedido aguardando, pendência no readiness", async (_n, patch, verdict, detail) => {
+    const o = await opened();
+    const id = fake.pay(o.pref, patch as never);
+    expect(await webhook(id)).toMatchObject({ accepted: true, processed: true });
+    expect(await charges(o.orderId)).toHaveLength(0);
+    expect(await obs(id)).toMatchObject({ verdict, paymentId: null, sessionId: o.sessionId });
+    expect((await obs(id)).verdictDetail).toContain(detail);
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+    const r = await runReadiness({ ...process.env });
+    expect(r.checks.find((c) => c.id === "CHECKOUT_PRO_PENDING")).toMatchObject({ status: "WARNING" });
+  });
+  it("conta/ambiente divergente numa cobrança → a sessão deixa de entregar link (env_mismatch) e continua bloqueando", async () => {
+    const o = await opened();
+    await webhook(fake.pay(o.pref, { collectorId: "999" }));
+    expect(await db.checkoutSession.findUniqueOrThrow({ where: { id: o.sessionId } })).toMatchObject({ state: "env_mismatch", checkoutUrl: null });
+    expect((await CS.openCheckoutSession(o.orderId)).reused).toBe(true);
+  });
+  it("identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível", async () => {
+    const a = await opened();
+    const b = await opened();
+    const id = fake.pay(a.pref);
+    fake.set(id, { externalReference: b.pref.externalReference });                  // MO diz preferência A, referência diz B
+    await CC.discoverSessionCharges(a.sessionId, { trigger: "manual", hintChargeIds: [id] });
+    expect(await charges(a.orderId)).toHaveLength(0);
+    expect(await obs(id)).toMatchObject({ verdict: "held_identity", verdictDetail: "reference_mismatch", sessionId: a.sessionId, paymentId: null });
+    // vista pela sessão B (referência exata), a MO aponta a preferência de A: B não liga uma cobrança já observada para A
+    await CC.discoverSessionCharges(b.sessionId, { trigger: "manual", hintChargeIds: [id] });
+    expect(await charges(b.orderId)).toHaveLength(0);
+    // e se B observar PRIMEIRO: a merchant order é consultada por id e a preferência discorda → retida, nunca ligada a B
+    const c2 = await opened(); const d2 = await opened();
+    const id2 = fake.pay(c2.pref);
+    fake.set(id2, { externalReference: d2.pref.externalReference });
+    await CC.discoverSessionCharges(d2.sessionId, { trigger: "manual", hintChargeIds: [id2] });
+    expect(await charges(d2.orderId)).toHaveLength(0);
+    expect(await obs(id2)).toMatchObject({ verdict: "held_identity", verdictDetail: "merchant_order_other_preference", paymentId: null });
+    const orphan = fake.pay("INFS-999999-00000000-0000-4000-8000-000000000000");
+    expect(await webhook(orphan)).toMatchObject({ processed: true });
+    expect(await obs(orphan)).toMatchObject({ verdict: "held_identity", verdictDetail: "session_not_found", sessionId: null, paymentId: null });
+  });
+  it("homologação SEM valor homologado de K6: cobrança aceita (registrado como ok_homologation_…); produção exige o valor", async () => {
+    CS.setCheckoutProForTests({ observed: { homologation: { liveMode: null, isTest: null }, production: { liveMode: null, isTest: null } } });
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    await webhook(id);
+    expect(await obs(id)).toMatchObject({ verdict: "linked" });
+    expect((await obs(id)).verdictDetail).toMatch(/^ok_homologation_/);
+    expect(CC.validateCharge({ id: "s", orderId: "o", externalReference: "R", preferenceId: null, amountCents: 100, expectedAccountId: ACCOUNT, expectedEnvironment: "production", state: "open" },
+      { externalId: "1", status: "approved", statusDetail: null, amountCents: 100, currencyId: "BRL", collectorId: ACCOUNT, liveMode: true, externalReference: "R", merchantOrderId: null,
+        paymentTypeId: "credit_card", paymentMethodId: "visa", installments: 1, feeCents: null, netCents: null, raw: {} }, [], CS.observedValues()))
+      .toMatchObject({ verdict: "held_environment" });
+  });
+});
+
+describe("4 — retorno do navegador nunca confirma", () => {
+  it("retorno com payment_id de cobrança de OUTRO pedido → nada; preference_id de outro pedido → não correlacionado", async () => {
+    const a = await opened();
+    const b = await opened();
+    const idB = fake.pay(b.pref);
+    expect(await CC.handleCheckoutProReturn(a.orderId, { paymentId: idB, preferenceId: a.pref.preferenceId })).toMatchObject({ status: "checked" });
+    expect(await charges(a.orderId)).toHaveLength(0);
+    expect((await orderOf(a.orderId)).status).toBe("awaiting_payment");
+    expect(await CC.handleCheckoutProReturn(a.orderId, { paymentId: idB, preferenceId: b.pref.preferenceId })).toMatchObject({ status: "not_correlated" });
+    expect(await db.auditLog.count({ where: { action: "checkout_charge.hint_not_correlated", entityId: a.sessionId } })).toBe(1);
+  });
+  it("retorno de 'aprovado' com cobrança ainda PENDENTE no gateway → continua pendente (só a consulta decide)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix", status: "pending" });
+    await CC.handleCheckoutProReturn(o.orderId, { paymentId: id, preferenceId: o.pref.preferenceId });
+    expect((await charges(o.orderId))[0].status).toBe("pending");
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+  });
+  it("retorno com id malformado e sem sessão → nenhuma consulta externa", async () => {
+    const o = await order();
+    expect(await CC.handleCheckoutProReturn(o.orderId, { paymentId: "1 OR 1=1", preferenceId: null })).toEqual({ status: "no_session" });
+    expect(fake.getChargeCalls).toBe(0);
+  });
+  it("limite de frequência por pedido nas ações do cliente", async () => {
+    const o = await opened();
+    const access = { customerId: A.id };
+    let limited = false;
+    for (let i = 0; i < 10 && !limited; i++) limited = await CC.verifyCheckoutProAsCustomer(access, o.orderId).then(() => false, (e) => e instanceof CC.CheckoutProRateLimitedError);
+    expect(limited).toBe(true);
+    await expect(CC.verifyCheckoutProAsCustomer({ customerId: null, ownedOrderIds: [] }, o.orderId)).rejects.toThrow(/não encontrad/);
+  });
+});
+
+describe("5 — timeout e queda em cada fronteira (recuperação sem POST duplicado)", () => {
+  it("busca de pagamentos fora do ar / incompleta → inconclusiva (nada concluído); a próxima rodada encontra", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    fake.chargeSearchDown = true; fake.moSearchDown = true;
+    const r1 = await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    expect(r1).toMatchObject({ complete: false, linked: 0 });
+    expect(r1.code).toMatch(/payments_timeout/);
+    fake.chargeSearchDown = false; fake.moSearchDown = false; fake.chargeSearchIncomplete = true;
+    const r2 = await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", now: later(1) });
+    expect(r2.complete).toBe(false);                                                 // lista incompleta nunca prova ausência
+    expect(r2.linked).toBe(1);                                                      // o que foi encontrado é registrado
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([id]);
+    expect(fake.calls).toBe(1);
+  });
+  it("consulta POR ID falha para uma cobrança → as outras seguem; a falhada entra na próxima rodada", async () => {
+    const o = await opened();
+    const a = fake.pay(o.pref, { method: "pix", status: "pending" });
+    const b = fake.pay(o.pref, { method: "card" });
+    fake.chargeGetDown.add(b);
+    const r = await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    expect(r).toMatchObject({ errors: 1, linked: 1, complete: false });
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+    fake.chargeGetDown.clear();
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual", now: later(1) });
+    expect((await charges(o.orderId)).map((p) => p.externalId).sort()).toEqual([a, b].sort());
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+  it("webhook: consulta falha → 500 e evento NÃO processado; o reenvio do gateway processa (efeito único)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    fake.chargeGetDown.add(id);
+    const body = JSON.stringify({ type: "payment", data: { id } });
+    await expect(Pay.handleWebhook("teste", {}, body, { "data.id": id })).rejects.toThrow();
+    fake.chargeGetDown.clear();
+    expect(await webhook(id)).toMatchObject({ processed: true });
+    expect(await charges(o.orderId)).toHaveLength(1);
+  });
+  it("queda entre gravar a cobrança e aplicar a situação → a descoberta seguinte liquida (uma vez)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    // estado deixado pela queda: linha ligada ainda `pending` + observação
+    const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste-cp", method: "credit_card", status: "pending", amountCents: o.total, externalId: id, checkoutSessionId: o.sessionId } });
+    await db.checkoutChargeObservation.create({ data: { externalId: id, sessionId: o.sessionId, orderId: o.orderId, paymentId: p.id, verdict: "linked", firstSource: "webhook", lastSource: "webhook" } });
+    await Pay.pollPendingPayments(0);                                                // o polling direto NÃO toca cobrança de sessão
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("pending");
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("approved");
+    expect(await charges(o.orderId)).toHaveLength(1);
+    expect(await sales(o.orderId)).toBe(1);
+  });
+  it("sessão unknown (resposta perdida): a cobrança paga é encontrada pela REFERÊNCIA mesmo antes de achar a preferência; nenhum 2º POST", async () => {
+    const o = await order();
+    fake.modes = ["exec_timeout"];
+    const v = await CS.openCheckoutSession(o.orderId);
+    expect(v.state).toBe("unknown");
+    fake.searchLag = true;                                                           // a busca de preferências ainda não achou
+    const id = fake.pay(fake.prefs[0], { method: "pix" });
+    await CC.verifyCheckoutProAsCustomer({ customerId: A.id }, o.orderId);
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([id]);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    expect(fake.calls).toBe(1);
+  });
+});
+
+describe("6 — pagamento tardio, cancelamento e prazo", () => {
+  it("aprovação DEPOIS da reserva vencida e sem estoque → pago com paid_without_stock; expedição bloqueada", async () => {
+    const o = await opened();
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId }, data: { status: "released" } });
+    const avail = (await getStock(ctx.productId)).available;
+    await db.inventoryMovement.create({ data: { productId: ctx.productId, type: "out", quantity: -avail } });
+    try {
+      await CS.markElapsedCheckoutSessions(later(31));
+      await webhook(fake.pay(o.pref, { method: "pix" }));
+      expect((await orderOf(o.orderId)).status).toBe("paid");
+      expect((await exceptions(o.orderId)).map((e) => e.kind)).toEqual(["paid_without_stock"]);
+      await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow();
+    } finally { await db.inventoryMovement.create({ data: { productId: ctx.productId, type: "in_", quantity: avail } }); }
+  });
+  it("cancelamento: pede fim da vigência e cancela a cobrança pendente no gateway, status só pela consulta; aprovação posterior = exceção", async () => {
+    const o = await opened();
+    const pend = fake.pay(o.pref, { method: "pix", status: "pending" });
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    await cancelOrder(admin, o.orderId, "cliente desistiu");
+    expect(fake.expireCalls.map((x) => x.preferenceId)).toEqual([o.pref.preferenceId]);
+    expect(fake.cancelCalls).toEqual([pend]);
+    expect((await charges(o.orderId))[0].status).toBe("cancelled");                 // lido de volta na consulta
+    expect((await orderOf(o.orderId)).status).toBe("cancelled");
+    const s = await db.checkoutSession.findUniqueOrThrow({ where: { id: o.sessionId } });
+    expect(s).toMatchObject({ state: "open", expireRequestCode: "requested" });     // pedido de expiração NÃO encerra (K2)
+    await webhook(fake.pay(o.pref, { method: "card" }));                             // o link ainda foi usado
+    expect((await orderOf(o.orderId)).status).toBe("cancelled");
+    expect((await exceptions(o.orderId)).map((e) => e.kind)).toEqual(["paid_on_cancelled_order"]);
+  });
+  it("cancelamento: cobrança pendente que o gateway NÃO cancelou fica pendente (nada é declarado sem prova)", async () => {
+    const o = await opened();
+    fake.cancelEffective = false;
+    fake.pay(o.pref, { method: "pix", status: "pending" });
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });
+    await cancelOrder(admin, o.orderId, "teste");
+    expect((await charges(o.orderId))[0].status).toBe("pending");
+  });
+  it("cancelamento recusado com sessão de criação não confirmada (pode existir link pagável)", async () => {
+    const o = await order();
+    fake.modes = ["lost_before"];
+    await CS.openCheckoutSession(o.orderId);
+    await expect(cancelOrder(admin, o.orderId, "x")).rejects.toThrow(/ainda não foi confirmado/);
+    expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+  });
+});
+
+describe("7 — disputa, estorno, prova e trabalhador antigo", () => {
+  it("aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada; mediação resolvida libera", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    await webhook(id);
+    const [p] = await charges(o.orderId);
+    fake.set(id, { status: "in_mediation" }); await webhook(id);
+    expect(await db.payment.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: "approved" });
+    expect(await obs(id)).toMatchObject({ disputeOpen: true, providerStatus: "in_mediation" });
+    await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow(CHECKOUT_CHARGE_FULFILLMENT_BLOCK);   // 1ª barreira (serviço)
+    await expect(db.order.update({ where: { id: o.orderId }, data: { status: "preparing" } })).rejects.toThrow(/provider_dispute/);   // 2ª barreira
+    fake.set(id, { status: "charged_back", statusDetail: "in_process" }); await webhook(id);
+    expect(await db.payment.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: "approved" });
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    fake.set(id, { status: "approved", statusDetail: "accredited" }); await webhook(id);
+    expect(await obs(id)).toMatchObject({ disputeOpen: false });
+    await changeOrderStatus(admin, o.orderId, "preparing");
+    expect((await orderOf(o.orderId)).status).toBe("preparing");
+  });
+  it("status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    await webhook(id);
+    for (const st of ["status_novo", "pending", "rejected", "cancelled"]) { fake.set(id, { status: st }); await webhook(id); }
+    expect((await charges(o.orderId))[0].status).toBe("approved");
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    expect(await db.auditLog.count({ where: { action: "payment.status.regression_ignored" } })).toBeGreaterThanOrEqual(3);
+  });
+  it("estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    mp.paidOf.set(id, o.total);
+    await webhook(id);
+    const [p] = await charges(o.orderId);
+    await Pay.refundPayment(admin, p.id, 1_000);
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("partially_refunded");
+    await webhook(id);                                                               // gateway segue "approved" no parcial
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("partially_refunded");
+    await Pay.refundPayment(admin, p.id, o.total - 1_000);
+    fake.set(id, { status: "refunded" }); await webhook(id); await webhook(id);
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("refunded");
+    expect((await orderOf(o.orderId)).status).toBe("refunded");
+    expect(mp.moneyOut(id)).toBe(o.total);                                            // nunca mais que o pago
+  });
+  it("PROVA insuficiente: gateway diz 'refunded' com valor divergente → retida (sem efeito de estorno)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    await webhook(id);
+    fake.set(id, { status: "refunded", amountCents: o.total + 1 }); await webhook(id);
+    expect((await charges(o.orderId))[0].status).toBe("approved");
+    expect(await obs(id)).toMatchObject({ verdict: "held_amount" });
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow();   // revalidação falhou = expedição bloqueada
+  });
+  it("TRABALHADOR ANTIGO × observação nova: efeitos do estorno pausados após ler a obrigação; disputa chega no meio → sem chargeback, efeitos uma vez", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    mp.paidOf.set(id, o.total);
+    await webhook(id);
+    const [p] = await charges(o.orderId);
+    mp.panel(id, o.total);                                                           // estorno total feito no painel do gateway
+    let reached!: () => void; const hit = new Promise<void>((r) => { reached = r; });
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let used = false;
+    Pay.setRefundEffectsBarrierForTests(async () => { if (used) return; used = true; reached(); await gate; });
+    fake.set(id, { status: "refunded" });
+    const worker = webhook(id);                                                      // lê a obrigação e pausa
+    await hit;
+    fake.set(id, { status: "charged_back", statusDetail: "in_process" });
+    await webhook(id);                                                               // observação nova durante o trabalho antigo
+    release(); await worker;
+    Pay.setRefundEffectsBarrierForTests(null);
+    const after = await db.payment.findUniqueOrThrow({ where: { id: p.id } });
+    expect(after.status).toBe("refunded");                                          // nunca "chargeback" sem K4
+    expect(await obs(id)).toMatchObject({ disputeOpen: true });
+    expect((await orderOf(o.orderId)).status).toBe("refunded");
+    expect(await db.auditLog.count({ where: { action: "order.status.refunded", entityId: o.orderId } })).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("8 — notificação de merchant order, prontidão e job", () => {
+  it("merchant_order ASSINADO → consulta a MO por id e descobre as cobranças da preferência (sem usar o corpo)", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix" });
+    const moId = fake.charges.get(id)!.merchantOrderId!;
+    expect(await webhook(moId, "merchant_order")).toMatchObject({ accepted: true, processed: true });
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([id]);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    // tipo desconhecido segue ignorado, sem consulta
+    expect(await webhook("123", "topic_chargebacks_wh")).toMatchObject({ processed: false, reason: "tipo de evento ignorado" });
+  });
+  it("prontidão: desligado = READY; ligado sem conta = BLOCKED; homologação em runtime de produção = BLOCKED; produção sem K1/K6 = BLOCKED", async () => {
+    const { checkoutProConfigCheck } = await import("@/modules/ops/readiness");
+    CS.setCheckoutProForTests({ observed: null });
+    expect(checkoutProConfigCheck({})).toMatchObject({ status: "READY" });
+    expect(checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation" })).toMatchObject({ status: "BLOCKED" });
+    expect(checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "1", NODE_ENV: "production", APP_ENV: "production" })).toMatchObject({ status: "BLOCKED" });
+    expect(checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "1", NODE_ENV: "test" })).toMatchObject({ status: "WARNING" });
+    const prod = checkoutProConfigCheck({ CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "1" });
+    expect(prod).toMatchObject({ status: "BLOCKED" });
+    expect(prod.detail).toMatch(/K1, K6, K6_values/);
+  });
+  it("job registrado no worker (trava própria) e sem sessões devidas não consulta o gateway", async () => {
+    const { JOBS } = await import("@/jobs/runner");
+    expect(JOBS.find((j) => j.name === "checkout-pro")).toMatchObject({ lockKey: 22_009 });
+    await db.checkoutSession.updateMany({ data: { nextDiscoveryAt: null } });
+    await db.$executeRaw`UPDATE checkout_sessions SET next_reconcile_at = now() + interval '1 year' WHERE state = 'unknown'`;
+    const before = fake.chargeSearches + fake.getChargeCalls;
+    await CC.runCheckoutProMaintenance(new Date());
+    expect(fake.chargeSearches + fake.getChargeCalls).toBe(before);
+  });
+});
+
+describe("9 — fluxo da cobrança direta preservado com o Checkout Pro configurado", () => {
+  it("produção sem K1 (sem gateway de Checkout Pro): webhook de cobrança direta ainda não ligada segue o fluxo R-37 (sem 500)", async () => {
+    CS.setCheckoutProForTests({ gateway: null, env: { ...ON, CHECKOUT_PRO_ENABLED: false, MP_EXPECTED_ENVIRONMENT: "production" } });
+    const o = await order();
+    const direct = await Pay.payOrder({ orderId: o.orderId, method: "pix" });     // R-37 (Checkout Pro desligado)
+    const ext = mp.charges[0].externalId;
+    await db.payment.update({ where: { id: direct.paymentId }, data: { externalId: null, creationStatus: "unknown" } });   // resposta perdida
+    mp.charges[0].status = "approved";
+    expect(await webhook(ext)).toMatchObject({ accepted: true, processed: true, paymentId: direct.paymentId });
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+});

@@ -158,19 +158,34 @@ async function recordProviderConfirmation(tx: Tx, p: { id: string; order_id: str
   return rows.length ? "recorded" : "already";
 }
 
+/**
+ * Checkout Pro — guarda MONOTÔNICA das cobranças da sessão (vale só para `checkout_session_id` preenchido; a cobrança direta
+ * segue a regra histórica acima). Status desconhecido/disputa já não chegam aqui (`translateProviderStatus`); mesmo assim:
+ * estado financeiro conhecido (aprovado, estornado, contestado) nunca volta para pendente/análise/recusado/cancelado por
+ * webhook/consulta, e `chargeback` nunca é aplicado sem contrato comprovado (K4) — só o ledger de estorno muda o agregado.
+ */
+function checkoutChargeRegression(current: PaymentStatus, next: PaymentStatus, source: string) {
+  if (source === "refund") return false;
+  if (next === "chargeback") return true;
+  return ["approved", "partially_refunded", "refunded", "chargeback"].includes(current) && ["pending", "in_analysis", "rejected", "cancelled"].includes(next);
+}
+
 export async function applyPaymentStatus(paymentId: string, requested: PaymentStatus, ctx: { source: "create" | "webhook" | "poll" | "manual" | "refund"; externalEventId?: string | null; feeCents?: number | null; netCents?: number | null; raw?: unknown; confirmation?: ProviderConfirmation }) {
   const head = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
   if (!head) throw new NotFoundError("Pagamento");
   const result = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${head.orderId}::uuid FOR UPDATE`;
-    const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string; amount_cents: number; external_id: string | null }[]>`SELECT id, status, order_id, amount_cents, external_id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+    const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string; amount_cents: number; external_id: string | null; checkout_session_id: string | null }[]>`SELECT id, status, order_id, amount_cents, external_id, checkout_session_id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
     let changed = false;
     // R-38: efeito de ESTORNO = agregado do ledger recalculado SOB O LOCK que aplica o estado (dois estornos concluindo juntos
     // nunca gravam um cálculo antigo) e monotônico (estornado por inteiro/contestado nunca regride para parcial)
     const next = ctx.source === "refund" ? await refundAggregateStatus(tx, p) : requested;
     // 26C.3: estorno parcial no Mercado Pago mantém o PAGAMENTO "approved" lá; o webhook/polling seguinte não pode
     // desfazer aqui um estorno já confirmado pelo ledger (partially_refunded/refunded → approved seria regressão)
-    const regression = (ctx.source === "webhook" || ctx.source === "poll") && next === "approved" && (p.status === "partially_refunded" || p.status === "refunded");
+    const regression = ((ctx.source === "webhook" || ctx.source === "poll") && next === "approved" && (p.status === "partially_refunded" || p.status === "refunded"))
+      || (p.checkout_session_id != null && checkoutChargeRegression(p.status, next, ctx.source));
+    if (regression && p.checkout_session_id != null && p.status !== next)
+      await audit({ actorType: "system", action: "payment.status.regression_ignored", entityType: "payment", entityId: p.id, after: { current: p.status, requested: next, source: ctx.source } }, tx);
     if (p.status !== next && !regression) {
       await tx.payment.update({ where: { id: p.id }, data: { status: next, ...(ctx.feeCents != null ? { gatewayFeeCents: ctx.feeCents } : {}), ...(ctx.netCents != null ? { netCents: ctx.netCents } : {}) } });
       await tx.paymentTransaction.create({ data: { paymentId: p.id, kind: ctx.source === "create" ? "create" : ctx.source === "webhook" ? "webhook" : ctx.source === "poll" ? "poll" : ctx.source === "refund" ? "refund" : "cancel", externalEventId: ctx.externalEventId ?? null, statusBefore: p.status, statusAfter: next, raw: (ctx.raw ?? null) as never } });
@@ -393,6 +408,10 @@ export async function payOrder(raw: unknown): Promise<PayOutcome> {
   if (!order) throw new NotFoundError("Pedido");
   if (order.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");
   if (input.method === "credit_card" && !input.cardToken) throw new ValidationError("Dados do cartão não foram enviados corretamente.", "cardToken");
+  // Checkout Pro LIGADO: a cobrança direta fica indisponível — nunca dois caminhos de cobrança para o mesmo pedido e nenhum
+  // fallback silencioso que possa gerar outra cobrança (a exclusão mútua também é garantida no banco)
+  const { checkoutProSetup } = await import("./checkout-sessions.service");
+  if (checkoutProSetup().enabled) throw new PaymentUnavailableError();
 
   const gateway = getGateway();
   if (!gateway.isConfigured()) throw new PaymentUnavailableError();
@@ -505,6 +524,29 @@ export async function attachProviderPayment(paymentId: string, remote: Omit<Paym
   return r;
 }
 
+/** Tipos de notificação de merchant order (webhooks "merchant_order"/painel "topic_merchant_order_wh"). */
+const MERCHANT_ORDER_TYPES = ["merchant_order", "topic_merchant_order_wh"];
+/** Há Checkout Pro a observar (ambiente esperado configurado). Independe da flag: sessões existentes continuam seguidas. */
+function checkoutProObservable() { return !!env.MP_EXPECTED_ENVIRONMENT || checkoutProTestHook; }
+let checkoutProTestHook = false;
+/** Testes: marca o Checkout Pro como observável sem configurar o ambiente. */
+export function setCheckoutProObservableForTests(v: boolean) { checkoutProTestHook = v; }
+
+/** Webhook de cobrança do Checkout Pro: consulta por id e registra pela validação da sessão (`checkout-charges.service`). */
+async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { provider: string; externalId: string } }, duplicated: boolean, paymentId: string | null): Promise<WebhookOutcome>;
+async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { provider: string; externalId: string } }, duplicated: boolean, paymentId: string | null, onlyIfCheckoutPro: true): Promise<WebhookOutcome | null>;
+async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { provider: string; externalId: string } }, duplicated: boolean, paymentId: string | null, onlyIfCheckoutPro = false): Promise<WebhookOutcome | null> {
+  const { observeChargeById } = await import("./checkout-charges.service");
+  const r = await observeChargeById(resourceId, "webhook");
+  if (onlyIfCheckoutPro && !r.handled && (r.reason === "not_checkout_pro" || r.reason === "not_configured")) return null;
+  await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: r.handled ? null : r.reason } });
+  if (r.handled) {
+    const pid = ("paymentId" in r ? r.paymentId : null) ?? paymentId;
+    return { accepted: true, duplicated, processed: true, httpStatus: 200, ...(pid ? { paymentId: pid } : {}) };
+  }
+  return { accepted: true, duplicated, processed: false, reason: r.reason, httpStatus: 200 };
+}
+
 export type WebhookOutcome = { accepted: boolean; duplicated: boolean; processed: boolean; reason?: string; changed?: boolean; paymentId?: string; httpStatus: 200 | 400 | 401 | 413 | 415 };
 
 /**
@@ -527,8 +569,11 @@ export async function handleWebhook(provider: string, headers: Record<string, st
   // defesa em profundidade: mesmo assinado, o id só segue se tiver formato seguro (o adapter já valida o formato próprio)
   if (!isSafeResourceId(check.resourceId) || !check.externalEventId || check.externalEventId.length > 128) return reject(400, "identificador inválido");
   if (parsed.dataId != null && parsed.dataId !== check.resourceId) return reject(400, "identificador do corpo diverge do assinado");
-  // outros tópicos (merchant_order, etc.): recebidos e ignorados, sem consulta e sem gravação
-  if (parsed.type != null && parsed.type !== "payment") return { accepted: true, duplicated: false, processed: false, reason: "tipo de evento ignorado", httpStatus: 200 };
+  // Checkout Pro: `merchant_order` ASSINADO vira consulta controlada da merchant order (por id) e descoberta da sessão da
+  // preferência. Outros tópicos: recebidos e ignorados, sem consulta e sem gravação. Notificação SEM assinatura válida já foi
+  // recusada acima (K3: assinatura de merchant_order/contestação não comprovada — a descoberta periódica cobre)
+  const merchantOrder = parsed.type != null && MERCHANT_ORDER_TYPES.includes(parsed.type);
+  if (parsed.type != null && parsed.type !== "payment" && !(merchantOrder && checkoutProObservable())) return { accepted: true, duplicated: false, processed: false, reason: "tipo de evento ignorado", httpStatus: 200 };
 
   const externalId = check.externalEventId;
   const key = { provider_externalId: { provider, externalId } };
@@ -546,6 +591,18 @@ export async function handleWebhook(provider: string, headers: Record<string, st
   }
 
   try {
+    if (merchantOrder) {
+      const { observeMerchantOrderById } = await import("./checkout-charges.service");
+      const r = await observeMerchantOrderById(check.resourceId);
+      await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: r.handled ? null : r.reason } });
+      return { accepted: true, duplicated, processed: r.handled, httpStatus: 200, ...(r.handled ? {} : { reason: r.reason }) };
+    }
+    // Checkout Pro: cobrança já ligada a uma sessão segue o caminho da sessão (consulta por id + validação + tradução conservadora)
+    const local = await db.payment.findUnique({ where: { externalId: check.resourceId }, select: { id: true, checkoutSessionId: true } });
+    if (local?.checkoutSessionId) return await viaCheckoutPro(check.resourceId, key, duplicated, local.id);
+    // cobrança ainda não registrada com o Checkout Pro configurado: consulta pelo caminho da sessão (referência `INFS-…` ou
+    // merchant order da preferência); se não for do Checkout Pro, segue o fluxo da cobrança direta abaixo, sem mudança
+    if (!local && checkoutProObservable()) { const r = await viaCheckoutPro(check.resourceId, key, duplicated, null, true); if (r) return r; }
     const remote = await gateway.getPayment(check.resourceId);
     const payment = await db.payment.findFirst({ where: { externalId: remote.externalId } });
     // R-37: o webhook pode chegar ANTES da resposta da criação (ou ela se perdeu): a referência EXCLUSIVA da tentativa liga a
@@ -592,7 +649,8 @@ export async function handleWebhook(provider: string, headers: Record<string, st
 /** Conciliação: consulta o gateway para pagamentos pendentes (webhook que não chegou). Job/uso administrativo. */
 export async function pollPendingPayments(olderThanMinutes: number = paymentsConfig.pollingIntervalMinutes) {
   const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
-  const pending = await db.payment.findMany({ where: { status: { in: ["pending", "in_analysis"] }, externalId: { not: null }, updatedAt: { lt: cutoff } }, take: 50 });
+  // Checkout Pro: cobranças da sessão são seguidas pela descoberta da sessão (job `checkout-pro`, tradução conservadora)
+  const pending = await db.payment.findMany({ where: { status: { in: ["pending", "in_analysis"] }, externalId: { not: null }, checkoutSessionId: null, updatedAt: { lt: cutoff } }, take: 50 });
   let changed = 0;
   // pagamentos já finalizados cujo pedido ficou dessincronizado (queda entre a gravação e o efeito)
   let reconciled = 0;
@@ -645,9 +703,24 @@ export async function cancelOrderPayment(user: SessionUser, orderId: string, rea
   // R-37: cobrança com resultado desconhecido pode ter sido criada (e paga) no gateway — cancelar agora seria no escuro
   const unconfirmed = await db.payment.findFirst({ where: { orderId, creationStatus: { in: ["requesting", "unknown"] } } });
   if (unconfirmed) throw new ConflictError("O resultado da cobrança deste pedido ainda não foi confirmado pelo Mercado Pago. Use “Verificar situação” antes de cancelar.", "status");
+  // Checkout Pro: sessão com criação ainda desconhecida pode ter link pagável — cancelar agora seria no escuro (como a R-37).
+  // Sessão com preferência: pede o fim da vigência e o cancelamento das cobranças pendentes (melhor esforço) e CONSULTA de
+  // volta — o status só muda pela consulta; nada declara a sessão encerrada (K2). Pagamento posterior = `paid_on_cancelled_order`.
+  const sessions = await db.checkoutSession.findMany({ where: { orderId, state: { in: ["creating", "open", "term_elapsed", "unknown", "env_mismatch"] } }, select: { id: true, state: true } });
+  if (sessions.some((x) => x.state === "creating" || x.state === "unknown"))
+    throw new ConflictError("O resultado do pagamento pelo Mercado Pago deste pedido ainda não foi confirmado. Use “Verificar no Mercado Pago” antes de cancelar.", "status");
+  if (sessions.length) {
+    const cp = await import("./checkout-sessions.service");
+    const charges = await import("./checkout-charges.service");
+    const pendingCharges = await db.payment.findMany({ where: { orderId, checkoutSessionId: { not: null }, status: { in: ["pending", "in_analysis"] } }, select: { externalId: true, checkoutSession: { select: { expectedEnvironment: true } } } });
+    for (const x of sessions) await cp.requestSessionExpiration(x.id).catch(() => undefined);
+    for (const pc of pendingCharges) await cp.checkoutProGatewayFor(pc.checkoutSession!.expectedEnvironment as "homologation" | "production").cancelCharge(pc.externalId!).catch(() => undefined);
+    for (const x of sessions) await charges.discoverSessionCharges(x.id, { trigger: "cancel", hintChargeIds: pendingCharges.map((pc) => pc.externalId!) }).catch(() => undefined);
+    await audit({ actorType: "user", actorId: user.id, action: "checkout_session.cancel_followed", entityType: "order", entityId: orderId, after: { sessions: sessions.length, pendingCharges: pendingCharges.length } });
+  }
   // cobrança pendente (Pix/boleto gerado): encerra no gateway (melhor esforço) e encerra a tentativa. Se o cliente pagar
   // mesmo assim, a aprovação cai em `paid_on_cancelled_order` (dinheiro preservado e visível) — nunca some.
-  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["pending", "in_analysis"] }, creationStatus: "created" } });
+  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["pending", "in_analysis"] }, creationStatus: "created", checkoutSessionId: null } });
   if (payment?.externalId) { const gateway = getGateway(payment.gateway); await gateway.cancel(payment.externalId).catch(() => undefined); }
   if (payment) await applyPaymentStatus(payment.id, "cancelled", { source: "manual", raw: { reason } });
   // o PEDIDO é cancelado por decisão explícita, revalidada SOB LOCK (uma aprovação concorrente trava o pedido antes de

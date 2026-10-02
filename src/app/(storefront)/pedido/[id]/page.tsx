@@ -8,6 +8,8 @@ import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { getPublicPaymentState, getGateway } from "@/modules/payments/payments.service";
 import { PaymentBox } from "@/components/store/payment-box";
+import { CheckoutProBox } from "@/components/store/checkout-pro-box";
+import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.service";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
@@ -16,16 +18,16 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
 
 /** Confirmação: só LEITURA (recarregar não cria pedido nem cobrança). Valores do pedido gravado — nunca recalculados aqui. */
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pagamento?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pagamento?: string; retorno?: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { pagamento } = await searchParams;
+  const { pagamento, retorno } = await searchParams;
   const owned = parseOwnedOrders((await cookies()).get(ORDERS_COOKIE)?.value);
   const me = await currentCustomer();
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
-  const [order, contact, payment] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id)]);
+  const [order, contact, payment, checkoutPro] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id)]);
   const gatewayReady = (() => { try { return getGateway().isConfigured(); } catch { return false; } })();
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
@@ -48,7 +50,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="underline" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
     {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
 
-    <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />
+    {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}
+    {order.status === "awaiting_payment" && (checkoutPro.enabled || checkoutPro.session)
+      ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} />
+      : <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />}
 
     <section aria-labelledby="itens-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
       <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>

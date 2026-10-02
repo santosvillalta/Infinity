@@ -97,6 +97,31 @@ export function classifyTransportError(e: unknown): GatewayCallError {
   return new GatewayCallError(code.startsWith("not_sent_") ? "not_executed" : "unknown", code);
 }
 
+export type MercadoPagoHttp = { accessToken: string | undefined; fetchImpl: typeof fetch; timeoutMs: number };
+/**
+ * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
+ * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
+ * UMA requisição: nenhum retry automático aqui (o SDK oficial repete 429/5xx/erro de rede — este código não usa o SDK).
+ * Compartilhada pela cobrança direta e pelo Checkout Pro.
+ */
+export async function mercadoPagoRequest<T>(http: MercadoPagoHttp, path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
+  if (!http.accessToken) return null;
+  const { idempotencyKey, ...rest } = init;
+  let res: Response;
+  try {
+    res = await http.fetchImpl(`https://api.mercadopago.com${path}`, {
+      ...rest,
+      signal: AbortSignal.timeout(http.timeoutMs),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${http.accessToken}`, ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}), ...(rest.headers ?? {}) },
+    });
+  } catch (e) { throw classifyTransportError(e); }
+  let text: string;
+  try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
+  if (!res.ok) throw classifyHttpFailure(res.status);
+  if (!text) return null;
+  try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
+}
+
 /**
  * O que guardamos do pagamento (26A.7 — minimização): só o operacional. O objeto do MP traz e-mail/CPF do pagador,
  * nome do titular e dígitos do cartão — nada disso é necessário para conciliar, então não é persistido.
@@ -112,26 +137,9 @@ export class MercadoPagoGateway implements PaymentGateway {
     private readonly timeoutMs: number = env.PAYMENT_GATEWAY_TIMEOUT_MS) {}
   isConfigured() { return !!this.accessToken; }
 
-  /**
-   * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
-   * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
-   */
-  private async call<T>(path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
-    if (!this.accessToken) return null;
-    const { idempotencyKey, ...rest } = init;
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`https://api.mercadopago.com${path}`, {
-        ...rest,
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.accessToken}`, ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}), ...(rest.headers ?? {}) },
-      });
-    } catch (e) { throw classifyTransportError(e); }
-    let text: string;
-    try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
-    if (!res.ok) throw classifyHttpFailure(res.status);
-    if (!text) return null;
-    try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
+  /** Chamada HTTP única (sem retry) com tempo máximo e falha classificada — `mercadoPagoRequest`. */
+  private call<T>(path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
+    return mercadoPagoRequest<T>({ accessToken: this.accessToken, fetchImpl: this.fetchImpl, timeoutMs: this.timeoutMs }, path, init);
   }
 
   private toResult(p: MpPayment): PaymentResult {

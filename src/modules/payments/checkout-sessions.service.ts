@@ -1,15 +1,16 @@
 /**
- * CHECKOUT PRO — sessões de checkout hospedado (1ª entrega: modelo, criação, descoberta e prazo; nada ligado à loja).
- * DESLIGADO por padrão e sem adapter real (K1): `openCheckoutSession` recusa enquanto `CHECKOUT_PRO_ENABLED` não estiver ligado
- * com ambiente/conta esperados configurados E um gateway de Checkout Pro conectado — hoje, só o simulado dos testes.
+ * CHECKOUT PRO — sessões de checkout hospedado (preferências). Cobranças da sessão: `checkout-charges.service.ts`.
+ * DESLIGADO por padrão (`CHECKOUT_PRO_ENABLED`): abrir sessão exige a flag + ambiente/conta esperados + gateway disponível.
+ * Observar sessões e cobranças JÁ existentes não depende da flag (dinheiro possivelmente recebido nunca deixa de ser seguido).
  *
  * Invariantes (docs/CHECKOUT_PRO.md):
  *  - no máximo UMA sessão que bloqueia por pedido, e nunca junto com uma cobrança direta viva (serviço sob FOR UPDATE do pedido
  *    + índice parcial + triggers de exclusão mútua);
- *  - a sessão é gravada ANTES do POST; o POST é ÚNICO (sem reenvio); só a prova de que a requisição não saiu vira `failed`;
- *    qualquer outra falha vira `unknown` e só a DESCOBERTA pela referência exclusiva resolve — ausência na busca nunca encerra;
- *  - ambiente ESPERADO vem da configuração; `collector_id`/`live_mode` OBSERVADOS só conferem. Divergência ou valor não
- *    homologado (K6) com preferência criada = `env_mismatch`: link nunca entregue, sessão continua bloqueando (não é falha);
+ *  - a sessão é gravada ANTES do POST; o POST é ÚNICO (sem reenvio — a idempotência de `POST /checkout/preferences` não é
+ *    contrato comprovado); só a prova de que a requisição não saiu vira `failed`; qualquer outra falha vira `unknown` e só a
+ *    DESCOBERTA pela referência exclusiva resolve — ausência na busca nunca encerra;
+ *  - ambiente/conta ESPERADOS vêm da configuração; `collector_id`/`site_id`/`live_mode`/`is_test` OBSERVADOS só conferem.
+ *    Divergência com preferência criada = `env_mismatch`: link nunca entregue, sessão continua bloqueando (não é falha);
  *  - prazo vencido = `term_elapsed`, que continua bloqueando: não prova que a preferência deixou de aceitar pagamento (K2);
  *  - não existe substituição de sessão nem encerramento comprovado sem K2 e sem política aprovada.
  */
@@ -20,16 +21,17 @@ import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
 import { env, type Env } from "@config/env";
 import {
-  BLOCKING_SESSION_STATES, EXTERNAL_CONTRACTS, checkoutProConfig,
+  BLOCKING_SESSION_STATES, EXTERNAL_CONTRACTS, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
   type CheckoutProMethod, type CheckoutSessionState, type ExpectedEnvironment, type ExternalContractId,
 } from "@config/checkout-pro";
+import { MercadoPagoCheckoutPro, isAllowedCheckoutUrl } from "@/integrations/payments/mercadopago/mercadopago-checkout-pro";
 import { GatewayCallError } from "./ports/payment-gateway";
 import type { CheckoutProGateway, PreferenceResult, ProviderAccount } from "./ports/checkout-pro-gateway";
 import { LIVE_ATTEMPT, StockUnavailableForPaymentError } from "./payments.service";
 
 // ------------------------------------------------------------------ erros
 export class CheckoutProDisabledError extends ValidationError {
-  constructor(readonly reason: string) { super("O pagamento pelo Mercado Pago (Checkout Pro) não está disponível.", "checkout_pro"); this.name = "CheckoutProDisabledError"; }
+  constructor(readonly reason: string) { super("O pagamento pelo Mercado Pago não está disponível agora. Fale conosco para concluir o pedido.", "checkout_pro"); this.name = "CheckoutProDisabledError"; }
 }
 export class ExternalContractNotProvenError extends ConflictError {
   constructor(readonly contract: ExternalContractId) { super(`Contrato externo ${contract} ainda não comprovado: ${EXTERNAL_CONTRACTS[contract].blocks}.`, "contract"); this.name = "ExternalContractNotProvenError"; }
@@ -38,22 +40,35 @@ export class LivePaymentAttemptError extends ConflictError {
   constructor() { super("Este pedido já tem uma cobrança em andamento.", "payment"); this.name = "LivePaymentAttemptError"; }
 }
 
+type Contracts = Record<ExternalContractId, { proven: boolean }>;
 /** Contrato externo exigido por uma funcionalidade. `proven` só muda por código revisado (config/checkout-pro.ts). */
-export function requireContract(id: ExternalContractId, contracts: Record<ExternalContractId, { proven: boolean }> = EXTERNAL_CONTRACTS) {
+export function requireContract(id: ExternalContractId, contracts: Contracts = EXTERNAL_CONTRACTS) {
   if (!contracts[id].proven) throw new ExternalContractNotProvenError(id);
+}
+/**
+ * O contrato permite a funcionalidade NESTE ambiente esperado? Comprovado → sim. Em `homologation` (contas de teste, banco
+ * isolado) os contratos que a homologação existe para comprovar (K1, K6) liberam a execução que PRODUZ a evidência.
+ */
+export function contractAllows(id: ExternalContractId, environment: ExpectedEnvironment, contracts: Contracts = EXTERNAL_CONTRACTS) {
+  return contracts[id].proven || (environment === "homologation" && HOMOLOGATION_PROBE_CONTRACTS.includes(id));
 }
 
 // ------------------------------------------------------------------ configuração e gateway
 export type ExpectedSetup = { environment: ExpectedEnvironment; accountId: string; siteId: string };
 type Observed = typeof checkoutProConfig.observedByEnvironment;
-type Overrides = { gateway: CheckoutProGateway | null; env: Partial<Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID">> | null; observed: Observed | null };
-const overrides: Overrides = { gateway: null, env: null, observed: null };
-/** Testes: gateway SIMULADO, configuração e valores observados homologados (K6 simulado). Em execução normal não há adapter
- *  real (K1) — o Checkout Pro fica indisponível. */
+type EnvOverride = Partial<Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID" | "NEXT_PUBLIC_SITE_URL">>;
+type Overrides = { gateway: CheckoutProGateway | null; env: EnvOverride | null; observed: Observed | null; contracts: Contracts | null };
+const overrides: Overrides = { gateway: null, env: null, observed: null, contracts: null };
+/** Testes: gateway SIMULADO, configuração, valores observados homologados (K6 simulado) e contratos simulados. */
 export function setCheckoutProForTests(o: Partial<Overrides>) { Object.assign(overrides, o); }
+const currentEnv = () => ({ ...env, ...(overrides.env ?? {}) });
+/** Ambiente esperado configurado (ou nulo): para consultar recurso cujo vínculo ainda não se conhece. */
+export const configuredEnvironment = (): ExpectedEnvironment | null => currentEnv().MP_EXPECTED_ENVIRONMENT ?? null;
+export const observedValues = (): Observed => overrides.observed ?? checkoutProConfig.observedByEnvironment;
+export const contracts = (): Contracts => overrides.contracts ?? EXTERNAL_CONTRACTS;
 
 /** Ligado só com flag + ambiente + conta esperados. Nada aqui consulta o gateway: a configuração vem antes da operação. */
-export function checkoutProSetup(e: Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID"> = { ...env, ...(overrides.env ?? {}) }):
+export function checkoutProSetup(e: Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID"> = currentEnv()):
   { enabled: true; expected: ExpectedSetup } | { enabled: false; reason: string } {
   if (!e.CHECKOUT_PRO_ENABLED) return { enabled: false, reason: "disabled" };
   if (!e.MP_EXPECTED_ENVIRONMENT) return { enabled: false, reason: "expected_environment_missing" };
@@ -61,11 +76,33 @@ export function checkoutProSetup(e: Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPEC
   return { enabled: true, expected: { environment: e.MP_EXPECTED_ENVIRONMENT, accountId: e.MP_EXPECTED_ACCOUNT_ID, siteId: checkoutProConfig.expectedSiteId } };
 }
 
-function checkoutProGateway(): CheckoutProGateway {
+/**
+ * Pré-condições de PRODUÇÃO além da flag: K1 (busca/referência) e K6 (valores observados) comprovados e valores de K6
+ * definidos. Em homologação a operação roda para produzir a evidência desses contratos.
+ */
+export function productionBlockers(expected: ExpectedEnvironment, c: Contracts = contracts(), obs: Observed = observedValues()) {
+  if (expected !== "production") return [] as string[];
+  const out: string[] = [];
+  for (const k of ["K1", "K6"] as const) if (!contractAllows(k, expected, c)) out.push(k);
+  if (obs.production.liveMode == null || obs.production.isTest == null) out.push("K6_values");
+  return out;
+}
+
+/**
+ * Gateway para operar no ambiente esperado `environment` (o da sessão, para sessões existentes). Testes: o simulado. Real: só
+ * com credencial E com K1 permitido no ambiente (homologação ou comprovado) — sem isso não há Checkout Pro (nem observação).
+ */
+export function checkoutProGatewayFor(environment: ExpectedEnvironment): CheckoutProGateway {
   if (overrides.gateway) return overrides.gateway;
-  // adapter real só depois de K1 comprovado (busca/herança do external_reference)
-  requireContract("K1");
-  throw new CheckoutProDisabledError("adapter_not_connected");
+  if (!contractAllows("K1", environment, contracts())) throw new ExternalContractNotProvenError("K1");
+  const g = new MercadoPagoCheckoutPro();
+  if (!g.isConfigured()) throw new CheckoutProDisabledError("gateway_not_configured");
+  return g;
+}
+
+/** URL de retorno do navegador (`back_urls`): página da Infinity que só dispara consulta. */
+export function checkoutReturnUrl(orderId: string) {
+  return new URL(`/pedido/${orderId}/retorno-mp`, currentEnv().NEXT_PUBLIC_SITE_URL).toString();
 }
 
 // ------------------------------------------------------------------ conferência (pura)
@@ -83,27 +120,43 @@ export function evaluateAccount(expected: ExpectedSetup, account: ProviderAccoun
 }
 
 /**
- * Preferência criada × configuração. `collector_id` precisa ser a conta esperada; `live_mode` observado precisa ser o valor
- * HOMOLOGADO para o ambiente esperado (K6). O ambiente esperado NÃO implica um valor de `live_mode`: sem valor homologado o
- * resultado é `unverified` (link não entregue), nunca `match`.
+ * Preferência criada × configuração: `collector_id` = conta esperada e `site_id` = site esperado. O recurso da preferência não
+ * traz `live_mode` (só a BUSCA traz — SDK oficial 3.6.1); quando vier, é conferido por `evaluateObservedEnvironment`.
  */
-export function evaluatePreference(expected: ExpectedSetup, pref: Pick<PreferenceResult, "collectorId" | "liveMode">,
-  observed = checkoutProConfig.observedByEnvironment): EnvCheck {
+export function evaluatePreference(expected: ExpectedSetup, pref: Pick<PreferenceResult, "collectorId" | "siteId" | "liveMode">, observed: Observed = observedValues()): EnvCheck {
   const mismatch: string[] = []; const unverified: string[] = [];
   if (pref.collectorId == null) unverified.push("collector_missing"); else if (pref.collectorId !== expected.accountId) mismatch.push("collector_mismatch");
-  const want = observed[expected.environment].liveMode;
-  if (pref.liveMode == null) unverified.push("live_mode_missing");
-  else if (want == null) unverified.push("live_mode_not_homologated");
-  else if (pref.liveMode !== want) mismatch.push("live_mode_mismatch");
-  return combine(mismatch, unverified);
+  if (pref.siteId == null) unverified.push("site_missing"); else if (pref.siteId !== expected.siteId) mismatch.push("site_mismatch");
+  const base = combine(mismatch, unverified);
+  if (pref.liveMode == null || base.check === "mismatch") return base;
+  const obs = evaluateObservedEnvironment(expected.environment, { liveMode: pref.liveMode }, observed);
+  return obs.allowed ? base : combine([...mismatch, ...(obs.check === "mismatch" ? [obs.detail] : [])], [...unverified, ...(obs.check === "unverified" ? [obs.detail] : [])]);
 }
 
-// ------------------------------------------------------------------ leitura pública
+/**
+ * Valores OBSERVADOS (`live_mode` de preferência/pagamento, `is_test` de merchant order) × valor HOMOLOGADO para o ambiente
+ * esperado (K6). O ambiente esperado NÃO implica valor: sem valor homologado o resultado é `unverified` — permitido só em
+ * `homologation` (é lá que o valor é observado e registrado para revisão; nunca adotado automaticamente).
+ */
+export function evaluateObservedEnvironment(environment: ExpectedEnvironment, seen: { liveMode?: boolean | null; isTest?: boolean | null }, observed: Observed = observedValues()) {
+  const want = observed[environment];
+  const mismatch: string[] = []; const unverified: string[] = [];
+  for (const [field, value, expected] of [["live_mode", seen.liveMode, want.liveMode], ["is_test", seen.isTest, want.isTest]] as const) {
+    if (value === undefined) continue;                                         // campo não se aplica a este recurso
+    if (value === null) unverified.push(`${field}_missing`);
+    else if (expected == null) unverified.push(`${field}_not_homologated`);
+    else if (value !== expected) mismatch.push(`${field}_mismatch`);
+  }
+  const r = combine(mismatch, unverified);
+  return { ...r, allowed: r.check === "match" || (r.check === "unverified" && environment === "homologation") };
+}
+
+// ------------------------------------------------------------------ leitura
 type SessionRow = Prisma.CheckoutSessionGetPayload<object>;
 export type CheckoutSessionView = { sessionId: string; state: CheckoutSessionState; reused: boolean; checkoutUrl: string | null; termEndsAt: Date };
-/** Link só é entregue com sessão `open`, conferida e dentro do prazo. Fora disso: estado sem link ("pagamento em verificação"). */
+/** Link só é entregue com sessão `open`, conferida, dentro do prazo e com host aceito. Fora disso: estado sem link. */
 export function deliverableUrl(s: Pick<SessionRow, "state" | "envCheck" | "checkoutUrl" | "termEndsAt">, now = new Date()) {
-  return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt ? s.checkoutUrl : null;
+  return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt && isAllowedCheckoutUrl(s.checkoutUrl) ? s.checkoutUrl : null;
 }
 const view = (s: SessionRow, reused: boolean, now = new Date()): CheckoutSessionView =>
   ({ sessionId: s.id, state: s.state as CheckoutSessionState, reused, checkoutUrl: deliverableUrl(s, now), termEndsAt: s.termEndsAt });
@@ -115,6 +168,12 @@ export function nextSessionReconcileAt(now: Date, attempts: number) {
   const c = checkoutProConfig.reconcile;
   const minutes = attempts >= c.maxAutoAttempts ? c.reviewBackoffMinutes : Math.min(c.baseBackoffMinutes * 2 ** attempts, c.maxBackoffMinutes);
   return new Date(now.getTime() + minutes * 60_000);
+}
+/** Próxima descoberta periódica pela IDADE da sessão; `null` = fora da janela segura de busca (pendência manual). */
+export function nextDiscoveryAt(createdAt: Date, now: Date) {
+  const age = (now.getTime() - createdAt.getTime()) / 60_000;
+  const step = checkoutProConfig.discovery.steps.find((s) => age < s.untilMinutes);
+  return step ? new Date(now.getTime() + step.everyMinutes * 60_000) : null;
 }
 
 // ------------------------------------------------------------------ abertura
@@ -130,11 +189,14 @@ export function nextSessionReconcileAt(now: Date, attempts: number) {
 export async function openCheckoutSession(orderId: string, o: { now?: Date } = {}): Promise<CheckoutSessionView> {
   const setup = checkoutProSetup();
   if (!setup.enabled) throw new CheckoutProDisabledError(setup.reason);
-  const gateway = checkoutProGateway();
+  const blockers = productionBlockers(setup.expected.environment);
+  if (blockers.length) throw new CheckoutProDisabledError(`production_blocked:${blockers.join(",")}`);
+  const gateway = checkoutProGatewayFor(setup.expected.environment);
   const now = o.now ?? new Date();
   const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, totalCents: true, customerSnapshot: true } });
   if (!order) throw new NotFoundError("Pedido");
   if (order.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");
+  if (order.totalCents <= 0) throw new ConflictError("Este pedido não tem valor a pagar online. Fale conosco.", "payment");
   const methods: CheckoutProMethod[] = [...checkoutProConfig.methods];
 
   const claimed = await db.$transaction(async (tx) => {
@@ -177,7 +239,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   try {
     pref = await gateway.createPreference({ idempotencyKey: s.idempotencyKey, externalReference: s.externalReference, amountCents: s.amountCents,
       title: `Pedido ${order.number}`, payerEmail: snap.email ?? null, methods, termEndsAt: s.termEndsAt,
-      pixExpiresAt: new Date(now.getTime() + checkoutProConfig.pixExpirationMinutes * 60_000) });
+      pixExpiresAt: new Date(now.getTime() + checkoutProConfig.pixExpirationMinutes * 60_000), returnUrl: checkoutReturnUrl(order.id) });
   } catch (e) { error = e; }
 
   if (pref) await attachPreference(s.id, pref, "create", now);
@@ -185,7 +247,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   else {
     const code = error instanceof GatewayCallError ? error.code : "unexpected_error";
     const moved = await db.checkoutSession.updateMany({ where: { id: s.id, state: "creating" },
-      data: { state: "unknown", failureCode: code, nextReconcileAt: nextSessionReconcileAt(now, 0) } });
+      data: { state: "unknown", failureCode: code, nextReconcileAt: nextSessionReconcileAt(now, 0), nextDiscoveryAt: nextDiscoveryAt(s.createdAt, now) } });
     if (moved.count) await audit({ actorType: "system", action: "checkout_session.create.unknown", entityType: "checkout_session", entityId: s.id, after: { orderId: order.id, code } });
   }
   return view(await db.checkoutSession.findUniqueOrThrow({ where: { id: s.id } }), false, now);
@@ -202,12 +264,12 @@ async function failNotSent(id: string, code: string, extra: { envCheck?: EnvChec
 /**
  * Liga a preferência devolvida pelo gateway à sessão (resposta da criação ou descoberta). Sob lock da sessão; só a partir de
  * `creating`/`unknown`. Referência diferente da sessão nunca é aceita como "a mesma". Conferência:
- *   match → `open` (link guardado; entregue só dentro do prazo); mismatch/unverified → `env_mismatch` (sem link).
+ *   match (+ link em host aceito) → `open`; mismatch/unverified → `env_mismatch` (sem link; continua bloqueando).
  */
 async function attachPreference(id: string, pref: PreferenceResult, source: "create" | "reconcile", now: Date) {
   return db.$transaction(async (tx) => {
-    const [s] = await tx.$queryRaw<{ state: string; external_reference: string; expected_environment: ExpectedEnvironment; expected_account_id: string; order_id: string }[]>`
-      SELECT state, external_reference, expected_environment, expected_account_id, order_id FROM checkout_sessions WHERE id = ${id}::uuid FOR UPDATE`;
+    const [s] = await tx.$queryRaw<{ state: string; external_reference: string; expected_environment: ExpectedEnvironment; expected_account_id: string; order_id: string; created_at: Date }[]>`
+      SELECT state, external_reference, expected_environment, expected_account_id, order_id, created_at FROM checkout_sessions WHERE id = ${id}::uuid FOR UPDATE`;
     if (!s || !["creating", "unknown"].includes(s.state)) return { attached: false, reason: "not_pending" as const };
     const other = await tx.checkoutSession.findFirst({ where: { preferenceId: pref.preferenceId, id: { not: id } }, select: { id: true } });
     if (other) {
@@ -215,14 +277,15 @@ async function attachPreference(id: string, pref: PreferenceResult, source: "cre
       return { attached: false, reason: "preference_conflict" as const };
     }
     const expected: ExpectedSetup = { environment: s.expected_environment, accountId: s.expected_account_id, siteId: checkoutProConfig.expectedSiteId };
-    let check = evaluatePreference(expected, pref, overrides.observed ?? checkoutProConfig.observedByEnvironment);
+    let check = evaluatePreference(expected, pref);
     if (pref.externalReference !== s.external_reference) check = { check: "mismatch", detail: `reference_mismatch,${check.detail}` };
-    if (check.check === "match" && !pref.checkoutUrl) check = { check: "unverified", detail: "checkout_url_missing" };
+    if (check.check === "match" && !isAllowedCheckoutUrl(pref.checkoutUrl)) check = { check: "unverified", detail: pref.checkoutUrl ? "checkout_url_not_allowed" : "checkout_url_missing" };
     const ok = check.check === "match";
     await tx.checkoutSession.update({ where: { id }, data: {
       state: ok ? "open" : "env_mismatch", preferenceId: pref.preferenceId, checkoutUrl: ok ? pref.checkoutUrl : null,
       observedCollectorId: pref.collectorId?.slice(0, 40) ?? null, observedLiveMode: pref.liveMode,
       envCheck: check.check, envCheckDetail: check.detail.slice(0, 120), nextReconcileAt: null, lastReconcileCode: source === "reconcile" ? "found" : null,
+      nextDiscoveryAt: nextDiscoveryAt(s.created_at, now),
     } });
     await audit({ actorType: "system", action: ok ? "checkout_session.opened" : "checkout_session.env_mismatch", entityType: "checkout_session", entityId: id,
       after: { orderId: s.order_id, preferenceId: pref.preferenceId, envCheck: check.check, detail: check.detail, observedLiveMode: pref.liveMode, source, at: now.toISOString() } }, tx);
@@ -230,27 +293,40 @@ async function attachPreference(id: string, pref: PreferenceResult, source: "cre
   });
 }
 
-// ------------------------------------------------------------------ descoberta (sessão com resultado desconhecido)
+/**
+ * Observação POSTERIOR de ambiente divergente (busca de preferência com `live_mode`, cobrança/merchant order): a sessão
+ * aberta deixa de entregar link (`env_mismatch`). Nunca libera nada — continua bloqueando e é pendência visível.
+ */
+export async function markSessionEnvironmentMismatch(id: string, detail: string, source: string) {
+  const rows = await db.$queryRaw<{ id: string; order_id: string }[]>`
+    UPDATE checkout_sessions SET state = 'env_mismatch', checkout_url = NULL, env_check = 'mismatch', env_check_detail = ${detail.slice(0, 120)}
+     WHERE id = ${id}::uuid AND state IN ('open','term_elapsed') AND preference_id IS NOT NULL RETURNING id, order_id`;
+  if (rows.length) await audit({ actorType: "system", action: "checkout_session.env_mismatch", entityType: "checkout_session", entityId: id, after: { orderId: rows[0].order_id, detail, source } });
+  return rows.length > 0;
+}
+
+// ------------------------------------------------------------------ descoberta da PREFERÊNCIA (sessão com resultado desconhecido)
 export type SessionReconcileResult = { status: "attached" | "unknown" | "skipped"; code: string };
 /**
  * Consulta o gateway pela referência EXCLUSIVA da sessão (nunca cria preferência). `creating` antigo é tratado como
  * `unknown`. 1 preferência com a referência → anexa; >1 → não escolhe (continua `unknown`, auditado); nenhuma → continua
  * `unknown` (busca sem garantia de consistência — K1); consulta falhou → nada muda. Claim atômico com intervalo mínimo.
+ * As COBRANÇAS da sessão `unknown` são procuradas pela mesma referência na descoberta de cobranças (independe da preferência).
  */
 export async function reconcileCheckoutSession(id: string, o: { trigger: "job" | "customer" | "manual"; now?: Date }): Promise<SessionReconcileResult> {
   const now = o.now ?? new Date();
   const c = checkoutProConfig.reconcile;
   const cooldown = new Date(now.getTime() - c.cooldownSeconds * 1000);
   const stale = new Date(now.getTime() - c.staleCreatingMinutes * 60_000);
-  const claimed = await db.$queryRaw<{ reconcile_attempts: number; external_reference: string }[]>`
+  const claimed = await db.$queryRaw<{ reconcile_attempts: number; external_reference: string; expected_environment: ExpectedEnvironment }[]>`
     UPDATE checkout_sessions SET state = 'unknown', failure_code = COALESCE(failure_code, 'stale_creating'),
         last_reconciled_at = ${now}, reconcile_attempts = reconcile_attempts + 1
      WHERE id = ${id}::uuid AND (state = 'unknown' OR (state = 'creating' AND created_at < ${stale}))
        AND (last_reconciled_at IS NULL OR last_reconciled_at < ${cooldown})
        AND (${o.trigger}::text <> 'job' OR state = 'creating' OR next_reconcile_at IS NULL OR next_reconcile_at <= ${now})
-    RETURNING reconcile_attempts, external_reference`;
+    RETURNING reconcile_attempts, external_reference, expected_environment`;
   if (!claimed.length) return { status: "skipped", code: "not_due" };
-  const { reconcile_attempts: attempts, external_reference: ref } = claimed[0];
+  const { reconcile_attempts: attempts, external_reference: ref, expected_environment: environment } = claimed[0];
   const keep = async (code: string) => {
     await db.checkoutSession.updateMany({ where: { id, state: "unknown" }, data: { lastReconcileCode: code, nextReconcileAt: nextSessionReconcileAt(now, attempts) } });
     if (code === "multiple_found" || o.trigger === "manual")
@@ -258,8 +334,8 @@ export async function reconcileCheckoutSession(id: string, o: { trigger: "job" |
     return { status: "unknown" as const, code };
   };
   let found: PreferenceResult[];
-  try { found = (await checkoutProGateway().findPreferencesByReference(ref)).filter((p) => p.externalReference === ref); }
-  catch (e) { return keep(e instanceof GatewayCallError ? `query_${e.code}` : "query_failed"); }
+  try { found = (await checkoutProGatewayFor(environment).findPreferencesByReference(ref)).filter((p) => p.externalReference === ref); }
+  catch (e) { return keep(e instanceof GatewayCallError ? `query_${e.code}` : e instanceof ExternalContractNotProvenError ? "contract_k1" : "query_failed"); }
   if (found.length > 1) return keep("multiple_found");
   if (!found.length) return keep("not_found_yet");
   const a = await attachPreference(id, found[0], "reconcile", now);
@@ -267,7 +343,7 @@ export async function reconcileCheckoutSession(id: string, o: { trigger: "job" |
   return { status: "attached", code: a.reason };
 }
 
-/** Job (ainda NÃO registrado no runner — Checkout Pro desligado): descoberta das sessões devidas, lote limitado. */
+/** Job: descoberta das PREFERÊNCIAS de sessões desconhecidas, lote limitado. */
 export async function reconcilePendingCheckoutSessions(now = new Date()) {
   const c = checkoutProConfig.reconcile;
   const stale = new Date(now.getTime() - c.staleCreatingMinutes * 60_000);
@@ -290,17 +366,47 @@ export async function markElapsedCheckoutSessions(now = new Date()) {
 }
 
 /**
+ * Cancelamento do pedido: pede o FIM DA VIGÊNCIA da preferência (melhor esforço). Isso NÃO encerra a sessão — o efeito sobre
+ * pagamentos ainda possíveis é K2; pagamento posterior vira exceção `paid_on_cancelled_order` pela liquidação existente.
+ */
+export async function requestSessionExpiration(id: string, now = new Date()) {
+  const s = await db.checkoutSession.findUnique({ where: { id }, select: { preferenceId: true, expectedEnvironment: true, state: true, orderId: true } });
+  if (!s?.preferenceId || !BLOCKING.includes(s.state)) return { requested: false, code: "no_preference" };
+  let code = "requested";
+  try { await checkoutProGatewayFor(s.expectedEnvironment as ExpectedEnvironment).expirePreference(s.preferenceId, now); }
+  catch (e) { code = e instanceof GatewayCallError ? `${e.outcome}_${e.code}` : "request_failed"; }
+  await db.checkoutSession.update({ where: { id }, data: { expireRequestedAt: now, expireRequestCode: code.slice(0, 60) } });
+  await audit({ actorType: "system", action: "checkout_session.expire_requested", entityType: "checkout_session", entityId: id, after: { orderId: s.orderId, code } });
+  return { requested: code === "requested", code };
+}
+
+/**
  * Encerramento COMPROVADO. Bloqueado enquanto K2 não estiver comprovado — e, mesmo depois, exige evidência gravada (expiração
- * lida de volta + cobranças conhecidas e descobertas em estado final). Nunca é inferido do relógio.
+ * lida de volta + cobranças conhecidas e descobertas em estado final) e política de substituição aprovada.
  */
 export async function closeCheckoutSessionProven(): Promise<never> {
-  requireContract("K2");
+  requireContract("K2", contracts());
   throw new ExternalContractNotProvenError("K2");   // implementação depois de K2 + política de substituição aprovada
 }
 
-/** Indicadores para o painel/readiness (ainda não ligados): sessões que exigem atenção humana. */
+/** Indicadores (readiness/painel): sessões que exigem atenção humana — só de pedidos ainda aguardando pagamento ou cancelados. */
 export async function checkoutSessionAttentionCounts() {
-  const rows = await db.checkoutSession.groupBy({ by: ["state"], where: { state: { in: ["unknown", "env_mismatch", "term_elapsed"] } }, _count: { _all: true } });
-  const n = (s: string) => rows.find((r) => r.state === s)?._count._all ?? 0;
-  return { unknown: n("unknown"), envMismatch: n("env_mismatch"), termElapsed: n("term_elapsed") };
+  const rows = await db.$queryRaw<{ state: string; n: number }[]>`
+    SELECT s.state, count(*)::int AS n FROM checkout_sessions s JOIN orders o ON o.id = s.order_id
+     WHERE (s.state IN ('creating','unknown','env_mismatch') AND o.status IN ('awaiting_payment','cancelled'))
+        OR (s.state = 'term_elapsed' AND o.status = 'awaiting_payment') GROUP BY s.state`;
+  const n = (s: string) => rows.find((r) => r.state === s)?.n ?? 0;
+  return { unknown: n("unknown") + n("creating"), envMismatch: n("env_mismatch"), termElapsed: n("term_elapsed") };
+}
+
+/** Estado público da sessão do pedido (cliente). Sem dados internos: estado, link entregável e prazo. */
+export async function getCheckoutProPublicState(orderId: string, now = new Date()) {
+  const setup = checkoutProSetup();
+  const s = await db.checkoutSession.findFirst({ where: { orderId, state: { not: "failed" } }, orderBy: { createdAt: "desc" } });
+  const lastFailed = s ? null : await db.checkoutSession.findFirst({ where: { orderId, state: "failed" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  return {
+    enabled: setup.enabled && productionBlockers(setup.expected.environment).length === 0,
+    session: s ? { state: s.state as CheckoutSessionState, checkoutUrl: deliverableUrl(s, now), termEndsAt: s.termEndsAt } : null,
+    lastAttemptFailed: !!lastFailed,
+  };
 }

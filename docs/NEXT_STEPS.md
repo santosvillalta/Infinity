@@ -9,7 +9,9 @@
 2. **R-38 — conciliação de estorno sem atribuição por valor.** Corrigido no código (PR #5) e revisão do Codex sobre `3f41054`
    tratada em 01/10/2026, mais 2ª–6ª revisões do PR #8 (última em 02/10, migration `20261015`) (branch `claude/affectionate-tesla-k1omga`, que incorpora o PR #5); falta a nova revisão do Codex, o CI
    real e o merge autorizado.
-3. **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;
+3. **Checkout Pro** (branch `claude/checkout-pro-sessions`, PR sobre o PR #8, desligado por padrão — `CHECKOUT_PRO.md`):
+   revisão do Codex → decisão Preferences × Orders → homologação §11 do `HOMOLOGACAO_R06.md`.
+   **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;
    só então registrar `MP_HOMOLOGATED_AT`.
 4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).
 5. **Backup/restore completo**, incluindo arquivos e documentos fiscais (R-04), criptografado e offsite, com restore provado.
