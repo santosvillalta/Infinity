@@ -1,6 +1,7 @@
 # Roteiro de homologação financeira — R-06 (Mercado Pago)
 
-> Status: **ROTEIRO PREPARADO, NÃO EXECUTADO.** Nada aqui foi rodado contra o Mercado Pago. Base: PR #8, SHA
+> Status: **ROTEIRO PREPARADO, NÃO EXECUTADO.** H-00b (pesquisa na documentação oficial) feito em 02/10/2026 — §0. Nada
+> aqui foi rodado contra o Mercado Pago. Base: PR #8, SHA
 > `043c302292ff93b7e60e17ecb04b61e33a0b490e` (aprovado tecnicamente pela revisão independente; R-38 fechado no código; **R-06
 > pendente**). Fontes reaproveitadas: `LAUNCH_READINESS.md` (G-PAYMENT, failure injection, backup/restore),
 > `PRODUCTION_ROLLOUT_PLAN.md` (Fase 0), `HANDOFF_26C.md` (26C.3, R-37, R-38 e o procedimento coordenado de rollout/rollback),
@@ -9,6 +10,45 @@
 > Regras desta homologação: ambiente ISOLADO, banco PRÓPRIO, **somente credenciais de TESTE** do Mercado Pago, nenhum dado
 > real de cliente, nenhuma credencial em repositório, chat, print ou log. Qualquer operação com credencial de PRODUÇÃO (dinheiro
 > real) está FORA deste roteiro — ver §7, Trilha B, que depende de decisão explícita do dono.
+
+---
+
+## 0. H-00b — o que a documentação oficial diz (pesquisa de 02/10/2026)
+
+**Como foi feita (limites desta pesquisa):** a leitura direta das páginas de `www.mercadopago.com.br` foi BLOQUEADA pela política
+de rede deste ambiente; os trechos abaixo vêm da ferramenta de BUSCA sobre o domínio oficial (títulos, URLs e resumos de
+trechos das páginas oficiais). Datas de atualização das páginas **não visíveis** (desconhecidas). Data da consulta:
+**02/10/2026**. Antes de executar, uma pessoa deve abrir cada URL, conferir o texto atual e anotar a data exibida
+(campo "Verificado em" da tabela). Onde a documentação não esclarece, está marcado **DESCONHECIDO**; onde há trechos
+contraditórios, **CONFLITANTE**.
+
+| # | Pergunta | Resposta encontrada | Situação | Fonte oficial (consulta 02/10/2026) | Verificado em |
+|---|---|---|---|---|---|
+| D1 | Credencial de teste permite **criar** Pix? | Sim pela API (cria a cobrança). | Confirmado (trecho) | [Pix — Checkout API (orders)](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/pix) | |
+| D2 | Credencial de teste permite **pagar/aprovar** Pix? | "Pagamentos com Pix não podem ser feitos em ambientes de teste." Na API **Orders** (`/v1/orders`) há um teste com valores pré-definidos (`payer.first_name = APRO`) que passa a `approved` sozinho. A Infinity usa a API **Payments** (`/v1/payments`), à qual esse atalho NÃO se aplica pela documentação. | Confirmado: NÃO dá para pagar. Aprovação simulada via `/v1/payments`: **DESCONHECIDO** | [Ajuda: Posso pagar com Pix em ambiente de teste?](https://www.mercadopago.com.br/ajuda/pagar-pix-ambiente-de-teste_36545) · [Pix — teste (orders)](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/pix) | |
+| D3 | Credencial de teste permite criar e **aprovar boleto**? | Cria (`bolbradesco`, `/v1/payments`), mas o teste "só verifica a criação"; o status fica `pending` (`pending_waiting_payment`) — o pagamento real é que o conclui. Na API Orders o e-mail do pagador precisa ser `test_user_br@testuser.com`. | Confirmado: cria, NÃO aprova | [Boleto — teste (orders)](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/boleto) · [Outros meios — Checkout API (payments)](https://www.mercadopago.com.br/developers/en/docs/checkout-api-payments/integration-configuration/other-payment-methods) | |
+| D4 | Dá para **estornar** com credencial de teste? | Sim: `POST /v1/payments/{id}/refunds` com o Access Token de teste; parcial com `amount`, total sem. Exige um pagamento **aprovado** — em teste, só cartão de teste aprova (D2/D3). | Confirmado (trecho) — só sobre pagamento de cartão de teste | [Criar reembolso (API Reference)](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-refund/post) · [Reembolsos e cancelamentos](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/payment-management/refunds-cancellations) | |
+| D5 | `X-Idempotency-Key` no estorno | Cabeçalho obrigatório; "permite repetir requisições com segurança, sem o risco de realizar a mesma ação mais de uma vez" (ex.: dois estornos idênticos); sem ele → 400 `empty_required_header`. **Retenção da chave** e comportamento com a MESMA chave e corpo DIFERENTE: **DESCONHECIDO** | Parcial | [Criar reembolso](https://www.mercadopago.com.br/developers/pt/reference/online-payments/checkout-api-payments/create-refund/post) · [Notícia: uso obrigatório da idempotency key](https://www.mercadopago.com.br/developers/pt/news/2023/01/04/Idempotency-key-usage-will-be-mandatory) | |
+| D6 | **Webhook assinado** em teste | A assinatura vem no cabeçalho `x-signature`; o segredo fica em *Suas integrações → aplicação → Webhooks → Configurar notificações*. Há URL de **modo teste** separada da de produção e o botão **Simular** (escolhe a URL, o evento e o `data.id`). Um trecho diz que **pagamentos de teste NÃO geram notificação** (só a simulação); um artigo de blog sugere o contrário. | Assinatura e simulação: confirmadas. Notificação REAL de pagamento de teste: **CONFLITANTE** | [Webhooks — notificações](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/additional-content/notifications/webhooks) · [Configurar notificações de pagamento](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/payment-notifications) · [Blog: testar no sandbox](https://www.mercadopago.com.br/blog/testar-checkout-mercado-pago-ambiente-testes) | |
+| D7 | **Contestação (chargeback)** em teste | Nenhuma documentação encontrada. | **DESCONHECIDO** | — | |
+| D8 | Contas e credenciais necessárias | Aplicação em *Suas integrações*; **contas de teste** vendedor e comprador (distintas; até 15; não podem ser excluídas); credenciais de teste em *Dados da integração → Testes → Credenciais de teste*; o Access Token de teste **começa com `APP_USR`** (não existe domínio de sandbox: os testes usam os endpoints produtivos com credencial de teste). | Confirmado (trechos) | [Contas de teste](https://www.mercadopago.com.br/developers/pt/docs/your-integrations/test/accounts) · [Cartões de teste (orders)](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/cards) · [Criar aplicação](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/create-application) | |
+| D9 | Cartões de teste | Resultado decidido pelo **nome do titular** (`APRO` aprovado, `OTHE` erro, `CONT` pendente, `FUND` saldo insuficiente…), CPF de teste `12345678909`; só funcionam com credencial de teste. **Cartão está DESLIGADO na interface da Infinity.** | Confirmado (trecho) | [Cartões de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/integration-test/cards) | |
+
+### 0.1 Consequências para este roteiro
+1. **Pix e boleto não podem ser aprovados com credencial de teste** (D2, D3). Todo cenário que depende de pagamento APROVADO
+   de Pix/boleto (marcados ⓐ) **não é executável na Trilha A**. Estornos em teste (D4) só existem sobre pagamento de cartão de
+   teste — e o cartão não está ligado na loja.
+2. **Notificação real de pagamento de teste: conflitante** (D6) — a Trilha A garante só a simulação assinada (H-03/H-06 via
+   *Simular*); a entrega real de webhook de pagamento só fica provada na Trilha B.
+3. **Sondagem de API isolada (Trilha A-API, §9)**: sem passar pela loja, com credencial de teste, um pagamento de cartão de
+   teste aprovado permite verificar as perguntas de **API** do MP (Q4 idempotência do estorno, Q5 listagem, Q6 parcial/total e
+   saldo) — isso NÃO prova o fluxo da loja nem Pix/boleto.
+4. **Achado no código (não corrigido nesta etapa):** `readiness.ts` identifica credencial de teste pelo prefixo `TEST-`; pela
+   documentação (D8) o token de teste começa com `APP_USR`, igual ao de produção. Com credencial de teste, `MP_CREDENTIALS`
+   aparecerá **READY** ("definidas") — o readiness NÃO detecta credencial de teste em produção. Registrar como risco e corrigir
+   antes de produção (ex.: conferir a conta por `GET /users/me` e o marcador de usuário de teste — critério exato DESCONHECIDO).
+5. **R-06 continua PENDENTE** enquanto qualquer cenário financeiro essencial do §7.1 não tiver sido executado com evidência —
+   limitação do ambiente de teste não é comprovação (§7).
 
 ---
 
@@ -56,7 +96,7 @@ documentação, simulação e homologação"):
 | `DATABASE_URL` | o banco próprio de homologação |
 | `NEXT_PUBLIC_SITE_URL`, `AUTH_URL` | `https://<host-de-homologação>` (mesma origem) |
 | `AUTH_SECRET`, `APP_ENCRYPTION_KEY` | gerados SÓ para este ambiente |
-| `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | credenciais de **TESTE** da aplicação de homologação no MP (o token começa com `TEST-`) |
+| `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | credenciais de **TESTE** da aplicação de homologação no MP (*Dados da integração → Testes → Credenciais de teste*; o token de teste começa com `APP_USR`, como o de produção — D8) |
 | `MP_WEBHOOK_SECRET` | assinatura secreta configurada no painel do MP para a URL de homologação |
 | `PAYMENT_GATEWAY_TIMEOUT_MS` | vazio (20 s); só H-08/H-14 usam outro valor, e só durante o cenário |
 | `MP_HOMOLOGATED_AT` | **vazio** durante toda a homologação (preenchido só na aprovação, §6) |
@@ -64,15 +104,17 @@ documentação, simulação e homologação"):
 | `PAYMENT_GATEWAY_MODE` | NÃO `fixture` (o gateway tem de ser o MP) |
 | `NODE_ENV` / `APP_ENV` | `production` / vazio (comportamento de produção) |
 
-`pnpm ops:readiness` **esperado** neste ambiente: `MP_CREDENTIALS` BLOCKED ("credencial de TESTE em produção" — correto para
-homologação), `PAYMENT_HOMOLOGATION` BLOCKED (correto até a aprovação), `MP_WEBHOOK_SECRET`/`MP_WEBHOOK_URL`/`SITE_URL` READY.
+`pnpm ops:readiness` **esperado** neste ambiente: `MP_CREDENTIALS` **READY** com credencial de teste (o readiness só reconhece o
+prefixo antigo `TEST-` — achado §0.1 item 4; conferir MANUALMENTE que o token é o de teste da conta vendedora de teste),
+`PAYMENT_HOMOLOGATION` BLOCKED (correto até a aprovação), `MP_WEBHOOK_SECRET`/`MP_WEBHOOK_URL`/`SITE_URL` READY.
 Qualquer outro BLOCKED de pagamento = corrigir antes de começar.
 
 ### 2.3 Mercado Pago (painel)
-- Aplicação de homologação separada, com credenciais de teste; usuários de teste (vendedor e comprador) criados no painel.
-- Webhook: URL `https://<host>/api/webhooks/mercadopago`, tópico **Pagamentos**, assinatura secreta gerada e copiada para o
-  cofre (`MP_WEBHOOK_SECRET`).
-- Dados de pagador fictícios aceitos pelo MP para boleto (CPF de teste).
+Passo a passo simples no §10. Resumo: aplicação de homologação (Checkout Transparente/API), contas de teste vendedor e comprador
+(distintas), credenciais de teste da aplicação, webhook em **modo teste** apontando para `https://<host>/api/webhooks/mercadopago`
+(evento **Pagamentos**) com a assinatura secreta copiada para o cofre (`MP_WEBHOOK_SECRET`). Pagador de boleto: dados fictícios
+(CPF de teste `12345678909`, D9; e-mail de teste exigido pelo MP — confirmar se `/v1/payments` exige `test_user_br@testuser.com`
+como a API Orders: DESCONHECIDO).
 
 ### 2.4 Dados da loja
 - Catálogo mínimo: 2 produtos publicados com estoque CONTROLADO e baixo (ex.: 3 unidades) — os cenários verificam baixa/retorno.
@@ -86,8 +128,9 @@ Qualquer outro BLOCKED de pagamento = corrigir antes de começar.
 3. Worker com log `started` e os jobs listados.
 4. Webhook de teste do painel do MP chega e é RECUSADO sem assinatura válida (H-06) e ACEITO com ela.
 5. Planilha de evidências aberta (§5) e backup inicial feito.
-6. **Confirmar com o MP (H-00b)**: as credenciais de teste permitem APROVAR um Pix e um boleto de teste? Se não permitirem,
-   os cenários que dependem de aprovação (marcados ⓐ) vão para a Trilha B (§7) — não improvisar com credencial real.
+6. **H-00b (feito por pesquisa, §0)**: Pix e boleto NÃO são aprováveis com credencial de teste. Os cenários ⓐ ficam para a
+   Trilha B (§7) e a sondagem de API (§9) cobre só as perguntas de API do MP. Confirmar no painel, na execução, que nada mudou
+   na documentação (coluna "Verificado em" do §0).
 
 ---
 
@@ -252,8 +295,8 @@ Mesmo método do H-08 durante o "Estornar".
 | Depois | "Verificar situação no Mercado Pago" e o job `reconcile-refunds` só CONSULTAM (Q-AUD: nenhum `refund.requested` novo; GW: nenhum POST novo) |
 | Resolução | com id do MP conhecido → `succeeded`/`failed` pelo id; sem id → continua `unknown` reservado com `identity_unproven` (revisão humana — comportamento CORRETO, não falha) |
 | PED/EST | inalterados enquanto `unknown` |
-Registrar se o MP, ao receber de novo a mesma `X-Idempotency-Key`, devolve o mesmo estorno (Q4) — **só** via ferramenta de
-diagnóstico do operador, nunca pelo sistema (o sistema não reenvia por desenho).
+A pergunta "a mesma `X-Idempotency-Key` devolve o mesmo estorno?" (Q4) é respondida SÓ pela sondagem controlada do §9, fora da
+loja e com credencial de teste — nunca pelo sistema (o sistema não reenvia por desenho).
 
 **H-15 Conciliação e listagem (Q5) ⓐ**
 Depois de H-10 a H-14: para cada pagamento, comparar a lista de estornos do MP (painel/relatório) com Q-EST (ledger +
@@ -332,8 +375,9 @@ Ação: congelar o ambiente (não limpar nada), exportar as evidências do momen
 com o cenário e voltar para correção no código antes de qualquer nova rodada.
 
 ### 6.2 Aprovação (todos)
-- H-00 a H-26 executados; os ⓐ executados na trilha possível (A, ou B com decisão do dono) ou registrados como limitação
-  ACEITA pelo dono, com justificativa.
+- H-00 a H-26 executados. Os ⓐ (dependem de Pix/boleto APROVADO, impossível com credencial de teste — §0) só contam se
+  executados na Trilha B; **não executados = R-06 PENDENTE para o meio correspondente** (§7.1). Aceite de limitação só vale
+  para o que não é essencial à liberação do meio (ex.: contestação), nunca para Pix/boleto aprovado, webhook real ou estorno.
 - Q1–Q8 respondidas com evidência; Q9 respondida ou limitação aceita.
 - Conciliação final MP × banco sem divergência não explicada; nenhum `unknown` sem explicação; nenhuma obrigação de efeitos
   pendente fora das retenções documentadas; `REFUNDS_UNCONFIRMED` e `PAYMENT_EXCEPTIONS_OPEN` READY (ou cada item explicado).
@@ -344,26 +388,40 @@ com o cenário e voltar para correção no código antes de qualquer nova rodada
 
 ---
 
-## 7. Trilhas e decisões que dependem do dono
+## 7. Limitações do teste × comprovação necessária — e decisões do dono
 
-**Trilha A (padrão)**: credenciais de TESTE em ambiente isolado — este roteiro.
-**Trilha B (só com decisão explícita)**: se o ambiente de teste do MP não permitir aprovar Pix/boleto ou simular estornos,
-os cenários ⓐ exigiriam credenciais de PRODUÇÃO com valores mínimos pagos e estornados pelo próprio dono — isso é operação
-financeira REAL, fora desta etapa; precisa de autorização separada, limite de valor e de quantidade definidos por você.
+### 7.1 Por meio de pagamento
+Limitação do ambiente de teste **não é** comprovação. Um meio de pagamento só pode ser LIBERADO com a comprovação da coluna da
+direita; o que não for executado mantém o R-06 PENDENTE para aquele meio (e, portanto, `MP_HOMOLOGATED_AT` vazio).
 
-Dependem de você:
-1. Conta do Mercado Pago, aplicação de homologação, credenciais de TESTE e usuários de teste (vendedor/comprador) — inseridos
-   por você direto no cofre do provedor; nunca enviados em chat.
+| Meio | O que a Trilha A (credencial de teste) prova | Limitação do teste (D#) | Comprovação necessária para LIBERAR |
+|---|---|---|---|
+| **Pix** | criação pela loja (QR, referência, chave idempotente), tentativa viva/duplicada, timeout da criação (H-08), webhook SIMULADO assinado e recusa do inválido (H-03/H-06), busca por referência | não paga/aprova (D2); notificação real de pagamento de teste conflitante (D6); sem aprovação não há estorno (D4) | Trilha B: H-01, H-03 (webhook REAL), H-05, H-07, H-10, H-11, H-12, H-13, H-14, H-15, H-21, H-23, H-24 com Pix — pagamento real de baixo valor, pago e estornado pelo dono |
+| **Boleto** | criação (link/linha digitável), status `pending`, referência, timeout da criação | não paga/aprova (D3); compensação real em até horas úteis | Trilha B: H-02 completo (pagamento compensado, webhook REAL) + ao menos H-10/H-11 (estorno parcial e total) sobre boleto pago |
+| **Estorno (API do MP)** | sondagem isolada §9: idempotência, listagem, parcial/total, saldo — sobre pagamento de cartão de teste, FORA da loja | não exercita a loja nem Pix/boleto (D4, D9) | Trilha B: H-10 a H-16 pelo painel da Infinity sobre Pix (e boleto) reais |
+| **Contestação** | — | não documentada em teste (D7) | aceite formal do dono como limitação conhecida OU ocorrência real acompanhada; enquanto isso, coberta só pelos testes simulados |
+| **Cartão** | — (desligado na loja) | — | fora do escopo do R-06 atual: homologação própria antes de ligar |
+
+**Regra de pendência:** R-06 só pode ser fechado com TODOS os cenários essenciais do meio liberado executados com evidência.
+Hoje, sem Trilha B, o resultado máximo possível é **"R-06 pendente — Trilha A concluída"**; nenhum meio de pagamento fica liberado.
+
+### 7.2 Trilhas
+**Trilha A (padrão, credencial de teste)**: §2–§6 nos cenários executáveis + sondagem de API (§9).
+**Trilha B (só com decisão explícita do dono)**: credenciais de PRODUÇÃO num ambiente isolado de homologação, valores mínimos,
+pagos e estornados pelo próprio dono. É operação financeira REAL: exige autorização separada com limite de valor por operação,
+limite de quantidade, conta pagadora do dono, janela de datas e quem opera — fora desta etapa.
+
+### 7.3 Dependem de você
+1. Conta do Mercado Pago, aplicação de homologação, credenciais de teste e contas de teste (vendedor/comprador) — §10; valores
+   inseridos por você direto no cofre do provedor, nunca enviados em chat.
 2. Domínio/subdomínio HTTPS de homologação, hospedagem, proxy e o valor de `CLIENT_IP_SOURCE`.
 3. Banco PostgreSQL próprio e o usuário SOMENTE LEITURA para as consultas de evidência.
-4. Configuração do webhook e da assinatura secreta no painel do MP.
-5. Autorização para semear o banco NOVO de homologação e para criar os produtos/usuários de teste.
-6. Método permitido para induzir timeout (H-08, H-14, H-16) — envolve mexer na rede/proxy do host de homologação.
-7. Quem opera (2 pessoas para H-16, H-19, H-20), janela de datas e local de guarda das evidências.
-8. Decisão sobre Trilha B (se necessária) e aceite de limitações (ex.: chargeback, boleto não pagável em teste).
+4. Webhook (modo teste) e assinatura secreta configurados no painel do MP.
+5. Autorização para semear o banco NOVO de homologação e criar produtos/usuários de teste.
+6. Método permitido para induzir timeout (H-08, H-14, H-16) — envolve rede/proxy do host de homologação.
+7. Quem opera (2 pessoas para H-16, H-19, H-20 e para a sondagem do §9), datas e local das evidências.
+8. Decisão sobre a Trilha B e aceite formal de limitações (ex.: contestação).
 9. Assinatura do relatório e registro de `MP_HOMOLOGATED_AT`.
-
----
 
 ## 8. Pendências conhecidas que a homologação NÃO resolve sozinha
 - Retenções (`unproven_refund`, `ambiguous_identity`) e `identity_unproven` não têm fluxo de encerramento na interface: se
@@ -371,3 +429,79 @@ Dependem de você:
 - #418 (hidratação no atendimento do painel): causa indeterminada; se ocorrer durante a homologação, preservar trace e artefatos
   ANTES de qualquer nova execução (`docs/evidence/r38-review6/README.md`).
 - Cartão de crédito: desligado; homologação própria antes de ligar (Bricks/CSP).
+
+---
+
+## 9. Sondagem controlada de idempotência de estorno (Trilha A-API, credencial de TESTE)
+
+**Objetivo:** responder Q4/Q5/Q6 sobre a API do MP sem nenhuma possibilidade de operação nova inadvertida e sem tocar a loja.
+**Não** prova o fluxo da Infinity (que nunca reenvia um POST de estorno por desenho — só consulta). Executar só depois de
+autorização para a Trilha A.
+
+**Travas (todas obrigatórias):**
+1. **Só credencial de TESTE** da conta VENDEDORA de teste. Antes de qualquer POST, conferir no painel, logado na conta de teste,
+   que o token copiado é o de *Credenciais de teste* (prefixo `APP_USR` é igual ao de produção — o prefixo NÃO basta).
+   Na dúvida, parar. Nunca usar o token do ambiente da loja nem de produção.
+2. **Duas pessoas**: uma executa, outra lê cada comando antes do Enter e anota a resposta. Nada automatizado: sem laço,
+   sem script de retry, sem `--retry` do curl.
+3. **Lista fechada de requisições** escrita ANTES (tabela abaixo): cada linha tem a chave e o valor fixos; nenhuma requisição
+   fora da lista. Chaves únicas desta sondagem: `homolog-r06-idem-<data>-A`, `...-B` (nunca o formato `refund-<uuid>` da loja).
+4. **Pagamento alvo exclusivo**: 1 pagamento de cartão de teste aprovado (titular `APRO`, CPF `12345678909`), criado pela API
+   com a mesma credencial de teste, valor R$ 10,00, comprador = conta compradora de teste. Ele não existe no banco da loja.
+5. Token só em variável de ambiente da sessão (`read -s MP_TEST_TOKEN`), nunca na linha de comando visível, em arquivo ou em
+   print; histórico do shell desligado (`set +o history`) durante a sondagem; apagar a variável no fim.
+6. Antes de cada POST: `GET /v1/payments/<id>/refunds` e anotar a lista; depois de cada POST: repetir o GET. Qualquer estorno
+   NOVO fora do esperado → **parar** e registrar.
+
+**Sequência (cada linha é UMA requisição, nada além):**
+
+| # | Requisição | Chave | Corpo | Esperado / registrar |
+|---|---|---|---|---|
+| S0 | `GET /v1/payments/<id>` | — | — | `status=approved`, `transaction_amount=10` |
+| S1 | `GET /v1/payments/<id>/refunds` | — | — | lista vazia |
+| S2 | `POST /v1/payments/<id>/refunds` | `…-A` | `{"amount": 1.00}` | estorno R1 (anotar `id`, `status`, `amount`, HTTP) |
+| S3 | `POST` idêntico a S2 | `…-A` | `{"amount": 1.00}` | **pergunta Q4**: mesmo `id` R1? Lista do S4 continua com 1 item? |
+| S4 | `GET …/refunds` | — | — | 1 estorno (se 2 → PARAR: a chave NÃO protege) |
+| S5 | `POST` com a MESMA chave e corpo DIFERENTE | `…-A` | `{"amount": 2.00}` | registrar resposta (erro? devolve R1? cria outro? — DESCONHECIDO) |
+| S6 | `GET …/refunds` | — | — | conferir se S5 criou algo; se criou, PARAR |
+| S7 | `POST` chave nova, valor acima do saldo | `…-B` | `{"amount": 50.00}` | **Q6**: recusado — anotar status HTTP e código |
+| S8 | `GET /v1/payments/<id>` e `…/refunds` | — | — | pagamento continua `approved` com estorno parcial (Q6); lista coerente (Q5) |
+
+Resposta perdida (Q4, segunda metade): só se S3 confirmar a mesma operação, repetir UMA vez o padrão com a chave `…-C` e
+`curl --max-time 1` no primeiro envio (o cliente desiste; o MP pode ter executado), seguido do MESMO comando sem `--max-time`
+— esperado: o mesmo estorno, nunca dois. Se a primeira resposta chegar normalmente, não insistir.
+
+**Resultado:** respostas anotadas (sem token), capturas do painel do vendedor de teste mostrando os estornos, conclusão por
+pergunta (confirmado / refutado / desconhecido). Isso alimenta Q4–Q6; a liberação de Pix/boleto continua dependendo do §7.1.
+
+---
+
+## 10. Instruções simples: criar a aplicação e os usuários de teste no painel
+
+Faça logado na SUA conta do Mercado Pago, no site de desenvolvedores (Mercado Pago Developers). Nomes de menu conforme a
+documentação consultada em 02/10/2026 — se a tela estiver diferente, siga o equivalente e anote.
+
+1. **Criar a aplicação de homologação**
+   - Abra *Suas integrações* → **Criar aplicação**.
+   - Nome: algo como "Infinity — homologação" (não use o nome da aplicação de produção).
+   - Tipo de solução: pagamentos online, **Checkout Transparente / API** (a Infinity usa a API de pagamentos `/v1/payments`).
+   - Conclua e abra a aplicação criada.
+2. **Criar as contas de teste**
+   - Dentro da aplicação: **Contas de teste** → **+ Criar conta de teste**.
+   - Crie **uma conta Vendedor** e **uma conta Comprador** (país Brasil). Elas precisam ser diferentes.
+   - Anote usuário e senha de cada uma num gerenciador de senhas (não em chat ou planilha aberta). Atenção: contas de teste
+     não podem ser excluídas e há limite de 15.
+3. **Copiar as credenciais de teste**
+   - Na aplicação: *Dados da integração* → **Testes** → **Credenciais de teste**: *Public Key* e *Access Token*.
+   - Cole direto no cofre do provedor de hospedagem do ambiente de homologação como `MP_PUBLIC_KEY` e `MP_ACCESS_TOKEN`.
+   - Não envie esses valores a ninguém (nem a mim). O token de teste começa com `APP_USR`, como o de produção: guarde-os com
+     o nome "TESTE" no cofre para não confundir.
+4. **Configurar o webhook (modo teste)**
+   - Na aplicação: **Webhooks** → **Configurar notificações**.
+   - Em **URL de modo teste**, informe `https://<seu-host-de-homologação>/api/webhooks/mercadopago`.
+   - Eventos: marque **Pagamentos**. Salve.
+   - Revele a **assinatura secreta** gerada e cole no cofre como `MP_WEBHOOK_SECRET`.
+   - Depois que o ambiente estiver no ar, use **Simular** (URL de teste, evento de pagamento) para o H-03/H-06.
+5. **Não fazer agora**: não ativar credenciais de produção, não configurar a URL de produção do webhook, não fazer nenhum
+   pagamento. Avise quando os itens 1–4 estiverem prontos (sem me mandar os valores) para seguirmos com o H-00.
+
