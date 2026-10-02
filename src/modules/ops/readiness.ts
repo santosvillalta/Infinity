@@ -22,7 +22,7 @@ export type Check = { id: string; area: string; label: string; status: CheckStat
 
 /** Onde cada item se resolve. Itens técnicos não têm ação no painel — dependem de infraestrutura. */
 const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { label: string; href: string } }> = {
-  DATABASE_URL: { scope: "tecnica" }, DATABASE_CONNECTION: { scope: "tecnica" }, MIGRATIONS: { scope: "tecnica" },
+  DATABASE_URL: { scope: "tecnica" }, DATABASE_CONNECTION: { scope: "tecnica" }, DATABASE_TIMEZONE: { scope: "tecnica" }, MIGRATIONS: { scope: "tecnica" },
   AUTH_SECRET: { scope: "tecnica" }, AUTH_URL: { scope: "tecnica" }, APP_ENCRYPTION_KEY: { scope: "tecnica" }, SITE_URL: { scope: "tecnica" },
   DOMAIN_MATCH: { scope: "tecnica" }, MP_CREDENTIALS: { scope: "tecnica" }, MP_WEBHOOK_SECRET: { scope: "tecnica" }, MP_WEBHOOK_URL: { scope: "tecnica" },
   EMAIL: { scope: "tecnica" }, IMAGES_STORAGE: { scope: "tecnica" }, MERCADO_LIVRE: { scope: "tecnica", action: { label: "Ver integrações", href: "/admin/integracoes" } },
@@ -115,6 +115,13 @@ async function refundsCheck(): Promise<Check> {
   const any = n + review + effectsPending + paymentEffectsPending + convergePending + refundedUnconfirmed + heldTotal;
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
     detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
+}
+/** A-6: fuso EFETIVO da sessão da aplicação. Colunas `timestamp` sem fuso exigem UTC (`now()` do banco usa o fuso da sessão). */
+async function databaseTimezoneCheck(): Promise<Check> {
+  const [r] = await db.$queryRaw<{ tz: string }[]>`SELECT current_setting('TimeZone') AS tz`;
+  const utc = ["UTC", "Etc/UTC", "UCT", "Etc/UCT", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"].includes(r.tz);
+  return { id: "DATABASE_TIMEZONE", area: "infra", label: "Fuso da sessão do banco em UTC", status: utc ? "READY" : "BLOCKED",
+    detail: utc ? r.tz : `${r.tz} — horários gravados pelo banco ficariam deslocados; remova o "options" de fuso da DATABASE_URL (a aplicação fixa UTC)` };
 }
 /** Runtime de PRODUÇÃO (não teste/E2E/dev/prévia) — mesma regra para credenciais e Checkout Pro. */
 const isProdRuntime = (env: Env) => env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
@@ -257,6 +264,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
+    checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
