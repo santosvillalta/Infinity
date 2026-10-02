@@ -657,6 +657,14 @@ export async function handleWebhook(provider: string, headers: Record<string, st
     await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: null } });
     return { accepted: true, duplicated, processed: true, changed: applied.changed, paymentId: payment.id, httpStatus: 200 };
   } catch (e) {
+    // A-8 (homologação local): o gateway respondeu 404 ao recurso notificado (id que ele não conhece — ex.: simulação do
+    // painel). Não é falha nossa: 200 sem efeito, para o gateway não repetir sem fim. O evento continua SEM processedAt (um
+    // reenvio reprocessa) e nada é decidido pela ausência — a descoberta/conciliação periódica segue cobrindo o pagamento.
+    // Credencial (401/403), 5xx, timeout e qualquer outro erro continuam 500 (o gateway reenvia).
+    if (e instanceof GatewayCallError && e.httpStatus === 404) {
+      await db.webhookInbox.update({ where: key, data: { error: "recurso inexistente no gateway (404) — sem efeito" } }).catch(() => undefined);
+      return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
+    }
     // fica SEM processedAt → o reenvio do gateway (ou a conciliação) tenta de novo; o erro guardado é genérico
     await db.webhookInbox.update({ where: key, data: { error: "falha ao consultar/aplicar — será tentado de novo" } }).catch(() => undefined);
     throw e;
