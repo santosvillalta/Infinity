@@ -13,6 +13,7 @@
   Revisão independente do PR #9 (`60fe798`) tratada: disputa pegajosa e atualidade das observações (versão, sem lock em chamada
   externa), estorno novo bloqueado com disputa, mensagens financeiras, testes de actions/rota e E2E com gateway de TESTE;
   migration aditiva `20261018` (33 no total) — `docs/CHECKOUT_PRO.md` §15. NÃO mergeado; Checkout Pro segue DESLIGADO.
+  2ª rodada (sobre `b800162`): disputa só se encerra sobre cobrança VALIDADA (serviço + migration aditiva `20261019`, 34 no total).
 - `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
 - Migrations: 24 (a última é `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
   arquivos / 1074 testes, build, E2E `main` 103 + 3 pulados por desenho, `endereco` 6/6.

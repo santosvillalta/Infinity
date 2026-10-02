@@ -1,6 +1,8 @@
-# Checkout Pro — evidências da revisão independente do PR #9 (SHA revisado `60fe798`)
+# Checkout Pro — evidências das revisões independentes do PR #9 (SHAs revisados `60fe798` e `b800162`)
 
-Logs **sanitizados** (sem caminhos locais, credenciais ou códigos de cor). Gerados localmente com gateways SIMULADOS e banco
+Logs **sanitizados** (sem caminhos locais, credenciais ou códigos de cor) e VERSIONADOS: `rev1-60fe798/vitest.log` e
+`rev2-b800162/vitest.log` (o `.gitignore` ignora `*.log`; estes foram adicionados explicitamente — na entrega de `b800162` o log
+da 1ª rodada tinha ficado de fora por isso). Gerados localmente com gateways SIMULADOS e banco
 descartável `*_test` próprio; nenhuma operação financeira real. Testes simulados não substituem a homologação (K1–K8, R-06).
 
 ## Como foi reproduzido (`repro.sh`)
@@ -18,7 +20,9 @@ removidos no fim.
 `shim.diff` (21 linhas): SÓ o ponto de pausa de teste `setChargeBarrierForTests`, no mesmo lugar do código novo (depois da
 transação que grava a observação, antes de aplicar a situação). Sem barreira registrada é no-op. Nenhuma asserção removida.
 
-## Resultado: 14 de 25 falham em `60fe798` (`rev1-60fe798/vitest.log`)
+## 1ª revisão — resultado: 14 de 25 falham em `60fe798` (`rev1-60fe798/vitest.log`)
+
+Resumo: **11 financeiras** (8 de dinheiro/estoque/estorno, 2 de mensagem financeira, 1 de jornada), **3 dependentes do mecanismo/schema novo** (C1–C3).
 
 | Categoria | Teste | Primeira asserção que falha (no SHA revisado) |
 |---|---|---|
@@ -39,3 +43,30 @@ transação que grava a observação, antes de aplicar a situação). Sem barrei
 
 Os 11 que passam no SHA revisado são controles (B3 sem disputa, B5 estorno existente) e as verificações de acesso/ids
 forjados/limite/destino fixo das actions e da rota, que já estavam corretas e agora têm teste próprio.
+
+## 2ª revisão — SHA `b800162` (`rev2-b800162/`)
+
+Achado: `nextDispute` (e o trigger da 20261018) encerrava `in_mediation` com `approved`/`refunded` e data posterior MESMO
+quando a validação da cobrança resultava em `held_*` — limpava `dispute_open` e liberava estorno novo. Correção: serviço
+(`validated` = veredito final `linked`, anterior e novo) + migration aditiva 20261019 (função-guarda exige
+`OLD.verdict = NEW.verdict = 'linked'` para encerrar).
+
+```bash
+REPO=<clone> SP=<pasta temporária> docs/evidence/checkout-pro-review1/repro.sh b800162bafde550efc696e3791a72092ac5b5f5d \
+  rev2-b800162 - tests/db/checkout-pro-review2.test.ts
+```
+
+**Sem shim** (`shim.diff` vazio): o SHA revisado já tem todos os pontos de teste usados. Migrations daquele SHA (até 20261018).
+
+**Resultado: 6 de 7 falham em `b800162`** — todas FINANCEIRAS; nenhuma depende de mecanismo/schema novo.
+
+| Categoria | Teste | Primeira asserção que falha (no SHA revisado) |
+|---|---|---|
+| **Financeira** | D1 — aprovação mais recente com VALOR divergente | disputa ENCERRADA com `held_amount` (`disputeOpen` false, `review2:80`) |
+| **Financeira** | D2 — CONTA divergente | disputa ENCERRADA com `held_account` (`review2:96`) |
+| **Financeira** | D2 — AMBIENTE divergente | disputa ENCERRADA com `held_environment` (`review2:96`) |
+| **Financeira** | D2 — IDENTIDADE divergente | disputa ENCERRADA com `held_identity` (`review2:96`) |
+| **Financeira** | D4 — retenção anterior + resposta posterior "boa" | disputa ENCERRADA sobre a retida (`review2:120`) |
+| **Financeira (barreira do banco)** | D5 — SQL direto | o banco ACEITA encerrar disputa com veredito retido (`'ACEITO'`, `review2:132`) |
+
+O que passa no SHA revisado é o controle D3 (resolução válida e atual libera — continua liberando com a correção).

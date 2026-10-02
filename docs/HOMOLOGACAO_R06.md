@@ -83,7 +83,7 @@ documentação, simulação e homologação"):
 - **Banco PostgreSQL 16 próprio** (ex.: `infinity_homolog`), sem nenhum dado de produção. Usuário de banco só deste ambiente.
   Backup antes de começar e ao final (`pnpm ops:backup`).
 - Build de produção do SHA `043c302292ff93b7e60e17ecb04b61e33a0b490e` (registrar o SHA no relatório). `pnpm install
-  --frozen-lockfile` → `pnpm db:migrate` (30 migrations; `pnpm db:migrate:status` = up to date) → `pnpm build` → `next start`.
+  --frozen-lockfile` → `pnpm db:migrate` (30 migrations no PR #8; 34 com o Checkout Pro do PR #9; `pnpm db:migrate:status` = up to date) → `pnpm build` → `next start`.
 - **Worker rodando** (`pnpm jobs:run`): `poll-payments` (5 min), `reconcile-refunds` (2 min), `expire-reservations` (1 min) e
   os demais. Sem worker, os cenários de recuperação não fecham.
 - Relógio do host sincronizado (NTP): os cenários de prazo dependem dele.

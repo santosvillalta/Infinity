@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uso: REPO=<clone> SP=<pasta temporária> repro.sh <sha> <tag> <shim.py> <arquivos de teste...>
+# Uso: REPO=<clone> SP=<pasta temporária> repro.sh <sha> <tag> <shim.py | -> <arquivos de teste...>   ("-" = sem shim)
 # Worktree descartável do SHA revisado + banco `_test` próprio (migrations DAQUELE SHA); os testes ATUAIS são copiados e
 # *staged*; o shim é aplicado DEPOIS e o diff completo (worktree × index) é salvo — só o que o shim mudou.
 set -euo pipefail
@@ -10,7 +10,7 @@ cd $REPO; rm -rf $WT; git worktree prune; git worktree add -f $WT $SHA >/dev/nul
 cd $WT; ln -s $REPO/node_modules node_modules
 sed "s#infinity_store_test#$DB#" $REPO/.env.test > .env.test
 for f in "$@"; do mkdir -p "$(dirname "$f")"; cp "$REPO/$f" "$f"; git add "$f"; done
-python3 $REPO/$SHIM
+if [ "$SHIM" != "-" ]; then python3 $REPO/$SHIM; fi
 git diff > $OUT/shim.diff
 set -a; . ./.env.test; set +a
 PGPASSWORD=infinity psql -h localhost -U infinity -d postgres -qc "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB" >/dev/null 2>&1

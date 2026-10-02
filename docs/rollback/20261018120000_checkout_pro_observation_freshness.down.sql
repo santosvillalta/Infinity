@@ -1,5 +1,6 @@
--- ROLLBACK de 20261018120000_checkout_pro_observation_freshness (revisão do PR #9). Manual, junto com o rollback do CÓDIGO, e o
--- PRIMEIRO da sequência (18 → 17 → 16 → 15 → … → 06; o de 20261017 recusa enquanto este estiver aplicado).
+-- ROLLBACK de 20261018120000_checkout_pro_observation_freshness (revisão do PR #9). Manual, junto com o rollback do CÓDIGO,
+-- executado logo DEPOIS do de 20261019 (sequência 19 → 18 → 17 → 16 → 15 → … → 06; recusa enquanto 20261019 estiver aplicada;
+-- o de 20261017 recusa enquanto este estiver aplicado).
 -- FAIL-CLOSED: recusa se existir QUALQUER observação de cobrança (o código anterior limparia disputa com status desconhecido,
 -- aceitaria consulta antiga e permitiria estorno novo durante disputa) ou sessão que chegou — ou pode ter chegado — ao Mercado
 -- Pago. Restaura exatamente a função de 20261017 e remove a barreira de estorno. Requer drenagem. Backup antes.
@@ -11,6 +12,9 @@ DO $$ BEGIN
 END $$;
 LOCK TABLE "orders", "payments", "payment_refunds", "checkout_sessions", "checkout_charge_observations" IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261019120000_checkout_pro_dispute_close_validated' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261019120000_checkout_pro_dispute_close_validated';
+  END IF;
   IF EXISTS (SELECT 1 FROM "checkout_charge_observations") THEN
     RAISE EXCEPTION 'rollback recusado: há observações de cobrança do Checkout Pro — a versão anterior não preserva disputa nem atualidade';
   END IF;

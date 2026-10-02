@@ -107,18 +107,20 @@ export function setChargeBarrierForTests(fn: typeof chargeBarrier) {
 /**
  * Disputa da observação nova a partir da anterior (pura). Abre/escalona com evidência de disputa; ENCERRA só com evidência
  * VÁLIDA E ATUAL — mediação (`in_mediation`) resolvida com status conhecido (`approved`/`refunded`) e `date_last_updated`
- * posterior ao da última evidência de disputa. Contestação (`charged_back`) não encerra sozinha (K4); status desconhecido,
- * ausência de data do provedor ou data não posterior mantêm a disputa. Mesma regra repetida no trigger do banco.
+ * posterior ao da última evidência de disputa — e SÓ sobre cobrança VALIDADA: a observação anterior e a nova precisam estar
+ * `linked` (`validated`). Resposta divergente (`held_*`) ou retenção persistente mantêm a disputa (e o bloqueio de estorno novo).
+ * Contestação (`charged_back`) não encerra sozinha (K4); status desconhecido, ausência de data do provedor ou data não posterior
+ * mantêm a disputa. Mesma regra repetida no trigger do banco (20261018 + 20261019).
  */
-export function nextDispute(prev: { disputeOpen: boolean; disputeKind: string | null; disputeOpenedAt: Date | null; disputeProviderUpdatedAt: Date | null } | null,
-  tr: ProviderStatusTranslation, providerStatus: string | null, providerUpdatedAt: Date | null, now: Date) {
+export function nextDispute(prev: { disputeOpen: boolean; disputeKind: string | null; disputeOpenedAt: Date | null; disputeProviderUpdatedAt: Date | null; verdict: string } | null,
+  tr: ProviderStatusTranslation, providerStatus: string | null, providerUpdatedAt: Date | null, now: Date, validated: boolean) {
   if (tr.kind === "dispute") {
     const kind = prev?.disputeOpen && prev.disputeKind === "charged_back" ? "charged_back" : providerStatus === "charged_back" ? "charged_back" : "in_mediation";
     return { disputeOpen: true, disputeKind: kind, disputeOpenedAt: prev?.disputeOpen ? prev.disputeOpenedAt : now,
       disputeProviderUpdatedAt: providerUpdatedAt ?? prev?.disputeProviderUpdatedAt ?? null, closed: false, closeUnproven: false };
   }
   if (!prev?.disputeOpen) return { disputeOpen: false, disputeKind: prev?.disputeKind ?? null, disputeOpenedAt: prev?.disputeOpenedAt ?? null, disputeProviderUpdatedAt: prev?.disputeProviderUpdatedAt ?? null, closed: false, closeUnproven: false };
-  const closable = prev.disputeKind === "in_mediation" && tr.kind === "status" && (tr.status === "approved" || tr.status === "refunded")
+  const closable = validated && prev.verdict === "linked" && prev.disputeKind === "in_mediation" && tr.kind === "status" && (tr.status === "approved" || tr.status === "refunded")
     && !!providerUpdatedAt && !!prev.disputeProviderUpdatedAt && providerUpdatedAt.getTime() > prev.disputeProviderUpdatedAt.getTime();
   return { disputeOpen: !closable, disputeKind: prev.disputeKind, disputeOpenedAt: prev.disputeOpenedAt, disputeProviderUpdatedAt: prev.disputeProviderUpdatedAt, closed: closable, closeUnproven: !closable };
 }
@@ -176,7 +178,7 @@ export async function registerCharge(sessionId: string, c: ProviderCharge, sourc
     }
     const keepLink = verdict !== "held_conflict" ? (paymentId ?? prev?.paymentId ?? null) : (prev?.sessionId === s.id ? prev.paymentId : null);
     const now = new Date();
-    const d = nextDispute(prev, tr, c.status, c.providerUpdatedAt, now);
+    const d = nextDispute(prev, tr, c.status, c.providerUpdatedAt, now, verdict === "linked");
     const data = {
       verdict, verdictDetail: detail.slice(0, 200), providerStatus: c.status?.slice(0, 40) ?? null, statusDetail: c.statusDetail?.slice(0, 80) ?? null,
       externalReference: c.externalReference?.slice(0, 64) ?? null, merchantOrderId: c.merchantOrderId, collectorId: c.collectorId?.slice(0, 40) ?? null,

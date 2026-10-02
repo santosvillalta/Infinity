@@ -129,7 +129,8 @@ consulta posterior, ela não recebe mais efeitos e a expedição do pedido fica 
 `approved`; `rejected`; `cancelled`; `refunded` (com a confirmação real, que é a prova do PR #8); **`in_mediation` e
 `charged_back` → disputa**: o status NÃO muda (K4), `dispute_open = true` (+ `dispute_kind`) e a expedição é bloqueada
 (serviço + triggers em `orders` e `shipments`). A disputa é **pegajosa** (§15): status desconhecido/ausente a mantém; só uma
-consulta `approved`/`refunded` com `date_last_updated` POSTERIOR à da disputa encerra uma `in_mediation`; `charged_back` nunca
+consulta `approved`/`refunded` com `date_last_updated` POSTERIOR à da disputa, sobre cobrança VALIDADA (observação anterior e
+nova `linked`), encerra uma `in_mediation` — resposta divergente (`held_*`) ou retenção persistente mantêm a disputa; `charged_back` nunca
 se encerra sozinha (K4) nem é rebaixada para `in_mediation`. Com disputa registrada no pagamento-alvo, nenhum estorno NOVO.
 **Guarda monotônica** (só cobranças da sessão, em `applyPaymentStatus`): aprovado/estornado/contestado nunca volta para
 pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca é aplicado sem K4 (auditado como
@@ -251,10 +252,12 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
   as barreiras de §15 (consulta antiga, encerramento sem prova, rebaixar contestação, religar retida); trigger novo
   `payment_refunds_block_disputed` (BEFORE INSERT em `payment_refunds`). Sem observações (Checkout Pro desligado), nada muda
   para os fluxos existentes: o trigger de estorno só encontra disputa em cobrança de sessão.
-- **Rollback:** desligar a flag, reverter o código, drenar, backup; `20261018…down.sql`, depois `20261017…down.sql` e depois
-  `20261016…down.sql`. Todos recusam (sem alterar nada) com qualquer sessão não `failed`/com preferência, cobrança de sessão ou
+- **20261019 (aditiva, revisão sobre `b800162`):** só recria `checkout_charge_obs_guard`: encerrar disputa exige também
+  `OLD.verdict = NEW.verdict = 'linked'`. Sem colunas nem dados novos; sem observações, nada muda.
+- **Rollback:** desligar a flag, reverter o código, drenar, backup; `20261019…down.sql` (recusa com qualquer disputa aberta;
+  restaura literalmente a função da 18), depois `20261018…down.sql`, `20261017…down.sql` e `20261016…down.sql`. Todos recusam (sem alterar nada) com qualquer sessão não `failed`/com preferência, cobrança de sessão ou
   observação; cada um recusa com a migration seguinte aplicada; o de 18 restaura a função-guarda da 17 literalmente. Provado em
-  `tests/db/checkout-pro-rollback.test.ts` (banco descartável; 18 → 17 → 16 e reaplicação das três).
+  `tests/db/checkout-pro-rollback.test.ts` (banco descartável; 19 → 18 → 17 → 16 e reaplicação das quatro).
 
 ## 12. Testes e cobertura
 
@@ -263,8 +266,9 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 | `tests/db/checkout-pro-sessions.test.ts` (27) | desligado por padrão; produção sem K1/K6; POST único; reaproveitamento; corridas (POST lento, lock do pedido, cobrança direta × sessão no banco); `not_sent` × `unknown`; descoberta da preferência (atraso, múltiplas, busca fora do ar, `creating` antigo, resposta tardia); conta/site/host/`live_mode`; prazo; barreiras do banco; fonte única dos estados |
 | `tests/db/checkout-pro-charges.test.ts` (36) | cartão parcelado/Pix; N cobranças; duas aprovações; concorrência webhook × retorno × job × cliente; retenção por conta/moeda/valor/meio/ambiente/identidade/MO de outra preferência/órfã; K6 em homologação × produção; retorno forjado/pendente/malformado; limite; timeout em cada fronteira (busca, lista incompleta, consulta por id, webhook, queda entre gravar e aplicar, sessão `unknown`); tardio sem estoque; cancelamento (expiração, cancelamento confirmado por consulta, não confirmado, recusa com `unknown`); disputa (in_mediation/charged_back/resolvida); regressão/desconhecido; estorno parcial/total; prova insuficiente; trabalhador antigo × observação nova; merchant_order; readiness; job; webhook direto preservado sem K1 |
 | `tests/db/checkout-pro-review1.test.ts` (13) | §15: disputa × status desconhecido; trabalhador antigo × disputa nova; observação válida × retenção nova entre gravar e aplicar; encerramento só com prova atual; estorno novo bloqueado (painel, pedido, manual, concorrência no lock) com controles (sem disputa; estorno existente: replay e conciliação; disputa na cobrança adicional não bloqueia o pagamento legítimo); barreiras do banco; queda entre gravar e aplicar; reparo do polling × retenção |
+| `tests/db/checkout-pro-review2.test.ts` (7) | §15 (2ª rodada): aprovação mais recente com valor/conta/ambiente/identidade divergente não encerra a disputa nem libera estorno (zero linha, zero POST); retenção anterior não é desfeita por resposta posterior; SQL direto não encerra disputa retida; controle: resolução válida libera |
 | `tests/db/checkout-pro-actions.test.ts` (12) | server actions e rota de retorno: dono × outro cliente × sem sessão, ids forjados, limite, destino fixo (`next` ignorado), `status` da URL ignorado, mensagem incerta sem "nada foi cobrado", falha do analytics, reaproveitamento, "Verificar agora" dentro do intervalo da descoberta |
-| `tests/db/checkout-pro-rollback.test.ts` | 18 → 17 → 16 fail-closed e reaplicação |
+| `tests/db/checkout-pro-rollback.test.ts` (3) | 19 → 18 → 17 → 16 fail-closed (19 recusa com disputa aberta) e reaplicação |
 | `tests/e2e/checkout-pro.spec.ts` (4, suíte `checkout-pro`) | Checkout Pro LIGADO com gateway de TESTE: jornada desktop e celular (abrir, navegação ao Mercado Pago interceptada, retorno `approved` forjado com cobrança pendente não confirma, aprovação real confirma uma vez, replay); sessão incerta sem nova tentativa nem POST novo; painel |
 | `src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts` (28) | corpo da preferência, sem retry, classificação, paginação/teto/lista incompleta, parsing estrito, minimização, hosts |
 | `src/components/store/__tests__/checkout-pro-box.test.ts` (9) | cliente nunca recebe "pagar de novo" com sessão incerta; link só quando entregue |
@@ -337,4 +341,13 @@ nunca vira erro da abertura.
 **"Verificar agora" logo depois do retorno:** dentro do intervalo mínimo da descoberta ampla, a ação do cliente/painel/retorno
 reconsulta por id as cobranças conhecidas ainda pendentes (limitada pelo limite por pedido) — achado do E2E.
 
-**Reproduções no SHA revisado:** `docs/evidence/checkout-pro-review1/` (14 de 25 falham em `60fe798`).
+**Reproduções no SHA revisado:** `docs/evidence/checkout-pro-review1/` (14 de 25 falham em `60fe798`: 11 financeiras, 3 do
+mecanismo/schema novo).
+
+**2ª rodada (sobre `b800162`) — encerramento de disputa só com cobrança VALIDADA.** O encerramento automático aceitava
+`approved`/`refunded` atual mesmo quando a cobrança ficava retida (`held_*` por valor, conta, ambiente, identidade…) —
+`dispute_open` era limpo e o estorno novo, liberado. Agora `nextDispute` recebe `validated` (veredito FINAL desta escrita, já com
+a retenção persistente aplicada) e exige também a observação anterior `linked`; o trigger (20261019) exige
+`OLD.verdict = NEW.verdict = 'linked'`. Consequência deliberada: disputa registrada numa cobrança retida (ou que só foi ligada
+nesta mesma escrita) fica aberta até uma consulta posterior sobre a cobrança ligada — ou revisão humana; atrasos só mantêm o
+bloqueio. Reproduções: 6 de 7 falham em `b800162`, todas financeiras (`rev2-b800162/`).

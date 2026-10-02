@@ -1,6 +1,6 @@
 /**
- * Checkout Pro — ROLLBACK FAIL-CLOSED de 20261018 (atualidade/disputa), 20261017 (cobranças) e 20261016 (sessões), num banco
- * DESCARTÁVEL criado só para este teste (nome termina em `_test`; removido no fim). Sequência obrigatória 18 → 17 → 16. Cada script recusa — sem alterar nada —
+ * Checkout Pro — ROLLBACK FAIL-CLOSED de 20261019 (encerramento de disputa só com cobrança validada), 20261018 (atualidade/disputa), 20261017 (cobranças) e 20261016 (sessões), num banco
+ * DESCARTÁVEL criado só para este teste (nome termina em `_test`; removido no fim). Sequência obrigatória 19 → 18 → 17 → 16. Cada script recusa — sem alterar nada —
  * enquanto existir cobrança de sessão ou sessão que chegou (ou pode ter chegado) ao Mercado Pago; só com sessões `failed`
  * reverte, restaura exatamente o índice da R-37 e a cobrança direta segue funcionando; depois as migrations reaplicam.
  */
@@ -21,6 +21,7 @@ const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).hr
 const DOWN16 = readFileSync(path.resolve("docs/rollback/20261016120000_checkout_pro_sessions.down.sql"), "utf8");
 const DOWN17 = readFileSync(path.resolve("docs/rollback/20261017120000_checkout_pro_charges.down.sql"), "utf8");
 const DOWN18 = readFileSync(path.resolve("docs/rollback/20261018120000_checkout_pro_observation_freshness.down.sql"), "utf8");
+const DOWN19 = readFileSync(path.resolve("docs/rollback/20261019120000_checkout_pro_dispute_close_validated.down.sql"), "utf8");
 let c: PgClient;
 
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
@@ -45,6 +46,7 @@ const snapshot = async () => ({
   obsTable: (await one<{ t: string | null }>(`SELECT to_regclass('public.checkout_charge_observations')::text AS t`)).t,
   freshCol: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'checkout_charge_observations' AND column_name = 'queried_at'`)).n,
   refundTrigger: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'payment_refunds_block_disputed'`)).n,
+  guardValidated: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'checkout_charge_obs_guard' AND prosrc LIKE '%OLD."verdict" = ''linked'' AND NEW."verdict" = ''linked''%'`)).n,
   chargeCol: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'payments' AND column_name = 'checkout_session_id'`)).n,
   liveIdx: (await one<{ d: string }>(`SELECT indexdef AS d FROM pg_indexes WHERE indexname = 'payments_one_live_attempt_uq'`)).d,
   payments: (await c.query(`SELECT id FROM payments ORDER BY id`)).rows.length,
@@ -61,13 +63,17 @@ afterAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.end();
 });
 
-describe("rollback 20261018 → 20261017 → 20261016 — fail-closed", () => {
-  it("16 recusa com 17 aplicada; 17 recusa com 18 aplicada; 18 e 17 recusam com sessão viva, cobrança de sessão ou observação — nada muda", async () => {
+describe("rollback 20261019 → 20261018 → 20261017 → 20261016 — fail-closed", () => {
+  it("16 recusa com 17; 17 recusa com 18; 18 recusa com 19; depois de 19, 18 e 17 recusam com sessão viva, cobrança de sessão ou observação — nada muda", async () => {
     const o = await newOrder();
     const before0 = await snapshot();
     expect(await runDown(DOWN16)).toMatch(/reverta antes a migration 20261017120000_checkout_pro_charges/);
     expect(await runDown(DOWN17)).toMatch(/reverta antes a migration 20261018120000_checkout_pro_observation_freshness/);
+    expect(await runDown(DOWN18)).toMatch(/reverta antes a migration 20261019120000_checkout_pro_dispute_close_validated/);
     expect(await snapshot()).toEqual(before0);
+    expect(before0.guardValidated).toBe(1);
+    expect(await runDown(DOWN19)).toBeNull();                                         // sem disputa aberta: 19 reverte (só a função-guarda)
+    expect(await snapshot()).toEqual({ ...before0, guardValidated: 0, migrations: before0.migrations.slice(0, 3) });
     const s = await session(o);
     for (const step of [null, `state = 'unknown'`, `state = 'env_mismatch', preference_id = 'pref-1', env_check = 'unverified'`]) {
       if (step) await c.query(`UPDATE checkout_sessions SET ${step} WHERE id = $1`, [s]);
@@ -83,11 +89,25 @@ describe("rollback 20261018 → 20261017 → 20261016 — fail-closed", () => {
     expect(await snapshot()).toEqual(before);
   }, 240_000);
 
-  it("só sessões failed → 18, 17 e 16 revertem; índice da R-37 volta ao original; cobrança direta segue; reaplica", async () => {
+  it("19 recusa com cobrança em disputa aberta — nada muda", async () => {
+    await freshDb();
+    const o = await newOrder();
+    const s = await session(o);
+    await c.query(`INSERT INTO checkout_charge_observations (external_id, session_id, order_id, verdict, first_source, last_source, dispute_open, dispute_kind) VALUES ('557', $1, $2, 'held_amount', 'job', 'job', true, 'in_mediation')`, [s, o]);
+    const before = await snapshot();
+    expect(before.guardValidated).toBe(1);
+    expect(await runDown(DOWN19)).toMatch(/disputa aberta/);
+    expect(await snapshot()).toEqual(before);
+  }, 240_000);
+
+  it("só sessões failed → 19, 18, 17 e 16 revertem; índice da R-37 volta ao original; cobrança direta segue; reaplica", async () => {
     await freshDb();
     const o = await newOrder();
     const s = await session(o);
     await c.query(`UPDATE checkout_sessions SET state = 'failed', failure_code = 'not_sent_refused' WHERE id = $1`, [s]);
+    expect(await runDown(DOWN19)).toBeNull();
+    expect(await snapshot()).toMatchObject({ migrations: ["20261016120000_checkout_pro_sessions", "20261017120000_checkout_pro_charges", "20261018120000_checkout_pro_observation_freshness"],
+      guardValidated: 0, freshCol: 1, refundTrigger: 1 });
     expect(await runDown(DOWN18)).toBeNull();
     expect(await snapshot()).toMatchObject({ migrations: ["20261016120000_checkout_pro_sessions", "20261017120000_checkout_pro_charges"], obsTable: "checkout_charge_observations", freshCol: 0, refundTrigger: 0 });
     expect(await runDown(DOWN17)).toBeNull();
@@ -100,9 +120,9 @@ describe("rollback 20261018 → 20261017 → 20261016 — fail-closed", () => {
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE 'checkout_%' OR proname IN ('payment_blocked_by_checkout_session','payment_checkout_charge_guard','orders_block_fulfillment_checkout_charge','shipments_block_fulfillment_checkout_charge')`)).n).toBe(0);
     await c.query(`INSERT INTO payments (order_id, gateway, method, amount_cents, updated_at) VALUES ($1, 'mercadopago', 'pix', 10000, now())`, [o]);
     await c.end();
-    deploy();                                                                       // reaplica 16, 17 e 18
+    deploy();                                                                       // reaplica 16, 17, 18 e 19
     c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
-    expect(await snapshot()).toMatchObject({ migrations: ["20261016120000_checkout_pro_sessions", "20261017120000_checkout_pro_charges", "20261018120000_checkout_pro_observation_freshness"],
-      sessionsTable: "checkout_sessions", obsTable: "checkout_charge_observations", chargeCol: 1, freshCol: 1, refundTrigger: 1 });
+    expect(await snapshot()).toMatchObject({ migrations: ["20261016120000_checkout_pro_sessions", "20261017120000_checkout_pro_charges", "20261018120000_checkout_pro_observation_freshness", "20261019120000_checkout_pro_dispute_close_validated"],
+      guardValidated: 1, sessionsTable: "checkout_sessions", obsTable: "checkout_charge_observations", chargeCol: 1, freshCol: 1, refundTrigger: 1 });
   }, 240_000);
 });
