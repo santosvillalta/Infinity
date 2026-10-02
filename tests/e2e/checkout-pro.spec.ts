@@ -1,0 +1,141 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
+
+/**
+ * Checkout Pro LIGADO (suíte `checkout-pro`: servidor próprio, homologação, gateway de TESTE `CHECKOUT_PRO_GATEWAY_MODE=fixture`).
+ * Jornada do cliente em desktop e celular: "Pagar com Mercado Pago" → navegação para o link do Mercado Pago (host REAL,
+ * interceptado aqui: página controlada, nada sai da máquina) → o comprador "paga" (fixture) → retorno ao site com
+ * `status=approved` na URL enquanto a cobrança ainda está PENDENTE (a página NÃO confirma) → aprovação real → "Verificar agora"
+ * confirma UMA vez. Sessão incerta (criação com resposta perdida): nenhuma nova tentativa oferecida, nenhum POST novo. Painel:
+ * sessão e cobrança visíveis. Capturas em `<artefatos>/screens` (evidência visual; não versionadas).
+ */
+const FABIO = "fabio.teste@exemplo.com";
+const SHOTS = path.join(process.env.E2E_ARTIFACTS_DIR ?? "e2e-artifacts/checkout-pro", "screens"); mkdirSync(SHOTS, { recursive: true });
+const MP = "https://www.mercadopago.com.br";
+const pageErrors: string[] = [];
+test.afterEach(() => { expect(pageErrors, pageErrors.join("\n")).toEqual([]); pageErrors.length = 0; });
+
+const fx = <T,>(...args: string[]) => JSON.parse(execFileSync(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/prepare-checkout-pro.ts", ...args],
+  { env: process.env, encoding: "utf8" }).trim().split("\n").pop()!) as T;
+type State = { orderStatus: string; payments: { externalId: string; status: string; checkoutSessionId: string | null }[]; sessions: { state: string; preferenceId: string | null }[]; createCalls: number };
+const noOverflow = async (page: Page) => expect(await page.evaluate((vw) => document.documentElement.scrollWidth <= vw, page.viewportSize()!.width)).toBe(true);
+function watch(page: Page) {
+  page.on("pageerror", (e) => pageErrors.push(`${page.url()} :: ${e.message.slice(0, 200)}`));
+  page.on("console", (m) => { if (m.type() === "error" && /Hydration|cannot contain a nested|cannot be a child|unique "key"/.test(m.text())) pageErrors.push(`${page.url()} :: ${m.text().slice(0, 300)}`); });
+}
+async function fabio(browser: Browser, viewport: { width: number; height: number }) {
+  const ctx = await browser.newContext({ viewport, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
+  // o "Mercado Pago": navegação interceptada — página controlada, sem rede externa
+  await ctx.route(`${MP}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8",
+    body: `<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width"><title>Mercado Pago (simulado)</title><body style="font-family:sans-serif;padding:24px"><h1>Mercado Pago — página SIMULADA do teste</h1><p id="pref">${new URL(route.request().url()).searchParams.get("pref_id")}</p></body></html>` }));
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(FABIO); await page.getByLabel("Senha", { exact: true }).fill(E2E_ACCOUNTS[FABIO]);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click(); await page.waitForURL(/\/minha-conta/);
+  return { ctx, page };
+}
+async function admin(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
+  await page.goto("/admin/login");
+  await page.getByLabel(/e-mail/i).fill(E2E_STAFF.admin.email); await page.getByLabel(/senha/i).fill(E2E_STAFF.admin.password);
+  await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  return { ctx, page };
+}
+const box = (page: Page) => page.locator("section[aria-labelledby='pagamento-t']");
+
+test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () => {
+  const paidOrders: string[] = [];
+
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+    test(`${label}: pagar → Mercado Pago (destino controlado) → retorno 'approved' com cobrança PENDENTE não confirma → aprovação real confirma UMA vez`, async ({ browser }) => {
+      const o = fx<{ orderId: string; orderNumber: string }>("--order");
+      const { ctx, page } = await fabio(browser, viewport);
+      await page.goto(`/pedido/${o.orderId}`);
+      const b = box(page);
+      await expect(b).toHaveAttribute("data-payment-state", "checkout-pro-new");
+      await expect(b.getByText(/cartão de crédito \(à vista ou parcelado\) ou Pix/)).toBeVisible();
+      await expect(b.getByText(/boleto/i)).toHaveCount(0);
+      await noOverflow(page);
+      await page.screenshot({ path: `${SHOTS}/cliente-pagar-${label}.png`, fullPage: true });
+
+      // 1) abre o checkout: navegação para o link do Mercado Pago (host real, interceptado)
+      await b.getByRole("button", { name: /Pagar R\$.*com Mercado Pago/ }).click();
+      await page.waitForURL(new RegExp(`^${MP.replace(/\./g, "\\.")}/checkout/v1/redirect\\?pref_id=`));
+      const prefId = new URL(page.url()).searchParams.get("pref_id")!;
+      await expect(page.locator("#pref")).toHaveText(prefId);
+      await page.screenshot({ path: `${SHOTS}/mercado-pago-simulado-${label}.png` });
+
+      // 2) o comprador gera um Pix (PENDENTE) e volta com status=approved FORJADO na URL: a página não confirma
+      const pend = fx<{ chargeId: string }>("--pay", o.orderId, "--status", "pending", "--method", "pix");
+      await page.goto(`/pedido/${o.orderId}/retorno-mp?payment_id=${pend.chargeId}&collection_status=approved&status=approved&preference_id=${prefId}&next=https://evil.example.com`);
+      await page.waitForURL(new RegExp(`/pedido/${o.orderId}\\?retorno=mp$`));
+      await expect(b.getByText(/Você voltou do Mercado Pago/)).toBeVisible();
+      await expect(b.getByRole("link", { name: "Continuar no Mercado Pago" })).toHaveAttribute("href", new RegExp(`pref_id=${prefId}`));
+      await expect(page.getByText(/Recebemos seu pagamento/)).toHaveCount(0);
+      expect(fx<State>("--state", o.orderId)).toMatchObject({ orderStatus: "awaiting_payment", payments: [{ externalId: pend.chargeId, status: "pending" }] });
+      await noOverflow(page);
+      await page.screenshot({ path: `${SHOTS}/cliente-retorno-pendente-${label}.png`, fullPage: true });
+
+      // 3) o Pix é aprovado no "Mercado Pago": "Verificar agora" consulta e confirma
+      fx("--pay", o.orderId, "--status", "approved", "--method", "pix", "--charge", pend.chargeId);
+      await b.getByRole("button", { name: "Verificar agora" }).click();
+      await expect(page.getByText(/Recebemos seu pagamento/)).toBeVisible({ timeout: 15_000 });
+      // replay do retorno: nada novo
+      await page.goto(`/pedido/${o.orderId}/retorno-mp?payment_id=${pend.chargeId}&status=approved&preference_id=${prefId}`);
+      await expect(page.getByText(/Recebemos seu pagamento/)).toBeVisible();
+      const st = fx<State>("--state", o.orderId);
+      expect(st.orderStatus).toBe("paid");
+      expect(st.payments).toEqual([expect.objectContaining({ externalId: pend.chargeId, status: "approved" })]);
+      expect(st.sessions).toHaveLength(1);
+      await noOverflow(page);
+      await page.screenshot({ path: `${SHOTS}/cliente-pago-${label}.png`, fullPage: true });
+      paidOrders.push(o.orderId);
+      await ctx.close();
+    });
+  }
+
+  test("sessão INCERTA (criação com resposta perdida): sem nova tentativa, sem POST novo — desktop e celular", async ({ browser }) => {
+    const o = fx<{ orderId: string }>("--order");
+    fx("--create-mode", "exec_timeout");
+    try {
+      const callsBefore = fx<State>("--state", o.orderId).createCalls;
+      for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+        const { ctx, page } = await fabio(browser, viewport);
+        await page.goto(`/pedido/${o.orderId}`);
+        const b = box(page);
+        if (label === "desktop") {
+          await b.getByRole("button", { name: /Pagar R\$.*com Mercado Pago/ }).click();
+          await expect(b.getByText(/Estamos confirmando/)).toBeVisible({ timeout: 15_000 });
+          await page.reload();
+        }
+        await expect(b).toHaveAttribute("data-payment-state", "checkout-pro-unknown");
+        await expect(b.getByText(/Não é preciso pagar de novo/)).toBeVisible();
+        await expect(b.getByRole("button", { name: /Pagar R\$/ })).toHaveCount(0);
+        await expect(b.getByRole("link", { name: /Continuar no Mercado Pago/ })).toHaveCount(0);
+        expect(await page.content()).not.toMatch(/timeout|exec_timeout|external_reference|INFS-/i);
+        await noOverflow(page);
+        await page.screenshot({ path: `${SHOTS}/cliente-sessao-incerta-${label}.png`, fullPage: true });
+        await ctx.close();
+      }
+      const st = fx<State>("--state", o.orderId);
+      expect(st.createCalls).toBe(callsBefore + 1);                                   // UM POST, nunca reenviado
+      expect(st.sessions).toEqual([expect.objectContaining({ state: "unknown" })]);
+      expect(st.payments).toEqual([]);
+    } finally { fx("--create-mode", "ok"); }
+  });
+
+  test("painel: sessão do Checkout Pro e cobrança ligada visíveis no pedido (com 'Verificar no Mercado Pago')", async ({ browser }) => {
+    expect(paidOrders.length).toBeGreaterThan(0);
+    const { ctx, page } = await admin(browser);
+    await page.goto(`/admin/pedidos/${paidOrders[0]}`);
+    const sec = page.locator("[data-checkout-pro-admin]");
+    await expect(sec).toBeVisible();
+    await expect(sec.locator("[data-checkout-session-state]")).toHaveCount(1);
+    await expect(sec.locator("[data-charge-verdict='linked']")).toHaveCount(1);
+    await expect(sec.getByRole("button", { name: "Verificar no Mercado Pago" })).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/painel-pedido-checkout-pro.png`, fullPage: true });
+    await ctx.close();
+  });
+});

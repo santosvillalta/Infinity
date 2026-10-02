@@ -38,6 +38,11 @@ export class FakeCheckoutPro implements CheckoutProGateway {
   getChargeCalls = 0; chargeSearches = 0;
   /** Barreira opcional antes de responder getCharge (corridas determinísticas). */
   beforeGetCharge: ((id: string) => Promise<void>) | null = null;
+  /** Barreira DEPOIS de ler o estado (a resposta já está "em trânsito": simula consulta antiga que chega atrasada). */
+  afterReadBarrier: ((id: string) => Promise<void>) | null = null;
+  /** Relógio do provedor (`date_last_updated`): avança a cada mudança feita por `pay`/`set`. */
+  private providerClock = Date.parse("2026-10-02T10:00:00Z");
+  tick() { this.providerClock += 1_000; return new Date(this.providerClock); }
 
   isConfigured() { return true; }
   async getAccount(): Promise<ProviderAccount> {
@@ -78,7 +83,9 @@ export class FakeCheckoutPro implements CheckoutProGateway {
     if (this.chargeGetDown.has(id)) throw new GatewayCallError("unknown", "timeout");
     const c = this.charges.get(id);
     if (!c) throw new GatewayCallError("unknown", "http_404", 404);
-    return { ...c, raw: { ...c.raw } };
+    const snapshot = { ...c, raw: { ...c.raw } };
+    if (this.afterReadBarrier) await this.afterReadBarrier(id);
+    return snapshot;
   }
   async searchChargeIdsByReference(ref: string): Promise<Paged<string>> {
     this.chargeSearches += 1;
@@ -99,7 +106,7 @@ export class FakeCheckoutPro implements CheckoutProGateway {
   async cancelCharge(id: string) {
     this.cancelCalls.push(id);
     const c = this.charges.get(id);
-    if (c && this.cancelEffective && (c.status === "pending" || c.status === "in_process")) c.status = "cancelled";
+    if (c && this.cancelEffective && (c.status === "pending" || c.status === "in_process")) { c.status = "cancelled"; c.providerUpdatedAt = this.tick(); }
   }
 
   /**
@@ -121,12 +128,14 @@ export class FakeCheckoutPro implements CheckoutProGateway {
       this.mos.set(moId, mo);
     }
     const c: FakeCharge = { externalId: id, status: "approved", statusDetail: "accredited", amountCents: p?.input.amountCents ?? 10_000, currencyId: "BRL", collectorId: this.collectorId,
-      liveMode: false, externalReference: ref ?? null, merchantOrderId: moId, paymentTypeId: typeOf[0], paymentMethodId: typeOf[1], installments: 1, feeCents: null, netCents: null, raw: { id }, ...o };
+      liveMode: false, externalReference: ref ?? null, merchantOrderId: moId, paymentTypeId: typeOf[0], paymentMethodId: typeOf[1], installments: 1, feeCents: null, netCents: null,
+      providerUpdatedAt: this.tick(), raw: { id }, ...o };
     delete (c as Record<string, unknown>).method;
     this.charges.set(id, c);
     return id;
   }
-  set(id: string, patch: Partial<FakeCharge>) { Object.assign(this.charges.get(id)!, patch); }
+  /** Mudança no provedor: avança `date_last_updated` (a menos que o teste fixe outro valor no patch). */
+  set(id: string, patch: Partial<FakeCharge>) { Object.assign(this.charges.get(id)!, { providerUpdatedAt: this.tick() }, patch); }
   forOrder(orderNumber: string) { return this.prefs.filter((p) => p.externalReference?.startsWith(`INFS-${orderNumber}-`)); }
 }
 const strip = (p: Pref, fromSearch: boolean): PreferenceResult =>

@@ -83,7 +83,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "MELHOR_ENVIO", area: "frete", label: "Melhor Envio", status: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "WARNING" : "READY") : "WARNING", detail: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "configurado em SANDBOX" : "produção") : "não configurado — depende da tabela própria" });
   add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET) ? "credenciais definidas" : "não configurada — importação por arquivo cobre (opcional)" });
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
-  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
+  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
   // 26C.1 (R-01): IP do cliente só de origem confiável; sem política, os limites por IP do login do painel ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");

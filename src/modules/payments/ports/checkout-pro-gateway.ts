@@ -61,6 +61,8 @@ export type ProviderCharge = {
   installments: number | null;
   feeCents: number | null;
   netCents: number | null;
+  /** `date_last_updated` do provedor: ordena consultas da MESMA cobrança (atualidade). Ausente = null (nunca inventado). */
+  providerUpdatedAt: Date | null;
   /** Só campos operacionais (sem pagador, cartão ou documento). */
   raw: Record<string, unknown>;
 };

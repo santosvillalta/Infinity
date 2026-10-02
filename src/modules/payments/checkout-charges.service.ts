@@ -21,6 +21,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { isProductionRuntime } from "@/lib/runtime-guard";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
@@ -93,34 +94,75 @@ export function validateCharge(s: SessionForCharge, c: ProviderCharge, mos: Prov
 }
 
 // ------------------------------------------------------------------ registro de UMA cobrança
-export type RegisterResult = { outcome: "linked" | "held" | "not_correlated"; verdict?: ChargeVerdict; detail?: string; paymentId?: string | null; created?: boolean };
+export type RegisterResult = { outcome: "linked" | "held" | "not_correlated" | "stale"; verdict?: ChargeVerdict; detail?: string; paymentId?: string | null; created?: boolean; applied?: boolean };
 const sessionSelect = { id: true, orderId: true, externalReference: true, preferenceId: true, amountCents: true, expectedAccountId: true, expectedEnvironment: true, state: true, gateway: true } as const;
+
+/** Ponto de pausa determinístico (só testes): depois de gravar a observação e ANTES de aplicar o status. */
+let chargeBarrier: ((stage: "registered") => Promise<void>) | null = null;
+export function setChargeBarrierForTests(fn: typeof chargeBarrier) {
+  if (fn && isProductionRuntime()) throw new Error("setChargeBarrierForTests é só para testes");
+  chargeBarrier = fn;
+}
+
+/**
+ * Disputa da observação nova a partir da anterior (pura). Abre/escalona com evidência de disputa; ENCERRA só com evidência
+ * VÁLIDA E ATUAL — mediação (`in_mediation`) resolvida com status conhecido (`approved`/`refunded`) e `date_last_updated`
+ * posterior ao da última evidência de disputa. Contestação (`charged_back`) não encerra sozinha (K4); status desconhecido,
+ * ausência de data do provedor ou data não posterior mantêm a disputa. Mesma regra repetida no trigger do banco.
+ */
+export function nextDispute(prev: { disputeOpen: boolean; disputeKind: string | null; disputeOpenedAt: Date | null; disputeProviderUpdatedAt: Date | null } | null,
+  tr: ProviderStatusTranslation, providerStatus: string | null, providerUpdatedAt: Date | null, now: Date) {
+  if (tr.kind === "dispute") {
+    const kind = prev?.disputeOpen && prev.disputeKind === "charged_back" ? "charged_back" : providerStatus === "charged_back" ? "charged_back" : "in_mediation";
+    return { disputeOpen: true, disputeKind: kind, disputeOpenedAt: prev?.disputeOpen ? prev.disputeOpenedAt : now,
+      disputeProviderUpdatedAt: providerUpdatedAt ?? prev?.disputeProviderUpdatedAt ?? null, closed: false, closeUnproven: false };
+  }
+  if (!prev?.disputeOpen) return { disputeOpen: false, disputeKind: prev?.disputeKind ?? null, disputeOpenedAt: prev?.disputeOpenedAt ?? null, disputeProviderUpdatedAt: prev?.disputeProviderUpdatedAt ?? null, closed: false, closeUnproven: false };
+  const closable = prev.disputeKind === "in_mediation" && tr.kind === "status" && (tr.status === "approved" || tr.status === "refunded")
+    && !!providerUpdatedAt && !!prev.disputeProviderUpdatedAt && providerUpdatedAt.getTime() > prev.disputeProviderUpdatedAt.getTime();
+  return { disputeOpen: !closable, disputeKind: prev.disputeKind, disputeOpenedAt: prev.disputeOpenedAt, disputeProviderUpdatedAt: prev.disputeProviderUpdatedAt, closed: closable, closeUnproven: !closable };
+}
 
 /**
  * Registra a cobrança consultada POR ID para a sessão. Sob lock do PEDIDO (ordem orders → payments → observações): concorrência
  * entre webhook, retorno e job = uma linha de pagamento por id externo. Id já ligado a OUTRA sessão/cobrança direta = conflito
- * (`held_conflict`), nunca sobrescrito. Depois do commit, a situação vai para `applyPaymentStatus` com a confirmação da consulta.
+ * (`held_conflict`), nunca sobrescrito.
+ *
+ * ATUALIDADE (revisão do PR #9): `queriedAt` = quando ESTA consulta começou (antes do GET). Uma consulta que começou antes da
+ * última gravada, ou cujo `date_last_updated` é anterior ao gravado, é ANTIGA: nada é gravado nem aplicado. A chamada externa
+ * nunca segura lock; a ordem é decidida sob o lock do pedido, na gravação. Depois do commit, a situação vai para
+ * `applyPaymentStatus` com a VERSÃO gravada: se outra observação (mais nova) foi gravada no meio — retenção, disputa, outro
+ * status —, a aplicação é descartada. Queda entre gravar e aplicar: a próxima consulta grava versão nova e aplica.
  */
-export async function registerCharge(sessionId: string, c: ProviderCharge, source: ChargeSource, ctx: { merchantOrders?: ProviderMerchantOrder[] } = {}): Promise<RegisterResult> {
+export async function registerCharge(sessionId: string, c: ProviderCharge, source: ChargeSource, ctx: { merchantOrders?: ProviderMerchantOrder[]; queriedAt: Date }): Promise<RegisterResult> {
   const s = await db.checkoutSession.findUnique({ where: { id: sessionId }, select: sessionSelect });
   if (!s) throw new NotFoundError("Sessão de pagamento");
   // a merchant order da cobrança entra SEMPRE na validação (consultada por id se ainda não veio): referência e preferência
   // precisam concordar. Falha na consulta = inconclusivo (lança; a próxima rodada tenta de novo) — nunca liga sem conferir
   const mos = [...(ctx.merchantOrders ?? [])];
   if (c.merchantOrderId && !mos.some((m) => m.id === c.merchantOrderId)) mos.push(await checkoutProGatewayFor(s.expectedEnvironment as ExpectedEnvironment).getMerchantOrder(c.merchantOrderId));
-  ctx = { ...ctx, merchantOrders: mos };
   const v = validateCharge(s, c, mos);
   if (!v.correlated) return { outcome: "not_correlated" };
   const tr = translateProviderStatus(c.status);
+  const queriedAt = ctx.queriedAt;
   const r = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${s.orderId}::uuid FOR UPDATE`;
+    const prev = await tx.checkoutChargeObservation.findUnique({ where: { externalId: c.externalId } });
+    // consulta ANTIGA (começou antes da gravada, ou o provedor diz que é anterior): não sobrescreve nada nem aplica nada
+    if (prev && ((prev.queriedAt && queriedAt.getTime() < prev.queriedAt.getTime())
+      || (prev.providerUpdatedAt && c.providerUpdatedAt && c.providerUpdatedAt.getTime() < prev.providerUpdatedAt.getTime()))) {
+      await audit({ actorType: "system", action: "checkout_charge.stale_observation_ignored", entityType: "checkout_session", entityId: s.id,
+        after: { externalId: c.externalId, source, queriedAt: queriedAt.toISOString(), storedQueriedAt: prev.queriedAt?.toISOString() ?? null, providerStatus: c.status } }, tx);
+      return { stale: true as const };
+    }
     let verdict = v.verdict; let detail = v.detail;
     const existing = await tx.payment.findUnique({ where: { externalId: c.externalId }, select: { id: true, checkoutSessionId: true } });
-    const prev = await tx.checkoutChargeObservation.findUnique({ where: { externalId: c.externalId } });
     let paymentId: string | null = null;
     if (existing && existing.checkoutSessionId !== s.id) { verdict = "held_conflict"; detail = existing.checkoutSessionId ? "linked_to_other_session" : "direct_payment_same_id"; }
     else if (existing) paymentId = existing.id;
     if (prev && prev.sessionId && prev.sessionId !== s.id) { verdict = "held_conflict"; detail = "observed_for_other_session"; }
+    // retenção sobre cobrança JÁ ligada a pagamento é persistente: evidência nova "boa" não desfaz sozinha (revisão humana)
+    if (prev?.paymentId && prev.verdict !== "linked" && verdict === "linked") { verdict = prev.verdict as ChargeVerdict; detail = prev.verdictDetail ?? "held_sticky"; }
     let created = false;
     if (verdict === "linked" && !paymentId) {
       const id = randomUUID();
@@ -133,41 +175,53 @@ export async function registerCharge(sessionId: string, c: ProviderCharge, sourc
       if (s.state === "failed") await audit({ actorType: "system", action: "checkout_session.failed_but_charged", entityType: "checkout_session", entityId: s.id, after: { externalId: c.externalId } }, tx);
     }
     const keepLink = verdict !== "held_conflict" ? (paymentId ?? prev?.paymentId ?? null) : (prev?.sessionId === s.id ? prev.paymentId : null);
+    const now = new Date();
+    const d = nextDispute(prev, tr, c.status, c.providerUpdatedAt, now);
     const data = {
       verdict, verdictDetail: detail.slice(0, 200), providerStatus: c.status?.slice(0, 40) ?? null, statusDetail: c.statusDetail?.slice(0, 80) ?? null,
       externalReference: c.externalReference?.slice(0, 64) ?? null, merchantOrderId: c.merchantOrderId, collectorId: c.collectorId?.slice(0, 40) ?? null,
       currencyId: c.currencyId?.slice(0, 8) ?? null, amountCents: c.amountCents, liveMode: c.liveMode,
-      isTest: (ctx.merchantOrders ?? []).find((m) => m.id === c.merchantOrderId)?.isTest ?? prev?.isTest ?? null,
+      isTest: mos.find((m) => m.id === c.merchantOrderId)?.isTest ?? prev?.isTest ?? null,
       paymentTypeId: c.paymentTypeId?.slice(0, 40) ?? null, paymentMethodId: c.paymentMethodId?.slice(0, 40) ?? null,
       installments: c.installments != null && c.installments >= 1 && c.installments <= 99 ? c.installments : null,
-      disputeOpen: tr.kind === "dispute", lastSource: source, lastObservedAt: new Date(),
+      disputeOpen: d.disputeOpen, disputeKind: d.disputeKind, disputeOpenedAt: d.disputeOpenedAt, disputeProviderUpdatedAt: d.disputeProviderUpdatedAt,
+      queriedAt, providerUpdatedAt: c.providerUpdatedAt ?? prev?.providerUpdatedAt ?? null, lastSource: source, lastObservedAt: now,
     };
-    if (prev) await tx.checkoutChargeObservation.update({ where: { externalId: c.externalId }, data: { ...data, observations: { increment: 1 },
-      ...(prev.sessionId ? {} : { sessionId: verdict === "held_conflict" ? null : s.id, orderId: verdict === "held_conflict" ? null : s.orderId }),
-      ...(prev.paymentId ? {} : { paymentId: keepLink }) } });
-    else await tx.checkoutChargeObservation.create({ data: { ...data, externalId: c.externalId, firstSource: source,
-      sessionId: verdict === "held_conflict" ? null : s.id, orderId: verdict === "held_conflict" ? null : s.orderId, paymentId: keepLink } });
+    const row = prev
+      ? await tx.checkoutChargeObservation.update({ where: { externalId: c.externalId }, data: { ...data, observations: { increment: 1 },
+          ...(prev.sessionId ? {} : { sessionId: verdict === "held_conflict" ? null : s.id, orderId: verdict === "held_conflict" ? null : s.orderId }),
+          ...(prev.paymentId ? {} : { paymentId: keepLink }) }, select: { version: true } })
+      : await tx.checkoutChargeObservation.create({ data: { ...data, externalId: c.externalId, firstSource: source,
+          sessionId: verdict === "held_conflict" ? null : s.id, orderId: verdict === "held_conflict" ? null : s.orderId, paymentId: keepLink }, select: { version: true } });
     if (!prev || prev.verdict !== verdict || prev.disputeOpen !== data.disputeOpen)
-      await audit({ actorType: "system", action: verdict === "linked" ? (data.disputeOpen ? "checkout_charge.dispute_open" : "checkout_charge.linked") : "checkout_charge.held",
-        entityType: "checkout_session", entityId: s.id, after: { externalId: c.externalId, verdict, detail, providerStatus: c.status, statusDetail: c.statusDetail, source } }, tx);
-    return { verdict, detail, paymentId: verdict === "linked" ? paymentId : null, created };
+      await audit({ actorType: "system", action: verdict !== "linked" ? "checkout_charge.held" : data.disputeOpen ? "checkout_charge.dispute_open" : d.closed ? "checkout_charge.dispute_closed" : "checkout_charge.linked",
+        entityType: "checkout_session", entityId: s.id, after: { externalId: c.externalId, verdict, detail, providerStatus: c.status, statusDetail: c.statusDetail, source, disputeKind: d.disputeKind } }, tx);
+    else if (d.closeUnproven && tr.kind !== "dispute")
+      await audit({ actorType: "system", action: "checkout_charge.dispute_close_unproven", entityType: "checkout_session", entityId: s.id,
+        after: { externalId: c.externalId, providerStatus: c.status, providerUpdatedAt: c.providerUpdatedAt?.toISOString() ?? null, disputeKind: d.disputeKind } }, tx);
+    return { stale: false as const, verdict, detail, paymentId: verdict === "linked" ? paymentId : null, created, version: row.version };
   });
+  if (r.stale) return { outcome: "stale" };
+  await chargeBarrier?.("registered");
+  let applied = false;
   if (r.verdict === "linked" && r.paymentId) {
     if (tr.kind === "status") {
-      await applyPaymentStatus(r.paymentId, tr.status, { source: source === "webhook" || source === "merchant_order" ? "webhook" : "poll", feeCents: c.feeCents, netCents: c.netCents, raw: c.raw,
-        confirmation: { externalId: c.externalId, status: tr.status, amountCents: c.amountCents, via: source === "webhook" || source === "merchant_order" ? "webhook_query" : "poll_query" } });
+      const out = await applyPaymentStatus(r.paymentId, tr.status, { source: source === "webhook" || source === "merchant_order" ? "webhook" : "poll", feeCents: c.feeCents, netCents: c.netCents, raw: c.raw,
+        confirmation: { externalId: c.externalId, status: tr.status, amountCents: c.amountCents, via: source === "webhook" || source === "merchant_order" ? "webhook_query" : "poll_query" },
+        checkoutObservation: { externalId: c.externalId, version: r.version } });
+      applied = !out.superseded;
     }
     // o aviso/consulta é evidência nova para estornos sem resultado final (só consulta; nunca cria estorno)
     await reconcileRefundsForPayment(r.paymentId).catch(() => undefined);
-    // live_mode observado divergente numa cobrança = a preferência também está no ambiente errado: o link deixa de ser entregue
   } else if (r.verdict === "held_environment" || r.verdict === "held_account") {
+    // live_mode/conta observados divergentes numa cobrança = a preferência também está no ambiente errado: sem link
     await markSessionEnvironmentMismatch(s.id, `${r.verdict}:${r.detail}`, `charge_${source}`).catch(() => undefined);
   }
-  return { outcome: r.verdict === "linked" ? "linked" : "held", verdict: r.verdict, detail: r.detail, paymentId: r.paymentId, created: r.created };
+  return { outcome: r.verdict === "linked" ? "linked" : "held", verdict: r.verdict, detail: r.detail, paymentId: r.paymentId, created: r.created, applied };
 }
 
 // ------------------------------------------------------------------ descoberta das cobranças de uma sessão
-export type DiscoveryResult = { status: "done" | "skipped"; code: string; candidates: number; linked: number; held: number; errors: number; complete: boolean };
+export type DiscoveryResult = { status: "done" | "skipped"; code: string; candidates: number; linked: number; held: number; stale: number; errors: number; complete: boolean };
 /**
  * Descoberta (só CONSULTA): candidatos = cobranças com a referência EXATA (busca de pagamentos, todas as páginas até o teto)
  * + pagamentos das merchant orders da MESMA preferência + dicas (retorno/webhook). Cada candidato é consultado POR ID e
@@ -185,7 +239,14 @@ export async function discoverSessionCharges(sessionId: string, o: { trigger: "j
   const s = await db.checkoutSession.findUnique({ where: { id: sessionId }, select: { ...sessionSelect, createdAt: true } });
   if (!s) throw new NotFoundError("Sessão de pagamento");
   const hints = (o.hintChargeIds ?? []).filter((x) => /^\d{1,20}$/.test(x));
-  const result: DiscoveryResult = { status: "done", code: "ok", candidates: 0, linked: 0, held: 0, errors: 0, complete: true };
+  // gatilho de PESSOA (cliente, retorno, painel) dentro do intervalo mínimo: as cobranças JÁ conhecidas da sessão que ainda não
+  // são finais são reconsultadas por id (o "Verificar agora" logo após o retorno precisa refletir a aprovação). A busca ampla
+  // continua com o intervalo; o volume continua limitado pelo limite por pedido das ações do cliente
+  if (!claimed.length && o.trigger !== "job") {
+    const open = await db.payment.findMany({ where: { checkoutSessionId: sessionId, status: { in: ["pending", "in_analysis"] } }, select: { externalId: true } });
+    for (const p of open) if (p.externalId && !hints.includes(p.externalId)) hints.push(p.externalId);
+  }
+  const result: DiscoveryResult = { status: "done", code: "ok", candidates: 0, linked: 0, held: 0, stale: 0, errors: 0, complete: true };
   if (!claimed.length && !hints.length) return { ...result, status: "skipped", code: "not_due" };
   let gw;
   try { gw = checkoutProGatewayFor(s.expectedEnvironment as ExpectedEnvironment); }
@@ -207,9 +268,11 @@ export async function discoverSessionCharges(sessionId: string, o: { trigger: "j
   result.candidates = candidates.size;
   for (const id of candidates) {
     try {
+      const queriedAt = new Date();                                                // ANTES do GET (atualidade)
       const c = await gw.getCharge(id);
-      const r = await registerCharge(s.id, c, o.trigger === "webhook" ? "webhook" : o.trigger === "return" ? "return" : o.trigger === "cancel" ? "cancel" : o.trigger === "job" ? "job" : o.trigger === "manual" ? "manual" : "customer", { merchantOrders: mos });
+      const r = await registerCharge(s.id, c, o.trigger === "webhook" ? "webhook" : o.trigger === "return" ? "return" : o.trigger === "cancel" ? "cancel" : o.trigger === "job" ? "job" : o.trigger === "manual" ? "manual" : "customer", { merchantOrders: mos, queriedAt });
       if (r.outcome === "linked") result.linked += 1; else if (r.outcome === "held") result.held += 1;
+      else if (r.outcome === "stale") result.stale += 1;
       else if (hints.includes(id)) await audit({ actorType: "system", action: "checkout_charge.hint_not_correlated", entityType: "checkout_session", entityId: s.id, after: { externalId: id, trigger: o.trigger } });
     } catch (e) { result.errors += 1; codes.push(e instanceof GatewayCallError ? `charge_${e.code}` : "charge_failed"); }
   }
@@ -246,6 +309,7 @@ export async function observeChargeById(externalId: string, source: ChargeSource
   // sem gateway de Checkout Pro utilizável (ex.: produção sem K1) o webhook segue o fluxo da cobrança direta, intacto
   let gw;
   try { gw = checkoutProGatewayFor(envFor); } catch { return { handled: false as const, reason: "not_configured" }; }
+  const queriedAt = new Date();                                                    // ANTES do GET (atualidade)
   const c = await gw.getCharge(externalId);
   let session = c.externalReference ? await db.checkoutSession.findUnique({ where: { externalReference: c.externalReference }, select: { id: true } }) : null;
   let mos: ProviderMerchantOrder[] = [];
@@ -257,21 +321,26 @@ export async function observeChargeById(externalId: string, source: ChargeSource
   if (!session && local?.checkoutSession) session = { id: local.checkoutSession.id };
   if (!session) {
     if (!c.externalReference?.startsWith("INFS-")) return { handled: false as const, reason: "not_checkout_pro" };
-    await recordOrphanCharge(c, source);
+    await recordOrphanCharge(c, source, queriedAt);
     return { handled: true as const, reason: "session_not_found" };
   }
-  const r = await registerCharge(session.id, c, source, { merchantOrders: mos });
+  const r = await registerCharge(session.id, c, source, { merchantOrders: mos, queriedAt });
   return { handled: true as const, reason: r.outcome, paymentId: r.paymentId ?? null };
 }
 
 /** Cobrança com referência de sessão que não existe aqui: dinheiro possivelmente recebido sem dono → visível, sem efeito. */
-async function recordOrphanCharge(c: ProviderCharge, source: ChargeSource) {
+async function recordOrphanCharge(c: ProviderCharge, source: ChargeSource, queriedAt: Date) {
+  // atualidade: uma consulta antiga não sobrescreve a mais nova (o WHERE do ON CONFLICT descarta)
   const rows = await db.$queryRaw<{ id: string }[]>`
-    INSERT INTO checkout_charge_observations (external_id, verdict, verdict_detail, provider_status, status_detail, external_reference, merchant_order_id, collector_id, currency_id, amount_cents, live_mode, payment_type_id, payment_method_id, first_source, last_source)
+    INSERT INTO checkout_charge_observations (external_id, verdict, verdict_detail, provider_status, status_detail, external_reference, merchant_order_id, collector_id, currency_id, amount_cents, live_mode, payment_type_id, payment_method_id, first_source, last_source, queried_at, provider_updated_at)
     VALUES (${c.externalId}, 'held_identity', 'session_not_found', ${c.status?.slice(0, 40) ?? null}, ${c.statusDetail?.slice(0, 80) ?? null}, ${c.externalReference?.slice(0, 64) ?? null}, ${c.merchantOrderId},
-            ${c.collectorId?.slice(0, 40) ?? null}, ${c.currencyId?.slice(0, 8) ?? null}, ${c.amountCents}, ${c.liveMode}, ${c.paymentTypeId?.slice(0, 40) ?? null}, ${c.paymentMethodId?.slice(0, 40) ?? null}, ${source}, ${source})
+            ${c.collectorId?.slice(0, 40) ?? null}, ${c.currencyId?.slice(0, 8) ?? null}, ${c.amountCents}, ${c.liveMode}, ${c.paymentTypeId?.slice(0, 40) ?? null}, ${c.paymentMethodId?.slice(0, 40) ?? null}, ${source}, ${source}, ${queriedAt}, ${c.providerUpdatedAt})
     ON CONFLICT (external_id) DO UPDATE SET provider_status = EXCLUDED.provider_status, status_detail = EXCLUDED.status_detail, last_source = EXCLUDED.last_source,
+      queried_at = EXCLUDED.queried_at, provider_updated_at = COALESCE(EXCLUDED.provider_updated_at, checkout_charge_observations.provider_updated_at),
       last_observed_at = now(), observations = checkout_charge_observations.observations + 1
+      WHERE checkout_charge_observations.session_id IS NULL
+        AND (checkout_charge_observations.queried_at IS NULL OR EXCLUDED.queried_at >= checkout_charge_observations.queried_at)
+        AND (checkout_charge_observations.provider_updated_at IS NULL OR EXCLUDED.provider_updated_at IS NULL OR EXCLUDED.provider_updated_at >= checkout_charge_observations.provider_updated_at)
     RETURNING id`;
   await audit({ actorType: "system", action: "checkout_charge.orphan", entityType: "checkout_charge_observation", entityId: rows[0]?.id ?? null, after: { externalId: c.externalId, externalReference: c.externalReference, source } });
 }

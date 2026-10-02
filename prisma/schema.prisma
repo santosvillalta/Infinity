@@ -1076,6 +1076,14 @@ model CheckoutChargeObservation {
   paymentMethodId   String?   @map("payment_method_id")
   installments      Int?
   disputeOpen       Boolean   @default(false) @map("dispute_open")
+  /// 20261018: in_mediation · charged_back (disputa persistente; encerramento só com evidência válida e atual)
+  disputeKind       String?   @map("dispute_kind")
+  disputeOpenedAt   DateTime? @map("dispute_opened_at") @db.Timestamptz
+  disputeProviderUpdatedAt DateTime? @map("dispute_provider_updated_at") @db.Timestamptz
+  /// 20261018: atualidade — início da consulta e `date_last_updated` do provedor; versão (cada gravação incrementa, trigger)
+  queriedAt         DateTime? @map("queried_at") @db.Timestamptz
+  providerUpdatedAt DateTime? @map("provider_updated_at") @db.Timestamptz
+  version           Int       @default(1)
   firstSource       String    @map("first_source")
   lastSource        String    @map("last_source")
   observations      Int       @default(1)

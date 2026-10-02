@@ -170,13 +170,29 @@ function checkoutChargeRegression(current: PaymentStatus, next: PaymentStatus, s
   return ["approved", "partially_refunded", "refunded", "chargeback"].includes(current) && ["pending", "in_analysis", "rejected", "cancelled"].includes(next);
 }
 
-export async function applyPaymentStatus(paymentId: string, requested: PaymentStatus, ctx: { source: "create" | "webhook" | "poll" | "manual" | "refund"; externalEventId?: string | null; feeCents?: number | null; netCents?: number | null; raw?: unknown; confirmation?: ProviderConfirmation }) {
+export async function applyPaymentStatus(paymentId: string, requested: PaymentStatus, ctx: { source: "create" | "webhook" | "poll" | "manual" | "refund"; externalEventId?: string | null; feeCents?: number | null; netCents?: number | null; raw?: unknown; confirmation?: ProviderConfirmation;
+  /** Checkout Pro: a observação que motivou esta aplicação (id externo + versão gravada). Outra mais nova no meio = descartada. */
+  checkoutObservation?: { externalId: string; version: number } }) {
   const head = await db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
   if (!head) throw new NotFoundError("Pagamento");
   const result = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${head.orderId}::uuid FOR UPDATE`;
     const [p] = await tx.$queryRaw<{ id: string; status: PaymentStatus; order_id: string; amount_cents: number; external_id: string | null; checkout_session_id: string | null }[]>`SELECT id, status, order_id, amount_cents, external_id, checkout_session_id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
     let changed = false;
+    // Checkout Pro (revisão do PR #9): cobrança da sessão só recebe status de webhook/consulta se a ÚLTIMA observação dela, lida
+    // sob este lock (pedido → pagamento → observação), ainda está "ligada" e — quando informada — é a MESMA versão que motivou a
+    // aplicação. Retenção, disputa ou consulta mais nova gravada no meio vencem o trabalhador antigo; nada é aplicado (nem
+    // liquidação, nem confirmação de estorno). O ledger de estorno (`refund`) não depende da observação.
+    if (p.checkout_session_id != null && ctx.source !== "refund") {
+      const [ob] = await tx.$queryRaw<{ version: number; verdict: string; external_id: string }[]>`
+        SELECT version, verdict, external_id FROM checkout_charge_observations WHERE payment_id = ${p.id}::uuid FOR UPDATE`;
+      const superseded = !ob || ob.verdict !== "linked" || (ctx.checkoutObservation != null && (ob.version !== ctx.checkoutObservation.version || ob.external_id !== ctx.checkoutObservation.externalId));
+      if (superseded) {
+        await audit({ actorType: "system", action: "payment.status.superseded_observation", entityType: "payment", entityId: p.id,
+          after: { requested, current: p.status, source: ctx.source, verdict: ob?.verdict ?? null, version: ob?.version ?? null, expectedVersion: ctx.checkoutObservation?.version ?? null } }, tx);
+        return { changed: false, orderId: p.order_id, previous: p.status, settlement: null, next: p.status, confirmation: null, superseded: true };
+      }
+    }
     // R-38: efeito de ESTORNO = agregado do ledger recalculado SOB O LOCK que aplica o estado (dois estornos concluindo juntos
     // nunca gravam um cálculo antigo) e monotônico (estornado por inteiro/contestado nunca regride para parcial)
     const next = ctx.source === "refund" ? await refundAggregateStatus(tx, p) : requested;
@@ -195,9 +211,10 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
     const settlement = (changed ? next : p.status) === "approved" ? await settleApprovedPayment(tx, p.order_id, p.id, ctx.source, changed) : null;
     // R-38 (6ª revisão): a confirmação REAL do gateway vira prova durável mesmo sem mudança de status (revalidada sob este lock)
     const confirmation = ctx.confirmation ? await recordProviderConfirmation(tx, p, changed ? next : p.status, ctx.confirmation) : null;
-    return { changed, orderId: p.order_id, previous: p.status, settlement, next, confirmation };
+    return { changed, orderId: p.order_id, previous: p.status, settlement, next, confirmation, superseded: false };
   });
   const next = result.next;
+  if (result.superseded) return { changed: false, orderId: result.orderId, previous: result.previous, status: result.previous, confirmation: null, superseded: true };
   if (result.settlement?.moved) {
     // e-mail "pagamento aprovado — já vamos preparar o envio" só quando o pedido PODE ser atendido
     if (!result.settlement.stockMissing) await sendOrderEmail(result.orderId, "payment_approved").catch(() => undefined);
@@ -206,7 +223,7 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
   // R-38 (4ª revisão): o banco gravou a OBRIGAÇÃO DURÁVEL (trigger) na mesma transação que estornou o pagamento; os efeitos
   // são cumpridos aqui e, se o processo cair no meio, pelo job (`completePendingPaymentRefundEffects`)
   if (next === "refunded" || next === "chargeback" || result.confirmation === "recorded") await completePaymentRefundEffects(paymentId, ctx.source, result.changed);
-  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous, confirmation: result.confirmation };
+  return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous, confirmation: result.confirmation, superseded: result.superseded };
 }
 
 /** Retenção da obrigação de efeitos (pendente, visível; nunca confundida com conclusão ou descarte legítimo). */

@@ -25,6 +25,8 @@ import {
   type CheckoutProMethod, type CheckoutSessionState, type ExpectedEnvironment, type ExternalContractId,
 } from "@config/checkout-pro";
 import { MercadoPagoCheckoutPro, isAllowedCheckoutUrl } from "@/integrations/payments/mercadopago/mercadopago-checkout-pro";
+import { FixtureCheckoutPro } from "@/integrations/payments/fixture/fixture-checkout-pro";
+import { isProductionRuntime } from "@/lib/runtime-guard";
 import { GatewayCallError } from "./ports/payment-gateway";
 import type { CheckoutProGateway, PreferenceResult, ProviderAccount } from "./ports/checkout-pro-gateway";
 import { LIVE_ATTEMPT, StockUnavailableForPaymentError } from "./payments.service";
@@ -56,7 +58,7 @@ export function contractAllows(id: ExternalContractId, environment: ExpectedEnvi
 // ------------------------------------------------------------------ configuração e gateway
 export type ExpectedSetup = { environment: ExpectedEnvironment; accountId: string; siteId: string };
 type Observed = typeof checkoutProConfig.observedByEnvironment;
-type EnvOverride = Partial<Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID" | "NEXT_PUBLIC_SITE_URL">>;
+type EnvOverride = Partial<Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIRONMENT" | "MP_EXPECTED_ACCOUNT_ID" | "NEXT_PUBLIC_SITE_URL" | "CHECKOUT_PRO_GATEWAY_MODE">>;
 type Overrides = { gateway: CheckoutProGateway | null; env: EnvOverride | null; observed: Observed | null; contracts: Contracts | null };
 const overrides: Overrides = { gateway: null, env: null, observed: null, contracts: null };
 /** Testes: gateway SIMULADO, configuração, valores observados homologados (K6 simulado) e contratos simulados. */
@@ -94,6 +96,11 @@ export function productionBlockers(expected: ExpectedEnvironment, c: Contracts =
  */
 export function checkoutProGatewayFor(environment: ExpectedEnvironment): CheckoutProGateway {
   if (overrides.gateway) return overrides.gateway;
+  // gateway de TESTE (E2E/prévia): nunca em produção — mesma regra dos demais adapters de fixture
+  if (currentEnv().CHECKOUT_PRO_GATEWAY_MODE === "fixture") {
+    if (isProductionRuntime()) throw new CheckoutProDisabledError("fixture_refused_in_production");
+    return new FixtureCheckoutPro();
+  }
   if (!contractAllows("K1", environment, contracts())) throw new ExternalContractNotProvenError("K1");
   const g = new MercadoPagoCheckoutPro();
   if (!g.isConfigured()) throw new CheckoutProDisabledError("gateway_not_configured");

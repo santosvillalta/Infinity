@@ -62,6 +62,8 @@ export const envSchema = z.object({
   CHECKOUT_PRO_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   /** Ambiente em que esta instalação opera: homologation (contas de teste) ou production. Não é o `live_mode` do gateway. */
   MP_EXPECTED_ENVIRONMENT: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["homologation", "production"]).optional()),
+  /** Gateway do Checkout Pro: "real" (Mercado Pago) ou "fixture" (TESTE de E2E/prévia — recusado em produção; readiness acusa). */
+  CHECKOUT_PRO_GATEWAY_MODE: z.enum(["real", "fixture"]).default("real"),
   /** Id numérico da conta vendedora esperada (o `id` de /users/me e o `collector_id` da preferência). Não é segredo. */
   MP_EXPECTED_ACCOUNT_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().regex(/^\d{1,20}$/).optional()),
   PAYMENT_GATEWAY_TIMEOUT_MS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(3_000).max(60_000).default(20_000)),

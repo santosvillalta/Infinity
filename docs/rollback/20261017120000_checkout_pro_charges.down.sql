@@ -1,5 +1,6 @@
 -- ROLLBACK de 20261017120000_checkout_pro_charges (Checkout Pro, 2ª entrega). Manual, junto com o rollback do CÓDIGO, e o
--- PRIMEIRO da sequência (17 → 16 → 15 → … → 06; o de 20261016 recusa enquanto este estiver aplicado).
+-- logo DEPOIS do de 20261018 (sequência: 18 → 17 → 16 → 15 → … → 06; recusa enquanto 20261018 estiver aplicada; o de 20261016
+-- recusa enquanto este estiver aplicado).
 -- FAIL-CLOSED: recusa se existir QUALQUER cobrança de sessão (pagamento ligado ou observação) ou sessão que chegou — ou pode ter
 -- chegado — ao Mercado Pago (estado diferente de `failed`, ou com preferência): o código anterior não acompanha cobranças de
 -- sessão (dinheiro possivelmente recebido ficaria sem dono). Restaura exatamente os objetos de 20261016 e o índice da R-37.
@@ -12,6 +13,9 @@ DO $$ BEGIN
 END $$;
 LOCK TABLE "orders", "payments", "shipments", "checkout_sessions", "checkout_charge_observations" IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261018120000_checkout_pro_observation_freshness' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261018120000_checkout_pro_observation_freshness';
+  END IF;
   IF EXISTS (SELECT 1 FROM "payments" WHERE "checkout_session_id" IS NOT NULL) OR EXISTS (SELECT 1 FROM "checkout_charge_observations") THEN
     RAISE EXCEPTION 'rollback recusado: há cobranças de sessão do Checkout Pro registradas — a versão anterior não as acompanha';
   END IF;

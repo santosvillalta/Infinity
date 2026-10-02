@@ -27,6 +27,8 @@ type MpMerchantOrder = { id?: number | string; preference_id?: string | null; ex
 
 const str = (v: unknown) => (v === undefined || v === null || v === "" ? null : String(v));
 const bool = (v: unknown) => (typeof v === "boolean" ? v : null);
+/** Data ISO do provedor; inválida/ausente = null (nunca "agora"). */
+const date = (v: unknown) => { if (typeof v !== "string") return null; const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d; };
 /** Reais (número do gateway) → centavos EXATOS. Valor com fração de centavo ou inválido = null (nunca arredonda para "bater"). */
 export function toCents(v: unknown): number | null {
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
@@ -49,7 +51,8 @@ export function parseCharge(p: MpCharge | null | undefined): ProviderCharge | nu
   return { externalId: String(p.id), status: str(p.status), statusDetail: str(p.status_detail), amountCents: toCents(p.transaction_amount), currencyId: str(p.currency_id),
     collectorId: str(p.collector_id), liveMode: bool(p.live_mode), externalReference: str(p.external_reference), merchantOrderId: mo,
     paymentTypeId: str(p.payment_type_id), paymentMethodId: str(p.payment_method_id), installments: Number.isInteger(p.installments) ? p.installments! : null,
-    feeCents: fee != null ? toCents(fee) : null, netCents: toCents(p.transaction_details?.net_received_amount), raw: { ...raw, order: mo ? { id: mo } : undefined } };
+    feeCents: fee != null ? toCents(fee) : null, netCents: toCents(p.transaction_details?.net_received_amount), providerUpdatedAt: date(p.date_last_updated),
+    raw: { ...raw, order: mo ? { id: mo } : undefined } };
 }
 
 export function parseMerchantOrder(m: MpMerchantOrder | null | undefined): ProviderMerchantOrder | null {

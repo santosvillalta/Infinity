@@ -62,6 +62,21 @@ describe("1 — desligado por padrão; ligar exige configuração explícita; se
     expect(CS.contractAllows("K2", "homologation")).toBe(false);          // K2–K5 bloqueiam nos dois ambientes
     expect(await sessions(o.orderId)).toHaveLength(0);
   });
+  it("gateway de TESTE (fixture): recusado em produção; fora dela é o simulado de arquivos, nunca o real", () => {
+    CS.setCheckoutProForTests({ gateway: null, env: { ...ON, CHECKOUT_PRO_GATEWAY_MODE: "fixture" } });
+    const saved = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV };
+    const setEnv = (k: "NODE_ENV" | "APP_ENV", v: string | undefined) => { if (v === undefined) delete (process.env as Record<string, string | undefined>)[k]; else (process.env as Record<string, string | undefined>)[k] = v; };
+    try {
+      setEnv("NODE_ENV", "production"); setEnv("APP_ENV", "production");
+      for (const envName of ["homologation", "production"] as const) {
+        const err = (() => { try { CS.checkoutProGatewayFor(envName); return null; } catch (e) { return e; } })();
+        expect(err).toBeInstanceOf(CS.CheckoutProDisabledError);
+        expect(err).toMatchObject({ reason: "fixture_refused_in_production" });
+      }
+      setEnv("NODE_ENV", "test"); setEnv("APP_ENV", saved.APP_ENV);
+      expect(CS.checkoutProGatewayFor("homologation").id).toBe("fixture");
+    } finally { setEnv("NODE_ENV", saved.NODE_ENV); setEnv("APP_ENV", saved.APP_ENV); }
+  });
   it("todos os contratos externos continuam NÃO comprovados; encerramento comprovado bloqueado por K2", async () => {
     expect(Object.values(EXTERNAL_CONTRACTS).every((c) => !c.proven)).toBe(true);
     expect(checkoutProConfig.observedByEnvironment).toEqual({ homologation: { liveMode: null, isTest: null }, production: { liveMode: null, isTest: null } });

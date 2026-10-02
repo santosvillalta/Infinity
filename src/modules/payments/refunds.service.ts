@@ -217,6 +217,8 @@ export function nextReconcileAt(now: Date, attempts: number) {
   return new Date(now.getTime() + minutes * 60_000);
 }
 
+export const REFUND_DISPUTE_BLOCK = "Este pagamento está em disputa no Mercado Pago (mediação ou contestação). Nenhum estorno novo até a disputa ser resolvida — acompanhe no painel do Mercado Pago.";
+
 export async function requestRefund(user: SessionUser, raw: unknown): Promise<RefundOutcome> {
   requirePermission(user, "refunds.execute");
   const i = refundRequestSchema.parse(raw);
@@ -265,6 +267,12 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     // no ledger, exceto recusados/cancelados). Só "recusado/cancelado" prova não execução; situação ausente/desconhecida conta.
     // R-38: legado AMBÍGUO que não coube no teto (pode ter sido executado e não está reservado) — nenhum estorno novo neste
     // pagamento, por nenhum caminho (gateway ou manual), até a resolução comprovada. Listagem sem a operação antiga não prova nada.
+    // Checkout Pro (revisão do PR #9): disputa registrada NESTE pagamento (identidade: o alvo, nunca "o pedido") — nenhum estorno
+    // NOVO, nem reserva nem POST, gateway ou manual: o desfecho da disputa (K4) pode já devolver/reter o dinheiro e um estorno a
+    // mais duplicaria a saída. Lido sob o lock do pedido: a gravação da disputa (`registerCharge`) trava o mesmo pedido, então
+    // disputa × decisão ficam em série. Replay da mesma chave (acima) e conciliação de estornos existentes seguem.
+    const [disputed] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM checkout_charge_observations WHERE payment_id = ${p.id}::uuid AND dispute_open`;
+    if (disputed.n > 0) throw new ConflictError(REFUND_DISPUTE_BLOCK, "payment");
     const blocking = await tx.paymentRefund.findMany({ where: { paymentId: p.id, reviewReason: { in: [...BLOCKING_REVIEW] } }, select: { reviewReason: true } });
     if (blocking.some((b) => b.reviewReason === "provider_amount_divergence")) throw new ConflictError("O Mercado Pago informou, para um estorno deste pagamento, um valor diferente do solicitado. Nenhum estorno novo até a revisão.", "payment");
     if (blocking.length) throw new ConflictError("Este pagamento tem um estorno antigo sem prova de que não foi executado e que não cabe mais no saldo. Nenhum estorno novo até a revisão no Mercado Pago ser concluída.", "payment");

@@ -121,7 +121,10 @@ describe("2 — N cobranças, duas aprovações e concorrência", () => {
     ]);
     expect(rs.filter((r) => r.status === "rejected")).toEqual([]);
     expect(await charges(o.orderId)).toHaveLength(1);
-    expect((await obs(id)).observations).toBeGreaterThanOrEqual(4);
+    // revisão do PR #9: as 4 consultas começaram ANTES de qualquer gravação; a que começou por último pode gravar primeiro e as
+    // anteriores viram ANTIGAS (descartadas). Toda consulta é gravada OU descartada — nenhuma some, nenhuma sobrescreve a mais nova
+    const stale = await db.auditLog.count({ where: { action: "checkout_charge.stale_observation_ignored", entityId: o.sessionId } });
+    expect((await obs(id)).observations + stale).toBe(4);
     expect(await sales(o.orderId)).toBe(1);
     expect((await orderOf(o.orderId)).status).toBe("paid");
   });
@@ -184,7 +187,7 @@ describe("3 — validação: divergência retém SEM efeito (nunca por valor/dat
     expect((await obs(id)).verdictDetail).toMatch(/^ok_homologation_/);
     expect(CC.validateCharge({ id: "s", orderId: "o", externalReference: "R", preferenceId: null, amountCents: 100, expectedAccountId: ACCOUNT, expectedEnvironment: "production", state: "open" },
       { externalId: "1", status: "approved", statusDetail: null, amountCents: 100, currencyId: "BRL", collectorId: ACCOUNT, liveMode: true, externalReference: "R", merchantOrderId: null,
-        paymentTypeId: "credit_card", paymentMethodId: "visa", installments: 1, feeCents: null, netCents: null, raw: {} }, [], CS.observedValues()))
+        paymentTypeId: "credit_card", paymentMethodId: "visa", installments: 1, feeCents: null, netCents: null, providerUpdatedAt: null, raw: {} }, [], CS.observedValues()))
       .toMatchObject({ verdict: "held_environment" });
   });
 });
@@ -334,7 +337,7 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
 });
 
 describe("7 — disputa, estorno, prova e trabalhador antigo", () => {
-  it("aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada; mediação resolvida libera", async () => {
+  it("aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha)", async () => {
     const o = await opened();
     const id = fake.pay(o.pref);
     await webhook(id);
@@ -347,10 +350,11 @@ describe("7 — disputa, estorno, prova e trabalhador antigo", () => {
     fake.set(id, { status: "charged_back", statusDetail: "in_process" }); await webhook(id);
     expect(await db.payment.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: "approved" });
     expect((await orderOf(o.orderId)).status).toBe("paid");
+    // revisão do PR #9: depois de `charged_back` a semântica de encerramento não está comprovada (K4) — o "approved" seguinte
+    // não libera; a mediação resolvida (sem contestação) libera: checkout-pro-review1.test.ts A4
     fake.set(id, { status: "approved", statusDetail: "accredited" }); await webhook(id);
-    expect(await obs(id)).toMatchObject({ disputeOpen: false });
-    await changeOrderStatus(admin, o.orderId, "preparing");
-    expect((await orderOf(o.orderId)).status).toBe("preparing");
+    expect(await obs(id)).toMatchObject({ disputeOpen: true, disputeKind: "charged_back" });
+    await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow(CHECKOUT_CHARGE_FULFILLMENT_BLOCK);
   });
   it("status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado)", async () => {
     const o = await opened();
