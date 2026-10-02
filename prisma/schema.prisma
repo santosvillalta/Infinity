@@ -906,6 +906,7 @@ model Order {
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
   paymentExceptions PaymentException[]
+  checkoutSessions  CheckoutSession[]
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -995,6 +996,45 @@ model Payment {
 
   @@index([orderId])
   @@map("payments")
+}
+
+/// Checkout Pro (1ª entrega): sessão de checkout HOSPEDADO pelo Mercado Pago — uma preferência por sessão. DESLIGADO por
+/// padrão. Estados, travas e exclusão mútua com `payments`: migration 20261016120000_checkout_pro_sessions (triggers e índice
+/// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/CHECKOUT_PRO.md.
+model CheckoutSession {
+  id                  String    @id @db.Uuid
+  orderId             String    @map("order_id") @db.Uuid
+  gateway             String
+  /// creating · open · term_elapsed · unknown · env_mismatch · failed · closed_proven
+  state               String    @default("creating")
+  amountCents         Int       @map("amount_cents")
+  /// credit_card · pix (boleto excluído)
+  methods             String[]
+  idempotencyKey      String    @unique @map("idempotency_key")
+  externalReference   String    @unique @map("external_reference")
+  preferenceId        String?   @unique @map("preference_id")
+  checkoutUrl         String?   @map("checkout_url")
+  /// homologation · production — configuração do dono, nunca inferida do que o gateway devolve
+  expectedEnvironment String    @map("expected_environment")
+  expectedAccountId   String    @map("expected_account_id")
+  observedCollectorId String?   @map("observed_collector_id")
+  observedLiveMode    Boolean?  @map("observed_live_mode")
+  /// match · mismatch · unverified
+  envCheck            String?   @map("env_check")
+  envCheckDetail      String?   @map("env_check_detail")
+  termEndsAt          DateTime  @map("term_ends_at") @db.Timestamptz
+  failureCode         String?   @map("failure_code")
+  closedEvidence      Json?     @map("closed_evidence")
+  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
+  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode   String?   @map("last_reconcile_code")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  order               Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@map("checkout_sessions")
 }
 
 /// R-37: exceção financeiro-operacional — dinheiro recebido que não pode seguir o fluxo normal (sem estoque, pedido
