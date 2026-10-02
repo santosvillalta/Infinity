@@ -4,6 +4,8 @@ import { readCartToken } from "@/modules/cart/cart.session";
 import { getCheckoutSummary } from "@/modules/checkout/checkout.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { getGateway } from "@/modules/payments/payments.service";
+import { checkoutProOffered } from "@/modules/payments/checkout-sessions.service";
+import { checkoutProConfig } from "@config/checkout-pro";
 import { checkoutConfig } from "@config/checkout";
 import { TrackEvent } from "@/components/store/track-event";
 import { CheckoutFlow } from "@/components/store/checkout/checkout-flow";
@@ -36,6 +38,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 
   const [contact, me] = await Promise.all([storeContact(), currentCustomer()]);
   const gatewayReady = (() => { try { return getGateway().isConfigured(); } catch { return false; } })();
+  // A-2: com o Checkout Pro oferecido a etapa de pagamento reflete o fluxo real (pagamento no Mercado Pago após finalizar)
+  const checkoutPro = checkoutProOffered() ? { maxInstallments: checkoutProConfig.maxInstallments } : null;
   // conta logada (24B.2): só dados PERMITIDOS da própria conta, para preencher — tudo continua editável e revalidado no servidor
   const account = me ? { name: me.name, email: me.email, phone: me.phone ?? "",
     addresses: (await listCustomerAddresses(me.id)).map((a) => ({ id: a.id, zip: a.zip, street: a.street, number: a.number, complement: a.complement ?? "", district: a.district, city: a.city, state: a.state, recipient: a.recipient })) } : null;
@@ -46,6 +50,6 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <CheckoutFlow
       initial={{ lines: summary.lines, subtotalCents: summary.subtotalCents, discountCents: summary.discountCents, couponCode: summary.coupon?.code ?? null }}
       initialZip={cep && /^\d{5}-?\d{3}$/.test(cep) ? cep : ""}
-      gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} reservationMinutes={checkoutConfig.reservationTtlMinutes} account={account} />
+      gatewayReady={gatewayReady} checkoutPro={checkoutPro} whatsappUrl={contact.whatsappUrl} reservationMinutes={checkoutConfig.reservationTtlMinutes} account={account} />
   </div>);
 }

@@ -1,0 +1,38 @@
+# Evidência — correções dos achados da homologação local (PR #9)
+
+Achados: `docs/HOMOLOGACAO_LOCAL_RESULTADOS.md` §6. SHA revisado: `0aa479d`.
+
+## Falha antes da correção (testes de banco e unidade)
+
+`before-0aa479d/`: `repro.sh` (mesmo método de `../checkout-pro-review1/`). Cria worktree descartável de `0aa479d`, banco
+`_test` próprio com as migrations daquele SHA, copia os testes ATUAIS e os helpers e roda. Sem shim (`shim.diff` vazio).
+
+```
+REPO=<clone> SP=<pasta temporária> bash docs/evidence/checkout-pro-homolog-fixes/repro.sh 0aa479d before-0aa479d - \
+  tests/db/helpers/fake-mp.ts tests/db/helpers/fake-mp-refunds.ts tests/db/checkout-pro-homolog-fixes.test.ts \
+  tests/db/db-timezone.test.ts tests/db/checkout-pro-actions.test.ts \
+  src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts \
+  src/components/store/checkout/__tests__/payment-model.test.ts
+```
+
+Resultado em `0aa479d`: **14 testes falham e 39 passam (53)**. Além disso, o arquivo `payment-model.test.ts` não carrega,
+porque o módulo do A-2 não existe naquele SHA. Por achado:
+
+| Achado | Falha no SHA revisado |
+|---|---|
+| A-1 | o redirecionamento vai para o host da requisição (`https://localhost:3000/...`), não para o site configurado |
+| A-3 | o corpo da preferência exclui só `ticket` |
+| A-5 | `closeUnknownRefund` não existe (não havia saída para `unknown`) |
+| A-6 | com o banco em America/Sao_Paulo a sessão da aplicação fica em `America/Sao_Paulo`; o readiness não tem `DATABASE_TIMEZONE` |
+| A-7 | `APP_USR-` com homologação declarada aparece como READY |
+| A-8 | webhook de id que o gateway não conhece lança exceção (vira 500) |
+
+Os mesmos testes passam no código corrigido (veja o resumo do PR).
+
+## A-2 (visual) — E2E da suíte `checkout-pro`
+
+`e2e-a2-before.log`: commit `cc0bee1` (já com A-8 a A-3, sem o A-2) mais o spec atual. Os 2 testes do A-2 falham: a etapa
+"Pagamento" não mostra o Mercado Pago. No E2E o gateway da cobrança direta não está pronto, então a tela antiga dizia
+"pagamento online ainda não está ativo". Com o gateway pronto (caso da homologação) ela oferecia Pix e Boleto, o que o teste
+unitário `payment-model.test.ts` cobre.
+`e2e-a2-after.log`: a suíte inteira passa (6/6). As capturas de tela não são versionadas (padrão do E2E).

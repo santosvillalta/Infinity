@@ -139,3 +139,44 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
     await ctx.close();
   });
 });
+
+/**
+ * A-2 (homologação local): com o Checkout Pro ligado, a etapa "Pagamento" do checkout NÃO oferece Pix/Boleto da cobrança
+ * direta — informa que o pagamento é no Mercado Pago depois de finalizar; a revisão diz o mesmo e o pedido abre a caixa do
+ * Checkout Pro. Capturas ANTES das verificações (servem de comparação visual também no SHA anterior).
+ */
+test.describe("A-2 — etapa de pagamento do checkout com o Checkout Pro ligado", () => {
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+    test(`${label}: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
+      await page.goto("/p/pixel-led-p3-9-outdoor"); await page.waitForLoadState("networkidle");
+      await page.getByRole("radio", { name: /^100 unidades/ }).check();
+      await page.getByRole("button", { name: /Adicionar ao carrinho/ }).first().click();
+      await expect(page.getByText(/Adicionado ao carrinho/)).toBeVisible();
+      await page.goto("/checkout");
+      await page.getByLabel("Nome completo").fill("Cliente A2 E2E"); await page.getByLabel("E-mail").fill(`a2.${label}@exemplo.com`); await page.getByLabel("Telefone / WhatsApp").fill("11999990000");
+      await page.getByRole("button", { name: "Continuar" }).click();
+      await page.getByLabel("CEP").fill("04567000");
+      await expect(page.getByRole("radio", { name: /Envio padrão \(teste\)/ })).toBeVisible();
+      await page.getByLabel("Rua / avenida").fill("Rua de Teste"); await page.getByLabel("Número").fill("100");
+      await page.getByLabel("Bairro").fill("Centro"); await page.getByLabel("Cidade").fill("São Paulo"); await page.getByLabel("Estado (UF)").fill("SP");
+      await page.getByRole("radio", { name: /Envio padrão \(teste\)/ }).check();
+      await page.getByRole("button", { name: "Continuar" }).click();
+      await expect(page.getByRole("heading", { name: "Pagamento" })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/a2-etapa-pagamento-${label}.png`, fullPage: true });
+      await expect(page.getByRole("radiogroup", { name: "Forma de pagamento" })).toHaveCount(0);
+      await expect(page.getByText(/boleto/i)).toHaveCount(0);
+      await expect(page.locator("[data-payment-mode='checkout-pro']")).toContainText(/Cartão de crédito .* ou Pix/);
+      await noOverflow(page);
+      await page.getByRole("button", { name: "Revisar pedido" }).click();
+      await expect(page.getByRole("heading", { name: "Revise seu pedido" })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/a2-revisao-${label}.png`, fullPage: true });
+      await expect(page.getByText("Mercado Pago (cartão de crédito ou Pix) — após finalizar")).toBeVisible();
+      await page.getByRole("button", { name: "Finalizar pedido" }).click();
+      await page.waitForURL(/\/pedido\/[0-9a-f-]{36}$/);                                  // sem `?pagamento=`: nada foi escolhido aqui
+      await expect(box(page)).toHaveAttribute("data-payment-state", "checkout-pro-new");
+      await page.screenshot({ path: `${SHOTS}/a2-pedido-${label}.png`, fullPage: true });
+      await ctx.close();
+    });
+  }
+});

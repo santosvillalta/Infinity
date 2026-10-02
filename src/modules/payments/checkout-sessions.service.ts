@@ -414,12 +414,19 @@ export async function checkoutSessionAttentionCounts() {
 }
 
 /** Estado público da sessão do pedido (cliente). Sem dados internos: estado, link entregável e prazo. */
-export async function getCheckoutProPublicState(orderId: string, now = new Date()) {
+/**
+ * O Checkout Pro é OFERECIDO para pedido novo (fonte única — página do pedido e etapa "Pagamento" do checkout): flag +
+ * ambiente/conta esperados e, em produção, sem bloqueios (K1/K6). Só configuração: não consulta banco nem gateway.
+ */
+export function checkoutProOffered() {
   const setup = checkoutProSetup();
+  return setup.enabled && productionBlockers(setup.expected.environment).length === 0;
+}
+export async function getCheckoutProPublicState(orderId: string, now = new Date()) {
   const s = await db.checkoutSession.findFirst({ where: { orderId, state: { not: "failed" } }, orderBy: { createdAt: "desc" } });
   const lastFailed = s ? null : await db.checkoutSession.findFirst({ where: { orderId, state: "failed" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
   return {
-    enabled: setup.enabled && productionBlockers(setup.expected.environment).length === 0,
+    enabled: checkoutProOffered(),
     session: s ? { state: s.state as CheckoutSessionState, checkoutUrl: deliverableUrl(s, now), termEndsAt: s.termEndsAt } : null,
     lastAttemptFailed: !!lastFailed,
   };
