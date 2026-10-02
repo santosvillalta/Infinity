@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261011120000_r38_review_guards (R-38, 2ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES do rollback
--- de 20261010 (sequência: 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- de 20261010 (sequência: 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
 -- FAIL-CLOSED: o código anterior trata `provider_refund_id` como identidade sem distinguir associação antiga por valor e não
 -- conhece a barreira de cumprimento. Se houver id histórico rebaixado (só evidência), reverter o devolveria — ou o perderia —
 -- ⇒ o script ABORTA sem alterar nada. Requer drenagem (aplicação, webhooks e jobs parados). Faça backup antes.

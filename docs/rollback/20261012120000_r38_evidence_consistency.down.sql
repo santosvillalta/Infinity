@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261012120000_r38_evidence_consistency (R-38, 3ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES do
--- rollback de 20261011 (sequência: 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- rollback de 20261011 (sequência: 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
 -- FAIL-CLOSED: o código anterior não conhece a evidência externa persistente nem o valor informado pelo gateway — teto,
 -- estado do pagamento e barreira voltariam a ignorar estornos do painel e divergências de valor. Se houver qualquer evidência
 -- gravada, divergência ou id rebaixado por esta migration, o script ABORTA sem alterar nada. Requer drenagem. Backup antes.

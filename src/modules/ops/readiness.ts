@@ -99,14 +99,18 @@ function envChecks(env: Env): Check[] {
 /** 26C.3: estorno com resultado não confirmado pelo gateway (dinheiro possivelmente devolvido; valor reservado). */
 async function refundsCheck(): Promise<Check> {
   const n = await unconfirmedRefundCount();
-  const { review, effectsPending, paymentEffectsPending, convergePending, refundedUnconfirmed } = await refundAttentionCounts();
+  const { review, effectsPending, paymentEffectsPending, convergePending, refundedUnconfirmed, paymentEffectsHeld } = await refundAttentionCounts();
+  const heldTotal = Object.values(paymentEffectsHeld).reduce((a, n) => a + n, 0);
+  const HELD: Record<string, string> = { unproven_refund: "sem prova de devolução total", ambiguous_identity: "identidade do pagamento ambígua", status_changed: "status alterado durante os efeitos", order_blocked: "pedido em estado incompatível" };
   // R-38: revisão operacional (legado ambíguo, associação antiga por valor, conflito de id) e efeitos de estorno pendentes
   const extra = [review ? `${review} em revisão operacional (conferir no painel do Mercado Pago)` : "", effectsPending ? `${effectsPending} concluído(s) com efeitos pendentes (o job reconcile-refunds completa)` : "",
     // R-38 (4ª revisão): obrigação durável do pagamento estornado, estado atrás da saída confirmada e estornado sem saída que o cubra
     paymentEffectsPending ? `${paymentEffectsPending} pagamento(s) estornado(s)/contestado(s) com pedido/estoque por convergir (o job reconcile-refunds completa)` : "",
     convergePending ? `${convergePending} pagamento(s) com estorno confirmado ainda não refletido no status (o job reconcile-refunds converge)` : "",
-    refundedUnconfirmed ? `${refundedUnconfirmed} pagamento(s) marcado(s) como estornado(s) pela regra anterior sem saída confirmada que cubra o total (revisão humana)` : ""].filter(Boolean).join("; ");
-  const any = n + review + effectsPending + paymentEffectsPending + convergePending + refundedUnconfirmed;
+    refundedUnconfirmed ? `${refundedUnconfirmed} pagamento(s) marcado(s) como estornado(s) pela regra anterior sem saída confirmada que cubra o total (revisão humana)` : "",
+    // R-38 (5ª revisão): efeitos RETIDOS — pedido/estoque/cancelamento não aplicados até a causa ser resolvida
+    heldTotal ? `${heldTotal} pagamento(s) estornado(s) com efeitos RETIDOS (${Object.entries(paymentEffectsHeld).map(([k, v]) => `${v} ${HELD[k] ?? k}`).join(", ")}) — nada é aplicado sem prova (revisão humana)` : ""].filter(Boolean).join("; ");
+  const any = n + review + effectsPending + paymentEffectsPending + convergePending + refundedUnconfirmed + heldTotal;
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
     detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
 }

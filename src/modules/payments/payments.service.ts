@@ -169,35 +169,74 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
   return { changed: result.changed, orderId: result.orderId, previous: result.previous, status: result.changed ? next : result.previous };
 }
 
+/** Retenção da obrigação de efeitos (pendente, visível; nunca confundida com conclusão ou descarte legítimo). */
+export type RefundEffectsHold = "unproven_refund" | "ambiguous_identity" | "status_changed" | "order_blocked";
+export type RefundEffectsOutcome = { outcome: "done" | "discarded" | "held" | "none"; reason?: string; done: boolean };
+/** Ponto de pausa determinístico (só testes): depois de LER a obrigação, antes dos efeitos. */
+let refundEffectsBarrier: ((stage: "effects_read") => Promise<void>) | null = null;
+export function setRefundEffectsBarrierForTests(fn: typeof refundEffectsBarrier) {
+  if (isProductionRuntime()) throw new Error("setRefundEffectsBarrierForTests é só para testes");
+  refundEffectsBarrier = fn;
+}
+
 /**
- * EFEITOS de um pagamento ESTORNADO/CONTESTADO (R-38, 4ª revisão) — cumpre a obrigação durável `refund_effects_due_at`
- * (gravada pelo trigger do banco quando o pagamento muda para refunded/chargeback, por QUALQUER caminho). Idempotente e sem
- * nenhuma operação financeira: pedido (só pelo pagamento que o liquidou, relido sob lock), estoque (mercadoria expedida nunca
- * volta), exceções e cancelamento aprovado; SÓ DEPOIS a obrigação é dada por cumprida (compare-and-set pelo instante gravado).
- * Uma queda entre o commit do pagamento e o pedido, ou entre o pedido e o estoque, deixa a obrigação pendente para o job.
+ * EFEITOS de um pagamento ESTORNADO/CONTESTADO — cumpre a obrigação durável `refund_effects_due_at` (R-38, 4ª/5ª revisões),
+ * gravada pelo trigger do banco a cada mudança para refunded/chargeback (versão nova a cada mudança/reabertura). Idempotente e
+ * sem operação financeira. Decide pelo que LEU (status + versão) e só encerra a obrigação com a MESMA versão e o MESMO status:
+ *   · sem PROVA de que o dinheiro saiu por inteiro (`payment_refund_effects_proven`: saída confirmada por identidade ≥ pago, ou
+ *     o gateway informou a situação terminal) → RETIDA (`unproven_refund`): pedido, estoque, exceções e cancelamento intactos;
+ *     o pagamento não regride e nada aplicado antes é desfeito (estornado só pelo agregado antigo = revisão humana);
+ *   · cobrança ADICIONAL (`order_already_paid`), evento fora de ordem, pedido liquidado por OUTRO pagamento ou pedido
+ *     cancelado → DESCARTE legítimo (auditado): só as exceções do pagamento são encerradas;
+ *   · pedido estornado + estoque convergido (mercadoria expedida nunca volta) + cancelamento → CONCLUÍDA;
+ *   · identidade ambígua, status alterado desde a leitura ou pedido em estado incompatível → RETIDA (o job tenta de novo).
+ * Uma queda em qualquer ponto deixa a obrigação pendente para o job.
  */
-export async function completePaymentRefundEffects(paymentId: string, source: string, justChanged = false) {
-  // instante da obrigação lido como TEXTO (precisão de microssegundos do banco; Date do JS truncaria e o CAS nunca casaria)
-  const [p] = await db.$queryRaw<{ orderId: string; status: PaymentStatus; due: string | null }[]>`SELECT order_id AS "orderId", status, refund_effects_due_at::text AS due
-    FROM payments WHERE id = ${paymentId}::uuid`;
-  if (!p) return { done: false };
-  if (p.status === "refunded" || p.status === "chargeback") {
-    // cobrança DUPLICADA (aprovada depois de outro pagamento liquidar o pedido — exceção `order_already_paid`): devolvê-la
-    // encerra só a exceção; o pedido segue o pagamento que o liquidou (nunca "estornado" nem estoque devolvido por ela)
-    const duplicate = await db.paymentException.findFirst({ where: { paymentId, kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } }, select: { id: true } });
-    // evento fora de ordem: cobrança que chegou JÁ estornada/contestada sem nunca ter sido aprovada aqui (ex.: cobrança
-    // adicional aprovada e devolvida no gateway antes de a Infinity vê-la) nunca liquidou o pedido — não o estorna
-    const approvedHere = await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["approved", "partially_refunded"] } } });
-    const jumpedToRefund = approvedHere === 0 && (await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["refunded", "chargeback"] }, statusBefore: { in: ["pending", "in_analysis", "rejected", "cancelled"] } } })) > 0;
-    if (jumpedToRefund && justChanged) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: p.orderId, status: p.status, source } });
-    if (!duplicate && !jumpedToRefund) await reconcileOrderForPayment(p.orderId, p.status, source, paymentId);
+export async function completePaymentRefundEffects(paymentId: string, source: string, justChanged = false): Promise<RefundEffectsOutcome> {
+  const [p] = await db.$queryRaw<{ orderId: string; status: PaymentStatus; v: string; due: boolean; hold: string | null; proven: boolean }[]>`
+    SELECT order_id AS "orderId", status, refund_effects_version::text AS v, refund_effects_due_at IS NOT NULL AS due, refund_effects_hold AS hold,
+      payment_refund_effects_proven(id) AS proven FROM payments WHERE id = ${paymentId}::uuid`;
+  if (!p) return { outcome: "none", done: false };
+  await refundEffectsBarrier?.("effects_read");
+  // encerra/retém SÓ a obrigação lida (mesma versão e status): um trabalhador antigo nunca confirma a obrigação atual
+  const close = async (reason: string | null): Promise<RefundEffectsOutcome> => {
+    const n = await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL, refund_effects_hold = NULL
+      WHERE id = ${paymentId}::uuid AND refund_effects_due_at IS NOT NULL AND refund_effects_version = ${p.v}::int AND status = ${p.status}::"PaymentStatus"`;
+    if (n && reason) await audit({ actorType: "system", action: "payment.refund_effects_discarded", entityType: "payment", entityId: paymentId, after: { orderId: p.orderId, status: p.status, reason, source } });
+    return { outcome: reason ? "discarded" : "done", reason: reason ?? undefined, done: n > 0 };
+  };
+  const hold = async (reason: RefundEffectsHold): Promise<RefundEffectsOutcome> => {
+    const n = await db.$executeRaw`UPDATE payments SET refund_effects_hold = ${reason}
+      WHERE id = ${paymentId}::uuid AND refund_effects_due_at IS NOT NULL AND refund_effects_version = ${p.v}::int AND refund_effects_hold IS DISTINCT FROM ${reason}`;
+    if (n) await audit({ actorType: "system", action: "payment.refund_effects_held", entityType: "payment", entityId: paymentId, after: { orderId: p.orderId, status: p.status, reason, source } });
+    return { outcome: "held", reason, done: false };
+  };
+  if (p.status !== "refunded" && p.status !== "chargeback") return p.due ? hold("status_changed") : { outcome: "none", done: false };
+  if (!p.proven) return hold("unproven_refund");
+  // cobrança DUPLICADA (aprovada depois de outro pagamento liquidar o pedido — exceção `order_already_paid`): devolvê-la
+  // encerra só a exceção; o pedido segue o pagamento que o liquidou (nunca "estornado" nem estoque devolvido por ela)
+  const duplicate = await db.paymentException.findFirst({ where: { paymentId, kind: "unmatched_provider_payment", detail: { path: ["reason"], equals: "order_already_paid" } }, select: { id: true } });
+  // evento fora de ordem: cobrança que chegou JÁ estornada/contestada sem nunca ter sido aprovada aqui (ex.: cobrança
+  // adicional aprovada e devolvida no gateway antes de a Infinity vê-la) nunca liquidou o pedido — não o estorna
+  const approvedHere = await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["approved", "partially_refunded"] } } });
+  const jumpedToRefund = approvedHere === 0 && (await db.paymentTransaction.count({ where: { paymentId, statusAfter: { in: ["refunded", "chargeback"] }, statusBefore: { in: ["pending", "in_analysis", "rejected", "cancelled"] } } })) > 0;
+  if (jumpedToRefund && justChanged) await audit({ actorType: "system", action: "payment.refunded.without_settlement", entityType: "payment", entityId: paymentId, after: { orderId: p.orderId, status: p.status, source } });
+  if (duplicate || jumpedToRefund) {
     await resolveExceptionsForRefundedPayment(paymentId);
-    // R-38: cancelamento aprovado cujo dinheiro voltou por inteiro (ex.: parte no painel + parte pelo ledger) conclui aqui
-    if (!duplicate && !jumpedToRefund) await completeApprovedCancellations(p.orderId);
+    return close(duplicate ? "additional_charge" : "out_of_order");
   }
-  // cumprida só se ninguém a REABRIU enquanto os efeitos rodavam (mesmo instante gravado)
-  const done = p.due ? (await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL WHERE id = ${paymentId}::uuid AND refund_effects_due_at = ${p.due}::timestamptz`) > 0 : false;
-  return { done };
+  const r = await reconcileOrderForPayment(p.orderId, p.status, source, paymentId);
+  if (r.outcome === "settled_other" || r.outcome === "order_cancelled") {
+    await resolveExceptionsForRefundedPayment(paymentId);
+    return close(r.outcome);
+  }
+  if (r.outcome === "ambiguous") return hold("ambiguous_identity");
+  if (r.outcome === "status_changed") return hold("status_changed");
+  if (r.outcome === "blocked") return hold("order_blocked");
+  await resolveExceptionsForRefundedPayment(paymentId);
+  // R-38: cancelamento aprovado cujo dinheiro voltou por inteiro (ex.: parte no painel + parte pelo ledger) conclui aqui
+  await completeApprovedCancellations(p.orderId);
+  return close(null);
 }
 
 /** Status do pagamento pelo LEDGER de estornos (sob o lock do chamador): total → refunded; parcial → partially_refunded. */
@@ -218,24 +257,29 @@ async function refundAggregateStatus(tx: Tx, p: { id: string; status: PaymentSta
  * Legado sem identidade gravada: só com UM candidato inequívoco; ambíguo = nada muda (revisão humana).
  * Ordem: transição sob lock e DEPOIS o estoque (idempotente) — uma queda entre os dois é reparada na próxima chamada.
  */
-export async function reconcileOrderForPayment(orderId: string, paymentStatus: PaymentStatus, source: string, paymentId?: string) {
+export type OrderRefundOutcome = "moved" | "already" | "settled_other" | "order_cancelled" | "ambiguous" | "status_changed" | "blocked" | "not_terminal";
+export async function reconcileOrderForPayment(orderId: string, paymentStatus: PaymentStatus, source: string, paymentId?: string): Promise<{ reconciled: boolean; outcome: OrderRefundOutcome }> {
   const target = targetOrderStatus(paymentStatus);
-  if (!target) return { reconciled: false };
+  if (!target) return { reconciled: false, outcome: "not_terminal" };
   // transição sob FOR UPDATE do pedido, rechecando o status: com webhook + polling + retry simultâneos,
   // só UMA chamada move o pedido, audita e dispara o e-mail (Etapa 21)
-  const r = await db.$transaction(async (tx) => {
+  const r = await db.$transaction(async (tx): Promise<{ moved: boolean; responsible: boolean; outcome: OrderRefundOutcome }> => {
     const [row] = await tx.$queryRaw<{ status: OrderStatus; settled_payment_id: string | null }[]>`SELECT status, settled_payment_id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
-    if (!row) return { moved: false, responsible: false };
+    if (!row) return { moved: false, responsible: false, outcome: "ambiguous" };
     const resp = await responsiblePayment(tx, orderId, row.status, row.settled_payment_id);
-    if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
-    if (row.status === target) return { moved: false, responsible: true };
-    if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+    // R-38 (5ª revisão): o MOTIVO de não mover é classificado — descarte legítimo (outro pagamento liquidou, pedido cancelado)
+    // nunca se confunde com pendência (identidade ambígua, status alterado desde a leitura, pedido em estado incompatível)
+    if (!resp) return { moved: false, responsible: false, outcome: row.status === "cancelled" ? "order_cancelled" : "ambiguous" };
+    if (paymentId && resp.id !== paymentId) return { moved: false, responsible: false, outcome: row.settled_payment_id ? "settled_other" : "ambiguous" };
+    if (resp.status !== paymentStatus) return { moved: false, responsible: false, outcome: "status_changed" };
+    if (row.status === target) return { moved: false, responsible: true, outcome: "already" };
+    if (!canTransition(row.status, target)) return { moved: false, responsible: false, outcome: row.status === "cancelled" ? "order_cancelled" : "blocked" };
     await tx.order.update({ where: { id: orderId }, data: { status: target } });
     await audit({ actorType: "system", action: `order.status.${target}`, entityType: "order", entityId: orderId, before: { status: row.status }, after: { status: target, paymentStatus, paymentId: resp.id, source } }, tx);
-    return { moved: true, responsible: true };
+    return { moved: true, responsible: true, outcome: "moved" };
   });
   if (target === "refunded" && r.responsible) await stockOnRefund(orderId);
-  return { reconciled: r.moved };
+  return { reconciled: r.moved, outcome: r.outcome };
 }
 
 /**
@@ -527,7 +571,7 @@ export async function pollPendingPayments(olderThanMinutes: number = paymentsCon
   const orphans = await db.payment.findMany({ where: { status: { in: ["approved", "refunded", "chargeback"] }, order: { status: "awaiting_payment" } }, select: { id: true, orderId: true, status: true }, take: 50 });
   for (const o of orphans) {
     const r = o.status === "approved" ? await applyPaymentStatus(o.id, "approved", { source: "poll" }).then(async () => (await db.order.findUniqueOrThrow({ where: { id: o.orderId }, select: { status: true } })).status !== "awaiting_payment")
-      : (await reconcileOrderForPayment(o.orderId, o.status, "poll", o.id)).reconciled;   // R-38: identidade, nunca só orderId + status
+      : (await completePaymentRefundEffects(o.id, "poll")).done;   // R-38: identidade + prova (5ª revisão), nunca só orderId + status
     if (r) reconciled += 1;
   }
   for (const p of pending) {

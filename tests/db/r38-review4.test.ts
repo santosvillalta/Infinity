@@ -151,13 +151,16 @@ describe("1 — a evidência consultada NÃO desaparece quando a solicitação �
     expect(fake.posts).toBe(0);
   });
 
-  it("correlação: o id externo do pagamento consultado muda antes da gravação — a lista não é atribuível e nada é gravado", async () => {
+  // (5ª revisão) troca do id externo de um pagamento aprovado só acontece por ESCRITOR DIRETO/reparo — não é corrida HTTP normal
+  it("correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST", async () => {
     const o = await paidOrder("ev-ext");
     fake.panel(o.ext, 3_000);
     const list = fake.listRefunds.bind(fake);
     fake.listRefunds = async (ext) => { const r = await list(ext); await db.payment.update({ where: { id: o.paymentId }, data: { externalId: nextGatewayId() } }); return r; };
-    await refundBy(o.orderId, 1_000).catch(() => undefined);
+    await expect(refundBy(o.orderId, 1_000)).rejects.toThrow(/identificação deste pagamento no Mercado Pago mudou/);
     expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId } })).toBe(0);
+    expect(await db.paymentRefund.count({ where: { orderId: o.orderId } })).toBe(0);
+    expect(fake.posts).toBe(0);
   });
 });
 
@@ -268,13 +271,21 @@ describe("3 — recuperação DURÁVEL dos efeitos de um estorno total só no ga
     expect(await db.auditLog.count({ where: { action: "order.refunded.stock_not_restored", entityId: o.orderId } })).toBe(1);
   });
 
-  it("escritor DIRETO (SQL) que estorna o pagamento também deixa a obrigação — o job converge pedido e estoque", async () => {
+  // (5ª revisão) status escrito direto SEM prova (nem saída confirmada, nem aviso do gateway) fica RETIDO; com a prova, converge
+  it("escritor DIRETO (SQL) que estorna o pagamento deixa a obrigação; sem prova ela fica RETIDA (pedido/estoque intactos, bloqueio mantido); quando a prova chega, o job converge", async () => {
     const o = await paidOrder("dur-sql");
     const sales = await movements(o.orderId, "sale");
     await db.$executeRaw`UPDATE payments SET status = 'refunded' WHERE id = ${o.paymentId}::uuid`;
     expect(await due(o.paymentId)).not.toBeNull();
     await parkOthers([o.paymentId]);
     await reconcilePendingRefunds(later(2));
+    expect(await order(o.orderId)).toMatchObject({ status: "paid" });
+    expect(await movements(o.orderId, "cancellation")).toBe(0);
+    expect(await due(o.paymentId)).not.toBeNull();
+    expect(await payment(o.paymentId)).toMatchObject({ status: "refunded", refundEffectsHold: "unproven_refund" });
+    await expectFulfillmentBlocked(o.orderId);
+    await db.providerRefundObservation.create({ data: { paymentId: o.paymentId, providerRefundId: `sql-${o.paymentId.slice(0, 8)}`, amountCents: 10_000, status: "approved", source: "test_fixture" } });
+    await reconcilePendingRefunds(later(3));
     expect(await order(o.orderId)).toMatchObject({ status: "refunded" });
     expect(await movements(o.orderId, "cancellation")).toBe(sales);
     expect(await due(o.paymentId)).toBeNull();

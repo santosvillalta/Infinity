@@ -979,6 +979,10 @@ model Payment {
   refundEffectsDueAt    DateTime? @map("refund_effects_due_at") @db.Timestamptz
   /// R-38 (4ª revisão): última tentativa do job de convergência (fila justa: tentado vai para o fim)
   refundSyncAttemptedAt DateTime? @map("refund_sync_attempted_at") @db.Timestamptz
+  /// R-38 (5ª revisão): versão da obrigação (toda mudança para refunded/chargeback ou reabertura incrementa; trigger do banco)
+  refundEffectsVersion  Int       @default(0) @map("refund_effects_version")
+  /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
+  refundEffectsHold     String?   @map("refund_effects_hold")
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)

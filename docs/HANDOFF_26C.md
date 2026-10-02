@@ -818,14 +818,20 @@ os 3 restantes são não-regressão). Upgrade/rollback em `tests/db/r38-legacy-r
 | 9 | Cliente via o pagamento MAIS RECENTE (cobrança adicional devolvida aparecia como o pagamento do pedido) | `customerFacingPayment`: o que liquidou; aguardando/cancelado sem liquidação → última tentativa; legado ambíguo → nenhum (projeção neutra). Página do pedido e Minha Conta |
 | 10 | Rollout/rollback: a `20261010` remove o alvo `ON CONFLICT (payment_id, kind)` da aplicação anterior | incompatibilidade PROVADA em teste (o código anterior falha contra o schema novo, e vice-versa); troca coordenada obrigatória; todos os scripts de rollback (11 → 10 → 09 → 08 → 07 → 06) recusam com outra sessão conectada (drenagem) e travam as tabelas; identidades preservadas |
 
-### Rollout e rollback coordenados (procedimento obrigatório)
-Não existe "voltar só a imagem": código e schema mudam juntos.
+### Rollout e rollback coordenados (procedimento obrigatório — vale para TODAS as migrations R-37/R-38, 06–14)
+Não existe "voltar só a imagem": código e schema mudam juntos. **Sequência única de rollback (atualizada na 5ª revisão):
+14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — cada script recusa enquanto o seguinte estiver aplicado e com qualquer dado
+que a versão anterior não representa (as menções a sequências menores nas seções históricas abaixo/acima valiam no SHA daquela
+revisão).
 - **Rollout:** (1) manutenção na loja (sem checkout/estorno novos); (2) parar webhooks (o MP reenvia depois — o evento é
   idempotente), jobs e a aplicação; confirmar zero sessões no banco; (3) backup; (4) `pnpm db:migrate`; (5) subir a versão
-  nova; (6) rodar `reconcile-refunds` até `REFUNDS_UNCONFIRMED` não listar efeitos pendentes (a `20261011` reabre obrigações e
-  a barreira de cumprimento segura a expedição desses pedidos até convergirem); (7) smoke e só então sair da manutenção.
-- **Rollback:** mesma drenagem (os scripts RECUSAM com outra sessão conectada) → scripts na ordem 11 → 10 → 09 → 08 → 07 (cada
-  um recusa sem alteração parcial se houver dado que a versão anterior não representa) → imagem anterior → smoke.
+  nova; (6) rodar `reconcile-refunds` até `REFUNDS_UNCONFIRMED` não listar efeitos pendentes NÃO retidos (a `20261011` e a
+  `20261013`/`20261014` reabrem obrigações; a barreira de cumprimento segura a expedição desses pedidos até convergirem; efeitos
+  RETIDOS por falta de prova — `unproven_refund` — ficam para revisão humana e não impedem a saída da manutenção); (7) smoke e só
+  então sair da manutenção.
+- **Rollback:** mesma drenagem (os scripts RECUSAM com outra sessão conectada) → scripts na ordem 14 → 13 → 12 → 11 → 10 → 09 →
+  08 → 07 → 06, até a versão desejada (cada um recusa sem alteração parcial se houver dado que a versão anterior não representa)
+  → imagem anterior → smoke.
 - **Restore de backup** não desfaz cobranças/estornos feitos no Mercado Pago depois do backup: antes de reabrir, conciliar
   esses pagamentos (§"Rollback e recuperação" acima).
 
@@ -868,7 +874,7 @@ falham**), `tests/e2e/r38.spec.ts` (desktop 1280 px e celular 390 px).
 (listagem completa, consistência, semântica de valores divergentes, saldo do gateway — R-06). Não há preview publicado: as
 telas do item 4 foram validadas no build de produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
 
-**Rollout/rollback:** sequência 12 → 11 → 10 → 09 → 08 → 07 → 06; o procedimento coordenado (manutenção + drenagem + backup +
+**Rollout/rollback:** sequência (no SHA desta revisão) 12 → 11 → 10 → 09 → 08 → 07 → 06 — hoje 14 → … → 06 (§"Rollout e rollback coordenados"); o procedimento coordenado (manutenção + drenagem + backup +
 migrate + job até convergir) não muda. O rollback da 12 recusa com qualquer evidência gravada, valor informado ou id rebaixado
 por ela. **Reparo:** `SELECT r38_demote_unproven_provider_ids();` (idempotente) + job `reconcile-refunds` (converge
 obrigações e pagamentos com evidência, sem POST).
@@ -877,7 +883,7 @@ obrigações e pagamentos com evidência, sem POST).
 
 Migration ADITIVA `20261013120000_r38_refund_effects_obligation` + rollback
 `docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql`. `20261010`, `20261011` e `20261012` NÃO foram editadas.
-O rollback da 12 passou a recusar enquanto a 13 estiver aplicada (sequência **13 → 12 → 11 → 10 → 09 → 08 → 07 → 06**).
+O rollback da 12 passou a recusar enquanto a 13 estiver aplicada (sequência **13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** naquele SHA; hoje 14 → … → 06).
 Testes: `tests/db/r38-review4.test.ts` (18; no SHA revisado **17 falham** — o 18º é a não regressão "id comprovado 40 + painel 60", que já passava), `payment-box.test.ts` (+11 casos; no componente
 revisado **9 falham**), `r38-legacy-rollback.test.ts` (+1: upgrade da 13 sobre dado histórico; recusas da 13),
 `stage26c3-refunds.test.ts` (caso UNKNOWN separado em "ainda não listado aprovado" × "listado aprovado"), `tests/e2e/r38.spec.ts`
@@ -906,3 +912,39 @@ saída seria contada em dobro pela regra anterior; requer drenagem. **Reparo:** 
 revisão humana sem fluxo de encerramento; a página do pedido continua mostrando "Itens separados até …" (reserva real do pedido,
 fora do bloco de pagamento) mesmo com o pagamento anterior estornado. Sem preview publicado: as telas foram validadas no build de
 produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
+
+## R-38 — 5ª revisão do PR #8 (sobre `4988802`, 02/10/2026)
+
+Migration ADITIVA `20261014120000_r38_refund_effects_guard` + rollback `docs/rollback/20261014120000_r38_refund_effects_guard.down.sql`.
+`20261010`–`20261013` NÃO foram editadas; o rollback da 13 passou a recusar enquanto a 14 estiver aplicada. Sequência única:
+**14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** (unificada nos cabeçalhos dos scripts e em §"Rollout e rollback coordenados").
+Testes: `tests/db/r38-review5.test.ts` (7, concorrência com barreira determinística, quarentena em execução, observadores),
+`tests/db/r38-review5-upgrade.test.ts` (2, banco DESCARTÁVEL: estado histórico construído no SCHEMA ANTERIOR por rollback real
+de 14 e 13 + SQL no formato antigo, depois `prisma migrate deploy` e o job real), `r38-review4.test.ts` (2 casos endurecidos),
+`r38-legacy-rollback.test.ts`/`r38-concurrency.test.ts`/`r37-rollback.test.ts` (sequência com a 14 e recusas). No SHA revisado
+(worktree + banco `_test` próprio; shim mínimo: só o ponto de pausa de teste no helper antigo e as colunas novas lidas como
+nulas) **11 de 27** falham — ver a tabela. Honestidade da reprodução: 2 dessas falhas (reabertura durante o trabalho; descarte da
+cobrança adicional) só divergem na CLASSIFICAÇÃO/auditoria nova — o SHA revisado já protegia a reabertura pelo instante e já encerrava a
+obrigação da cobrança adicional; as demais são defeitos de comportamento.
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | A 13 reabria a obrigação de pagamento estornado pelo agregado ANTIGO (`payment.refunded_out_unconfirmed`) e o helper aplicava os efeitos pelo status | **Corrigido.** `payment_refund_effects_proven`: só há efeito com saída confirmada por identidade ≥ pago, OU com o próprio gateway informando a situação terminal (transação de webhook/consulta). Sem prova ⇒ obrigação RETIDA (`refund_effects_hold = 'unproven_refund'`, auditada uma vez): pedido pago, cancelamento aprovado, estoque intacto; o pagamento NÃO regride e nada aplicado antes é desfeito; reserva (exposição), revisão (prontidão `refundedUnconfirmed` + retidos) e bloqueio de expedição mantidos. `completeApprovedCancellations` exige a mesma prova (o retry do cancelamento também não conclui). Reproduzido no schema anterior + upgrade real (H1: 50 sem id + mesma operação aprovada 50 + agregado antigo + queda): no SHA revisado o pedido era estornado. Controle positivo (H1P, total com id comprovado) converge; quando a prova chega depois (outro estorno aprovado cobrindo o total), o job converge. Escritor DIRETO de status sem prova passa a ficar retido (teste da 4ª revisão endurecido) |
+| 2 | O backfill da 13 excluía pedidos já estornados: estoque não devolvido depois do pedido não era recuperado | **Corrigido.** `order_refund_stock_pending` detecta além do status: pedido estornado, mercadoria que não saiu (sem envio, data de envio/entrega ou remessa postada) e reserva ativa ou consumida sem movimento de retorno. A 14 reabre a obrigação só do pagamento RESPONSÁVEL (o que liquidou; legado só com candidato único), auditada (`payment.refund_effects_reopened`, motivo `order_refunded_stock_pending`); só o job a cumpre, uma vez. Controles: estoque já devolvido e mercadoria expedida ficam intocados (a auditoria `stock_not_restored` não se repete); identidade e auditoria do pedido preservadas |
+| 3 | O trigger mantinha o mesmo instante em refunded → chargeback e o helper limpava a marca mesmo sem efeito | **Corrigido.** `refund_effects_version`: toda mudança para refunded/chargeback (e toda reabertura) gera obrigação NOVA (instante + versão; retenção zerada). O helper decide pelo que leu e só encerra/retém com a MESMA versão e status. `reconcileOrderForPayment` classifica o resultado: concluído (`moved`/`already`), DESCARTE legítimo auditado (`payment.refund_effects_discarded`: cobrança adicional, evento fora de ordem, pedido liquidado por outro pagamento, pedido cancelado) e PENDÊNCIA retida (`ambiguous_identity`, `status_changed`, `order_blocked`). Barreira determinística: trabalhador lê refunded/v1, outro fluxo confirma chargeback e cai antes dos efeitos, o antigo retoma ⇒ no SHA revisado devolvia `done: true` e apagava a obrigação do chargeback (pedido ficava pago para sempre); agora retém `status_changed`, a obrigação atual segue e o job converge (estoque e auditoria 1×). Reabertura durante o trabalho: o antigo não a confirma. O polling de órfãos passa pelo mesmo helper |
+| 4 | `recordRequestEvidence` descartava a lista quando o id externo mudava, mas `requestRefund` seguia (só o UUID local era revalidado) | **Corrigido.** Correlação recusada ⇒ `ConflictError` ao chamador; a transação decisória também revalida o id externo consultado. No SHA revisado a operação seguia, criava a reserva e fazia o POST para o NOVO id. Os observadores fazem o mesmo: `observeProviderRefunds` (webhook/consulta) não atribui nada (`correlation: rejected`) e `reconcileRefund` mantém a linha reservada com `query_correlation_changed`. **Classificação:** a troca do id externo de um pagamento aprovado só ocorre por ESCRITOR DIRETO/reparo — nenhum fluxo HTTP normal o faz (`attachProviderPayment` nunca sobrescreve um id existente); não é corrida HTTP |
+
+**Prontidão (`REFUNDS_UNCONFIRMED`):** efeitos retidos por motivo (sem prova de devolução total, identidade ambígua, status alterado,
+pedido incompatível), além dos contadores da 4ª revisão.
+
+**Upgrade:** a 14 adiciona versão/retenção, troca o trigger (obrigação nova a cada mudança), cria as funções de prova e de estoque
+pendente e reabre (com versão) os pedidos estornados com estoque pendente; obrigações reabertas pela 13 recebem versão e o serviço
+decide prova/retenção ao executá-las. **Rollback da 14 (fail-closed):** recusa com qualquer obrigação pendente ou retida (o código
+anterior aplicaria sem prova ou confirmaria por leitura antiga); requer drenagem.
+
+**Limites:** a prova pelo status terminal informado pelo gateway depende da semântica real do MP (R-06); efeitos retidos
+`unproven_refund`/`ambiguous_identity` exigem revisão humana sem fluxo de encerramento na interface; o legado sem identidade com
+mais de um candidato aprovado continua sem efeito automático. **Observação fora do escopo:** na 1ª execução local completa do E2E,
+`stage26a.spec.ts` (atendimento, "relógio recomeçou") falhou uma vez com erro de hidratação React #418 na fila do admin; o spec
+isolado passou (5/5) e a execução completa seguinte passou (107 + 3 pulados) — causa não identificada, código não tocado por este
+PR; registrado, não tratado como causa raiz. Sem mudança de interface do cliente nesta rodada (só texto da prontidão no painel).

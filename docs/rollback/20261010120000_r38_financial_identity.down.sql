@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261010120000_r38_financial_identity (R-38, revisão do Codex). Manual, junto com o rollback do CÓDIGO e
--- ANTES de qualquer rollback anterior (sequência: 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- ANTES de qualquer rollback anterior (sequência: 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
 -- FAIL-CLOSED: o código anterior (a) escolhe o pagamento do estorno pelo "mais recente", (b) aplica efeitos de pedido por
 -- orderId + status, (c) não conhece a obrigação de efeitos pendentes nem a revisão do legado e (d) só aceita UMA exceção por
 -- pagamento+tipo. Se o banco depender disso, reverter faria o código antigo agir errado → o script ABORTA sem alterar nada.

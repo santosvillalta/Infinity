@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261013120000_r38_refund_effects_obligation (R-38, 4ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES
--- do rollback de 20261012 (sequência: 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está
+-- do rollback de 20261012 (sequência: 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está
 -- aplicado). FAIL-CLOSED — o código anterior:
 --   · não conhece a obrigação durável dos efeitos de pagamento estornado/contestado: obrigação PENDENTE seria perdida
 --     (pedido pago com pagamento estornado, estoque não devolvido) ⇒ recusa se houver alguma;
@@ -15,6 +15,9 @@ DO $$ BEGIN
 END $$;
 LOCK TABLE "orders", "payments", "payment_refunds", "provider_refund_observations" IN SHARE ROW EXCLUSIVE MODE;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261014120000_r38_refund_effects_guard' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261014120000_r38_refund_effects_guard';
+  END IF;
   IF EXISTS (SELECT 1 FROM "payments" WHERE "refund_effects_due_at" IS NOT NULL) THEN
     RAISE EXCEPTION 'rollback recusado: há efeitos de estorno/contestação pendentes (pedido/estoque) — o código anterior não os concluiria';
   END IF;
