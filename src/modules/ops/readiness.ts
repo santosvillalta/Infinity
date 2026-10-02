@@ -67,8 +67,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "SITE_URL", area: "domínio", label: "Domínio público (NEXT_PUBLIC_SITE_URL)", status: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "BLOCKED" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "provisório — site fica noindex e sem URL de webhook" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
   if (!isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && !isPlaceholderUrl(env.AUTH_URL) && new URL(env.NEXT_PUBLIC_SITE_URL!).host !== new URL(env.AUTH_URL!).host)
     add({ id: "DOMAIN_MATCH", area: "domínio", label: "AUTH_URL e domínio público coincidem", status: "WARNING", detail: "hosts diferentes — confirme se é intencional" });
-  const mp = present(env.MP_ACCESS_TOKEN) && present(env.MP_PUBLIC_KEY);
-  add({ id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", status: mp ? ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "BLOCKED" : "READY") : "BLOCKED", detail: !mp ? "ausentes — sem pagamento online" : (env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "credencial de TESTE em produção" : "definidas", ref: "A3/D1" });
+  add(mpCredentialsCheck(env));
   add({ id: "MP_WEBHOOK_SECRET", area: "pagamento", label: "Segredo do webhook do Mercado Pago", status: present(env.MP_WEBHOOK_SECRET) ? "READY" : "BLOCKED", detail: present(env.MP_WEBHOOK_SECRET) ? "definido" : "ausente — nenhum webhook é aceito", ref: "A3/D1" });
   add({ id: "MP_WEBHOOK_URL", area: "pagamento", label: "URL pública do webhook", status: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? `${new URL(env.NEXT_PUBLIC_SITE_URL!).origin}/api/webhooks/mercadopago` : "depende do domínio (A6)", ref: "A6" });
   // 26C.3 (R-06): código de estorno/conciliação pronto NÃO é homologação. Só vira READY quando alguém registra, depois do
@@ -117,6 +116,22 @@ async function refundsCheck(): Promise<Check> {
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
     detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
 }
+/** Runtime de PRODUÇÃO (não teste/E2E/dev/prévia) — mesma regra para credenciais e Checkout Pro. */
+const isProdRuntime = (env: Env) => env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
+/**
+ * Credenciais do Mercado Pago. A-7 (homologação local): o prefixo NÃO identifica conta de teste — contas de TESTE também usam
+ * `APP_USR-`. `TEST-` continua bloqueando; instalação declarada de homologação (`MP_EXPECTED_ENVIRONMENT=homologation`) nunca
+ * fica READY (aviso fora de produção, bloqueio em runtime de produção). Fora disso o detalhe lembra que a conta é conferida
+ * pelo id (`MP_EXPECTED_ACCOUNT_ID`), nunca pelo prefixo. Só configuração: nada consulta o gateway.
+ */
+export function mpCredentialsCheck(env: Env): Check {
+  const base = { id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", ref: "A3/D1" };
+  if (!(present(env.MP_ACCESS_TOKEN) && present(env.MP_PUBLIC_KEY))) return { ...base, status: "BLOCKED", detail: "ausentes — sem pagamento online" };
+  if ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-")) return { ...base, status: "BLOCKED", detail: "credencial de TESTE em produção" };
+  if (env.MP_EXPECTED_ENVIRONMENT === "homologation")
+    return { ...base, status: isProdRuntime(env) ? "BLOCKED" : "WARNING", detail: "credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não distingue teste de produção" };
+  return { ...base, status: "READY", detail: "definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTED_ACCOUNT_ID)" };
+}
 /**
  * Checkout Pro — configuração (sem consultar o gateway). Desligado = READY (padrão). Ligado exige ambiente/conta ESPERADOS;
  * `homologation` em runtime de produção é BLOQUEADO (credencial de teste com cliente real); `production` exige K1/K6
@@ -129,8 +144,7 @@ export function checkoutProConfigCheck(env: Env): Check {
   const expected = env.MP_EXPECTED_ENVIRONMENT; const account = env.MP_EXPECTED_ACCOUNT_ID;
   if (expected !== "homologation" && expected !== "production") return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ENVIRONMENT (homologation|production) — nenhuma sessão é aberta" };
   if (!account || !/^\d{1,20}$/.test(account)) return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ACCOUNT_ID (id numérico da conta vendedora) — nenhuma sessão é aberta" };
-  const prodRuntime = env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
-  if (expected === "homologation" && prodRuntime) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
+  if (expected === "homologation" && isProdRuntime(env)) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
   const blockers = productionBlockers(expected);
   if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/CHECKOUT_PRO.md §5)` };
   return { ...base, status: expected === "homologation" ? "WARNING" : "READY", detail: `ligado em ${expected} (conta ${account}) — contratos pendentes: ${pending}` };

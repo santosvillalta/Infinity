@@ -4,6 +4,7 @@
  * docs/evidence/checkout-pro-homolog-fixes/) e passa com a correção:
  *  A-8. webhook de id que o gateway não conhece (404) → 200 sem efeito (antes: 500 e retentativas sem fim); credencial/queda
  *       continuam 500 e o evento continua reprocessável.
+ *  A-7. readiness: credencial `APP_USR-` de conta de TESTE (homologação declarada) nunca aparece como READY.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
@@ -13,6 +14,7 @@ import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import { GatewayCallError } from "@/modules/payments/ports/payment-gateway";
+import { runReadiness } from "@/modules/ops/readiness";
 
 const A = { id: "", email: "dora.cphf@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -72,5 +74,18 @@ describe("A-8 — webhook de pagamento que o gateway não conhece", () => {
     await expect(webhook("98765432103")).rejects.toThrow();
     fake.beforeGetCharge = null; fake.chargeGetDown.add("98765432104");
     await expect(webhook("98765432104")).rejects.toThrow();
+  });
+});
+
+describe("A-7 — readiness e credencial de conta de teste", () => {
+  const base = { MP_ACCESS_TOKEN: "APP_USR-0000-SIMULADO", MP_PUBLIC_KEY: "APP_USR-PUB-SIMULADO" };
+  const mpCheck = async (env: Record<string, string>) => (await runReadiness(env)).checks.find((c) => c.id === "MP_CREDENTIALS")!;
+  it("homologação declarada com token APP_USR- (conta de teste): aviso fora de produção, bloqueio em runtime de produção", async () => {
+    expect(await mpCheck({ ...base, MP_EXPECTED_ENVIRONMENT: "homologation" })).toMatchObject({ status: "WARNING", detail: expect.stringMatching(/TESTE/) });
+    expect(await mpCheck({ ...base, MP_EXPECTED_ENVIRONMENT: "homologation", NODE_ENV: "production" })).toMatchObject({ status: "BLOCKED" });
+  });
+  it("APP_USR- sem homologação declarada: READY, mas o detalhe diz que o prefixo não prova conta de produção; TEST- segue BLOCKED", async () => {
+    expect(await mpCheck(base)).toMatchObject({ status: "READY", detail: expect.stringMatching(/não distingue/) });
+    expect(await mpCheck({ ...base, MP_ACCESS_TOKEN: "TEST-123" })).toMatchObject({ status: "BLOCKED", detail: expect.stringMatching(/TESTE/) });
   });
 });
