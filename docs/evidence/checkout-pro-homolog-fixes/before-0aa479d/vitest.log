@@ -1,0 +1,442 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/checkout-pro-actions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pelo cookie do navegador: abre e devolve o link do Mercado Pago (host aceito)
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > limite de frequência por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > criação com resultado INCERTO (resposta perdida): sem erro, sem link, estado 'unknown' — nunca 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+prisma:error 
+Invalid `tx.checkoutSession.update()` invocation in
+<worktree>/src/modules/payments/checkout-sessions.service.ts:291:30
+
+  288 if (pref.externalReference !== s.external_reference) check = { check: "mismatch", detail: `reference_mismatch,${check.detail}` };
+  289 if (check.check === "match" && !isAllowedCheckoutUrl(pref.checkoutUrl)) check = { check: "unverified", detail: pref.checkoutUrl ? "checkout_url_not_allowed" : "checkout_url_missing" };
+  290 const ok = check.check === "match";
+→ 291 await tx.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_preference_id_check\"", severity: "ERROR", detail: Some("Failing row contains (5626690e-ead8-4377-ba76-7357e347f20a, ad78c643-3b69-49ad-a63d-ab6ba454f301, teste-cp, open, 7475, {credit_card,pix}, cps-5626690e-ead8-4377-ba76-7357e347f20a, INFS-6-5626690e-ead8-4377-ba76-7357e347f20a, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..., https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-02 23:57:33.464+00, null, null, 0, null, null, null, 2026-10-02 23:27:33.474+00, 2026-10-02 23:27:33.479732+00, 2026-10-02 23:32:33.464+00, null, 0, null, null, null)."), column: None, hint: None }), transient: false })
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[pagamento:checkout-pro] PrismaClientUnknownRequestError
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 7 recebido
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[pagamento:checkout-pro:analytics] Error
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > reaproveitamento: segunda chamada devolve o MESMO link, sem POST novo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > verifyCheckoutProAction > dono verifica (só consulta); sem acesso → não encontrado; limite por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > sem acesso / id forjado → /meus-pedidos, sem nenhuma consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 14 recebido
+
+ ❯ tests/db/checkout-pro-actions.test.ts (13 tests | 2 failed) 3652ms
+   × rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada 182ms
+     → expected 'http://localhost:3200' to be 'http://localhost:3000' // Object.is equality
+   ✓ rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta 304ms
+   × rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO 103ms
+     → expected 'https://localhost:3000/pedido/cafa313…' to be 'https://loja-homolog.exemplo.com.br/p…' // Object.is equality
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único)
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5: reembolso iniciado
+
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts (10 tests | 9 failed) 2717ms
+   × A-8 — webhook de pagamento que o gateway não conhece > Checkout Pro configurado: id inexistente no gateway (404) → 200 sem efeito, evento reprocessável 24ms
+     → gateway unknown: http_404
+   × A-8 — webhook de pagamento que o gateway não conhece > cobrança direta (sem Checkout Pro observável): 404 do gateway → 200 sem efeito 9ms
+     → gateway not_executed: http_404
+   × A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 226ms
+     → gateway unknown: http_404
+   × A-7 — readiness e credencial de conta de teste > homologação declarada com token APP_USR- (conta de teste): aviso fora de produção, bloqueio em runtime de produção 85ms
+     → expected { id: 'MP_CREDENTIALS', …(6) } to match object { status: 'WARNING', …(1) }
+(5 matching properties omitted from actual)
+   × A-7 — readiness e credencial de conta de teste > APP_USR- sem homologação declarada: READY, mas o detalhe diz que o prefixo não prova conta de produção; TEST- segue BLOCKED 64ms
+     → expected { id: 'MP_CREDENTIALS', …(6) } to match object { status: 'READY', …(1) }
+(5 matching properties omitted from actual)
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto 296ms
+     → closeUnknownRefund is not a function
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda 265ms
+     → closeUnknownRefund is not a function
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado 250ms
+     → closeUnknownRefund is not a function
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação 236ms
+     → closeUnknownRefund is not a function
+stdout | src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts (28 tests | 1 failed) 50ms
+   × criação da preferência > corpo: um item com o total, referência exclusiva, boleto excluído, até 12x, binary_mode=false, vigência e back_urls; sem notification_url 16ms
+     → expected { items: [ { …(5) } ], …(10) } to match object { …(10) }
+(1 matching property omitted from actual)
+stdout | tests/db/db-timezone.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/db-timezone.test.ts (2 tests | 2 failed) 170ms
+   × A-6 — fuso da sessão do banco > padrão do banco em America/Sao_Paulo: a aplicação usa UTC e now() do banco bate com o relógio (sem deslocamento de 3h) 94ms
+     → expected 'America/Sao_Paulo' to be 'UTC' // Object.is equality
+   × A-6 — fuso da sessão do banco > readiness: DATABASE_TIMEZONE confere o fuso efetivo da sessão 73ms
+     → expected undefined to match object { status: 'READY' }
+stdout | src/components/store/checkout/__tests__/payment-model.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/components/store/checkout/__tests__/payment-model.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/store/checkout/__tests__/payment-model.test.ts [ src/components/store/checkout/__tests__/payment-model.test.ts ]
+Error: Failed to load url ../payment-model (resolved id: ../payment-model) in <worktree>/src/components/store/checkout/__tests__/payment-model.test.ts. Does the file exist?
+ ❯ loadAndTransform ../../../../../..<repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts > criação da preferência > corpo: um item com o total, referência exclusiva, boleto excluído, até 12x, binary_mode=false, vigência e back_urls; sem notification_url
+AssertionError: expected { items: [ { …(5) } ], …(10) } to match object { …(10) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "auto_return": "approved",
+    "back_urls": Object {
+      "failure": "https://loja.exemplo/pedido/x/retorno-mp",
+      "pending": "https://loja.exemplo/pedido/x/retorno-mp",
+      "success": "https://loja.exemplo/pedido/x/retorno-mp",
+    },
+    "binary_mode": false,
+    "date_of_expiration": "2026-10-02T13:00:00.000Z",
+    "expiration_date_to": "2026-10-02T12:30:00.000Z",
+    "expires": true,
+    "external_reference": "INFS-123-00000000-0000-4000-8000-000000000001",
+    "items": Array [
+      Object {
+        "currency_id": "BRL",
+        "quantity": 1,
+        "unit_price": 123.45,
+      },
+    ],
+    "payer": Object {
+      "email": "a@b.c",
+    },
+    "payment_methods": Object {
+      "excluded_payment_types": Array [
+        Object {
+          "id": "ticket",
+        },
+-       Object {
+-         "id": "debit_card",
+-       },
+-       Object {
+-         "id": "prepaid_card",
+-       },
+-       Object {
+-         "id": "account_money",
+-       },
+      ],
+      "installments": 12,
+    },
+  }
+
+ ❯ src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts:28:15
+     26|   it("corpo: um item com o total, referência exclusiva, boleto excluíd…
+     27|     const b = preferenceBody(INPUT);
+     28|     expect(b).toMatchObject({ external_reference: REF, binary_mode: fa…
+       |               ^
+     29|       items: [{ quantity: 1, currency_id: "BRL", unit_price: 123.45 }]…
+     30|       payment_methods: { excluded_payment_types: [{ id: "ticket" }, { …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+AssertionError: expected 'http://localhost:3200' to be 'http://localhost:3000' // Object.is equality
+
+Expected: "http://localhost:3000"
+Received: "http://localhost:3200"
+
+ ❯ tests/db/checkout-pro-actions.test.ts:162:24
+    160|     expect(r.status).toBe(303);
+    161|     const loc = new URL(r.headers.get("location")!);
+    162|     expect(loc.origin).toBe(new URL(CS.checkoutReturnUrl(id)).origin);…
+       |                        ^
+    163|     expect(loc.pathname + loc.search).toBe(`/pedido/${id}?retorno=mp`);
+    164|     expect((await db.payment.findFirstOrThrow({ where: { orderId: id }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO
+AssertionError: expected 'https://localhost:3000/pedido/cafa313…' to be 'https://loja-homolog.exemplo.com.br/p…' // Object.is equality
+
+Expected: "https://loja-homolog.exemplo.com.br/pedido/cafa3137-ba1d-4ccc-ba5d-2df20a37cc1f?retorno=mp"
+Received: "https://localhost:3000/pedido/cafa3137-ba1d-4ccc-ba5d-2df20a37cc1f?retorno=mp"
+
+ ❯ tests/db/checkout-pro-actions.test.ts:187:39
+    185|     const r = await interna(id);
+    186|     expect(r.status).toBe(303);
+    187|     expect(r.headers.get("location")).toBe(`https://loja-homolog.exemp…
+       |                                       ^
+    188|     asBrowserOf(null);
+    189|     expect((await interna(id)).headers.get("location")).toBe("https://…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > Checkout Pro configurado: id inexistente no gateway (404) → 200 sem efeito, evento reprocessável
+GatewayCallError: gateway unknown: http_404
+ ❯ FakeCheckoutPro.getCharge tests/db/helpers/fake-checkout-pro.ts:85:19
+     83|     if (this.chargeGetDown.has(id)) throw new GatewayCallError("unknow…
+     84|     const c = this.charges.get(id);
+     85|     if (!c) throw new GatewayCallError("unknown", "http_404", 404);
+       |                   ^
+     86|     const snapshot = { ...c, raw: { ...c.raw } };
+     87|     if (this.afterReadBarrier) await this.afterReadBarrier(id);
+ ❯ observeChargeById src/modules/payments/checkout-charges.service.ts:315:22
+ ❯ viaCheckoutPro src/modules/payments/payments.service.ts:557:13
+ ❯ Module.handleWebhook src/modules/payments/payments.service.ts:622:56
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:53:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > cobrança direta (sem Checkout Pro observável): 404 do gateway → 200 sem efeito
+GatewayCallError: gateway not_executed: http_404
+ ❯ RefundMP.getPayment tests/db/helpers/fake-mp.ts:40:121
+
+ ❯ Module.handleWebhook src/modules/payments/payments.service.ts:623:34
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:63:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único)
+GatewayCallError: gateway unknown: http_404
+ ❯ FakeCheckoutPro.getCharge tests/db/helpers/fake-checkout-pro.ts:85:19
+     83|     if (this.chargeGetDown.has(id)) throw new GatewayCallError("unknow…
+     84|     const c = this.charges.get(id);
+     85|     if (!c) throw new GatewayCallError("unknown", "http_404", 404);
+       |                   ^
+     86|     const snapshot = { ...c, raw: { ...c.raw } };
+     87|     if (this.afterReadBarrier) await this.afterReadBarrier(id);
+ ❯ observeChargeById src/modules/payments/checkout-charges.service.ts:315:22
+ ❯ viaCheckoutPro src/modules/payments/payments.service.ts:557:13
+ ❯ Module.handleWebhook src/modules/payments/payments.service.ts:622:56
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:70:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-7 — readiness e credencial de conta de teste > homologação declarada com token APP_USR- (conta de teste): aviso fora de produção, bloqueio em runtime de produção
+AssertionError: expected { id: 'MP_CREDENTIALS', …(6) } to match object { status: 'WARNING', …(1) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "detail": StringMatching /TESTE/,
+-   "status": "WARNING",
++   "detail": "definidas",
++   "status": "READY",
+  }
+
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:88:81
+     86|   const mpCheck = async (env: Record<string, string>) => (await runRea…
+     87|   it("homologação declarada com token APP_USR- (conta de teste): aviso…
+     88|     expect(await mpCheck({ ...base, MP_EXPECTED_ENVIRONMENT: "homologa…
+       |                                                                                 ^
+     89|     expect(await mpCheck({ ...base, MP_EXPECTED_ENVIRONMENT: "homologa…
+     90|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-7 — readiness e credencial de conta de teste > APP_USR- sem homologação declarada: READY, mas o detalhe diz que o prefixo não prova conta de produção; TEST- segue BLOCKED
+AssertionError: expected { id: 'MP_CREDENTIALS', …(6) } to match object { status: 'READY', …(1) }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "detail": StringMatching /não distingue/,
++   "detail": "definidas",
+    "status": "READY",
+  }
+
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:92:33
+     90|   });
+     91|   it("APP_USR- sem homologação declarada: READY, mas o detalhe diz que…
+     92|     expect(await mpCheck(base)).toMatchObject({ status: "READY", detai…
+       |                                 ^
+     93|     expect(await mpCheck({ ...base, MP_ACCESS_TOKEN: "TEST-123" })).to…
+     94|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto
+TypeError: closeUnknownRefund is not a function
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:121:29
+    119|     expect((await row(o.refundId)).status).toBe("unknown");           …
+    120|     expect(await exposure(o.paymentId)).toBe(1_500);
+    121|     const r = await Refunds.closeUnknownRefund(admin, o.refundId, PROV…
+       |                             ^
+    122|     expect(r).toMatchObject({ changed: true, releasedCents: 1_000 });
+    123|     expect(await row(o.refundId)).toMatchObject({ status: "failed", fa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda
+TypeError: closeUnknownRefund is not a function
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:131:26
+    129|   it("recusas: sem justificativa/prova, cedo demais, consulta falhou, …
+    130|     const o = await stuck();
+    131|     await expect(Refunds.closeUnknownRefund(admin, o.refundId, { justi…
+       |                          ^
+    132|     await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, …
+    133|     mp.listFails = new GatewayCallError("unknown", "timeout");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado
+TypeError: closeUnknownRefund is not a function
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:144:26
+    142|     const o = await stuck();
+    143|     mp.panel(o.ext, 1_000);
+    144|     await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, …
+       |                          ^
+    145|     expect((await row(o.refundId)).status).toBe("unknown");
+    146|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯
+
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação
+TypeError: closeUnknownRefund is not a function
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:150:26
+    148|     const o = await stuck();
+    149|     await db.paymentRefund.update({ where: { id: o.refundId }, data: {…
+    150|     await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, …
+       |                          ^
+    151|     const ok = await opened();
+    152|     const ext = fake.pay(ok.pref); mp.paidOf.set(ext, ok.total); await…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/15]⎯
+
+ FAIL  tests/db/db-timezone.test.ts > A-6 — fuso da sessão do banco > padrão do banco em America/Sao_Paulo: a aplicação usa UTC e now() do banco bate com o relógio (sem deslocamento de 3h)
+AssertionError: expected 'America/Sao_Paulo' to be 'UTC' // Object.is equality
+
+Expected: "UTC"
+Received: "America/Sao_Paulo"
+
+ ❯ tests/db/db-timezone.test.ts:30:20
+     28|     try {
+     29|       const [s] = await app.$queryRaw<{ tz: string; t: Date }[]>`SELEC…
+     30|       expect(s.tz).toBe("UTC");
+       |                    ^
+     31|       expect(Math.abs(s.t.getTime() - Date.now())).toBeLessThan(60_000…
+     32|     } finally { await app.$disconnect(); }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/15]⎯
+
+ FAIL  tests/db/db-timezone.test.ts > A-6 — fuso da sessão do banco > readiness: DATABASE_TIMEZONE confere o fuso efetivo da sessão
+AssertionError: expected undefined to match object { status: 'READY' }
+
+- Expected: 
+Object {
+  "status": "READY",
+}
+
++ Received: 
+undefined
+
+ ❯ tests/db/db-timezone.test.ts:36:15
+     34|   it("readiness: DATABASE_TIMEZONE confere o fuso efetivo da sessão", …
+     35|     const c = (await runReadiness({})).checks.find((x) => x.id === "DA…
+     36|     expect(c).toMatchObject({ status: "READY" });
+       |               ^
+     37|   });
+     38| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/15]⎯
+
+ Test Files  5 failed (5)
+      Tests  14 failed | 39 passed (53)
+   Start at  23:27:29
+   Duration  10.31s (transform 1.21s, setup 70ms, collect 2.17s, tests 6.59s, environment 1ms, prepare 349ms)
+

@@ -9,7 +9,8 @@ export const paymentsConfig = {
    * A-8 (homologação local): notificação de recurso que o gateway NÃO conhece (404). Responde 200 sem efeito e o evento fica
    * reprocessável, mas as consultas são LIMITADAS: o MESMO evento reentregue consulta no máximo 2 vezes (o 2º 404 o encerra) e o
    * MESMO id de recurso consulta no máximo `maxLookupsPerResource` vezes na janela — depois disso, sem consulta (200, encerrado).
-   * Pagamento real que só passe a existir depois continua coberto pela descoberta/conciliação periódica, não pelo webhook.
+   * Conta SÓ consultas que deram 404; nunca limita id que a loja já conhece (cobrança local ou observação do Checkout Pro) nem
+   * consulta bem-sucedida. Pagamento que só passe a existir depois continua coberto pela descoberta/conciliação periódica.
    */
   webhookNotFound: { maxLookupsPerResource: 5, windowHours: 24 },
   /**

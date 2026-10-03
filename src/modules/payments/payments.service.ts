@@ -564,7 +564,12 @@ async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { 
   return { accepted: true, duplicated, processed: false, reason: r.reason, httpStatus: 200 };
 }
 
-/** Marca (prefixo do `error` da inbox) de consulta que o gateway respondeu 404 — base do limite de tentativas (A-8). */
+/** A-8: recurso que a loja já conhece — cobrança local ou observação do Checkout Pro (por id da cobrança ou da merchant order). */
+async function knownResource(id: string) {
+  if (await db.payment.findFirst({ where: { externalId: id }, select: { id: true } })) return true;
+  return !!(await db.checkoutChargeObservation.findFirst({ where: { OR: [{ externalId: id }, { merchantOrderId: id }] }, select: { id: true } }));
+}
+/** Marca (prefixo do `error` da inbox) de consulta que o gateway respondeu 404 — a ÚNICA coisa que o limite conta (A-8). */
 const WEBHOOK_NOT_FOUND = "recurso inexistente no gateway (404)";
 export type WebhookOutcome = { accepted: boolean; duplicated: boolean; processed: boolean; reason?: string; changed?: boolean; paymentId?: string; httpStatus: 200 | 400 | 401 | 413 | 415 };
 
@@ -610,13 +615,17 @@ export async function handleWebhook(provider: string, headers: Record<string, st
   }
 
   try {
-    // A-8: id que o gateway já respondeu 404 várias vezes na janela → sem nova consulta (limite de tentativas; nada é decidido)
-    const nf = paymentsConfig.webhookNotFound;
-    const recent404 = await db.webhookInbox.count({ where: { provider, body: { path: ["dataId"], equals: check.resourceId }, error: { startsWith: WEBHOOK_NOT_FOUND },
-      receivedAt: { gte: new Date(Date.now() - nf.windowHours * 3_600_000) } } });
-    if (recent404 >= nf.maxLookupsPerResource) {
-      await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: `${WEBHOOK_NOT_FOUND} — limite de consultas atingido, sem nova consulta` } });
-      return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
+    // A-8: limite de consultas a id que o gateway NÃO conhece. Conta SÓ consultas que deram 404 (marca própria no `error`;
+    // consulta bem-sucedida e evento suspenso não contam) e NUNCA se aplica a recurso que a loja já conhece (cobrança local
+    // ou observação de cobrança/merchant order do Checkout Pro): pagamento real é processado em TODAS as notificações.
+    if (!(await knownResource(check.resourceId))) {
+      const nf = paymentsConfig.webhookNotFound;
+      const recent404 = await db.webhookInbox.count({ where: { provider, body: { path: ["dataId"], equals: check.resourceId }, error: { startsWith: WEBHOOK_NOT_FOUND },
+        receivedAt: { gte: new Date(Date.now() - nf.windowHours * 3_600_000) } } });
+      if (recent404 >= nf.maxLookupsPerResource) {
+        await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: `consulta suspensa — ${nf.maxLookupsPerResource} respostas 404 do gateway para este id em ${nf.windowHours} h` } });
+        return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
+      }
     }
     if (merchantOrder) {
       const { observeMerchantOrderById } = await import("./checkout-charges.service");

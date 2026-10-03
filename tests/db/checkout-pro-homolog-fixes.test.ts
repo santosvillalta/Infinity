@@ -15,6 +15,7 @@ import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
 import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
+import * as CC from "@/modules/payments/checkout-charges.service";
 import { GatewayCallError } from "@/modules/payments/ports/payment-gateway";
 import { runReadiness } from "@/modules/ops/readiness";
 import * as Refunds from "@/modules/payments/refunds.service";
@@ -91,7 +92,48 @@ describe("A-8 — webhook de pagamento que o gateway não conhece", () => {
     for (let i = 0; i < 9; i++) expect(await send(b, `e${i}`)).toMatchObject({ httpStatus: 200, processed: false, reason: "pagamento inexistente no gateway" });
     expect(fake.getChargeCalls - c1).toBe(5);
     expect((await ev(b, "e8")).processedAt).not.toBeNull();
-    expect((await ev(b, "e8")).error).toMatch(/limite de consultas/);
+    expect((await ev(b, "e8")).error).toMatch(/consulta suspensa/);
+  });
+  it("limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix", status: "pending" });
+    const c0 = fake.getChargeCalls;
+    const steps: Record<string, unknown>[] = [{}, { status: "approved" }, {}, { status: "approved", statusDetail: "partially_refunded" }, {}, { status: "in_mediation" }, {}, {}];
+    for (const patch of steps) {
+      if (Object.keys(patch).length) fake.set(id, patch);
+      expect(await webhook(id)).toMatchObject({ accepted: true, processed: true, httpStatus: 200 });
+    }
+    expect(fake.getChargeCalls - c0).toBe(steps.length);                     // nenhuma notificação ficou sem consulta
+    expect(await db.webhookInbox.count({ where: { provider: "teste", body: { path: ["dataId"], equals: id } } })).toBe(steps.length);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+  it("pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    const real = fake.charges.get(id)!; fake.charges.delete(id);             // o gateway ainda não mostra a cobrança
+    for (let i = 0; i < 5; i++) expect(await webhook(id)).toMatchObject({ httpStatus: 200, processed: false });
+    fake.charges.set(id, real);
+    await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" });   // a descoberta periódica a torna conhecida
+    expect(await db.payment.count({ where: { externalId: id } })).toBe(1);
+    const c0 = fake.getChargeCalls;
+    for (let i = 0; i < 3; i++) expect(await webhook(id)).toMatchObject({ processed: true, httpStatus: 200 });
+    expect(fake.getChargeCalls - c0).toBe(3);
+  });
+  it("consultas BEM-SUCEDIDAS nunca contam: id que o gateway conhece e a loja não (8 notificações) é consultado em todas", async () => {
+    Pay.setCheckoutProObservableForTests(false);                              // fluxo da cobrança direta
+    const id = "98765432113";
+    mp.charges.push({ externalId: id, key: `k-${id}`, ref: "INF-0-alheia", amountCents: 1_234, method: "pix", status: "approved" });
+    const spy = mp.getPayment.bind(mp); let lookups = 0;
+    mp.getPayment = async (x: string) => { lookups += 1; return spy(x); };
+    for (let i = 0; i < 8; i++) expect(await webhook(id)).toMatchObject({ httpStatus: 200, processed: false, reason: "pagamento desconhecido" });
+    expect(lookups).toBe(8);
+  });
+  it("só consultas que DERAM 404 contam: eventos suspensos pelo limite não somam à contagem", async () => {
+    const id = "98765432112";
+    for (let i = 0; i < 8; i++) await webhook(id);
+    const rows = await db.webhookInbox.findMany({ where: { provider: "teste", body: { path: ["dataId"], equals: id } }, select: { error: true } });
+    expect(rows.filter((r) => r.error?.startsWith("recurso inexistente no gateway (404)"))).toHaveLength(5);   // = consultas feitas
+    expect(rows.filter((r) => r.error?.startsWith("consulta suspensa"))).toHaveLength(3);
   });
   it("credencial recusada (401) e queda continuam 500 (exceção): o gateway reenvia", async () => {
     fake.beforeGetCharge = async () => { throw new GatewayCallError("unknown", "http_401", 401); };
