@@ -46,7 +46,12 @@ Durante o teste, `curl` para `api.mercadopago.com` retornou **403 vazio**, e foi
 
 Estorno **total** externo pelo painel (passo 9, ainda não decidido: com A-10 vira o caminho oficial e precisa ser provado); Pix (geração e abandono); parcelamento com totais maiores (K7); cancelamento com cobrança pendente (K2); segunda aprovação como exceção; concorrência; disputa (K4); relatórios (K5).
 
-## 6. Achados no PR #9 (nenhum corrigido)
+## 6. Achados no PR #9
+
+> **Situação em 03/10/2026:** A-1, A-2, A-3, A-5, A-6, A-7, A-8 e A-10 corrigidos no código da mesma branch (commits e evidência em
+> `CHECKOUT_PRO.md` §16 e `docs/evidence/checkout-pro-homolog-fixes/`); A-9 aplicado em `HOMOLOGACAO_R06.md` §11.6; **A-4 sem
+> mudança** (análise e proposta para decisão do dono, `CHECKOUT_PRO.md` §16; R-44). As correções foram provadas com Mercado Pago
+> SIMULADO — **nenhuma delas comprova contrato real**; R-06 e K1–K8 seguem pendentes; as seções 4 e 5 continuam abertas.
 
 Cada item traz a evidência e a correção **sugerida**, para ser confirmada contra o código antes de implementar.
 

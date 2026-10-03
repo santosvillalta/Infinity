@@ -1,0 +1,40 @@
+diff --git a/tests/db/checkout-pro-a10.test.ts b/tests/db/checkout-pro-a10.test.ts
+index 038c8fc..3b2c561 100644
+--- a/tests/db/checkout-pro-a10.test.ts
++++ b/tests/db/checkout-pro-a10.test.ts
+@@ -55,11 +55,11 @@ beforeEach(() => {
+   fake = new FakeCheckoutPro(); mp = new RefundMP();
+   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
+   Pay.setGatewayForTests(mp); Pay.setCheckoutProObservableForTests(true); Pay.setRefundEffectsBarrierForTests(null);
+-  Refunds.setCheckoutProRefundChannelForTests(null);
++  (Refunds as unknown as { setCheckoutProRefundChannelForTests?: (c: unknown) => void }).setCheckoutProRefundChannelForTests?.(null);
+ });
+ afterAll(async () => {
+   CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
+-  Refunds.setCheckoutProRefundChannelForTests(null);
++  (Refunds as unknown as { setCheckoutProRefundChannelForTests?: (c: unknown) => void }).setCheckoutProRefundChannelForTests?.(null);
+   await truncateAll(); await db.$disconnect();
+ });
+ 
+@@ -93,7 +93,7 @@ describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor
+   });
+   it("reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo", async () => {
+     const o = await paid();
+-    Refunds.setCheckoutProRefundChannelForTests("infinity");
++    (Refunds as unknown as { setCheckoutProRefundChannelForTests?: (c: unknown) => void }).setCheckoutProRefundChannelForTests?.("infinity");
+     const r = await Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: o.paymentId, reason: "adjustment", amountCents: 500, idempotencyKey: `a10-rev-${o.paymentId}` });
+     expect(r.status).toBe("succeeded");
+     expect(mp.posts).toBe(1);
+@@ -165,10 +165,10 @@ describe("A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Merca
+   });
+   it("estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5", async () => {
+     const o = await paid();
+-    Refunds.setCheckoutProRefundChannelForTests("infinity");                                 // linha antiga, criada antes da decisão
++    (Refunds as unknown as { setCheckoutProRefundChannelForTests?: (c: unknown) => void }).setCheckoutProRefundChannelForTests?.("infinity");                                 // linha antiga, criada antes da decisão
+     mp.refundModes = ["http_401"];
+     const u = await Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: o.paymentId, reason: "adjustment", amountCents: 1_000, idempotencyKey: `a10-u-${o.paymentId}` });
+-    Refunds.setCheckoutProRefundChannelForTests(null);
++    (Refunds as unknown as { setCheckoutProRefundChannelForTests?: (c: unknown) => void }).setCheckoutProRefundChannelForTests?.(null);
+     expect(u.status).toBe("unknown");
+     await panelRefund(o, o.total, true);
+     expect((await db.paymentRefund.findUniqueOrThrow({ where: { id: u.refundId } })).status).toBe("unknown");

@@ -13,7 +13,8 @@
 | Decisão | Origem |
 |---|---|
 | Preferences API, `binary_mode=false` | dono do projeto |
-| Cartão de crédito (à vista e parcelado até 12x) e Pix; boleto excluído (`excluded_payment_types=[ticket]` + banco recusa) | dono |
+| Cartão de crédito (à vista e parcelado até 12x) e Pix; boleto excluído. Preferência exclui `ticket`, `debit_card`, `prepaid_card` e `account_money` (lista curta, A-3 — ampliar só com evidência); banco recusa | dono |
+| Estorno de pagamento do Checkout Pro **só no painel do Mercado Pago**; a Infinity lê e reflete (A-10, 02/10/2026) | dono |
 | Reserva de estoque de 30 min = vigência da preferência, SEM extensão automática | dono |
 | Aprovação tardia pelo tratamento existente (realoca estoque ou `paid_without_stock`; pedido cancelado → `paid_on_cancelled_order`) | dono |
 | Prazo vencido não prova "não pagável"; nenhuma substituição automática de sessão incerta | dono |
@@ -162,7 +163,7 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
 | K5 | Relatórios "Dinheiro em conta"/"Liberações": campos (id, `external_reference`), cobertura | Conciliação por relatório NÃO implementada (nenhum relatório lista pendentes/recusados) |
 | K6 | `live_mode`/`is_test` observados com a conta esperada em cada ambiente | §5 |
 | K7 | `transaction_amount` = valor da preferência, inclusive parcelado com juros do comprador | Divergência = `held_amount` |
-| K8 | Meios exibidos com `excluded_payment_types=[ticket]` (saldo, carteira, débito podem aparecer) | Meio fora de cartão de crédito/Pix = `held_method` |
+| K8 | Meios exibidos com `excluded_payment_types=[ticket, debit_card, prepaid_card, account_money]` (a preferência é aceita sem 400? saldo e pré-pago somem? — na homologação local apareceram com só `ticket`) | Meio fora de cartão de crédito/Pix = `held_method` |
 
 Outras incógnitas registradas: idempotência de `POST /checkout/preferences` pela chave (por isso não há reenvio); qual link
 vale em homologação (`init_point` × `sandbox_init_point` — usa-se `init_point`, conforme as contas de teste); formato do id de
@@ -351,3 +352,67 @@ a retenção persistente aplicada) e exige também a observação anterior `link
 `OLD.verdict = NEW.verdict = 'linked'`. Consequência deliberada: disputa registrada numa cobrança retida (ou que só foi ligada
 nesta mesma escrita) fica aberta até uma consulta posterior sobre a cobrança ligada — ou revisão humana; atrasos só mantêm o
 bloqueio. Reproduções: 6 de 7 falham em `b800162`, todas financeiras (`rev2-b800162/`).
+
+## 16. Correções da homologação local (`docs/HOMOLOGACAO_LOCAL_RESULTADOS.md` §6) — sobre `0aa479d`
+
+Commits na mesma branch, um por achado; evidência de falha antes/passa depois em `docs/evidence/checkout-pro-homolog-fixes/`.
+**Nada disto comprova contrato do Mercado Pago real:** R-06 e K1–K8 continuam pendentes e `MP_HOMOLOGATED_AT` vazio.
+
+| Achado | O que mudou | Commit |
+|---|---|---|
+| A-1 | Retorno do Mercado Pago redireciona para `NEXT_PUBLIC_SITE_URL` (mesmo helper da `back_url`), nunca para a URL interna atrás de proxy/túnel; nenhum cabeçalho de proxy é confiável | `885386b` |
+| A-2 | Com o Checkout Pro oferecido (`checkoutProOffered()`, regra única também da página do pedido), a etapa "Pagamento" só informa: "cartão de crédito … ou Pix, conforme disponível", no Mercado Pago depois de finalizar; nenhum meio é enviado. Desligado = nada muda | `34730f5`, `0c8f5ff` |
+| A-3 | Preferência exclui `ticket`, `debit_card`, `prepaid_card`, `account_money` (decisão do dono). `held_method` continua a defesa. K8 aberto | `cc0bee1` |
+| A-5 | Ação auditada "Encerrar como não executado" para estorno `unknown` SEM id do gateway (ver "Estorno `unknown`: encerramento") | `fb0f652`, `6011423` |
+| A-6 | Sessão do banco da aplicação em UTC (`-c TimeZone=UTC`); `options` na própria `DATABASE_URL` prevalece (comportamento do `pg`, verificado) → readiness `DATABASE_TIMEZONE` confere o fuso efetivo | `4020c92` |
+| A-7 | Readiness: `APP_USR-` não prova conta de produção; com `MP_EXPECTED_ENVIRONMENT=homologation` o item é WARNING (BLOCKED em runtime de produção); `TEST-` segue BLOCKED | `3510d36` |
+| A-8 | Webhook cujo recurso o gateway não conhece (404) → 200 sem efeito, evento reprocessável; limite: 2 consultas por evento e 5 por id em 24 h, contando SÓ consultas que deram 404 e nunca para id conhecido (cobrança local/observação). 401/403/5xx/timeout seguem 500 | `93d1813`, `8225d37`, `93ba8a2` |
+| A-10 | Estorno do Checkout Pro só no painel do Mercado Pago (abaixo) | `0421f04`, `b75c748` |
+| A-4 | **Não alterado** — análise abaixo, para decisão do dono | — |
+
+### Estorno do Checkout Pro só no painel do Mercado Pago (A-10)
+- **Padrão:** `checkoutProConfig.refundChannel = "provider_panel"`. Voltar a `"infinity"` exige mudança de código revisada (nunca
+  variável de ambiente). O código de estorno não foi apagado; cobrança direta e outros meios não mudam.
+- **Servidor:** `requestRefund` (caminho único de pedido, pagamento, cancelamento do pós-venda, devolução e modo manual) recusa estorno
+  NOVO de cobrança de sessão do Checkout Pro antes de consultar o gateway e de novo sob o lock do pagamento. Replay de chave já usada
+  e conciliação de estornos existentes seguem. Mensagem: "o estorno é feito só no painel do Mercado Pago. A Infinity atualiza sozinha".
+- **Telas:** pedido e pós-venda não têm botão de estorno para essas cobranças — só a orientação "Estorne no painel do Mercado Pago;
+  a Infinity atualiza sozinha".
+- **Estornos feitos no Mercado Pago:** uma linha por estorno ("Estorno de R$ X feito no Mercado Pago", situação, identificação no
+  Mercado Pago, "visto pela Infinity em"), na seção Pagamento do pedido e no Reembolso do pós-venda. Fonte: `provider_refund_observations`,
+  alimentada pela leitura que já existia (notificação de pagamento e job de convergência). Nada depende de ação humana. A data do
+  estorno **no Mercado Pago** não é guardada hoje (exigiria migration — não feita); a tela mostra quando a Infinity o viu.
+- **Motivo (opcional):** por estorno observado, com `refunds.execute`; guardado como evento de auditoria `provider_refund.note`
+  (o último vale; vazio apaga) — **sem migration**, sem alterar valor, situação nem o limite.
+- **Cancelamento depois do estorno total no painel (SIMULADO, NÃO provado):** em teste, o pagamento vira estornado, o pedido vira
+  estornado e a venda volta ao estoque (pedido não expedido). A solicitação de cancelamento aprovada **não se conclui sozinha** —
+  a regra do R-38 exige estorno do ledger ligado à solicitação (nenhuma associação externa é inventada); a equipe a conclui
+  ("Concluída"), auditado. **Ainda não provado com o Mercado Pago real: estorno total externo e notificação real de estorno.**
+- **Estornos `unknown` antigos** (criados antes do A-10, como o da homologação) continuam reservados e só saem pela ação do A-5.
+
+### Estorno `unknown`: encerramento (A-5)
+Um POST de estorno recusado com status HTTP (ex.: 401) vira `unknown` sem id do gateway; a conciliação nunca o resolve. A ação
+"Encerrar como não executado (com prova)" (painel do pedido/pós-venda, `refunds.execute`) exige justificativa (≥ 20 caracteres),
+referência da prova externa, confirmação, linha `unknown` sem id do gateway e sem revisão, idade ≥ 60 min e uma consulta NOVA e
+bem-sucedida da lista de estornos (gravada como evidência). O teto continua somando todo estorno que o gateway lista sem vínculo
+(`payment_refund_exposure`) — só é liberado o que o Mercado Pago não mostra. Auditoria `refund.unknown_closed`.
+
+**Recusa por estorno sem vínculo de MESMO valor** (pode ser este; sem id não há prova). Procedimento MANUAL (mesmo texto da tela):
+1) no painel do Mercado Pago, abra o pagamento e confira o estorno de mesmo valor (data, hora e origem); 2) registre o que conferiu
+na observação interna do pedido; 3) não faça outro estorno — o valor continua reservado (o lado seguro); 4) leve o caso ao
+responsável técnico: **a liberação depende de decisão do dono do projeto — não há fluxo no sistema** (limite do R-38,
+`HANDOFF_26C.md`).
+
+### Análise do A-4 (`live_mode` não separa teste de produção) — sem mudança, para decisão
+- **Observado:** pagamento de conta de TESTE com `live_mode = true`; merchant order com `is_test = true`.
+- **Proteções do PR #8 NÃO usam `live_mode`.** No código-base do PR #8 (`f83fc48`) o campo só aparece na lista de campos guardados
+  como evidência bruta do pagamento (`safeRaw`, `mercadopago-gateway.ts`); nenhuma decisão de estorno, teto, identidade, expedição ou conciliação o lê
+  (conferível com `git grep -n "live_mode\|liveMode\|is_test" f83fc48 -- src config prisma`).
+- **Quem usa é o Checkout Pro (K6):** `evaluateObservedEnvironment` compara o observado com `observedByEnvironment` (hoje `null`
+  nos dois ambientes): homologação aceita `unverified`; produção bloqueia sessão até K6 comprovado e valores gravados por código.
+- **Risco:** gravar `liveMode: true` nos dois ambientes tornaria o campo inútil para separar teste de produção.
+- **Proposta (não implementada):** 1) separar ambiente pela CONTA esperada (`collector_id` = `MP_EXPECTED_ACCOUNT_ID`, conferência que
+  já existe; contas de teste têm ids próprios) e pelo `is_test` da merchant order (`true` em teste; `false` esperado em produção —
+  confirmar na Trilha B); 2) em produção, exigir merchant order com `is_test = false` antes de ligar cobrança; 3) `live_mode` passa a
+  ser só registro; 4) homologação = `{ liveMode: true, isTest: true }` gravado só por mudança de código revisada com a evidência.
+  Impacto: só o Checkout Pro (desligado); rollback = reverter o commit (valores voltam a `null`, produção volta a bloquear).

@@ -529,7 +529,13 @@ cada resposta possível.
 - Painel do MP → Webhooks: tópicos **Pagamentos** e **Ordens comerciais**, URL `https://<host>/api/webhooks/mercadopago`, segredo no
   cofre. A Infinity NÃO envia `notification_url` na preferência.
 - Retorno: `https://<host>/pedido/<id>/retorno-mp` (montado pela loja). Compras em janela anônima logada como **comprador de teste**.
-- Worker rodando (job `checkout-pro`). `pnpm ops:readiness`: `CHECKOUT_PRO` = WARNING (homologação), nunca BLOCKED.
+- Worker rodando (job `checkout-pro`). `pnpm ops:readiness`: `CHECKOUT_PRO` = WARNING (homologação), nunca BLOCKED;
+  `MP_CREDENTIALS` = WARNING com `MP_EXPECTED_ENVIRONMENT=homologation` (o token de conta de teste também é `APP_USR-`, A-7).
+- **Banco em UTC (A-6):** `DATABASE_TIMEZONE` = READY no readiness. A aplicação fixa a sessão em UTC; não ponha `options` de fuso na
+  `DATABASE_URL` (prevalece sobre a aplicação). Na homologação local o banco estava em America/Sao_Paulo e deslocava horários.
+- **`NEXT_PUBLIC_SITE_URL` = o host público do túnel/proxy (A-1):** retorno do Mercado Pago e redirecionamento usam esse valor.
+- **`.env` sem aspas em volta do token** (ou remova-as nos comandos de apoio: `tr -d "'\""`): com aspas, `curl` recebe 403 vazio e
+  parece bloqueio de rede (diagnóstico errado da homologação local). A Infinity lê sem as aspas.
 
 ### 11.3 Cenários com credenciais de TESTE (Trilha A) — o que cada um prova
 Consultas de evidência (somente leitura):
@@ -547,15 +553,17 @@ SELECT id, external_id, checkout_session_id, method, status, amount_cents FROM p
 | CP-03 | Cartão recusado (OTHE/FUND) e depois aprovado na MESMA preferência | 2 cobranças na sessão; pedido pago pela aprovada | N cobranças |
 | CP-04 | Cartão CONT (`in_process`) | `in_analysis`; retorno "pending" não confirma | — |
 | CP-05 | Pix gerado (fica pendente em teste) e abandono | cobrança `pending`; nenhum efeito; sessão vira `term_elapsed` no prazo | K2 parcial (anotar se o link/Pix continuam pagáveis) |
-| CP-06 | Meios exibidos na página do MP | anotar todos os meios oferecidos (boleto ausente? saldo/carteira/débito?) | **K8** |
+| CP-06 | Meios exibidos na página do MP | a preferência exclui `ticket`, `debit_card`, `prepaid_card`, `account_money` (A-3): conferir que é CRIADA (sem 400 → senão sessão `unknown`) e anotar todos os meios oferecidos (saldo e pré-pago apareceram com só `ticket`) | **K8** |
 | CP-07 | Pagamento com saldo/carteira (se exibido) | `held_method`, nenhum efeito, pendência no painel | K8 |
 | CP-08 | Resposta perdida na criação (bloquear a saída no proxy do ambiente isolado só durante o POST) | sessão `unknown`; reabrir não faz POST; descoberta acha a preferência | K1 (busca de preferências), idempotência anotada |
 | CP-09 | Duas abas / duplo clique | 1 sessão; a 2ª aba recebe o mesmo link | — |
 | CP-10 | Duas aprovações na mesma preferência (2 abas pagando) | 2ª vira exceção "sem vínculo" visível; sem estorno automático | — |
 | CP-11 | Webhook: reenvio, fora de ordem, `merchant_order`, assinatura inválida | 1 efeito; `merchant_order` assinado → descoberta; inválido → 401 | **K3** (anotar se `merchant_order` vem assinado e com `x-request-id`) |
 | CP-12 | Fechar o navegador antes do retorno; webhook desativado | confirmação pelo job (≤ 5 min na primeira hora) | K1 (busca de pagamentos) |
-| CP-13 | Estorno parcial e total pelo painel da Infinity (cartão à vista e parcelado) | ledger + prova; parcial preservado; total → pedido estornado 1× | (R-38) |
-| CP-14 | Estorno no painel do MP | evidência por id; teto correto | (R-38) |
+| CP-13 | **Infinity NÃO estorna Checkout Pro (A-10):** pedido e pós-venda sem botão de estorno, só a orientação; tentar pelo servidor (ex.: cancelamento aprovado de pedido pago) é recusado sem POST | nenhum estorno criado no ledger nem no MP | — |
+| CP-14 | **Estorno PARCIAL no painel do MP** (cartão à vista e parcelado) | linha "Estorno de R$ X feito no Mercado Pago" sem ação humana; pagamento `partially_refunded`; pedido continua pago; teto correto; motivo opcional registrável (auditoria) | (R-38) — parcial já observado na homologação local |
+| CP-14b | **Estorno TOTAL no painel do MP** (ainda NÃO provado) | pagamento e pedido estornados 1×; estoque volta (pedido não expedido); `unknown` antigo segue reservado; cancelamento aprovado NÃO se conclui sozinho — a equipe conclui | (R-38); notificação real de estorno: anotar se chega e com qual tópico |
+| CP-19 | Notificação simulada do painel (id inexistente) e reenvios | 200 sem efeito; no máximo 2 consultas por evento e 5 por id/24 h (só 404 contam); pagamento real nunca limitado | — (A-8) |
 | CP-15 | Cancelar o pedido com Pix pendente | expiração pedida; cancelamento do Pix lido de volta; pagamento depois → `paid_on_cancelled_order` | **K2** (anotar se a preferência expirada ainda aceita pagamento) |
 | CP-16 | Conta errada (token de OUTRA conta de teste) | `/users/me` diverge → nenhum POST; sessão `failed` (`account_mismatch`) | — |
 | CP-17 | Contestação | se simulável; senão limitação registrada | **K4** |
@@ -564,9 +572,9 @@ SELECT id, external_id, checkout_session_id, method, status, amount_cents FROM p
 ### 11.4 Liberação por meio de pagamento
 | Meio | Trilha A (teste) prova | Exige operação REAL (Trilha B, autorização separada do dono) |
 |---|---|---|
-| Cartão à vista | CP-01, 03, 04, 09–16 | 1 compra real de baixo valor aprovada + estorno total; registrar `live_mode`/`is_test` de PRODUÇÃO (K6 produção) |
+| Cartão à vista | CP-01, 03, 04, 09–16, 14b, 19 | 1 compra real de baixo valor aprovada + estorno total **pelo painel do MP** (A-10); registrar `live_mode`/`is_test` de PRODUÇÃO (K6 produção) |
 | Cartão parcelado | CP-02 (K7), CP-13 | 1 compra real parcelada com juros do comprador (K7 em produção) + estorno |
-| Pix | geração, abandono, cancelamento (CP-05, CP-15) | Pix real pago (webhook real), pago depois do prazo da preferência (K2), estorno total e parcial |
+| Pix | geração, abandono, cancelamento (CP-05, CP-15) | Pix real pago (webhook real), pago depois do prazo da preferência (K2), estorno total e parcial **pelo painel do MP**. Até lá a loja diz "Pix, conforme disponível" |
 | Contestação | — | aceite formal do dono como limitação (K4) |
 Boleto: excluído da preferência (não homologar). Produção só abre sessão com K1 e K6 comprovados e os valores de K6 gravados
 por código revisado (`CHECKOUT_PRO.md` §5). `MP_HOMOLOGATED_AT` só com o dono assinando quais meios foram liberados.
@@ -575,3 +583,22 @@ por código revisado (`CHECKOUT_PRO.md` §5). `MP_HOMOLOGATED_AT` só com o dono
 Além da §6.1: pedido confirmado a partir do retorno sem consulta; cobrança ligada a outra sessão/pedido; segunda aprovação sem
 exceção visível; link oferecido para sessão `unknown`/`term_elapsed`/`env_mismatch`; qualquer POST de preferência repetido para a
 mesma sessão.
+
+### 11.6 Divergências da homologação local (02/10/2026, `HOMOLOGACAO_LOCAL_RESULTADOS.md`) — o que muda neste roteiro (A-9)
+
+| Observado | Consequência / correção | Situação |
+|---|---|---|
+| **Estorno por API recusado em teste** (401 "Unauthorized use of live credentials", código 7) — D4 | Pela decisão A-10 o estorno do Checkout Pro é feito **só no painel do Mercado Pago**; a Infinity não chama a API de estorno para essas cobranças. CP-13/CP-14/CP-14b acima | Estorno parcial pelo painel observado; **total externo e notificação real de estorno: NÃO provados** |
+| **`live_mode = true` em conta de teste**; merchant order `is_test = true` — A-4/K6 | `live_mode` não separa teste de produção. Nada foi alterado: análise e proposta em `CHECKOUT_PRO.md` §16 (as proteções do PR #8 não usam `live_mode`). Anotar sempre os dois campos | Decisão do dono pendente; K6 aberto |
+| **Página do MP ofereceu saldo e pré-pago** — A-3/K8 | Preferência passa a excluir `debit_card`, `prepaid_card`, `account_money` além de `ticket` (CP-06) | K8 aberto (conferir na próxima rodada) |
+| **Retorno caiu em `https://localhost:3000`** atrás do túnel — A-1 | Redirecionamento usa `NEXT_PUBLIC_SITE_URL` (§11.2) | Corrigido no código; conferir na próxima rodada |
+| **Banco em America/Sao_Paulo deslocou horários** — A-6 | Sessão da aplicação em UTC + readiness `DATABASE_TIMEZONE` (§11.2) | Corrigido no código |
+| **Webhook de id desconhecido → 500** (simulação do painel) — A-8 | 200 sem efeito, com limite de consultas (CP-19) | Corrigido no código |
+| **Readiness só reconhecia `TEST-`** — A-7 | `APP_USR-` de teste com homologação declarada = WARNING (§11.2) | Corrigido no código |
+| **Estorno `unknown` preso** (401 sem id) — A-5 | Ação "Encerrar como não executado (com prova)"; recusa explicada se houver estorno sem vínculo de mesmo valor (`CHECKOUT_PRO.md` §16) | Corrigido no código |
+| Aspas no `.env` → 403 vazio no `curl` | §11.2 | Diagnóstico corrigido |
+
+Continuam **abertos, sem explicação** (não afirmar como provado): `merchant_order` real chegou com 502 e nunca apareceu no túnel nem
+no app; nenhuma notificação real de `payment` foi vista; simulador acusou timeout com o app respondendo 500 em 741 ms. **Não testados:**
+estorno total externo, Pix (geração e abandono), parcelamento com totais maiores (K7), cancelamento com cobrança pendente (K2),
+segunda aprovação como exceção, concorrência, disputa (K4), relatórios (K5).

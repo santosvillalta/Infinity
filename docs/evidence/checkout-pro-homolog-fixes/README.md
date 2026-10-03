@@ -36,3 +36,25 @@ Os mesmos testes passam no código corrigido (veja o resumo do PR).
 "pagamento online ainda não está ativo". Com o gateway pronto (caso da homologação) ela oferecia Pix e Boleto, o que o teste
 unitário `payment-model.test.ts` cobre.
 `e2e-a2-after.log`: a suíte inteira passa (6/6). As capturas de tela não são versionadas (padrão do E2E).
+
+## A-8 — limite de consultas: só 404 contam, pagamento conhecido nunca é limitado
+
+`a8-limit-mutations.log`: os testes do A-8 contra três mutações do serviço e contra a correção atual.
+
+| Mutação | Testes que falham |
+|---|---|
+| M1: o limite conta todas as notificações do id, não só as que deram 404 | 3 (entre eles "consultas bem-sucedidas nunca contam") |
+| M2: conta tudo e sem isenção de recurso conhecido | 5 (inclusive "pagamento real com 8 notificações processado em todas") |
+| M3: só 404, mas sem isenção (versão `8225d37`) | 1 ("pagamento que deu 404 cinco vezes e depois ficou conhecido") |
+| Correção atual | nenhum (9 de 9 passam) |
+
+## A-10 — estorno do Checkout Pro só no painel do Mercado Pago
+
+`before-a10-93ba8a2/`: `tests/db/checkout-pro-a10.test.ts` no commit anterior ao A-10 (`93ba8a2`), com `shim-a10.py`. O shim só
+torna opcional a função de teste que fixa o canal de estorno (`shim.diff`). Resultado: **6 testes falham e 3 passam (9)**.
+
+- **Falham:** o padrão do painel não existe; o servidor aceitou o estorno pelo pedido e pelo cancelamento; a lista de estornos
+  feitos no Mercado Pago não existe (`listObservedProviderRefunds is not a function`).
+- **Passam:** comportamento que já existia e que o teste documenta. A solicitação de cancelamento não se conclui sozinha depois
+  do estorno externo (regra do R-38), o `unknown` antigo segue reservado, e o caminho de estorno pela Infinity existe quando a
+  reversão está ligada.
