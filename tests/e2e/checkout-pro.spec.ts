@@ -186,6 +186,25 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await ctx.close();
     });
   }
+
+  test("A-10 pós-venda (desktop e celular): cancelamento aprovado de pedido pago pelo Checkout Pro — só a orientação, sem botão de estorno", async ({ browser }) => {
+    expect(paidOrders.length).toBeGreaterThan(1);
+    const { requestId } = fx<{ requestId: string }>("--cancel-request", paidOrders[1]);
+    const { ctx, page } = await admin(browser);
+    for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+      await page.setViewportSize(viewport);
+      await page.goto(`/admin/pos-venda/${requestId}`);
+      const notice = page.locator("[data-checkout-pro-refund-notice]").first();
+      await expect(notice).toContainText("Estorne no painel do Mercado Pago; a Infinity atualiza sozinha.");
+      await expect(notice).toContainText("Comportamento simulado em teste — ainda NÃO provado com o Mercado Pago real");
+      await expect(page.getByRole("button", { name: /Estornar|Reembolsar|Cancelar com estorno/ })).toHaveCount(0);
+      await expect(page.locator("[data-observed-refund]")).toContainText("Estorno de R$ 5,00 feito no Mercado Pago");
+      await noOverflow(page);
+      await notice.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/a10-posvenda-cancelamento-${label}.png`, fullPage: true });
+    }
+    await ctx.close();
+  });
 });
 
 /**

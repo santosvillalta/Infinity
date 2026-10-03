@@ -12,6 +12,7 @@
  *   --panel-refund <orderId> --cents <n>
  *                                   estorno feito no "painel do Mercado Pago" (A-10): a lista de estornos que o gateway devolveria
  *                                   entra pelo MESMO caminho da leitura automática (incorporateProviderRefunds) → { providerRefundId }
+ *   --cancel-request <orderId>      solicitação de CANCELAMENTO do Fábio para o pedido, aprovada pelo admin do seed → { requestId }
  */
 import { db } from "@/lib/db";
 import { assertNotProduction } from "@/lib/runtime-guard";
@@ -19,6 +20,8 @@ import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import { fixturePay, readControl, writeControl, type FxControl } from "@/integrations/payments/fixture/fixture-checkout-pro";
 import { incorporateProviderRefunds } from "@/modules/payments/refunds.service";
+import { changeAfterSalesStatus, createAfterSalesRequest } from "@/modules/after-sales/after-sales.service";
+import { roles } from "@config/roles";
 
 const EMAIL = "fabio.teste@exemplo.com";
 const ADDR = { zip: "04567-000", street: "Rua de Teste", number: "250", district: "Bairro Teste", city: "São Paulo", state: "SP" };
@@ -62,6 +65,14 @@ async function main() {
     await incorporateProviderRefunds(p.id, p.externalId!, [{ providerRefundId, amountCents: Number(arg("--cents") ?? "500"), status: "approved", createdAt: new Date() }], "e2e_fixture");
     return out({ providerRefundId });
   }
+  const cancelFor = arg("--cancel-request");
+  if (cancelFor) {
+    const o = await db.order.findUniqueOrThrow({ where: { id: cancelFor }, select: { number: true, customerId: true } });
+    const admin = { id: (await db.user.findFirstOrThrow({ where: { email: "admin@infinity.local" } })).id, email: "", name: "", roles: ["admin"], permissions: [...roles.admin] } as never;
+    const r = await createAfterSalesRequest(o.customerId!, { orderNumber: String(o.number), type: "cancel", reason: "changed_mind", details: "E2E A-10: pedido pago pelo Checkout Pro." });
+    await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: 1 });
+    return out({ requestId: r.id });
+  }
   const st = arg("--state");
   if (st) {
     const o = await db.order.findUniqueOrThrow({ where: { id: st }, select: { status: true } });
@@ -69,6 +80,6 @@ async function main() {
     const sessions = await db.checkoutSession.findMany({ where: { orderId: st }, select: { state: true, preferenceId: true } });
     return out({ orderStatus: o.status, payments, sessions, createCalls: readControl().createCalls });
   }
-  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId> | --stuck-refund <orderId> | --panel-refund <orderId> --cents <n>");
+  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId> | --stuck-refund <orderId> | --panel-refund <orderId> --cents <n> | --cancel-request <orderId>");
 }
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });
