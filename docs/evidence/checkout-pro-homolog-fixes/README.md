@@ -58,3 +58,24 @@ torna opcional a função de teste que fixa o canal de estorno (`shim.diff`). Re
 - **Passam:** comportamento que já existia e que o teste documenta. A solicitação de cancelamento não se conclui sozinha depois
   do estorno externo (regra do R-38), o `unknown` antigo segue reservado, e o caminho de estorno pela Infinity existe quando a
   reversão está ligada.
+
+## Revisão independente de `a89c0e1`
+
+`review-a89c0e1/`. Mercado Pago SIMULADO; nada aqui comprova contrato real.
+
+- `before-sha.txt` / `before-vitest.log`: os testes NOVOS rodados contra o código de `a89c0e1` (sem nenhuma mudança em `src/`).
+  - **A-8 (defeito real):** falha — o 404 de pagamento CONHECIDO respondia 200 (`promise resolved … instead of rejecting`).
+  - **A-10 corrida no modo manual e trava de produção:** falham porque o ponto de teste/trava não existiam.
+  - **A-5 (a), (b), (c):** passam — o código já estava correto; faltava cobertura. A prova é por mutação (abaixo).
+- `after-vitest.log`: `checkout-pro-homolog-fixes` + `checkout-pro-a10` com as correções: 30 de 30 passam.
+- `mutations.log`: cada guarda removida do código corrigido e os testes rodados de novo. As 7 mutações são detectadas:
+
+| Mutação | Teste que falha |
+|---|---|
+| A-5 (a): sem recusa de `unknown` com id do gateway | (a) — o encerramento libera R$ 7,00 que saíram (`releasedCents: 700`) |
+| A-5 (b): sem revalidação do id externo | (b) — encerra com o id externo trocado |
+| A-5 (c): sem gravar a evidência `close_unknown` | (c) — o estorno do painel visto só na consulta não vira observação |
+| A-10: sem a barreira sob trava | corrida no modo manual |
+| A-10: sem a pré-checagem | "recusados ANTES de qualquer consulta" (`listRefunds` passa a ser chamado) |
+| A-8: 404 de recurso conhecido volta a 200 | "404 de pagamento CONHECIDO continua 500" |
+| sem a trava de produção do canal de estorno | "em NODE_ENV=production lança erro" |

@@ -366,7 +366,7 @@ Commits na mesma branch, um por achado; evidência de falha antes/passa depois e
 | A-5 | Ação auditada "Encerrar como não executado" para estorno `unknown` SEM id do gateway (ver "Estorno `unknown`: encerramento") | `fb0f652`, `6011423` |
 | A-6 | Sessão do banco da aplicação em UTC (`-c TimeZone=UTC`); `options` na própria `DATABASE_URL` prevalece (comportamento do `pg`, verificado) → readiness `DATABASE_TIMEZONE` confere o fuso efetivo | `4020c92` |
 | A-7 | Readiness: `APP_USR-` não prova conta de produção; com `MP_EXPECTED_ENVIRONMENT=homologation` o item é WARNING (BLOCKED em runtime de produção); `TEST-` segue BLOCKED | `3510d36` |
-| A-8 | Webhook cujo recurso o gateway não conhece (404) → 200 sem efeito, evento reprocessável; limite: 2 consultas por evento e 5 por id em 24 h, contando SÓ consultas que deram 404 e nunca para id conhecido (cobrança local/observação). 401/403/5xx/timeout seguem 500 | `93d1813`, `8225d37`, `93ba8a2` |
+| A-8 | Webhook cujo recurso o gateway E a loja não conhecem (404) → 200 sem efeito, evento reprocessável; limite: 2 consultas por evento e 5 por id em 24 h, contando SÓ consultas que deram 404. Recurso que a loja JÁ conhece (cobrança local/observação): nenhum limite e 404 continua 500 (revisão de `a89c0e1`). 401/403/5xx/timeout seguem 500 | `93d1813`, `8225d37`, `93ba8a2`, revisão de `a89c0e1` |
 | A-10 | Estorno do Checkout Pro só no painel do Mercado Pago (abaixo) | `0421f04`, `b75c748` |
 | A-4 | **Não alterado** — análise abaixo, para decisão do dono | — |
 
@@ -402,6 +402,30 @@ bem-sucedida da lista de estornos (gravada como evidência). O teto continua som
 na observação interna do pedido; 3) não faça outro estorno — o valor continua reservado (o lado seguro); 4) leve o caso ao
 responsável técnico: **a liberação depende de decisão do dono do projeto — não há fluxo no sistema** (limite do R-38,
 `HANDOFF_26C.md`).
+
+### Revisão independente de `a89c0e1` — correções e riscos registrados
+Evidência (falha antes/passa depois e mutações): `docs/evidence/checkout-pro-homolog-fixes/review-a89c0e1/`. Tudo com Mercado Pago
+SIMULADO; nada aqui comprova contrato real (R-06 e K1–K8 pendentes).
+
+| Item | O que mudou |
+|---|---|
+| A-8 (média) | O `catch` do 404 respondia 200 e, no 2º 404 do mesmo evento, ENCERRAVA o evento para qualquer recurso: estorno/disputa de pagamento já conhecido notificado durante um 404 transitório se perdia (o reenvio virava "duplicado"). Agora 200/encerramento só para recurso que a loja não conhece (`knownResource`; falha na conferência = conhecido); conhecido → 500 sem a marca de 404, o gateway reenvia |
+| A-5 (média) | Testes para as três guardas de `closeUnknownRefund` que sobreviviam a mutação: recusa com id do gateway (`provider_refund_id`/`legacy`), revalidação do id externo, gravação da evidência `close_unknown`. Código já estava correto |
+| A-10 (baixa) | Teste da corrida no modo manual (cobrança do Checkout Pro aprovada entre a pré-checagem e a transação — ponto de teste `setRefundPrecheckBarrierForTests`) e contagem de `listRefunds` (a pré-checagem recusa ANTES de consultar o gateway) |
+| Ganchos de teste | `setCheckoutProRefundChannelForTests` e `setRefundPrecheckBarrierForTests` lançam erro com `NODE_ENV=production` |
+
+Riscos registrados SEM mudança de código (RISK_REGISTER):
+- **R-46 — exclusões da preferência recusadas (400) travam o pagamento.** O adaptador trata 400 da criação como `unknown`
+  (R-38); com o Checkout Pro ligado a etapa de pagamento não oferece a cobrança direta (A-2), então o cliente fica sem como pagar.
+  Não verificado no Mercado Pago real (K8). **O CP-06 é o primeiro passo da próxima homologação**; 400 = parar e voltar a
+  `["ticket"]` por mudança de código revisada.
+- **R-47 — contagem do limite do webhook sem índice e `webhook_inbox` sem retenção.** A contagem (`body->dataId`, `error`,
+  `received_at`) percorre as linhas do provedor a cada notificação de id ainda desconhecido; nada apaga a inbox. Índice e
+  retenção exigem migration — decisão futura.
+- **R-48 — parâmetro `options` (`-c TimeZone=UTC`) pode ser recusado por poolers** (PgBouncer e similares: "unsupported startup
+  parameter"), derrubando a conexão. Não testado; conferir no provedor escolhido antes de produção.
+- **R-49 — A-7 só bloqueia com a homologação declarada.** Credencial `APP_USR-` de conta de teste sem
+  `MP_EXPECTED_ENVIRONMENT=homologation` aparece READY (o prefixo não distingue; a conta é conferida pelo id só com o Checkout Pro).
 
 ### Análise do A-4 (`live_mode` não separa teste de produção) — sem mudança, para decisão
 - **Observado:** pagamento de conta de TESTE com `live_mode = true`; merchant order com `is_test = true`.
