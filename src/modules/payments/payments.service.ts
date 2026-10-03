@@ -564,6 +564,8 @@ async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { 
   return { accepted: true, duplicated, processed: false, reason: r.reason, httpStatus: 200 };
 }
 
+/** Marca (prefixo do `error` da inbox) de consulta que o gateway respondeu 404 — base do limite de tentativas (A-8). */
+const WEBHOOK_NOT_FOUND = "recurso inexistente no gateway (404)";
 export type WebhookOutcome = { accepted: boolean; duplicated: boolean; processed: boolean; reason?: string; changed?: boolean; paymentId?: string; httpStatus: 200 | 400 | 401 | 413 | 415 };
 
 /**
@@ -608,6 +610,14 @@ export async function handleWebhook(provider: string, headers: Record<string, st
   }
 
   try {
+    // A-8: id que o gateway já respondeu 404 várias vezes na janela → sem nova consulta (limite de tentativas; nada é decidido)
+    const nf = paymentsConfig.webhookNotFound;
+    const recent404 = await db.webhookInbox.count({ where: { provider, body: { path: ["dataId"], equals: check.resourceId }, error: { startsWith: WEBHOOK_NOT_FOUND },
+      receivedAt: { gte: new Date(Date.now() - nf.windowHours * 3_600_000) } } });
+    if (recent404 >= nf.maxLookupsPerResource) {
+      await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: `${WEBHOOK_NOT_FOUND} — limite de consultas atingido, sem nova consulta` } });
+      return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
+    }
     if (merchantOrder) {
       const { observeMerchantOrderById } = await import("./checkout-charges.service");
       const r = await observeMerchantOrderById(check.resourceId);
@@ -661,8 +671,10 @@ export async function handleWebhook(provider: string, headers: Record<string, st
     // painel). Não é falha nossa: 200 sem efeito, para o gateway não repetir sem fim. O evento continua SEM processedAt (um
     // reenvio reprocessa) e nada é decidido pela ausência — a descoberta/conciliação periódica segue cobrindo o pagamento.
     // Credencial (401/403), 5xx, timeout e qualquer outro erro continuam 500 (o gateway reenvia).
+    // O MESMO evento reentregue que volta a dar 404 é ENCERRADO (processedAt): no máximo 2 consultas por evento.
     if (e instanceof GatewayCallError && e.httpStatus === 404) {
-      await db.webhookInbox.update({ where: key, data: { error: "recurso inexistente no gateway (404) — sem efeito" } }).catch(() => undefined);
+      const again = duplicated && (await db.webhookInbox.findUnique({ where: key, select: { error: true } }))?.error?.startsWith(WEBHOOK_NOT_FOUND);
+      await db.webhookInbox.update({ where: key, data: { error: `${WEBHOOK_NOT_FOUND} — sem efeito`, ...(again ? { processedAt: new Date() } : {}) } }).catch(() => undefined);
       return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
     }
     // fica SEM processedAt → o reenvio do gateway (ou a conciliação) tenta de novo; o erro guardado é genérico

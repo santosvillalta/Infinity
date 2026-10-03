@@ -3,7 +3,7 @@
  * `0aa479d`. Banco `_test`, Mercado Pago SIMULADO. Cada bloco falha no SHA revisado (evidência em
  * docs/evidence/checkout-pro-homolog-fixes/) e passa com a correção:
  *  A-8. webhook de id que o gateway não conhece (404) → 200 sem efeito (antes: 500 e retentativas sem fim); credencial/queda
- *       continuam 500 e o evento continua reprocessável.
+ *       continuam 500 e o evento continua reprocessável; consultas a id inexistente têm limite (2 por evento, 5 por id/janela).
  *  A-5. estorno `unknown` sem id do gateway (POST recusado com 401) pode ser ENCERRADO como não executado por ação humana
  *       auditada, com justificativa, prova e consulta nova ao gateway; estorno externo continua contando no teto.
  *  A-7. readiness: credencial `APP_USR-` de conta de TESTE (homologação declarada) nunca aparece como READY.
@@ -72,6 +72,26 @@ describe("A-8 — webhook de pagamento que o gateway não conhece", () => {
     expect(await webhook(id)).toMatchObject({ processed: true });
     expect(await charges(o.orderId)).toHaveLength(1);
     expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+  it("limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita)", async () => {
+    // eventos com id FIXO (reentrega do mesmo evento): o gateway simulado padrão gera um id novo a cada notificação
+    mp.verifyWebhook = (_h, _b, q) => ({ valid: true, externalEventId: `${q["data.id"]}:${q.ts}`, resourceId: q["data.id"] ?? null });
+    const send = (id: string, ts: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ type: "payment", data: { id } }), { "data.id": id, ts });
+    const ev = (id: string, ts: string) => db.webhookInbox.findUniqueOrThrow({ where: { provider_externalId: { provider: "teste", externalId: `${id}:${ts}` } } });
+    // mesmo evento: 1ª consulta (reprocessável), 2ª consulta encerra, 3ª reentrega = duplicado já tratado, SEM consulta
+    const a = "98765432110"; const c0 = fake.getChargeCalls;
+    expect(await send(a, "1")).toMatchObject({ httpStatus: 200, processed: false });
+    expect((await ev(a, "1")).processedAt).toBeNull();
+    expect(await send(a, "1")).toMatchObject({ httpStatus: 200, processed: false, duplicated: true });
+    expect((await ev(a, "1")).processedAt).not.toBeNull();
+    expect(await send(a, "1")).toMatchObject({ httpStatus: 200, duplicated: true });
+    expect(fake.getChargeCalls - c0).toBe(2);
+    // mesmo id em eventos DIFERENTES: no máximo 5 consultas na janela; depois, 200 sem consulta e evento encerrado
+    const b = "98765432111"; const c1 = fake.getChargeCalls;
+    for (let i = 0; i < 9; i++) expect(await send(b, `e${i}`)).toMatchObject({ httpStatus: 200, processed: false, reason: "pagamento inexistente no gateway" });
+    expect(fake.getChargeCalls - c1).toBe(5);
+    expect((await ev(b, "e8")).processedAt).not.toBeNull();
+    expect((await ev(b, "e8")).error).toMatch(/limite de consultas/);
   });
   it("credencial recusada (401) e queda continuam 500 (exceção): o gateway reenvia", async () => {
     fake.beforeGetCharge = async () => { throw new GatewayCallError("unknown", "http_401", 401); };
