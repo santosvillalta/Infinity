@@ -31,8 +31,17 @@ type Tx = Prisma.TransactionClient;
 export const CHECKOUT_PRO_REFUND_MESSAGE = "Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago. A Infinity atualiza sozinha — nada foi estornado aqui.";
 type RefundChannel = "provider_panel" | "infinity";
 let refundChannelOverride: RefundChannel | null = null;
-/** Testes: simula a reversão deliberada (`checkoutProConfig.refundChannel = "infinity"`) sem mudar a configuração. */
-export function setCheckoutProRefundChannelForTests(c: RefundChannel | null) { refundChannelOverride = c; }
+/** Testes: simula a reversão deliberada (`checkoutProConfig.refundChannel = "infinity"`) sem mudar a configuração. Nunca em produção. */
+export function setCheckoutProRefundChannelForTests(c: RefundChannel | null) {
+  if (process.env.NODE_ENV === "production") throw new Error("setCheckoutProRefundChannelForTests é só para testes");
+  refundChannelOverride = c;
+}
+let refundPrecheckBarrier: (() => Promise<void>) | null = null;
+/** Testes: ponto entre a pré-checagem (sem trava) e a transação que decide — prova a barreira sob trava (A-10). */
+export function setRefundPrecheckBarrierForTests(fn: typeof refundPrecheckBarrier) {
+  if (fn && process.env.NODE_ENV === "production") throw new Error("setRefundPrecheckBarrierForTests é só para testes");
+  refundPrecheckBarrier = fn;
+}
 export const checkoutProRefundChannel = (): RefundChannel => refundChannelOverride ?? checkoutProConfig.refundChannel;
 /** Canal de estorno de UM pagamento: cobrança de sessão do Checkout Pro segue a decisão A-10; as demais, a Infinity. */
 export function refundChannelFor(p: { checkoutSessionId: string | null }): RefundChannel {
@@ -261,6 +270,7 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
         throw new ConflictError("A identificação deste pagamento no Mercado Pago mudou durante a conferência. Nada foi estornado — recarregue a página e confira o pagamento.", "payment");
     }
   }
+  await refundPrecheckBarrier?.();
   const prepared = await db.$transaction(async (tx) => {
     // pedido travado ANTES de olhar a chave: o 2º clique simultâneo espera e reencontra o estorno do 1º
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${i.orderId}::uuid FOR UPDATE`;

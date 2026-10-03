@@ -8,7 +8,7 @@
  *  4. estorno externo PARCIAL e TOTAL (simulados): pagamento, pedido, estoque e cancelamento aprovado.
  * Tudo aqui é SIMULADO: estorno total externo e notificação real de estorno NÃO estão provados no Mercado Pago (R-06).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, truncateAll } from "./setup";
 import { admin, customer, onHand, orderFor, setupStore } from "./helpers/stage25";
 import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
@@ -55,7 +55,7 @@ beforeEach(() => {
   fake = new FakeCheckoutPro(); mp = new RefundMP();
   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
   Pay.setGatewayForTests(mp); Pay.setCheckoutProObservableForTests(true); Pay.setRefundEffectsBarrierForTests(null);
-  Refunds.setCheckoutProRefundChannelForTests(null);
+  Refunds.setCheckoutProRefundChannelForTests(null); Refunds.setRefundPrecheckBarrierForTests(null);
 });
 afterAll(async () => {
   CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
@@ -72,6 +72,8 @@ describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor 
   });
   it("pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado", async () => {
     const o = await paid();
+    let lists = 0; const list = mp.listRefunds.bind(mp);
+    mp.listRefunds = async (ext: string) => { lists += 1; return list(ext); };
     const before = { posts: mp.posts, refunds: await db.paymentRefund.count({ where: { paymentId: o.paymentId } }) };
     await expect(Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: o.paymentId, reason: "adjustment", amountCents: 500, idempotencyKey: `a10-p-${o.paymentId}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
     await expect(Refunds.requestRefund(admin, { orderId: o.orderId, reason: "adjustment", idempotencyKey: `a10-o-${o.paymentId}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
@@ -80,6 +82,7 @@ describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor 
     await expect(Refunds.requestRefund(admin, { orderId: o.orderId, reason: "adjustment", idempotencyKey: `a10-m-${o.paymentId}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
     mp.configured = true;
     expect(mp.posts).toBe(before.posts);
+    expect(lists).toBe(0);                                                                   // revisão de a89c0e1: recusa ANTES de consultar o gateway
     expect(await db.paymentRefund.count({ where: { paymentId: o.paymentId } })).toBe(before.refunds);
     expect((await payOf(o.paymentId)).status).toBe("approved");
   });
@@ -90,6 +93,28 @@ describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor 
     await expect(executeCancellation(admin, { requestId: r.id, idempotencyKey: `a10-c-${r.id}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
     expect(mp.posts).toBe(0);
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("approved");
+  });
+  it("revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado", async () => {
+    const o = await orderFor(A.id, A.email, "awaiting_payment");
+    await CS.openCheckoutSession(o.orderId);
+    const pref = fake.prefs.at(-1)! as Pref;
+    mp.configured = false;                                                                   // sem gateway: o estorno seria manual_pending
+    let ext = "";
+    Refunds.setRefundPrecheckBarrierForTests(async () => { ext = fake.pay(pref); await webhook(ext); });   // pré-checagem já passou sem alvo
+    await expect(Refunds.requestRefund(admin, { orderId: o.orderId, reason: "adjustment", idempotencyKey: `a10-race-${o.orderId}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
+    mp.configured = true;
+    const p = await db.payment.findFirstOrThrow({ where: { orderId: o.orderId, externalId: ext } });
+    expect(p).toMatchObject({ status: "approved", checkoutSessionId: expect.any(String) });   // a corrida aconteceu de fato
+    expect(await db.paymentRefund.count({ where: { orderId: o.orderId } })).toBe(0);
+    expect(mp.posts).toBe(0);
+  });
+  it("revisão de a89c0e1 — a simulação do canal é só para testes: em NODE_ENV=production lança erro", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(() => Refunds.setCheckoutProRefundChannelForTests("infinity")).toThrow(/só para testes/);
+      expect(() => Refunds.setCheckoutProRefundChannelForTests(null)).toThrow(/só para testes/);
+    } finally { vi.unstubAllEnvs(); }
+    expect(Refunds.checkoutProRefundChannel()).toBe("provider_panel");
   });
   it("reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo", async () => {
     const o = await paid();
