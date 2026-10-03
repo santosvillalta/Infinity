@@ -5,7 +5,7 @@ import { fromDecimal, formatBRL } from "@/lib/money";
 import { changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { authorizeReturn, cancelReturn, createReturnShipment, inspectReturnItem, receiveReturn, resolveQuarantine } from "@/modules/returns/returns.service";
-import { cancelManualRefund, closeUnknownRefund, confirmManualRefund, requestRefund, verifyRefundWithGateway } from "@/modules/payments/refunds.service";
+import { cancelManualRefund, closeUnknownRefund, confirmManualRefund, requestRefund, setObservedRefundNote, verifyRefundWithGateway } from "@/modules/payments/refunds.service";
 import { refreshTrackingAsAdmin } from "@/modules/shipping/tracking.service";
 import { STATUS_PUBLIC } from "@config/after-sales";
 import { ValidationError } from "@/lib/errors";
@@ -140,6 +140,17 @@ export async function closeUnknownRefundAction(fd: FormData) {
     if (s(fd, "confirm") !== "1") throw new ValidationError("Confirme que conferiu no painel do Mercado Pago.", "confirm");
     const out = await closeUnknownRefund(u, String(fd.get("refundId") ?? ""), { justification: s(fd, "justification") ?? "", externalEvidence: s(fd, "externalEvidence") ?? "" });
     msg = `Estorno encerrado como não executado. ${formatBRL(out.releasedCents)} voltaram a ficar disponíveis; estornos que o Mercado Pago lista sem vínculo continuam contando.`;
+  });
+  const to = s(fd, "back");
+  backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg);
+}
+
+/** A-10: motivo (opcional) de um estorno feito no painel do Mercado Pago — só auditoria, sem efeito em valores. */
+export async function observedRefundNoteAction(fd: FormData) {
+  let msg = "";
+  const r = await runAdminAction(async (u) => {
+    const out = await setObservedRefundNote(u, String(fd.get("observationId") ?? ""), { note: String(fd.get("note") ?? "") });
+    msg = out.changed ? "Motivo do estorno registrado." : "Nada mudou no motivo.";
   });
   const to = s(fd, "back");
   backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg);

@@ -62,11 +62,15 @@ async function expectNoNewRefund(o: { orderId: string; paymentId: string }) {
 
 beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
 beforeEach(() => {
+  // A-10: o padrão recusa estorno de cobrança do Checkout Pro pela Infinity (provado em checkout-pro-a10.test.ts). Este bloco
+  // prova as proteções do caminho de estorno que CONTINUA existindo atrás da reversão deliberada (`refundChannel = "infinity"`).
+  Refunds.setCheckoutProRefundChannelForTests("infinity");
   fake = new FakeCheckoutPro(); mp = new RefundMP();
   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
   Pay.setGatewayForTests(mp); Pay.setCheckoutProObservableForTests(true); Pay.setRefundEffectsBarrierForTests(null);
 });
 afterAll(async () => {
+  Refunds.setCheckoutProRefundChannelForTests(null);
   CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
   await truncateAll(); await db.$disconnect();
 });

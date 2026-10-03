@@ -157,6 +157,10 @@ describe("A-7 — readiness e credencial de conta de teste", () => {
 });
 
 describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
+  // A-10: `unknown` só nasce de estorno pela Infinity — com o padrão (painel) isso não acontece mais; estes casos são as linhas
+  // ANTIGAS (como a da homologação, criada antes da decisão). Criadas aqui pela reversão deliberada (`refundChannel = "infinity"`).
+  beforeEach(() => { Refunds.setCheckoutProRefundChannelForTests("infinity"); });
+  afterAll(() => { Refunds.setCheckoutProRefundChannelForTests(null); });
   const later = (min: number) => new Date(Date.now() + min * 60_000);
   const PROVA = { justification: "POST de estorno recusado com 401 (credencial de teste); o painel não mostra este estorno.", externalEvidence: "Painel MP 02/10 21:40, conferido por Ana" };
   /** Pedido pago pelo Checkout Pro + estorno de R$ 10,00 recusado com 401 → `unknown` (como na homologação). */

@@ -61,6 +61,13 @@ export const checkoutProConfig = {
     homologation: { liveMode: null, isTest: null },
     production: { liveMode: null, isTest: null },
   } as Record<ExpectedEnvironment, { liveMode: boolean | null; isTest: boolean | null }>,
+  /**
+   * A-10 (decisão do dono, 02/10/2026): estorno de pagamento do Checkout Pro SÓ no painel do Mercado Pago; a Infinity só lê e
+   * reflete (estornos observados). `provider_panel` (padrão) = nenhum estorno NOVO pela Infinity para essas cobranças — botões
+   * ocultos e o SERVIDOR recusa. Voltar a `infinity` exige mudança de código revisada (decisão deliberada, nunca variável de
+   * ambiente). O código de estorno não foi apagado; outros meios de pagamento não mudam.
+   */
+  refundChannel: "provider_panel" as "provider_panel" | "infinity",
   /** Moeda única aceita na cobrança. */
   currency: "BRL",
   /** Parcelas oferecidas no cartão (à vista e parcelado). */

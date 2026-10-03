@@ -23,8 +23,21 @@ import { sendRefundEmail } from "@/modules/notifications/notifications.service";
 import { applyPaymentStatus, completePaymentRefundEffects, getGateway } from "./payments.service";
 import { GatewayCallError, type ProviderRefund, type RefundResult } from "./ports/payment-gateway";
 import { paymentsConfig } from "@config/payments";
+import { checkoutProConfig } from "@config/checkout-pro";
 
 type Tx = Prisma.TransactionClient;
+
+// ============================================================================ A-10 — Checkout Pro: estorno só no painel
+export const CHECKOUT_PRO_REFUND_MESSAGE = "Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago. A Infinity atualiza sozinha — nada foi estornado aqui.";
+type RefundChannel = "provider_panel" | "infinity";
+let refundChannelOverride: RefundChannel | null = null;
+/** Testes: simula a reversão deliberada (`checkoutProConfig.refundChannel = "infinity"`) sem mudar a configuração. */
+export function setCheckoutProRefundChannelForTests(c: RefundChannel | null) { refundChannelOverride = c; }
+export const checkoutProRefundChannel = (): RefundChannel => refundChannelOverride ?? checkoutProConfig.refundChannel;
+/** Canal de estorno de UM pagamento: cobrança de sessão do Checkout Pro segue a decisão A-10; as demais, a Infinity. */
+export function refundChannelFor(p: { checkoutSessionId: string | null }): RefundChannel {
+  return p.checkoutSessionId ? checkoutProRefundChannel() : "infinity";
+}
 /** Estados que CONTAM no teto (dinheiro devolvido ou possivelmente devolvido). `unknown` conta: dúvida = valor reservado. */
 export const ACTIVE_REFUND_STATUSES = ["processing", "succeeded", "manual_pending", "unknown"] as const;
 /** Sem resultado final no gateway: entram na conciliação. */
@@ -82,7 +95,7 @@ async function assertAfterSalesLink(tx: Tx, orderId: string, requestId: string, 
   }
 }
 
-type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null };
+type LockedPayment = { id: string; status: string; amount_cents: number; gateway: string; external_id: string | null; checkout_session_id: string | null };
 /**
  * Cobrança adicional do R-37 (`order_already_paid`) ou pagamento em pedido cancelado: nunca é alvo IMPLÍCITO do estorno do
  * pedido (só por identidade explícita — `refundPayment(paymentId)`).
@@ -118,7 +131,7 @@ async function lockOrderPayment(tx: Tx, orderId: string, paymentId?: string): Pr
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
   const id = await refundTargetId(tx, orderId, paymentId);
   if (!id) return null;
-  const [p] = await tx.$queryRaw<LockedPayment[]>`SELECT id, status::text AS status, amount_cents, gateway, external_id FROM payments
+  const [p] = await tx.$queryRaw<LockedPayment[]>`SELECT id, status::text AS status, amount_cents, gateway, external_id, checkout_session_id FROM payments
     WHERE id = ${id}::uuid AND status IN ('approved','partially_refunded') FOR UPDATE`;
   return p ?? null;
 }
@@ -153,7 +166,7 @@ export async function returnRefundCeiling(returnCaseId: string, tx: Tx | typeof 
 export async function refundSummary(orderId: string) {
   // R-38: o pagamento que liquidou o pedido; legado sem identidade só com um candidato (nunca o "mais recente")
   const o = await db.order.findUnique({ where: { id: orderId }, select: { settledPaymentId: true } });
-  const sel = { id: true, amountCents: true, gateway: true, status: true } as const;
+  const sel = { id: true, amountCents: true, gateway: true, status: true, checkoutSessionId: true } as const;
   let p = o?.settledPaymentId ? await db.payment.findUnique({ where: { id: o.settledPaymentId }, select: sel }) : null;
   if (!p && o && !o.settledPaymentId) {
     const c = await db.payment.findMany({ where: { orderId, status: { in: ["approved", "partially_refunded", "refunded"] },
@@ -163,7 +176,8 @@ export async function refundSummary(orderId: string) {
   if (!p || !["approved", "partially_refunded", "refunded"].includes(p.status)) return null;
   const s = await sums(db, { paymentId: p.id });
   const ev = await paymentExposure(db, p.id);                // R-38: mesma exposição do teto (ledger + evidência externa)
-  return { paymentId: p.id, paidCents: p.amountCents, ...s, externalCents: Math.max(0, ev.exposure - s.active), availableCents: Math.max(0, p.amountCents - ev.exposure), gateway: p.gateway, paymentStatus: p.status };
+  return { paymentId: p.id, paidCents: p.amountCents, ...s, externalCents: Math.max(0, ev.exposure - s.active), availableCents: Math.max(0, p.amountCents - ev.exposure), gateway: p.gateway, paymentStatus: p.status,
+    refundChannel: refundChannelFor(p) };
 }
 
 export const refundRequestSchema = z.object({
@@ -229,7 +243,9 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
   let providerRefunds: ProviderRefund[] | null = null; let target: { id: string; external_id: string } | null = null;
   if (!(await db.paymentRefund.findUnique({ where: { idempotencyKey: i.idempotencyKey }, select: { id: true } }))) {
     const tid = await refundTargetId(db, i.orderId, i.paymentId);
-    const fp = tid ? await db.payment.findUnique({ where: { id: tid }, select: { id: true, gateway: true, externalId: true } }).then((x) => x && { id: x.id, gateway: x.gateway, external_id: x.externalId }) : null;
+    const fp = tid ? await db.payment.findUnique({ where: { id: tid }, select: { id: true, gateway: true, externalId: true, checkoutSessionId: true } }).then((x) => x && { id: x.id, gateway: x.gateway, external_id: x.externalId, checkoutSessionId: x.checkoutSessionId }) : null;
+    // A-10: cobrança do Checkout Pro — recusa ANTES de consultar o gateway (a decisão definitiva é revalidada sob lock abaixo)
+    if (fp && refundChannelFor(fp) === "provider_panel") throw new ConflictError(CHECKOUT_PRO_REFUND_MESSAGE, "payment");
     const gw = fp ? getGateway(fp.gateway) : null;
     if (fp && gw?.isConfigured() && fp.external_id) {
       target = { id: fp.id, external_id: fp.external_id };
@@ -259,6 +275,8 @@ export async function requestRefund(user: SessionUser, raw: unknown): Promise<Re
     if (i.afterSalesRequestId) await assertAfterSalesLink(tx, i.orderId, i.afterSalesRequestId, i.reason, i.returnCaseId);
     const p = await lockOrderPayment(tx, i.orderId, i.paymentId);
     if (!p) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+    // A-10: barreira DEFINITIVA, sob o lock do pagamento — nenhum estorno novo (gateway ou manual) de cobrança do Checkout Pro
+    if (refundChannelFor({ checkoutSessionId: p.checkout_session_id }) === "provider_panel") throw new ConflictError(CHECKOUT_PRO_REFUND_MESSAGE, "payment");
     if (target && target.id !== p.id) throw new ConflictError("O pagamento deste pedido mudou durante o estorno. Recarregue a página e tente de novo.", "payment");
     // R-38 (5ª revisão): revalida o id EXTERNO consultado na transação que decide — a reserva e o POST usam este id
     if (target && p.external_id !== target.external_id) throw new ConflictError("A identificação deste pagamento no Mercado Pago mudou durante a conferência. Nada foi estornado — recarregue a página e confira o pagamento.", "payment");
@@ -576,6 +594,43 @@ export async function closeUnknownRefund(user: SessionUser, refundId: string, ra
 async function lockOrderPaymentAny(tx: Tx, orderId: string) {
   await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM payments WHERE order_id = ${orderId}::uuid ORDER BY created_at FOR UPDATE`;
+}
+
+/**
+ * A-10: estornos que o GATEWAY informou para os pagamentos do pedido e que não são linhas do ledger (feitos no painel do Mercado
+ * Pago). Vêm da leitura que já existe (job/notificação → `provider_refund_observations`); nada depende de ação humana. "Visto em"
+ * = quando a Infinity o leu pela primeira vez (a data do estorno no Mercado Pago não é guardada hoje). O comentário (motivo) é o
+ * último evento `provider_refund.note` da auditoria — não altera valores nem o limite.
+ */
+export async function listObservedProviderRefunds(orderId: string) {
+  const rows = await db.$queryRaw<{ id: string; payment_id: string; provider_refund_id: string; amount_cents: number; status: string; first_seen_at: Date; last_seen_at: Date }[]>`
+    SELECT o.id, o.payment_id, o.provider_refund_id, o.amount_cents, o.status, o.first_seen_at, o.last_seen_at
+      FROM provider_refund_observations o JOIN payments p ON p.id = o.payment_id
+     WHERE p.order_id = ${orderId}::uuid
+       AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.payment_id = o.payment_id AND r.provider_refund_id = o.provider_refund_id)
+     ORDER BY o.first_seen_at, o.provider_refund_id`;
+  const notes = rows.length ? await db.auditLog.findMany({ where: { entityType: "provider_refund_observation", action: "provider_refund.note", entityId: { in: rows.map((r) => r.id) } },
+    orderBy: { createdAt: "desc" }, select: { entityId: true, after: true, createdAt: true, actorId: true } }) : [];
+  const latest = new Map<string, { note: string | null; at: Date; actorId: string | null }>();
+  for (const n of notes) if (n.entityId && !latest.has(n.entityId)) latest.set(n.entityId, { note: ((n.after as { note?: string | null } | null)?.note) ?? null, at: n.createdAt, actorId: n.actorId });
+  return rows.map((r) => ({ id: r.id, paymentId: r.payment_id, providerRefundId: r.provider_refund_id, amountCents: r.amount_cents, status: r.status,
+    firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at, note: latest.get(r.id)?.note ?? null, noteAt: latest.get(r.id)?.at ?? null }));
+}
+const observedNoteSchema = z.object({ note: z.string().trim().max(500, "O comentário tem no máximo 500 caracteres.") });
+/** A-10: comentário opcional (motivo) de um estorno observado — só auditoria; vazio apaga. Nunca muda valor, status nem o teto. */
+export async function setObservedRefundNote(user: SessionUser, observationId: string, raw: unknown) {
+  requirePermission(user, "refunds.execute");
+  if (!z.string().uuid().safeParse(observationId).success) throw new NotFoundError("Estorno observado");
+  const { note } = observedNoteSchema.parse(raw);
+  const ob = await db.providerRefundObservation.findUnique({ where: { id: observationId }, select: { id: true, paymentId: true, providerRefundId: true, amountCents: true, payment: { select: { orderId: true } } } });
+  if (!ob) throw new NotFoundError("Estorno observado");
+  const prev = await db.auditLog.findFirst({ where: { entityType: "provider_refund_observation", entityId: ob.id, action: "provider_refund.note" }, orderBy: { createdAt: "desc" }, select: { after: true } });
+  const before = ((prev?.after as { note?: string | null } | null)?.note) ?? null;
+  const next = note === "" ? null : note;
+  if (before === next) return { changed: false };
+  await audit({ actorType: "user", actorId: user.id, action: "provider_refund.note", entityType: "provider_refund_observation", entityId: ob.id, before: { note: before },
+    after: { note: next, orderId: ob.payment.orderId, paymentId: ob.paymentId, providerRefundId: ob.providerRefundId, amountCents: ob.amountCents } });
+  return { changed: true };
 }
 
 /** Estornos do pedido (painel; o cliente recebe só situação + valor pelo DTO próprio). */

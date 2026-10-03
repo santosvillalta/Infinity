@@ -14,6 +14,7 @@ import { RefundMP } from "./helpers/fake-mp-refunds";
 import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import * as CC from "@/modules/payments/checkout-charges.service";
+import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, cancelOrder, CHECKOUT_CHARGE_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
 import { runReadiness } from "@/modules/ops/readiness";
 import { getStock } from "@/modules/inventory/inventory.service";
@@ -337,6 +338,10 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
 });
 
 describe("7 — disputa, estorno, prova e trabalhador antigo", () => {
+  // A-10: o padrão recusa estorno de cobrança do Checkout Pro pela Infinity (provado em checkout-pro-a10.test.ts). Este bloco
+  // prova as proteções do caminho de estorno que CONTINUA existindo atrás da reversão deliberada (`refundChannel = "infinity"`).
+  beforeEach(() => { Refunds.setCheckoutProRefundChannelForTests("infinity"); });
+  afterAll(() => { Refunds.setCheckoutProRefundChannelForTests(null); });
   it("aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha)", async () => {
     const o = await opened();
     const id = fake.pay(o.pref);

@@ -16,10 +16,11 @@ import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
 import { randomUUID } from "node:crypto";
-import { listRefunds, refundSummary } from "@/modules/payments/refunds.service";
+import { listObservedProviderRefunds, listRefunds, refundSummary } from "@/modules/payments/refunds.service";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
-import { closeUnknownRefundAction, refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { closeUnknownRefundAction, observedRefundNoteAction, refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { RefundEntry } from "@/components/admin/refund-entry";
 import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 
@@ -45,7 +46,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
-  const [summary, refunds, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
+  const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -137,14 +138,17 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {o.status === "awaiting_payment" && !unconfirmed && <form action={cancelAction} className="space-y-1"><H />
           <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message="Cancelar este pedido? A reserva de estoque será liberada.">Cancelar pedido</ConfirmButton></div></form>}
-        {canRefund && summary && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
+        {/* A-10: pagamento do Checkout Pro não tem estorno pela Infinity — só a orientação (o servidor também recusa) */}
+        {summary?.refundChannel === "provider_panel" && (payment?.status === "approved" || payment?.status === "partially_refunded") && <CheckoutProRefundNotice />}
+        {canRefund && summary && summary.refundChannel === "infinity" && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
           {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
-        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
+        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
       {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} closeAction={closeUnknownRefundAction} back={`/admin/pedidos/${o.id}`}>
         {x.status === "manual_pending" ? <span className="text-slate-500">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}
+      <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>
 
     <Section title="Expedição">
