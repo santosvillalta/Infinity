@@ -39,4 +39,9 @@ então lançam o concorrente. O caminho até o ponto não depende de quem ganha 
 |---|---|---|---|
 | Antes | `6fc83e7` (worktree limpo) | `CONCORRÊNCIA: webhook` | **58 passaram, 2 falharam (de 60)**: rodadas 22 e 32, "Test timed out in 5000ms" (`estresse-antes-6fc83e7.log`) |
 | Depois | `675c9f6` (com a correção) | `CONCORRÊNCIA: webhook` | **60 passaram, 0 falharam (de 60)** (`estresse-depois-675c9f6.log`) |
-| Depois | `675c9f6` | `CONCORRÊNCIA (determinística)` | ver `estresse-depois-determinística-675c9f6.log` |
+| Depois | `4f8d76a` (mesmo código de teste de `675c9f6`; só entrou evidência) | `CONCORRÊNCIA \(determinística\)` | **20 passaram, 0 falharam (de 20)** (`estresse-depois-deterministica-4f8d76a.log`) |
+
+`estresse-INVALIDO-filtro-sem-escape.log`: primeira tentativa da variante determinística com o filtro SEM escape. O `-t` do vitest
+é uma expressão regular, então `(determinística)` virou um grupo e **nenhum teste rodou** (37 pulados em cada rodada). O script
+contou corretamente cada rodada vazia como falha (só conta como passou quando há "N passed"). Essa bateria não vale como evidência
+e foi refeita com os parênteses escapados (linha acima).
