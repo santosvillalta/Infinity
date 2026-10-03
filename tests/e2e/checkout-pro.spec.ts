@@ -55,7 +55,7 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await page.goto(`/pedido/${o.orderId}`);
       const b = box(page);
       await expect(b).toHaveAttribute("data-payment-state", "checkout-pro-new");
-      await expect(b.getByText(/cartão de crédito \(à vista ou parcelado\) ou Pix/)).toBeVisible();
+      await expect(b.getByText(/cartão de crédito \(à vista ou parcelado\) ou Pix, conforme disponível/)).toBeVisible();
       await expect(b.getByText(/boleto/i)).toHaveCount(0);
       await noOverflow(page);
       await page.screenshot({ path: `${SHOTS}/cliente-pagar-${label}.png`, fullPage: true });
@@ -138,6 +138,27 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
     await page.screenshot({ path: `${SHOTS}/painel-pedido-checkout-pro.png`, fullPage: true });
     await ctx.close();
   });
+
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+    test(`A-5 painel (${label}): estorno 'unknown' sem id do gateway mostra o encerramento com justificativa, prova e confirmação`, async ({ browser }) => {
+      expect(paidOrders.length).toBeGreaterThan(0);
+      if (label === "desktop") fx("--stuck-refund", paidOrders[0]);
+      const { ctx, page } = await admin(browser);
+      await page.setViewportSize(viewport);
+      await page.goto(`/admin/pedidos/${paidOrders[0]}`);
+      const entry = page.locator("li[data-refund-status='unknown']");
+      await expect(entry).toHaveCount(1);
+      await expect(entry.getByRole("button", { name: "Verificar situação no Mercado Pago" })).toBeVisible();
+      await entry.getByText("Encerrar como não executado (com prova)").click();             // abre por clique/toque (sem hover)
+      await expect(entry.getByLabel(/Por que não foi executado/)).toHaveAttribute("required", "");
+      await expect(entry.getByLabel(/Prova externa/)).toHaveAttribute("required", "");
+      await expect(entry.getByLabel(/Conferi no painel do Mercado Pago/)).toHaveAttribute("required", "");
+      await noOverflow(page);
+      await entry.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/a5-painel-encerrar-unknown-${label}.png`, fullPage: true });
+      await ctx.close();
+    });
+  }
 });
 
 /**
@@ -166,12 +187,12 @@ test.describe("A-2 — etapa de pagamento do checkout com o Checkout Pro ligado"
       await page.screenshot({ path: `${SHOTS}/a2-etapa-pagamento-${label}.png`, fullPage: true });
       await expect(page.getByRole("radiogroup", { name: "Forma de pagamento" })).toHaveCount(0);
       await expect(page.getByText(/boleto/i)).toHaveCount(0);
-      await expect(page.locator("[data-payment-mode='checkout-pro']")).toContainText(/Cartão de crédito .* ou Pix/);
+      await expect(page.locator("[data-payment-mode='checkout-pro']")).toContainText(/Cartão de crédito .* ou Pix, conforme disponível/);
       await noOverflow(page);
       await page.getByRole("button", { name: "Revisar pedido" }).click();
       await expect(page.getByRole("heading", { name: "Revise seu pedido" })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/a2-revisao-${label}.png`, fullPage: true });
-      await expect(page.getByText("Mercado Pago (cartão de crédito ou Pix) — após finalizar")).toBeVisible();
+      await expect(page.getByText("Mercado Pago (cartão de crédito ou Pix, conforme disponível) — após finalizar")).toBeVisible();
       await page.getByRole("button", { name: "Finalizar pedido" }).click();
       await page.waitForURL(/\/pedido\/[0-9a-f-]{36}$/);                                  // sem `?pagamento=`: nada foi escolhido aqui
       await expect(box(page)).toHaveAttribute("data-payment-state", "checkout-pro-new");

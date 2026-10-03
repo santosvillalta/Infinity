@@ -7,6 +7,8 @@
  *   --create-mode ok|exec_timeout|lost_before|not_sent
  *                                   falha injetada na PRÓXIMA criação de preferência do gateway de teste
  *   --state <orderId>               { orderStatus, payments[], sessions[], createCalls } para as asserções
+ *   --stuck-refund <orderId>        estorno `unknown` SEM id do gateway, de 2 h atrás (como o POST recusado com 401 da
+ *                                   homologação local, A-5) no pagamento do pedido → { refundId }. Só dado de TESTE.
  */
 import { db } from "@/lib/db";
 import { assertNotProduction } from "@/lib/runtime-guard";
@@ -41,6 +43,14 @@ async function main() {
     const c = fixturePay(s.preferenceId!, { status: arg("--status") ?? "approved", method: (arg("--method") as "card" | "pix") ?? "card", chargeId: arg("--charge") });
     return out({ chargeId: c.id, preferenceId: s.preferenceId });
   }
+  const stuck = arg("--stuck-refund");
+  if (stuck) {
+    const p = await db.payment.findFirstOrThrow({ where: { orderId: stuck, status: "approved" }, select: { id: true } });
+    const at = new Date(Date.now() - 2 * 3_600_000);
+    const r = await db.paymentRefund.create({ data: { orderId: stuck, paymentId: p.id, amountCents: 1_000, status: "unknown", mode: "gateway", reason: "adjustment",
+      idempotencyKey: `e2e-a5-${stuck}`, failureCode: "http_401", lastReconcileCode: "not_found_yet", createdAt: at, updatedAt: at, nextReconcileAt: new Date(Date.now() + 3_600_000) } });
+    return out({ refundId: r.id });
+  }
   const st = arg("--state");
   if (st) {
     const o = await db.order.findUniqueOrThrow({ where: { id: st }, select: { status: true } });
@@ -48,6 +58,6 @@ async function main() {
     const sessions = await db.checkoutSession.findMany({ where: { orderId: st }, select: { state: true, preferenceId: true } });
     return out({ orderStatus: o.status, payments, sessions, createCalls: readControl().createCalls });
   }
-  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId>");
+  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId> | --stuck-refund <orderId>");
 }
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });

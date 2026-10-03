@@ -10,6 +10,8 @@ describe("A-2 — etapa de pagamento com o Checkout Pro", () => {
     const t = checkoutProStepText(12);
     expect(`${t.title} ${t.detail} ${t.when} ${t.review}`).not.toMatch(/boleto/i);
     expect(t.detail).toMatch(/12x/);
+    expect(t.detail).toMatch(/ou Pix, conforme disponível/);             // Pix ainda não homologado: sem promessa
+    expect(t.review).toMatch(/ou Pix, conforme disponível/);
   });
   it("Checkout Pro desligado: o fluxo atual não muda (Pix padrão com gateway; combinado sem gateway)", () => {
     expect(paymentStepMode({ checkoutPro: false, gatewayReady: true })).toBe("direct");

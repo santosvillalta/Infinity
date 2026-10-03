@@ -32,7 +32,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
     {(state.error || vState.error) && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{state.error ?? vState.error}</p>}
 
     {session?.checkoutUrl ? (<div>
-        <p className="mb-3">Seu pagamento está aberto no Mercado Pago (cartão em até 12x ou Pix). Continue de onde parou — é o mesmo pagamento, não gera outro.</p>
+        <p className="mb-3">Seu pagamento está aberto no Mercado Pago (cartão em até 12x ou Pix, conforme disponível). Continue de onde parou — é o mesmo pagamento, não gera outro.</p>
         <a href={session.checkoutUrl} rel="noopener noreferrer" className="st-btn st-btn-primary min-h-12 w-full sm:w-auto"><ExternalLink className="h-4 w-4" aria-hidden />Continuar no Mercado Pago</a>
         <p className="mt-2 text-xs text-st-muted">Itens separados até {until}.</p>
         {verifyForm}
@@ -45,7 +45,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
     : enabled ? (<form action={open} className="grid gap-3">
         <input type="hidden" name="orderId" value={orderId} />
         {lastAttemptFailed && <p>Não foi possível abrir o pagamento antes e nada foi cobrado. Tente novamente.</p>}
-        <p>Você será levado à página segura do Mercado Pago para pagar com cartão de crédito (à vista ou parcelado) ou Pix. Os dados do cartão são digitados lá, não nesta loja.</p>
+        <p>Você será levado à página segura do Mercado Pago para pagar com cartão de crédito (à vista ou parcelado) ou Pix, conforme disponível. Os dados do cartão são digitados lá, não nesta loja.</p>
         <button disabled={opening || !!state.url} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
           {opening || state.url ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Abrindo o Mercado Pago…</> : <><Lock className="h-4 w-4" aria-hidden />Pagar {formatBRL(totalCents)} com Mercado Pago</>}</button>
         {state.state && !state.url && <p role="status" className="text-st-muted">Estamos confirmando a abertura do pagamento. Não é preciso clicar de novo.</p>}

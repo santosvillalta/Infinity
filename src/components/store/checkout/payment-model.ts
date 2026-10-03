@@ -21,8 +21,9 @@ export function submittedPaymentChoice(mode: PaymentStepMode, choice: PaymentCho
 export function checkoutProStepText(maxInstallments: number) {
   return {
     title: "Mercado Pago",
-    detail: `Cartão de crédito (à vista ou em até ${maxInstallments}x) ou Pix, na página segura do Mercado Pago.`,
+    // "conforme disponível": o Pix no Checkout Pro ainda não foi homologado (R-06) — o texto não promete o que não foi provado
+    detail: `Cartão de crédito (à vista ou em até ${maxInstallments}x) ou Pix, conforme disponível, na página segura do Mercado Pago.`,
     when: "Depois de finalizar, você vai para o Mercado Pago pelo botão “Pagar com Mercado Pago” na página do pedido.",
-    review: "Mercado Pago (cartão de crédito ou Pix) — após finalizar",
+    review: "Mercado Pago (cartão de crédito ou Pix, conforme disponível) — após finalizar",
   };
 }
