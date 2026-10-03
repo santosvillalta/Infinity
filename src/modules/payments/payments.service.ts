@@ -676,12 +676,15 @@ export async function handleWebhook(provider: string, headers: Record<string, st
     await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: null } });
     return { accepted: true, duplicated, processed: true, changed: applied.changed, paymentId: payment.id, httpStatus: 200 };
   } catch (e) {
-    // A-8 (homologação local): o gateway respondeu 404 ao recurso notificado (id que ele não conhece — ex.: simulação do
-    // painel). Não é falha nossa: 200 sem efeito, para o gateway não repetir sem fim. O evento continua SEM processedAt (um
-    // reenvio reprocessa) e nada é decidido pela ausência — a descoberta/conciliação periódica segue cobrindo o pagamento.
+    // A-8 (homologação local): o gateway respondeu 404 a um recurso que a LOJA NÃO CONHECE (ex.: simulação do painel). Não é
+    // falha nossa: 200 sem efeito, para o gateway não repetir sem fim. O evento continua SEM processedAt (um reenvio reprocessa)
+    // e nada é decidido pela ausência — a descoberta/conciliação periódica segue cobrindo o pagamento. O MESMO evento
+    // reentregue que volta a dar 404 é ENCERRADO (processedAt): no máximo 2 consultas por evento.
+    // Recurso que a loja JÁ CONHECE (cobrança local ou observação do Checkout Pro): 404 é transitório/inesperado — continua
+    // 500, SEM a marca de 404 e sem encerrar, para o gateway reenviar (revisão de a89c0e1: um estorno/disputa notificado
+    // durante o 404 era encerrado e o reenvio virava "duplicado"). Na dúvida (falha ao conferir), trata como conhecido.
     // Credencial (401/403), 5xx, timeout e qualquer outro erro continuam 500 (o gateway reenvia).
-    // O MESMO evento reentregue que volta a dar 404 é ENCERRADO (processedAt): no máximo 2 consultas por evento.
-    if (e instanceof GatewayCallError && e.httpStatus === 404) {
+    if (e instanceof GatewayCallError && e.httpStatus === 404 && !(await knownResource(check.resourceId).catch(() => true))) {
       const again = duplicated && (await db.webhookInbox.findUnique({ where: key, select: { error: true } }))?.error?.startsWith(WEBHOOK_NOT_FOUND);
       await db.webhookInbox.update({ where: key, data: { error: `${WEBHOOK_NOT_FOUND} — sem efeito`, ...(again ? { processedAt: new Date() } : {}) } }).catch(() => undefined);
       return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };

@@ -141,6 +141,28 @@ describe("A-8 — webhook de pagamento que o gateway não conhece", () => {
     fake.beforeGetCharge = null; fake.chargeGetDown.add("98765432104");
     await expect(webhook("98765432104")).rejects.toThrow();
   });
+  it("revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno", async () => {
+    // eventos com id FIXO (reentrega do mesmo evento)
+    mp.verifyWebhook = (_h, _b, q) => ({ valid: true, externalEventId: `${q["data.id"]}:${q.ts}`, resourceId: q["data.id"] ?? null });
+    const send = (id: string, ts: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ type: "payment", data: { id } }), { "data.id": id, ts });
+    const ev = (id: string, ts: string) => db.webhookInbox.findUniqueOrThrow({ where: { provider_externalId: { provider: "teste", externalId: `${id}:${ts}` } } });
+    const o = await opened();
+    const id = fake.pay(o.pref);
+    mp.paidOf.set(id, o.total);
+    expect(await send(id, "a")).toMatchObject({ processed: true });
+    const [p] = await charges(o.orderId);
+    expect(p.status).toBe("approved");
+    // o gateway muda o pagamento (estorno total no painel) e a consulta dá 404 TRANSITÓRIO duas vezes no MESMO evento
+    const real = fake.charges.get(id)!; fake.charges.delete(id);
+    await expect(send(id, "b")).rejects.toThrow();                            // 500: o gateway reenvia
+    await expect(send(id, "b")).rejects.toThrow();
+    expect((await ev(id, "b")).processedAt).toBeNull();                      // nada encerrado pela ausência
+    expect((await ev(id, "b")).error).not.toMatch(/404/);                     // não entra na contagem do limite (só id desconhecido)
+    fake.charges.set(id, real); mp.panel(id, o.total); fake.set(id, { status: "refunded" });
+    expect(await send(id, "b")).toMatchObject({ processed: true, httpStatus: 200 });   // reenvio do mesmo evento: aplicado
+    expect((await db.payment.findUniqueOrThrow({ where: { id: p.id } })).status).toBe("refunded");
+    expect((await ev(id, "b")).processedAt).not.toBeNull();
+  });
 });
 
 describe("A-7 — readiness e credencial de conta de teste", () => {
@@ -223,5 +245,42 @@ describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
     const r = await Refunds.requestRefund(admin, { orderId: ok.orderId, paymentId: p.id, reason: "adjustment", amountCents: 700, idempotencyKey: `a5b-${p.id}` });
     expect(r.status).toBe("unknown");
     await expect(Refunds.closeUnknownRefund(admin, r.refundId, PROVA, later(61))).rejects.toThrow(/MESMO valor/);   // o gateway lista: protegido
+  });
+  it("revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) nunca é encerrado — a exposição não muda", async () => {
+    for (const col of ["providerRefundId", "legacyProviderRefundId"] as const) {
+      const ok = await opened();
+      const ext = fake.pay(ok.pref); mp.paidOf.set(ext, ok.total); await webhook(ext);
+      const [p] = await charges(ok.orderId);
+      mp.refundModes = ["exec_timeout"];                                                 // executou no gateway; resposta perdida
+      const r = await Refunds.requestRefund(admin, { orderId: ok.orderId, paymentId: p.id, reason: "adjustment", amountCents: 700, idempotencyKey: `a5id-${col}-${p.id}` });
+      expect(r.status).toBe("unknown");
+      const [prov] = await mp.listRefunds(ext);
+      await db.paymentRefund.update({ where: { id: r.refundId }, data: col === "providerRefundId" ? { providerRefundId: prov.providerRefundId, providerRefundIdSource: "post_response" } : { legacyProviderRefundId: prov.providerRefundId } });
+      const before = await exposure(p.id);
+      expect(before).toBe(700);
+      await expect(Refunds.closeUnknownRefund(admin, r.refundId, PROVA, later(61))).rejects.toThrow(/identificou este estorno/);
+      expect((await row(r.refundId)).status).toBe("unknown");
+      expect(await exposure(p.id)).toBe(before);                                         // os R$ 7,00 que saíram continuam reservados
+    }
+  });
+  it("revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → nada é encerrado", async () => {
+    const o = await stuck();
+    const list = mp.listRefunds.bind(mp);
+    mp.listRefunds = async (ext: string) => {                                            // escritor direto/reparo troca o id externo
+      const out = await list(ext);
+      await db.$executeRaw`UPDATE payments SET external_id = ${`${ext}9`} WHERE id = ${o.paymentId}::uuid`;
+      return out;
+    };
+    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/identificação deste pagamento/);
+    expect((await row(o.refundId)).status).toBe("unknown");
+    expect(await exposure(o.paymentId)).toBe(1_000);
+  });
+  it("revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela continua contando no teto depois do encerramento", async () => {
+    const o = await stuck();
+    const panel = mp.panel(o.ext, 400);                                                  // feito no painel; a Infinity ainda não o viu
+    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toBe(0);
+    expect(await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).toMatchObject({ changed: true, releasedCents: 1_000 });
+    expect(await db.providerRefundObservation.findFirstOrThrow({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toMatchObject({ amountCents: 400, source: "close_unknown" });
+    expect(await exposure(o.paymentId)).toBe(400);                                       // sem a evidência o teto ficaria em 0
   });
 });
