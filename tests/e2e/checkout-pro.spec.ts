@@ -159,6 +159,33 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await ctx.close();
     });
   }
+
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
+    test(`A-10 painel (${label}): sem estorno pela Infinity; estorno do Mercado Pago listado; motivo opcional`, async ({ browser }) => {
+      expect(paidOrders.length).toBeGreaterThan(1);
+      const id = paidOrders[1];
+      if (label === "desktop") fx("--panel-refund", id, "--cents", "500");
+      const { ctx, page } = await admin(browser);
+      await page.setViewportSize(viewport);
+      await page.goto(`/admin/pedidos/${id}`);
+      await expect(page.locator("[data-checkout-pro-refund-notice]")).toContainText("Estorne no painel do Mercado Pago; a Infinity atualiza sozinha.");
+      await expect(page.getByRole("button", { name: "Estornar" })).toHaveCount(0);           // nenhum botão de estorno
+      const item = page.locator("[data-observed-refund]");
+      await expect(item).toHaveCount(1);
+      await expect(item).toContainText("Estorno de R$ 5,00 feito no Mercado Pago");
+      if (label === "desktop") {
+        await item.getByText("Adicionar motivo (opcional)").click();
+        await item.getByLabel(/Motivo do estorno/).fill("Cliente pediu desconto pelo atraso; devolvido no painel.");
+        await item.getByRole("button", { name: "Salvar motivo" }).click();
+        await expect(page.getByText("Motivo do estorno registrado.")).toBeVisible();
+      }
+      await expect(page.locator("[data-observed-refund]")).toContainText("Motivo: Cliente pediu desconto pelo atraso; devolvido no painel.");
+      await noOverflow(page);
+      await page.locator("[data-observed-refund]").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/a10-painel-estornos-mp-${label}.png`, fullPage: true });
+      await ctx.close();
+    });
+  }
 });
 
 /**

@@ -9,12 +9,16 @@
  *   --state <orderId>               { orderStatus, payments[], sessions[], createCalls } para as asserções
  *   --stuck-refund <orderId>        estorno `unknown` SEM id do gateway, de 2 h atrás (como o POST recusado com 401 da
  *                                   homologação local, A-5) no pagamento do pedido → { refundId }. Só dado de TESTE.
+ *   --panel-refund <orderId> --cents <n>
+ *                                   estorno feito no "painel do Mercado Pago" (A-10): a lista de estornos que o gateway devolveria
+ *                                   entra pelo MESMO caminho da leitura automática (incorporateProviderRefunds) → { providerRefundId }
  */
 import { db } from "@/lib/db";
 import { assertNotProduction } from "@/lib/runtime-guard";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import { fixturePay, readControl, writeControl, type FxControl } from "@/integrations/payments/fixture/fixture-checkout-pro";
+import { incorporateProviderRefunds } from "@/modules/payments/refunds.service";
 
 const EMAIL = "fabio.teste@exemplo.com";
 const ADDR = { zip: "04567-000", street: "Rua de Teste", number: "250", district: "Bairro Teste", city: "São Paulo", state: "SP" };
@@ -51,6 +55,13 @@ async function main() {
       idempotencyKey: `e2e-a5-${stuck}`, failureCode: "http_401", lastReconcileCode: "not_found_yet", createdAt: at, updatedAt: at, nextReconcileAt: new Date(Date.now() + 3_600_000) } });
     return out({ refundId: r.id });
   }
+  const panel = arg("--panel-refund");
+  if (panel) {
+    const p = await db.payment.findFirstOrThrow({ where: { orderId: panel, status: { in: ["approved", "partially_refunded"] }, checkoutSessionId: { not: null } }, select: { id: true, externalId: true } });
+    const providerRefundId = String(3_318_000_000 + Math.floor(Math.random() * 99_999));
+    await incorporateProviderRefunds(p.id, p.externalId!, [{ providerRefundId, amountCents: Number(arg("--cents") ?? "500"), status: "approved", createdAt: new Date() }], "e2e_fixture");
+    return out({ providerRefundId });
+  }
   const st = arg("--state");
   if (st) {
     const o = await db.order.findUniqueOrThrow({ where: { id: st }, select: { status: true } });
@@ -58,6 +69,6 @@ async function main() {
     const sessions = await db.checkoutSession.findMany({ where: { orderId: st }, select: { state: true, preferenceId: true } });
     return out({ orderStatus: o.status, payments, sessions, createCalls: readControl().createCalls });
   }
-  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId> | --stuck-refund <orderId>");
+  throw new Error("uso: --order | --pay <orderId> | --create-mode <m> | --state <orderId> | --stuck-refund <orderId> | --panel-refund <orderId> --cents <n>");
 }
 main().then(() => db.$disconnect()).catch(async (e) => { console.error(e); await db.$disconnect(); process.exit(1); });
