@@ -161,7 +161,9 @@ describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
   it("estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado", async () => {
     const o = await stuck();
     mp.panel(o.ext, 1_000);
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/MESMO valor/);
+    const e = await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61)).then(() => null, (x: Error) => x);
+    expect(e?.message).toBe(Refunds.UNKNOWN_SAME_AMOUNT_MESSAGE);
+    expect(e?.message).toMatch(/Procedimento manual: 1\) no painel do Mercado Pago.*observação interna do pedido.*não faça outro estorno.*decisão do dono/);
     expect((await row(o.refundId)).status).toBe("unknown");
   });
   it("estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação", async () => {

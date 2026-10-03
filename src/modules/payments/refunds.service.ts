@@ -521,6 +521,15 @@ export async function cancelManualRefund(user: SessionUser, refundId: string) {
  *   - nenhum estorno do gateway SEM vínculo e de MESMO valor (pode ser este — aí não se encerra: conferir no painel).
  * Nunca cria, repete ou cancela estorno no gateway.
  */
+/**
+ * Recusa por estorno sem vínculo de MESMO valor (pode ser este). Não existe liberação no sistema para esse caso (R-38: sem id
+ * do gateway não há prova de identidade; limite registrado em docs/HANDOFF_26C.md). O procedimento é MANUAL e conservador —
+ * mesmo texto em docs/CHECKOUT_PRO.md ("Estorno `unknown`: encerramento").
+ */
+export const UNKNOWN_SAME_AMOUNT_MESSAGE = "O Mercado Pago tem um estorno sem vínculo de MESMO valor — pode ser este, e não há como provar que não é. "
+  + "Não encerre. Procedimento manual: 1) no painel do Mercado Pago, abra o pagamento e confira o estorno de mesmo valor (data, hora e origem); "
+  + "2) registre o que conferiu na observação interna do pedido; 3) não faça outro estorno — o valor continua reservado (o lado seguro); "
+  + "4) leve o caso ao responsável técnico: a liberação depende de decisão do dono do projeto (sem fluxo no sistema).";
 const closeUnknownSchema = z.object({
   justification: z.string().trim().min(20, "Explique em pelo menos 20 caracteres por que o estorno não foi executado.").max(500),
   externalEvidence: z.string().trim().min(8, "Informe a prova externa (ex.: consulta no painel do Mercado Pago, data e quem conferiu).").max(300),
@@ -554,7 +563,7 @@ export async function closeUnknownRefund(user: SessionUser, refundId: string, ra
       select: { providerRefundId: true, legacyProviderRefundId: true } })).flatMap((x) => [x.providerRefundId, x.legacyProviderRefundId]));
     const unlinked = list.filter((x) => !taken.has(x.providerRefundId) && x.status !== "rejected" && x.status !== "cancelled");
     if (unlinked.some((x) => x.amountCents === cur.amount_cents))
-      throw new ConflictError("O Mercado Pago tem um estorno sem vínculo de MESMO valor — pode ser este. Não encerre: confira no painel do Mercado Pago.", "refund");
+      throw new ConflictError(UNKNOWN_SAME_AMOUNT_MESSAGE, "refund");
     await tx.paymentRefund.update({ where: { id: refundId }, data: { status: "failed", failureCode: "operator_closed_not_executed", lastReconcileCode: "operator_closed_not_executed", nextReconcileAt: null, lastReconciledAt: now, updatedAt: now } });
     await audit({ actorType: "user", actorId: user.id, action: "refund.unknown_closed", entityType: "order", entityId: row.orderId, before: { status: "unknown" },
       after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: "failed", justification: i.justification, externalEvidence: i.externalEvidence,
