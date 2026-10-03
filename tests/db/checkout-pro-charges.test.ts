@@ -111,23 +111,55 @@ describe("2 — N cobranças, duas aprovações e concorrência", () => {
     expect(mp.posts).toBe(0);                                                             // nenhum estorno automático
     expect(await sales(o.orderId)).toBe(1);
   });
+  /**
+   * Portão "todos consultam antes de qualquer gravação" SEM contar um número fixo de consultas: abre quando cada participante
+   * já CHEGOU à consulta (e fica preso no portão) ou TERMINOU sem consultar — quem terminou antes da abertura é exatamente quem
+   * não consultou. Antes o portão esperava 4 consultas e o teste travava quando a verificação manual perdia a disputa pelo
+   * intervalo mínimo da descoberta (`last_discovered_at`) para o retorno: sem dica e sem cobrança pendente ela devolve
+   * `skipped/not_due` SEM consultar (comportamento correto de produção) e só 3 consultas chegavam (diagnóstico e estresse em
+   * docs/evidence/checkout-pro-homolog-fixes/concurrency-flake/).
+   */
+  async function raceFourWays(o: Awaited<ReturnType<typeof opened>>, id: string) {
+    let queried = 0; let finished = 0; let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    const check = () => { if (queried + finished === 4) release(); };
+    fake.beforeGetCharge = async () => { queried += 1; check(); await gate; };
+    const settle = <T,>(p: Promise<T>) => p.finally(() => { finished += 1; check(); });
+    const rs = await Promise.allSettled([
+      settle(webhook(id)), settle(CC.handleCheckoutProReturn(o.orderId, { paymentId: id, preferenceId: o.pref.preferenceId })),
+      settle(CC.discoverSessionCharges(o.sessionId, { trigger: "manual" })), settle(CC.observeChargeById(id, "job")),
+    ]);
+    fake.beforeGetCharge = null;
+    return { rs, queried };
+  }
+  async function assertOneLineOneSettlement(o: Awaited<ReturnType<typeof opened>>, id: string, queried: number) {
+    expect(await charges(o.orderId)).toHaveLength(1);
+    // revisão do PR #9: todas as consultas começaram ANTES de qualquer gravação; a que começou por último pode gravar primeiro e as
+    // anteriores viram ANTIGAS (descartadas). Toda consulta FEITA é gravada OU descartada — nenhuma some, nenhuma sobrescreve a mais nova
+    const stale = await db.auditLog.count({ where: { action: "checkout_charge.stale_observation_ignored", entityId: o.sessionId } });
+    expect((await obs(id)).observations + stale).toBe(queried);
+    expect(await sales(o.orderId)).toBe(1);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  }
   it("CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação", async () => {
     const o = await opened();
     const id = fake.pay(o.pref, { method: "card" });
-    let n = 0; let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
-    fake.beforeGetCharge = async () => { n += 1; if (n === 4) release(); await gate; };   // todos consultam ANTES de qualquer um gravar
-    const rs = await Promise.allSettled([
-      webhook(id), CC.handleCheckoutProReturn(o.orderId, { paymentId: id, preferenceId: o.pref.preferenceId }),
-      CC.discoverSessionCharges(o.sessionId, { trigger: "manual" }), CC.observeChargeById(id, "job"),
-    ]);
+    const { rs, queried } = await raceFourWays(o, id);
     expect(rs.filter((r) => r.status === "rejected")).toEqual([]);
-    expect(await charges(o.orderId)).toHaveLength(1);
-    // revisão do PR #9: as 4 consultas começaram ANTES de qualquer gravação; a que começou por último pode gravar primeiro e as
-    // anteriores viram ANTIGAS (descartadas). Toda consulta é gravada OU descartada — nenhuma some, nenhuma sobrescreve a mais nova
-    const stale = await db.auditLog.count({ where: { action: "checkout_charge.stale_observation_ignored", entityId: o.sessionId } });
-    expect((await obs(id)).observations + stale).toBe(4);
-    expect(await sales(o.orderId)).toBe(1);
-    expect((await orderOf(o.orderId)).status).toBe("paid");
+    // 4 consultas, ou 3 quando o retorno ganha o intervalo mínimo e a verificação manual (sem dica, nada pendente) não consulta
+    expect([3, 4]).toContain(queried);
+    const manual = (rs[2] as PromiseFulfilledResult<CC.DiscoveryResult>).value;
+    if (queried === 3) expect(manual).toMatchObject({ status: "skipped", code: "not_due", candidates: 0 });
+    await assertOneLineOneSettlement(o, id, queried);
+  });
+  it("CONCORRÊNCIA (determinística): intervalo mínimo já ocupado → a verificação manual NÃO consulta; 3 consultas, uma linha, uma liquidação", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "card" });
+    await db.checkoutSession.update({ where: { id: o.sessionId }, data: { lastDiscoveredAt: new Date() } });   // outra descoberta acabou de rodar
+    const { rs, queried } = await raceFourWays(o, id);
+    expect(rs.filter((r) => r.status === "rejected")).toEqual([]);
+    expect(queried).toBe(3);                                                          // webhook, retorno (dica) e job
+    expect((rs[2] as PromiseFulfilledResult<CC.DiscoveryResult>).value).toMatchObject({ status: "skipped", code: "not_due", candidates: 0 });
+    await assertOneLineOneSettlement(o, id, 3);
   });
 });
 
