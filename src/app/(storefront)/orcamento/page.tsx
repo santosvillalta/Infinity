@@ -41,7 +41,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
 
     <section>
       <h2 className="mb-1 text-xl font-semibold">Acompanhar orçamento</h2>
-      <p className="mb-4 text-sm opacity-70">Informe o número e o e-mail usados na solicitação.</p>
+      {open && <p className="mb-4 text-sm opacity-70">Informe o número e o e-mail usados na solicitação.</p>}
       {!open && <p role="status" className="mb-6 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail informando o número do orçamento.</p>}
       {open && !consulta && <QuoteLookup key={sp.numero ?? ""} codeMinutes={customerAccount.code.ttlMinutes} defaultNumber={sp.numero} />}
 
