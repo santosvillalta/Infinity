@@ -175,12 +175,30 @@ function assertEditable(status: QuoteStatus) {
   if (status === "rejected") throw new ConflictError("Orçamento recusado não pode ser alterado.", "status");
 }
 
-export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unknown) {
+/** Edição a partir de uma tela do painel. `expectedFrom` = estado que o atendente VIU (campo `from` do formulário). */
+export type QuoteEditOpts = { expectedFrom?: QuoteStatus };
+const STALE_EDIT = "O orçamento mudou desde que você abriu a página (o cliente ou outra pessoa agiu antes). Recarregue e confira.";
+
+/**
+ * Trava a linha do orçamento na transação da edição e confere estado e editabilidade. Mesma trava de `respondToQuote`:
+ * aprovação/recusa do cliente, troca de estado e edição esperam uma pela outra. Assim uma tela antiga ("enviado") não
+ * altera itens, preços ou condições de um orçamento que o cliente já aprovou — vira conflito; recarregada, a equipe
+ * vê o estado atual e decide (o domínio continua permitindo ajustar orçamento aceito, conscientemente).
+ */
+async function lockQuoteForEdit(tx: Prisma.TransactionClient, quoteId: string, opts: QuoteEditOpts) {
+  const id = z.string().uuid().safeParse(quoteId);
+  if (!id.success) throw new NotFoundError("Orçamento");
+  const rows = await tx.$queryRaw<{ status: QuoteStatus }[]>`SELECT status FROM quotes WHERE id = ${id.data}::uuid FOR UPDATE`;
+  const status = rows[0]?.status;
+  if (!status) throw new NotFoundError("Orçamento");
+  if (opts.expectedFrom && opts.expectedFrom !== status) throw new ConflictError(STALE_EDIT, "status");
+  assertEditable(status);
+  return status;
+}
+
+export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
   const input = quoteItemInputSchema.parse(raw);
-  const quote = await db.quote.findUnique({ where: { id: quoteId }, select: { status: true } });
-  if (!quote) throw new NotFoundError("Orçamento");
-  assertEditable(quote.status);
   let productId: string | null = null; let description = (input.description ?? "").trim(); let unitPriceCents = input.unitPriceCents ?? null;
   if (input.offerId) {
     const offer = await db.productOffer.findUnique({ where: { id: input.offerId }, include: { product: { select: { id: true, name: true } } } });
@@ -189,34 +207,45 @@ export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unkn
     description = description || `${offer.product.name} (${offer.label})`;
     if (unitPriceCents == null) unitPriceCents = (await publicOfferPrice(offer.id))?.unitPriceCents ?? null;
   } else if (description.length < 3) throw new ValidationError("Descreva o item.", "description");
-  const item = await db.quoteItem.create({ data: { quoteId, productId, offerId: input.offerId ?? null, description, quantity: input.quantity, unitPriceCents, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, input.quantity) : null } });
-  await recalcQuote(quoteId);
-  await audit({ actorType: "user", actorId: user.id, action: "quote.item.added", entityType: "quote", entityId: quoteId, after: { description, quantity: input.quantity, unitPriceCents } });
-  return item;
+  return db.$transaction(async (tx) => {
+    await lockQuoteForEdit(tx, quoteId, opts);
+    const item = await tx.quoteItem.create({ data: { quoteId, productId, offerId: input.offerId ?? null, description, quantity: input.quantity, unitPriceCents, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, input.quantity) : null } });
+    await recalcQuote(quoteId, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "quote.item.added", entityType: "quote", entityId: quoteId, after: { description, quantity: input.quantity, unitPriceCents } }, tx);
+    return item;
+  });
 }
 
-export async function updateQuoteItem(user: SessionUser, itemId: string, raw: unknown) {
+export async function updateQuoteItem(user: SessionUser, itemId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
   const input = quoteItemInputSchema.partial().parse(raw);
-  const before = await db.quoteItem.findUnique({ where: { id: itemId }, include: { quote: { select: { id: true, status: true } } } });
-  if (!before) throw new NotFoundError("Item do orçamento");
-  assertEditable(before.quote.status);
-  const quantity = input.quantity ?? before.quantity;
-  const unitPriceCents = input.unitPriceCents === undefined ? before.unitPriceCents : input.unitPriceCents;
-  const item = await db.quoteItem.update({ where: { id: itemId }, data: { quantity, unitPriceCents, description: input.description?.trim() || before.description, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, quantity) : null } });
-  await recalcQuote(before.quote.id);
-  await audit({ actorType: "user", actorId: user.id, action: "quote.item.updated", entityType: "quote", entityId: before.quote.id, before: { quantity: before.quantity, unitPriceCents: before.unitPriceCents }, after: { quantity, unitPriceCents } });
-  return item;
+  const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
+  if (!ref) throw new NotFoundError("Item do orçamento");
+  return db.$transaction(async (tx) => {
+    await lockQuoteForEdit(tx, ref.quoteId, opts);
+    const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
+    if (!before) throw new NotFoundError("Item do orçamento");   // removido por outra tela enquanto esta esperava
+    const quantity = input.quantity ?? before.quantity;
+    const unitPriceCents = input.unitPriceCents === undefined ? before.unitPriceCents : input.unitPriceCents;
+    const item = await tx.quoteItem.update({ where: { id: itemId }, data: { quantity, unitPriceCents, description: input.description?.trim() || before.description, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, quantity) : null } });
+    await recalcQuote(ref.quoteId, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "quote.item.updated", entityType: "quote", entityId: ref.quoteId, before: { quantity: before.quantity, unitPriceCents: before.unitPriceCents }, after: { quantity, unitPriceCents } }, tx);
+    return item;
+  });
 }
 
-export async function removeQuoteItem(user: SessionUser, itemId: string) {
+export async function removeQuoteItem(user: SessionUser, itemId: string, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
-  const before = await db.quoteItem.findUnique({ where: { id: itemId }, include: { quote: { select: { id: true, status: true } } } });
-  if (!before) throw new NotFoundError("Item do orçamento");
-  assertEditable(before.quote.status);
-  await db.quoteItem.delete({ where: { id: itemId } });
-  await recalcQuote(before.quote.id);
-  await audit({ actorType: "user", actorId: user.id, action: "quote.item.removed", entityType: "quote", entityId: before.quote.id, before: { description: before.description, quantity: before.quantity } });
+  const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
+  if (!ref) throw new NotFoundError("Item do orçamento");
+  await db.$transaction(async (tx) => {
+    await lockQuoteForEdit(tx, ref.quoteId, opts);
+    const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
+    if (!before) throw new NotFoundError("Item do orçamento");
+    await tx.quoteItem.delete({ where: { id: itemId } });
+    await recalcQuote(ref.quoteId, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "quote.item.removed", entityType: "quote", entityId: ref.quoteId, before: { description: before.description, quantity: before.quantity } }, tx);
+  });
 }
 
 export const quoteTermsSchema = z.object({
@@ -227,25 +256,26 @@ export const quoteTermsSchema = z.object({
   adminNotes: z.string().trim().max(2000).optional().nullable(),
 });
 
-export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: unknown) {
+export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
   const input = quoteTermsSchema.parse(raw);
-  const before = await db.quote.findUnique({ where: { id: quoteId } });
-  if (!before) throw new NotFoundError("Orçamento");
-  assertEditable(before.status);
   if (input.validUntil && input.validUntil <= new Date()) throw new ValidationError("A validade deve ser no futuro.", "validUntil");
-  const totals = await recalcQuote(quoteId);
-  if (input.discountCents != null && input.discountCents > totals.subtotalCents) throw new ValidationError("Desconto maior que o valor dos itens.", "discountCents");
-  await db.quote.update({ where: { id: quoteId }, data: {
-    ...(input.discountCents != null ? { discountCents: input.discountCents } : {}),
-    ...(input.shippingCents !== undefined ? { shippingCents: input.shippingCents } : {}),
-    ...(input.validUntil !== undefined ? { validUntil: input.validUntil } : {}),
-    ...(input.adminNotes !== undefined ? { adminNotes: input.adminNotes } : {}),
-  } });
-  const after = await recalcQuote(quoteId);
-  await audit({ actorType: "user", actorId: user.id, action: "quote.terms.updated", entityType: "quote", entityId: quoteId,
-    before: { discountCents: before.discountCents, shippingCents: before.shippingCents, validUntil: before.validUntil }, after: { discountCents: input.discountCents ?? before.discountCents, shippingCents: input.shippingCents ?? before.shippingCents, totalCents: after.totalCents } });
-  return after;
+  return db.$transaction(async (tx) => {
+    await lockQuoteForEdit(tx, quoteId, opts);
+    const before = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    const totals = await recalcQuote(quoteId, tx);
+    if (input.discountCents != null && input.discountCents > totals.subtotalCents) throw new ValidationError("Desconto maior que o valor dos itens.", "discountCents");
+    await tx.quote.update({ where: { id: quoteId }, data: {
+      ...(input.discountCents != null ? { discountCents: input.discountCents } : {}),
+      ...(input.shippingCents !== undefined ? { shippingCents: input.shippingCents } : {}),
+      ...(input.validUntil !== undefined ? { validUntil: input.validUntil } : {}),
+      ...(input.adminNotes !== undefined ? { adminNotes: input.adminNotes } : {}),
+    } });
+    const after = await recalcQuote(quoteId, tx);
+    await audit({ actorType: "user", actorId: user.id, action: "quote.terms.updated", entityType: "quote", entityId: quoteId,
+      before: { discountCents: before.discountCents, shippingCents: before.shippingCents, validUntil: before.validUntil }, after: { discountCents: input.discountCents ?? before.discountCents, shippingCents: input.shippingCents ?? before.shippingCents, totalCents: after.totalCents } }, tx);
+    return after;
+  });
 }
 
 /**

@@ -7,25 +7,27 @@ import { addQuoteItem, updateQuoteItem, removeQuoteItem, updateQuoteTerms, chang
 import type { QuoteStatus } from "@/generated/prisma/enums";
 
 const money = (v: FormDataEntryValue | null) => (v && String(v).trim() ? fromDecimal(String(v)) : null);
+/** estado que o atendente VIU (campo `from`): edição de tela antiga vira conflito em vez de alterar uma decisão posterior */
+const seen = (fd: FormData) => ({ expectedFrom: (String(fd.get("from") ?? "") || undefined) as QuoteStatus | undefined });
 const done = (id: string, r: { error?: string }) => { revalidatePath(`/admin/orcamentos/${id}`); revalidatePath("/admin/orcamentos"); redirect(`/admin/orcamentos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
 
 export async function addItemAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
-  done(id, await runAdminAction(async (u) => { await addQuoteItem(u, id, { offerId: fd.get("offerId") || null, description: fd.get("description") || null, quantity: Number(fd.get("quantity")), unitPriceCents: money(fd.get("unitPrice")) }); }));
+  done(id, await runAdminAction(async (u) => { await addQuoteItem(u, id, { offerId: fd.get("offerId") || null, description: fd.get("description") || null, quantity: Number(fd.get("quantity")), unitPriceCents: money(fd.get("unitPrice")) }, seen(fd)); }));
 }
 export async function updateItemAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
-  done(id, await runAdminAction(async (u) => { await updateQuoteItem(u, String(fd.get("itemId")), { quantity: Number(fd.get("quantity")), unitPriceCents: money(fd.get("unitPrice")) }); }));
+  done(id, await runAdminAction(async (u) => { await updateQuoteItem(u, String(fd.get("itemId")), { quantity: Number(fd.get("quantity")), unitPriceCents: money(fd.get("unitPrice")) }, seen(fd)); }));
 }
 export async function removeItemAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
-  done(id, await runAdminAction(async (u) => { await removeQuoteItem(u, String(fd.get("itemId"))); }));
+  done(id, await runAdminAction(async (u) => { await removeQuoteItem(u, String(fd.get("itemId")), seen(fd)); }));
 }
 export async function termsAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
   done(id, await runAdminAction(async (u) => {
     const valid = String(fd.get("validUntil") ?? "").trim();
-    await updateQuoteTerms(u, id, { discountCents: money(fd.get("discount")) ?? 0, shippingCents: money(fd.get("shipping")), validUntil: valid ? new Date(`${valid}T23:59:00-03:00`) : undefined, adminNotes: fd.get("adminNotes") || null });
+    await updateQuoteTerms(u, id, { discountCents: money(fd.get("discount")) ?? 0, shippingCents: money(fd.get("shipping")), validUntil: valid ? new Date(`${valid}T23:59:00-03:00`) : undefined, adminNotes: fd.get("adminNotes") || null }, seen(fd));
   }));
 }
 export async function statusAction(fd: FormData) {
