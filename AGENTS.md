@@ -123,6 +123,7 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 | Skill | Quando usar |
 |---|---|
 | `infinity-reviewer` | toda revisão de PR, commit, migration, teste, arquitetura ou prontidão de release |
+| `infinity-visual-accessibility-review` | junto com `infinity-reviewer` em revisão de UI, responsividade, acessibilidade ou checkpoint visual; aprovação visual permanece com o usuário |
 | `infinity-financial-review` | junto com `infinity-reviewer` sempre que a mudança tocar pagamento, estorno, Mercado Pago, pedido, cancelamento, reserva, baixa de estoque, webhook, idempotência ou conciliação |
 | `infinity-claude-handoff` | depois de uma revisão concluir que Claude Code precisa corrigir algo ou implementar o próximo estágio aprovado |
 
