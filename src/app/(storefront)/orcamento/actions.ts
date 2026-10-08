@@ -63,8 +63,9 @@ export async function respondQuoteAction(_prev: RespondState, fd: FormData): Pro
     revalidatePath("/orcamento");
     return { ok: r.status === "accepted" ? "Orçamento aceito. Vamos gerar seu pedido e entrar em contato." : "Orçamento recusado. Se mudar de ideia, fale conosco." };
   } catch (e) {
-    revalidatePath("/orcamento");
-    if (e instanceof DomainError) return { error: e.code === "not_found" ? "Sua consulta expirou. Peça um novo código para continuar." : e.message };
+    // sem revalidar: a mensagem precisa continuar visível (ex.: outra aba já respondeu); o cliente recarrega para ver o estado
+    if (e instanceof DomainError) return { error: e.code === "not_found" ? "Sua consulta expirou. Peça um novo código para continuar."
+      : e.code === "conflict" ? `${e.message} Recarregue a página para ver a situação atual.` : e.message };
     console.error(`[orcamento] falha ao responder: ${(e as Error)?.name ?? "erro"}`);
     return { error: "Não foi possível registrar sua resposta. Tente de novo." };
   }
