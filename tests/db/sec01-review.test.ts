@@ -21,7 +21,7 @@ import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import * as Auth from "@/modules/customers/customer-auth.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { addQuoteGrant } from "@/modules/quotes/quote-access";
-import { resolveClientIp, type ClientIpPolicy } from "@/lib/client-ip";
+import { rateLimitIpKey, resolveClientIp, type ClientIpPolicy } from "@/lib/client-ip";
 import { isAllowedOrigin } from "@/lib/same-origin";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005e3", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
@@ -281,6 +281,49 @@ describe("R3 — IP só de origem confiável; sem ele, nada de chave comum", () 
     // outros clientes (outros e-mails) sem IP conhecido continuam podendo pedir — não existe balde "desconhecido"
     for (let k = 0; k < customerAccount.rate.requestPerIp.max + 5; k++) expect((await Auth.requestQuoteAccessCode({ quoteNumber: q.numero, email: `outro${k}@exemplo.com` }, { ip: null })).status).toBe("sent");
     await flush();
+  });
+});
+
+describe("R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd)", () => {
+  const XFF1: ClientIpPolicy = { source: "x-forwarded-for", hops: 1 };
+  const XFF2: ClientIpPolicy = { source: "x-forwarded-for", hops: 2 };
+  const REAL: ClientIpPolicy = { source: "x-real-ip", hops: 1 };
+  const H = (h: Record<string, string>) => new Headers(h);
+  const real = "198.51.100.77";
+  const vinte = `${Array.from({ length: 20 }, (_, i) => `10.9.${i}.1`).join(", ")}, ${real}`;   // 20 do visitante + o do proxy
+  const gigante = `${"1.1.1.1, ".repeat(150)}${real}`;                                         // > 1.024 caracteres
+  it("a cauda escrita pelo proxy vale; lista longa, header gigante e lixo à esquerda são ignorados", () => {
+    expect(gigante.length).toBeGreaterThan(1024);
+    for (const xff of [vinte, gigante, `<script>, ;;; , , ${real}`, `${"x".repeat(5000)}, ${real}`]) expect(rateLimitIpKey(H({ "x-forwarded-for": xff }), XFF1)).toBe(real);
+    // legítimo atrás de 2 proxies: o IP é o penúltimo; o 1º valor (forjável) nunca conta
+    expect(rateLimitIpKey(H({ "x-forwarded-for": `6.6.6.6, ${real}, 10.0.0.2` }), XFF2)).toBe(real);
+    expect(rateLimitIpKey(H({ "x-forwarded-for": `${"1.1.1.1, ".repeat(300)}${real}, 10.0.0.2` }), XFF2)).toBe(real);
+  });
+  it("IPv6 equivalente = mesma chave; política none = null (ausência deliberada); sem IP utilizável = balde próprio, nunca null", () => {
+    expect(rateLimitIpKey(H({ "x-forwarded-for": "6.6.6.6, 2001:DB8:0:0:0:0:0:1" }), XFF1)).toBe(rateLimitIpKey(H({ "x-forwarded-for": "2001:db8::1" }), XFF1));
+    expect(rateLimitIpKey(H({ "x-forwarded-for": "::ffff:198.51.100.7" }), XFF1)).toBe("198.51.100.7");
+    expect(rateLimitIpKey(H({ "x-forwarded-for": vinte }), { source: "none", hops: 1 })).toBeNull();
+    for (const [h, pol] of [[{}, XFF1], [{ "x-forwarded-for": "203.0.113.5, lixo" }, XFF1], [{ "x-forwarded-for": "203.0.113.5" }, XFF2], [{ "x-real-ip": "1.1.1.1, 2.2.2.2" }, REAL], [{ "x-real-ip": "9".repeat(2000) }, REAL]] as const)
+      expect(rateLimitIpKey(H(h), pol), JSON.stringify(h)).toBe(`ip-indisponivel:${pol.source}`);
+    expect(rateLimitIpKey(H({ "x-real-ip": "203.0.113.8" }), REAL)).toBe("203.0.113.8");
+  });
+  it("várias emissões com e-mails distintos a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP", async () => {
+    const q = await quoteSent("r3b@exemplo.com");
+    for (const xff of [vinte, gigante]) {
+      const key = rateLimitIpKey(H({ "x-forwarded-for": xff }), XFF1);
+      Auth.resetCustomerAuthLimitsForTests(key ?? "_");
+      for (let k = 0; k < customerAccount.rate.requestPerIp.max; k++) expect((await Auth.requestQuoteAccessCode({ quoteNumber: q.numero, email: `varre.${k}@exemplo.com` }, { ip: key })).status).toBe("sent");
+      expect(await Auth.requestQuoteAccessCode({ quoteNumber: q.numero, email: "mais.um@exemplo.com" }, { ip: key })).toEqual({ status: "limited" });
+    }
+    await flush();
+  });
+  it("validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre", async () => {
+    const q = await quoteSent("r3c@exemplo.com"); await requestCode(q.numero, "r3c@exemplo.com", null); const code = lastCode("r3c@exemplo.com")!;
+    const key = rateLimitIpKey(H({ "x-forwarded-for": vinte }), XFF1); Auth.resetCustomerAuthLimitsForTests(key ?? "_");
+    for (let k = 0; k < customerAccount.rate.verifyPerIp.max; k++) await Auth.verifyQuoteAccessCode({ quoteNumber: "987654321", email: `x${k}@exemplo.com`, code: "123456" }, { ip: key });
+    expect(await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "r3c@exemplo.com", code }, { ip: key })).toEqual({ ok: false, reason: "limited" });
+    const dono = rateLimitIpKey(H({ "x-forwarded-for": "203.0.113.200" }), XFF1); Auth.resetCustomerAuthLimitsForTests(dono!);
+    expect((await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "r3c@exemplo.com", code }, { ip: dono })).ok).toBe(true);
   });
 });
 

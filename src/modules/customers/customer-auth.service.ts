@@ -359,7 +359,7 @@ async function issueQuoteCodeIfRecipient(quoteNumber: string, email: string) {
 /**
  * Mesmo desenho da consulta de pedido: resposta IGUAL exista ou não o orçamento, confira ou não o e-mail. R1: a resposta
  * sai ANTES de qualquer consulta ao orçamento — procurar, emitir e enviar acontecem em segundo plano, então o tempo de
- * resposta não depende do caminho de banco. IP só de origem confiável (`resolveClientIp`); sem ele (null) vale o limite
+ * resposta não depende do caminho de banco. IP só de origem confiável (`rateLimitIpKey`); sem política (null) vale o limite
  * por e-mail (o por IP com chave comum trancaria todos os clientes).
  */
 export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<QuoteRequestResult> {
