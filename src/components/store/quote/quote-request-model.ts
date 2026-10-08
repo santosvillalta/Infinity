@@ -40,22 +40,33 @@ export function toggleCondition(selected: string[], code: string): string[] {
   return exclusive.includes(code) ? [code] : [...selected.filter((c) => !exclusive.includes(c)), code];
 }
 
+/** Item com relato de conserto (o que está acontecendo e/ou condições). Só itens livres: o do catálogo é só quantidade. */
+export const hasRepair = (i: QuoteItemDraft) => !i.offerId && (i.problem.trim() !== "" || i.conditions.some((c) => conditionLabel(c)));
+export const REPAIR_HEADER = "Itens para conserto — relato do cliente (não é diagnóstico):";
+
 /**
- * Observações enviadas: o texto livre do cliente + o detalhe de conserto de cada item (o item do orçamento só guarda
- * descrição e quantidade). Formato legível para a equipe no painel.
+ * Observações enviadas: o texto livre do cliente, intacto, e depois o relato de conserto de cada item (o item do
+ * orçamento só guarda descrição e quantidade — sem migration nesta etapa). Cada relato é identificado pela posição
+ * na revisão, pela quantidade e pela descrição EXATA do item, que é como o item aparece no painel (a posição sozinha
+ * não basta: o painel não garante a mesma ordem). Descrições repetidas com relato são barradas em `itemErrors`.
+ * Nada é cortado aqui: acima do limite do servidor, `messageOverflow` impede o envio.
  */
 export function composeMessage(d: Pick<QuoteDraft, "items" | "message">): string {
-  const lines: string[] = [];
+  const blocks: string[] = [];
   d.items.forEach((i, n) => {
-    if (i.offerId) return;
+    if (!hasRepair(i)) return;
     const problem = i.problem.trim(); const conds = i.conditions.map(conditionLabel).filter(Boolean);
-    if (!problem && !conds.length) return;
-    lines.push(`Item ${n + 1} (${i.description.trim()}):${problem ? ` o que está acontecendo: ${problem}.` : ""}${conds.length ? ` Condições: ${conds.join(", ")}.` : ""}`);
+    blocks.push([`• Item ${n + 1} — ${parseQuantity(i.quantity) ?? i.quantity}× ${i.description.trim()}`,
+      problem && `O que está acontecendo: ${problem}`, conds.length && `Condições informadas: ${conds.join(", ")}`].filter(Boolean).join("\n"));
   });
   const free = d.message.trim();
-  return [free, lines.length ? `Itens para conserto:\n${lines.join("\n")}` : ""].filter(Boolean).join("\n\n");
+  return [free, blocks.length ? `${REPAIR_HEADER}\n${blocks.join("\n")}` : ""].filter(Boolean).join("\n\n");
 }
-export const messageTooLong = (d: Pick<QuoteDraft, "items" | "message">) => composeMessage(d).length > L.maxMessageChars;
+/** Quanto o texto composto passa do limite do servidor (0 = cabe). */
+export const messageOverflow = (d: Pick<QuoteDraft, "items" | "message">) => Math.max(0, composeMessage(d).length - L.maxMessageChars);
+export const messageTooLong = (d: Pick<QuoteDraft, "items" | "message">) => messageOverflow(d) > 0;
+export const messageOverflowError = (over: number) =>
+  `As observações e os relatos de conserto somam mais que os ${L.maxMessageChars.toLocaleString("pt-BR")} caracteres aceitos. Resuma pelo menos ${over.toLocaleString("pt-BR")} caractere${over === 1 ? "" : "s"} — nada foi apagado.`;
 export const MAX_PROBLEM_CHARS = quoteItemLimits.maxProblemChars;
 export const canAddItem = (items: QuoteItemDraft[]) => items.length < L.maxItems;
 
@@ -67,6 +78,14 @@ export function itemErrors(items: QuoteItemDraft[]): ItemErrors {
     if (!i.offerId && i.description.trim().length < L.minDescriptionChars) e.description = "Informe o produto ou a peça: o que é e, se souber, modelo ou medida.";
     if (parseQuantity(i.quantity) == null) e.quantity = `Informe uma quantidade entre 1 e ${L.maxQuantity.toLocaleString("pt-BR")}.`;
     if (e.description || e.quantity) out[i.key] = e;
+  }
+  // mesma descrição em dois itens com relato de conserto: o painel não teria como saber qual relato é de qual item
+  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
+  const free = items.filter((i) => !i.offerId && norm(i.description).length >= L.minDescriptionChars);
+  for (const i of free) {
+    const twins = free.filter((j) => norm(j.description) === norm(i.description));
+    if (twins.length > 1 && twins.some(hasRepair) && !out[i.key]?.description)
+      out[i.key] = { ...out[i.key], description: "Outro item tem esta mesma descrição. Diferencie-os (ex.: “módulo 1”, “módulo 2”) ou junte as quantidades em um item." };
   }
   return out;
 }

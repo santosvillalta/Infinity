@@ -22,7 +22,7 @@ test("entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e ed
   await page.goto("/orcamento"); await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1, name: "Orçamento de produtos e peças" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solicitar orçamento online/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Acompanhar solicitação/ })).toHaveAttribute("href", "#acompanhar");
+  await expect(page.getByRole("link", { name: /Já enviou um pedido\? Acompanhar solicitação/ })).toHaveAttribute("href", "/orcamento?acompanhar=1");
   await expect(page.getByRole("heading", { level: 2, name: "O que você precisa?" })).toBeVisible();
   // nada de perguntas de manutenção
   await expect(page.getByText(/sintoma|Não sei identificar|Fotos do problema/i)).toHaveCount(0);
@@ -90,9 +90,9 @@ test("entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e ed
   expect(r.count).toBe(1);
   expect(r.items.map((i) => [i.description, i.quantity]).sort()).toEqual([["Fonte 5 V 40 A", 5], ["Módulo P3.9 outdoor 500×500 mm", 12]]);
   expect(r.zip).toBe("01310100");
-  expect(r.message).toBe("Entrega em Campinas\n\nItens para conserto:\nItem 1 (Módulo P3.9 outdoor 500×500 mm): o que está acontecendo: Metade do módulo apagou. Condições: CI danificado, Trilha rompida ou danificada.");
+  expect(r.message).toBe("Entrega em Campinas\n\nItens para conserto — relato do cliente (não é diagnóstico):\n• Item 1 — 12× Módulo P3.9 outdoor 500×500 mm\nO que está acontecendo: Metade do módulo apagou\nCondições informadas: CI danificado, Trilha rompida ou danificada");
   const numero = await page.locator("[data-quote-number]").getAttribute("data-quote-number");
-  await expect(page.getByRole("link", { name: "Acompanhar solicitação", exact: true })).toHaveAttribute("href", `/orcamento?numero=${numero}#acompanhar`);
+  await expect(page.getByRole("link", { name: "Acompanhar solicitação", exact: true })).toHaveAttribute("href", `/orcamento?numero=${numero}`);
 });
 
 test("entrada por produto: contexto visível, sem pedir descrição de novo", async ({ page }) => {
@@ -128,4 +128,25 @@ test("resposta perdida no envio: dados ficam, nova tentativa não duplica o pedi
   await page.getByRole("button", { name: /Enviar pedido de orçamento/ }).click();
   await expect(page.getByRole("heading", { name: "Recebemos seu pedido de orçamento." })).toBeVisible();
   expect(fixture(email).count).toBe(1);
+});
+
+test("relatos de conserto acima do limite das observações: erro claro antes do envio, nada é apagado", async ({ page }) => {
+  await page.goto("/orcamento"); await page.waitForLoadState("networkidle");
+  const longo = "a".repeat(300);
+  for (let k = 1; k < 4; k++) await page.getByRole("button", { name: "Adicionar outro item" }).click();
+  for (let k = 0; k < 4; k++) {
+    await page.getByLabel("Produto ou peça").nth(k).fill(`Módulo ${k + 1}`);
+    await page.getByLabel(`O que está acontecendo do item ${k + 1}`).fill(longo);
+  }
+  await expect(page.getByText(/Observações \+ relatos de conserto: .* — acima do limite/)).toBeVisible();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  const erro = page.getByText(/somam mais que os 1\.000 caracteres aceitos/);
+  await expect(erro).toBeVisible();
+  await expect(erro).toBeFocused();
+  await expect(page.getByRole("heading", { level: 2, name: "O que você precisa?" })).toBeVisible();
+  for (let k = 0; k < 4; k++) await expect(page.getByLabel(`O que está acontecendo do item ${k + 1}`)).toHaveValue(longo);
+  // resumir resolve
+  for (let k = 2; k < 4; k++) await page.getByLabel(`O que está acontecendo do item ${k + 1}`).fill("apagou");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Para quem enviamos o orçamento?" })).toBeVisible();
 });

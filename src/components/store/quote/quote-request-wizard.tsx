@@ -4,8 +4,9 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, MessageCircle, Minus, Package, Plus, Send, Trash, Wrench } from "lucide-react";
 import { MATERIAL_CONDITIONS, quoteRequestLimits as L } from "@config/quotes";
 import { requestQuoteAction } from "@/app/(storefront)/orcamento/actions";
+import { WhatsAppChoice } from "../whatsapp-choice";
 import { Field, FIELD, ReviewRow, STEP_TITLE, StepNav, StepProgress, TEXTAREA } from "../guided-form";
-import { buildQuotePayload, canAddItem, cleanQuantity, conditionLabel, contactErrors, emptyContact, formatQuantity, itemErrors, itemLabel, MAX_PROBLEM_CHARS, messageTooLong, newItem, QUOTE_STEPS, quoteWhatsappHref, stepForQuoteField, stepQuantity, toggleCondition,
+import { buildQuotePayload, canAddItem, cleanQuantity, conditionLabel, contactErrors, emptyContact, formatQuantity, itemErrors, itemLabel, MAX_PROBLEM_CHARS, composeMessage, hasRepair, messageOverflow, messageOverflowError, newItem, QUOTE_STEPS, QUOTE_WHATSAPP_TEXT, quoteWhatsappHref, stepForQuoteField, stepQuantity, toggleCondition,
   type QuoteContact, type QuoteItemDraft } from "./quote-request-model";
 
 export type QuoteProduct = { offerId: string; label: string; imageUrl: string | null; href: string | null };
@@ -31,13 +32,16 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   const [idem] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""));
   const headRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const ids = { message: useId(), limit: useId() };
+  const ids = { message: useId(), limit: useId(), usage: useId() };
 
+  useEffect(() => { if (done) headRef.current?.focus(); }, [done]);
   const focusHead = () => requestAnimationFrame(() => {
     headRef.current?.focus({ preventScroll: true });
     headRef.current?.closest("section")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
   /** leva o foco ao primeiro campo com erro (o texto do erro está associado a ele) */
+  /** erro geral (sem campo): leva o foco à mensagem para ser lida em seguida */
+  const focusError = () => requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("[data-form-error]")?.focus());
   const focusFirstError = () => requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
   const go = (n: Step, opts?: { fromReview?: boolean }) => {
     setError(null); setStep(n); setVisited((v) => (n > v ? n : v)); setFromReview(!!opts?.fromReview); focusHead();
@@ -48,7 +52,8 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   const leaveItems = () => {
     setTouched((t) => ({ ...t, items: true }));
     if (!itemsOk) { focusFirstError(); return; }
-    if (messageTooLong({ items, message })) { setError(`Os textos deste pedido passaram de ${L.maxMessageChars} caracteres, somando observações e detalhes de conserto. Resuma algum deles.`); return; }
+    const over = messageOverflow({ items, message });
+    if (over) { setError(messageOverflowError(over)); focusError(); return; }
     go(fromReview ? 3 : 2);
   };
   const leaveContact = () => { setTouched((t) => ({ ...t, contact: true })); if (!contactOk) { focusFirstError(); return; } go(3); };
@@ -64,7 +69,9 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (sending) return;
-    if (!itemsOk || messageTooLong({ items, message })) { go(1); setTouched((t) => ({ ...t, items: true })); return; }
+    if (!itemsOk) { go(1); setTouched((t) => ({ ...t, items: true })); return; }
+    const over = messageOverflow({ items, message });
+    if (over) { go(1); setError(messageOverflowError(over)); return; }
     if (!contactOk) { go(2); setTouched((t) => ({ ...t, contact: true })); return; }
     setError(null); setSending(true);
     const fd = new FormData();
@@ -72,7 +79,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
     fd.set("idempotencyKey", idem);
     try {
       const r = await requestQuoteAction({}, fd);
-      if (r.quoteNumber) { setDone(r.quoteNumber); requestAnimationFrame(() => headRef.current?.focus()); return; }
+      if (r.quoteNumber) { setDone(r.quoteNumber); return; }   // foco vai à confirmação no efeito abaixo (depois de renderizada)
       const target = stepForQuoteField(r.field);
       if (target && target !== step) go(target);
       setError(r.error ?? "Não foi possível enviar agora. Tente de novo em instantes.");
@@ -96,11 +103,13 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
     <p className="mx-auto mt-1 max-w-lg break-all font-semibold">{contact.email.trim()}</p>
     <p className="mx-auto mt-3 max-w-lg leading-relaxed text-st-muted">Para acompanhar, use “Acompanhar solicitação” com esse mesmo e-mail.</p>
     <div className="mx-auto mt-6 flex max-w-xl flex-col justify-center gap-2 sm:flex-row">
-      <Link href={`/orcamento?numero=${done}#acompanhar`} className="st-btn st-btn-primary">Acompanhar solicitação</Link>
-      {whatsappUrl ? <a href={quoteWhatsappHref(whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
-        : <Link href={contactHref} className="st-btn st-btn-secondary">Falar com a equipe</Link>}
+      <Link href={`/orcamento?numero=${done}`} className="st-btn st-btn-primary">Acompanhar solicitação</Link>
+      {!whatsappUrl && <Link href={contactHref} className="st-btn st-btn-secondary">Falar com a equipe</Link>}
       <Link href="/" className="st-btn text-st-ink hover:bg-st-soft">Voltar à loja</Link>
     </div>
+    {whatsappUrl && <div className="mx-auto mt-6 max-w-md border-t border-st-line pt-5">
+      <WhatsAppChoice url={whatsappUrl} generic={QUOTE_WHATSAPP_TEXT} withContext={`Olá! Enviei o pedido de orçamento #${done} pelo site.`} contextLabel={`Incluir o número do pedido (#${done}) na mensagem`} className="st-btn st-btn-secondary w-full" />
+    </div>}
   </section>);
 
   const nItems = items.length;
@@ -109,7 +118,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
       <form ref={formRef} onSubmit={submit} noValidate className="min-w-0">
-        {error && <p role="alert" className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
+        {error && <p role="alert" tabIndex={-1} data-form-error className="mb-5 scroll-mt-40 outline-none rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
 
         {/* ===== 1. itens ===== */}
         {step === 1 && <div>
@@ -125,8 +134,10 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
           </div>
           <label htmlFor={ids.message} className="mt-6 block font-medium">Algo mais que devemos saber? <span className="font-normal text-st-muted">(opcional)</span></label>
           <textarea id={ids.message} value={message} onChange={(e) => setMessage(e.target.value.slice(0, L.maxMessageChars))} rows={3}
-            placeholder="Ex.: prazo desejado, onde o painel será usado, cidade de entrega…" className={TEXTAREA} />
-          <p className="mt-1 text-right text-xs text-st-muted tabular-nums">{message.length}/{L.maxMessageChars}</p>
+            placeholder="Ex.: prazo desejado, onde o painel será usado, cidade de entrega…" aria-describedby={ids.usage} className={TEXTAREA} />
+          {(() => { const repair = items.some(hasRepair); const used = repair ? composeMessage({ items, message }).length : message.length; const over = used > L.maxMessageChars;
+            return (<p id={ids.usage} className={`mt-1 text-right text-xs tabular-nums ${over ? "font-medium text-amber-700 dark:text-amber-300" : "text-st-muted"}`}>
+              {repair ? "Observações + relatos de conserto: " : ""}{used.toLocaleString("pt-BR")}/{L.maxMessageChars.toLocaleString("pt-BR")}{over ? " — acima do limite" : used >= L.maxMessageChars ? " — limite atingido" : ""}</p>); })()}
           <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={leaveItems} className="st-btn st-btn-primary w-full sm:w-auto">{fromReview ? "Voltar à revisão" : "Continuar"}<ArrowRight className="st-shift h-4 w-4" aria-hidden /></button>
           </div>
@@ -249,8 +260,8 @@ function Repair({ item, n, total, onChange }: { item: QuoteItemDraft; n: number;
     <p className="flex items-center gap-2 text-sm font-semibold"><Wrench className="h-4 w-4 text-st-muted" aria-hidden />É para arrumar? <span className="font-normal text-st-muted">Conte mais (opcional)</span></p>
     <label htmlFor={id} className="mt-3 block text-sm font-medium">O que está acontecendo<span className="sr-only">{of}</span> <span className="font-normal text-st-muted">(opcional)</span></label>
     <textarea id={id} value={item.problem} onChange={(e) => onChange({ problem: e.target.value.slice(0, MAX_PROBLEM_CHARS) })} rows={2}
-      placeholder="Ex.: metade do módulo apagou depois de uma chuva" className={TEXTAREA} />
-    <p className="mt-1 text-right text-xs text-st-muted tabular-nums">{item.problem.length}/{MAX_PROBLEM_CHARS}</p>
+      placeholder="Ex.: metade do módulo apagou depois de uma chuva" aria-describedby={`${id}-n`} className={TEXTAREA} />
+    <p id={`${id}-n`} className="mt-1 text-right text-xs text-st-muted tabular-nums">{item.problem.length}/{MAX_PROBLEM_CHARS}{item.problem.length >= MAX_PROBLEM_CHARS ? " — limite atingido" : ""}</p>
     <fieldset className="mt-1">
       <legend className="text-sm font-medium">Condições do material<span className="sr-only">{of}</span> <span className="font-normal text-st-muted">(opcional — marque o que você vê)</span></legend>
       <div className="mt-2 flex flex-wrap gap-2">{MATERIAL_CONDITIONS.map((c) => { const on = item.conditions.includes(c.code);

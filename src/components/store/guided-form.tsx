@@ -6,8 +6,8 @@ import { ArrowLeft, ArrowRight, Check, Pencil } from "lucide-react";
  * Peças dos fluxos guiados da loja (manutenção e orçamento): etapas, campo com rótulo/dica/erro associados,
  * navegação Voltar/Continuar e linha de revisão com "Alterar". Mesmo visual nos dois fluxos; cada fluxo tem suas perguntas.
  */
-export const FIELD = "mt-1.5 h-12 w-full rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink aria-[invalid=true]:border-amber-600";
-export const TEXTAREA = "mt-1.5 w-full rounded-xl border border-st-line bg-st-surface px-3.5 py-3 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink";
+export const FIELD = "mt-1.5 h-12 scroll-mt-40 scroll-mb-8 w-full rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink aria-[invalid=true]:border-amber-600";
+export const TEXTAREA = "mt-1.5 w-full scroll-mt-40 scroll-mb-8 rounded-xl border border-st-line bg-st-surface px-3.5 py-3 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink";
 export const STEP_TITLE = "text-2xl font-semibold tracking-tight outline-none sm:text-[1.75rem]";
 
 /** Etapas: a atual, as já visitadas (clicáveis) e as futuras (desabilitadas). */
