@@ -1526,6 +1526,15 @@ model CustomerAccessCode {
   @@map("customer_access_codes")
 }
 
+/// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo
+/// caminho grava no WAL e espera o flush: tempo uniforme sem reduzir durabilidade). Sempre vazia; não guarda dados.
+model AccessCodeVerifyMark {
+  id BigInt   @id @default(autoincrement())
+  at DateTime @default(now()) @db.Timestamptz
+
+  @@map("access_code_verify_marks")
+}
+
 /// Solicitação de pós-venda do cliente (24B.3): cancelamento ou devolução. Solicitação ≠ decisão ≠ efeito — nada aqui
 /// estorna, cancela envio, mexe em estoque ou em nota. Histórico em audit_logs. `internalNote` nunca vai ao cliente.
 model AfterSalesRequest {

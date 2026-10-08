@@ -380,8 +380,9 @@ export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string | n
  * Validação de código de ORÇAMENTO com caminho de banco UNIFORME (revisão 0acd5dd, item 2: medido pela action HTTP, o
  * retorno antecipado do e-mail errado e o commit sem escrita revelavam se o e-mail conferia). Todo caminho — número
  * inexistente, e-mail errado, sem código ativo, código errado, expirado, consumido ou esgotado — executa as MESMAS
- * instruções: commit sem esperar flush do WAL, leitura do destinatário, trava do escopo do e-mail INFORMADO, busca do
- * código ativo e o mesmo UPDATE de tentativa (0 linhas quando não há código ativo). Regras mantidas:
+ * instruções: escrita durável (marca transitória — o commit sempre espera o flush do WAL), leitura do destinatário,
+ * trava do escopo do e-mail INFORMADO, busca do código ativo e o mesmo UPDATE de tentativa (0 linhas quando não há código
+ * ativo). Consumo e tentativas são DURÁVEIS antes da resposta (e do cookie). Regras mantidas:
  * só o destinatário ATUAL (R2), 5 tentativas (a 5ª derruba o código), uso único (acerto consome todos do escopo).
  */
 async function consumeQuoteCodeUniform(tx: Prisma.TransactionClient, email: string, code: string, quoteId: string, recipientOk: boolean) {
@@ -419,10 +420,11 @@ export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | nu
   const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
   const quoteId = quote?.id ?? NIL_UUID;
   const valid = await db.$transaction(async (tx) => {
-    // O commit de quem ESCREVEU (tentativa errada com código ativo) esperava o flush do WAL e os outros não: ~1 ms de
-    // diferença medida pela action HTTP. Sem esperar flush em nenhum caminho, o custo dominante some de todos. Troca
-    // consciente: numa queda do banco, a última tentativa/consumo (código de 10 min) pode se perder — nunca libera acesso.
-    await tx.$executeRaw`SET LOCAL synchronous_commit TO OFF`;
+    // Só o caminho que ESCREVE (tentativa errada com código ativo, acerto) esperava o flush do WAL no commit: ~1 ms de
+    // diferença medida pela action HTTP. Em vez de afrouxar a durabilidade (revisão 7d191cc: consumo e tentativas se
+    // perdiam numa queda), TODO caminho grava e espera o flush: uma marca transitória inserida e apagada aqui mesmo.
+    const [mark] = await tx.$queryRaw<{ id: bigint }[]>`INSERT INTO access_code_verify_marks DEFAULT VALUES RETURNING id`;
+    await tx.$executeRaw`DELETE FROM access_code_verify_marks WHERE id = ${mark!.id}`;
     // leitura SEM trava: travar só quando o orçamento existe gravava um registro a mais e revelava se o número existe
     const cur = await tx.$queryRaw<{ email: string }[]>`SELECT email FROM quotes WHERE id = ${quoteId}::uuid`;
     return consumeQuoteCodeUniform(tx, email.data, code.data, quoteId, cur[0]?.email.trim().toLowerCase() === email.data);

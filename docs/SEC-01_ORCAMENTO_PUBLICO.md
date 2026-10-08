@@ -1,7 +1,7 @@
 # SEC-01 — Acesso público a orçamento (estado real)
 
-> PR #10 (`claude/sec-01-quote-access`), base `main` 66800c9. Duas revisões independentes aplicadas (sobre 77ac277 e sobre
-> 0acd5dd). **Status: aguardando nova revisão independente e aprovação visual — não está aprovado nem mergeado.**
+> PR #10 (`claude/sec-01-quote-access`), base `main` 66800c9. Três revisões independentes aplicadas (sobre 77ac277, 0acd5dd
+> e 7d191cc). **Status: aguardando nova revisão independente e aprovação visual — não está aprovado nem mergeado.**
 > Só está aqui o que foi verificado em teste ou execução; limitações estão ditas como limitações.
 
 ## 1. Comportamento final
@@ -11,7 +11,7 @@
 | Pedir código (`/orcamento`, número + e-mail) | Resposta **sempre igual** ("se corresponderem, enviaremos um código"). A resposta sai **antes** de procurar o orçamento: a busca, a emissão e o envio rodam em segundo plano (R1). O código só é emitido se o número e o e-mail do orçamento baterem. |
 | Código | 6 dígitos (`randomInt`), só o HMAC no banco, validade de 10 min, 5 tentativas. É de uso único e preso ao orçamento (`customer_access_codes.quote_id`). |
 | "Só o último vale" | Escopo **(e-mail, finalidade)**: um pedido novo invalida os códigos anteriores dessa finalidade para esse e-mail, de qualquer orçamento. Emitir e consumir passam pela mesma trava de transação (`pg_advisory_xact_lock`), inclusive para pedido, confirmação de e-mail e senha (F2). |
-| Validar código | O código vale só para o **destinatário atual** do orçamento (lido na validação; R2). Caminho de banco **uniforme** em todos os casos de falha (inexistente, e-mail errado, sem código, código errado, expirado, consumido, esgotado): mesmas instruções, inclusive o UPDATE de tentativa (0 linhas quando não há código), e commit **sem esperar o flush do WAL** (§5). |
+| Validar código | O código vale só para o **destinatário atual** do orçamento (lido na validação; R2). Caminho de banco **uniforme** em todos os casos de falha (inexistente, e-mail errado, sem código, código errado, expirado, consumido, esgotado): mesmas instruções, inclusive o UPDATE de tentativa (0 linhas quando não há código). Todo caminho faz uma **escrita durável** (marca transitória inserida e apagada em `access_code_verify_marks`), então o commit **sempre espera o flush do WAL**. Consumo e tentativas estão em disco **antes** da resposta e do cookie (§6). |
 | Permissão no navegador | Cookie `infinity_orcamentos`: httpOnly, SameSite=Lax, `path=/orcamento`, 24 h, até 10 orçamentos. Formato estrito: `uuid.exp.mac`. O `mac` é um HMAC (`AUTH_SECRET`) sobre orçamento + prazo + destinatário da época. O e-mail **não** vai no cookie. Trocar o e-mail do orçamento revoga as permissões já emitidas. Cookie malformado é ignorado e nunca lança (F3). |
 | Acesso pela conta | Conta com sessão válida (não revogada nem expirada) e e-mail **comprovado** igual ao e-mail atual do orçamento. |
 | Aceitar/recusar | O formulário envia só o id e a escolha. Numa **transação com a linha travada**, o servidor confere a autorização, o estado `sent`, a validade, a troca condicional e a auditoria (`via: code\|account`). Repetir a mesma resposta não muda nada (`changed: false`); a resposta oposta vira conflito. |
@@ -34,6 +34,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
 | 57e1153, 77ac277 (SEC-01 inicial) | Sem interruptor; contêm F1–F4 e R1–R3. |
 | da32f7e, 0acd5dd | Bypass do limite por IP via X-Forwarded-For abusivo; sinal de tempo na validação. |
 | 1cb72fa | Sinal de tempo na validação (e-mail confere: AUC 0,85–0,96 pela action HTTP). |
+| 7d191cc | **Regressão de durabilidade:** `synchronous_commit` desligado na validação. Numa queda do banco, um código já **confirmado** voltava a ser utilizável e as tentativas erradas zeravam (provado em §6). |
 
 1. **Rollback de comportamento (o normal):** na imagem elegível em produção, definir `QUOTE_PUBLIC_ACCESS=closed` e reiniciar.
    - Pedir, validar, ver e responder ficam fechados, inclusive pela conta.
@@ -45,6 +46,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
    - se não houver nenhuma, corrigir para a frente (*roll-forward*), mantendo o acesso fechado.
    - Não há caminho suportado que coloque no ar, com a consulta aberta, uma imagem não elegível.
 3. **Schema:** a migration é aditiva e **não precisa ser revertida** para nenhuma imagem funcionar.
+   - Migrations do SEC-01: `20261020120000_quote_access_codes` e `20261021120000_access_code_verify_marks` (tabela sempre vazia).
    - O script `scripts/dev/rollback-sec01.sql` existe só para **remover o SEC-01 de vez**, ao substituí-lo por uma correção equivalente que não use `quote_id`.
    - Ordem obrigatória:
      1. `QUOTE_PUBLIC_ACCESS=closed` em todas as instâncias;
@@ -53,7 +55,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
      4. script em transação;
      5. remover a linha em `_prisma_migrations`.
    - O que o script faz:
-     - apaga **só** os códigos `quote_access` (temporários, de 10 min);
+     - apaga **só** os códigos `quote_access` (temporários, de 10 min) e a tabela de marcas (sempre vazia);
      - remove a coluna e volta os CHECKs;
      - preserva orçamentos, pedidos, códigos das outras finalidades e dados comerciais (verificado).
 4. **Deploy:** aplicar a migration **antes** da imagem nova. A imagem do SEC-01 sobre o schema antigo falha em *todos* os códigos de acesso (coluna inexistente), inclusive na consulta de pedido e na confirmação de e-mail (E2).
@@ -62,7 +64,8 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
 
 | Cenário | Resultado |
 |---|---|
-| Instalação do zero: main + SEC-01 (25 migrations) e PR #9 + SEC-01 (35) | OK, 0 falhas |
+| Instalação do zero: main + SEC-01 (26 migrations) e PR #9 + SEC-01 (36, com a tabela de marcas da revisão 7d191cc) | OK, 0 falhas |
+| Revisão 7d191cc: main + SEC-01 → depois as 10–19; rollback seletivo das DUAS migrations do SEC-01; reaplicação | Schema idêntico ao da instalação do zero; após o rollback, idêntico ao do PR #9 sozinho |
 | SEC-01 aplicada **antes** das migrations 10–19 do PR #9; depois deploy combinado | O Prisma aplicou as 10 pendentes; schema final **idêntico** ao da instalação do zero |
 | Upgrade com códigos antigos (`verify_email`, `password_reset`, `login`) | Preservados; `quote_id` nulo; CHECKs válidos |
 | Rollback seletivo no banco combinado | Schema **idêntico** ao do PR #9 sozinho; orçamento e código de outra finalidade preservados; reaplicação idêntica |
@@ -89,30 +92,51 @@ Se alguma premissa mudar, parar e reportar.
 - **Pedidos (fora do escopo, R-50):** o cookie `infinity_orders` guarda UUIDs **sem assinatura**; quem conhece o UUID de um pedido fabrica o cookie e abre `/pedido/[id]`.
 - **Itens do orçamento:** editar itens/termos no painel confere o estado num snapshot (a mesma `assertEditable` de antes). Uma edição concorrente com a conversão não é serializada.
 
-## 5. Medição de tempo da validação (revisão sobre 0acd5dd, item 2)
+## 5. Medição de tempo da validação (revisões sobre 0acd5dd e 7d191cc)
 
 **Método:**
 - Build de produção e banco `_test`, com o servidor em `CLIENT_IP_SOURCE=x-forwarded-for` (o harness faz o papel do proxy). As quotas são as reais: cada requisição sai de um IP distinto, como um atacante distribuído, e nenhum limite foi desligado.
 - POST real da Server Action `verifyQuoteCodeAction` em `/orcamento` com `Origin` válido.
 - 7 casos, amostra fresca por requisição (orçamento e código criados no banco para cada uma), ordem embaralhada, 300 amostras por caso após 20 de aquecimento.
 - Estatística: mediana, Mann-Whitney (z e AUC) e IC de 95% por bootstrap.
-- Script: `scripts/dev/sec01-timing/` (recusa banco que não seja `_test`).
+- Script: `scripts/dev/sec01-timing/` (recusa banco que não seja `_test`). Medido numa máquina só, com banco local (`fsync=on`, `synchronous_commit=on`, os padrões).
 
-**Resultados (Δ mediana em relação a B, "existente/e-mail errado"):**
+**Configuração final (durável), duas rodadas independentes somadas = 600 amostras por caso.** Δ mediana em relação a B ("existente/e-mail errado"):
 
-| Comparação | 1cb72fa (antes) | Caminho uniforme + `FOR SHARE` | Final (leitura sem trava + commit sem esperar flush) |
+| Comparação | 1cb72fa | 7d191cc (sem flush — **rejeitado**) | **Final durável (600/caso)** |
 |---|---|---|---|
-| C "e-mail confere, sem código ativo" | +1,68 ms, AUC 0,85 | +0,12 ms, AUC 0,51 | +0,14 ms, AUC 0,52 (IC cruza 0) |
-| D "e-mail confere, código ativo e errado" | +3,66 ms, AUC 0,96 | +0,06 ms, AUC 0,53 | **+0,37 ms, AUC 0,57** (IC [+0,11, +0,56]) |
-| A "número inexistente" | −0,83 ms, AUC 0,28 | −0,91 ms, AUC 0,31 | **−0,30 ms, AUC 0,44** (IC [−0,57, −0,09]) |
-| E/F/G (expirado, consumido, esgotado × D) | −1,9 ms | ≈ 0 | −0,34 / −0,13 / −0,17 ms |
+| C "e-mail confere, sem código ativo" | +1,68 ms, AUC 0,85 | +0,14 ms, AUC 0,52 | −0,15 ms, AUC 0,48, IC [−0,50, +0,14] |
+| D "e-mail confere, código ativo e errado" | +3,66 ms, AUC 0,96 | +0,37 ms, AUC 0,57 | **+0,53 ms, AUC 0,54, IC [+0,15, +0,81], z = 2,6** |
+| A "número inexistente" | −0,83 ms, AUC 0,28 | −0,30 ms, AUC 0,44 | −0,25 ms, AUC 0,48, IC [−0,61, +0,17] |
+| E/F/G × D (expirado, consumido, esgotado) | −1,9 ms | ≈ 0 a −0,34 ms | −0,17 / −0,53 / −0,45 ms |
 
-**Conclusão e limites:**
-- O sinal forte ("o e-mail confere?", AUC 0,85–0,96 **por amostra**) foi eliminado.
-- Sobra um resíduo **estatisticamente detectável com centenas de amostras em localhost**. Ele **não** foi provado explorável na prática:
-  - o caso D exige que o atacante já tenha feito o sistema emitir um código para o e-mail adivinhado (o que manda um e-mail ao dono verdadeiro);
-  - cada código aceita no máximo 5 tentativas, e são 3 códigos por e-mail a cada 15 min, ou seja, ≤ 15 amostras por e-mail adivinhado a cada 15 min;
-  - pela internet, a variação de rede (milissegundos) é muito maior que 0,3 ms.
-- A medição foi feita numa máquina só, com banco local. Outra infraestrutura (disco, rede, carga) muda os números.
-- "Número existe" tem pouco valor (os números são sequenciais) e o resíduo é pequeno, mas **não** foi eliminado.
-- **Troca consciente:** a transação de validação não espera o flush do WAL. Numa queda do banco, a última tentativa ou o último consumo de um código de 10 min pode se perder, o que no máximo devolve uma tentativa. Isso nunca libera acesso sem o código certo.
+As duas rodadas isoladas deram, para D × B: +0,58 ms (AUC 0,55, IC [+0,07, +1,01]) e +0,45 ms (AUC 0,54, IC [−0,08, +1,06]). Com a escrita durável, a latência absoluta subiu para cerca de 13–15 ms (um fsync por validação).
+
+**Diferença estatística × exploração prática:**
+- **Estatística:** sobra um resíduo **detectável** no caso D (só com centenas de amostras; z = 2,6 em 600 por caso). C e A não são distinguíveis nesta medição (IC cruza 0). F × D e G × D também diferem um pouco, mas isso só distingue estados do código para quem **já** sabe que o e-mail confere; não revela nada novo.
+- **Prática (estimativa de ordem de grandeza, não prova de impossibilidade):**
+  - Com AUC 0,54 por amostra (modelo gaussiano, d′ ≈ 0,15), decidir "o e-mail confere?" com 75% de acerto exige cerca de 80 amostras por e-mail adivinhado; com 90%, cerca de 280.
+  - Para colher amostras de D, o atacante precisa fazer o sistema **emitir um código ao dono verdadeiro**: são 5 tentativas por código e 3 códigos por e-mail a cada 15 min.
+  - Isso dá cerca de 16 a 56 e-mails de código no e-mail da vítima e de 1,3 a 4,7 h **por palpite**, numa rede tão estável quanto o localhost.
+  - Pela internet, a variação é de milissegundos, maior que o resíduo de 0,5 ms.
+- **Limites desta conclusão:**
+  - uma máquina, banco local, sem carga concorrente;
+  - limites por processo (com várias instâncias, a cota por e-mail se multiplica, R-51);
+  - um atacante com estatística melhor ou rede mais estável pode precisar de menos amostras.
+- **O resíduo não foi eliminado.** Se a infraestrutura de produção mostrar oráculo prático, a próxima medida é padronizar o tempo de resposta.
+
+## 6. Durabilidade da validação (revisão 7d191cc)
+
+**Garantia:** quando a validação devolve "ok" (e a action grava o cookie), o consumo do código já está **em disco**. As tentativas erradas também. Nenhuma queda do banco restaura como utilizável um código cujo uso já foi confirmado, nem devolve tentativas.
+
+**Prova:** `scripts/dev/sec01-durability/run.sh`.
+- Cria um cluster PostgreSQL **descartável** (diretório temporário, porta própria, banco `sec01_crash_test`; `fsync=on`, `synchronous_commit=on`).
+- Usa `wal_writer_delay=10s`, para que nada seja gravado em segundo plano e a perda de um commit sem flush fique determinística.
+- Derruba o servidor com `pg_ctl stop -m immediate` **logo depois** que a validação responde, reinicia (recuperação pelo WAL) e confere o banco.
+
+| Código | Queda após confirmar o código | Queda após 3 tentativas erradas |
+|---|---|---|
+| 7d191cc (`SET LOCAL synchronous_commit TO OFF`) | `consumed_at` **nulo**: o código voltou a ser utilizável | `attempts` **0** (esperado 3) |
+| Final (marca durável) | `consumed_at` preenchido | `attempts` 3 |
+
+A correção **não** mexe em `fsync`, WAL ou configuração do banco. Ela só faz todo caminho gravar uma linha transitória, sem dados, apagada na mesma transação.

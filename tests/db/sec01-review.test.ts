@@ -241,6 +241,21 @@ describe("R1 — tempo de resposta não depende do caminho de banco", () => {
   });
 });
 
+describe("Durabilidade (revisão 7d191cc) — escrita uniforme sem afrouxar o commit", () => {
+  it("a marca transitória nunca acumula: após validações de todos os tipos, a tabela continua vazia", async () => {
+    const q = await quoteSent("marca@exemplo.com"); await requestCode(q.numero, "marca@exemplo.com", null);
+    const c = lastCode("marca@exemplo.com")!;
+    await Auth.verifyQuoteAccessCode({ quoteNumber: "987654321", email: "marca@exemplo.com", code: "123456" }, { ip: null });
+    await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "outra@exemplo.com", code: "123456" }, { ip: null });
+    await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "marca@exemplo.com", code: c === "000000" ? "111111" : "000000" }, { ip: null });
+    expect((await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "marca@exemplo.com", code: c }, { ip: null })).ok).toBe(true);
+    expect(await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM access_code_verify_marks`).toEqual([{ n: 0 }]);
+  });
+  it("o banco de teste confirma com espera de flush (a prova de queda real está em scripts/dev/sec01-durability)", async () => {
+    expect(await db.$queryRaw<{ v: string }[]>`SELECT current_setting('synchronous_commit') AS v`).toEqual([{ v: "on" }]);
+  });
+});
+
 describe("R2 — o código e a permissão valem só para o destinatário ATUAL", () => {
   it("emissão → troca de destinatário → validação com o código antigo: não gera acesso", async () => {
     const q = await quoteSent("antigo@exemplo.com"); await requestCode(q.numero, "antigo@exemplo.com");
