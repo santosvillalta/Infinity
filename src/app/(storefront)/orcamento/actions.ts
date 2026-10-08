@@ -64,7 +64,7 @@ export async function leaveQuoteViewerAction(): Promise<void> {
   revalidatePath("/orcamento");
 }
 
-export type RespondState = { ok?: string; error?: string };
+export type RespondState = { ok?: string; error?: string; conflict?: boolean };
 
 /**
  * Aceitar/recusar: o formulário só manda o id e a escolha. A autorização é do servidor (sessão de consulta por e-mail,
@@ -77,11 +77,11 @@ export async function respondQuoteAction(_prev: RespondState, fd: FormData): Pro
   try {
     const r = await respondToQuote({ quoteId: String(fd.get("quoteId") ?? "").slice(0, 40), accept }, await quoteAccessFromRequest(), { ip: await trustedRequestIp() });
     revalidatePath("/orcamento"); revalidatePath("/minha-conta/orcamentos");
-    return { ok: r.status === "accepted" ? "Orçamento aceito. Vamos gerar seu pedido e entrar em contato." : "Orçamento recusado. Se mudar de ideia, fale conosco." };
+    return { ok: r.status === "accepted" ? "Orçamento aprovado. A equipe da Infinity vai entrar em contato para combinar os próximos passos." : "Orçamento recusado. Se quiser outra proposta, fale com a equipe." };
   } catch (e) {
     // sem revalidar: a mensagem precisa continuar visível (ex.: outra aba já respondeu); o cliente recarrega para ver o estado
     if (e instanceof DomainError) return { error: e.code === "not_found" ? "Sua consulta expirou. Peça um novo código para continuar."
-      : e.code === "conflict" ? `${e.message} Recarregue a página para ver a situação atual.` : e.message };
+      : e.code === "conflict" ? `${e.message} Veja a situação atual do orçamento.` : e.message, conflict: e.code === "conflict" || undefined };
     console.error(`[orcamento] falha ao responder: ${(e as Error)?.name ?? "erro"}`);
     return { error: "Não foi possível registrar sua resposta. Tente de novo." };
   }
