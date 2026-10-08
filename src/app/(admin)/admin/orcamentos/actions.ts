@@ -30,7 +30,8 @@ export async function termsAction(fd: FormData) {
 }
 export async function statusAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
-  done(id, await runAdminAction(async (u) => { await changeQuoteStatus(u, id, String(fd.get("status")) as QuoteStatus); }));
+  const from = String(fd.get("from") ?? "") as QuoteStatus;   // estado que o atendente VIU: decisão obsoleta vira conflito
+  done(id, await runAdminAction(async (u) => { await changeQuoteStatus(u, id, String(fd.get("status")) as QuoteStatus, undefined, { expectedFrom: from || undefined }); }));
 }
 export async function convertAction(fd: FormData) {
   const id = String(fd.get("quoteId"));

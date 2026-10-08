@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
@@ -383,7 +383,9 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
     }
 
-    await tx.quote.update({ where: { id: quote.id }, data: { status: "converted" } });
+    // SEC-01/F4: só converte se ainda está aceito (recusa/expiração concorrentes desfazem a transação inteira, pedido incluso)
+    const converted = await tx.quote.updateMany({ where: { id: quote.id, status: "accepted" }, data: { status: "converted" } });
+    if (converted.count !== 1) throw new ConflictError("O orçamento mudou durante a conversão (não está mais aceito). Recarregue e confira.", "status");
     await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "quote.converted", entityType: "quote", entityId: quote.id,
       before: { status: quote.status }, after: { status: "converted", orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents } }, tx);
     await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "order.placed", entityType: "order", entityId: order.id,

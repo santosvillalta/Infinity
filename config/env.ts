@@ -64,6 +64,12 @@ export const envSchema = z.object({
    */
   CLIENT_IP_SOURCE: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["none", "x-real-ip", "x-forwarded-for"]).default("none")),
   TRUSTED_PROXY_HOPS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(5).default(1)),
+  /**
+   * SEC-01 — interruptor da consulta PÚBLICA de orçamento (código por e-mail, ver/aceitar/recusar). `closed` fecha tudo
+   * (inclusive pela conta) sem mexer no banco nem no painel: é o ROLLBACK seguro — nunca voltar para uma imagem anterior
+   * ao SEC-01, que reabriria a consulta por número + e-mail. Ver docs/SEC-01_ORCAMENTO_PUBLICO.md.
+   */
+  QUOTE_PUBLIC_ACCESS: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["open", "closed"]).default("open")),
   /** URL pública usada pelo Auth.js em produção (A6). */
   AUTH_URL: optional,
   /** Distingue produção real de execuções de teste/E2E que também usam NODE_ENV=production. */

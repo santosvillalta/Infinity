@@ -34,7 +34,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: "asc" } }, take: 200 });
   const editable = !["converted", "rejected"].includes(q.status);
-  const H = () => <input type="hidden" name="quoteId" value={q.id} />;
+  const H = () => <><input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="from" value={q.status} /></>;
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
   const ended = q.status === "rejected" || q.status === "expired";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));

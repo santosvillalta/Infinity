@@ -101,10 +101,24 @@ test.describe("SEC-01 — acesso público a orçamento", () => {
     const headers = Object.fromEntries(Object.entries(req.headers()).filter(([k]) => ["next-action", "content-type", "accept", "next-router-state-tree"].includes(k)));
     const url = req.url();
 
-    // CSRF: o mesmo POST vindo de OUTRA origem (com o cookie do dono) é recusado pelo servidor
-    const csrf = await ctx.request.post(url, { headers: { ...headers, origin: "https://atacante.exemplo" }, data: body, failOnStatusCode: false });
-    expect(csrf.ok()).toBe(false);
-    expect(fixture("state", numero)).toEqual({ status: "sent", accepted: 0, rejected: 0 });
+    // CSRF: o mesmo POST (com o cookie do dono) vindo de outra origem, de origem do MESMO site (outra porta), SEM Origin,
+    // com Origin "null" ou com X-Forwarded-Host forjado casando com a origem atacante (passa na checagem do Next, que
+    // confia nesse header) — nada muda. O contrato comprovado: Origin presente e igual a NEXT_PUBLIC_SITE_URL.
+    const site = new URL(url).origin;
+    const sameSiteOtherOrigin = `${new URL(url).protocol}//${new URL(url).hostname}:${Number(new URL(url).port) + 1}`;
+    const ataques: Record<string, string>[] = [
+      { origin: "https://atacante.exemplo" },
+      { origin: sameSiteOtherOrigin },
+      {},                                                         // sem Origin (POST manual)
+      { origin: "null" },
+      { origin: "https://atacante.exemplo", "x-forwarded-host": "atacante.exemplo", "x-forwarded-proto": "https" },
+    ];
+    for (const extra of ataques) {
+      const h = { ...headers, ...extra };
+      await ctx.request.post(url, { headers: h, data: body, failOnStatusCode: false });
+      expect(fixture("state", numero), JSON.stringify(extra)).toEqual({ status: "sent", accepted: 0, rejected: 0 });
+    }
+    expect(site).toBe(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? site).origin);
     // replay SEM a permissão (outro navegador, mesma origem): não muda nada
     const semCookie = await context(browser);
     await semCookie.request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, failOnStatusCode: false });

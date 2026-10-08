@@ -27,7 +27,7 @@ async function orcamentoPronto(email: string, quantity = 2) {
   await Q.updateQuoteTerms(atend, r.quoteId, { validUntil: futuro() });
   await Q.changeQuoteStatus(atend, r.quoteId, "sent");
   const numero = String((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).number);
-  await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { grantedQuoteIds: [r.quoteId] }, { ip: `helper-${r.quoteId}` });
+  await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: `helper-${r.quoteId}` });
   return { ...r, numero };
 }
 
@@ -130,7 +130,7 @@ describe("Etapa 16 — orçamentos", () => {
     await Q.changeQuoteStatus(atend, r.quoteId, "in_progress");
     await Q.updateQuoteTerms(atend, r.quoteId, { validUntil: futuro(), adminNotes: "margem apertada" });
     const numero = String((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).number);
-    const acesso = { grantedQuoteIds: [r.quoteId] };
+    const acesso = { customerEmail: "cliente@exemplo.com" };   // conta com e-mail comprovado (o código está em sec01-quote-access.test.ts)
     expect(await Q.findCustomerQuote({ quoteNumber: numero }, {})).toBeNull();
     expect(await Q.findCustomerQuote({ quoteNumber: numero }, { customerEmail: "outro@exemplo.com" })).toBeNull();
     await expect(Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acesso, { ip: IP })).rejects.toThrow(/aguardando sua resposta/);
@@ -145,7 +145,7 @@ describe("Etapa 16 — orçamentos", () => {
     // expirado não aceita
     const r2 = await orcamentoPronto("expirado@exemplo.com");
     await db.quote.update({ where: { id: r2.quoteId }, data: { status: "sent", validUntil: new Date(Date.now() - 1000) } });
-    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true }, { grantedQuoteIds: [r2.quoteId] }, { ip: IP })).rejects.toThrow(/expirou/);
+    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true }, { customerEmail: "expirado@exemplo.com" }, { ip: IP })).rejects.toThrow(/expirou/);
   });
 
   it("expiração automática marca orçamentos vencidos e é idempotente", async () => {

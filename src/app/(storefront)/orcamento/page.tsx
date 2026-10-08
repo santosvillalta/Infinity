@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { QuoteRequestForm } from "@/components/store/quote-form";
 import { QuoteLookup, QuoteResponse } from "@/components/store/quote-lookup";
-import { QUOTES_COOKIE, grantedQuoteIds } from "@/modules/quotes/quote-access";
+import { QUOTES_COOKIE } from "@/modules/quotes/quote-access";
+import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { currentCustomer } from "@/lib/customer-session";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +22,10 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   const maintenance = false;
   const offer = sp.produto ? await db.productOffer.findFirst({ where: { id: sp.produto, isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { name: true } } } }) : null;
   // SEC-01: só mostra com permissão deste navegador (código validado) ou conta com o e-mail do orçamento; `?email=` não abre nada
-  const me = sp.numero ? await currentCustomer() : null;
-  const consulta = sp.numero ? await findCustomerQuote({ quoteNumber: sp.numero },
-    { grantedQuoteIds: grantedQuoteIds((await cookies()).get(QUOTES_COOKIE)?.value), customerEmail: me?.email ?? null }) : null;
+  const open = quotePublicAccessOpen();   // interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed)
+  const me = open && sp.numero ? await currentCustomer() : null;
+  const consulta = open && sp.numero ? await findCustomerQuote({ quoteNumber: sp.numero },
+    { grantCookie: (await cookies()).get(QUOTES_COOKIE)?.value ?? null, customerEmail: me?.email ?? null }) : null;
 
   return (<div className="grid gap-10 md:grid-cols-2">
     <section>
@@ -40,7 +42,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
     <section>
       <h2 className="mb-1 text-xl font-semibold">Acompanhar orçamento</h2>
       <p className="mb-4 text-sm opacity-70">Informe o número e o e-mail usados na solicitação.</p>
-      {!consulta && <QuoteLookup key={sp.numero ?? ""} codeMinutes={customerAccount.code.ttlMinutes} defaultNumber={sp.numero} />}
+      {!open && <p role="status" className="mb-6 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail informando o número do orçamento.</p>}
+      {open && !consulta && <QuoteLookup key={sp.numero ?? ""} codeMinutes={customerAccount.code.ttlMinutes} defaultNumber={sp.numero} />}
 
       {consulta && (<article className="rounded-lg border border-black/10 p-4 text-sm dark:border-white/10">
         <div className="flex justify-between"><b>Orçamento #{consulta.number}</b><span>{LABEL[consulta.status] ?? consulta.status}</span></div>

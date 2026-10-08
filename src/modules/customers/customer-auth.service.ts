@@ -35,7 +35,7 @@ const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.pass
 
 export type Purpose = "order_lookup" | "verify_email" | "password_reset" | "quote_access";
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
-export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" };
+export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
 export type Session = { token: string; expiresAt: Date };
 /** vínculo do navegador com a confirmação pendente (vai para cookie httpOnly) */
 export type ConfirmationTicket = { token: string; email: string; expiresAt: Date };
@@ -86,11 +86,21 @@ function newTicket(email: string): ConfirmationTicket {
   return { token: randomBytes(32).toString("base64url"), email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) };
 }
 
+/**
+ * Escopo de "só o último código vale": (e-mail, finalidade) — um pedido novo invalida os códigos anteriores dessa
+ * finalidade para esse e-mail, de QUALQUER pedido/orçamento. Emitir e consumir passam por esta trava de transação
+ * (SEC-01/F2): sem ela, duas emissões concorrentes não se viam e deixavam dois códigos ativos.
+ */
+async function lockCodeScope(tx: Prisma.TransactionClient, email: string, purpose: Purpose) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`customer_access_code|${purpose}|${email}`}, 0))`;
+}
+
 /** Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. */
 async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}) {
   const code = newCode();
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
   await db.$transaction(async (tx) => {
+    await lockCodeScope(tx, email, purpose);
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
     await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
@@ -104,6 +114,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
 /** Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. */
 async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}) {
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null; const binding = o.binding ?? null;
+  await lockCodeScope(tx, email, purpose);
   const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number; pending_password_hash: string | null }[]>`
     SELECT id, code_hash, attempts, pending_password_hash FROM customer_access_codes
     WHERE email = ${email} AND purpose = ${purpose} AND consumed_at IS NULL AND expires_at > now()
@@ -333,31 +344,58 @@ export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string }): 
 }
 
 // ---------------------------------------------------------------- consulta de orçamento sem conta (SEC-01)
+/** Interruptor de rollback (env `QUOTE_PUBLIC_ACCESS`): fechado = nada público de orçamento funciona, nem pela conta. */
+export const quotePublicAccessOpen = () => env.QUOTE_PUBLIC_ACCESS !== "closed";
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+const pendingQuoteIssues = new Set<Promise<void>>();
+/** Testes: espera as emissões em segundo plano terminarem (não há outra forma de observar o fim pelo resultado). */
+export async function settleQuoteCodeIssuesForTests() { await Promise.allSettled([...pendingQuoteIssues]); }
+
+async function issueQuoteCodeIfRecipient(quoteNumber: string, email: string) {
+  const quote = await db.quote.findUnique({ where: { number: BigInt(quoteNumber) }, select: { id: true, email: true } });
+  if (quote && quote.email.trim().toLowerCase() === email) await issueCode(email, "quote_access", { quoteId: quote.id, quoteNumber });
+}
+
 /**
- * Mesmo desenho da consulta de pedido: resposta IGUAL exista ou não o orçamento, confira ou não o e-mail; só há código
- * se o número E o e-mail da solicitação baterem. Mesmos limitadores (por IP e por e-mail) e mesmo código de uso único.
+ * Mesmo desenho da consulta de pedido: resposta IGUAL exista ou não o orçamento, confira ou não o e-mail. R1: a resposta
+ * sai ANTES de qualquer consulta ao orçamento — procurar, emitir e enviar acontecem em segundo plano, então o tempo de
+ * resposta não depende do caminho de banco. IP só de origem confiável (`resolveClientIp`); sem ele (null) vale o limite
+ * por e-mail (o por IP com chave comum trancaria todos os clientes).
  */
-export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string }): Promise<QuoteRequestResult> {
+export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<QuoteRequestResult> {
   const r = raw as { email?: unknown; quoteNumber?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.quoteNumber);
   if (!num.success) return { status: "invalid", field: "quote" };
   if (!email.success) return { status: "invalid", field: "email" };
-  if (!L.reqIp.hit(K.reqIp(ctx.ip)).allowed || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
-  const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, email: true } });
-  if (quote && quote.email.trim().toLowerCase() === email.data) await issueCode(email.data, "quote_access", { quoteId: quote.id, quoteNumber: num.data });
+  if (!quotePublicAccessOpen()) return { status: "closed" };
+  if ((ctx.ip && !L.reqIp.hit(K.reqIp(ctx.ip)).allowed) || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
+  const job: Promise<void> = issueQuoteCodeIfRecipient(num.data, email.data)
+    .catch((e) => { console.warn(`[orcamento] falha ao emitir código de consulta: ${(e as Error)?.name ?? "erro"}`); })
+    .finally(() => { pendingQuoteIssues.delete(job); });
+  pendingQuoteIssues.add(job);
   return { status: "sent" };
 }
 
-/** Código certo → id do orçamento (a action grava a permissão neste navegador). Erro sempre "inválido". */
-export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string }): Promise<{ ok: true; quoteId: string } | { ok: false; reason: "invalid" | "limited" }> {
+/**
+ * Código certo → id do orçamento + destinatário (a action grava a permissão neste navegador, presa a esse destinatário).
+ * Erro sempre "inválido". R1: número inexistente percorre o MESMO caminho (transação + leitura travada) que e-mail errado.
+ * R2: o código só vale para o destinatário ATUAL do orçamento, conferido com a linha travada (FOR SHARE) até o fim —
+ * uma troca de e-mail concorrente espera; código de quem deixou de ser destinatário nunca gera acesso novo.
+ */
+export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; quoteId: string; recipient: string } | { ok: false; reason: "invalid" | "limited" | "closed" }> {
   const r = raw as { email?: unknown; quoteNumber?: unknown; code?: unknown } | null;
-  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  if (!quotePublicAccessOpen()) return { ok: false, reason: "closed" };
+  if (ctx.ip && !L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.quoteNumber); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
   const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
-  if (!quote) return { ok: false, reason: "invalid" };
-  const valid = await db.$transaction((tx) => consumeCode(tx, email.data, "quote_access", code.data, { quoteId: quote.id }));
-  return valid ? { ok: true, quoteId: quote.id } : { ok: false, reason: "invalid" };
+  const quoteId = quote?.id ?? NIL_UUID;
+  const valid = await db.$transaction(async (tx) => {
+    const cur = await tx.$queryRaw<{ email: string }[]>`SELECT email FROM quotes WHERE id = ${quoteId}::uuid FOR SHARE`;
+    if (cur[0]?.email.trim().toLowerCase() !== email.data) return null;
+    return consumeCode(tx, email.data, "quote_access", code.data, { quoteId });
+  });
+  return valid && quote ? { ok: true, quoteId: quote.id, recipient: email.data } : { ok: false, reason: "invalid" };
 }
 
 // ---------------------------------------------------------------- sessão

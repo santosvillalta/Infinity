@@ -2,49 +2,63 @@
  * SEC-01 — controle de acesso à visão PÚBLICA de orçamento (mesmo princípio de `orders/order-access.ts`).
  * Número + e-mail NÃO dão acesso (o número é sequencial; o e-mail é fácil de descobrir). Vale uma destas provas:
  *  - este navegador validou o código enviado ao e-mail do orçamento → permissão em cookie httpOnly, por orçamento,
- *    ASSINADA no servidor (HMAC) e com prazo (`customerAccount.quoteAccess.ttlHours`); sem e-mail no cookie;
- *  - a sessão da conta do cliente, com e-mail COMPROVADO, é a do e-mail do orçamento.
- * O navegador nunca escolhe o que pode ver: o servidor confere a assinatura, o prazo e o orçamento a cada leitura/ação.
+ *    ASSINADA no servidor (HMAC) e com prazo (`customerAccount.quoteAccess.ttlHours`). A assinatura cobre o orçamento, o
+ *    prazo e o DESTINATÁRIO da época (que não vai no cookie): trocar o e-mail do orçamento revoga as permissões emitidas;
+ *  - a sessão da conta do cliente, com e-mail COMPROVADO, é a do e-mail ATUAL do orçamento.
+ * O navegador nunca escolhe o que pode ver: o servidor confere estrutura, prazo e assinatura a cada leitura/ação.
+ * Cookie malformado/adulterado é IGNORADO (nunca lança): o cliente sempre pode pedir um código novo.
  */
+import { timingSafeEqual } from "node:crypto";
 import { customerAccount } from "@config/customer-account";
 import { accessGrantMac } from "@/modules/customers/customer-auth.service";
-import { timingSafeEqual } from "node:crypto";
 
 const C = customerAccount.quoteAccess;
 export const QUOTES_COOKIE = C.cookie;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Acesso de quem chama: o valor CRU do cookie (conferido aqui contra o orçamento) e/ou o e-mail comprovado da conta. */
+export type QuoteAccess = { grantCookie?: string | null; customerEmail?: string | null };
 
-export type QuoteAccess = { grantedQuoteIds?: string[]; customerEmail?: string | null };
+/** id (UUID minúsculo) . expiração (segundos, 10 dígitos) . HMAC-SHA256 base64url (43 caracteres ASCII). Nada além. */
+const GRANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{10})\.([A-Za-z0-9_-]{43})$/;
+/** teto do valor do cookie: `maxQuotes` permissões de ~90 bytes cabem com folga; acima disso é lixo e é ignorado */
+const MAX_COOKIE = 2048;
 
-const sign = (quoteId: string, exp: number) => accessGrantMac(`quote|${quoteId.toLowerCase()}|${exp}`);
-const sameMac = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+type Grant = { quoteId: string; exp: number; mac: string };
+const recipientKey = (email: string) => email.trim().toLowerCase();
+const sign = (quoteId: string, exp: number, recipient: string) => accessGrantMac(`quote|${quoteId}|${exp}|${recipientKey(recipient)}`);
+/** os dois lados já passaram pela regex (ASCII, 43 bytes) — comprimento em bytes igual garantido; nunca lança */
+function sameMac(a: string, b: string) {
+  const x = Buffer.from(a, "utf8"); const y = Buffer.from(b, "utf8");
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 
-type Grant = { quoteId: string; exp: number; raw: string };
+/** Estrutura e prazo (sem assinatura: ela depende do destinatário, conferido em `grantMatches`). Duplicado → o de maior prazo. */
 function parse(raw: string | undefined | null, nowMs: number): Grant[] {
-  const out: Grant[] = [];
-  for (const part of (raw ?? "").split(",").slice(-C.maxQuotes * 2)) {
-    const [quoteId, expRaw, mac] = part.trim().split(".");
-    if (!quoteId || !expRaw || !mac || !UUID.test(quoteId) || !/^\d{1,12}$/.test(expRaw)) continue;
-    const exp = Number(expRaw);
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_COOKIE) return [];
+  const byQuote = new Map<string, Grant>();
+  for (const part of raw.split(",").slice(0, C.maxQuotes * 2)) {
+    const m = GRANT.exec(part.trim());
+    if (!m) continue;
+    const exp = Number(m[2]);
     if (exp * 1000 <= nowMs) continue;                                   // vencida
     if (exp * 1000 > nowMs + C.ttlHours * 3_600_000 + 60_000) continue; // prazo maior que o emitido → forjada
-    if (!sameMac(mac, sign(quoteId, exp))) continue;                     // assinatura inválida → ignorada
-    out.push({ quoteId: quoteId.toLowerCase(), exp, raw: `${quoteId.toLowerCase()}.${exp}.${mac}` });
+    const prev = byQuote.get(m[1]);
+    if (!prev || prev.exp < exp) byQuote.set(m[1], { quoteId: m[1], exp, mac: m[3] });
   }
-  return out;
+  return [...byQuote.values()];
 }
 
-/** Orçamentos que ESTE navegador comprovou (assinatura válida e dentro do prazo). */
-export function grantedQuoteIds(raw: string | undefined | null, nowMs = Date.now()): string[] {
-  return [...new Set(parse(raw, nowMs).map((g) => g.quoteId))];
+/** Este navegador tem permissão válida para ESTE orçamento, emitida para o destinatário ATUAL? */
+export function grantMatches(raw: string | undefined | null, quote: { id: string; email: string }, nowMs = Date.now()): boolean {
+  const id = quote.id.toLowerCase();
+  return parse(raw, nowMs).some((g) => g.quoteId === id && sameMac(g.mac, sign(id, g.exp, quote.email)));
 }
 
-/** Novo valor do cookie com a permissão deste orçamento (renovada); descarta vencidas/inválidas; no máximo `maxQuotes`. */
-export function addQuoteGrant(raw: string | undefined | null, quoteId: string, nowMs = Date.now()): string {
+/** Novo valor do cookie com a permissão deste orçamento (renovada); mantém só entradas bem-formadas e no prazo; no máximo `maxQuotes`. */
+export function addQuoteGrant(raw: string | undefined | null, quoteId: string, recipient: string, nowMs = Date.now()): string {
   const id = quoteId.toLowerCase();
   const exp = Math.floor(nowMs / 1000) + C.ttlHours * 3600;
-  const keep = parse(raw, nowMs).filter((g) => g.quoteId !== id).map((g) => g.raw);
-  return [...keep, `${id}.${exp}.${sign(id, exp)}`].slice(-C.maxQuotes).join(",");
+  const keep = parse(raw, nowMs).filter((g) => g.quoteId !== id).map((g) => `${g.quoteId}.${g.exp}.${g.mac}`);
+  return [...keep, `${id}.${exp}.${sign(id, exp, recipient)}`].slice(-C.maxQuotes).join(",");
 }
 
 export const quoteCookieOptions = () => ({

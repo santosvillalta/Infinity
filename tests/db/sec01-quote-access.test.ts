@@ -18,12 +18,13 @@ import { setEmailSenderForTests } from "@/modules/notifications/notifications.se
 import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import * as Auth from "@/modules/customers/customer-auth.service";
 import * as Q from "@/modules/quotes/quotes.service";
-import { addQuoteGrant, grantedQuoteIds, quoteCookieOptions, QUOTES_COOKIE } from "@/modules/quotes/quote-access";
+import { addQuoteGrant, grantMatches, quoteCookieOptions, QUOTES_COOKIE } from "@/modules/quotes/quote-access";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005e1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const IP = "198.51.100.61";
 const sent: EmailMessage[] = [];
-const flush = () => new Promise((r) => setTimeout(r, 30));   // o envio do código não é aguardado pela resposta (tempo neutro)
+/** a emissão do código e o envio acontecem DEPOIS da resposta (tempo neutro — R1): espera os dois terminarem */
+const flush = async () => { await Auth.settleQuoteCodeIssuesForTests(); await new Promise((r) => setTimeout(r, 30)); };
 const codesFor = (to: string) => sent.filter((m) => m.to === to && /código/.test(m.subject)).map((m) => /\b(\d{6})\b/.exec(m.text)![1]!);
 const lastCode = (to: string) => codesFor(to).at(-1) ?? null;
 const other = (c: string) => (c === "000000" ? "111111" : "000000");
@@ -45,9 +46,9 @@ async function proveAccess(numero: string, email: string, cookie = "", ip = IP) 
   expect(await Auth.requestQuoteAccessCode({ quoteNumber: numero, email }, { ip })).toEqual({ status: "sent" }); await flush();
   const v = await Auth.verifyQuoteAccessCode({ quoteNumber: numero, email, code: lastCode(email) }, { ip });
   if (!v.ok) throw new Error("código não validou");
-  return addQuoteGrant(cookie, v.quoteId);
+  return addQuoteGrant(cookie, v.quoteId, v.recipient);
 }
-const access = (cookie: string) => ({ grantedQuoteIds: grantedQuoteIds(cookie) });
+const access = (cookie: string) => ({ grantCookie: cookie });
 const ip = () => `203.0.113.${(seq++ % 250) + 1}`;   // IP próprio por cenário: o limite por IP é testado à parte
 const status = async (id: string) => (await db.quote.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const audits = (id: string, action: string) => db.auditLog.count({ where: { entityType: "quote", entityId: id, action } });
@@ -82,7 +83,7 @@ describe("SEC-01 — consulta: número + e-mail → código → acesso", () => {
 
   it("número + e-mail (o antigo `?email=`) não abre nada: sem prova, a visão é nula", async () => {
     const q = await quoteSent("semprova@exemplo.com");
-    expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, { grantedQuoteIds: [] })).toBeNull();
+    expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, { grantCookie: "" })).toBeNull();
     // assinatura antiga (número + e-mail) deixou de existir: o segundo argumento é a PROVA, não dados digitados
     expect(await Q.findCustomerQuote({ quoteNumber: q.numero, email: "semprova@exemplo.com" } as never, {})).toBeNull();
   });
@@ -130,7 +131,7 @@ describe("SEC-01 — consulta: número + e-mail → código → acesso", () => {
     await Auth.requestQuoteAccessCode({ quoteNumber: q.numero, email: "codigo.errado@exemplo.com" }, { ip: i }); await flush();
     const certo = lastCode("codigo.errado@exemplo.com")!;
     expect(await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "codigo.errado@exemplo.com", code: other(certo) }, { ip: i })).toEqual({ ok: false, reason: "invalid" });
-    expect(await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "codigo.errado@exemplo.com", code: certo }, { ip: i })).toEqual({ ok: true, quoteId: q.id });
+    expect(await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "codigo.errado@exemplo.com", code: certo }, { ip: i })).toEqual({ ok: true, quoteId: q.id, recipient: "codigo.errado@exemplo.com" });
   });
 
   it("código expirado não abre", async () => {
@@ -214,7 +215,7 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
     const q = await quoteSent("sem.sessao@exemplo.com");
     for (const accept of [true, false]) {
       await expect(Q.respondToQuote({ quoteId: q.id, accept }, {}, { ip: ip() })).rejects.toThrow(/não encontrado/);
-      await expect(Q.respondToQuote({ quoteId: q.id, accept }, { grantedQuoteIds: [] , customerEmail: null }, { ip: ip() })).rejects.toThrow(/não encontrado/);
+      await expect(Q.respondToQuote({ quoteId: q.id, accept }, { grantCookie: null, customerEmail: null }, { ip: ip() })).rejects.toThrow(/não encontrado/);
     }
     expect(await status(q.id)).toBe("sent");
     expect(await audits(q.id, "quote.status.accepted") + await audits(q.id, "quote.status.rejected")).toBe(0);
@@ -294,23 +295,52 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
 });
 
 describe("SEC-01 — permissão no cookie (token temporário)", () => {
-  it("assinada, com prazo, por orçamento; adulterada/forjada/vencida/reutilizada para outro orçamento não vale", async () => {
-    const a = "11111111-1111-4111-8111-111111111111"; const b = "22222222-2222-4222-8222-222222222222";
-    const now = Date.UTC(2026, 9, 8, 12);
-    const c = addQuoteGrant("", a, now);
-    expect(grantedQuoteIds(c, now)).toEqual([a]);
+  const A = { id: "11111111-1111-4111-8111-111111111111", email: "dono.a@exemplo.com" };
+  const B = { id: "22222222-2222-4222-8222-222222222222", email: "dono.b@exemplo.com" };
+  const now = Date.UTC(2026, 9, 8, 12);
+  const ok = (raw: string, q = A, t = now) => grantMatches(raw, q, t);
+
+  it("assinada, com prazo, por orçamento E destinatário; adulterada/forjada/vencida/copiada para outro orçamento não vale", () => {
+    const c = addQuoteGrant("", A.id, A.email, now);
+    expect(ok(c)).toBe(true); expect(ok(c, B)).toBe(false);
     const [id, exp, mac] = c.split(".");
-    expect(grantedQuoteIds(`${b}.${exp}.${mac}`, now)).toEqual([]);                          // mesma assinatura em outro orçamento
-    expect(grantedQuoteIds(`${id}.${Number(exp) + 3600}.${mac}`, now)).toEqual([]);          // prazo esticado
-    expect(grantedQuoteIds(`${id}.${exp}.${mac!.slice(0, -1)}${mac!.endsWith("A") ? "B" : "A"}`, now)).toEqual([]);   // assinatura adulterada
-    expect(grantedQuoteIds(`${b}.9999999999.${"x".repeat(43)}`, now)).toEqual([]);            // forjada
-    expect(grantedQuoteIds(c, now + customerAccount.quoteAccess.ttlHours * 3_600_000 + 1000)).toEqual([]);   // vencida
-    expect(grantedQuoteIds(b, now)).toEqual([]); expect(grantedQuoteIds("lixo,,..,", now)).toEqual([]);
-    const ab = addQuoteGrant(c, b, now);
-    expect(grantedQuoteIds(ab, now).sort()).toEqual([a, b].sort());
-    let many = "";
-    for (let n = 0; n < customerAccount.quoteAccess.maxQuotes + 3; n++) many = addQuoteGrant(many, `33333333-3333-4333-8333-${String(n).padStart(12, "0")}`, now);
-    expect(grantedQuoteIds(many, now)).toHaveLength(customerAccount.quoteAccess.maxQuotes);
+    expect(ok(`${B.id}.${exp}.${mac}`, B)).toBe(false);                                          // assinatura copiada para outro orçamento
+    expect(ok(`${id}.${Number(exp) + 3600}.${mac}`)).toBe(false);                                 // prazo esticado
+    expect(ok(`${id}.${exp}.${mac!.slice(0, -1)}${mac!.endsWith("A") ? "B" : "A"}`)).toBe(false);  // assinatura adulterada
+    expect(ok(`${id}.${Number(exp) - 10}.${"x".repeat(43)}`)).toBe(false);                        // forjada
+    expect(ok(c, A, now + customerAccount.quoteAccess.ttlHours * 3_600_000 + 1000)).toBe(false);   // vencida
+    expect(ok(c, { ...A, email: "novo.destinatario@exemplo.com" })).toBe(false);                 // R2: troca de destinatário revoga
+    expect(ok(c, { ...A, email: " Dono.A@Exemplo.com " })).toBe(true);                           // mesmo e-mail (caixa/espaço)
+    const ab = addQuoteGrant(c, B.id, B.email, now);
+    expect(ok(ab)).toBe(true); expect(ok(ab, B)).toBe(true);                                      // múltiplos orçamentos
+    let many = c;
+    for (let n = 0; n < customerAccount.quoteAccess.maxQuotes + 3; n++) many = addQuoteGrant(many, `33333333-3333-4333-8333-${String(n).padStart(12, "0")}`, "x@exemplo.com", now);
+    expect(many.split(",")).toHaveLength(customerAccount.quoteAccess.maxQuotes);                // tamanho máximo
+    expect(many.length).toBeLessThan(2048);
+  });
+
+  it("F3: parsing nunca lança — Unicode, truncamento, lixo, excesso, componentes extras, duplicatas, maiúsculas", () => {
+    const c = addQuoteGrant("", A.id, A.email, now);
+    const [id, exp, mac] = c.split(".");
+    const hostis = [
+      `${id}.${exp}.${"é".repeat(43)}`,                 // multibyte com o comprimento TEXTUAL do MAC (lançava RangeError)
+      `${id}.${exp}.${"😀".repeat(22)}`, `${id}.${exp}.${mac}\u0000`, `${id}.${exp}.${mac!.slice(0, 42)}`, `${id}.${exp}.${mac}x`,
+      `${id}.${exp}.${mac}.extra`, `${id}.${exp}`, `${id}..${mac}`, `.${exp}.${mac}`, `${id.toUpperCase()}.${exp}.${mac}`,
+      `${id}.${exp}0.${mac}`, `${id}.-1.${mac}`, `${id}.${exp}.${mac}`.replace(/-/g, "+"), "lixo,,..,", ",,,,", "", " ", "\uFEFF",
+      "a".repeat(5000), `${c},`.repeat(200), Array.from({ length: 50 }, () => "x.y.z").join(","),
+      null, undefined, 42,   // valor não-string (cookie corrompido)
+    ];
+    for (const raw of hostis) {
+      expect(() => grantMatches(raw as string, A, now)).not.toThrow();
+      expect(() => addQuoteGrant(raw as string, B.id, B.email, now)).not.toThrow();
+    }
+    expect(ok(`${id}.${exp}.${"é".repeat(43)}`)).toBe(false);
+    expect(ok(`${c},${c},${c}`)).toBe(true);                                                     // duplicata da mesma permissão: vale
+    expect(ok(`lixo,${c},${"é".repeat(60)}`)).toBe(true);                                       // entrada boa no meio de lixo
+    // cookie inválido não impede recuperação: um código novo produz um cookie válido a partir do lixo
+    const recuperado = addQuoteGrant(`${"é".repeat(300)},${id}.${exp}.${"é".repeat(43)}`, A.id, A.email, now);
+    expect(ok(recuperado)).toBe(true);
+    expect(recuperado).not.toMatch(/é/);
   });
 
   it("cookie httpOnly, SameSite=Lax (CSRF entre sites não leva a prova), restrito a /orcamento, prazo curto", () => {
