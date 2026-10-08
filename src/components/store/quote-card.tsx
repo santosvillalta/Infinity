@@ -117,6 +117,7 @@ export function QuoteDetail({ q, backHref, whatsappUrl, contactHref }: { q: Cust
 
     {q.message && <section aria-labelledby="obs-titulo" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6">
       <h3 id="obs-titulo" className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">Suas observações</h3>
+      <p className="mt-1 text-xs text-st-muted">Como enviadas no pedido, em {date(q.createdAt)}. Os itens e valores atuais do orçamento estão acima.</p>
       <p className="mt-2 whitespace-pre-line break-words text-sm">{q.message}</p>
     </section>}
 
