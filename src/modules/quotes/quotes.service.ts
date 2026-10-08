@@ -304,11 +304,27 @@ const PUBLIC_QUOTE_SELECT = {
  * SEC-01: a autorização vem SEMPRE do servidor — permissão assinada deste navegador (código validado, presa ao
  * destinatário atual) ou conta com e-mail comprovado igual ao ATUAL do orçamento. Número + e-mail sozinhos não abrem nada.
  */
-function quoteAccessVia(quote: { id: string; email: string }, access: QuoteAccess): "code" | "account" | null {
+function quoteAccessVia(quote: { id: string; email: string }, access: QuoteAccess): "email" | "code" | "account" | null {
+  const current = quote.email.trim().toLowerCase();
+  if (access.viewerEmail && access.viewerEmail.trim().toLowerCase() === current) return "email";   // SEC-01B
   if (grantMatches(access.grantCookie, quote)) return "code";
-  if (access.customerEmail && access.customerEmail.trim().toLowerCase() === quote.email.trim().toLowerCase()) return "account";
+  if (access.customerEmail && access.customerEmail.trim().toLowerCase() === current) return "account";
   return null;
 }
+
+/**
+ * SEC-01B — orçamentos de quem comprovou o e-mail (sessão de consulta por código e/ou conta com e-mail comprovado),
+ * do mais recente ao mais antigo. Só o e-mail ATUAL do orçamento conta. Sem prova ou consulta fechada → lista vazia.
+ * Mesma visão pública do resto (nunca e-mail, notas internas ou custo).
+ */
+export async function listCustomerQuotes(access: QuoteAccess) {
+  if (!quotePublicAccessOpen()) return [];
+  const emails = [...new Set([access.viewerEmail, access.customerEmail].filter((e): e is string => !!e).map((e) => e.trim().toLowerCase()))];
+  if (emails.length === 0) return [];
+  const rows = await db.quote.findMany({ where: { email: { in: emails } }, orderBy: { createdAt: "desc" }, take: customerAccount.quoteViewer.listLimit, select: PUBLIC_QUOTE_SELECT });
+  return rows.map((q) => ({ ...q, number: String(q.number), convertedOrder: q.convertedOrder ? { id: q.convertedOrder.id, number: String(q.convertedOrder.number) } : null }));
+}
+export type CustomerQuote = Awaited<ReturnType<typeof listCustomerQuotes>>[number];
 
 /**
  * Visão pública pelo número — só para quem tem acesso. Sem acesso, inexistente, número inválido ou consulta fechada

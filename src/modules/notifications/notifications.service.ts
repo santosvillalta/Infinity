@@ -71,8 +71,9 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
  * Código de acesso (24B.2): login/criação de conta ou consulta de pedido sem conta. O código NUNCA vai para log nem
  * auditoria; o destinatário também não é registrado aqui. Falha de envio devolve `false` (a tela mostra mensagem neutra).
  */
-export async function sendAccessCodeEmail(to: string, code: string, purpose: "login" | "order_lookup" | "quote_access", minutes: number, number?: string): Promise<boolean> {
+export async function sendAccessCodeEmail(to: string, code: string, purpose: "login" | "order_lookup" | "quote_access" | "quote_list", minutes: number, number?: string): Promise<boolean> {
   const what = purpose === "login" ? "entrar na sua conta Infinity"
+    : purpose === "quote_list" ? "ver seus orçamentos na Infinity"
     : purpose === "quote_access" ? `consultar o orçamento ${number ?? ""}`.trim() : `consultar o pedido ${number ?? ""}`.trim();
   const text = [`Seu código para ${what}:`, "", code, "", `Ele vale por ${minutes} minutos e só pode ser usado uma vez.`, "Se você não pediu este código, ignore este e-mail."].join("\n");
   const html = `<p>Seu código para ${what}:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>Ele vale por ${minutes} minutos e só pode ser usado uma vez.</p><p>Se você não pediu este código, ignore este e-mail.</p>`;

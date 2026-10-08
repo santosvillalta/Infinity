@@ -52,10 +52,15 @@ export const customerAccount = {
    * assinada (HMAC no servidor) e com prazo, por orçamento, num cookie httpOnly. Nada de e-mail na URL nem no cookie.
    */
   quoteAccess: { cookie: "infinity_orcamentos", ttlHours: 24, maxQuotes: 10 },
+  /**
+   * SEC-01B — consulta SÓ pelo e-mail: código `quote_list` → sessão de consulta no banco (token aleatório só neste cookie
+   * httpOnly; no banco o SHA-256). Libera os orçamentos cujo e-mail atual é o da sessão. Revogável ("Sair") e com prazo.
+   */
+  quoteViewer: { cookie: "infinity_orcamentos_sessao", ttlHours: 24, listLimit: 50 },
   orders: { pageSize: 10 },
   paths: {
     login: "/entrar", signup: "/criar-conta", confirm: "/confirmar-email", forgot: "/esqueci-minha-senha", reset: "/redefinir-senha",
-    home: "/minha-conta", orders: "/minha-conta/pedidos", profile: "/minha-conta/dados", security: "/minha-conta/seguranca",
+    home: "/minha-conta", orders: "/minha-conta/pedidos", quotes: "/minha-conta/orcamentos", profile: "/minha-conta/dados", security: "/minha-conta/seguranca",
   },
 } as const;
 

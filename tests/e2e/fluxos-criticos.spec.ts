@@ -134,10 +134,10 @@ test("orçamento público: solicitar e acompanhar", async ({ page }) => {
   await expect(confirmacao).toBeVisible();
   const numero = ((await confirmacao.textContent()) ?? "").match(/#(\d+)/)?.[1];
   expect(numero).toBeTruthy();
-  // SEC-01: número + e-mail não abrem o orçamento (código no e-mail — jornada completa em orcamento-acesso.spec.ts)
+  // SEC-01/01B: número + e-mail na URL não abrem nada (código no e-mail — jornada completa em orcamento-acesso.spec.ts)
   await page.goto(`/orcamento?numero=${numero}&email=orcamento.e2e@exemplo.com`);
   await expect(page.getByText(`Orçamento #${numero}`)).toHaveCount(0);
-  await expect(page.getByLabel("Número")).toHaveValue(numero!);
+  await expect(page.getByLabel("E-mail usado na solicitação")).toBeVisible();   // SEC-01B: só o e-mail, sem número
 });
 
 test.describe.serial("painel administrativo", () => {

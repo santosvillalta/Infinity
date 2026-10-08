@@ -33,7 +33,7 @@ const nameSchema = z.string().trim().min(2).max(120);
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-export type Purpose = "order_lookup" | "verify_email" | "password_reset" | "quote_access";
+export type Purpose = "order_lookup" | "verify_email" | "password_reset" | "quote_access" | "quote_list";
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
 export type Session = { token: string; expiresAt: Date };
@@ -108,6 +108,7 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   // envio fora da resposta: o tempo não denuncia nada e falha de e-mail não vira mensagem diferente
   if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
+  else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
   else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
 }
 
@@ -430,6 +431,77 @@ export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | nu
     return consumeQuoteCodeUniform(tx, email.data, code.data, quoteId, cur[0]?.email.trim().toLowerCase() === email.data);
   });
   return valid && quote ? { ok: true, quoteId: quote.id, recipient: email.data } : { ok: false, reason: "invalid" };
+}
+
+// ---------------------------------------------------------------- consulta de orçamentos SÓ pelo e-mail (SEC-01B)
+/**
+ * Pedir código: só o e-mail. Resposta SEMPRE igual e dada antes de qualquer consulta (emissão em segundo plano, como no
+ * SEC-01). Código e e-mail só saem se existir ao menos um orçamento com esse e-mail — nunca vira canal de spam.
+ */
+export type QuoteListRequestResult = { status: "sent" } | { status: "invalid" } | { status: "limited" } | { status: "closed" };
+export async function requestQuoteListCode(raw: unknown, ctx: { ip: string | null }): Promise<QuoteListRequestResult> {
+  const email = emailSchema.safeParse((raw as { email?: unknown } | null)?.email);
+  if (!email.success) return { status: "invalid" };
+  if (!quotePublicAccessOpen()) return { status: "closed" };
+  if ((ctx.ip && !L.reqIp.hit(K.reqIp(ctx.ip)).allowed) || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
+  const job: Promise<void> = (async () => {
+    if (await db.quote.findFirst({ where: { email: email.data }, select: { id: true } })) await issueCode(email.data, "quote_list");
+  })()
+    .catch((e) => { console.warn(`[orcamento] falha ao emitir código de consulta por e-mail: ${(e as Error)?.name ?? "erro"}`); })
+    .finally(() => { pendingQuoteIssues.delete(job); });
+  pendingQuoteIssues.add(job);
+  return { status: "sent" };
+}
+
+const viewerTokenHash = (token: string) => createHash("sha256").update(`quote_viewer|${token}`).digest("hex");
+
+/**
+ * Validar: o MESMO desenho uniforme e durável do SEC-01 (`consumeQuoteCodeUniform`): todo caminho grava a marca
+ * transitória (commit espera o flush do WAL), trava o escopo do e-mail informado, busca o código ativo e executa o mesmo
+ * UPDATE de tentativa (0 linhas sem código). 5 tentativas; uso único. O acerto consome o código E cria a sessão de
+ * consulta na MESMA transação — durável antes do cookie. Erro sempre "inválido".
+ */
+export async function verifyQuoteListCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; token: string; expiresAt: Date } | { ok: false; reason: "invalid" | "limited" | "closed" }> {
+  const r = raw as { email?: unknown; code?: unknown } | null;
+  if (!quotePublicAccessOpen()) return { ok: false, reason: "closed" };
+  if (ctx.ip && !L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  const email = emailSchema.safeParse(r?.email); const code = codeSchema.safeParse(r?.code);
+  if (!email.success || !code.success) return { ok: false, reason: "invalid" };
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + C.quoteViewer.ttlHours * 3_600_000);
+  const ok = await db.$transaction(async (tx) => {
+    const [mark] = await tx.$queryRaw<{ id: bigint }[]>`INSERT INTO access_code_verify_marks DEFAULT VALUES RETURNING id`;
+    await tx.$executeRaw`DELETE FROM access_code_verify_marks WHERE id = ${mark!.id}`;
+    await lockCodeScope(tx, email.data, "quote_list");
+    const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`
+      SELECT id, code_hash, attempts FROM customer_access_codes
+      WHERE email = ${email.data} AND purpose = 'quote_list' AND consumed_at IS NULL AND expires_at > now()
+        AND quote_id IS NULL AND order_id IS NULL
+      ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+    const row = rows[0];
+    const expected = codeHash("quote_list", email.data, code.data, null);
+    if (sameHash(row?.code_hash ?? "0".repeat(64), expected) && !!row && row.attempts < C.code.maxAttempts) {
+      await tx.$executeRaw`UPDATE customer_access_codes SET consumed_at = now() WHERE email = ${email.data} AND purpose = 'quote_list' AND consumed_at IS NULL`;
+      await tx.quoteViewerSession.create({ data: { email: email.data, tokenHash: viewerTokenHash(token), expiresAt } });
+      return true;
+    }
+    await tx.$executeRaw`UPDATE customer_access_codes SET attempts = attempts + 1,
+        consumed_at = CASE WHEN attempts + 1 >= ${C.code.maxAttempts} THEN now() ELSE consumed_at END
+      WHERE id = ${row?.id ?? NIL_UUID}::uuid AND consumed_at IS NULL AND attempts < ${C.code.maxAttempts}`;
+    return false;
+  });
+  return ok ? { ok: true, token, expiresAt } : { ok: false, reason: "invalid" };
+}
+
+/** Token do cookie → e-mail da sessão de consulta (ou null): inválido, revogado, expirado ou consulta fechada → null. */
+export async function resolveQuoteViewerSession(token: string | null | undefined): Promise<string | null> {
+  if (!quotePublicAccessOpen() || !validToken(token)) return null;
+  const s = await db.quoteViewerSession.findUnique({ where: { tokenHash: viewerTokenHash(token) }, select: { email: true, expiresAt: true, revokedAt: true } });
+  return s && !s.revokedAt && s.expiresAt > new Date() ? s.email : null;
+}
+export async function revokeQuoteViewerSession(token: string | null | undefined) {
+  if (!validToken(token)) return;
+  await db.quoteViewerSession.updateMany({ where: { tokenHash: viewerTokenHash(token), revokedAt: null }, data: { revokedAt: new Date() } });
 }
 
 // ---------------------------------------------------------------- sessão

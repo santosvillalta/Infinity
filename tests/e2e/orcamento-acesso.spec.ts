@@ -47,42 +47,42 @@ test.describe("SEC-01 — acesso público a orçamento", () => {
     expect(numero).toBeTruthy();
     expect(fixture("send", numero).status).toBe("sent");
 
-    // link antigo com e-mail na URL: NÃO abre; só o formulário com o número preenchido
+    // SEC-01B: link antigo com número/e-mail na URL NÃO abre; a consulta pede SÓ o e-mail (sem número)
     await page.goto(`/orcamento?numero=${numero}&email=${EMAIL}`);
     await expect(page.getByText(`Orçamento #${numero}`)).toHaveCount(0);
-    await expect(page.getByLabel("Número")).toHaveValue(numero);
+    await expect(page.getByLabel("Número")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Aceitar/ })).toHaveCount(0);
 
-    // e-mail errado → mesma tela "se corresponderem…" (nada revela que o orçamento existe) e nenhum código sai
+    // e-mail sem orçamento → mesma tela neutra e nenhum código sai; e-mail certo → código → LISTA dos orçamentos
     const t0 = Date.now();
-    await page.getByLabel("E-mail da solicitação").fill("outra.pessoa@exemplo.com");
-    await page.getByRole("button", { name: "Consultar" }).click();
-    await expect(page.getByText(/Se o número e o e-mail corresponderem a um orçamento/)).toBeVisible();
+    await page.getByLabel("E-mail usado na solicitação").fill("outra.pessoa@exemplo.com");
+    await page.getByRole("button", { name: "Receber código" }).click();
+    await expect(page.getByText(/Se houver orçamentos para/)).toBeVisible();
     await page.getByRole("button", { name: "Voltar" }).click();
-    await page.getByLabel("E-mail da solicitação").fill(EMAIL);
-    await page.getByRole("button", { name: "Consultar" }).click();
-    await expect(page.getByText(/Se o número e o e-mail corresponderem a um orçamento/)).toBeVisible();
+    await page.getByLabel("E-mail usado na solicitação").fill(EMAIL);
+    await page.getByRole("button", { name: "Receber código" }).click();
+    await expect(page.getByText(/Se houver orçamentos para/)).toBeVisible();
     const code = await codeFor(EMAIL, t0);
     await page.getByLabel("Código de 6 dígitos").fill(code === "000000" ? "111111" : "000000");
-    await page.getByRole("button", { name: "Ver orçamento" }).click();
+    await page.getByRole("button", { name: "Ver meus orçamentos" }).click();
     await expect(page.getByText("Código inválido ou expirado.")).toBeVisible();
     await page.getByLabel("Código de 6 dígitos").fill(code);
-    await page.getByRole("button", { name: "Ver orçamento" }).click();
+    await page.getByRole("button", { name: "Ver meus orçamentos" }).click();
     await expect(page.getByText(`Orçamento #${numero}`)).toBeVisible();
     expect(page.url()).not.toContain("email");
     expect(page.url()).not.toContain("@");
-    const cookie = (await ctx.cookies()).find((c) => c.name === "infinity_orcamentos");
+    const cookie = (await ctx.cookies()).find((c) => c.name === "infinity_orcamentos_sessao");
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/orcamento" });
     expect(cookie!.value).not.toContain("@");
 
-    // código reutilizado em OUTRO navegador: não vale (uso único) e lá o orçamento não aparece
+    // código reutilizado em OUTRO navegador: não vale (uso único) e lá a lista não aparece
     const outro = await context(browser); const p2 = await outro.newPage();
     await p2.goto(`/orcamento?numero=${numero}`);
     await expect(p2.getByText(`Orçamento #${numero}`)).toHaveCount(0);
-    await p2.getByLabel("E-mail da solicitação").fill(EMAIL);
-    await p2.getByRole("button", { name: "Consultar" }).click();
+    await p2.getByLabel("E-mail usado na solicitação").fill(EMAIL);
+    await p2.getByRole("button", { name: "Receber código" }).click();
     await p2.getByLabel("Código de 6 dígitos").fill(code);
-    await p2.getByRole("button", { name: "Ver orçamento" }).click();
+    await p2.getByRole("button", { name: "Ver meus orçamentos" }).click();
     await expect(p2.getByText("Código inválido ou expirado.")).toBeVisible();
     await expect(p2.getByText(`Orçamento #${numero}`)).toHaveCount(0);
     await outro.close();

@@ -14,8 +14,12 @@ import { accessGrantMac } from "@/modules/customers/customer-auth.service";
 
 const C = customerAccount.quoteAccess;
 export const QUOTES_COOKIE = C.cookie;
-/** Acesso de quem chama: o valor CRU do cookie (conferido aqui contra o orçamento) e/ou o e-mail comprovado da conta. */
-export type QuoteAccess = { grantCookie?: string | null; customerEmail?: string | null };
+/**
+ * Acesso de quem chama, já RESOLVIDO no servidor: `viewerEmail` = e-mail da sessão de consulta por código (SEC-01B,
+ * `resolveQuoteViewerSession`); `customerEmail` = e-mail comprovado da conta; `grantCookie` = valor cru da permissão por
+ * orçamento do SEC-01 (compatibilidade, conferida aqui contra o orçamento).
+ */
+export type QuoteAccess = { viewerEmail?: string | null; grantCookie?: string | null; customerEmail?: string | null };
 
 /** id (UUID minúsculo) . expiração (segundos, 10 dígitos) . HMAC-SHA256 base64url (43 caracteres ASCII). Nada além. */
 const GRANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{10})\.([A-Za-z0-9_-]{43})$/;
@@ -60,6 +64,11 @@ export function addQuoteGrant(raw: string | undefined | null, quoteId: string, r
   const keep = parse(raw, nowMs).filter((g) => g.quoteId !== id).map((g) => `${g.quoteId}.${g.exp}.${g.mac}`);
   return [...keep, `${id}.${exp}.${sign(id, exp, recipient)}`].slice(-C.maxQuotes).join(",");
 }
+
+export const QUOTE_VIEWER_COOKIE = customerAccount.quoteViewer.cookie;
+export const quoteViewerCookieOptions = () => ({
+  httpOnly: true, sameSite: "lax" as const, path: "/orcamento", maxAge: customerAccount.quoteViewer.ttlHours * 3600, secure: process.env.NODE_ENV === "production",
+});
 
 export const quoteCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, path: "/orcamento", maxAge: C.ttlHours * 3600, secure: process.env.NODE_ENV === "production",

@@ -9,7 +9,7 @@ export function QuoteRequestForm({ offerId, offerLabel, maintenance = false }: {
   const [state, action, pending] = useActionState<QuoteState, FormData>(requestQuoteAction, {});
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   if (state.quoteNumber) return (<p className="rounded bg-green-50 px-3 py-3 text-sm text-green-900 dark:bg-green-950 dark:text-green-200">
-    Recebemos seu pedido de orçamento: <b>#{state.quoteNumber}</b>. Retornamos com os valores por e-mail. Guarde o número para acompanhar ao lado.</p>);
+    Recebemos seu pedido de orçamento: <b>#{state.quoteNumber}</b>. Retornamos com os valores por e-mail. Para acompanhar, use o mesmo e-mail em “Acompanhar orçamentos”.</p>);
 
   return (<form action={action} className="grid gap-3">
     <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
