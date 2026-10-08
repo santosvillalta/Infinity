@@ -21,6 +21,7 @@ import { placeOrderFromQuote } from "@/modules/checkout/checkout.service";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { customerAccount } from "@config/customer-account";
+import { quoteRequestLimits as QL } from "@config/quotes";
 import { grantMatches, type QuoteAccess } from "./quote-access";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 
@@ -49,18 +50,18 @@ function lineTotal(unitPriceCents: number, quantity: number) {
 const zip = z.string().trim().transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || v.length === 8, "CEP deve ter 8 dígitos").optional();
 
 export const quoteRequestSchema = z.object({
-  name: z.string().trim().min(3, "Informe o nome").max(120),
+  name: z.string().trim().min(3, "Informe o nome").max(QL.maxNameChars),
   email: z.string().trim().toLowerCase().email("E-mail inválido"),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
-  company: z.string().trim().max(120).optional().nullable(),
+  company: z.string().trim().max(QL.maxCompanyChars).optional().nullable(),
   document: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\D/g, "") : null)),
   zip,
-  message: z.string().trim().max(1000).optional().nullable(),
+  message: z.string().trim().max(QL.maxMessageChars).optional().nullable(),
   items: z.array(z.object({
     offerId: z.string().uuid().optional().nullable(),
-    description: z.string().trim().max(200).optional().nullable(),
-    quantity: z.coerce.number().int().positive().max(1_000_000),
-  })).min(1, "Inclua ao menos um item").max(50),
+    description: z.string().trim().max(QL.maxDescriptionChars).optional().nullable(),
+    quantity: z.coerce.number().int().positive().max(QL.maxQuantity),
+  })).min(1, "Inclua ao menos um item").max(QL.maxItems),
   /** Desduplica reenvios do formulário. */
   idempotencyKey: z.string().uuid().optional(),
 });
@@ -87,7 +88,7 @@ export async function requestQuote(raw: unknown, source: "site" | "whatsapp" | "
         unitPriceCents: suggested?.unitPriceCents ?? null, totalCents: suggested ? lineTotal(suggested.unitPriceCents, item.quantity) : null });
     } else {
       const description = (item.description ?? "").trim();
-      if (description.length < 3) throw new ValidationError("Descreva o item desejado.", "items");
+      if (description.length < QL.minDescriptionChars) throw new ValidationError("Descreva o item desejado.", "items");
       lines.push({ productId: null, offerId: null, description, quantity: item.quantity, unitPriceCents: null, totalCents: null });
     }
   }

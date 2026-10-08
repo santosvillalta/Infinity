@@ -35,15 +35,17 @@ test.describe("SEC-01 — acesso público a orçamento", () => {
   test("número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas", async ({ browser }) => {
     const ctx = await context(browser); const page = await ctx.newPage();
     await page.goto("/orcamento");
-    await page.getByLabel("O que você precisa").fill("Módulo P3.9 outdoor — 10 peças (SEC-01)");
-    await page.getByLabel("Quantidade").fill("10");
+    await page.waitForLoadState("networkidle");   // fluxo guiado: clique só depois da hidratação
+    await page.getByLabel("Produto ou peça").fill("Módulo P3.9 outdoor — 10 peças (SEC-01)");
+    await page.getByLabel("Quantidade", { exact: true }).fill("10");
+    await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Empresa SEC01");
-    await page.getByLabel("E-mail").first().fill(EMAIL);
-    await page.getByLabel("Telefone / WhatsApp").fill("11988887777");
-    await page.getByRole("button", { name: /Pedir orçamento/i }).click();
-    const confirmacao = page.getByText(/Recebemos seu pedido de orçamento/i);
-    await expect(confirmacao).toBeVisible();
-    numero = ((await confirmacao.textContent()) ?? "").match(/#(\d+)/)?.[1] ?? "";
+    await page.getByLabel("E-mail", { exact: true }).fill(EMAIL);
+    await page.getByLabel("WhatsApp / telefone").fill("11988887777");
+    await page.getByRole("button", { name: "Revisar pedido" }).click();
+    await page.getByRole("button", { name: /Enviar pedido de orçamento/ }).click();
+    await expect(page.getByRole("heading", { name: "Recebemos seu pedido de orçamento." })).toBeVisible();
+    numero = (await page.locator("[data-quote-number]").getAttribute("data-quote-number")) ?? "";
     expect(numero).toBeTruthy();
     expect(fixture("send", numero).status).toBe("sent");
 

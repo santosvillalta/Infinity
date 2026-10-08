@@ -124,15 +124,17 @@ test.describe.serial("loja: catálogo → carrinho → checkout → pedido", () 
 
 test("orçamento público: solicitar e acompanhar", async ({ page }) => {
   await page.goto("/orcamento");
-  await page.getByLabel("O que você precisa").fill("Módulo P3.9 outdoor — 20 peças");
-  await page.getByLabel("Quantidade").fill("20");
+  await page.waitForLoadState("networkidle");   // fluxo guiado: clique só depois da hidratação
+  await page.getByLabel("Produto ou peça").fill("Módulo P3.9 outdoor — 20 peças");
+  await page.getByLabel("Quantidade", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByLabel("Nome", { exact: true }).fill("Empresa E2E");
-  await page.getByLabel("E-mail").first().fill("orcamento.e2e@exemplo.com");
-  await page.getByLabel("Telefone / WhatsApp").fill("11988887777");
-  await page.getByRole("button", { name: /Pedir orçamento/i }).click();
-  const confirmacao = page.getByText(/Recebemos seu pedido de orçamento/i);
-  await expect(confirmacao).toBeVisible();
-  const numero = ((await confirmacao.textContent()) ?? "").match(/#(\d+)/)?.[1];
+  await page.getByLabel("E-mail", { exact: true }).fill("orcamento.e2e@exemplo.com");
+  await page.getByLabel("WhatsApp / telefone").fill("11988887777");
+  await page.getByRole("button", { name: "Revisar pedido" }).click();
+  await page.getByRole("button", { name: /Enviar pedido de orçamento/ }).click();
+  await expect(page.getByRole("heading", { name: "Recebemos seu pedido de orçamento." })).toBeVisible();
+  const numero = (await page.locator("[data-quote-number]").getAttribute("data-quote-number")) ?? "";
   expect(numero).toBeTruthy();
   // SEC-01/01B: número + e-mail na URL não abrem nada (código no e-mail — jornada completa em orcamento-acesso.spec.ts)
   await page.goto(`/orcamento?numero=${numero}&email=orcamento.e2e@exemplo.com`);

@@ -10,22 +10,25 @@ import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } f
 import { trustedRequestIp } from "@/lib/request-ip";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
 
-export type QuoteState = { error?: string; quoteNumber?: string };
+export type QuoteState = { error?: string; field?: string; quoteNumber?: string };
 
-/** Pedido de orçamento da loja: contato, itens e quantidades. Nenhum valor monetário. */
+/**
+ * Pedido de orçamento da loja: itens (produto do catálogo ou descrição livre), quantidades e contato. Nenhum valor
+ * monetário vem do navegador. O fluxo guiado manda tudo em `payload` (JSON); o schema do service valida de novo.
+ * A mesma `idempotencyKey` é reenviada numa nova tentativa — o service devolve o orçamento já criado.
+ */
 export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promise<QuoteState> {
   try {
-    const offerId = String(fd.get("offerId") || "") || null;
-    const r = await requestQuote({
-      name: fd.get("name"), email: fd.get("email"), phone: fd.get("phone"), company: fd.get("company") || null,
-      zip: fd.get("zip") || undefined, message: fd.get("message") || null, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined,
-      items: [{ offerId, description: offerId ? null : String(fd.get("description") || ""), quantity: Number(fd.get("quantity") || 1) }],
-    });
+    const raw = String(fd.get("payload") ?? "");
+    let payload: Record<string, unknown> = {};
+    try { payload = raw.length <= 200_000 ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = {};
+    const r = await requestQuote({ ...payload, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined });
     return { quoteNumber: r.quoteNumber };
   } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
-    if (e instanceof ZodError) return { error: e.issues[0]?.message ?? "Confira os dados informados." };
-    console.error(e); return { error: "Não foi possível enviar o pedido de orçamento." };
+    if (e instanceof DomainError) return { error: e.message, field: e.field };
+    if (e instanceof ZodError) { const i = e.issues[0]; return { error: i?.message && !/^(Required|Invalid|Expected)/i.test(i.message) ? i.message : "Confira os dados informados.", field: i ? String(i.path[0] ?? "") : undefined }; }
+    console.error(`[orcamento] falha ao registrar: ${(e as Error)?.name ?? "erro"}`); return { error: "Não foi possível enviar o pedido de orçamento." };
   }
 }
 
