@@ -33,8 +33,9 @@ const nameSchema = z.string().trim().min(2).max(120);
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-export type Purpose = "order_lookup" | "verify_email" | "password_reset";
+export type Purpose = "order_lookup" | "verify_email" | "password_reset" | "quote_access";
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
+export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" };
 export type Session = { token: string; expiresAt: Date };
 /** vínculo do navegador com a confirmação pendente (vai para cookie httpOnly) */
 export type ConfirmationTicket = { token: string; email: string; expiresAt: Date };
@@ -72,8 +73,11 @@ function secret(): string {
   // em produção AUTH_SECRET/APP_ENCRYPTION_KEY são obrigatórios (config/env); em dev sem eles, chave do processo
   return env.AUTH_SECRET ?? env.APP_ENCRYPTION_KEY ?? (processKey ??= randomBytes(32).toString("hex"));
 }
-const codeHash = (purpose: Purpose, email: string, code: string, orderId: string | null) =>
-  createHmac("sha256", secret()).update(`${purpose}|${email}|${orderId ?? ""}|${code}`).digest("hex");
+/** `subjectId`: o pedido (order_lookup) ou o orçamento (quote_access) a que o código está preso; a finalidade entra no HMAC */
+const codeHash = (purpose: Purpose, email: string, code: string, subjectId: string | null) =>
+  createHmac("sha256", secret()).update(`${purpose}|${email}|${subjectId ?? ""}|${code}`).digest("hex");
+/** SEC-01: assinatura de permissões guardadas em cookie (rótulo distinto dos códigos → nunca colide com um codeHash) */
+export const accessGrantMac = (payload: string) => createHmac("sha256", secret()).update(`grant|${payload}`).digest("base64url");
 export const sessionTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -83,30 +87,32 @@ function newTicket(email: string): ConfirmationTicket {
 }
 
 /** Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. */
-async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; binding?: string; pendingPasswordHash?: string } = {}) {
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}) {
   const code = newCode();
-  const orderId = o.orderId ?? null;
+  const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
   await db.$transaction(async (tx) => {
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
-    await tx.customerAccessCode.create({ data: { email, purpose, orderId, codeHash: codeHash(purpose, email, code, orderId), bindingHash: o.binding ?? null,
+    await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
   });
   // envio fora da resposta: o tempo não denuncia nada e falha de e-mail não vira mensagem diferente
   if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
+  else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
 }
 
 /** Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. */
-async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; binding?: string } = {}) {
-  const orderId = o.orderId ?? null; const binding = o.binding ?? null;
+async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}) {
+  const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null; const binding = o.binding ?? null;
   const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number; pending_password_hash: string | null }[]>`
     SELECT id, code_hash, attempts, pending_password_hash FROM customer_access_codes
     WHERE email = ${email} AND purpose = ${purpose} AND consumed_at IS NULL AND expires_at > now()
-      AND order_id IS NOT DISTINCT FROM ${orderId}::uuid AND binding_hash IS NOT DISTINCT FROM ${binding}::char(64)
+      AND order_id IS NOT DISTINCT FROM ${orderId}::uuid AND quote_id IS NOT DISTINCT FROM ${quoteId}::uuid
+      AND binding_hash IS NOT DISTINCT FROM ${binding}::char(64)
     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
   const row = rows[0];
   if (!row || row.attempts >= C.code.maxAttempts) return null;
-  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId))) {
+  if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId))) {
     await tx.customerAccessCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 }, ...(row.attempts + 1 >= C.code.maxAttempts ? { consumedAt: new Date() } : {}) } });
     return null;
   }
@@ -324,6 +330,34 @@ export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string }): 
   if (!order) return { ok: false, reason: "invalid" };
   const valid = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
   return valid ? { ok: true, orderId: order.id } : { ok: false, reason: "invalid" };
+}
+
+// ---------------------------------------------------------------- consulta de orçamento sem conta (SEC-01)
+/**
+ * Mesmo desenho da consulta de pedido: resposta IGUAL exista ou não o orçamento, confira ou não o e-mail; só há código
+ * se o número E o e-mail da solicitação baterem. Mesmos limitadores (por IP e por e-mail) e mesmo código de uso único.
+ */
+export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string }): Promise<QuoteRequestResult> {
+  const r = raw as { email?: unknown; quoteNumber?: unknown } | null;
+  const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.quoteNumber);
+  if (!num.success) return { status: "invalid", field: "quote" };
+  if (!email.success) return { status: "invalid", field: "email" };
+  if (!L.reqIp.hit(K.reqIp(ctx.ip)).allowed || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
+  const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, email: true } });
+  if (quote && quote.email.trim().toLowerCase() === email.data) await issueCode(email.data, "quote_access", { quoteId: quote.id, quoteNumber: num.data });
+  return { status: "sent" };
+}
+
+/** Código certo → id do orçamento (a action grava a permissão neste navegador). Erro sempre "inválido". */
+export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string }): Promise<{ ok: true; quoteId: string } | { ok: false; reason: "invalid" | "limited" }> {
+  const r = raw as { email?: unknown; quoteNumber?: unknown; code?: unknown } | null;
+  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.quoteNumber); const code = codeSchema.safeParse(r?.code);
+  if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
+  const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
+  if (!quote) return { ok: false, reason: "invalid" };
+  const valid = await db.$transaction((tx) => consumeCode(tx, email.data, "quote_access", code.data, { quoteId: quote.id }));
+  return valid ? { ok: true, quoteId: quote.id } : { ok: false, reason: "invalid" };
 }
 
 // ---------------------------------------------------------------- sessão

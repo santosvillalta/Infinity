@@ -1,8 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { requestQuote, respondToQuote } from "@/modules/quotes/quotes.service";
+import { QUOTES_COOKIE, addQuoteGrant, grantedQuoteIds, quoteCookieOptions } from "@/modules/quotes/quote-access";
+import { requestQuoteAccessCode, verifyQuoteAccessCode } from "@/modules/customers/customer-auth.service";
+import { currentCustomer } from "@/lib/customer-session";
+import { requestIp } from "@/lib/request-ip";
 
 export type QuoteState = { error?: string; quoteNumber?: string };
 
@@ -23,9 +28,44 @@ export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promi
   }
 }
 
-export async function respondQuoteAction(fd: FormData) {
-  const numero = String(fd.get("numero")); const email = String(fd.get("email"));
-  try { await respondToQuote({ quoteNumber: numero, email, accept: fd.get("accept") === "1" }); }
-  catch { /* a página mostra o estado atual */ }
-  revalidatePath("/orcamento");
+// ------------------------------------------------------------------ acompanhamento (SEC-01)
+export type QuoteLookupState = { ok: true } | { ok: false; field?: "email" | "quote"; error: string };
+
+/** Passo 1: resposta NEUTRA (não revela se o número existe nem se o e-mail confere). */
+export async function requestQuoteCodeAction(quoteNumber: string, email: string): Promise<QuoteLookupState> {
+  const r = await requestQuoteAccessCode({ quoteNumber: String(quoteNumber ?? "").slice(0, 20), email: String(email ?? "").slice(0, 254) }, { ip: await requestIp() });
+  if (r.status === "invalid") return { ok: false, field: r.field, error: r.field === "quote" ? "Informe o número do orçamento (só números)." : "Informe um e-mail válido." };
+  if (r.status === "limited") return { ok: false, error: "Muitas consultas seguidas. Aguarde alguns minutos e tente de novo." };
+  return { ok: true };
+}
+
+/** Passo 2: código certo → ESTE navegador recebe a permissão assinada e com prazo para este orçamento. */
+export async function verifyQuoteCodeAction(quoteNumber: string, email: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await verifyQuoteAccessCode({ quoteNumber: String(quoteNumber ?? "").slice(0, 20), email: String(email ?? "").slice(0, 254), code: String(code ?? "").slice(0, 12) }, { ip: await requestIp() });
+  if (!r.ok) return { ok: false, error: r.reason === "limited" ? "Muitas tentativas. Aguarde alguns minutos e tente de novo." : "Código inválido ou expirado." };
+  const jar = await cookies();
+  jar.set(QUOTES_COOKIE, addQuoteGrant(jar.get(QUOTES_COOKIE)?.value, r.quoteId), quoteCookieOptions());
+  return { ok: true };
+}
+
+export type RespondState = { ok?: string; error?: string };
+
+/**
+ * Aceitar/recusar: o formulário só manda o id e a escolha. A autorização é do servidor (cookie assinado deste navegador
+ * ou conta com e-mail comprovado); Server Action do Next confere a origem (CSRF) e o cookie é SameSite=Lax.
+ */
+export async function respondQuoteAction(_prev: RespondState, fd: FormData): Promise<RespondState> {
+  const accept = fd.get("accept") === "1";
+  try {
+    const me = await currentCustomer();
+    const r = await respondToQuote({ quoteId: String(fd.get("quoteId") ?? "").slice(0, 40), accept },
+      { grantedQuoteIds: grantedQuoteIds((await cookies()).get(QUOTES_COOKIE)?.value), customerEmail: me?.email ?? null }, { ip: await requestIp() });
+    revalidatePath("/orcamento");
+    return { ok: r.status === "accepted" ? "Orçamento aceito. Vamos gerar seu pedido e entrar em contato." : "Orçamento recusado. Se mudar de ideia, fale conosco." };
+  } catch (e) {
+    revalidatePath("/orcamento");
+    if (e instanceof DomainError) return { error: e.code === "not_found" ? "Sua consulta expirou. Peça um novo código para continuar." : e.message };
+    console.error(`[orcamento] falha ao responder: ${(e as Error)?.name ?? "erro"}`);
+    return { error: "Não foi possível registrar sua resposta. Tente de novo." };
+  }
 }

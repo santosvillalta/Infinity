@@ -1,0 +1,135 @@
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test, type Browser, type Request } from "@playwright/test";
+
+/**
+ * SEC-01 — acompanhar orçamento no NAVEGADOR: número + e-mail não abrem nada (nem o link antigo com `?email=`); código no
+ * e-mail (lido de storage/dev-outbox, EMAIL_TRANSPORT=outbox) → permissão em cookie httpOnly; aceitar/recusar só com essa
+ * permissão; CSRF (outra origem) e replay sem cookie não mudam nada; clique duplo e duas abas não duplicam a resposta.
+ * Cada contexto tem IP próprio (x-forwarded-for) para não dividir o limite por IP com as outras suítes (R-33).
+ */
+const OUTBOX = path.resolve("storage/dev-outbox");
+const SUBJECT = "Seu código de acesso à Infinity";
+const EMAIL = "orcamento.sec01@exemplo.com";
+async function codeFor(email: string, after: number): Promise<string> {
+  for (let i = 0; i < 50; i++) {
+    const files = (() => { try { return readdirSync(OUTBOX).filter((f) => f.endsWith(".json")).sort().reverse(); } catch { return []; } })();
+    for (const f of files) {
+      const m = JSON.parse(readFileSync(path.join(OUTBOX, f), "utf8")) as { to: string; subject: string; text: string; at: string };
+      if (m.to === email && m.subject === SUBJECT && Date.parse(m.at) >= after && /orçamento/.test(m.text)) return /\b(\d{6})\b/.exec(m.text)![1]!;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`nenhum código para ${email}`);
+}
+const fixture = (mode: "send" | "state", numero: string) => JSON.parse(execFileSync(process.execPath,
+  [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/quote-access-fixture.ts", mode, numero],
+  { env: process.env, encoding: "utf8" }).trim().split("\n").pop()!) as { status: string; accepted: number; rejected: number };
+let n = 0;
+const context = (browser: Browser) => browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${200 + (n++ % 50)}` } });
+
+test.describe("SEC-01 — acesso público a orçamento", () => {
+  let numero = "";   // preenchido no início do teste
+
+  test("número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas", async ({ browser }) => {
+    const ctx = await context(browser); const page = await ctx.newPage();
+    await page.goto("/orcamento");
+    await page.getByLabel("O que você precisa").fill("Módulo P3.9 outdoor — 10 peças (SEC-01)");
+    await page.getByLabel("Quantidade").fill("10");
+    await page.getByLabel("Nome", { exact: true }).fill("Empresa SEC01");
+    await page.getByLabel("E-mail").first().fill(EMAIL);
+    await page.getByLabel("Telefone / WhatsApp").fill("11988887777");
+    await page.getByRole("button", { name: /Pedir orçamento/i }).click();
+    const confirmacao = page.getByText(/Recebemos seu pedido de orçamento/i);
+    await expect(confirmacao).toBeVisible();
+    numero = ((await confirmacao.textContent()) ?? "").match(/#(\d+)/)?.[1] ?? "";
+    expect(numero).toBeTruthy();
+    expect(fixture("send", numero).status).toBe("sent");
+
+    // link antigo com e-mail na URL: NÃO abre; só o formulário com o número preenchido
+    await page.goto(`/orcamento?numero=${numero}&email=${EMAIL}`);
+    await expect(page.getByText(`Orçamento #${numero}`)).toHaveCount(0);
+    await expect(page.getByLabel("Número")).toHaveValue(numero);
+    await expect(page.getByRole("button", { name: /Aceitar/ })).toHaveCount(0);
+
+    // e-mail errado → mesma tela "se corresponderem…" (nada revela que o orçamento existe) e nenhum código sai
+    const t0 = Date.now();
+    await page.getByLabel("E-mail da solicitação").fill("outra.pessoa@exemplo.com");
+    await page.getByRole("button", { name: "Consultar" }).click();
+    await expect(page.getByText(/Se o número e o e-mail corresponderem a um orçamento/)).toBeVisible();
+    await page.getByRole("button", { name: "Voltar" }).click();
+    await page.getByLabel("E-mail da solicitação").fill(EMAIL);
+    await page.getByRole("button", { name: "Consultar" }).click();
+    await expect(page.getByText(/Se o número e o e-mail corresponderem a um orçamento/)).toBeVisible();
+    const code = await codeFor(EMAIL, t0);
+    await page.getByLabel("Código de 6 dígitos").fill(code === "000000" ? "111111" : "000000");
+    await page.getByRole("button", { name: "Ver orçamento" }).click();
+    await expect(page.getByText("Código inválido ou expirado.")).toBeVisible();
+    await page.getByLabel("Código de 6 dígitos").fill(code);
+    await page.getByRole("button", { name: "Ver orçamento" }).click();
+    await expect(page.getByText(`Orçamento #${numero}`)).toBeVisible();
+    expect(page.url()).not.toContain("email");
+    expect(page.url()).not.toContain("@");
+    const cookie = (await ctx.cookies()).find((c) => c.name === "infinity_orcamentos");
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/orcamento" });
+    expect(cookie!.value).not.toContain("@");
+
+    // código reutilizado em OUTRO navegador: não vale (uso único) e lá o orçamento não aparece
+    const outro = await context(browser); const p2 = await outro.newPage();
+    await p2.goto(`/orcamento?numero=${numero}`);
+    await expect(p2.getByText(`Orçamento #${numero}`)).toHaveCount(0);
+    await p2.getByLabel("E-mail da solicitação").fill(EMAIL);
+    await p2.getByRole("button", { name: "Consultar" }).click();
+    await p2.getByLabel("Código de 6 dígitos").fill(code);
+    await p2.getByRole("button", { name: "Ver orçamento" }).click();
+    await expect(p2.getByText("Código inválido ou expirado.")).toBeVisible();
+    await expect(p2.getByText(`Orçamento #${numero}`)).toHaveCount(0);
+    await outro.close();
+
+    // ---- aceitar/recusar. Captura o POST legítimo do botão (sem deixá-lo chegar ao servidor) para os ataques abaixo.
+    let captured: Request | null = null;
+    await page.route(/\/orcamento/, async (route) => {
+      if (route.request().method() === "POST" && route.request().headers()["next-action"] && !captured) { captured = route.request(); await route.abort(); return; }
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Aceitar orçamento" }).click();
+    await expect.poll(() => captured).not.toBeNull();
+    await page.unroute(/\/orcamento/);
+    const req = captured!;
+    const body = req.postDataBuffer()!;
+    const headers = Object.fromEntries(Object.entries(req.headers()).filter(([k]) => ["next-action", "content-type", "accept", "next-router-state-tree"].includes(k)));
+    const url = req.url();
+
+    // CSRF: o mesmo POST vindo de OUTRA origem (com o cookie do dono) é recusado pelo servidor
+    const csrf = await ctx.request.post(url, { headers: { ...headers, origin: "https://atacante.exemplo" }, data: body, failOnStatusCode: false });
+    expect(csrf.ok()).toBe(false);
+    expect(fixture("state", numero)).toEqual({ status: "sent", accepted: 0, rejected: 0 });
+    // replay SEM a permissão (outro navegador, mesma origem): não muda nada
+    const semCookie = await context(browser);
+    await semCookie.request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, failOnStatusCode: false });
+    expect(fixture("state", numero)).toEqual({ status: "sent", accepted: 0, rejected: 0 });
+    await semCookie.close();
+
+    // duas abas no mesmo navegador: a 2ª fica com a tela antiga (ainda "aguardando")
+    const aba2 = await ctx.newPage();
+    await aba2.goto(`/orcamento?numero=${numero}`);
+    await expect(aba2.getByRole("button", { name: "Recusar" })).toBeVisible();
+    // clique duplo no aceitar (aba 1)
+    await page.reload();
+    await page.getByRole("button", { name: "Aceitar orçamento" }).dblclick();
+    await expect(page.getByText(/Orçamento aceito|Aceito por você/).first()).toBeVisible();
+    await expect.poll(() => fixture("state", numero)).toEqual({ status: "accepted", accepted: 1, rejected: 0 });
+    // aba 2 tenta recusar o que já foi aceito → mensagem clara, nada muda
+    await aba2.getByRole("button", { name: "Recusar" }).click();
+    await expect(aba2.getByText(/não está aguardando sua resposta/)).toBeVisible();
+    expect(fixture("state", numero)).toEqual({ status: "accepted", accepted: 1, rejected: 0 });
+    // refresh e replay legítimo (mesma origem, com cookie): idempotente, sem nova auditoria
+    await page.reload();
+    await expect(page.getByText("Aceito por você")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Aceitar/ })).toHaveCount(0);
+    await ctx.request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, failOnStatusCode: false });
+    expect(fixture("state", numero)).toEqual({ status: "accepted", accepted: 1, rejected: 0 });
+    await ctx.close();
+  });
+});
