@@ -3,6 +3,9 @@
 > PR #10 (`claude/sec-01-quote-access`), base `main` 66800c9. Três revisões independentes aplicadas (sobre 77ac277, 0acd5dd
 > e 7d191cc). **Status: aguardando nova revisão independente e aprovação visual — não está aprovado nem mergeado.**
 > Só está aqui o que foi verificado em teste ou execução; limitações estão ditas como limitações.
+> **Onde cada prova roda:** o CI (`verify`) executa migrations, typecheck, lint, Vitest, build e E2E. As provas de
+> **queda** (§6), **tempo** (§5) e **composição com o PR #9** (§3) foram executadas **localmente**, em bancos/clusters
+> descartáveis, e estão aqui como **resultado relatado**. O CI não as executa.
 
 ## 1. Comportamento final
 
@@ -60,7 +63,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
      - preserva orçamentos, pedidos, códigos das outras finalidades e dados comerciais (verificado).
 4. **Deploy:** aplicar a migration **antes** da imagem nova. A imagem do SEC-01 sobre o schema antigo falha em *todos* os códigos de acesso (coluna inexistente), inclusive na consulta de pedido e na confirmação de e-mail (E2).
 
-## 3. Compatibilidade verificada (bancos `_test` descartáveis)
+## 3. Compatibilidade verificada (local, bancos `_test` descartáveis — não roda no CI)
 
 | Cenário | Resultado |
 |---|---|
@@ -72,7 +75,7 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
 | E1: imagem base (66800c9) × schema com SEC-01 | Testes de orçamento e conta da base: 26/26 |
 | E2: imagem SEC-01 × schema sem SEC-01 | **Falha** (`quote_id` inexistente), por isso a migration vai antes do deploy |
 | E3: imagem combinada (PR #9 + SEC-01) × schema combinado | SEC-01, orçamentos, conta, manutenção, Checkout Pro e R-38: 23 arquivos / 344 testes |
-| `schema.prisma` combinado com o PR #9 | Merge sem conflito; modelos e enums idênticos ao PR #9 + só o vínculo `quoteId` |
+| `schema.prisma` combinado com o PR #9 | Merge sem conflito; modelos e enums idênticos aos do PR #9, mais só o que é do SEC-01: o vínculo `quoteId` em `CustomerAccessCode`/`Quote` e o modelo `AccessCodeVerifyMark` (tabela `access_code_verify_marks`, revisão 7d191cc) |
 
 **Antes do merge:** comparar com a main mais recente. Se #8/#9 tiverem entrado:
 1. atualizar esta branch (merge, sem rebase);
@@ -87,12 +90,12 @@ Se alguma premissa mudar, parar e reportar.
 - **Limitadores em memória, por processo:** com várias instâncias, a cota se multiplica. Os limites de pedir e validar são compartilhados entre pedido e orçamento.
 - **Permissão bearer:** quem tiver o cookie acessa aquele orçamento por até 24 h. Não há revogação individual; só expira ou cai com a troca de destinatário.
 - **Envio de e-mail não durável:** a emissão e o envio rodam em segundo plano, sem fila nem nova tentativa. Se o processo cair ou o e-mail falhar, o cliente pede outro código (os limites permitem). A entrega real depende do provedor configurado (Resend); em dev/E2E, o e-mail vai para `storage/dev-outbox`.
-- **Diferença de tempo na validação (resíduo medido, não eliminado):** pela action HTTP em localhost, com 300 amostras por caso, sobram cerca de +0,37 ms para "código ativo com código errado × e-mail errado" (AUC 0,57) e −0,30 ms para "número inexistente × existente" (AUC 0,44). Detalhes e limites em §5.
+- **Diferença de tempo na validação (resíduo medido, não eliminado):** na configuração final **durável**, pela action HTTP em localhost, com 600 amostras por caso (duas rodadas de 300), sobra +0,53 ms para "código ativo com código errado × e-mail errado" (AUC 0,54, IC [+0,15, +0,81]). "E-mail confere sem código" e "número existe" não se distinguem (IC cruza 0). A exploração prática é estimada, não provada impossível. Detalhes e limites em §5.
 - **Sem política de IP (`none`):** não há limite por IP nos fluxos de orçamento; o custo de banco de validações em massa fica limitado só pelos limites por e-mail e por código. Com política configurada, entrada abusiva não desliga o limite (R3b). O login do **painel** (`resolveClientIp`) ainda trata header recusado como "sem IP" (R-57, preexistente, fora do escopo).
 - **Pedidos (fora do escopo, R-50):** o cookie `infinity_orders` guarda UUIDs **sem assinatura**; quem conhece o UUID de um pedido fabrica o cookie e abre `/pedido/[id]`.
 - **Itens do orçamento:** editar itens/termos no painel confere o estado num snapshot (a mesma `assertEditable` de antes). Uma edição concorrente com a conversão não é serializada.
 
-## 5. Medição de tempo da validação (revisões sobre 0acd5dd e 7d191cc)
+## 5. Medição de tempo da validação (local — não roda no CI; revisões sobre 0acd5dd e 7d191cc)
 
 **Método:**
 - Build de produção e banco `_test`, com o servidor em `CLIENT_IP_SOURCE=x-forwarded-for` (o harness faz o papel do proxy). As quotas são as reais: cada requisição sai de um IP distinto, como um atacante distribuído, e nenhum limite foi desligado.
@@ -125,18 +128,46 @@ As duas rodadas isoladas deram, para D × B: +0,58 ms (AUC 0,55, IC [+0,07, +1,0
   - um atacante com estatística melhor ou rede mais estável pode precisar de menos amostras.
 - **O resíduo não foi eliminado.** Se a infraestrutura de produção mostrar oráculo prático, a próxima medida é padronizar o tempo de resposta.
 
-## 6. Durabilidade da validação (revisão 7d191cc)
+## 6. Durabilidade da validação (revisões 7d191cc e 21068f1)
 
-**Garantia:** quando a validação devolve "ok" (e a action grava o cookie), o consumo do código já está **em disco**. As tentativas erradas também. Nenhuma queda do banco restaura como utilizável um código cujo uso já foi confirmado, nem devolve tentativas.
+**Garantia:** quando a validação devolve "ok" (e a action grava o cookie), o **consumo** do código já está no WAL **em disco**; as **tentativas** erradas também. Depois de uma **queda do servidor PostgreSQL e recuperação pelo WAL**, um código confirmado continua consumido e as tentativas não voltam.
 
-**Prova:** `scripts/dev/sec01-durability/run.sh`.
-- Cria um cluster PostgreSQL **descartável** (diretório temporário, porta própria, banco `sec01_crash_test`; `fsync=on`, `synchronous_commit=on`).
-- Usa `wal_writer_delay=10s`, para que nada seja gravado em segundo plano e a perda de um commit sem flush fique determinística.
-- Derruba o servidor com `pg_ctl stop -m immediate` **logo depois** que a validação responde, reinicia (recuperação pelo WAL) e confere o banco.
+**Como:** todo caminho de validação grava (marca transitória em `access_code_verify_marks`, inserida e apagada na mesma transação), então o commit sempre espera o flush. Nada foi afrouxado: sem `synchronous_commit off` e sem mudança de `fsync`, WAL ou configuração do banco.
 
-| Código | Queda após confirmar o código | Queda após 3 tentativas erradas |
-|---|---|---|
-| 7d191cc (`SET LOCAL synchronous_commit TO OFF`) | `consumed_at` **nulo**: o código voltou a ser utilizável | `attempts` **0** (esperado 3) |
-| Final (marca durável) | `consumed_at` preenchido | `attempts` 3 |
+**Escopo da garantia:** ela vale nas condições efetivas abaixo. Não cobre:
+- **Restore de backup:** voltar para um backup anterior devolve o estado do backup. Um código consumido depois do backup volta não consumido, mas expira em ≤ 10 min, e um código de 10 min dificilmente sobrevive ao tempo de um restore. Mesmo assim, a garantia **não** se estende a restore.
+- **Failover para réplica:** com replicação **assíncrona**, um commit confirmado no primário pode não ter chegado à réplica promovida. Nesse caso o consumo e as tentativas se perdem como em qualquer outra escrita do sistema (pedidos, pagamentos). Só replicação **síncrona** (`synchronous_standby_names` + `synchronous_commit` ≥ `remote_write`/`on`) estende a garantia ao failover.
+- **Queda do sistema operacional ou do disco:** depende de `fsync=on` e de o disco/controladora respeitar o flush. Não foi simulada (a prova derruba o processo do PostgreSQL, não a máquina).
 
-A correção **não** mexe em `fsync`, WAL ou configuração do banco. Ela só faz todo caminho gravar uma linha transitória, sem dados, apagada na mesma transação.
+**Prova executável (local, não roda no CI):** `scripts/dev/sec01-durability/run.sh`.
+- Cria um cluster **descartável**: `initdb` em diretório temporário, porta e socket próprios, banco `sec01_crash_test`, tudo apagado no fim. Nunca toca o banco de desenvolvimento, o da suíte nem o de produção.
+- **Configuração efetiva conferida pelo script antes de testar** (`pg_settings`): `fsync=on`, `synchronous_commit=on`, `full_page_writes=on` (os padrões) e `wal_writer_delay=10s`. Este último impede a escrita do WAL em segundo plano: um commit que não espera o flush se perde de forma determinística, sem mudar nada para quem espera.
+- Queda com `pg_ctl stop -m immediate` logo depois que a validação responde. O script exige que o servidor esteja de fato parado e que o log mostre recuperação pelo WAL, e confere no banco com **asserções**:
+  - **consumo:** `consumed_at` preenchido;
+  - **tentativas:** `attempts = 3` e o código ainda ativo.
+- **Modos:**
+  - `--mode verify` aprova a correção (só a saída 0 aprova);
+  - `--mode reproduce` reproduz o bug numa revisão antiga.
+- **Código de saída, sempre sobre a garantia:** 0 = mantida, 1 = violada, 2 = erro do harness (sem veredito). Reproduzir o bug sai com 1 e **nunca** aparece como verde.
+- `--rev <commit>` testa outra revisão: o harness cria um worktree **descartável** daquela revisão e o remove no fim, sem alterar nenhum checkout. O harness em si é sempre o atual.
+
+**Resultados (locais, execução de 08/10/2026):**
+
+| Execução | Consumo após a queda | Tentativas após a queda | Saída |
+|---|---|---|---|
+| `--mode reproduce --rev 7d191cc` | `consumed_at` **NULO** (o código confirmado voltou a ser utilizável) | `attempts=0` (esperado 3) | **1**: bug reproduzido; não é teste verde |
+| `--mode verify --rev 7d191cc` | NULO | 0 | **1**: REPROVA |
+| `--mode verify --rev 21068f1` | preenchido | 3 | **0**: passa |
+| Erros do harness (revisão inexistente, modo ausente, porta ocupada, código não emitido) | — | — | **2**: sem veredito |
+
+**Conferência no ambiente real (antes de produção; sem alterar nada, só leitura):**
+1. No banco de produção:
+   ```sql
+   SELECT name, setting FROM pg_settings
+   WHERE name IN ('fsync','synchronous_commit','full_page_writes','synchronous_standby_names','wal_level');
+   ```
+   - Esperado: `fsync=on`, `full_page_writes=on` e `synchronous_commit` = `on` (ou `remote_write`/`remote_apply`).
+   - `off` ou `local` com réplica de failover, ou `fsync=off`, quebram a garantia.
+2. Se o banco for gerenciado (RDS, Cloud SQL etc.), conferir na documentação do provedor se o failover é síncrono e qual janela de perda (RPO) ele declara.
+3. Registrar o resultado no checklist de lançamento.
+4. Não mudar a configuração do PostgreSQL para "passar": se algo divergir, a decisão é do dono.

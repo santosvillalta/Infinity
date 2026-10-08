@@ -2,7 +2,10 @@
  * SEC-01 — prova de DURABILIDADE da validação de código de orçamento (revisão 7d191cc). Roda SÓ contra um cluster
  * PostgreSQL DESCARTÁVEL (banco `_test`, diretório próprio) — derruba o servidor com `pg_ctl stop -m immediate` (queda
  * sem checkpoint: o que não estava no WAL em disco se perde) logo DEPOIS que a validação devolve resposta, isto é, no
- * ponto em que a action grava o cookie. Quem orquestra (subir, reiniciar, conferir) é `run.sh`.
+ * ponto em que a action grava o cookie. Quem orquestra (subir, reiniciar, conferir, julgar) é `run.sh`.
+ * Saída (stdout, última linha): só `{"quoteId":"…"}` — nada de e-mail ou código. Qualquer falha → código de saída ≠ 0.
+ * Funciona contra o código de qualquer revisão com `requestQuoteAccessCode(…, { ip })` e `settleQuoteCodeIssuesForTests`
+ * (a partir de da32f7e): os imports `@/…` resolvem no código testado pelo tsconfig dele (`run.sh --rev`).
  * Uso: tsx crash-check.ts <consumo|tentativas>   (env: DATABASE_URL, SEC01_PGDATA, SEC01_PGBIN, SEC01_PGUSER)
  */
 import { execFileSync } from "node:child_process";
@@ -34,7 +37,7 @@ async function main() {
     for (let i = 0; i < 3; i++) if ((await Auth.verifyQuoteAccessCode({ quoteNumber: numero, email, code: wrong }, { ip: null })).ok) throw new Error("código errado aceito");
     crash();
   } else throw new Error("modo: consumo | tentativas");
-  console.log(JSON.stringify({ quoteId: q.id, numero, email, code }));
+  console.log(JSON.stringify({ quoteId: q.id }));
   process.exit(0);
 }
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
