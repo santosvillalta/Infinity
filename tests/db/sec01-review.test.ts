@@ -246,12 +246,24 @@ describe("R2 — o código e a permissão valem só para o destinatário ATUAL",
     const q = await quoteSent("antigo@exemplo.com"); await requestCode(q.numero, "antigo@exemplo.com");
     await db.quote.update({ where: { id: q.id }, data: { email: "novo@exemplo.com" } });
     expect((await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "antigo@exemplo.com", code: lastCode("antigo@exemplo.com") }, { ip: ip() })).ok).toBe(false);
+    // a tentativa conta contra o código do destinatário antigo (5 derrubam o código), mesmo com o código CERTO
+    expect((await db.customerAccessCode.findFirstOrThrow({ where: { quoteId: q.id, email: "antigo@exemplo.com" } })).attempts).toBe(1);
   });
-  it("corrida: validação concorrente com a troca → espera a troca e recusa", async () => {
-    const q = await quoteSent("antigo2@exemplo.com"); await requestCode(q.numero, "antigo2@exemplo.com");
-    const code = lastCode("antigo2@exemplo.com")!;
-    const r = await interleave(q.id, () => Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "antigo2@exemplo.com", code }, { ip: ip() }), `UPDATE quotes SET email = 'novo2@exemplo.com' WHERE id = '${q.id}'`);
-    expect(r.ok && r.v.ok).toBe(false);
+  it("corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre)", async () => {
+    for (let t = 0; t < 5; t++) {
+      const q = await quoteSent(`antigo2.${t}@exemplo.com`); await requestCode(q.numero, `antigo2.${t}@exemplo.com`);
+      const code = lastCode(`antigo2.${t}@exemplo.com`)!;
+      const [v] = await Promise.all([
+        Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: `antigo2.${t}@exemplo.com`, code }, { ip: ip() }),
+        db.quote.update({ where: { id: q.id }, data: { email: `novo2.${t}@exemplo.com` } }),
+      ]);
+      if (v.ok) {   // a validação leu o destinatário antes da troca: a permissão fica presa ao e-mail antigo e não abre nada
+        const grant = addQuoteGrant("", v.quoteId, v.recipient);
+        expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, access(grant))).toBeNull();
+        await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(grant), { ip: ip() })).rejects.toThrow(/não encontrado/);
+      }
+      expect(await status(q.id)).toBe("sent");
+    }
   });
   it("permissão JÁ emitida é revogada pela troca (ver e responder); a do novo destinatário funciona", async () => {
     const q = await quoteSent("antigo3@exemplo.com"); const velho = await prove(q.numero, "antigo3@exemplo.com");

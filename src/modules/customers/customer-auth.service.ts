@@ -377,10 +377,38 @@ export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string | n
 }
 
 /**
+ * Validação de código de ORÇAMENTO com caminho de banco UNIFORME (revisão 0acd5dd, item 2: medido pela action HTTP, o
+ * retorno antecipado do e-mail errado e o commit sem escrita revelavam se o e-mail conferia). Todo caminho — número
+ * inexistente, e-mail errado, sem código ativo, código errado, expirado, consumido ou esgotado — executa as MESMAS
+ * instruções: commit sem esperar flush do WAL, leitura do destinatário, trava do escopo do e-mail INFORMADO, busca do
+ * código ativo e o mesmo UPDATE de tentativa (0 linhas quando não há código ativo). Regras mantidas:
+ * só o destinatário ATUAL (R2), 5 tentativas (a 5ª derruba o código), uso único (acerto consome todos do escopo).
+ */
+async function consumeQuoteCodeUniform(tx: Prisma.TransactionClient, email: string, code: string, quoteId: string, recipientOk: boolean) {
+  await lockCodeScope(tx, email, "quote_access");
+  const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`
+    SELECT id, code_hash, attempts FROM customer_access_codes
+    WHERE email = ${email} AND purpose = 'quote_access' AND consumed_at IS NULL AND expires_at > now() AND quote_id = ${quoteId}::uuid
+    ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+  const row = rows[0];
+  const expected = codeHash("quote_access", email, code, quoteId);              // calculado em todo caminho
+  const match = sameHash(row?.code_hash ?? "0".repeat(64), expected) && !!row && row.attempts < C.code.maxAttempts && recipientOk;
+  if (match) {
+    await tx.$executeRaw`UPDATE customer_access_codes SET consumed_at = now() WHERE email = ${email} AND purpose = 'quote_access' AND consumed_at IS NULL`;   // uso único
+    return true;
+  }
+  await tx.$executeRaw`UPDATE customer_access_codes SET attempts = attempts + 1,
+      consumed_at = CASE WHEN attempts + 1 >= ${C.code.maxAttempts} THEN now() ELSE consumed_at END
+    WHERE id = ${row?.id ?? NIL_UUID}::uuid AND consumed_at IS NULL AND attempts < ${C.code.maxAttempts}`;
+  return false;
+}
+
+/**
  * Código certo → id do orçamento + destinatário (a action grava a permissão neste navegador, presa a esse destinatário).
- * Erro sempre "inválido". R1: número inexistente percorre o MESMO caminho (transação + leitura travada) que e-mail errado.
- * R2: o código só vale para o destinatário ATUAL do orçamento, conferido com a linha travada (FOR SHARE) até o fim —
- * uma troca de e-mail concorrente espera; código de quem deixou de ser destinatário nunca gera acesso novo.
+ * Erro sempre "inválido", com o mesmo caminho de banco (acima). R2: o código só vale para o destinatário ATUAL lido na
+ * validação; e a permissão emitida é ASSINADA com esse destinatário e conferida contra o e-mail atual a cada uso
+ * (`grantMatches`) — numa troca de e-mail concorrente, o pior caso é uma permissão presa ao e-mail antigo, que não abre
+ * nada. Código de quem deixou de ser destinatário nunca gera acesso (e a tentativa conta contra ele).
  */
 export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; quoteId: string; recipient: string } | { ok: false; reason: "invalid" | "limited" | "closed" }> {
   const r = raw as { email?: unknown; quoteNumber?: unknown; code?: unknown } | null;
@@ -391,9 +419,13 @@ export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | nu
   const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
   const quoteId = quote?.id ?? NIL_UUID;
   const valid = await db.$transaction(async (tx) => {
-    const cur = await tx.$queryRaw<{ email: string }[]>`SELECT email FROM quotes WHERE id = ${quoteId}::uuid FOR SHARE`;
-    if (cur[0]?.email.trim().toLowerCase() !== email.data) return null;
-    return consumeCode(tx, email.data, "quote_access", code.data, { quoteId });
+    // O commit de quem ESCREVEU (tentativa errada com código ativo) esperava o flush do WAL e os outros não: ~1 ms de
+    // diferença medida pela action HTTP. Sem esperar flush em nenhum caminho, o custo dominante some de todos. Troca
+    // consciente: numa queda do banco, a última tentativa/consumo (código de 10 min) pode se perder — nunca libera acesso.
+    await tx.$executeRaw`SET LOCAL synchronous_commit TO OFF`;
+    // leitura SEM trava: travar só quando o orçamento existe gravava um registro a mais e revelava se o número existe
+    const cur = await tx.$queryRaw<{ email: string }[]>`SELECT email FROM quotes WHERE id = ${quoteId}::uuid`;
+    return consumeQuoteCodeUniform(tx, email.data, code.data, quoteId, cur[0]?.email.trim().toLowerCase() === email.data);
   });
   return valid && quote ? { ok: true, quoteId: quote.id, recipient: email.data } : { ok: false, reason: "invalid" };
 }
