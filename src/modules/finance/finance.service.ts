@@ -209,6 +209,51 @@ export async function getAlerts(user: SessionUser) {
     awaitingPayment, toShip, quotesOpen };
 }
 
+/**
+ * Lacunas de custo (Infinity AI R1) — onde a margem NÃO pode ser avaliada. Só leitura.
+ *  - produtos sem custo vigente (`v_products_without_cost`): exige `costs.read`;
+ *  - no período, linhas vendidas sem custo e o faturamento delas: exige também `finance.read` (sem isso → null).
+ * Custo ausente nunca vira zero: a resposta diz QUANTO das vendas fica sem margem calculável.
+ */
+export async function getCostCoverage(user: SessionUser, range: { from: Date; to: Date }, limit = 20) {
+  requirePermission(user, "costs.read");
+  const [products, [count]] = await Promise.all([
+    db.$queryRaw<{ sku: string; name: string; kind: string; status: string }[]>`SELECT sku, name, kind::text AS kind, status::text AS status FROM v_products_without_cost ORDER BY sku LIMIT ${Math.max(0, Math.min(limit, 50))}`,
+    db.$queryRaw<{ c: bigint }[]>`SELECT COUNT(*) AS c FROM v_products_without_cost`,
+  ]);
+  let sales: { lines: number; linesWithoutCost: number; revenueCents: number; revenueWithoutCostCents: number; productsWithoutCostSold: number } | null = null;
+  if (user.permissions.includes("finance.read")) {
+    const [r] = await db.$queryRaw<Record<string, unknown>[]>`
+      SELECT COUNT(*) AS lines, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+             COALESCE(SUM(revenue_cents),0) AS revenue, COALESCE(SUM(revenue_cents) FILTER (WHERE cost_cents IS NULL),0) AS revenue_missing,
+             COUNT(DISTINCT product_id) FILTER (WHERE cost_cents IS NULL) AS products_missing
+        FROM v_sale_lines_profit WHERE ordered_at >= ${range.from} AND ordered_at <= ${range.to}`;
+    sales = { lines: n(r?.lines), linesWithoutCost: n(r?.missing), revenueCents: n(r?.revenue), revenueWithoutCostCents: n(r?.revenue_missing), productsWithoutCostSold: n(r?.products_missing) };
+  }
+  return { productsWithoutCost: products, productsWithoutCostTotal: n(count?.c), sales };
+}
+
+/**
+ * Ruptura × vendas (Infinity AI R1) — OBSERVAÇÃO, não causa. Produtos simples ativos com disponível ≤ 0 AGORA e as
+ * unidades vendidas (unidades-base) no período atual × anterior. Limitação explícita: não há histórico diário de
+ * disponibilidade, então não dá para medir quantos dias cada produto ficou sem estoque. Só leitura.
+ */
+export async function getStockoutVsSales(user: SessionUser, cur: { from: Date; to: Date }, prev: { from: Date; to: Date }, limit = 20) {
+  requirePermission(user, "finance.read");
+  requirePermission(user, "products.read");
+  const rows = await db.$queryRaw<Record<string, unknown>[]>`
+    SELECT p.sku, p.name, (p.stock_on_hand_cached - p.stock_reserved_cached) AS available,
+           COALESCE((SELECT SUM(l.base_units) FROM v_sale_lines l WHERE l.product_id = p.id AND l.ordered_at >= ${cur.from} AND l.ordered_at <= ${cur.to}),0) AS units_cur,
+           COALESCE((SELECT SUM(l.base_units) FROM v_sale_lines l WHERE l.product_id = p.id AND l.ordered_at >= ${prev.from} AND l.ordered_at <= ${prev.to}),0) AS units_prev
+      FROM products p
+     WHERE p.deleted_at IS NULL AND p.kind = 'simple' AND p.status = 'active' AND p.stock_on_hand_cached - p.stock_reserved_cached <= 0
+     ORDER BY units_prev DESC, p.sku`;
+  const items = rows.map((r) => ({ sku: String(r.sku), name: String(r.name), available: n(r.available), unitsCurrent: n(r.units_cur), unitsPrevious: n(r.units_prev) }));
+  return { total: items.length, items: items.slice(0, Math.max(0, Math.min(limit, 50))),
+    soldBeforeNotNow: items.filter((i) => i.unitsPrevious > 0 && i.unitsCurrent === 0).length,
+    soldInBoth: items.filter((i) => i.unitsPrevious > 0 && i.unitsCurrent > 0).length };
+}
+
 /** Resumo do dashboard: hoje, semana atual (segunda→hoje) e mês atual, no fuso da loja. */
 export async function getDashboard(user: SessionUser) {
   requirePermission(user, "finance.read");

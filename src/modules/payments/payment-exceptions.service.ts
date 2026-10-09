@@ -151,6 +151,20 @@ export async function verifyExceptionAtGateway(user: SessionUser, exceptionId: s
 // ------------------------------------------------------------------ leitura (painel, readiness, cliente)
 export const openPaymentExceptionWhere = { status: "open" } satisfies Prisma.PaymentExceptionWhereInput;
 export async function openPaymentExceptionCount() { return db.paymentException.count({ where: openPaymentExceptionWhere }); }
+/**
+ * Infinity AI R1 — exceções ABERTAS por tipo, com a mais antiga e os números dos pedidos (sem valores, sem detalhe do
+ * provedor, sem cliente). Só leitura: NÃO consulta o Mercado Pago nem resolve nada (isso é das telas próprias).
+ */
+export async function openPaymentExceptionSummary(limit = 20) {
+  const [byKind, rows] = await Promise.all([
+    db.paymentException.groupBy({ by: ["kind"], where: openPaymentExceptionWhere, _count: { _all: true }, _min: { openedAt: true } }),
+    db.paymentException.findMany({ where: openPaymentExceptionWhere, orderBy: { openedAt: "asc" }, take: Math.max(0, Math.min(limit, 50)),
+      select: { kind: true, openedAt: true, order: { select: { number: true } } } }),
+  ]);
+  return { byKind: byKind.map((k) => ({ kind: k.kind, count: k._count._all, oldestOpenedAt: k._min.openedAt })),
+    total: byKind.reduce((s, k) => s + k._count._all, 0),
+    items: rows.map((r) => ({ kind: r.kind, openedAt: r.openedAt, orderNumber: String(r.order.number) })) };
+}
 export async function paymentExceptionsForOrder(orderId: string) {
   return db.paymentException.findMany({ where: { orderId }, orderBy: { openedAt: "desc" } });
 }
