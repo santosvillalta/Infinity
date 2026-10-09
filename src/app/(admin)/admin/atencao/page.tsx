@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { getAttentionItems, attentionInput } from "@/modules/attention/attention.service";
@@ -16,7 +16,7 @@ import { changeStateAction } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function AttentionPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   let f = attentionInput.parse(sp); let erro: string | null = null;
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; f = attentionInput.parse({}); }

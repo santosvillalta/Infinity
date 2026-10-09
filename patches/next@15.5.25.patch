@@ -1,0 +1,200 @@
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..d46c1d09fc923cd7e72f34253bc56cfeb70eeb1c 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -15776,6 +15776,15 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++          // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..b0c9d841f53ffaf504cd9f1a35fb64bc6d024204 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -11210,6 +11210,15 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++      // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+index 43d0363849598f796873fffaf33117d54b76de19..f7b819f4ae277c3d6424a4bf89fa9609301a072c 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-profiling.development.js
+@@ -15784,6 +15784,15 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++          // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+index 85185b07d38d122ada8ed308523b181da102ccad..129da5c63547ffd0d04aa71b95dbb25ccdafe2ec 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
++++ b/dist/compiled/react-dom/cjs/react-dom-profiling.profiling.js
+@@ -11814,6 +11814,15 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++      // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js b/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+index 00530847f2c96e18ef96e2b172ab1f0c5955e029..8177b61fe01225e7ada4d70758a70ef64860b67b 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-client.development.js
+@@ -19477,6 +19477,15 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++          // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js b/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+index 1f7a79567a3e6ff140709894f70c266498e5110d..6900aa222a01f90ce628d19db10aaa3007c816b4 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-client.production.js
+@@ -13180,6 +13180,15 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++      // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+index ba87af29890227eeff25a3eb7ce8b3d604822227..7d6f1b5dd2e7635f76e0b46f6306cbf7cc80b935 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.development.js
+@@ -19485,6 +19485,15 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++          // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+index 8c82c27064dcd3538105e677d375b8f43ff70bc7..15631b8211eeb5cea322b2d05b78f6a8b1b77203 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-profiling.profiling.js
+@@ -14705,6 +14705,15 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++      // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js b/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
+index 38e4149c03dd00476195c7f9d886953551907ba3..ed26e00f95f99a819c9b7d41841abb333e6c516a 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.development.js
+@@ -19700,6 +19700,15 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++          // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++          unitOfWork === hydrationParentFiber &&
++            (isHydrating
++              ? (popToNextHostParent(unitOfWork),
++                5 === unitOfWork.tag &&
++                  null != unitOfWork.stateNode &&
++                  (nextHydratableInstance = unitOfWork.stateNode))
++              : (popToNextHostParent(unitOfWork), (isHydrating = !0)));
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js b/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
+index 424eff78c13ddf87dca5ca385afdd6575519cd65..5823e183690b697bb32f706052e9c428d3fcba6d 100644
+--- a/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
++++ b/dist/compiled/react-dom-experimental/cjs/react-dom-unstable_testing.production.js
+@@ -13452,6 +13452,15 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      // infinity-store: backport facebook/react#35494 ("[Fiber] Correctly handle replaying when hydrating", React 19.3.0):
++      // restaura o cursor de hidratação para o nó já reivindicado por este HostComponent antes do replay.
++      next === hydrationParentFiber &&
++        (isHydrating
++          ? (popToNextHostParent(next),
++            5 === next.tag &&
++              null != next.stateNode &&
++              (nextHydratableInstance = next.stateNode))
++          : (popToNextHostParent(next), (isHydrating = !0)));
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =

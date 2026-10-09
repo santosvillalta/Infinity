@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { getShippingSettings } from "@/modules/shipping/shipping-admin.service";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
 
 export default async function ShippingPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const s = await getShippingSettings(user);
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { deletedAt: null, status: { in: ["active", "draft"] } } }, include: { product: { select: { name: true } } }, orderBy: [{ product: { name: "asc" } }, { packQty: "asc" }] });

@@ -1,7 +1,7 @@
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -32,7 +32,7 @@ const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replac
 const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id } = await params; const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.key === sp.aba)?.key ?? "informacoes");
   let p; try { p = await getProduct(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }

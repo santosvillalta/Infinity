@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listImports } from "@/modules/imports/imports.service";
 import { Section, Alert, btn } from "@/components/admin/ui";
 import { previewAction } from "./actions";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const STATUS: Record<string, string> = { validating: "validando", validated: "prévia pronta", applied: "aplicada", failed: "falhou", rolled_back: "revertida" };
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { erro } = await searchParams;
   const imports = await listImports(user);
   return (<div>
