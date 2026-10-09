@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { ZodError } from "zod";
 import { getOrderItemContext } from "@/modules/insights/insights.service";
@@ -11,7 +11,7 @@ import { PageHeader, Section, StatusBadge } from "@/components/admin/ui";
 export const dynamic = "force-dynamic";
 
 export default async function OrderItemPage({ params }: { params: Promise<{ id: string; itemId: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id, itemId } = await params;
   let c; try { c = await getOrderItemContext(user, id, itemId); } catch (e) { if (e instanceof NotFoundError || e instanceof ZodError) notFound(); throw e; }
   const p = c.product; const o = c.orderMoney; const f = c.finance;

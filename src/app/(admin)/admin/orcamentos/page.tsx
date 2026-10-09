@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listQuotes, quoteCounters } from "@/modules/quotes/quotes.service";
 import { formatBRL } from "@/lib/money";
 import { quoteStatusLabels } from "@config/labels";
@@ -13,7 +13,7 @@ const day = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_
  * tabela que vira cartão no celular, validade com aviso. Mesma consulta/filtros (Zod no serviço) de antes.
  */
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const [{ items, total, page, pageSize }, counters] = await Promise.all([listQuotes(user, { q: sp.q, status: sp.status, page: sp.page }), quoteCounters(user)]);
   const pages = Math.max(1, Math.ceil(total / pageSize));

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { getChannelsOverview, analyticsInput, CHANNEL_LABEL } from "@/modules/analytics/analytics.service";
 import { resolveRange } from "@/modules/insights/insights.service";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** Consolidado × canais. A linha TOTAL é a soma exata das linhas dos canais (mesma consulta). */
 export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   let f = analyticsInput.parse(await searchParams); let erro: string | null = null;
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; f = analyticsInput.parse({}); }
   const o = await getChannelsOverview(user, f);

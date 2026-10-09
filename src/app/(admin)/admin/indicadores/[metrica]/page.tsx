@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { METRICS, getMetricDrill, type Metric } from "@/modules/insights/insights.service";
 import { money, pct } from "@/components/admin/finance-ui";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const fmt = (m: Metric, v: number | null) => (m === "pedidos" || m === "itens" ? (v == null ? "—" : String(v)) : m === "margem" ? pct(v) : money(v));
 
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ metrica: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { metrica } = await params; const sp = await searchParams;
   if (!(METRICS as readonly string[]).includes(metrica)) notFound();
   const m = metrica as Metric;

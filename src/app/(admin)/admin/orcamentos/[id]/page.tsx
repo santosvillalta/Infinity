@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getQuote, canQuoteTransition } from "@/modules/quotes/quotes.service";
 import { NotFoundError } from "@/lib/errors";
@@ -29,7 +29,7 @@ const historyLabel = (a: string) => HISTORY[a] ?? (a.startsWith("quote.status.")
  * "Recusar" pede confirmação; é reconsiderável (26A: recusado → em análise, histórico preservado). Mesmas Server Actions.
  */
 export default async function QuoteDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok } = await searchParams;
   let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: "asc" } }, take: 200 });

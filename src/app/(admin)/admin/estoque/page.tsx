@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listStockOverview } from "@/modules/inventory/inventory.service";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Badge } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ q?: string; low?: string }> }) {
-  const user = (await currentUser())!; const sp = await searchParams;
+  const user = await requireCurrentUser(); const sp = await searchParams;
   const rows = await listStockOverview(user, { q: sp.q, lowOnly: sp.low === "1" });
   return (<div>
     <PageHeader title="Estoque" description="Disponível = em mãos − reservado para pedidos. Kits mostram o mínimo entre os componentes. O estoque anunciado no Mercado Livre não entra aqui." />
