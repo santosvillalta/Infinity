@@ -36,8 +36,7 @@ class Scripted implements AiInsightProvider {
 type Ctx = { resultados: { fonte: string; metricas: { id: string; rotulo: string; valor: string }[] }[] };
 function validAnswer(req: AiInterpretRequest) {
   const r = (req.context as Ctx).resultados[0]; const m = r.metricas[0];
-  return { situacao: "respondida", resumo: `${m.rotulo}: ${m.valor}.`, fatos: [{ texto: `${m.rotulo}: ${m.valor}.`, metricas: [m.id], fontes: [r.fonte] }],
-    hipoteses: ["Pode haver efeito de sazonalidade; os dados não permitem afirmar."], recomendacoes: ["Conferir o relatório financeiro."], limitacoes: [], fontes: [r.fonte] };
+  return { situacao: "respondida", resposta: `Resultado: {${m.id}}.`, avisos: [], faltou: [], fontes: [r.fonte] };
 }
 const fake = new Scripted();
 const key = () => randomUUID();
@@ -85,7 +84,7 @@ beforeAll(async () => {
   }
 });
 beforeEach(() => { setAiProviderForTests(fake); resetBreakerForTests(); fake.calls = []; fake.plan = () => ({ intencao: "consulta", ferramentas: [{ nome: "vendas_periodo", argumentos: { periodo: "30d" } }] }); fake.answer = validAnswer; });
-afterEach(async () => { vi.restoreAllMocks(); await db.aiChatRequest.deleteMany(); await db.aiUsageReservation.deleteMany(); });
+afterEach(async () => { vi.restoreAllMocks(); await db.aiChatRequest.deleteMany(); await db.aiConversation.deleteMany(); await db.aiUsageReservation.deleteMany(); });
 afterAll(() => { setAiProviderForTests(undefined); (env as { AI_CHAT_ENABLED: boolean }).AI_CHAT_ENABLED = false; });
 
 describe("AI-00 — acesso, flag e autorização", () => {
@@ -192,7 +191,7 @@ describe("AI-01 — ferramentas: allowlist, permissões e escrita isolada", () =
     const src = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
     expect(src).not.toMatch(/from ["']\.\.\/tools["']|executeConfirmedTool|AI_TOOLS/);
     expect(src).not.toMatch(/\b(addSearchAlias|deactivateSearchAlias|adjustStock|recordMovement|setChannelPrice|changeOrderStatus|cancelOrder|refundOrder|requestRefund|changeQuoteStatus|convertQuoteToOrder|getQuote|listQuotes|verifyRefundWithGateway|verifyPaymentCreation|verifyExceptionAtGateway|reconcile\w+|allocateStockForException|acknowledgeException|getAttentionItems|observeAttention|\$executeRawUnsafe|\$queryRawUnsafe)\b/);
-    expect(READ_TOOL_NAMES.length).toBe(10);
+    expect(READ_TOOL_NAMES.length).toBe(11);
   });
 });
 
@@ -203,8 +202,9 @@ describe("AI-02 — métricas determinísticas, fontes e validação da resposta
     expect(a.status).toBe("answered");
     const m = Object.fromEntries(a.results[0].metrics.map((x) => [x.key, x.value]));
     expect(m.faturamento).toMatch(/R\$\s700,00/);
-    expect(m.margem).toBe("indisponível — há vendas sem custo");
+    expect(m.margem).toBeUndefined();                                   // margem incompleta NÃO é apresentada
     expect(m.linhas_sem_custo).toBe("1");
+    expect(a.caveats.join(" ")).toMatch(/Margem e lucro não são apresentados/);
     expect(a.results[0].period?.note).toMatch(/30 dias/);
     expect(a.results[0].notes.join(" ")).toMatch(/estorno parcial não é descontado/);
   });
@@ -223,11 +223,11 @@ describe("AI-02 — métricas determinísticas, fontes e validação da resposta
   it("resposta que inventa fonte, métrica, número ou faturamento → descartada (falha controlada, sem texto bruto)", async () => {
     for (const bad of [
       (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, fontes: ["F9"] }),
-      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, fatos: [{ texto: "x", metricas: ["F1.inventada"], fontes: ["F1"] }] }),
-      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resumo: "O faturamento foi de R$ 9.999,00 e a margem de 42%." }),
-      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resumo: "As vendas caíram por causa da ruptura." }),
-      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resumo: "Ajustei o preço conforme pedido." }),
-      () => ({ situacao: "respondida", resumo: 42 }),
+      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resposta: "Resultado: {F1.inventada}." }),
+      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resposta: "O faturamento foi de R$ 9.999,00 e a margem de 42%." }),
+      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resposta: "As vendas caíram por causa da ruptura: {F1.faturamento}." }),
+      (req: AiInterpretRequest) => ({ ...validAnswer(req) as object, resposta: "Ajustei o preço conforme pedido: {F1.faturamento}." }),
+      () => ({ situacao: "respondida", resposta: 42 }),
       () => "texto livre sem estrutura",
     ]) {
       fake.answer = bad; fake.calls = [];
@@ -238,7 +238,7 @@ describe("AI-02 — métricas determinísticas, fontes e validação da resposta
   });
 
   it("dados insuficientes são ditos como tal", async () => {
-    fake.answer = (req) => ({ situacao: "dados_insuficientes", resumo: "Não há vendas suficientes para comparar.", fatos: [], hipoteses: [], recomendacoes: [], limitacoes: ["Período com poucos pedidos."], fontes: [(req.context as Ctx).resultados[0].fonte] });
+    fake.answer = (req) => ({ situacao: "dados_insuficientes", resposta: "Não há vendas suficientes para comparar.", avisos: [], faltou: ["comparação com o período anterior: sem vendas nele"], fontes: [(req.context as Ctx).resultados[0].fonte] });
     const r = await ask(admin, "Vendas de hoje?");
     expect(r).toMatchObject({ status: "answered", answer: { situacao: "dados_insuficientes" } });
   });
@@ -262,7 +262,8 @@ describe("AI-02 — métricas determinísticas, fontes e validação da resposta
     expect(w.previous.to.toISOString()).toBe(new Date("2026-10-01T15:00:00-03:00").toISOString());
     const m = resolvePeriod("mes_atual", new Date("2026-03-31T10:00:00-03:00"));
     expect(m.previous.to.getTime()).toBeLessThan(new Date("2026-03-01T00:00:00-03:00").getTime());
-    expect(validateAnswer({ situacao: "respondida", resumo: "ok", fatos: [], hipoteses: [], recomendacoes: [], limitacoes: [], fontes: [] }, { sources: new Set(["F1"]), metrics: new Set(), contextText: "" })).toMatchObject({ ok: false, reason: "no_sources" });
+    const known = { sources: new Map([["F1", { metrics: [{ key: "faturamento", label: "Faturamento", value: "R$ 10,00", kind: "brl" as const, family: "faturamento" as const }], periodLabel: null, channel: null }]]) };
+    expect(validateAnswer({ situacao: "respondida", resposta: "Vendeu bem.", avisos: [], faltou: [], fontes: [] }, known)).toMatchObject({ ok: false, reason: "no_reference" });
   });
 
   it("pergunta com dado pessoal NÃO é enviada nem gravada", async () => {
