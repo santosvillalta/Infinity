@@ -58,3 +58,28 @@ export const AI_CHAT = {
   /** consulta "em andamento" mais velha que isto é considerada abandonada (processo caiu) */
   staleInProgressMs: 2 * 60_000,
 };
+
+/**
+ * INFINITY AI — Bloco 1: PROPOSTAS (prévia validada pelo servidor; NENHUMA execução). Decisões do dono do projeto:
+ * validade de 15 min (relógio do servidor, nunca renovada) e retenção de 30 dias das propostas terminais. Esta retenção
+ * vale só para propostas SEM efeito comercial; a de evidências de execução (Bloco 2) precisa de decisão própria.
+ * Preparar usa a MESMA chamada de plano da consulta (orçamento compartilhado de `AI_GUARDRAILS`); não há chamada extra.
+ */
+export const AI_PROPOSALS = {
+  /** validade da proposta após o preparo */
+  ttlMs: 15 * 60_000,
+  /** propostas terminais (expiradas/canceladas) são APAGADAS este tempo depois do encerramento */
+  retentionDays: 30,
+  /** propostas aguardando (não vencidas) por usuário */
+  maxActivePerUser: 5,
+  /** SKUs por proposta de promoção */
+  maxPromotionSkus: 20,
+  /** entrada de estoque: quantidade máxima por proposta */
+  maxStockEntry: 100_000,
+  /** motivo da entrada de estoque */
+  reasonMin: 3, reasonMax: 120,
+  /** expiração/expurgo pelo job: linhas por rodada */
+  jobBatch: 500,
+  /** tamanho máximo (bytes de JSON) — o banco repete com CHECK */
+  maxBytes: { preview: 32_768, observed: 16_384, targets: 8_192, params: 4_096, issues: 8_192 },
+};

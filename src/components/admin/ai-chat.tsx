@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Send, Square, ExternalLink, Plus, Trash2, MessageSquare } from "lucide-react";
 import { Button, Textarea, DataTable, THead, TH, TBody, TR, TD } from "./ui";
 import { cn } from "./ui/cn";
+import { ProposalCard, type ProposalViewProps } from "./ai-proposal-card";
 
 /**
  * Infinity AI — chat SOMENTE LEITURA.
@@ -13,6 +14,8 @@ import { cn } from "./ui/cn";
  *    retomada com a MESMA chave (o servidor devolve a resposta guardada ou "em andamento").
  *  - Números aparecem com o que significam (indicador · período · canal) — vêm do servidor, nunca do texto do modelo.
  *  - Tudo é TEXTO (React escapa). Fontes e detalhes ficam num bloco expansível; limitações que mudam o número, à vista.
+ *  - Bloco 1: um pedido de rascunho de produto, entrada de estoque ou promoção vira um CARTÃO DE PROPOSTA (prévia do
+ *    servidor; nada é alterado; não há botão de executar) ou uma pergunta de esclarecimento.
  */
 type Segment = { t: "text"; v: string } | { t: "ref"; source: string; key: string; value: string; label: string; period?: string; channel?: string };
 type Metric = { key: string; label: string; value: string; period?: string; channel?: string };
@@ -20,6 +23,8 @@ type Result = { source: string; title: string; period: { label: string; comparis
 type Rendered = { situacao: "respondida" | "parcial" | "dados_insuficientes"; resposta: Segment[]; avisos: Segment[][]; faltou: string[] };
 type Res =
   | { status: "answered"; requestId: string; conversationId?: string | null; question: string; answer: Rendered; results: Result[]; caveats: string[]; dataAsOf: string }
+  | { status: "proposal"; requestId: string; conversationId?: string | null; question: string; proposalId: string; proposal: ProposalViewProps | null }
+  | { status: "clarify"; requestId: string; conversationId?: string | null; question: string; message: string; missing: string[] }
   | { status: "refused" | "unavailable" | "error" | "busy" | "in_progress"; message: string; requestId?: string; conversationId?: string | null; reason?: string };
 type Msg = { id: string; key?: string; question: string; askedLabel: string; result: Res | null };
 type Conv = { id: string; title: string; lastMessageLabel: string };
@@ -30,8 +35,8 @@ const safeHref = (h: string | null) => (h && /^\/admin(\/[\w\-/?=&.%]*)?$/.test(
 function readPending(): { requestKey: string; question: string; conversationId: string | null } | null { try { const v = sessionStorage.getItem(PENDING); return v ? JSON.parse(v) : null; } catch { return null; } }
 function writePending(v: { requestKey: string; question: string; conversationId: string | null } | null) { try { if (v) sessionStorage.setItem(PENDING, JSON.stringify(v)); else sessionStorage.removeItem(PENDING); } catch { /* sem storage */ } }
 
-export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays }: {
-  examples: string[]; maxChars: number; retentionDays: number;
+export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays, proposalsOn = false }: {
+  examples: string[]; maxChars: number; retentionDays: number; proposalsOn?: boolean;
   conversations: Conv[]; conversation: { id: string; title: string; messages: { id: string; question: string; askedLabel: string; result: Res }[] } | null;
 }) {
   const router = useRouter();
@@ -123,7 +128,9 @@ export function AiChat({ examples, maxChars, conversations: initialConversations
       </div>
       <ol aria-label="Mensagens" aria-live="polite" className="grid min-w-0 gap-4 px-4 py-4">
         {messages.length === 0 && <li className="text-sm text-ad-muted">
-          <p className="mb-2">Pergunte sobre vendas, estoque, pedidos, orçamentos ou manutenção. Esta versão <b>apenas consulta e analisa</b> — não altera nada.</p>
+          <p className="mb-2">Pergunte sobre vendas, estoque, pedidos, orçamentos ou manutenção. {proposalsOn
+            ? <>O assistente <b>consulta, analisa e prepara propostas</b> de rascunho de produto, entrada de estoque e promoção — <b>a execução pelo assistente ainda não está disponível</b>: nada é alterado.</>
+            : <>Esta versão <b>apenas consulta e analisa</b> — não altera nada.</>}</p>
           <ul className="flex flex-wrap gap-2" aria-label="Perguntas de exemplo">{examples.map((x) => <li key={x}><button type="button" disabled={busy} onClick={() => { setQuestion(x); focusInput(); }}
             className="min-h-11 rounded-full border border-ad-line px-3 text-left text-sm text-ad-ink-2 hover:border-ad-line-strong hover:text-ad-ink disabled:opacity-60 sm:min-h-9">{x}</button></li>)}</ul></li>}
         {messages.map((m) => <li key={m.id} className="grid min-w-0 gap-2">
@@ -175,6 +182,11 @@ function Answer({ m, busy, onCancel }: { m: Msg; busy: boolean; onCancel: () => 
   if (!r || r.status === "in_progress") return <div className={box}><p className="sr-only">Infinity AI:</p>
     <p className="flex items-center gap-2 text-ad-muted"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Consultando os dados…</p>
     {busy && <Button type="button" size="sm" variant="secondary" onClick={onCancel} className="mt-2 min-h-11 sm:min-h-8"><Square aria-hidden="true" className="h-4 w-4" />Cancelar</Button>}</div>;
+  if (r.status === "proposal") return r.proposal ? <div className="min-w-0 max-w-[95%]"><p className="sr-only">Infinity AI preparou uma proposta:</p><ProposalCard initial={r.proposal} /></div>
+    : <div className={box}><p className="sr-only">Infinity AI:</p><p>Esta proposta não existe mais (o prazo de guarda terminou).</p></div>;
+  if (r.status === "clarify") return <div className={cn(box, "border-ad-info/40")}><p className="sr-only">Infinity AI pergunta:</p>
+    <p className="font-medium">Preciso de mais informações — nenhuma proposta foi preparada ainda.</p><p className="mt-1">{r.message}</p>
+    <p className="mt-1 text-xs text-ad-muted">Responda nesta conversa com o que falta.</p></div>;
   if (r.status !== "answered") return <div className={cn(box, r.status === "error" && r.reason !== "cancelled" ? "border-ad-danger/40" : "border-ad-warning/40")}><p className="sr-only">Infinity AI:</p><p>{r.message}</p></div>;
   const a = r.answer;
   return <div className={box}><p className="sr-only">Infinity AI respondeu:</p>
@@ -192,7 +204,7 @@ function Answer({ m, busy, onCancel }: { m: Msg; busy: boolean; onCancel: () => 
           {x.period && <p className="text-ad-muted">Período: {x.period.label}{x.period.comparison ? ` · comparação: ${x.period.comparison}` : ""}</p>}
           <dl className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">{x.metrics.map((mm) => <div key={mm.key} className="flex justify-between gap-2"><dt className="text-ad-muted">{mm.label}</dt><dd className="text-right font-medium tabular-nums">{mm.value}</dd></div>)}</dl>
           {x.table && x.table.rows.length > 0 && <div className="mt-2"><DataTable caption={`${x.title}: ${x.table.shown} de ${x.table.total}`}>
-            <THead><TR>{x.table.columns.map((c) => <TH key={c}>{c}</TH>)}</TR></THead>
+            <THead>{x.table.columns.map((c) => <TH key={c}>{c}</TH>)}</THead>
             <TBody>{x.table.rows.map((row, i) => <TR key={i}>{row.map((cell, j) => <TD key={j} label={x.table!.columns[j]}>{cell}</TD>)}</TR>)}</TBody></DataTable></div>}
           {x.notes.length > 0 && <ul className="mt-1 list-disc pl-4 text-ad-muted">{x.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         </section>)}

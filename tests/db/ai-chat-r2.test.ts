@@ -226,7 +226,7 @@ describe("Histórico de 7 dias — persistência, isolamento, expiração e excl
     expect((await db.aiChatRequest.findFirstOrThrow({ where: { id: row.id } })).expiresAt).toEqual(row.expiresAt);   // abrir não renova
     expect(await listConversations(admin, afterEnd)).toEqual([]);                                                     // vencido nunca é exibido
     await expect(getConversation(admin, conv, afterEnd)).rejects.toThrow(/não encontrad/);
-    expect(await purgeAiHistory(afterEnd)).toEqual({ requests: 1, conversations: 1 });                                // APAGADO de fato
+    expect(await purgeAiHistory(afterEnd)).toEqual({ requests: 1, conversations: 1, proposalsExpired: 0, proposalsPurged: 0 });                              // APAGADO de fato
     expect(await db.aiChatRequest.count({ where: { id: row.id } })).toBe(0);
     expect(await db.aiConversation.count({ where: { id: conv } })).toBe(0);
     expect(await db.aiUsageReservation.count()).toBe(reservations);

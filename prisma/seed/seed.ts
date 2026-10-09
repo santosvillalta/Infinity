@@ -86,6 +86,8 @@ async function seedSettings() {
     { key: "analytics.ga4_id", value: "", type: "string", group: "analytics", label: "Google Analytics 4" },
     // Infinity AI R1: interruptor OPERACIONAL (desliga sem deploy). Só vale se a flag de deploy AI_CHAT_ENABLED estiver ligada.
     { key: "ai.chat.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: consultas habilitadas" },
+    // Infinity AI Bloco 1: interruptor da preparação de PROPOSTAS (sem execução). Também exige AI_PROPOSALS_ENABLED.
+    { key: "ai.proposals.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: preparar propostas (sem execução)" },
   ];
   for (const r of rows) {
     await db.setting.upsert({ where: { key: r.key }, update: {}, create: { key: r.key, value: r.value as never, type: r.type, group: r.group, label: r.label } });

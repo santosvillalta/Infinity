@@ -287,6 +287,7 @@ model User {
   supportMessages SupportMessage[]
   aiChatRequests AiChatRequest[]
   aiConversations AiConversation[]
+  aiProposals AiProposal[]
 
   @@map("users")
 }
@@ -1908,6 +1909,7 @@ model AiChatRequest {
   plan             Json?
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation     AiConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  proposals        AiProposal[]
 
   @@unique([userId, requestKey])
   @@index([userId, createdAt])
@@ -1925,7 +1927,44 @@ model AiConversation {
   lastMessageAt DateTime        @default(now()) @map("last_message_at") @db.Timestamptz
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   requests      AiChatRequest[]
+  proposals     AiProposal[]
 
   @@index([userId, lastMessageAt(sort: Desc)])
   @@map("ai_conversations")
+}
+
+model AiProposal {
+  id               String          @id @default(uuid()) @db.Uuid
+  userId           String          @map("user_id") @db.Uuid
+  /// vínculo opcional; vira NULL quando a conversa/interação é apagada (a proposta segue até o próprio prazo)
+  conversationId   String?         @map("conversation_id") @db.Uuid
+  chatRequestId    String?         @map("chat_request_id") @db.Uuid
+  /// chave idempotente do pedido que gerou a proposta (mesma requisição ⇒ mesma proposta)
+  requestKey       String          @map("request_key") @db.Uuid
+  tool             String
+  toolVersion      Int             @map("tool_version")
+  /// awaiting_confirmation | expired | cancelled
+  status           String          @default("awaiting_confirmation")
+  targets          Json
+  params           Json
+  preview          Json
+  observed         Json
+  blockers         Json
+  warnings         Json
+  fingerprint      String
+  permsFingerprint String          @map("perms_fingerprint")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt        DateTime        @map("expires_at") @db.Timestamptz
+  closedAt         DateTime?       @map("closed_at") @db.Timestamptz
+  /// expired | user | superseded
+  closeReason      String?         @map("close_reason")
+  supersededBy     String?         @map("superseded_by") @db.Uuid
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation     AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  chatRequest      AiChatRequest?  @relation(fields: [chatRequestId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, requestKey])
+  @@index([userId, status])
+  @@index([chatRequestId])
+  @@map("ai_proposals")
 }

@@ -13,6 +13,10 @@ export const permissions = [
   // Infinity AI R1: ABRIR a consulta por IA (somente leitura). Não concede dado nenhum: cada ferramenta exige a
   // permissão do próprio dado (vendas, custo, pedidos, orçamentos…). Padrão: só admin (migration 20261010120000_ai_chat).
   "ai.query",
+  // Infinity AI — Bloco 1: PREPARAR proposta (prévia validada pelo servidor) por domínio. Não executa nada nem dá direito
+  // a executar no futuro; cada proposta ainda exige `ai.query` e a permissão do dado. Padrão: só admin
+  // (migration 20261012120000_ai_proposals).
+  "ai.propose.products", "ai.propose.inventory", "ai.propose.promotions",
 ] as const;
 export type Permission = (typeof permissions)[number];
 
