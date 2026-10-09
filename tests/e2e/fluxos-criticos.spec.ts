@@ -454,7 +454,12 @@ test.describe.serial("23B — autonomia do administrador", () => {
     const terceiro = await browser.newContext({ storageState: sessaoAtendente }); const p3 = await terceiro.newPage();
     await p3.goto("/admin");
     await expect(p3).toHaveURL(/\/admin\/login/);
-    await expect(p3.getByRole("heading", { name: "Painel administrativo" })).toBeVisible();
+    // o layout costuma vencer: encerra a sessão (Etapa 23B) → confirmação de saída com retorno ao login; senão, a página → login
+    const destino = new URL(p3.url());
+    expect(destino.pathname === "/admin/login" || (destino.pathname === "/api/auth/signout" && destino.searchParams.get("callbackUrl") === "/admin/login"),
+      `destino inesperado: ${destino.pathname}${destino.search}`).toBe(true);
+    await expect(p3.getByRole("heading", { name: "Visão geral" })).toHaveCount(0);              // nada do painel
+    await expect(p3.getByRole("navigation", { name: "Seções do painel" })).toHaveCount(0);
     await terceiro.close();
     await semErroNoServidor(logAntes);
   });
