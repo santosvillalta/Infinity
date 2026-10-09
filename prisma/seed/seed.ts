@@ -84,6 +84,8 @@ async function seedSettings() {
     { key: "policies.privacy_html", value: "[CONFIGURAR_POLITICA_PRIVACIDADE]", type: "string", group: "policies", label: "Privacidade (LGPD)" },
     { key: "seo.default_title", value: storeDefaults.name, type: "string", group: "seo", label: "Título padrão" },
     { key: "analytics.ga4_id", value: "", type: "string", group: "analytics", label: "Google Analytics 4" },
+    // Infinity AI R1: interruptor OPERACIONAL (desliga sem deploy). Só vale se a flag de deploy AI_CHAT_ENABLED estiver ligada.
+    { key: "ai.chat.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: consultas habilitadas" },
   ];
   for (const r of rows) {
     await db.setting.upsert({ where: { key: r.key }, update: {}, create: { key: r.key, value: r.value as never, type: r.type, group: r.group, label: r.label } });
