@@ -23,6 +23,7 @@
 | 26C.2 — CI autocontido (R-05 RESOLVIDO) | E2E sem preparo manual, suítes `main`/`endereco`, workflow endurecido, artefatos na falha; prova real no GitHub Actions | `HANDOFF_26C.md` §26C.2 |
 | 26C.3 — estorno ambíguo + timeout + conciliação (R-03 resolvido na arquitetura; R-12 resolvido para o MP) | estado `unknown` reserva o teto; timeout e classificação de falhas no MP; conciliação só-consulta (botão, job, webhook); fixture de analytics determinística | `HANDOFF_26C.md` §26C.3 |
 | CI real verde | PR #1 e PR #2 mergeados com CI verde no último commit | GitHub Actions |
+| Infinity AI R1 (09/10/2026, PR próprio, **não mergeado**) | consulta e análise SOMENTE LEITURA no painel (`/admin/ia`), permissão `ai.query`, orçamento no banco compartilhado com a 23D.2, desligada por padrão; **validado com provedor falso/fixture — homologação real PENDENTE** (R-41) | [`HANDOFF_AI_R1.md`](HANDOFF_AI_R1.md) |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
