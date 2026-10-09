@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", async () => {
 const { POST: ask } = await import("@/app/(admin)/admin/ia/consultar/route");
 const { POST: cancel } = await import("@/app/(admin)/admin/ia/cancelar/route");
 const { GET: read } = await import("@/app/(admin)/admin/ia/consulta/[id]/route");
+const { POST: delConv } = await import("@/app/(admin)/admin/ia/conversas/excluir/route");
 
 const ORIGIN = "http://localhost:3000";
 function req(path: string, body: unknown, o: { origin?: string | null; type?: string; raw?: string } = {}) {
@@ -90,6 +91,23 @@ describe("Infinity AI — rotas", () => {
     session.userId = admin.id;
     expect(await (await cancel(req("/admin/ia/cancelar", { requestKey: k }))).json()).toEqual({ cancelled: false });
     expect((await cancel(req("/admin/ia/cancelar", { requestKey: k }, { origin: "http://site-malicioso.example" }))).status).toBe(403);
+  });
+
+  it("excluir conversa: CSRF recusado; outro usuário → 404; dono → apaga (texto some, ledger fica)", async () => {
+    const r = await ask(req("/admin/ia/consultar", { question: "Como está a fila de manutenção?", requestKey: randomUUID() }));
+    const { conversationId } = await r.json() as { conversationId: string };
+    expect(conversationId).toBeTruthy();
+    const reservations = await db.aiUsageReservation.count();
+    expect((await delConv(req("/admin/ia/conversas/excluir", { conversationId }, { origin: "http://site-malicioso.example" }))).status).toBe(403);
+    expect((await delConv(req("/admin/ia/conversas/excluir", { conversationId }, { origin: null }))).status).toBe(403);
+    const intruso = await db.user.create({ data: { email: "intruso.ia@teste.local", passwordHash: "x", name: "Intruso", roles: { create: [{ role: { connect: { code: "admin" } } }] } } });
+    session.userId = intruso.id;
+    expect((await delConv(req("/admin/ia/conversas/excluir", { conversationId }))).status).toBe(404);
+    session.userId = admin.id;
+    expect(await (await delConv(req("/admin/ia/conversas/excluir", { conversationId }))).json()).toEqual({ deleted: true });
+    expect(await db.aiConversation.count({ where: { id: conversationId } })).toBe(0);
+    expect(await db.aiChatRequest.count({ where: { conversationId } })).toBe(0);
+    expect(await db.aiUsageReservation.count()).toBe(reservations);
   });
 
   it("pedido de alteração pelo fixture → recusado, nenhuma ferramenta executada", async () => {
