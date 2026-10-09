@@ -43,8 +43,18 @@ export const AI_CHAT = {
   toolTimeoutMs: 8_000,
   /** perguntas por usuário por hora (contadas no banco — vale para várias instâncias) */
   maxQuestionsPerUserPerHour: 12,
-  /** resposta guardada para reabrir depois de recarregar a página (só o próprio autor) */
-  resultTtlHours: 24,
+  /**
+   * HISTÓRICO (decisão do dono do projeto): cada interação expira 7 DIAS após a criação (calculado no servidor, nunca
+   * renovado por abrir/recarregar). O job `purge-ai-history` apaga o vencido; as telas só mostram o não vencido.
+   */
+  resultTtlHours: 7 * 24,
+  /** contexto de follow-up enviado ao PLANO: últimas N interações da MESMA conversa, limitado em bytes (nunca os 7 dias) */
+  maxHistoryTurns: 4,
+  maxHistoryBytes: 3_000,
+  /** conversas listadas na tela */
+  maxConversationsListed: 30,
+  /** interações exibidas por conversa */
+  maxMessagesPerConversation: 60,
   /** consulta "em andamento" mais velha que isto é considerada abandonada (processo caiu) */
   staleInProgressMs: 2 * 60_000,
 };

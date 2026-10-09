@@ -286,6 +286,7 @@ model User {
   commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
   supportMessages SupportMessage[]
   aiChatRequests AiChatRequest[]
+  aiConversations AiConversation[]
 
   @@map("users")
 }
@@ -1901,9 +1902,30 @@ model AiChatRequest {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   finishedAt       DateTime? @map("finished_at") @db.Timestamptz
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  /// conversa (histórico de 7 dias); NULL só em consultas da R1 sem conversa
+  conversationId   String?   @map("conversation_id") @db.Uuid
+  /// consultas executadas pelo servidor (ferramenta + argumentos validados) — contexto de follow-up, sem números
+  plan             Json?
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation     AiConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, requestKey])
   @@index([userId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([expiresAt])
   @@map("ai_chat_requests")
+}
+
+/// Infinity AI — conversa do próprio usuário. Cada interação expira 7 dias após criada (job purge-ai-history).
+model AiConversation {
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  title         String
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  lastMessageAt DateTime        @default(now()) @map("last_message_at") @db.Timestamptz
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests      AiChatRequest[]
+
+  @@index([userId, lastMessageAt(sort: Desc)])
+  @@map("ai_conversations")
 }
