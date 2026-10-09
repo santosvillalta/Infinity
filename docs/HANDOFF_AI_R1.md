@@ -179,3 +179,75 @@ NÃO é requisito de lançamento; não encerra R-38, homologação do Mercado Pa
 AI-03 (agente contextual por tela) em diante, somente com nova aprovação. Antes de ligar em qualquer ambiente real:
 homologação do adapter real (R-41), revisão LGPD do uso de provedor externo (R-08/R-43) e decisão deliberada sobre
 `AI_CHAT_ENABLED`.
+
+---
+
+## 9. Rodada 2 — chat, histórico de 7 dias e precisão (revisão do dono do projeto)
+
+**Problemas corrigidos (no HEAD `f7930fd`):** tela com uma pergunta e uma resposta só; respostas em formato de relatório
+(fatos/hipóteses/recomendações sempre presentes, com frases genéricas); o simulador tratava "mês passado" como mês atual e
+respondia com a 1ª métrica; o faturamento disponível (definição dos relatórios) não respondia "bruto × sem estornos"; a
+validação aceitava um número que aparecesse em QUALQUER lugar do contexto (inclusive contagens de 1 dígito).
+
+### 9.1 Chat e histórico
+- `/admin/ia`: lista de conversas (últimos 7 dias, "Nova conversa"), sequência cronológica de perguntas e respostas com
+  horário, carregamento/falha/cancelamento na própria mensagem, "Excluir conversa" (com confirmação), Enter envia.
+- Persistência no SERVIDOR: `ai_conversations` + `ai_chat_requests.conversation_id` (migration aditiva
+  `20261011120000_ai_conversations`). Abrir/recarregar lê do banco — **nenhuma chamada à IA, nenhum consumo**. Uma pergunta
+  em andamento ao recarregar é retomada com a MESMA chave (sem nova chamada).
+- **Retenção:** cada interação expira **7 dias após a sua criação** (`expires_at`, calculado pelo servidor; abrir, polling ou
+  refresh NÃO renovam). As telas só mostram o não vencido; o job `purge-ai-history` (runner existente, a cada hora, trava
+  `22_009`) **APAGA** as interações vencidas e as conversas sem conteúdo. Ledger de consumo e auditoria não são tocados
+  (apagar histórico não devolve orçamento nem permite repetir uma operação: a chave idempotente é por interação).
+- **Backups:** o backup lógico (`scripts/ops/backup.sh`) copia o banco inteiro e guarda os dumps por `RETENTION_DAYS`
+  (padrão 14). Um texto apagado pelo job pode existir em backups por até esse prazo adicional; não há mecanismo de
+  exclusão seletiva em backups — a exclusão neles acontece pela rotação.
+- **Exclusão × resposta atrasada:** excluir a conversa apaga as interações em cascata e interrompe a consulta em andamento;
+  a resposta atrasada só ATUALIZA a própria linha (que não existe mais) — nada é recriado (testado).
+- Isolamento: listar/abrir/continuar/excluir exigem `ai.query` e dono da conversa (outro usuário/`conversationId` trocado ⇒
+  404 sem consumir); cada interação é exibida só com a MESMA impressão digital de permissões da geração. Perguntas recusadas
+  por dado pessoal não são guardadas nem criam conversa.
+
+### 9.2 Follow-up (contexto limitado)
+O PLANO recebe as últimas **4** interações da MESMA conversa (≤ 3 KB): pergunta, data e as consultas que o servidor
+executou (ferramenta + argumentos validados, coluna `plan`) — **sem números nem respostas**. A RESPOSTA recebe só as
+perguntas anteriores (para entender "e quantos pedidos?"); números antigos nunca chegam a ela e as respostas antigas
+mantêm o seu horário ("dados consultados em…"). "Nova conversa" não herda nada. Novo período `mes_especifico` (+ `mes`
+"AAAA-MM", até 24 meses, nunca futuro; virada de ano testada) para "e no mês anterior?".
+
+### 9.3 Respostas diretas — números SÓ por referência
+Novo contrato (`chat-r2`): `{ situacao: respondida|parcial|dados_insuficientes, resposta, avisos[], faltou[], fontes[] }`.
+O modelo **não escreve algarismos**: usa `{F1.chave}`; o servidor troca pelo valor formatado e mostra o que ele significa
+(indicador · período · canal — sem repetir o que o texto já disse). Recusado: qualquer dígito fora de referência (protege
+0–9), referência a fonte/métrica inexistente, referência colada a OUTRO indicador ("Pedidos: {F1.faturamento}"), resposta
+sem referência quando há métricas, causalidade afirmada, "executei", vazamento de instruções. Limitações que mudam o
+significado (período parcial, custo ausente, estorno não confirmado, ML sem estornos) vêm do SERVIDOR e ficam visíveis
+junto da resposta; fontes, métricas, tabelas e notas ficam em "Fontes e detalhes" (recolhido). Sem hipóteses ou
+recomendações por padrão. Período trocado não é "detectado" por palavra: cada número exibe o SEU período real.
+
+### 9.4 Bruto × estornos (`faturamento_bruto_e_estornos`, `getGrossAndRefunds`)
+Projeção de leitura nova; os totais dos relatórios NÃO mudaram.
+| Termo | Definição |
+|---|---|
+| bruto do site | total cobrado (mercadorias − descontos + frete + imposto) dos pedidos com **pagamento confirmado** (`paid_at`) no período, pela data do pedido — inclusive os depois cancelados/estornados |
+| mercadorias / frete | separados do bruto |
+| cancelado sem pagamento | não é venda; só contado |
+| estornos confirmados | `payment_refunds.status = succeeded` desses pedidos (situação atual), limitados ao total do pedido; cada estorno conta uma vez; cancelamento não desconta de novo |
+| estorno parcial / total | parcial = confirmado < total; total = confirmado ≥ total |
+| estornos NÃO confirmados | `unknown/processing/manual_pending`: à parte, nunca descontados |
+| após estornos | bruto − estornos confirmados (desconta o VALOR) |
+| sem os pedidos estornados | bruto dos pedidos SEM estorno confirmado (exclui o PEDIDO inteiro) |
+| Mercado Livre | só o bruto importado; cancelamento/estorno **indisponíveis** nos arquivos (null, nunca zero) |
+Não é lucro: taxas, custo, frete real e imposto não são deduzidos.
+
+### 9.5 Simulador (`fixture`)
+Reconhece um conjunto FECHADO (mês passado/atual/anterior com virada de ano, canal, "quantos pedidos", bruto/estornos,
+filas) e recusa o resto como fora do escopo — não finge entender. A tela mostra um aviso permanente de **modo de teste**.
+Respostas do simulador NÃO provam a qualidade do modelo real: **homologação real continua pendente (R-41)**.
+
+### 9.6 Limitações desta rodada
+- A checagem de "indicador errado" é por vizinhança de palavras — barreira adicional; a garantia principal é a referência
+  estruturada (o número exibido sempre carrega o próprio indicador/período/canal).
+- Os pedidos importados do Mercado Livre não permitem reconstruir cancelamentos/estornos.
+- O cartão "Uso e limites" é renderizado pelo servidor (atualiza ao recarregar).
+- Backups guardam o histórico pelo prazo de rotação (ver 9.1).
