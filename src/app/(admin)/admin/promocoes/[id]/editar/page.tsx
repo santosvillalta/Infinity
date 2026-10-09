@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
 import { requirePermission } from "@/modules/auth/rbac";
@@ -15,7 +15,7 @@ export const metadata = { title: "Editar promoção" };
 
 /** Editar: rascunho salva sem efeito; promoção PUBLICADA exige nova prévia (o preço do cliente muda). Encerrada não edita. */
 export default async function EditPromotion({ params }: { params: Promise<{ id: string }> }) {
-  const user = (await currentUser())!; requirePermission(user, "products.write");
+  const user = await requireCurrentUser(); requirePermission(user, "products.write");
   const { id } = await params;
   const p = await getPromotion(user, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
   const st = statusOf(p, new Date());

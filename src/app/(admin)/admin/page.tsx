@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, AlertTriangle, TrendingDown, Info } from "lucide-react";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { getOverview, getOperations, periodInput, resolveRange, PRESETS, PRESET_LABEL, type PeriodInput } from "@/modules/insights/insights.service";
@@ -60,7 +60,7 @@ function Filters({ f, categories, products }: { f: PeriodInput; categories: { id
 }
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const semPermissao = sp["sem-permissao"] === "1";
   // as duas datas preenchidas = período personalizado; senão vale o atalho (link) — personalizado sem datas cai em 30 dias

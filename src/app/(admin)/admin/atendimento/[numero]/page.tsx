@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getSupportCaseForStaff, markStaffRead } from "@/modules/support/support.service";
@@ -57,7 +57,7 @@ function Message({ m, internal }: { m: Msg; internal?: boolean }) {
  * pagamento, devolução ou estoque.
  */
 export default async function SupportCaseAdmin({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const [{ numero }, sp] = await Promise.all([params, searchParams]);
   const now = new Date();
   const c = await getSupportCaseForStaff(user, numero, { all: sp.todas === "1", now }).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });

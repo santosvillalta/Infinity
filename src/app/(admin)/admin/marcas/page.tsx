@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listBrands } from "@/modules/brands/brands.service";
 import { Section, Alert, Button, Input, FieldLabel, StatCard, Badge, PageHeader, EmptyState } from "@/components/admin/ui";
 import { createBrandAction, updateBrandAction, deleteBrandAction } from "./actions";
@@ -8,7 +8,7 @@ import { createBrandAction, updateBrandAction, deleteBrandAction } from "./actio
  * quando a marca não tem produtos (o SERVIDOR continua recusando). Mesmas Server Actions e campos de antes.
  */
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const user = (await currentUser())!; const { erro } = await searchParams;
+  const user = await requireCurrentUser(); const { erro } = await searchParams;
   const brands = await listBrands(user);
   const canWrite = user.permissions.includes("products.write");
   const review = brands.filter((b) => b.needsReview).length; const active = brands.filter((b) => b.isActive).length;

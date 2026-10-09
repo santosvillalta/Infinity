@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listSupportQueue, supportQueueSummary } from "@/modules/support/support.service";
 import { waitLabel } from "@/modules/support/priority";
 import { SUPPORT_CATEGORIES, SUPPORT_LEVEL_UI, SUPPORT_STATUS_ADMIN } from "@config/support";
@@ -19,7 +19,7 @@ const fmt = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "Amer
  * Responder aqui NÃO altera pedido, pagamento ou devolução.
  */
 export default async function SupportQueue({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const now = new Date();
   const [r, sum] = await Promise.all([listSupportQueue(user, sp, now), supportQueueSummary(now)]);
