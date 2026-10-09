@@ -14,10 +14,10 @@
 | Capacidade | IMPLEMENTADO | VALIDADO LOCALMENTE | VALIDADO EM CI | HOMOLOGADO COM PROVIDER REAL |
 |---|---|---|---|---|
 | R1 — consulta/análise somente leitura | sim | sim | sim (run 37918724873, `f7930fd`) | **não** (R-41) |
-| R2 — chat, histórico 7 d, referências, bruto × estornos | sim | sim (Vitest 1110 ✓; E2E 108 ✓ + 3 pulados por desenho, 6 ✓) | **pendente** (run 37971538747 em `96e0f9c`: install→build ✓, E2E em andamento quando este documento foi escrito) | **não** |
+| R2 — chat, histórico 7 d, referências, bruto × estornos | sim | sim (Vitest 1110 ✓; E2E 108 ✓ + 3 pulados por desenho, 6 ✓) | sim (run 37971538747, `96e0f9c`) | **não** |
 | Propostas / execução de ações | **não** | — | — | — |
 
-Dependências desta arquitetura: PR #15 (merge humano), CI verde no `96e0f9c`, homologação do provider real (R-41).
+Dependências desta arquitetura: PR #15 (merge humano; CI já verde no `96e0f9c`), homologação do provider real (R-41).
 Trabalhos paralelos que tocam domínios citados aqui e **não** estão no `main`: #14 (sessão do admin), #13/#12/#10 (orçamentos),
 #8/#5 (R-38 estornos), #9 (Checkout Pro), #16 (#418). Nenhum foi misturado.
 
