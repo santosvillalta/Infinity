@@ -73,10 +73,21 @@ Usuário: "Adicione 100 unidades do SKU X"            (chat — mensagem, reten�
    ▼  RESPOSTA (modelo)  explica o preview só com referências {P.chave}; cartão mostra o "antes → depois" do SERVIDOR
    │
    ▼  Usuário clica "Confirmar"  POST /admin/ia/propostas/confirmar {proposalId, fingerprint}  (Origin, sessão, ai.query)
-   ▼  SERVIDOR execute():  revalida sessão/permissão → re-prepara (estado atual) → fingerprint igual? → CLAIM atômico
-   │                       AWAITING_CONFIRMATION → EXECUTING → service de domínio com referência {ai_proposal, id}
-   ▼  SUCCEEDED / FAILED / NEEDS_REVIEW  (+ auditoria do domínio + transição da proposta)
+   ▼  SERVIDOR execute():  revalida sessão/permissão → re-prepara (estado atual) → fingerprint igual? (FILTRO RÁPIDO)
+   │                       → CLAIM atômico AWAITING_CONFIRMATION → EXECUTING (epoch = epoch + 1, lease)
+   │  ┌─ UMA transação curta, sem IA e sem chamada externa ───────────────────────────────────────────────────┐
+   │  │ 1. SELECT proposta FOR UPDATE; status = EXECUTING e epoch = o meu? (senão: ROLLBACK, nada acontece)   │
+   │  │ 2. trava os alvos (FOR UPDATE / comparação condicional de versão — §7.1) e RECONFERE as condições     │
+   │  │    do `observed` com os valores travados; divergiu ⇒ ROLLBACK e proposta → CANCELLED "mudou"           │
+   │  │ 3. service de domínio grava o efeito com referência {ai_proposal, id} (índice único)                  │
+   │  │ 4. proposta → SUCCEEDED com o id do efeito; auditoria                                    → COMMIT     │
+   │  └───────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   ▼  SUCCEEDED / CANCELLED (mudou) / FAILED / NEEDS_REVIEW
 ```
+O re-preparo fora da transação **não elimina a corrida** entre conferir e gravar: entre ele e a mutação outra operação pode
+mudar estoque, preço ou status. Ele só evita trabalho inútil. A garantia vem do passo 2, **dentro da transação do efeito**.
+Nenhuma trava de banco é mantida durante chamadas ao modelo, durante a espera da confirmação humana ou durante chamadas
+externas: travas existem só dentro dessa transação curta (com `lock_timeout`/`statement_timeout`).
 
 ## 5. Máquina de estados da proposta
 ```
@@ -90,10 +101,11 @@ NEEDS_REVIEW ──humano resolve na tela de domínio / reconciliação acha o e
 | Transição | Evidência obrigatória |
 |---|---|
 | DRAFT → AWAITING_CONFIRMATION | preview completo, fingerprint, `expires_at`, contrato/versão da ferramenta, permissões avaliadas |
-| AWAITING → EXECUTING | `UPDATE ... WHERE id = $1 AND status = 'awaiting_confirmation' AND fingerprint = $2 AND expires_at > now()` afetou 1 linha; ator confirmante; sessão revalidada |
-| EXECUTING → SUCCEEDED | id(s) do efeito (movimento, promoção, pedido) encontrados pela referência da proposta |
-| EXECUTING → FAILED | erro de domínio **antes** de qualquer efeito (transação revertida) ou reconciliação prova ausência |
-| EXECUTING → NEEDS_REVIEW | resultado ambíguo (timeout, queda, chamada externa sem resposta, lote parcial) |
+| AWAITING → EXECUTING | `UPDATE ... SET status='executing', epoch = epoch + 1, lease_until = now() + lease WHERE id = $1 AND status = 'awaiting_confirmation' AND fingerprint = $2 AND expires_at > now()` afetou 1 linha; ator confirmante; sessão revalidada; o executor guarda o `epoch` recebido |
+| EXECUTING → CANCELLED ("mudou") | reconferência DENTRO da transação do efeito (§7.1) divergiu do `observed`; transação revertida, nenhum efeito |
+| EXECUTING → SUCCEEDED | gravado na MESMA transação do efeito, com o `epoch` do executor ainda válido; ou reconciliação encontra o efeito pela referência da proposta |
+| EXECUTING → FAILED | erro de domínio com a transação do efeito revertida (o próprio executor, com `epoch` válido, registra a falha); ou reconciliação de ferramenta SÓ-BANCO que, com a proposta travada, **revogou o epoch** e não achou o efeito (§7.2). Ausência do efeito, sozinha, **nunca** basta |
+| EXECUTING → NEEDS_REVIEW | resultado ambíguo sem prova de encerramento seguro: ferramenta com efeito externo, lote parcial, ou qualquer caso em que a revogação do epoch não seja possível |
 | → EXPIRED | job ou leitura após `expires_at` (padrão sugerido: 15 min — decisão do dono) |
 | → CANCELLED | usuário; ou superada por re-preparo divergente |
 Estados terminais: SUCCEEDED, FAILED, EXPIRED, CANCELLED. NEEDS_REVIEW só sai por ação humana ou reconciliação com evidência.
@@ -112,6 +124,7 @@ Estados terminais: SUCCEEDED, FAILED, EXPIRED, CANCELLED. NEEDS_REVIEW só sai p
 | `fingerprint` | sha256(tool, tool_version, targets, params, observed) |
 | `requires` | `{ ack: códigos de ciência, irreversible: bool }` |
 | `status`, `expires_at`, `confirmed_by`, `confirmed_at`, `executed_at`, `result` (ids do efeito, por item), `error_code` | estado e evidência |
+| `epoch` (inteiro, começa em 0) e `lease_until` | autoridade de execução (fencing): só quem tem o `epoch` atual pode gravar o efeito e concluir (§7.2) |
 ### 6.2 Confirmação
 `POST /admin/ia/propostas/confirmar { proposalId, fingerprint, acks[] , irreversibleAck? }` (`.strict()`).
 - Servidor relê a proposta **do próprio usuário** (outro usuário ⇒ 404), revalida sessão e permissão da ferramenta **e do alvo**,
@@ -121,18 +134,48 @@ Estados terminais: SUCCEEDED, FAILED, EXPIRED, CANCELLED. NEEDS_REVIEW só sai p
   (padrão 26A.5 "Sei que esta ação NÃO pode ser desfeita").
 - Texto no chat ("sim", "confirmo", "pode fazer") **nunca** confirma. O plano trata isso como pergunta comum.
 - Preview não reserva nada (preço, margem, estoque): a revalidação na confirmação é obrigatória.
+- O re-preparo na confirmação é só um filtro: a decisão final é a reconferência **dentro da transação do efeito** (§4, §7.1).
+  Uma proposta desatualizada nunca executa em silêncio: ou a reconferência a pega (CANCELLED "mudou desde a prévia"), ou o
+  service de domínio recusa.
 
 ## 7. Concorrência e recuperação
 | Situação | Tratamento |
 |---|---|
 | Duas abas / clique duplo / confirmação repetida | claim condicional (§5): só um `UPDATE` vence; os outros recebem o estado atual ("já em execução"/"executada") |
-| Proposta desatualizada | re-preparo na confirmação; fingerprint divergente ⇒ não executa |
+| Proposta desatualizada | re-preparo na confirmação (filtro) **e** reconferência dentro da transação do efeito com os alvos travados (§7.1); divergente ⇒ CANCELLED "mudou", nada gravado |
 | Perda de permissão / usuário desativado | revalidação no banco antes do claim e antes de chamar o service; o service também exige a permissão |
-| Produto/pedido alterado após o preview | entra no `observed` (versão/saldo/status/preço) ⇒ fingerprint muda ⇒ não executa |
-| Timeout / queda do processo / resposta perdida | proposta fica EXECUTING; job `reconcile-ai-proposals` (trava própria) procura o efeito pela referência `{ai_proposal, id}`: achou ⇒ SUCCEEDED; não achou e a ferramenta é só-banco ⇒ FAILED (o usuário pode propor de novo); envolve externo ⇒ NEEDS_REVIEW |
+| Produto/pedido alterado após o preview — inclusive DEPOIS do re-preparo e antes da mutação | a reconferência acontece com a linha travada na mesma transação da gravação: ou a outra operação terminou antes (a reconferência vê a mudança e aborta) ou espera a nossa terminar (e passa a ver o novo estado) |
+| Timeout / queda do processo / resposta perdida / executor lento | proposta fica EXECUTING; o job `reconcile-ai-proposals` só age depois do `lease_until` e segue §7.2 (revogação por epoch sob trava). **Ausência do efeito, sozinha, não libera nada.** Efeito externo ⇒ NEEDS_REVIEW |
 | Reinício / várias instâncias | estado e claims no banco; nada em memória decide execução; jobs com `pg_try_advisory_xact_lock` |
 | Chamada externa ambígua | nunca repetir; reconciliação SÓ-CONSULTA do domínio (padrão R-37/26C.3); proposta em NEEDS_REVIEW até prova |
 | Execução parcial (lote) | cada ação declara `atomic: true|false`. Atômica: um service, uma transação. Não atômica: um item = uma sub-execução com chave `{proposalId}:{itemIndex}`; resultado por item; proposta SUCCEEDED só se todos; senão NEEDS_REVIEW com a lista |
+### 7.1 Reconferência atômica por ferramenta
+Regra: a última conferência das condições relevantes acontece **dentro da transação que grava o efeito**, com os alvos
+travados ou com comparação condicional, e **todo escritor concorrente do mesmo dado precisa serializar na mesma trava**
+(senão a trava não protege). Nada de IA, espera humana ou chamada externa dentro dessa transação.
+| Ferramenta (Bloco 2) | Trava / comparação dentro da transação | Condições reconferidas | Situação dos escritores concorrentes hoje |
+|---|---|---|---|
+| Entrada de estoque | `SELECT … FROM products WHERE id = $1 FOR UPDATE` (o mesmo que `recordMovement` já faz) | produto existe, não excluído, `kind`/modo de kit iguais ao `observed`; em estoque e reservado iguais aos do preview (diferença ⇒ CANCELLED "mudou", com os números novos) | **ok**: reservas, consumo, cancelamento e movimentos já travam `products … FOR UPDATE` (`inventory.service.ts`, `checkout.service.ts`) |
+| Promoção | `SELECT … FROM products WHERE id IN (alvos) ORDER BY id FOR UPDATE` + `channel_prices` das ofertas-alvo `FOR UPDATE` + promoções sobrepostas `FOR UPDATE`; recalcula o fingerprint do domínio (`previewPromotion`) **dentro** da transação | preços regulares, custo vigente, estoque, promoções sobrepostas e janela iguais ao preview; margem mínima pedida ainda atendida | **pré-requisito**: `setChannelPrice`/`setPriceTiers`, `setProductCost` e `savePromotion` hoje NÃO travam `products`; precisam passar a travar as mesmas linhas (ordem por id) antes do Bloco 2. Inserção de preço novo não é bloqueada por `FOR UPDATE` de linha existente, por isso a trava é na linha do produto |
+| Rascunho de produto | restrição única de `products.sku` e `slug` + `source_proposal_id` único; categoria/marca `FOR SHARE` | SKU e slug livres; categoria/marca existem e ativas | **ok** para duplicidade (índice único); categoria excluída no meio ⇒ FK/consulta falha ⇒ FAILED sem efeito |
+Os services hoje abrem a própria transação. Pré-requisito do Bloco 2: variante de cada service que **recebe a transação**
+do executor (`{ tx, guard }`) para que trava, reconferência, efeito e transição da proposta sejam um único commit.
+
+### 7.2 Autoridade de execução (lease + fencing por epoch)
+- Claim: `EXECUTING`, `epoch = epoch + 1`, `lease_until = now() + lease` (lease > `statement_timeout` da transação do efeito).
+- O executor só grava se, **dentro da transação do efeito**, o primeiro comando `SELECT … FROM ai_proposals WHERE id = $1 FOR UPDATE`
+  devolver `status = 'executing'` **e** `epoch` igual ao seu. Efeito, marca idempotente e transição para SUCCEEDED são o mesmo commit.
+- Reconciliação (`reconcile-ai-proposals`), só após `lease_until`:
+  1. `SELECT … FOR UPDATE` na proposta — **espera** qualquer transação de efeito em curso terminar (commit ou rollback);
+  2. se já está SUCCEEDED (o executor terminou), nada a fazer;
+  3. procura o efeito pela referência `{ai_proposal, id}`: achou ⇒ SUCCEEDED (evidência);
+  4. não achou e a ferramenta é **só-banco** ⇒ `epoch = epoch + 1` (revoga a autoridade do executor antigo) e FAILED "não executada"
+     no mesmo commit. Um executor antigo que retome depois abre a sua transação, vê `epoch` diferente e faz ROLLBACK: **nenhum
+     efeito pode surgir depois**. Isso é a prova de encerramento seguro — não a ausência do efeito em si;
+  5. ferramenta com efeito externo (ou sem a variante transacional do §7.1) ⇒ NEEDS_REVIEW, sem revogação "otimista" e sem repetição.
+- Nova tentativa do usuário = **nova proposta** (novo id, nova confirmação), permitida só depois de a anterior estar em estado
+  terminal; enquanto EXECUTING/NEEDS_REVIEW, a tela mostra o estado e bloqueia propor a mesma ação sobre o mesmo alvo.
+
 **Pré-requisito de idempotência no efeito (migrations futuras, por ferramenta):**
 estoque — índice único parcial `inventory_movements (reference_id) WHERE reference_type = 'ai_proposal'` (mesmo padrão de
 `return_decision`) e `recordMovement` aceitando a referência; promoção — `promotions.source_proposal_id` único; produto —
@@ -164,25 +207,32 @@ Risco: **B** baixo (reversível de verdade, sem dinheiro/cliente) · **M** médi
 ### A. "Crie uma promoção de 8% nestes produtos por cinco dias, mantendo margem mínima de 25%."
 - **Conversa:** "estes produtos" sem lista explícita no turno ⇒ o servidor resolve só ids **já mostrados nesta conversa**
   ou pede a lista; nunca adivinha.
-- **Preparo:** `promotionDraftSchema` com `type: percent`, `value: 8`, `startsAt` = início indicado ou agora (São Paulo),
-  `endsAt` = início + 5 dias às 23:59:59 do 5º dia (regra a confirmar com o dono: "cinco dias" corridos inclusivos),
-  `scope: products`. `previewPromotion` calcula por oferta: preço promo = `promoUnitPrice` (regular − `percentOf`, sobre o
+- **Prazo:** "por cinco dias" é **ambíguo** e NÃO há regra aprovada para interpretá-lo (início agora ou à meia-noite? cinco
+  períodos de 24 h ou cinco datas civis? termina 00:00 ou 23:59:59?). Enquanto o dono não decidir (§14.4), o servidor **não
+  escolhe**: a proposta só é preparada com início e fim explícitos, e a pergunta volta ao usuário ("De quando até quando?
+  Ex.: de 12/10 00:00 a 16/10 23:59, horário de Brasília"). Com início/fim explícitos, a prévia mostra **data, hora e fuso**
+  exatos (`America/Sao_Paulo`) e a duração resultante. Depois da decisão, a regra e exemplos (incluindo virada de mês —
+  28/02 → 04/03 — e de ano — 29/12 → 02/01) serão documentados aqui antes de qualquer implementação.
+- **Preparo:** `promotionDraftSchema` com `type: percent`, `value: 8`, `startsAt`/`endsAt` explícitos (acima), `scope: products`. `previewPromotion` calcula por oferta: preço promo = `promoUnitPrice` (regular − `percentOf`, sobre o
   REGULAR, centavos inteiros, mesma fórmula do checkout), margem com imposto e taxa configurados.
 - **Margem mínima pedida (25%)** é uma condição da PROPOSTA, não do domínio: oferta com margem < 25% ⇒ item marcado
   "violaria a margem pedida" e a proposta só segue se o usuário removê-lo (ou nova proposta sem ele). **Custo ausente ⇒
   margem desconhecida ⇒ bloqueio desse item** (não presumir que cumpre). Promoções sobrepostas e vencedor aparecem no preview.
 - **Confirmação:** cartão com tabela por oferta (regular → promocional, margem, estoque, flags) + `acks` do domínio.
-- **Execução:** `savePromotion({mode: publish, fingerprint, ack})` — o próprio service rejeita se o impacto mudou.
-- **Falha:** fingerprint do domínio divergente ⇒ CANCELLED + nova proposta; erro de validação ⇒ FAILED sem efeito.
+- **Execução:** dentro da transação do efeito (§7.1): trava produtos, preços e promoções sobrepostas, recalcula o preview do
+  domínio e compara com o confirmado; igual ⇒ `savePromotion({mode: publish, fingerprint, ack})` na mesma transação.
+- **Falha:** preview divergente na transação ⇒ ROLLBACK, CANCELLED "mudou" + nova proposta; erro de validação ⇒ FAILED sem efeito.
 ### B. "Adicione 100 unidades deste SKU."
 - **Conversa:** "deste" ⇒ SKU resolvido por `products.sku` EXATO (ou alias `resolved`); 0 ou >1 resultado ⇒ pergunta,
   sem proposta. Kit com estoque derivado ⇒ recusa explicada.
 - **Preparo:** exige **motivo** (texto curto do usuário, minimizado — sem PII); preview: em estoque/reservado/disponível
   antes → depois (+100).
-- **Execução:** `adjustStock({kind: entrada, quantity: 100, reason})` → `recordMovement` com referência `ai_proposal`
-  (pré-requisito §7). Nunca escreve saldo.
-- **Falha/queda:** reconciliação procura o movimento pela referência ⇒ SUCCEEDED ou FAILED; nunca 200 unidades.
-- **Desfazer:** compensação por `reverseMovement` (nova proposta, com motivo).
+- **Execução:** na transação do efeito: proposta `FOR UPDATE` com `epoch` válido → `products … FOR UPDATE` → reconfere
+  produto/estoque com o preview → `recordMovement` (entrada) com referência `ai_proposal` (índice único) → SUCCEEDED → commit.
+  Nunca escreve saldo.
+- **Falha/queda:** §7.2 — o job espera a trava da proposta, procura o movimento pela referência, e só marca FAILED depois de
+  revogar o `epoch`; um executor antigo que retome não grava. Nunca 200 unidades.
+- **Desfazer:** compensação por `reverseMovement` — **fora da primeira lista** (§12): hoje só pela tela de estoque.
 ### C. "Prepare o cadastro deste produto."
 - Gera **rascunho** (`createProduct` ⇒ sempre `draft`). Campos sem fonte confiável ficam VAZIOS e listados como
   "faltam": especificações técnicas (pitch, tensão…), peso/medidas, preço, custo, NCM/CFOP/origem (não existem no modelo e
@@ -223,7 +273,7 @@ Desktop e celular com a mesma informação; botões ≥ 44 px; foco no cartão a
 | Bloco | Escopo | Entrada | Saída | Parar se |
 |---|---|---|---|---|
 | **1 — contexto + propostas/preview, SEM execução** | tabela `ai_proposals`, catálogo de ações só com `prepare()`, cartão de proposta, expiração, flags por ação (`AI_ACTIONS_ENABLED` + setting por ação), intenção `propor_acao` | PR #15 mergeado com CI verde; decisões §14 (permissões, expiração, retenção) | testes da §13 (exceto execução) verdes; nenhum caminho chama service de escrita (teste estático) | qualquer preview divergir do preview do domínio (promoções) |
-| **2 — execução confirmada de ações B/M selecionadas** | rascunho de produto; entrada/saída de estoque; promoção (via `savePromotion`); migrations de idempotência no efeito; confirmar/cancelar; jobs de expiração/reconciliação | Bloco 1 aprovado; homologação real do provider (R-41) **para o fluxo de proposta**; dono aprovou a lista | sem efeito duplicado em testes de concorrência/crash; auditoria vincula pessoa + proposta; rollout por ação | qualquer duplicidade, execução sem fingerprint, ou SUCCEEDED sem id de efeito |
+| **2 — execução confirmada de ações B/M selecionadas** | lista inicial **sujeita à aprovação do dono** (§14.3): rascunho de produto, **ENTRADA** de estoque e promoção (via `savePromotion`, com prazo explícito — §9.A). **Fora da primeira lista:** saída, correção (inventário) e reversão de estoque, edição de produto publicado e preço avulso. Pré-requisitos do §7.1/§7.2 (variante transacional dos services, travas nos escritores de preço/custo/promoção, `epoch`/`lease`); migrations de idempotência no efeito; confirmar/cancelar; jobs de expiração/reconciliação | Bloco 1 aprovado; homologação real do provider (R-41) **para o fluxo de proposta**; dono aprovou a lista | sem efeito duplicado em testes de concorrência/crash; auditoria vincula pessoa + proposta; rollout por ação | qualquer duplicidade, execução sem fingerprint, ou SUCCEEDED sem id de efeito |
 | **3 — expansão por domínio** | uma ação por vez (pedido operacional, cancelamento, orçamento) com política própria | Bloco 2 estável em produção interna | por ação, mesma bateria do Bloco 2 | pagamentos, estornos, NF-e, permissões e mensagens externas **não entram** sem política e homologação específicas |
 
 **Rollout:** deploy flag global + setting por ação; observabilidade (contagem por estado, NEEDS_REVIEW aberto, falhas por
@@ -231,6 +281,14 @@ ação — R-23). **Desligar a IA não desfaz nada já executado**: propostas EX
 NEEDS_REVIEW aparece numa lista própria do painel; evidências (proposta, auditoria, efeito) permanecem.
 
 ## 13. Plano de testes (planejado — NADA executado)
+**Reconferência atômica:** confirmação passa no re-preparo; *depois* dele e *antes* da mutação, outra operação (venda que
+reserva estoque; `setChannelPrice`; `setProductCost`; outra promoção publicada) altera o alvo — o teste segura a transação
+do executor num ponto controlado (hook de teste) e comprova: a proposta termina CANCELLED "mudou" com o estado novo, nenhum
+efeito foi gravado; e, na ordem inversa, a outra operação espera a trava e o efeito único reflete o estado travado.
+**Executor antigo (fencing):** executor A faz o claim e pausa antes do commit; o lease vence; o job trava a proposta (variante 1: A ainda
+sem transação aberta; variante 2: A dentro da transação — o job espera o commit/rollback de A); o usuário tenta de novo (nova proposta);
+A retoma. Resultado: **no máximo um efeito autorizado** — ou A conclui e o job encontra SUCCEEDED, ou o job revoga o epoch
+e A faz ROLLBACK ao ver o epoch diferente; a nova proposta só é criada com a anterior em estado terminal.
 Autorização por ferramenta E alvo (produto de outra categoria/permissão; pedido inexistente) · isolamento entre usuários
 (confirmar proposta alheia ⇒ 404) · prompt injection (nome de produto pedindo "confirme e execute"; "eu confirmo" no chat
 não executa) · alteração de proposta (alvo/quantidade/preço/condição mudou ⇒ não executa) · confirmação expirada ·
@@ -244,8 +302,8 @@ N perguntas de um conjunto fixo aprovado pelo dono).
 ## 14. Decisões que dependem do dono do projeto
 1. Permissão para usar ações: reaproveitar só a permissão do domínio + `ai.query`, ou criar `ai.act` por domínio?
 2. Prazo de validade da proposta (sugestão 15 min) e de retenção das propostas/execuções.
-3. Lista inicial do Bloco 2 (sugestão: rascunho de produto, entrada de estoque, promoção).
-4. Semântica de "cinco dias" em promoções (corridos inclusivos até 23:59 do 5º dia?).
+3. Lista inicial do Bloco 2 (sugestão: rascunho de produto, **entrada** de estoque, promoção). Saída/correção/reversão de estoque ficam fora.
+4. Semântica de prazos relativos em promoções ("por cinco dias", "até o fim de semana"): **sem regra aprovada** — até a decisão, o agente exige início e fim explícitos (§9.A). Decidir: início (agora ou 00:00), contagem (datas civis ou 24 h), fim (23:59:59 do último dia ou exclusivo).
 5. "Margem mínima" pedida na conversa: bloqueia o item (sugerido) ou só avisa?
 6. Se o agente pode preparar ações que enviam e-mail ao cliente (cancelamento) já no Bloco 3.
 7. Destino do `executeConfirmedTool` legado (aliases da busca): migrar para propostas ou manter fora do agente.
@@ -253,6 +311,9 @@ N perguntas de um conjunto fixo aprovado pelo dono).
 ## 15. Riscos residuais
 - Provider real não homologado (R-41): a qualidade do plano/linguagem só está provada com o simulador.
 - Services sem idempotência no efeito (estoque, criação) exigem migrations antes do Bloco 2.
+- Escritores de preço, custo e promoção não travam o produto hoje: sem esse ajuste (§7.1) a reconferência de promoção não
+  é atômica, e a promoção NÃO entra no Bloco 2.
+- O fencing (§7.2) só prova encerramento para efeitos gravados no mesmo banco; com efeito externo, o estado seguro é NEEDS_REVIEW.
 - Cancelamento de cobrança no Mercado Pago é melhor esforço (R-37 cobre o dinheiro, não evita o pagamento).
 - Circuit breaker por processo (R-42) — não afeta execução (que não chama a IA).
 - Minimização por regex do texto livre (R-43) — o "motivo" de ajuste de estoque é texto livre e passa pela mesma barreira.
