@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { db } from "@/lib/db";
 import { compareProducts, analyticsInput, MIN_SAMPLE } from "@/modules/analytics/analytics.service";
@@ -14,7 +14,7 @@ const ORDENS = [["visualizacoes", "Mais visualizados"], ["carrinho", "Mais adici
   ["abandono", "Maior abandono"], ["receita", "Maior receita"], ["lucro", "Maior lucro"], ["cobertura", "Menos dias de estoque"]] as const;
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   let f = analyticsInput.parse(await searchParams); let erro: string | null = null;
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; f = analyticsInput.parse({}); }
   const canCost = user.permissions.includes("costs.read");

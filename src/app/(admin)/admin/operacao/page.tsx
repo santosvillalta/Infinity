@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getOperations } from "@/modules/insights/insights.service";
 import { money } from "@/components/admin/finance-ui";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
@@ -11,7 +11,7 @@ const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","P
 const d = (x: Date | null) => (x ? x.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const { rows, filters: f, canSeeCost, hasMore } = await getOperations(user, sp);
   const link = (filtro: string) => `/admin/operacao?filtro=${filtro}${f.uf ? `&uf=${f.uf}` : ""}`;
