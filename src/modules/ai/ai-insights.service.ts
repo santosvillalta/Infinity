@@ -17,7 +17,8 @@ import { getInsights, type Insight } from "@/modules/insights/engine.service";
 import { resolveRange } from "@/modules/insights/insights.service";
 import { buildInsightContext, insightFingerprint, PROMPT_VERSION } from "./context-builder";
 import { interpretationJsonSchema, SYSTEM_PROMPT, validateInterpretation, readStoredInterpretation, type Interpretation } from "./interpretation";
-import { breakerAllows, breakerFailure, breakerSuccess, breakerStatus } from "./circuit-breaker";
+import { breakerAllows, breakerFailure, breakerReleaseTrial, breakerSuccess } from "./circuit-breaker";
+import { AiBudgetExceeded, aiUsageSnapshot, reserveAiCall, settleAiCall } from "./budget";
 import { AI_GUARDRAILS } from "@config/ai";
 import { getAiProvider } from "./provider";
 import { AiProviderError } from "./ports/ai-insight-provider";
@@ -82,29 +83,38 @@ export async function generateInterpretation(user: SessionUser, raw: unknown, fi
   }
   if (!limiter.hit(`ai:${user.id}`).allowed) throw new ValidationError("Limite de análises por hora atingido. Tente novamente mais tarde.", "insightId");
 
-  // orçamento: conta TENTATIVAS ao provedor hoje (sucesso ou falha); reaproveitar do cache não conta
-  const uso = await aiUsageToday(user.id);
-  if (uso.month >= AI_GUARDRAILS.maxCallsPerMonth) return { status: "unavailable", message: "Limite mensal de análises por IA da loja atingido. Os dados dos insights continuam disponíveis." };
-  if (uso.total >= AI_GUARDRAILS.maxCallsPerDay) return { status: "unavailable", message: "Limite diário de análises por IA da loja atingido. Os dados dos insights continuam disponíveis." };
-  if (uso.mine >= AI_GUARDRAILS.maxCallsPerUserPerDay) return { status: "unavailable", message: "Você atingiu o limite diário de análises por IA. Os dados dos insights continuam disponíveis." };
   if (!breakerAllows()) return { status: "unavailable", message: "Análise por IA pausada temporariamente após falhas seguidas do provedor. Tente mais tarde." };
+  // orçamento (Infinity AI R1): RESERVA atômica no banco ANTES de chamar — compartilhada com a consulta por IA;
+  // conta TENTATIVAS ao provedor (sucesso ou falha); reaproveitar do cache não conta
+  let reservationId: string;
+  try { reservationId = await reserveAiCall({ userId: user.id, feature: "insight", requestRef: insight.id }); }
+  catch (e) {
+    breakerReleaseTrial();
+    if (e instanceof AiBudgetExceeded) return { status: "unavailable", message: e.reason === "store_month" ? "Limite mensal de análises por IA da loja atingido. Os dados dos insights continuam disponíveis."
+      : e.reason === "store_day" ? "Limite diário de análises por IA da loja atingido. Os dados dos insights continuam disponíveis."
+      : "Você atingiu o limite diário de análises por IA. Os dados dos insights continuam disponíveis." };
+    return { status: "unavailable", message: "Não foi possível verificar o limite de uso da IA agora. Os dados dos insights continuam disponíveis." };
+  }
 
   let raw2: unknown;
+  let usage: { inputTokens: number; outputTokens: number } | null = null;
   try {
     const timeoutMs = aiTimeoutMs();
     // o adapter recebe o limite; o serviço corta também, caso o adapter não respeite
-    raw2 = await withTimeout(provider.interpret({ system: SYSTEM_PROMPT, context: built.context, outputSchema: interpretationJsonSchema, maxOutputTokens: AI_GUARDRAILS.maxOutputTokens, timeoutMs }), timeoutMs);
+    raw2 = await withTimeout(provider.interpret({ system: SYSTEM_PROMPT, context: built.context, outputSchema: interpretationJsonSchema, maxOutputTokens: AI_GUARDRAILS.maxOutputTokens, timeoutMs, onUsage: (u) => { usage = u; } }), timeoutMs);
     breakerSuccess();                                                      // provedor respondeu (a validação é outra coisa)
   } catch (e) {
     const code = e instanceof AiProviderError ? e.code : "http";
     breakerFailure();
-    await auditFailure(user, insight.id, provider.id, provider.model, code);
+    await settleAiCall(reservationId, code === "timeout" ? "timeout" : "provider_error");
+    await auditFailure(user, insight.id, provider.id, provider.model, code, reservationId);
     console.error("[ai] provider", code);                                  // sem contexto, sem resposta, sem chave
     return { status: "error", message: code === "timeout" ? "A IA demorou demais para responder. Tente de novo em instantes." : "Não foi possível obter a análise agora. Os dados do insight continuam válidos." };
   }
   const v = validateInterpretation(raw2, contextText);
+  await settleAiCall(reservationId, v.ok ? "ok" : "invalid_output", usage);
   if (!v.ok) {
-    await auditFailure(user, insight.id, provider.id, provider.model, `invalid:${v.reason}`);
+    await auditFailure(user, insight.id, provider.id, provider.model, `invalid:${v.reason}`, reservationId);
     console.error("[ai] resposta descartada", v.reason);
     return { status: "error", message: "A análise gerada não passou nas verificações de segurança e foi descartada. Os dados do insight continuam válidos." };
   }
@@ -115,26 +125,21 @@ export async function generateInterpretation(user: SessionUser, raw: unknown, fi
   await db.$transaction(async (tx) => {
     const saved = await tx.aiInterpretation.upsert({ where: { contextHash: built.contextHash }, create: { contextHash: built.contextHash, ...data }, update: data });
     await audit({ actorType: "user", actorId: user.id, action: "ai.interpretation.generated", entityType: "ai_interpretation", entityId: saved.id,
-      after: { insightId: insight.id, provider: provider.id, model: provider.model, promptVersion: PROMPT_VERSION, contextHash: built.contextHash, costScope: built.costScope, sources: built.sources.length } }, tx);
+      after: { insightId: insight.id, provider: provider.id, model: provider.model, promptVersion: PROMPT_VERSION, contextHash: built.contextHash, costScope: built.costScope, sources: built.sources.length, reservationId } }, tx);
   });
   return { status: "ready", cached: false, interpretation: v.value, generatedAt: now, provider: provider.id, model: provider.model };
 }
 
-const USO_ACOES = ["ai.interpretation.generated", "ai.interpretation.failed"];
-/** Chamadas ao provedor desde a meia-noite de São Paulo (fonte: auditoria — mesma trilha, sem contador paralelo). */
+/**
+ * Chamadas ao provedor desde a meia-noite de São Paulo. Infinity AI R1: a fonte é o ledger de reservas (`budget.ts`),
+ * o MESMO usado pela consulta por IA (orçamento compartilhado) — as linhas antigas da auditoria continuam contando.
+ */
 export async function aiUsageToday(userId: string, now = new Date()) {
-  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
-  const desde = new Date(`${dia}T00:00:00-03:00`);
-  const inicioMes = new Date(`${dia.slice(0, 7)}-01T00:00:00-03:00`);
-  const [total, mine, month] = await Promise.all([
-    db.auditLog.count({ where: { action: { in: USO_ACOES }, createdAt: { gte: desde } } }),
-    db.auditLog.count({ where: { action: { in: USO_ACOES }, createdAt: { gte: desde }, actorId: userId } }),
-    db.auditLog.count({ where: { action: { in: USO_ACOES }, createdAt: { gte: inicioMes } } }),
-  ]);
-  return { total, mine, month, limits: { total: AI_GUARDRAILS.maxCallsPerDay, perUser: AI_GUARDRAILS.maxCallsPerUserPerDay, month: AI_GUARDRAILS.maxCallsPerMonth }, breaker: breakerStatus() };
+  const s = await aiUsageSnapshot(userId, now);
+  return { total: s.total, mine: s.mine, month: s.month, limits: s.limits, breaker: s.breaker };
 }
-async function auditFailure(user: SessionUser, insightId: string, provider: string, model: string, reason: string) {
-  await audit({ actorType: "user", actorId: user.id, action: "ai.interpretation.failed", entityType: "insight", entityId: insightId, after: { provider, model, reason, promptVersion: PROMPT_VERSION } }).catch(() => undefined);
+async function auditFailure(user: SessionUser, insightId: string, provider: string, model: string, reason: string, reservationId: string) {
+  await audit({ actorType: "user", actorId: user.id, action: "ai.interpretation.failed", entityType: "insight", entityId: insightId, after: { provider, model, reason, promptVersion: PROMPT_VERSION, reservationId } }).catch(() => undefined);
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

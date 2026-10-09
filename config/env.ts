@@ -31,10 +31,18 @@ export const envSchema = z.object({
   S3_PUBLIC_URL: optional,
   ML_CLIENT_ID: optional,
   ML_CLIENT_SECRET: optional,
-  /** IA para interpretar insights (23D.2): "none" (padrão) ou "anthropic". Chave só no servidor. */
-  AI_PROVIDER: z.enum(["none", "anthropic"]).default("none"),
+  /**
+   * IA (23D.2 / Infinity AI): "none" (padrão), "anthropic" ou "fixture" — adapter de TESTE determinístico, sem rede,
+   * para E2E; ignorado e recusado em produção (`isProductionRuntime`). Chave só no servidor.
+   */
+  AI_PROVIDER: z.enum(["none", "anthropic", "fixture"]).default("none"),
   AI_MODEL: optional,
   ANTHROPIC_API_KEY: optional,
+  /**
+   * Infinity AI R1 — feature flag de DEPLOY da consulta por IA no painel. Padrão DESLIGADO: nos ambientes reais só liga
+   * por decisão deliberada. Além dela, o interruptor operacional `ai.chat.enabled` (settings) desliga sem deploy.
+   */
+  AI_CHAT_ENABLED: z.preprocess((v) => (v === "" || v === undefined ? "false" : v), z.enum(["true", "false"])).transform((v) => v === "true"),
   /** Diretório persistente das imagens quando não há S3/R2 (Etapa 22). Em container, monte um volume aqui. */
   UPLOAD_DIR: optional,
   /** 24A.4: anexos PRIVADOS de clientes (fora da rota pública /uploads). Padrão ./storage/private */
