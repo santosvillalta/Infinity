@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 15:30 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 15:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,12 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**15:45 UTC — #27 integrado (`5defaf1`)**: re-revisão APROVADO COM RISCO RESIDUAL DOCUMENTADO (R-81, registrado no
+próprio PR em `1c96bd2`), CI verde. **Fora da ordem da fila:** entrou antes do #25 (ainda em revisão), o que a autorização do
+`START_HERE.md` §10 não cobre. Conferido: #25 continua sem conflito com a nova `main`, e o guia do #27 não depende dos limites
+por IP. Exceção informada ao dono; reverter só se ele pedir. Branch de documentação recebeu a `main` (`3dddb84`; R-81 uma vez,
+estado atualizado). Fila agora: #25 → documentação.
 
 **Desde 14:50 UTC:**
 - **#26 integrado** (`da25036`): visual aprovado pelo dono (~14:55, registrado no PR), conferência APROVADA, CI verde.
