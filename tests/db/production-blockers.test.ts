@@ -1,0 +1,135 @@
+/**
+ * R-83 a R-86 — bloqueios de produção (revisão do sistema inteiro, 10/10; ordem autorizada pelo dono). Plano, impacto e
+ * rollback: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md.
+ *  R-83: a prontidão não chega a PRONTO sem fiscal, backup com restore provado e alertas;
+ *  R-84: identidade do runtime conferida; Checkout Pro não abre `homologation` em produção fora do servidor de homologação;
+ *        scripts de demonstração/E2E só em banco `_test`;
+ *  R-85: segredo fraco ou de exemplo não sobe em produção;
+ *  R-86: cobrança direta religada é BLOQUEADA em produção.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { runReadiness, paymentPathCheck } from "@/modules/ops/readiness";
+import { assertNotProduction } from "@/lib/runtime-guard";
+import * as runtimeEnv from "@/lib/runtime-env";
+import { register } from "@/instrumentation";
+import { CheckoutProDisabledError, checkoutProOffered, openCheckoutSession, productionBlockers, setCheckoutProForTests } from "@/modules/payments/checkout-sessions.service";
+
+const KEY = Buffer.alloc(32, 7).toString("base64");
+const SECRET = "Segredo-Forte-De-Teste-0123456789-abcdef";
+const PROD = { NODE_ENV: "production", APP_ENV: "", DATABASE_URL: "postgresql://x/y", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br",
+  AUTH_URL: "https://loja.dominio-real.com.br", AUTH_SECRET: SECRET, APP_ENCRYPTION_KEY: KEY, CLIENT_IP_SOURCE: "x-real-ip", MP_HOMOLOGATED_AT: "2026-10-15" };
+const check = async (env: Record<string, string>, id: string) => (await runReadiness(env as never)).checks.find((c) => c.id === id);
+const fn = <T>(name: string) => (runtimeEnv as unknown as Record<string, T>)[name];
+
+beforeAll(async () => { process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me"; await truncateAll(); await runSeed(); });
+afterAll(async () => { await truncateAll(); await db.$disconnect(); });
+
+describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
+  it("FISCAL é sempre BLOQUEADO até o Stage 27", async () => {
+    expect(await check(PROD, "FISCAL")).toMatchObject({ status: "BLOCKED", ref: "R-39" });
+  });
+  it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO", async () => {
+    for (const [id, key] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN_AT"], ["ALERTS", "ALERTS_CONFIGURED_AT"]] as const) {
+      expect((await check(PROD, id))?.status, `${id} sem data`).toBe("BLOCKED");
+      expect((await check({ ...PROD, [key]: "2026-10-09" }, id))?.status, `${id} com data`).toBe("READY");
+      expect((await check({ ...PROD, [key]: "ontem" }, id))?.status, `${id} inválida`).toBe("BLOCKED");
+      expect((await check({ ...PROD, [key]: "2999-01-01" }, id))?.status, `${id} futura`).toBe("BLOCKED");
+    }
+  });
+});
+
+describe("R-84 — identidade do runtime", () => {
+  it("RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production`", async () => {
+    expect((await check(PROD, "RUNTIME"))?.status).toBe("READY");
+    expect((await check({ ...PROD, APP_ENV: "production" }, "RUNTIME"))?.status).toBe("READY");
+    for (const env of [{ APP_ENV: "staging-demo" }, { APP_ENV: "e2e" }, { APP_ENV: "homologation" }, { NODE_ENV: "development" }])
+      expect((await check({ ...PROD, ...env }, "RUNTIME"))?.status, JSON.stringify(env)).toBe("BLOCKED");
+  });
+
+  it("Checkout Pro: `homologation` em produção só no servidor que se declara `APP_ENV=homologation`", () => {
+    const blockers = productionBlockers as unknown as (e: string, c?: unknown, o?: unknown, runtime?: Record<string, string>) => string[];
+    expect(blockers("homologation", undefined, undefined, { NODE_ENV: "production", APP_ENV: "" })).toEqual(["homologation_outside_homologation_server"]);
+    expect(blockers("homologation", undefined, undefined, { NODE_ENV: "production", APP_ENV: "homologation" })).toEqual([]);
+    expect(blockers("homologation", undefined, undefined, { NODE_ENV: "production", APP_ENV: "staging-demo" })).toEqual([]);   // demonstração local
+    expect(blockers("homologation", undefined, undefined, { NODE_ENV: "test" })).toEqual([]);
+  });
+
+  it("Checkout Pro: a recusa vem antes de qualquer gravação ou chamada ao gateway (nenhuma sessão, gateway sem chamadas)", async () => {
+    const calls: string[] = [];
+    const gateway = new Proxy({}, { get: (_t, k) => (...a: unknown[]) => { calls.push(String(k)); void a; throw new Error("não devia chamar"); } });
+    setCheckoutProForTests({ gateway: gateway as never, env: { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "123456" } });
+    const saved = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV };
+    const antes = await db.checkoutSession.count();
+    try {
+      Object.assign(process.env, { NODE_ENV: "production", APP_ENV: "" });
+      expect(checkoutProOffered()).toBe(false);
+      await expect(openCheckoutSession(crypto.randomUUID())).rejects.toBeInstanceOf(CheckoutProDisabledError);
+      await expect(openCheckoutSession(crypto.randomUUID())).rejects.toThrow(/homologation_outside_homologation_server/);
+    } finally {
+      Object.assign(process.env, saved);
+      setCheckoutProForTests({ gateway: null, env: null });
+    }
+    expect(calls).toEqual([]);
+    expect(await db.checkoutSession.count()).toBe(antes);
+  });
+
+  it("scripts de demonstração/E2E: só em banco `_test` (além de runtime fora de produção)", () => {
+    expect(() => assertNotProduction("x", { NODE_ENV: "development", DATABASE_URL: "postgresql://u:p@localhost:5432/infinity_store" })).toThrow(/_test/);
+    expect(() => assertNotProduction("x", { NODE_ENV: "development", DATABASE_URL: "postgresql://u:p@db:5432/loja?schema=public" })).toThrow(/_test/);
+    expect(() => assertNotProduction("x", { NODE_ENV: "development" })).toThrow(/_test/);
+    expect(() => assertNotProduction("x", { NODE_ENV: "development", DATABASE_URL: "postgresql://u:p@localhost:5432/infinity_demo_test" })).not.toThrow();
+    expect(() => assertNotProduction("x", { NODE_ENV: "test", DATABASE_URL: "postgresql://u:p@localhost:5432/infinity_store_test?schema=public" })).not.toThrow();
+    expect(() => assertNotProduction("x", { NODE_ENV: "production", DATABASE_URL: "postgresql://u:p@localhost:5432/x_test" })).toThrow(/produção/);
+  });
+});
+
+describe("R-85 — segredos na subida", () => {
+  it("segredo curto, de exemplo ou chave inválida → mensagem que diz a variável, sem o valor; fora de produção nada muda", () => {
+    const err = fn<(e: Record<string, string>) => string | null>("productionSecretsError");
+    expect(typeof err).toBe("function");
+    expect(err(PROD)).toBeNull();
+    for (const [env, name] of [
+      [{ AUTH_SECRET: "curto" }, "AUTH_SECRET"],
+      [{ AUTH_SECRET: "change-me-with-a-random-secret-padded-xx" }, "AUTH_SECRET"],
+      [{ APP_ENCRYPTION_KEY: "x" }, "APP_ENCRYPTION_KEY"],
+      [{ APP_ENCRYPTION_KEY: Buffer.alloc(16, 1).toString("base64") }, "APP_ENCRYPTION_KEY"],
+    ] as const) {
+      const msg = err({ ...PROD, ...env });
+      expect(msg, JSON.stringify(env)).toContain(name);
+      expect(msg).toContain("openssl rand -base64 32");
+      for (const v of Object.values(env)) expect(msg).not.toContain(v);
+    }
+    expect(err({ ...PROD, NODE_ENV: "development", AUTH_SECRET: "curto" })).toBeNull();
+    expect(err({ ...PROD, APP_ENV: "staging-demo", AUTH_SECRET: "curto" })).toBeNull();
+  });
+
+  describe("register()", () => {
+    const saved = { ...process.env };
+    afterEach(() => { process.env = { ...saved }; vi.restoreAllMocks(); });
+    it("produção com política de IP válida mas segredo fraco → encerra com código 1 sem escrever o segredo", async () => {
+      process.env = { ...saved, ...PROD, NEXT_RUNTIME: "nodejs", AUTH_SECRET: "fraco-mas-unico-777" } as NodeJS.ProcessEnv;
+      const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      await register();
+      expect(exit).toHaveBeenCalledWith(1);
+      const out = error.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(out).toContain("AUTH_SECRET");
+      expect(out).not.toContain("fraco-mas-unico-777");
+    });
+    it("produção com tudo certo → não encerra", async () => {
+      process.env = { ...saved, ...PROD, NEXT_RUNTIME: "nodejs" } as NodeJS.ProcessEnv;
+      const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+      await register();
+      expect(exit).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("R-86 — cobrança direta", () => {
+  it("religada em produção → BLOQUEADO; fora de produção continua AVISO", () => {
+    expect(paymentPathCheck({ ...PROD, PAYMENT_DIRECT_CHARGE_ENABLED: "true" } as never).status).toBe("BLOCKED");
+    expect(paymentPathCheck({ ...PROD, NODE_ENV: "development", PAYMENT_DIRECT_CHARGE_ENABLED: "true" } as never).status).toBe("WARNING");
+  });
+});
