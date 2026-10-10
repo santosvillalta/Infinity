@@ -1,0 +1,45 @@
+== MUTAÇÃO: A-10 barreira sob trava
+   trecho removido: if (refundChannelFor({ checkoutSessionId: p.checkout_session_id }) === "provider_panel") throw
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a t
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 29 skipped (30)
+== MUTAÇÃO: A-10 pré-checagem (antes de consultar o gateway)
+   trecho removido: if (fp && refundChannelFor(fp) === "provider_panel") throw
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 431ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 29 skipped (30)
+== MUTAÇÃO: A-8 404 de recurso conhecido volta a 200
+   trecho removido:  && !(await knownResource(check.resourceId).catch(() => true))) {
+   × A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno 367ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 29 skipped (30)
+== MUTAÇÃO: trava de produção do canal de estorno
+   trecho removido: if (process.env.NODE_ENV === "production") throw new Error("setCheckoutProRefundChannelForTests
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — a simulação do canal é só para testes: em NODE_ENV=production lança erro 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 29 skipped (30)
+== MUTAÇÃO: A-5 (a) recusa com id do gateway
+   trecho removido: if (cur.provider_refund_id || cur.legacy_provider_refund_id) throw
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) nunca é encerrado — a exposição não muda 444ms
+     → promise resolved "{ changed: true, releasedCents: 700 }" instead of rejecting
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+== MUTAÇÃO: A-5 (b) revalidação do external_id
+   trecho removido: if (pc?.external_id !== row.payment.externalId) throw
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão �
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão �
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão �
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → nada é encerrado 426ms
+     → promise resolved "{ changed: true, releasedCents: 1000 }" instead of rejecting
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → 
+      Tests  1 failed | 18 skipped (19)
+== MUTAÇÃO: A-5 (c) gravação da evidência close_unknown
+   trecho removido: await recordProviderRefunds(tx, row.paymentId, list, "close_unknown");
+→ 283 expect(await db.providerRefundObservation.findFirstOrThrow(
+   × A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela continua contando no teto depois do encerra
+     → 
+→ 283 expect(await db.providerRefundObservation.findFirstOrThrow(
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+→ 283 expect(await db.providerRefundObservation.findFirstOrThrow(
+      Tests  1 failed | 18 skipped (19)

@@ -37,7 +37,7 @@ export class FakeMP implements PaymentGateway {
     return ok;
   }
   private view(c: Charge): PaymentStatusResult { return { externalId: c.externalId, status: c.status, amountCents: c.amountCents, externalReference: c.ref, pixQrCode: `QR-${c.externalId}` }; }
-  async getPayment(externalId: string) { const c = this.charges.find((x) => x.externalId === externalId); if (!c) throw new GatewayCallError("unknown", "http_404"); return this.view(c); }
+  async getPayment(externalId: string) { const c = this.charges.find((x) => x.externalId === externalId); if (!c) throw new GatewayCallError("not_executed", "http_404", 404); return this.view(c); }   // como o adapter real (classifyHttpFailure)
   async findPaymentsByReference(ref: string) { if (this.searchDown) throw new GatewayCallError("unknown", "http_503", 503); return this.charges.filter((x) => x.ref === ref).map((c) => this.view(c)); }
   async refund(externalId: string, amountCents?: number): Promise<RefundResult> { return { externalId, refundedCents: amountCents ?? 0, status: "partially_refunded" as const }; }
   async listRefunds(externalId: string) { return [...(this.providerRefunds.get(externalId) ?? [])]; }

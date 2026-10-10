@@ -1,0 +1,21 @@
+diff --git a/src/modules/payments/checkout-charges.service.ts b/src/modules/payments/checkout-charges.service.ts
+index 788aea6..91ef648 100644
+--- a/src/modules/payments/checkout-charges.service.ts
++++ b/src/modules/payments/checkout-charges.service.ts
+@@ -93,6 +93,8 @@ export function validateCharge(s: SessionForCharge, c: ProviderCharge, mos: Prov
+ }
+ 
+ // ------------------------------------------------------------------ registro de UMA cobrança
++let chargeBarrier: ((stage: string) => Promise<void>) | null = null;
++export function setChargeBarrierForTests(f: typeof chargeBarrier) { chargeBarrier = f; }
+ export type RegisterResult = { outcome: "linked" | "held" | "not_correlated"; verdict?: ChargeVerdict; detail?: string; paymentId?: string | null; created?: boolean };
+ const sessionSelect = { id: true, orderId: true, externalReference: true, preferenceId: true, amountCents: true, expectedAccountId: true, expectedEnvironment: true, state: true, gateway: true } as const;
+ 
+@@ -152,6 +154,7 @@ export async function registerCharge(sessionId: string, c: ProviderCharge, sourc
+         entityType: "checkout_session", entityId: s.id, after: { externalId: c.externalId, verdict, detail, providerStatus: c.status, statusDetail: c.statusDetail, source } }, tx);
+     return { verdict, detail, paymentId: verdict === "linked" ? paymentId : null, created };
+   });
++  await chargeBarrier?.("registered");
+   if (r.verdict === "linked" && r.paymentId) {
+     if (tr.kind === "status") {
+       await applyPaymentStatus(r.paymentId, tr.status, { source: source === "webhook" || source === "merchant_order" ? "webhook" : "poll", feeCents: c.feeCents, netCents: c.netCents, raw: c.raw,

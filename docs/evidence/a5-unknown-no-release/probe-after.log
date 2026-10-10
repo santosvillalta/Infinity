@@ -1,0 +1,40 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/user/Infinity-pr9
+
+stdout | tests/db/zz-a5-probe.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[e-mail:dev] para=a5.probe@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[e-mail:dev] para=a5.probe@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[SONDA] checkoutProSetup().enabled = false
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[e-mail:dev] para=a5.probe@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[SONDA] 1) POST executado, resposta perdida: unknown | dinheiro que saiu no gateway = 4000 | listagem = []
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[SONDA]    exposição antes = 4000
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[SONDA] 2) recordUnknownRefundReview após 61 min: {"changed":false,"releasedCents":0,"consulted":true} | linha = unknown timeout | exposição depois = 4000
+
+stdout | tests/db/zz-a5-probe.test.ts > sonda A-5 (cobrança direta, Checkout Pro desligado)
+[SONDA] 3) estorno MANUAL de R$ 100,00 aceito? RECUSADO: Valor acima do máximo permitido (60,00). 0 | total devolvível ao cliente = R$ 40 (pago R$ 100,00)
+
+ ✓ tests/db/zz-a5-probe.test.ts (1 test) 1508ms
+   ✓ sonda A-5 (cobrança direta, Checkout Pro desligado) 339ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  04:35:54
+   Duration  3.05s (transform 923ms, setup 37ms, collect 1.26s, tests 1.51s, environment 0ms, prepare 63ms)
+

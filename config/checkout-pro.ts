@@ -1,0 +1,141 @@
+/**
+ * Checkout Pro (checkout HOSPEDADO pelo Mercado Pago, Preferences API) — a ÚNICA forma de pagamento (decisão do dono,
+ * 10/10/2026; cobrança direta desligada por `PAYMENT_DIRECT_CHARGE_ENABLED`). Desligado até ser configurado
+ * (`CHECKOUT_PRO_ENABLED`) e bloqueado em produção até K1/K6 serem provados na homologação.
+ * Decisões fixadas: cartão + Pix; boleto excluído; reserva de estoque de 30 min SEM extensão automática; `binary_mode=false`;
+ * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/CHECKOUT_PRO.md.
+ */
+import { checkoutConfig } from "./checkout";
+
+/** Estados da sessão — fonte única (serviço, SQL da migration 20261016120000, testes). */
+export const CHECKOUT_SESSION_STATES = ["creating", "open", "term_elapsed", "unknown", "env_mismatch", "failed", "closed_proven"] as const;
+export type CheckoutSessionState = (typeof CHECKOUT_SESSION_STATES)[number];
+/**
+ * Estados que BLOQUEIAM outra sessão e nova cobrança do pedido. `term_elapsed` está aqui de propósito: prazo vencido é fato de
+ * relógio, não prova de que a preferência deixou de aceitar pagamento (K2). Só `failed` (nada criado) e `closed_proven` liberam.
+ */
+export const BLOCKING_SESSION_STATES = ["creating", "open", "term_elapsed", "unknown", "env_mismatch"] as const satisfies readonly CheckoutSessionState[];
+
+export const CHECKOUT_PRO_METHODS = ["credit_card", "pix"] as const;
+export type CheckoutProMethod = (typeof CHECKOUT_PRO_METHODS)[number];
+export type ExpectedEnvironment = "homologation" | "production";
+
+/**
+ * Contratos EXTERNOS ainda não comprovados. `proven` só muda por mudança de código revisada, com a evidência registrada em
+ * docs/CHECKOUT_PRO.md — nunca por configuração de ambiente nem por observação automática.
+ */
+export const EXTERNAL_CONTRACTS = {
+  K1: { proven: false, what: "pagamento herda exatamente o external_reference da preferência; busca por referência (pagamentos e preferências) consistente", blocks: "adapter real; descoberta pela referência; adoção de sessão unknown fora do simulado" },
+  K2: { proven: false, what: "prazo vencido / PUT de expiração impedem pagamento novo (inclusive Pix já gerado); validade de date_of_expiration do Pix no Checkout Pro", blocks: "encerramento comprovado (closed_proven) e qualquer substituição de sessão" },
+  K3: { proven: false, what: "manifesto de assinatura sem x-request-id; se notificações de merchant_order e de contestação vêm assinadas", blocks: "aceitar esses webhooks (até lá: recusa e consulta)" },
+  K4: { proven: false, what: "semântica de charged_back × status_detail / coverage_applied", blocks: "efeitos de contestação (até lá: retenção sem efeito)" },
+  K5: { proven: false, what: "campos dos relatórios Dinheiro em conta / Liberações (id do pagamento, external_reference)", blocks: "conciliação diária automática por relatório" },
+  K6: { proven: false, what: "valores de live_mode (busca de preferência / pagamento) e is_test (merchant order) observados com a conta esperada em cada ambiente", blocks: "operação em PRODUÇÃO (link e efeitos); em homologação o valor é observado e registrado, nunca adotado" },
+  K7: { proven: false, what: "transaction_amount da cobrança = valor da preferência (inclusive parcelado com juros pagos pelo comprador)", blocks: "nada é relaxado: valor diferente = cobrança retida (held_amount), sem efeito" },
+  K8: { proven: false, what: "meios realmente exibidos com excluded_payment_types=[ticket, debit_card, prepaid_card, account_money] (preferência aceita sem 400? saldo/pré-pago somem?)", blocks: "nada é relaxado: meio fora de cartão de crédito/Pix = cobrança retida (held_method), sem efeito" },
+} as const;
+export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
+/**
+ * Contratos que a HOMOLOGAÇÃO precisa exercitar para serem comprovados: com ambiente esperado `homologation` (credenciais de
+ * conta de TESTE, banco isolado — docs/HOMOLOGACAO_R06.md) a funcionalidade roda para PRODUZIR a evidência; em `production`
+ * continua bloqueada até `proven`. K2–K5 bloqueiam suas funcionalidades nos dois ambientes.
+ */
+export const HOMOLOGATION_PROBE_CONTRACTS: readonly ExternalContractId[] = ["K1", "K6"];
+
+export const checkoutProConfig = {
+  methods: CHECKOUT_PRO_METHODS,
+  /** Site esperado da conta (Brasil). Decisão de negócio, não observação. */
+  expectedSiteId: "MLB",
+  /**
+   * Prazo da preferência (`expiration_date_to`) = reserva de estoque. Sem extensão automática (nem para cartão em análise).
+   * Se a reserva ATIVA do pedido termina antes, o prazo termina junto (revisão do PR #9); abaixo de `minTermSeconds` a sessão
+   * nem abre (link curto demais para pagar vira sessão vencida, que só o atendimento resolve — K2) e a mensagem diz o horário;
+   * vencida a reserva, a próxima tentativa a libera na hora (sem esperar o job) e realoca 30 min inteiros se houver saldo.
+   */
+  termMinutes: checkoutConfig.reservationTtlMinutes,
+  minTermSeconds: 5 * 60,
+  /**
+   * `date_of_expiration` proposto para o Pix gerado DENTRO do prazo (cliente que gera o QR no minuto 29 ainda paga). Pagamento
+   * depois da reserva = aprovação tardia (realoca estoque ou `paid_without_stock`). Se isso de fato limita o Pix no Checkout Pro é K2.
+   */
+  pixExpirationMinutes: checkoutConfig.reservationTtlMinutes + 30,
+  /**
+   * Valores OBSERVADOS esperados por ambiente (K6). `null` = ainda não homologado → conferência `unverified` → link NÃO é
+   * entregue. Preenchidos só depois da homologação, por mudança de código revisada. Ambiente esperado, `live_mode` e `is_test`
+   * são campos DIFERENTES: nenhum é deduzido do outro.
+   */
+  observedByEnvironment: {
+    homologation: { liveMode: null, isTest: null },
+    production: { liveMode: null, isTest: null },
+  } as Record<ExpectedEnvironment, { liveMode: boolean | null; isTest: boolean | null }>,
+  /**
+   * A-10 (decisão do dono, 02/10/2026): estorno de pagamento do Checkout Pro SÓ no painel do Mercado Pago; a Infinity só lê e
+   * reflete (estornos observados). `provider_panel` (padrão) = nenhum estorno NOVO pela Infinity para essas cobranças — botões
+   * ocultos e o SERVIDOR recusa. Voltar a `infinity` exige mudança de código revisada (decisão deliberada, nunca variável de
+   * ambiente). O código de estorno não foi apagado; outros meios de pagamento não mudam.
+   */
+  refundChannel: "provider_panel" as "provider_panel" | "infinity",
+  /** Moeda única aceita na cobrança. */
+  currency: "BRL",
+  /** Parcelas oferecidas no cartão (à vista e parcelado). */
+  maxInstallments: 12,
+  /**
+   * Tipos excluídos na preferência (A-3 da homologação local: a página do Mercado Pago ofereceu saldo e pré-pago). Lista CURTA
+   * decidida pelo dono: boleto, débito, pré-pago e saldo em conta. Se o Mercado Pago aceita/respeita cada um é K8 (não
+   * comprovado) — ampliar só com evidência da homologação. Qualquer meio fora de cartão de crédito/Pix continua `held_method`.
+   */
+  excludedPaymentTypes: ["ticket", "debit_card", "prepaid_card", "account_money"] as readonly string[],
+  /** Cobranças aceitas como pagamento do pedido: cartão de crédito e Pix. Qualquer outro meio = retida, sem efeito. */
+  acceptedCharges: [{ paymentTypeId: "credit_card", method: "credit_card" }, { paymentTypeId: "bank_transfer", paymentMethodId: "pix", method: "pix" }] as const,
+  /** Hosts aceitos para o link de pagamento (`init_point`): HTTPS, sem porta/credencial. Outro host = link não entregue. */
+  checkoutHosts: ["www.mercadopago.com.br", "mercadopago.com.br"] as readonly string[],
+  /** Paginação das buscas (pagamentos, merchant orders, preferências): página e teto de páginas por consulta. */
+  search: { pageSize: 50, maxPages: 20 },
+  /**
+   * Descoberta PERIÓDICA de cobranças das sessões (só consulta). Intervalo cresce com a idade da sessão; depois de `stopAfterDays`
+   * a busca do gateway já não cobre a sessão com segurança (preferências/merchant orders: 90 dias; pagamentos: 12 meses) e a
+   * descoberta automática PARA — a sessão segue pendente e visível (conciliação manual/relatório).
+   */
+  discovery: {
+    steps: [ { untilMinutes: 120, everyMinutes: 5 }, { untilMinutes: 24 * 60, everyMinutes: 30 }, { untilMinutes: 31 * 24 * 60, everyMinutes: 6 * 60 }, { untilMinutes: 85 * 24 * 60, everyMinutes: 24 * 60 } ],
+    stopAfterDays: 85,
+    cooldownSeconds: 20,
+    batch: 20,
+  },
+  /** Retorno do navegador e "verificar agora": no máximo N consultas por pedido na janela. */
+  customerRateLimit: { max: 6, windowMs: 60_000 },
+  /** Descoberta de sessão com resultado desconhecido (só CONSULTA; nunca cria preferência). */
+  reconcile: {
+    /** `creating` mais velho que isto = o processo pode ter caído entre a gravação e a resposta. */
+    staleCreatingMinutes: 2,
+    baseBackoffMinutes: 1,
+    maxBackoffMinutes: 60,
+    /** Depois disto a sessão continua `unknown` (nunca vira `failed`) e é consultada a cada `reviewBackoffMinutes`. */
+    maxAutoAttempts: 30,
+    reviewBackoffMinutes: 360,
+    cooldownSeconds: 30,
+    batch: 20,
+  },
+} as const;
+
+/** Rótulos do painel (sessão). O texto de ação diz o que a equipe faz — nada é automático. */
+export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title: string; action?: string }> = {
+  creating: { title: "Abrindo pagamento", action: "Criação em andamento ou interrompida — a verificação automática resolve; não ofereça outro pagamento." },
+  open: { title: "Link de pagamento aberto" },
+  term_elapsed: { title: "Prazo do link vencido", action: "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." },
+  unknown: { title: "Criação não confirmada", action: "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." },
+  env_mismatch: { title: "Conta/ambiente divergente", action: "A preferência foi criada mas não confere com a conta/ambiente configurados — o link não foi entregue. Revise a configuração e o painel do Mercado Pago." },
+  failed: { title: "Não criado (nada foi enviado)" },
+  closed_proven: { title: "Encerrado (comprovado)" },
+};
+/** Rótulos do painel (cobrança observada). */
+export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
+  linked: { title: "ligada ao pedido" },
+  held_identity: { title: "RETIDA — referência/preferência não confere", action: "Confira no painel do Mercado Pago a quem pertence e devolva por lá se não for devida. Nada foi aplicado ao pedido." },
+  held_account: { title: "RETIDA — conta recebedora diferente da esperada", action: "Recebida em outra conta: confira a configuração e o painel do Mercado Pago. Nada foi aplicado ao pedido." },
+  held_environment: { title: "RETIDA — ambiente (live_mode/is_test) diferente do esperado", action: "Confira a configuração (teste × produção). Nada foi aplicado ao pedido." },
+  held_currency: { title: "RETIDA — moeda diferente de BRL", action: "Confira no painel do Mercado Pago. Nada foi aplicado ao pedido." },
+  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7). Decida e registre manualmente; nada foi aplicado." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Decida manualmente; nada foi aplicado." },
+  held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
+};

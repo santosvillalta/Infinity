@@ -9,15 +9,18 @@ import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction } from "../actions";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
+import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
+import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_VERDICT_LABEL } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
 import { randomUUID } from "node:crypto";
-import { listRefunds, refundSummary } from "@/modules/payments/refunds.service";
+import { listObservedProviderRefunds, listRefunds, refundSummary } from "@/modules/payments/refunds.service";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
-import { refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { recordUnknownRefundReviewAction, observedRefundNoteAction, refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { RefundEntry } from "@/components/admin/refund-entry";
 import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 
@@ -43,7 +46,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
-  const [summary, refunds, events] = await Promise.all([refundSummary(o.id), listRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : []]);
+  const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 
@@ -60,6 +63,23 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <Card className="p-3"><p className="text-xs text-slate-500">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className="text-sm text-slate-500">{ship?.displayName ?? "não iniciado"}</span>}</Card>
     </div>
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
+
+    {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
+    {cpSessions.length > 0 && <section aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className="mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
+      <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL];
+        return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
+          <p><span className="font-medium">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
+          {L?.action && <p className="mt-1 text-slate-600 dark:text-slate-300">{L.action}</p>}
+          <p className="mt-1 font-mono text-xs text-slate-500">ref {cs.externalReference}{cs.preferenceId ? ` · preferência ${cs.preferenceId}` : ""}{cs.envCheckDetail ? ` · conferência: ${cs.envCheckDetail}` : ""}{cs.failureCode ? ` · falha: ${cs.failureCode}` : ""}</p>
+          <p className="mt-1 text-xs text-slate-500">Última verificação: {fmtD(cs.lastDiscoveredAt)}{cs.lastDiscoveryCode ? ` (${cs.lastDiscoveryCode})` : ""} · próxima: {cs.nextDiscoveryAt ? fmtD(cs.nextDiscoveryAt) : "sem verificação automática (fora da janela de busca)"}{cs.expireRequestedAt ? ` · fim da vigência pedido em ${fmtD(cs.expireRequestedAt)} (${cs.expireRequestCode}) — não prova encerramento` : ""}</p>
+          {cs.chargeObservations.length > 0 && <ul className="mt-2 grid gap-1" aria-label="Cobranças observadas no Mercado Pago">{cs.chargeObservations.map((ob) => { const V = CHECKOUT_CHARGE_VERDICT_LABEL[ob.verdict as keyof typeof CHECKOUT_CHARGE_VERDICT_LABEL];
+            return <li key={ob.externalId} data-charge-verdict={ob.verdict} className={ob.verdict !== "linked" || ob.disputeOpen ? "font-medium text-ad-danger" : ""}>
+              Cobrança {ob.externalId}: {ob.providerStatus ?? "?"}{ob.statusDetail ? ` (${ob.statusDetail})` : ""} · {ob.amountCents != null ? formatBRL(ob.amountCents) : "valor ?"} · {ob.paymentTypeId ?? "?"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : ""} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== "linked" ? ` (${ob.verdictDetail})` : ""}{ob.disputeOpen ? " · DISPUTA ABERTA: expedição bloqueada" : ""}
+              {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}</li>; })}</ul>}
+          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>Verificar no Mercado Pago</button></form>}
+        </div>); })}
+    </section>}
 
     {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
     {openExceptions.map((e) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
@@ -118,14 +138,17 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {o.status === "awaiting_payment" && !unconfirmed && <form action={cancelAction} className="space-y-1"><H />
           <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message="Cancelar este pedido? A reserva de estoque será liberada.">Cancelar pedido</ConfirmButton></div></form>}
-        {canRefund && summary && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
+        {/* A-10: pagamento do Checkout Pro não tem estorno pela Infinity — só a orientação (o servidor também recusa) */}
+        {summary?.refundChannel === "provider_panel" && (payment?.status === "approved" || payment?.status === "partially_refunded") && <CheckoutProRefundNotice />}
+        {canRefund && summary && summary.refundChannel === "infinity" && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
           {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
-        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
+        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
-      {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} back={`/admin/pedidos/${o.id}`}>
+      {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pedidos/${o.id}`}>
         {x.status === "manual_pending" ? <span className="text-slate-500">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}
+      <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>
 
     <Section title="Expedição">

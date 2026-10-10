@@ -7,6 +7,9 @@
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
+import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
+import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
+import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -19,7 +22,7 @@ export type Check = { id: string; area: string; label: string; status: CheckStat
 
 /** Onde cada item se resolve. Itens técnicos não têm ação no painel — dependem de infraestrutura. */
 const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { label: string; href: string } }> = {
-  DATABASE_URL: { scope: "tecnica" }, DATABASE_CONNECTION: { scope: "tecnica" }, MIGRATIONS: { scope: "tecnica" },
+  DATABASE_URL: { scope: "tecnica" }, DATABASE_CONNECTION: { scope: "tecnica" }, DATABASE_TIMEZONE: { scope: "tecnica" }, MIGRATIONS: { scope: "tecnica" },
   AUTH_SECRET: { scope: "tecnica" }, AUTH_URL: { scope: "tecnica" }, APP_ENCRYPTION_KEY: { scope: "tecnica" }, SITE_URL: { scope: "tecnica" },
   DOMAIN_MATCH: { scope: "tecnica" }, MP_CREDENTIALS: { scope: "tecnica" }, MP_WEBHOOK_SECRET: { scope: "tecnica" }, MP_WEBHOOK_URL: { scope: "tecnica" },
   EMAIL: { scope: "tecnica" }, IMAGES_STORAGE: { scope: "tecnica" }, MERCADO_LIVRE: { scope: "tecnica", action: { label: "Ver integrações", href: "/admin/integracoes" } },
@@ -64,8 +67,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "SITE_URL", area: "domínio", label: "Domínio público (NEXT_PUBLIC_SITE_URL)", status: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "BLOCKED" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "provisório — site fica noindex e sem URL de webhook" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
   if (!isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && !isPlaceholderUrl(env.AUTH_URL) && new URL(env.NEXT_PUBLIC_SITE_URL!).host !== new URL(env.AUTH_URL!).host)
     add({ id: "DOMAIN_MATCH", area: "domínio", label: "AUTH_URL e domínio público coincidem", status: "WARNING", detail: "hosts diferentes — confirme se é intencional" });
-  const mp = present(env.MP_ACCESS_TOKEN) && present(env.MP_PUBLIC_KEY);
-  add({ id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", status: mp ? ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "BLOCKED" : "READY") : "BLOCKED", detail: !mp ? "ausentes — sem pagamento online" : (env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-") ? "credencial de TESTE em produção" : "definidas", ref: "A3/D1" });
+  add(mpCredentialsCheck(env));
   add({ id: "MP_WEBHOOK_SECRET", area: "pagamento", label: "Segredo do webhook do Mercado Pago", status: present(env.MP_WEBHOOK_SECRET) ? "READY" : "BLOCKED", detail: present(env.MP_WEBHOOK_SECRET) ? "definido" : "ausente — nenhum webhook é aceito", ref: "A3/D1" });
   add({ id: "MP_WEBHOOK_URL", area: "pagamento", label: "URL pública do webhook", status: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? `${new URL(env.NEXT_PUBLIC_SITE_URL!).origin}/api/webhooks/mercadopago` : "depende do domínio (A6)", ref: "A6" });
   // 26C.3 (R-06): código de estorno/conciliação pronto NÃO é homologação. Só vira READY quando alguém registra, depois do
@@ -80,7 +82,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "MELHOR_ENVIO", area: "frete", label: "Melhor Envio", status: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "WARNING" : "READY") : "WARNING", detail: present(env.ME_CLIENT_SECRET) ? ((env.ME_SANDBOX ?? "true") === "true" ? "configurado em SANDBOX" : "produção") : "não configurado — depende da tabela própria" });
   add({ id: "MERCADO_LIVRE", area: "integrações", label: "Integração Mercado Livre (leitura)", status: "READY", detail: present(env.ML_CLIENT_ID) && present(env.ML_CLIENT_SECRET) ? "credenciais definidas" : "não configurada — importação por arquivo cobre (opcional)" });
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
-  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
+  const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["CHECKOUT_PRO_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
   // 26C.1 (R-01): IP do cliente só de origem confiável; sem política, os limites por IP do login do painel ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");
@@ -113,6 +115,72 @@ async function refundsCheck(): Promise<Check> {
   const any = n + review + effectsPending + paymentEffectsPending + convergePending + refundedUnconfirmed + heldTotal;
   return { id: "REFUNDS_UNCONFIRMED", area: "pagamento", label: "Estornos com resultado confirmado", status: any ? "WARNING" : "READY",
     detail: any ? [n ? `${n} estorno(s) sem resultado confirmado pelo Mercado Pago — verifique em Pedidos (valor reservado; não repita o estorno)` : "", extra].filter(Boolean).join("; ") : "nenhum estorno pendente de confirmação" };
+}
+/** A-6: fuso EFETIVO da sessão da aplicação. Colunas `timestamp` sem fuso exigem UTC (`now()` do banco usa o fuso da sessão). */
+async function databaseTimezoneCheck(): Promise<Check> {
+  const [r] = await db.$queryRaw<{ tz: string }[]>`SELECT current_setting('TimeZone') AS tz`;
+  const utc = ["UTC", "Etc/UTC", "UCT", "Etc/UCT", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"].includes(r.tz);
+  return { id: "DATABASE_TIMEZONE", area: "infra", label: "Fuso da sessão do banco em UTC", status: utc ? "READY" : "BLOCKED",
+    detail: utc ? r.tz : `${r.tz} — horários gravados pelo banco ficariam deslocados; remova o "options" de fuso da DATABASE_URL (a aplicação fixa UTC)` };
+}
+/** Runtime de PRODUÇÃO (não teste/E2E/dev/prévia) — mesma regra para credenciais e Checkout Pro. */
+const isProdRuntime = (env: Env) => env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
+/**
+ * Credenciais do Mercado Pago. A-7 (homologação local): o prefixo NÃO identifica conta de teste — contas de TESTE também usam
+ * `APP_USR-`. `TEST-` continua bloqueando; instalação declarada de homologação (`MP_EXPECTED_ENVIRONMENT=homologation`) nunca
+ * fica READY (aviso fora de produção, bloqueio em runtime de produção). Fora disso o detalhe lembra que a conta é conferida
+ * pelo id (`MP_EXPECTED_ACCOUNT_ID`), nunca pelo prefixo. Só configuração: nada consulta o gateway.
+ */
+export function mpCredentialsCheck(env: Env): Check {
+  const base = { id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", ref: "A3/D1" };
+  // a chave PÚBLICA só serve para o cartão digitado no próprio site (cobrança direta); no Checkout Pro só o Access Token
+  const needsPublicKey = env.PAYMENT_DIRECT_CHARGE_ENABLED === "true";
+  if (!present(env.MP_ACCESS_TOKEN) || (needsPublicKey && !present(env.MP_PUBLIC_KEY))) return { ...base, status: "BLOCKED", detail: "ausentes — sem pagamento online" };
+  if ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-")) return { ...base, status: "BLOCKED", detail: "credencial de TESTE em produção" };
+  if (env.MP_EXPECTED_ENVIRONMENT === "homologation")
+    return { ...base, status: isProdRuntime(env) ? "BLOCKED" : "WARNING", detail: "credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não distingue teste de produção" };
+  return { ...base, status: "READY", detail: "definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTED_ACCOUNT_ID)" };
+}
+/**
+ * Forma de pagamento (decisão do dono, 10/10/2026): só Checkout Pro. Cobrança direta ligada → aviso; nenhuma forma online
+ * ligada → bloqueado (o site não vende). Só configuração: nada consulta o gateway.
+ */
+export function paymentPathCheck(env: Env): Check {
+  const base = { id: "PAYMENT_PATH", area: "pagamento", label: "Forma de pagamento (só Checkout Pro)", ref: "R-06" };
+  const direct = env.PAYMENT_DIRECT_CHARGE_ENABLED === "true";
+  const checkoutPro = env.CHECKOUT_PRO_ENABLED === "true";
+  if (direct) return { ...base, status: "WARNING", detail: "cobrança DIRETA ligada (PAYMENT_DIRECT_CHARGE_ENABLED=true) — decisão do dono (10/10/2026): pagamento só pela página do Mercado Pago" };
+  if (!checkoutPro) return { ...base, status: "BLOCKED", detail: "nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambiente e conta esperados)" };
+  return { ...base, status: "READY", detail: "só Checkout Pro (Pix e cartão na página do Mercado Pago); cobrança direta desligada" };
+}
+/**
+ * Checkout Pro — configuração (sem consultar o gateway). Desligado = READY (padrão). Ligado exige ambiente/conta ESPERADOS;
+ * `homologation` em runtime de produção é BLOQUEADO (credencial de teste com cliente real); `production` exige K1/K6
+ * comprovados e valores observados homologados. Contratos pendentes aparecem no detalhe.
+ */
+export function checkoutProConfigCheck(env: Env): Check {
+  const base = { id: "CHECKOUT_PRO", area: "pagamento", label: "Checkout Pro (Mercado Pago)", ref: "R-06" };
+  const pending = Object.entries(EXTERNAL_CONTRACTS).filter(([, c]) => !c.proven).map(([k]) => k).join(", ");
+  if (env.CHECKOUT_PRO_ENABLED !== "true") return { ...base, status: "READY", detail: `desligado (padrão) — contratos pendentes: ${pending}` };
+  const expected = env.MP_EXPECTED_ENVIRONMENT; const account = env.MP_EXPECTED_ACCOUNT_ID;
+  if (expected !== "homologation" && expected !== "production") return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ENVIRONMENT (homologation|production) — nenhuma sessão é aberta" };
+  if (!account || !/^\d{1,20}$/.test(account)) return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ACCOUNT_ID (id numérico da conta vendedora) — nenhuma sessão é aberta" };
+  if (expected === "homologation" && isProdRuntime(env)) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
+  const blockers = productionBlockers(expected);
+  if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/CHECKOUT_PRO.md §5)` };
+  return { ...base, status: expected === "homologation" ? "WARNING" : "READY", detail: `ligado em ${expected} (conta ${account}) — contratos pendentes: ${pending}` };
+}
+/** Checkout Pro — sessões e cobranças que exigem atenção humana (sem efeito automático). */
+async function checkoutProPendingCheck(): Promise<Check> {
+  const s = await checkoutSessionAttentionCounts();
+  const c = await checkoutChargeAttentionCounts();
+  const parts = [s.unknown ? `${s.unknown} sessão(ões) com criação não confirmada (pode existir link pagável — não ofereça outro)` : "",
+    s.envMismatch ? `${s.envMismatch} sessão(ões) com conta/ambiente divergente (link não entregue)` : "",
+    s.termElapsed ? `${s.termElapsed} sessão(ões) com prazo vencido em pedido aguardando/cancelado (ainda podem receber pagamento — K2)` : "",
+    c.held ? `${c.held} cobrança(s) RETIDA(S) sem efeito (identidade, conta, ambiente, moeda, valor ou meio divergente)${c.orphans ? `, ${c.orphans} sem sessão local` : ""}` : "",
+    c.disputes ? `${c.disputes} cobrança(s) em disputa no Mercado Pago (expedição bloqueada)` : ""].filter(Boolean);
+  return { id: "CHECKOUT_PRO_PENDING", area: "pagamento", label: "Checkout Pro sem pendências", status: parts.length ? "WARNING" : "READY",
+    detail: parts.length ? `${parts.join("; ")} — confira em Pedidos (painel do pedido) e no painel do Mercado Pago` : "nenhuma sessão ou cobrança pendente" };
 }
 /** R-37: cobrança com resultado não confirmado (pode existir no gateway sem a resposta ter chegado). */
 async function paymentsCheck(): Promise<Check> {
@@ -206,11 +274,12 @@ async function legalChecks(): Promise<Check[]> {
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck());
+    checks.push(await databaseTimezoneCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

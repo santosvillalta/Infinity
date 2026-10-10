@@ -36,6 +36,19 @@ let c: PgClient;
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
   { env: { ...process.env, DATABASE_URL: tmpUrl }, stdio: "pipe", encoding: "utf8" });
 const one = async <T,>(sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows[0] as T;
+/**
+ * Espera as OUTRAS sessões saírem do banco temporário: o `end()` do cliente volta antes de o servidor apagar a sessão do
+ * `pg_stat_activity` (no CI isso já deixou uma sessão encerrada na conta). Falha explícita se não drenar em 5 s — nunca
+ * segue com uma sessão a mais.
+ */
+async function waitDrained(client: PgClient, filter = "") {
+  for (let i = 0; i < 250; i++) {
+    const [{ n }] = (await client.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()${filter}`)).rows as { n: number }[];
+    if (n === 0) return;
+    await new Promise((res) => setTimeout(res, 20));
+  }
+  throw new Error("as outras sessões do banco temporário não saíram em 5 s");
+}
 async function runDown(sql: string, client: PgClient = c) {
   try { await client.query(sql); return null; }
   catch (e) { await client.query("ROLLBACK"); return (e as Error).message; }
@@ -288,11 +301,7 @@ describe("9 — rollback fail-closed", () => {
       await w.query("ROLLBACK");
       expect(await snapshot()).toEqual(before);
     } finally { await w.end(); }
-    for (let i = 0; i < 50; i++) {                                     // a sessão encerrada some do pg_stat_activity
-      const [{ n }] = (await c.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'`)).rows as { n: number }[];
-      if (n === 0) break;
-      await new Promise((res) => setTimeout(res, 20));
-    }
+    await waitDrained(c, ` AND backend_type = 'client backend'`);      // a sessão encerrada some do pg_stat_activity
   });
 
   it("(3ª revisão, item 5) ROLES distintas: operador com DDL e SEM pg_read_all_stats + conexão da APLICAÇÃO (ociosa e com transação aberta) ⇒ todos recusam antes de qualquer mudança", async () => {
@@ -310,21 +319,20 @@ describe("9 — rollback fail-closed", () => {
     const a = as(app, "app-ficticia"); const o = as(op, "op-ficticia");
     await a.connect(); await o.connect();
     try {
-      // o defeito, isolado: a guarda ANTIGA (só backend_type = 'client backend') não enxerga a sessão da aplicação
-      const vis = (await o.query(`SELECT count(*) FILTER (WHERE backend_type = 'client backend')::int AS old, count(*) FILTER (WHERE backend_type = 'client backend' OR backend_type IS NULL)::int AS now
-        FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`)).rows[0] as { old: number; now: number };
-      expect(vis).toEqual({ old: 0, now: 1 });
+      // o defeito, isolado: a guarda ANTIGA (só backend_type = 'client backend') não enxerga a sessão da aplicação; a NOVA
+      // enxerga. Medido PELO PID da aplicação: não depende de a sessão encerrada de `c` ainda aparecer (o `end()` volta antes
+      // de o servidor apagá-la) nem de outro processo no banco.
+      const appPid = (await a.query("SELECT pg_backend_pid() AS pid")).rows[0]!.pid as number;
+      const vis = (await o.query(`SELECT (backend_type = 'client backend') IS TRUE AS old, (backend_type = 'client backend' OR backend_type IS NULL) AS now
+        FROM pg_stat_activity WHERE datname = current_database() AND pid = $1`, [appPid])).rows[0] as { old: boolean; now: boolean };
+      expect(vis).toEqual({ old: false, now: true });
       for (const sql of [DOWN_15, DOWN_14, DOWN_13, DOWN_12, DOWN_11, DOWN_10, DOWN_09, DOWN_08, DOWN_07]) expect(await runDown(sql, o)).toMatch(/outras sessões conectadas/);   // ociosa
       await a.query("BEGIN"); await a.query(`UPDATE orders SET updated_at = updated_at WHERE id = (SELECT id FROM orders LIMIT 1)`);
       for (const sql of [DOWN_15, DOWN_14, DOWN_13, DOWN_12, DOWN_10]) expect(await runDown(sql, o)).toMatch(/outras sessões conectadas/);                      // transação aberta
       await a.query("ROLLBACK");
     } finally { await a.end(); }
     try {
-      for (let i = 0; i < 100; i++) {                                    // a sessão encerrada some da visão do operador
-        const [{ n }] = (await o.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`)).rows as { n: number }[];
-        if (n === 0) break;
-        await new Promise((res) => setTimeout(res, 20));
-      }
+      await waitDrained(o);                                              // a sessão encerrada some da visão do operador
       // controle positivo: sem a aplicação, o operador passa a drenagem e para na PRÓXIMA guarda (sequência) — nada aplicado
       expect(await runDown(DOWN_09, o)).toMatch(/reverta antes a migration 20261010/);
     } finally { await o.end(); }

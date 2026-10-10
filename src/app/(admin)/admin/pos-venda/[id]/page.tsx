@@ -6,7 +6,8 @@ import { hasPermission } from "@/modules/auth/rbac";
 import { getAfterSales } from "@/modules/after-sales/after-sales.service";
 import { listAttachments } from "@/modules/after-sales/attachments.service";
 import { getReturnForAdmin } from "@/modules/returns/returns.service";
-import { listRefunds, refundSummary, returnRefundCeiling } from "@/modules/payments/refunds.service";
+import { listObservedProviderRefunds, listRefunds, refundSummary, returnRefundCeiling } from "@/modules/payments/refunds.service";
+import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { reverseLabelProviders, selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { getStock } from "@/modules/inventory/inventory.service";
@@ -19,7 +20,7 @@ import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textare
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
-  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction } from "../actions";
+  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction, recordUnknownRefundReviewAction, observedRefundNoteAction } from "../actions";
 import { RefundEntry } from "@/components/admin/refund-entry";
 
 export const dynamic = "force-dynamic";
@@ -62,8 +63,8 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
   const next = AFTER_SALES_TRANSITIONS[status];
   const back = `/admin/pos-venda/${r.id}`;
   const shipment = await db.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { id: true, provider: true, serviceName: true, trackingCode: true, trackingUrl: true, trackingProvider: true, trackingSyncedAt: true, trackingError: true, status: true } });
-  const [rc, summary, refunds, photos, shipEvents] = await Promise.all([
-    r.type === "return" ? getReturnForAdmin(user, r.id) : null, refundSummary(o.id), listRefunds(o.id), listAttachments(r.id),
+  const [rc, summary, refunds, observed, photos, shipEvents] = await Promise.all([
+    r.type === "return" ? getReturnForAdmin(user, r.id) : null, refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), listAttachments(r.id),
     shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }) : [],
   ]);
   const rship = rc?.shipments.find((x) => x.status !== "cancelled") ?? null;
@@ -116,6 +117,8 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
                   description="Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro."
                   preview={[{ label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Cancelado" }, { label: "Solicitação", before: "Aprovada", after: "Concluída" }]}>
                   <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
+              // A-10: pedido pago pelo Checkout Pro — sem estorno pela Infinity; orientação (cancelamento após estorno no painel = simulado)
+              : summary?.refundChannel === "provider_panel" ? <CheckoutProRefundNotice cancellation />
               : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === "unknown" || x.status === "processing"))
                 ? <Feedback kind="warning">O estorno deste cancelamento ainda não tem resultado confirmado pelo Mercado Pago. NÃO execute de novo: o valor está reservado. Use “Verificar situação no Mercado Pago” em Reembolso.</Feedback>
               : canRefund && summary && summary.availableCents > 0
@@ -203,14 +206,16 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
             </OpsAction>)}</div>)}
         </Section>}
 
-        {summary && (refunds.length > 0 || (rc && ceiling != null && canRefund)) && <Section title="Reembolso">
+        {summary && (refunds.length > 0 || observed.length > 0 || (rc && ceiling != null && canRefund)) && <Section title="Reembolso">
           <p className="text-sm">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
-          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} back={`/admin/pos-venda/${r.id}`}>
+          {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pos-venda/${r.id}`}>
             {x.status === "manual_pending" && canRefund && <>
               <form action={confirmManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" className="min-h-11 sm:min-h-9">Confirmar que devolvi</Button></form>
               <form action={cancelManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar estorno pendente</Button></form></>}
           </RefundEntry>)}</ul>}
-          {rc && ceiling != null && canRefund && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className="mt-3">
+          <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pos-venda/${r.id}`} />
+          {rc && ceiling != null && summary.refundChannel === "provider_panel" && <div className="mt-3"><CheckoutProRefundNotice /></div>}
+          {rc && ceiling != null && canRefund && summary.refundChannel === "infinity" && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className="mt-3">
             <OpsAction action={refundAction} title="Reembolsar devolução" submitLabel="Reembolsar" danger actionKey="refund.execute"
               description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}
               preview={[{ label: "Disponível para esta devolução", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: "− valor informado" }, { label: "Já reembolsado nesta devolução", before: brl(returnedCents), after: "+ valor informado" }]}>

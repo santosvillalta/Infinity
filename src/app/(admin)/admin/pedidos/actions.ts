@@ -1,4 +1,5 @@
 "use server";
+import { verifyCheckoutSessionAsAdmin } from "@/modules/payments/checkout-charges.service";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
@@ -75,5 +76,16 @@ export async function verifyExceptionAction(fd: FormData) {
   done(id, await runAdminAction(async (u) => {
     const r = await verifyExceptionAtGateway(u, String(fd.get("exceptionId") ?? ""));
     if (!r.resolved && !r.already) warning = "O Mercado Pago ainda mostra o valor como recebido. A pendência continua aberta.";
+  }), warning);
+}
+
+/** Checkout Pro — "Verificar no Mercado Pago" de uma sessão: só CONSULTA (preferência desconhecida + cobranças); nada é criado. */
+export async function verifyCheckoutSessionAction(fd: FormData) {
+  const id = String(fd.get("orderId"));
+  let warning: string | undefined;
+  done(id, await runAdminAction(async (u) => {
+    const r = await verifyCheckoutSessionAsAdmin(u, String(fd.get("sessionId") ?? ""));
+    if (r.charges.status === "skipped") warning = "Verificado há poucos segundos — aguarde um instante antes de consultar de novo.";
+    else if (!r.charges.complete) warning = "Consulta inconclusiva (Mercado Pago indisponível ou lista incompleta) — nada foi concluído pela ausência. A verificação automática continua.";
   }), warning);
 }
