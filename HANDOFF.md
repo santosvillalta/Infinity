@@ -3,7 +3,7 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 ~20:55 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-10 ~21:15 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
@@ -31,10 +31,17 @@
 
 ### Fila autorizada (mesmo critério do §10)
 1. #30 R-52 — **integrado** (`df99680`, 20:41 UTC).
-2. #31 registro R-83 – R-98 — `main` incorporada em `e4a5efe` (o Git juntou sozinho e duplicou as decisões das 19:45;
-   fiquei com o texto do #31 e marquei #29/#30 como feitos); CI rodando → merge.
-3. #32 R-82 — CI do `7a25cfb` rodando; depois do #31: incorporar a `main`, CI, merge.
-4. Bloqueios de produção R-83 – R-86 (`claude/production-blockers`, `ad6c5e1`; plano e teste já escritos).
+2. #31 registro R-83 – R-98 — **integrado** (`1b568e7`, 21:03 UTC).
+3. #32 R-82 — `main` com #29/#30 incorporada em `8b097c7` (o #31 é só doc, sem conflito, nenhum teste lê esses docs); CI
+   rodando → merge.
+4. **PR #33** bloqueios de produção R-83 – R-86 (`claude/production-blockers`, head `5a9f350`). Feito: implementação
+   (`b3c565b`), docs e evidência (`5a9f350`); teste escrito antes 9/10 falhando → 10/10; prova real de subida
+   (`next start`; standalone não gera no Windows por causa do lockfile do repositório pai). **Falta:** CI (rodando), revisão
+   independente (subagente Opus 5.5 rodando; banco próprio `infinity_review_test` na porta 5442; comentário no PR + cópia em
+   `side-session-notes/.../revisao-pr33-resultado.md`) e **aprovação do dono** para 4 linhas novas na tela Status do painel
+   (capturas em `side-session-notes/.../capturas-pr33-status/`, pedido enviado à coordenação ~21:12).
+   Desvios do plano (no doc, todos do lado seguro): `.env.example` mantém o `AUTH_SECRET` de exemplo (Auth.js exige segredo
+   até em dev; produção recusa); adapters de teste usam `assertNotProductionRuntime`; teste confere `reason`, não a mensagem.
 5. R-87 (A1), R-88 (A2), R-90 (G3); R-89 só com aprovação visual.
 6. "Entrar com o Google" (clientes).
 7. Baixos R-91 – R-98 + acabamento do #29.
@@ -47,6 +54,10 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
   E2E nas portas 3240–3259, só em 127.0.0.1, URL `http://localhost:PORTA`.
 - 2 falhas conhecidas e alheias no Windows em `tests/db/ops.test.ts` (regex `\n` × CRLF; `export.sh` sem zip).
 - Economia: o CI do GitHub é a prova principal; localmente só as suítes afetadas.
+- Worktrees extras desta sessão (pasta de rascunho, caminho LONGO): `handoff-wt` (este arquivo) e `merge-wt` (merges de PR).
+  O `check-doc-links.py` dá falso "quebrado" ali (limite de 260 caracteres do Windows): rodar a checagem no worktree principal.
+- Servidor de captura do painel: `.claude/launch.json` local (`arq-status-3241`, Git Bash explícito) + seed no banco `_test`;
+  conta do seed `admin@infinity.local`.
 
 ### Registro desta sessão
 | Hora (UTC) | Etapa | Resultado |
@@ -54,6 +65,10 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
 | 20:38 | Assumiu; conferiu GitHub: heads de #30/#31/#32 iguais ao handoff; CI #30 e #31 verdes; #32 rodando | — |
 | 20:41 | Merge do #30 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38083225066` verde no `3ebc747`; junção com `49a4930` conferida localmente) | `main` = `df99680` |
 | 20:50 | #31: `main` incorporada (`e4a5efe`), links da doc OK | CI rodando |
+| 21:01 | #32: `main` incorporada (`8b097c7`) | CI rodando |
+| 21:03 | Merge do #31 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38084806401` verde no `e4a5efe`). CI pós-merge do `df99680` (#29+#30) verde | `main` = `1b568e7` |
+| 21:07 | PR #33 aberto (R-83 – R-86) | CI + revisão independente rodando |
+| 21:12 | Capturas da tela Status (computador e celular) → pedido de aprovação do dono à coordenação | aguardando |
 
 ---
 
