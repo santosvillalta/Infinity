@@ -73,11 +73,11 @@
 | **Fiscal / NF-e** (R-39) | **não existe emissão fiscal**; o site NÃO é operacional para venda real sem ela | Stage 27 ([`NEXT_STEPS.md`](NEXT_STEPS.md)) |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
-| R-40 | **latente**: só vale para a cobrança direta (desligada); o Checkout Pro já envia a validade alinhada à reserva | se a cobrança direta for religada |
+| R-40 | Checkout Pro: validade do pagamento = reserva + 30 min e a reserva não é estendida → pagamento tardio possível (realoca ou exceção visível); se o MP respeita a validade é K2 | homologação (K2/H-04) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| **R-83** (HIGH) | a prontidão pode dizer PRONTO sem fiscal, backup e alertas | PR de bloqueios de produção (ordem 2) |
-| R-84, R-85, R-86 | identidade do runtime / `homologation` em produção; segredo público aceito na subida; cobrança direta só aviso | PR de bloqueios de produção (ordem 2) |
-| R-87, R-88 | checkout sem login altera conta confirmada; sem teto de tentativas de código | decididos pelo dono (~20:10); PRs próprios (rito completo) |
+| **R-83** (HIGH) | a prontidão pode dizer PRONTO sem fiscal, backup e alertas | PR de bloqueios de produção (fila, ordem 4) |
+| R-84, R-85, R-86 | identidade do runtime / `homologation` em produção; segredo público aceito na subida; cobrança direta só aviso | PR de bloqueios de produção (fila, ordem 4) |
+| R-87, R-88 | checkout sem login altera conta confirmada; sem teto de tentativas de código | decididos pelo dono (~20:05); PRs próprios (rito completo) |
 | R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) |
 | R-91 – R-98 | baixos da revisão do sistema | depois dos anteriores |
 | R-82 | acompanhamento da revisão do #25: ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria, testes de pedido/frete do checkout | PR de acompanhamento (toca autenticação: revisão independente) |
@@ -98,14 +98,15 @@ Situação detalhada, SHA e CI: página de cada PR.
 | feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
 | 1 | #30 | R-52: produção não sobe sem a política de IP (decisão do dono) | revisão independente; CI |
 | 2 | este PR | registro dos achados da revisão do sistema (R-83 – R-98) e status corrigidos | revisão; CI |
-| 3 | (a abrir) | R-82: testes e rótulo da auditoria do #25 (autorizado) | — |
+| 3 | #32 | R-82: testes e rótulo da auditoria do #25 (autorizado) | revisão independente; CI |
 | 4 | (a abrir) | bloqueios de produção: R-83, R-84, R-85, R-86 | — |
 | 5 | (a abrir) | R-87, R-88 (decididos), R-90 (procedimento), R-89 (aprovação visual) | — |
-| 6 | (a abrir) | baixos R-91 – R-98 | — |
+| 6 | (a abrir) | "Entrar com o Google" para clientes (pedido do dono, ~20:15; depois de R-87 e R-88) | rito completo; aprovação visual do botão |
+| 7 | (a abrir) | baixos R-91 – R-98 | — |
 | paralelo | #29 | melhorias visuais de UI/UX (outra sessão) | **aprovação visual do dono** |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
-Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #25, #26 e #27.
+Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #25, #26, #27 e #28.
 
 ## Decisões do dono do projeto
 Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
@@ -115,7 +116,14 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 - **R-71**: corrigir (PR #21). **Sequência** do arquiteto aprovada (segurança antes da homologação). **IA**: estacionada.
 - **Visual do orçamento** (#12/#13): aprovado pelo dono (registro no PR #12). **Visual do #9**: aprovado (~12:50 UTC).
 - **R-72 (resíduo)**: fazer "texto só depois do envio" (PR #26); visual aprovado pelo dono (~14:55 UTC, registro no PR #26).
-- **10/10, ~20:10 UTC (revisão do sistema):** R-87 — o pedido feito sem login com o e-mail de uma conta confirmada aparece
+- **10/10, ~19:45 UTC:** #27 **mantido**; **R-52: em produção, recusar subir** sem a política de IP (PR #30); **R-82
+  autorizado**. Bateria final e revisão do sistema valem para a `main` atual; **antes do lançamento, refazê-las depois que o
+  #29 (UI/UX) e a Infinity AI entrarem.**
+- **10/10, ~20:15 UTC:** nova tarefa — **"Entrar com o Google" para CLIENTES** (painel inalterado; Apple depois), depois de
+  R-87 e R-88: OIDC com PKCE, `state` e `nonce`; ID token validado no servidor; vínculo pelo `sub` em tabela própria (e-mail
+  existente só com `email_verified`); só nome e e-mail; migration `20261028`+; rito completo, provedor falso nos testes,
+  item na prontidão, aprovação visual do botão e guia para criar o cliente OAuth.
+- **10/10, ~20:05 UTC (revisão do sistema):** R-87 — o pedido feito sem login com o e-mail de uma conta confirmada aparece
   na conta **marcado, sem endereço, observação nem Pagar**, e a conta nunca é alterada; R-88 — **teto de 10 tentativas
   erradas por e-mail e finalidade em 24 h**; R-90 — **por ora, cancelar e refazer**; ordem de correção autorizada com o
   mesmo critério de merge (mudança visual só com aprovação do dono).
@@ -130,9 +138,6 @@ Pendentes:
    teste (`RODAR_LOCAL.md`, integrado no PR #27).
 5. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
    confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
-6. **R-52 — produção sem política de IP:** recusar subir em produção com `CLIENT_IP_SOURCE=none`, ou só avisar no boot?
-   (hoje a prontidão marca BLOQUEADO, mas o app sobe). Um balde global de reserva não é recomendado (travaria as vendas).
-7. **#27 integrado fora da ordem** (antes do #25): manter (recomendado; sem conflito nem dependência) ou reverter.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.

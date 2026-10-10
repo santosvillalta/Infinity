@@ -230,7 +230,8 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
      Mercado Pago; devolver por lá se não for devida; registrar a decisão. Nada é aplicado automaticamente.
   3. *Disputa aberta:* não preparar/enviar (bloqueado); acompanhar no Mercado Pago; efeitos financeiros só com K4.
   4. *Segunda aprovação:* exceção "Cobrança no Mercado Pago sem vínculo" já existente — estornar **no painel do Mercado Pago**
-     (A-10: o servidor recusa estorno de Checkout Pro); a conciliação reflete o estorno no pedido.
+     (A-10: o servidor recusa estorno de Checkout Pro); no pedido, "Verificar devolução no Mercado Pago" consulta e reflete o
+     estorno. Estorno externo total e a notificação real ainda não foram provados (R-45).
 - **Readiness:** `CHECKOUT_PRO` (configuração) e `CHECKOUT_PRO_PENDING` (sessões incertas, cobranças retidas/sem sessão,
   disputas). Alerta ativo (e-mail/observabilidade) continua em R-23.
 

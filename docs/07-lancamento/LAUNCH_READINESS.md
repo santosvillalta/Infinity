@@ -11,9 +11,9 @@ R-04 e R-01 (abaixo): **R-83** — a própria `pnpm ops:readiness` pode responde
 só ela como portão até a correção); **R-84** — identidade do runtime não conferida e Checkout Pro aceita `homologation` em
 produção; **R-85** — o app sobe com segredo público; **R-86** — religar a cobrança direta é só aviso; **R-87/R-88** — acesso
 (checkout sem login altera conta; sem teto de tentativas de código); **R-89/R-90** — pagamento (convite a pagar de novo;
-pedido sem saída com sessão vencida/desconhecida); **R-52** (produção sem política de IP: o servidor passa a recusar
-subir — PR #30); **R-07** (e-mail real), **R-08** (LGPD), **R-23** (alertas) e os contratos **K1/K6** do Checkout Pro.
-As contagens desta página (Vitest, bloqueantes, jobs) são da auditoria de 28/09; as atuais estão no CI (run 136, `a401ea6`:
+pedido sem saída com sessão vencida/desconhecida); **R-52** (produção sem política de IP: o servidor passará a recusar
+subir quando o PR #30 entrar); **R-07** (e-mail real), **R-08** (LGPD), **R-23** (alertas) e os contratos **K1/K6** do Checkout Pro.
+As contagens desta página (Vitest e bloqueantes) são da auditoria de 28/09 (a linha Jobs já foi atualizada); as atuais estão no CI (run 136, `a401ea6`:
 typecheck, lint, Vitest, build e E2E verdes). Antes do lançamento, a bateria final é refeita depois do PR #29 e da IA.
 
 O núcleo transacional está bem construído e testado (Vitest 988/988; CI Linux do GitHub Actions verde de ponta a ponta
