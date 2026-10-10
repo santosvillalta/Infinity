@@ -22,7 +22,7 @@ async function main() {
   const sent: string[] = [];
   setEmailSenderForTests({ id: "t", isConfigured: () => true, send: async (m) => { sent.push(m.text); return { id: null }; } });
   const email = `duravel.${Date.now()}@exemplo.com`;
-  const q = await db.quote.create({ data: { name: "Durabilidade", email, phone: "11999999999", status: "sent", validUntil: new Date(Date.now() + 86_400_000) } });
+  const q = await db.quote.create({ data: { name: "Durabilidade", email, phone: "11999999999", status: "sent", sentAt: new Date(), validUntil: new Date(Date.now() + 86_400_000) } });
   const numero = String(q.number);
   await Auth.requestQuoteAccessCode({ quoteNumber: numero, email }, { ip: null });
   await Auth.settleQuoteCodeIssuesForTests();

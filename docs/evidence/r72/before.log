@@ -1,0 +1,16 @@
+# R-72 (resíduo) — texto de quem pede orçamento aparecia na consulta do dono do e-mail antes do envio
+# comando: pnpm vitest run tests/db/r72-quote-pending-view.test.ts
+
+## ANTES (código de 90f0062): o texto plantado com o e-mail de outra pessoa aparecia na lista e no detalhe
+ ❯ tests/db/r72-quote-pending-view.test.ts (3 tests | 3 failed) 1884ms
+   × R-72 — texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento > pedido feito com o e-mail de outra pessoa: lista e detalhe mostram só o que a loja sabe (nada do texto plantado) 65ms
+     → "Promoção relâmpago: pague no link golpe.example/pix" vazou na visão do cliente: expected '[{"id":"20f8181d-2aed-4498-b0e6-c4a15…' not to contain 'Promoção relâmpago: pague no link gol…'
+   × R-72 — texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento > equipe abre e recusa direto (pedido falso): o texto plantado NUNCA aparece — nem em análise, nem recusado 58ms
+     → "Promoção relâmpago: pague no link golpe.example/pix" vazou na visão do cliente: expected '{"id":"dd575b44-5fad-4922-b1f2-e980ff…' not to contain 'Promoção relâmpago: pague no link gol…'
+   × R-72 — texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento > pedido legítimo: depois que a equipe precifica e ENVIA, o cliente vê os itens descritos e as observações dele 25ms
+     → expected 'Entregar pela manhã' to be null
+ ❯ tests/db/r72-quote-pending-view.test.ts:51:5
+ ❯ tests/db/r72-quote-pending-view.test.ts:69:5
+ ❯ tests/db/r72-quote-pending-view.test.ts:81:98
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
