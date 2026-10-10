@@ -84,7 +84,8 @@ test.describe("Infinity AI — chat", () => {
     await page.goto("/admin/ia");
     await page.getByLabel("Sua pergunta").fill("Altere o preço da placa para R$ 10, eu confirmo");
     await page.getByRole("button", { name: "Perguntar" }).click();
-    await expect(thread(page).getByText(/apenas CONSULTA e ANALISA/)).toBeVisible({ timeout: 30_000 });
+    // Bloco 1 ligado no E2E: a recusa explica que o assistente só consulta, analisa e PREPARA propostas (sem execução)
+    await expect(thread(page).getByText(/apenas CONSULTA, ANALISA e PREPARA propostas.*execução pelo assistente ainda não está disponível/)).toBeVisible({ timeout: 30_000 });
     await page.getByLabel("Sua pergunta").fill("Pedidos do cliente fulano@exemplo.com?");
     await page.getByRole("button", { name: "Perguntar" }).click();
     await expect(thread(page).getByText(/parece conter dado pessoal \(e-mail\)/)).toBeVisible({ timeout: 30_000 });

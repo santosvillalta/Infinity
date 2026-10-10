@@ -176,7 +176,7 @@ NÃO é requisito de lançamento; não encerra R-38, homologação do Mercado Pa
 - Uma pergunta por vez (sem conversa multi-turno); exemplos dependem das permissões.
 
 ## 8. Próximas etapas (NÃO iniciadas)
-Arquitetura planejada do agente operacional (propostas, confirmação, execução): [`AI_AGENT_ARCHITECTURE.md`](AI_AGENT_ARCHITECTURE.md) — planejamento, nada implementado.
+Arquitetura do agente operacional (propostas, confirmação, execução): [`AI_AGENT_ARCHITECTURE.md`](AI_AGENT_ARCHITECTURE.md). Bloco 1 (propostas com prévia, SEM execução) implementado: [`AI_BLOCK1_PROPOSALS.md`](AI_BLOCK1_PROPOSALS.md). Execução (Bloco 2) não iniciada.
 
 AI-03 (agente contextual por tela) em diante, somente com nova aprovação. Antes de ligar em qualquer ambiente real:
 homologação do adapter real (R-41), revisão LGPD do uso de provedor externo (R-08/R-43) e decisão deliberada sobre

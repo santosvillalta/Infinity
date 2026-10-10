@@ -31,7 +31,8 @@ export const JOBS: JobDef[] = [
   { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
   // 26C.3: estornos com resultado desconhecido/processando antigo — só CONSULTA o gateway (backoff por estorno; lote limitado)
   { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
-  // Infinity AI: APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias. Não toca ledger nem auditoria.
+  // Infinity AI: APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias; Bloco 1: expira propostas
+  // vencidas e apaga as terminais com mais de 30 dias (lotes limitados, SKIP LOCKED). Não toca ledger nem auditoria.
   { name: "purge-ai-history", lockKey: 22_009, everySeconds: 3600, run: () => purgeAiHistory() },
 ];
 

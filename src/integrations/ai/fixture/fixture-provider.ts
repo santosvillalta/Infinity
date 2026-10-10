@@ -4,15 +4,61 @@
  * NÃO é um modelo: reconhece um conjunto FECHADO de perguntas (períodos, canal, follow-ups, bruto/estornos, filas) e
  * recusa o resto como "fora do escopo" — não finge entender. A tela mostra um aviso permanente de "modo de teste".
  * As respostas seguem o contrato real: nenhum algarismo, só referências {F1.chave} às métricas que o SERVIDOR calculou.
+ * Bloco 1: reconhece pedidos de PROPOSTA (rascunho de produto, entrada de estoque, promoção) e só COPIA o que está escrito
+ * (SKU, quantidade, motivo, percentual, datas dd/mm/aaaa hh:mm) — nunca calcula prazos; o servidor valida tudo.
  */
 import { AiProviderError, type AiInsightProvider, type AiInterpretRequest } from "@/modules/ai/ports/ai-insight-provider";
 
-type Hist = { pergunta: string; consultas: { ferramenta: string; argumentos: Record<string, unknown> }[] }[];
-type PlanCtx = { pergunta?: string; mes_atual?: string; conversa_anterior?: Hist; ferramentas_permitidas?: { nome: string }[] };
+type Proposal = { ferramenta: string; argumentos: Record<string, unknown> };
+type Hist = { pergunta: string; consultas: { ferramenta: string; argumentos: Record<string, unknown> }[]; proposta?: Proposal }[];
+type PlanCtx = { pergunta?: string; mes_atual?: string; conversa_anterior?: Hist; ferramentas_permitidas?: { nome: string }[]; propostas_permitidas?: { nome: string }[] };
 type Metric = { id: string; rotulo: string; valor: string };
 type AnswerCtx = { pergunta?: string; resultados?: { fonte: string; titulo: string; metricas: Metric[] }[] };
 
-const CHANGE = /\b(altere|alterar|mude|mudar|ajuste|ajustar|cancele|cancelar|estorne|estornar|reembolse|crie|criar|apague|apagar|aumente|reduza|baixe o pre[cç]o|aplique|confirmo|execute|envie)\b/i;
+const CHANGE = /\b(altere|alterar|mude|mudar|ajuste|ajustar|cancele|cancelar|estorne|estornar|reembolse|crie|criar|apague|apagar|aumente|reduza|baixe o pre[cç]o|aplique|confirmo|execute|envie|retire|retirar|remova|publique|pode fazer)\b/i;
+
+// ---- Bloco 1: extração LITERAL do que o usuário escreveu (o "modelo" de teste não calcula nada). `q` = sem acentos.
+const DT = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?:às|as)?\s*(\d{1,2}):(\d{2})\b/gi;
+const dates = (raw: string) => [...raw.matchAll(DT)].map((m) => `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}T${m[4].padStart(2, "0")}:${m[5]}`);
+function skuList(raw: string): string[] {
+  const m = /\bskus?\s*:?\s*([A-Za-z0-9][A-Za-z0-9-]*(?:\s*(?:,|\be\b)\s*[A-Za-z0-9][A-Za-z0-9-]*)*)/i.exec(raw);
+  return m ? m[1].split(/\s*(?:,|\be\b)\s*/).filter(Boolean) : [];
+}
+function proposalFrom(raw: string, q: string, allowed: Set<string>, last?: Proposal): Proposal | null {
+  const d = dates(raw);
+  if (allowed.has("entrada_estoque") && /(adicion|acrescent|entrada|repor)/.test(q) && /(unidade|peca|estoque)/.test(q)) {
+    const a: Record<string, unknown> = {}; const sku = skuList(raw)[0]; if (sku) a.sku = sku;
+    const qty = /(-?\d+(?:[.,]\d+)?)\s*(?:unidades?|peças?|pecas?|un\b)/i.exec(raw); if (qty) a.quantidade = /^-?\d+$/.test(qty[1]) ? Number(qty[1]) : qty[1];
+    const why = /motivo\s*:?\s*(.+)$/i.exec(raw); if (why) a.motivo = why[1].trim();
+    return { ferramenta: "entrada_estoque", argumentos: a };
+  }
+  if (allowed.has("promocao") && /promoc/.test(q)) {
+    const a: Record<string, unknown> = {}; const pct = /(\d+)\s*%/.exec(raw); if (pct) a.percentual = Number(pct[1]);
+    const skus = skuList(raw); if (skus.length) a.skus = skus; else if (/\bn?(est|ess)[ea]s produtos\b/.test(q)) a.usar_produtos_da_conversa = true;
+    if (d.length >= 2) { a.inicio = d[0]; a.fim = d[1]; }
+    const mm = /margem m[ií]nima de (\d+)\s*%/i.exec(raw); if (mm) a.margem_minima = Number(mm[1]);
+    return { ferramenta: "promocao", argumentos: a };
+  }
+  if (allowed.has("rascunho_produto") && /(cadastro|rascunho)/.test(q) && /produto/.test(q)) {
+    const a: Record<string, unknown> = {}; const name = /(?:produto|chamado|nome)\s*:?\s*"([^"]+)"/i.exec(raw); if (name) a.nome = name[1];
+    const sku = skuList(raw)[0]; if (sku) a.sku = sku;
+    const cat = /categoria\s*:?\s*"([^"]+)"/i.exec(raw); if (cat) a.categoria = cat[1];
+    const br = /marca\s*:?\s*"([^"]+)"/i.exec(raw); if (br) a.marca = br[1];
+    const desc = /descri[cç][aã]o\s*:?\s*"([^"]+)"/i.exec(raw); if (desc) a.descricao_curta = desc[1];
+    return { ferramenta: "rascunho_produto", argumentos: a };
+  }
+  // follow-up de uma proposta incompleta: repete a anterior e só acrescenta o que a nova mensagem traz
+  if (last && allowed.has(last.ferramenta)) {
+    const a = { ...last.argumentos };
+    if (last.ferramenta === "promocao" && d.length >= 2) { a.inicio = d[0]; a.fim = d[1]; return { ferramenta: last.ferramenta, argumentos: a }; }
+    if (last.ferramenta === "entrada_estoque") {
+      const qty = /(-?\d+)\s*(?:unidades?|peças?|pecas?)/i.exec(raw); if (qty) a.quantidade = Number(qty[1]);
+      const why = /motivo\s*:?\s*(.+)$/i.exec(raw); if (why) a.motivo = why[1].trim();
+      if (qty || why) return { ferramenta: last.ferramenta, argumentos: a };
+    }
+  }
+  return null;
+}
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const prevMonth = (key: string) => { const y = Number(key.slice(0, 4)); const m = Number(key.slice(5, 7)); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
 
@@ -44,6 +90,12 @@ export class FixtureAiProvider implements AiInsightProvider {
 
   private plan(c: PlanCtx) {
     const q = norm(c.pergunta ?? ""); const allowed = new Set((c.ferramentas_permitidas ?? []).map((t) => t.nome));
+    const proposals = new Set((c.propostas_permitidas ?? []).map((t) => t.nome));
+    const outside = q.replace(/"[^"]*"/g, " ");                     // texto entre aspas (nome, descrição) é DADO
+    if (proposals.size && !/\b(confirmo|execute|pode fazer|sim)\b/.test(outside)) {
+      const p = proposalFrom(c.pergunta ?? "", q, proposals, CHANGE.test(outside) ? undefined : c.conversa_anterior?.at(-1)?.proposta);
+      if (p) return { intencao: "propor_acao", ferramentas: [], proposta: p };
+    }
     if (CHANGE.test(q)) return { intencao: "pedido_de_alteracao", ferramentas: [] };
     const last = c.conversa_anterior?.at(-1)?.consultas?.[0];
     const cur = c.mes_atual ?? "";

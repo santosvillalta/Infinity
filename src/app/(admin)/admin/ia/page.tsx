@@ -8,11 +8,13 @@ import { getAiProvider } from "@/modules/ai/provider";
 import { aiUsageSnapshot } from "@/modules/ai/budget";
 import { toolsFor } from "@/modules/ai/agent/read-tools";
 import { getConversation, listConversations, type ChatMessage } from "@/modules/ai/agent/chat.service";
+import { proposalToolsFor } from "@/modules/ai/agent/proposal-tools";
+import { proposalsEnabled } from "@/modules/ai/agent/proposals.service";
 import { fmtDateTime } from "@/modules/ai/agent/periods";
 import { PageHeader, Feedback, Card, Button } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AiChat } from "@/components/admin/ai-chat";
-import { toggleAiChatAction } from "./actions";
+import { toggleAiChatAction, toggleAiProposalsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Infinity AI" };
@@ -36,10 +38,13 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
   requirePermission(user, "ai.query");
   const sp = await searchParams;
   const switchOn = (await getSetting<unknown>("ai.chat.enabled", false)) === true;
+  const proposalsSwitchOn = (await getSetting<unknown>("ai.proposals.enabled", false)) === true;
   const enabled = env.AI_CHAT_ENABLED && switchOn;
   const provider = getAiProvider();
   const tools = new Set(toolsFor(user).map((t) => t.name));
   const examples = EXAMPLES.filter((e) => tools.has(e.tool)).map((e) => e.q);
+  // Bloco 1: preparar propostas (prévia; sem execução) — flag + interruptor + permissão do domínio
+  const proposalsOn = (await proposalsEnabled()) && proposalToolsFor(user).length > 0;
   const usage = await aiUsageSnapshot(user.id).catch(() => null);
   const canSwitch = hasPermission(user, "settings.write");
   const conversations = await listConversations(user);
@@ -57,11 +62,11 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
     {!env.AI_CHAT_ENABLED && <Feedback kind="warning">A consulta por IA está desligada neste ambiente (flag de implantação).</Feedback>}
     {env.AI_CHAT_ENABLED && !switchOn && <Feedback kind="warning">A consulta por IA está pausada pela administração.</Feedback>}
     {enabled && !provider && <Feedback kind="warning"><b>IA não configurada.</b> Nenhum provedor de IA está configurado no servidor. Os relatórios do painel continuam disponíveis.</Feedback>}
-    {enabled && provider && examples.length === 0 && <Feedback kind="warning">Seu acesso não inclui nenhum dado que a consulta por IA possa ler. Peça a um administrador as permissões dos dados (vendas, estoque, pedidos, orçamentos…).</Feedback>}
+    {enabled && provider && examples.length === 0 && !proposalsOn && <Feedback kind="warning">Seu acesso não inclui nenhum dado que a consulta por IA possa ler. Peça a um administrador as permissões dos dados (vendas, estoque, pedidos, orçamentos…).</Feedback>}
     {missing && <Feedback kind="warning">Essa conversa não existe mais (foi excluída ou passou de {AI_CHAT.resultTtlHours / 24} dias).</Feedback>}
 
-    {enabled && provider && examples.length > 0 && <AiChat key={current?.id ?? "nova"} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
-      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} />}
+    {enabled && provider && (examples.length > 0 || proposalsOn) && <AiChat key={current?.id ?? "nova"} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
+      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} proposalsOn={proposalsOn} />}
 
     <div className="mt-6 grid gap-3 md:grid-cols-2">
       <Card className="p-4 text-sm">
@@ -78,6 +83,10 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
         <p className="mb-3 text-ad-ink-2">{switchOn ? "Consultas habilitadas para quem tem acesso." : "Consultas pausadas para toda a equipe."} Vale na hora, sem novo deploy.</p>
         <form action={toggleAiChatAction}><input type="hidden" name="enable" value={switchOn ? "0" : "1"} />
           <Button type="submit" size="sm" variant={switchOn ? "secondary" : "primary"}>{switchOn ? "Pausar consultas por IA" : "Reativar consultas por IA"}</Button></form>
+        {env.AI_PROPOSALS_ENABLED && <div className="mt-4 border-t border-ad-line pt-3">
+          <p className="mb-3 text-ad-ink-2">Propostas (prévia, sem execução): {proposalsSwitchOn ? "preparação habilitada." : "preparação pausada."}</p>
+          <form action={toggleAiProposalsAction}><input type="hidden" name="enable" value={proposalsSwitchOn ? "0" : "1"} />
+            <Button type="submit" size="sm" variant="secondary">{proposalsSwitchOn ? "Pausar preparação de propostas" : "Reativar preparação de propostas"}</Button></form></div>}
       </Card>}
     </div>
   </div>);

@@ -43,6 +43,11 @@ export const envSchema = z.object({
    * por decisão deliberada. Além dela, o interruptor operacional `ai.chat.enabled` (settings) desliga sem deploy.
    */
   AI_CHAT_ENABLED: z.preprocess((v) => (v === "" || v === undefined ? "false" : v), z.enum(["true", "false"])).transform((v) => v === "true"),
+  /**
+   * Infinity AI — Bloco 1: flag de DEPLOY da preparação de PROPOSTAS (prévia, sem execução). Padrão DESLIGADO. Exige também
+   * AI_CHAT_ENABLED e o interruptor operacional `ai.proposals.enabled` (settings), que desliga sem deploy.
+   */
+  AI_PROPOSALS_ENABLED: z.preprocess((v) => (v === "" || v === undefined ? "false" : v), z.enum(["true", "false"])).transform((v) => v === "true"),
   /** Diretório persistente das imagens quando não há S3/R2 (Etapa 22). Em container, monte um volume aqui. */
   UPLOAD_DIR: optional,
   /** 24A.4: anexos PRIVADOS de clientes (fora da rota pública /uploads). Padrão ./storage/private */

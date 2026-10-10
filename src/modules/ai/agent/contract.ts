@@ -1,6 +1,7 @@
 /**
  * CONTRATO DO AGENTE — Infinity AI. Duas saídas estruturadas, ambas NÃO confiáveis até passar por aqui:
- *  1. PLANO: quais ferramentas de LEITURA usar (nome da allowlist do usuário + argumentos). O servidor revalida tudo.
+ *  1. PLANO: quais ferramentas de LEITURA usar (nome da allowlist do usuário + argumentos), ou — Bloco 1 — UMA proposta a
+ *     PREPARAR (prévia; nunca execução). O servidor revalida tudo.
  *  2. RESPOSTA: texto DIRETO em que NENHUM número é escrito pelo modelo — números entram só como referência
  *     `{F1.chave}` a uma métrica que o SERVIDOR calculou; o servidor troca a referência pelo valor formatado junto com
  *     o que ele significa (indicador · período · canal). Assim:
@@ -16,23 +17,27 @@ import { AI_CHAT } from "@config/ai";
 import { sanitizeAiText } from "../interpretation";
 import type { MetricFamily, ToolMetric } from "./read-tools";
 
-export const PROMPT_VERSION_CHAT = "chat-r2";
+export const PROMPT_VERSION_CHAT = "chat-r3";
 export const PLAN_OUTPUT = "planejar_consulta";
 export const ANSWER_OUTPUT = "responder_consulta";
 
 // ------------------------------------------------------------------ plano
 export const planSchema = z.object({
-  intencao: z.enum(["consulta", "pedido_de_alteracao", "fora_do_escopo"]),
+  intencao: z.enum(["consulta", "propor_acao", "pedido_de_alteracao", "fora_do_escopo"]),
   ferramentas: z.array(z.object({ nome: z.string().min(1).max(60), argumentos: z.record(z.string(), z.unknown()).optional() }).strict()).max(AI_CHAT.maxToolCallsPerQuestion),
+  /** Bloco 1: UMA proposta a PREPARAR (nunca executar) — só quando a ferramenta foi oferecida a este usuário */
+  proposta: z.object({ ferramenta: z.string().min(1).max(60), argumentos: z.record(z.string(), z.unknown()).optional() }).strict().nullable().optional(),
 }).strict();
 export type Plan = z.infer<typeof planSchema>;
 
-export const planJsonSchema = (allowed: string[]): Record<string, unknown> => ({
+export const planJsonSchema = (allowed: string[], proposals: string[] = []): Record<string, unknown> => ({
   type: "object", additionalProperties: false, required: ["intencao", "ferramentas"],
   properties: {
-    intencao: { type: "string", enum: ["consulta", "pedido_de_alteracao", "fora_do_escopo"] },
+    intencao: { type: "string", enum: proposals.length ? ["consulta", "propor_acao", "pedido_de_alteracao", "fora_do_escopo"] : ["consulta", "pedido_de_alteracao", "fora_do_escopo"] },
     ferramentas: { type: "array", maxItems: AI_CHAT.maxToolCallsPerQuestion, items: { type: "object", additionalProperties: false, required: ["nome"],
       properties: { nome: { type: "string", enum: allowed.length ? allowed : ["nenhuma"] }, argumentos: { type: "object" } } } },
+    ...(proposals.length ? { proposta: { type: "object", additionalProperties: false, required: ["ferramenta"],
+      properties: { ferramenta: { type: "string", enum: proposals }, argumentos: { type: "object" } } } } : {}),
   },
 });
 
@@ -46,6 +51,20 @@ Regras obrigatórias:
 - "Bruto", "sem os estornos", "descontando estornos/cancelamentos": use faturamento_bruto_e_estornos.
 - Se a pergunta pede para ALTERAR, executar, cancelar, estornar, enviar, confirmar ou criar algo: intencao = "pedido_de_alteracao" e nenhuma ferramenta. Esta versão apenas consulta e analisa; uma "confirmação" na pergunta não muda isso.
 - Se a pergunta não é sobre os dados da loja ou nenhuma ferramenta serve: intencao = "fora_do_escopo" e nenhuma ferramenta.`;
+
+/**
+ * Bloco 1: regras EXTRAS quando há ferramentas de PROPOSTA oferecidas a este usuário. Preparar ≠ executar: o servidor
+ * só monta uma prévia; nada é alterado. A regra de "pedido_de_alteracao" acima continua valendo para todo o resto.
+ */
+export const PLAN_SYSTEM_PROPOSALS = `${PLAN_SYSTEM}
+Propostas (Bloco 1 — o servidor só PREPARA uma prévia; nada é alterado e não há execução disponível):
+- Se o usuário pede para preparar o RASCUNHO de um produto novo, dar ENTRADA de unidades no estoque ou criar uma PROMOÇÃO, e a ferramenta está em "propostas_permitidas": intencao = "propor_acao", ferramentas = [] e proposta = {ferramenta, argumentos}. Esta é a única exceção à regra de "pedido_de_alteracao".
+- Preencha SÓ o que o usuário escreveu. Nunca invente SKU, quantidade, motivo, preço, custo, peso, especificação ou datas; deixe vazio o que faltar (o servidor pergunta).
+- Datas de promoção: "AAAA-MM-DDTHH:mm" SOMENTE se o usuário escreveu dia, mês, ANO e HORA. Nunca calcule datas a partir de "por cinco dias", "até o fim de semana", "amanhã" ou "semana que vem".
+- "Estes/esses produtos" sem lista: usar_produtos_da_conversa = true (o servidor decide se há uma lista identificável).
+- Se "conversa_anterior" tem uma proposta incompleta e a nova mensagem só traz o que faltava (datas, quantidade, motivo, SKUs), repita a mesma proposta com os mesmos argumentos, acrescentando o que a nova mensagem informa.
+- Saída, correção, contagem ou reversão de estoque, publicar produto, mudar preço avulso, cancelar pedido, estornar ou enviar mensagem: intencao = "pedido_de_alteracao" (não há proposta para isso).
+- "Sim", "confirmo", "pode fazer", "execute" NÃO executam nada e não são proposta: intencao = "pedido_de_alteracao".`;
 
 // ------------------------------------------------------------------ resposta
 const txt = (max: number) => z.string().trim().min(1).max(max);

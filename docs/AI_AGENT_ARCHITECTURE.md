@@ -15,7 +15,8 @@
 |---|---|---|---|---|
 | R1 — consulta/análise somente leitura | sim | sim | sim (run 37918724873, `f7930fd`) | **não** (R-41) |
 | R2 — chat, histórico 7 d, referências, bruto × estornos | sim | sim (Vitest 1110 ✓; E2E 108 ✓ + 3 pulados por desenho, 6 ✓) | sim (run 37971538747, `96e0f9c`) | **não** |
-| Propostas / execução de ações | **não** | — | — | — |
+| Bloco 1 — propostas e prévia, SEM execução ([`AI_BLOCK1_PROPOSALS.md`](AI_BLOCK1_PROPOSALS.md)) | sim (branch `claude/infinity-ai-block1-proposals`) | ver o documento do bloco | ver o PR do bloco | **não** |
+| Execução de ações (Bloco 2) | **não** | — | — | — |
 
 Dependências desta arquitetura: PR #15 (merge humano; CI já verde no `96e0f9c`), homologação do provider real (R-41).
 Trabalhos paralelos que tocam domínios citados aqui e **não** estão no `main`: #14 (sessão do admin), #13/#12/#10 (orçamentos),

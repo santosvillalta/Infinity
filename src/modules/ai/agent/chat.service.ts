@@ -10,7 +10,6 @@
  * Excluir a conversa apaga as interações (CASCADE); uma resposta atrasada só ATUALIZA a própria linha — que já não
  * existe — e por isso nunca recria a conversa nem o texto.
  */
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { env } from "@config/env";
 import { AI_CHAT } from "@config/ai";
@@ -27,8 +26,11 @@ import { aiTimeoutMs } from "../ai-insights.service";
 import { AiBudgetExceeded, reserveAiCall, settleAiCall, type AiFeature } from "../budget";
 import { getReadTool, toolAllowed, toolsFor, type ToolOutput } from "./read-tools";
 import { normalizeQuestion, PRIVACY_LABEL, screenQuestion } from "./privacy";
-import { ANSWER_OUTPUT, ANSWER_SYSTEM, answerJsonSchema, PLAN_OUTPUT, PLAN_SYSTEM, planJsonSchema, planSchema, PROMPT_VERSION_CHAT, validateAnswer, type RenderedAnswer } from "./contract";
+import { ANSWER_OUTPUT, ANSWER_SYSTEM, answerJsonSchema, PLAN_OUTPUT, PLAN_SYSTEM, PLAN_SYSTEM_PROPOSALS, planJsonSchema, planSchema, PROMPT_VERSION_CHAT, validateAnswer, type RenderedAnswer } from "./contract";
 import { fmtDate, fmtDateTime, monthKey } from "./periods";
+import { permsFingerprint } from "./session";
+import { getProposalTool, proposalToolAllowed, proposalToolsFor } from "./proposal-tools";
+import { expireAndPurgeProposals, getLatestProposalViews, getProposalViews, prepareFromChat, proposalsEnabled, type ProposalView } from "./proposals.service";
 
 // ------------------------------------------------------------------ tipos públicos (o que a tela recebe)
 export type PublicToolResult = ToolOutput & { source: string; tool: string };
@@ -36,7 +38,11 @@ export type AnsweredPayload = { answer: RenderedAnswer; results: PublicToolResul
 type Base = { requestId?: string; conversationId?: string | null };
 export type ChatResult =
   | (Base & { status: "answered"; requestId: string; question: string } & AnsweredPayload)
-  | (Base & { status: "refused"; reason: "change_request" | "out_of_scope" | "privacy"; message: string })
+  /** Bloco 1: proposta PREPARADA (prévia gravada no servidor; nada foi alterado). `proposal` = estado ATUAL, relido do banco. */
+  | (Base & { status: "proposal"; requestId: string; question: string; proposalId: string; proposal: ProposalView | null })
+  /** Bloco 1: faltou dado para preparar a proposta — o servidor pergunta (nada foi gravado como proposta). */
+  | (Base & { status: "clarify"; requestId: string; question: string; message: string; missing: string[] })
+  | (Base & { status: "refused"; reason: "change_request" | "out_of_scope" | "privacy" | "proposal_unavailable" | "proposal_limit"; message: string })
   | (Base & { status: "in_progress"; requestId: string; message: string })
   | (Base & { status: "busy"; message: string })
   | (Base & { status: "unavailable"; reason: "disabled" | "not_configured" | "budget" | "paused" | "budget_check_failed"; message: string })
@@ -52,6 +58,7 @@ const MSG = {
   paused: "A consulta por IA está pausada temporariamente após falhas seguidas do provedor. Tente mais tarde.",
   budget_check_failed: "Não foi possível verificar o limite de uso da IA agora, então nenhuma consulta foi feita. Tente de novo em instantes.",
   change: "Esta versão do Infinity AI apenas CONSULTA e ANALISA os dados. Ela não altera produtos, preços, estoque, pedidos, orçamentos ou pagamentos — faça a mudança na tela própria do painel.",
+  changeProposals: "O Infinity AI apenas CONSULTA, ANALISA e PREPARA propostas de rascunho de produto, entrada de estoque e promoção — a execução pelo assistente ainda não está disponível, e uma confirmação escrita no chat não executa nada. Outras mudanças (saída ou correção de estoque, preços, pedidos, pagamentos, mensagens) são feitas na tela própria do painel.",
   scope: "Não encontrei uma consulta permitida para essa pergunta. Posso responder sobre vendas (inclusive bruto e estornos), comparação de períodos, produtos mais vendidos, estoque, pedidos que precisam de atenção, orçamentos, fila de manutenção, lacunas de custo, ruptura × vendas e exceções financeiras.",
   busy: "Você já tem uma consulta em andamento. Aguarde a resposta ou cancele antes de perguntar de novo.",
   in_progress: "Esta pergunta ainda está sendo respondida.",
@@ -69,7 +76,7 @@ const budgetMsg: Record<AiBudgetExceeded["reason"], string> = {
   user_day: "Você atingiu o seu limite diário de uso da IA.", user_hour: `Você atingiu o limite de ${AI_CHAT.maxQuestionsPerUserPerHour} perguntas por hora. Tente mais tarde.`,
 };
 
-export const permsFingerprint = (u: Pick<SessionUser, "permissions">) => createHash("sha256").update([...u.permissions].sort().join("|")).digest("hex").slice(0, 32);
+export { permsFingerprint };
 const retentionEnd = (from: Date) => new Date(from.getTime() + AI_CHAT.resultTtlHours * 3_600_000);
 
 /** Flag de deploy E interruptor operacional (ambos precisam estar ligados). Falha ao ler o interruptor ⇒ desligado. */
@@ -87,12 +94,21 @@ function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, rej) => { t = setTimeout(() => rej(new AiProviderError("timeout", "timeout")), ms); })]).finally(() => clearTimeout(t));
 }
 
-type PlanRecord = { tool: string; args: unknown }[];
-/** Contexto LIMITADO da conversa para o PLANO: perguntas + consultas executadas (sem números nem respostas), mais recentes. */
-async function historyFor(conversationId: string, userId: string, now: Date) {
-  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, expiresAt: { gt: now }, status: { in: ["answered", "refused"] } },
+type PlanRecord = { tool: string; args: unknown; kind?: "proposta" }[];
+/**
+ * Contexto LIMITADO da conversa para o PLANO: perguntas + consultas executadas (sem números nem respostas), mais recentes.
+ * Bloco 1: uma proposta pedida antes aparece como `proposta` (ferramenta + argumentos do plano), para completar o que faltou.
+ */
+async function historyFor(conversationId: string, userId: string, now: Date, fp: string) {
+  // só interações que o usuário ainda pode ver (mesma impressão de permissões): o que a tela oculta não vira contexto
+  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, permsFingerprint: fp, expiresAt: { gt: now }, status: { in: ["answered", "refused"] } },
     orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true, createdAt: true, plan: true } });
-  const items = rows.reverse().map((r) => ({ pergunta: r.question, em: fmtDate(r.createdAt), consultas: Array.isArray(r.plan) ? (r.plan as PlanRecord).map((p) => ({ ferramenta: p.tool, argumentos: p.args })) : [] }));
+  const items = rows.reverse().map((r) => {
+    const plan = Array.isArray(r.plan) ? (r.plan as PlanRecord) : [];
+    const prop = plan.find((p) => p.kind === "proposta");
+    return { pergunta: r.question, em: fmtDate(r.createdAt), consultas: plan.filter((p) => p.kind !== "proposta").map((p) => ({ ferramenta: p.tool, argumentos: p.args })),
+      ...(prop ? { proposta: { ferramenta: prop.tool, argumentos: prop.args } } : {}) };
+  });
   while (items.length && Buffer.byteLength(JSON.stringify(items)) > AI_CHAT.maxHistoryBytes) items.shift();
   return items;
 }
@@ -120,7 +136,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
   await db.aiChatRequest.updateMany({ where: { userId: userIn.id, status: "in_progress", createdAt: { lt: new Date(now.getTime() - AI_CHAT.staleInProgressMs) } }, data: { status: "failed", errorCode: "abandoned", finishedAt: now } });
 
   const existing = await db.aiChatRequest.findUnique({ where: { userId_requestKey: { userId: userIn.id, requestKey: input.requestKey } } });
-  if (existing) return readStored(userIn, existing, now);  // refresh/clique duplo/reenvio: NÃO chama a IA de novo
+  if (existing) return withProposal(userIn, readStored(userIn, existing, now), now);  // refresh/clique duplo/reenvio: NÃO chama a IA de novo
 
   // conversa: só do PRÓPRIO usuário e não vencida; sem id → conversa nova (sem nada da anterior)
   let conversationId = input.conversationId ?? null;
@@ -138,7 +154,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const again = await db.aiChatRequest.findUnique({ where: { userId_requestKey: { userId: userIn.id, requestKey: input.requestKey } } });
-      if (again) return readStored(userIn, again, now);
+      if (again) return withProposal(userIn, readStored(userIn, again, now), now);
       return { status: "busy", conversationId: input.conversationId ?? null, message: MSG.busy };   // já há outra consulta em andamento
     }
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") throw new NotFoundError("Conversa");   // excluída no meio do caminho
@@ -166,16 +182,20 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
   }
 
   async function finish(res: ChatResult, code: string) {
-    const status = res.status === "answered" ? "answered" : res.status === "refused" ? "refused" : res.status === "error" && res.reason === "cancelled" ? "cancelled" : "failed";
+    const status = res.status === "answered" || res.status === "proposal" || res.status === "clarify" ? "answered" : res.status === "refused" ? "refused" : res.status === "error" && res.reason === "cancelled" ? "cancelled" : "failed";
+    // proposta: a conversa guarda SÓ o id (a prévia vive em ai_proposals, com prazo próprio); esclarecimento: só a pergunta do servidor
     const stored = res.status === "answered" ? { answer: res.answer, results: res.results, caveats: res.caveats, askedAt: res.askedAt, dataAsOf: res.dataAsOf, rejected: res.rejected, provider: res.provider }
+      : res.status === "proposal" ? { kind: "proposal", proposalId: res.proposalId }
+      : res.status === "clarify" ? { kind: "clarify", message: res.message, missing: res.missing }
       : { status: res.status, reason: "reason" in res ? res.reason : null, message: "message" in res ? res.message : null };
     // só fecha se ainda estiver em andamento: um cancelamento (ou EXCLUSÃO da conversa) prevalece — nada é recriado
     const moved = await db.aiChatRequest.updateMany({ where: { id: row.id, status: "in_progress" }, data: { status, result: stored as never, plan: (trail.plan ?? undefined) as never,
       errorCode: status === "answered" ? null : code.slice(0, 64), finishedAt: new Date() } }).catch(() => ({ count: 0 }));
     if (moved.count) await db.aiConversation.updateMany({ where: { id: conversationId!, userId: userIn.id }, data: { lastMessageAt: new Date() } }).catch(() => undefined);
-    await audit({ actorType: "user", actorId: userIn.id, action: res.status === "answered" ? "ai.chat.answered" : "ai.chat.failed", entityType: "ai_chat_request", entityId: row.id,
+    await audit({ actorType: "user", actorId: userIn.id, action: status === "answered" ? "ai.chat.answered" : "ai.chat.failed", entityType: "ai_chat_request", entityId: row.id,
       after: { outcome: status, reason: code, tools: trail.tools, rejectedTools: trail.rejected, providerCalls: trail.providerCalls, durationMs: Date.now() - started,
-        provider: provider!.id, model: provider!.model, promptVersion: PROMPT_VERSION_CHAT, questionChars: question.length, followUp: !!input.conversationId, stored: moved.count > 0 } }).catch(() => undefined);
+        provider: provider!.id, model: provider!.model, promptVersion: PROMPT_VERSION_CHAT, questionChars: question.length, followUp: !!input.conversationId, stored: moved.count > 0,
+        ...(res.status === "proposal" ? { proposalId: res.proposalId } : res.status === "clarify" ? { clarify: true } : {}) } }).catch(() => undefined);
   }
 
   async function checkCancelled() {
@@ -230,17 +250,23 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
   async function runQuestion(): Promise<ChatResult> {
     const available = toolsFor(user);
     const allowedNames = available.map((t) => t.name);
-    const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now) : [];
+    // Bloco 1: ferramentas de PROPOSTA só entram no plano com flag + interruptor ligados E permissões do usuário
+    const proposalTools = (await proposalsEnabled()) ? proposalToolsFor(user) : [];
+    const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now, fp) : [];
     // ---------- 1. plano (com contexto LIMITADO da mesma conversa)
     const planRaw = await callProvider(provider!, "chat_plan", {
-      system: PLAN_SYSTEM, outputSchema: planJsonSchema(allowedNames), maxOutputTokens: AI_CHAT.maxOutputTokensPlan, outputName: PLAN_OUTPUT,
-      outputDescription: "Registra o plano de consulta (somente ferramentas de leitura da lista).", instruction: "Planeje a consulta para a pergunta acima e registre o plano.",
+      system: proposalTools.length ? PLAN_SYSTEM_PROPOSALS : PLAN_SYSTEM, outputSchema: planJsonSchema(allowedNames, proposalTools.map((t) => t.name)), maxOutputTokens: AI_CHAT.maxOutputTokensPlan, outputName: PLAN_OUTPUT,
+      outputDescription: proposalTools.length ? "Registra o plano: consulta (ferramentas de leitura da lista) ou UMA proposta a preparar (sem execução)." : "Registra o plano de consulta (somente ferramentas de leitura da lista).",
+      instruction: "Planeje a consulta para a pergunta acima e registre o plano.",
       context: { pergunta: question, hoje: fmtDate(now), mes_atual: monthKey(now), conversa_anterior: history,
-        ferramentas_permitidas: available.map((t) => ({ nome: t.name, finalidade: t.purpose, argumentos: t.argsHelp })) },
+        ferramentas_permitidas: available.map((t) => ({ nome: t.name, finalidade: t.purpose, argumentos: t.argsHelp })),
+        ...(proposalTools.length ? { propostas_permitidas: proposalTools.map((t) => ({ nome: t.name, finalidade: t.purpose, argumentos: t.argsHelp })) } : {}) },
     });
     const plan = planSchema.safeParse(planRaw);
     if (!plan.success) throw new Stop({ ...ids, status: "error", reason: "invalid_output", message: MSG.invalid }, "invalid_plan");
-    if (plan.data.intencao === "pedido_de_alteracao") throw new Stop({ ...ids, status: "refused", reason: "change_request", message: MSG.change }, "change_request");
+    const changeMsg = proposalTools.length ? MSG.changeProposals : MSG.change;
+    if (plan.data.intencao === "pedido_de_alteracao") throw new Stop({ ...ids, status: "refused", reason: "change_request", message: changeMsg }, "change_request");
+    if (plan.data.intencao === "propor_acao") return runProposal(plan.data.proposta ?? null, changeMsg);
 
     // ---------- 2. validação do plano no SERVIDOR (o modelo não é autoridade)
     const calls: { tool: NonNullable<ReturnType<typeof getReadTool>>; args: unknown; key: string }[] = [];
@@ -293,6 +319,47 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     await finish(res, "answered");
     return res;
   }
+
+  /**
+   * Bloco 1 — PREPARA uma proposta (nunca executa). O plano só NOMEIA a ferramenta: o servidor confere a allowlist e as
+   * permissões ATUAIS, revalida a sessão no banco e chama `prepare()` (leituras + prévia determinística). Sem 2ª chamada
+   * à IA: o cartão é montado inteiro pelo servidor. Faltou dado ⇒ pergunta de esclarecimento, sem proposta.
+   */
+  async function runProposal(p: { ferramenta: string; argumentos?: Record<string, unknown> } | null, changeMsg: string): Promise<ChatResult> {
+    const tool = p ? getProposalTool(p.ferramenta) : null;
+    if (!p || !tool || !proposalToolAllowed(user, tool) || !(await proposalsEnabled())) {
+      trail.rejected.push({ tool: String(p?.ferramenta ?? "nenhuma").slice(0, 40), reason: !tool ? "unknown" : "forbidden" });
+      throw new Stop({ ...ids, status: "refused", reason: "proposal_unavailable", message: changeMsg }, "proposal_unavailable");
+    }
+    const args = p.argumentos ?? {};
+    const record = [{ tool: tool.name, args, kind: "proposta" as const }];
+    trail.plan = Buffer.byteLength(JSON.stringify(record)) <= 3_500 ? record : null;   // contexto de follow-up (limite do CHECK)
+    await checkCancelled();
+    await revalidate();
+    if (!proposalToolAllowed(user, tool)) throw new Stop({ ...ids, status: "refused", reason: "proposal_unavailable", message: changeMsg }, "proposal_forbidden");
+    let out;
+    try { out = await prepareFromChat(user, { tool: tool.name, args, requestKey: input.requestKey, conversationId, chatRequestId: row.id, question, now }); }
+    catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") throw new Stop({ ...ids, status: "error", reason: "cancelled", message: MSG.cancelled }, "deleted");
+      if (e instanceof ValidationError) throw new Stop({ ...ids, status: "refused", reason: "proposal_unavailable", message: e.message }, "proposal_invalid");
+      console.error("[ai-chat] proposta", tool.name, (e as Error)?.name ?? "erro");
+      throw new Stop({ ...ids, status: "error", reason: "tool", message: MSG.tool }, `proposal:${tool.name}`);
+    }
+    trail.tools.push(`proposta:${tool.name}`);
+    await checkCancelled();
+    let res: ChatResult;
+    if (out.kind === "clarify") res = { ...ids, status: "clarify", requestId: row.id, question, message: out.message, missing: out.missing };
+    else if (out.kind === "refuse") res = { ...ids, status: "refused", reason: "proposal_unavailable", message: out.message };
+    else if (out.kind === "limit") res = { ...ids, status: "refused", reason: "proposal_limit", message: out.message };
+    else if (out.kind === "session") throw new Stop({ ...ids, status: "error", reason: "session", message: MSG.session }, "session_changed_during_prepare");
+    else {
+      // a prévia é montada com a sessão RELIDA depois de gravar (nunca com a autorização do início da pergunta)
+      user = out.user;
+      res = { ...ids, status: "proposal", requestId: row.id, question, proposalId: out.proposalId, proposal: (await getProposalViews(user, [out.proposalId], now)).get(out.proposalId) ?? null };
+    }
+    await finish(res, res.status === "refused" ? res.reason : res.status);
+    return res;
+  }
 }
 
 /** Contexto da resposta: só o que o servidor calculou, como DADO; tabelas encolhem (com aviso) para caber no limite. */
@@ -322,15 +389,25 @@ function readStored(user: SessionUser, r: StoredRow, now = new Date()): ChatResu
   if (r.status === "in_progress") return { ...ids, status: "in_progress", requestId: r.id, message: MSG.in_progress };
   if (r.permsFingerprint !== permsFingerprint(user)) return { ...ids, status: "error", reason: "session", message: MSG.session };
   const res = (r.result ?? {}) as Record<string, unknown>;
+  if (r.status === "answered" && res.kind === "proposal" && typeof res.proposalId === "string")
+    return { ...ids, status: "proposal", requestId: r.id, question: r.question, proposalId: res.proposalId, proposal: null };
+  if (r.status === "answered" && res.kind === "clarify")
+    return { ...ids, status: "clarify", requestId: r.id, question: r.question, message: String(res.message ?? ""), missing: Array.isArray(res.missing) ? res.missing.map(String) : [] };
   if (r.status === "answered") {
     const a = res.answer as { resposta?: unknown } | undefined;
     if (!a || !Array.isArray(a.resposta)) return { ...ids, status: "error", reason: "legacy", message: MSG.legacy };
     return { ...ids, status: "answered", requestId: r.id, question: r.question, ...(res as unknown as AnsweredPayload) };
   }
-  if (r.status === "refused") return { ...ids, status: "refused", reason: (res.reason as "change_request" | "out_of_scope") ?? "out_of_scope", message: String(res.message ?? MSG.scope) };
+  if (r.status === "refused") return { ...ids, status: "refused", reason: (res.reason as "change_request" | "out_of_scope" | "proposal_unavailable" | "proposal_limit") ?? "out_of_scope", message: String(res.message ?? MSG.scope) };
   if (r.status === "cancelled") return { ...ids, status: "error", reason: "cancelled", message: MSG.cancelled };
   if (res.status === "unavailable") return { ...ids, status: "unavailable", reason: (res.reason as "budget") ?? "budget", message: String(res.message ?? MSG.internal) };
   return { ...ids, status: "error", reason: (res.reason as "internal") ?? "internal", message: String(res.message ?? MSG.internal) };
+}
+
+/** Proposta: o estado vem SEMPRE do banco (ai_proposals), com as permissões atuais — nunca do texto guardado no chat. */
+async function withProposal(user: SessionUser, res: ChatResult, now = new Date()): Promise<ChatResult> {
+  if (res.status !== "proposal") return res;
+  return { ...res, proposal: (await getLatestProposalViews(user, [res.proposalId], now)).get(res.proposalId) ?? null };
 }
 
 /** Consulta guardada do PRÓPRIO usuário (outro usuário ou vencida ⇒ 404). Permissões mudaram ⇒ não exibe. */
@@ -340,7 +417,7 @@ export async function getAiRequest(user: SessionUser, id: string): Promise<ChatR
   if (!parsed.success) throw new NotFoundError("Consulta");
   const r = await db.aiChatRequest.findFirst({ where: { id: parsed.data, userId: user.id, expiresAt: { gt: new Date() } } });
   if (!r) throw new NotFoundError("Consulta");
-  return readStored(user, r);
+  return withProposal(user, readStored(user, r));
 }
 
 /** Conversas do PRÓPRIO usuário com alguma interação não vencida (mais recentes primeiro). Não consome IA. */
@@ -360,7 +437,10 @@ export async function getConversation(user: SessionUser, id: string, now = new D
   if (!c) throw new NotFoundError("Conversa");
   const rows = await db.aiChatRequest.findMany({ where: { conversationId: c.id, userId: user.id, expiresAt: { gt: now } }, orderBy: { createdAt: "asc" }, take: AI_CHAT.maxMessagesPerConversation });
   if (!rows.length) throw new NotFoundError("Conversa");
-  return { id: c.id, title: c.title, messages: rows.map((r) => ({ id: r.id, question: r.question, askedAt: r.createdAt.toISOString(), result: readStored(user, r, now) })) };
+  const messages = rows.map((r) => ({ id: r.id, question: r.question, askedAt: r.createdAt.toISOString(), result: readStored(user, r, now) }));
+  const views = await getLatestProposalViews(user, messages.flatMap((m) => (m.result.status === "proposal" ? [m.result.proposalId] : [])), now);
+  for (const m of messages) if (m.result.status === "proposal") m.result = { ...m.result, proposal: views.get(m.result.proposalId) ?? null };
+  return { id: c.id, title: c.title, messages };
 }
 
 /** Exclui a conversa do PRÓPRIO usuário (e, em cascata, as interações). Ledger e auditoria ficam. Consulta em andamento é interrompida. */
@@ -393,12 +473,15 @@ export async function cancelAiRequest(user: SessionUser, raw: unknown) {
 /**
  * Job `purge-ai-history`: APAGA (não esconde) o texto vencido — interações com `expires_at` passado e conversas sem
  * nenhuma interação (com 1 h de folga para não correr com uma conversa recém-criada). Não toca no ledger nem na auditoria.
+ * Bloco 1: também EXPIRA propostas vencidas e APAGA as terminais com mais de 30 dias (em lote; ver proposals.service).
+ * Apagar interação/conversa NÃO apaga proposta (o vínculo vira NULL; ela segue o próprio prazo).
  */
 export async function purgeAiHistory(now = new Date()) {
   const requests = await db.aiChatRequest.deleteMany({ where: { expiresAt: { lte: now }, status: { not: "in_progress" } } });
   const stale = await db.aiChatRequest.deleteMany({ where: { expiresAt: { lte: now }, status: "in_progress", createdAt: { lt: new Date(now.getTime() - AI_CHAT.staleInProgressMs) } } });
   const conversations = await db.aiConversation.deleteMany({ where: { requests: { none: {} }, createdAt: { lt: new Date(now.getTime() - 3_600_000) } } });
-  return { requests: requests.count + stale.count, conversations: conversations.count };
+  const proposals = await expireAndPurgeProposals(now);
+  return { requests: requests.count + stale.count, conversations: conversations.count, ...proposals };
 }
 
 async function auditDenied(user: SessionUser, reason: string, extra: Record<string, unknown> = {}) {
