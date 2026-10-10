@@ -18,7 +18,7 @@ export const credentialsSchema = z.object({ email: z.string().email(), password:
  *    (`lib/client-ip.ts`, `CLIENT_IP_SOURCE`). IP desconhecido NÃO vira uma chave comum ("unknown"): essas duas
  *    camadas são puladas para não bloquear todos os visitantes juntos; a camada da conta continua.
  * Resposta de bloqueio é a MESMA para conta existente ou não. Em memória (uma instância). Defesa de verdade contra senha
- * vazada / bloqueio sustentado por atacante: MFA + chave reserva (docs/SECURITY_HARDENING_PLAN.md).
+ * vazada / bloqueio sustentado por atacante: MFA + chave reserva (docs/05-seguranca/SECURITY_HARDENING_PLAN.md).
  */
 export const ADMIN_LOGIN_RATE = {
   ipEmail: { max: 10, windowMs: 15 * 60_000 },

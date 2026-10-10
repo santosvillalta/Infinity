@@ -2,7 +2,7 @@
  * Etapa 26A — REVISÃO DE REGRAS (banco `_test`). NÃO muda regra: prova e documenta o comportamento atual.
  *  1) Precedência promoção × faixa por quantidade × atacado (strict_precedence): exemplo concreto em que a promoção
  *     deixa a compra MAIS CARA; o checkout cobra isso e grava a origem; a prévia pede ciência (tier/atacado).
- *     → DECISÃO DE NEGÓCIO PENDENTE (docs/HANDOFF_26A.md). Se a regra mudar, estes testes mudam JUNTO, de propósito.
+ *     → DECISÃO DE NEGÓCIO PENDENTE (docs/08-historico/HANDOFF_26A.md). Se a regra mudar, estes testes mudam JUNTO, de propósito.
  *  2) Orçamento recusado pode ser reaberto (decisão sem efeito externo); histórico preservado; convertido segue terminal.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

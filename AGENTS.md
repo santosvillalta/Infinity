@@ -133,5 +133,5 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 - Citar sempre o **SHA exato revisado**. Revisão sem SHA não vale como evidência.
 - Separar fato comprovado de hipótese. "Testes verdes" não prova correção.
 - Nunca declarar a Infinity pronta para produção sem evidência para cada item de
-  [`docs/LAUNCH_READINESS.md`](docs/LAUNCH_READINESS.md).
+  [`docs/07-lancamento/LAUNCH_READINESS.md`](docs/07-lancamento/LAUNCH_READINESS.md).
 - Não expor segredos, senhas, tokens, PII nem conteúdo de `.env*` em relatórios ou prompts.

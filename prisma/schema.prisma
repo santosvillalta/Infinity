@@ -3,7 +3,7 @@
 // Convenções: PK uuid; dinheiro em centavos (Int); timestamps timestamptz.
 // Tabelas snake_case via @@map; campos camelCase no client, snake_case no banco via @map.
 // Regras que NÃO estão aqui (índices parciais, checks, triggers, views) vivem na
-// migration SQL `0001_domain_rules` — ver docs/03-MODELO-DADOS.md e docs/00-RECONCILIACAO.md.
+// migration SQL `0001_domain_rules` — ver docs/02-arquitetura/03-MODELO-DADOS.md e docs/01-negocio-e-dados/00-RECONCILIACAO.md.
 // =====================================================================
 
 generator client {
@@ -1006,7 +1006,7 @@ model Payment {
 
 /// Checkout Pro (1ª entrega): sessão de checkout HOSPEDADO pelo Mercado Pago — uma preferência por sessão. DESLIGADO por
 /// padrão. Estados, travas e exclusão mútua com `payments`: migration 20261016120000_checkout_pro_sessions (triggers e índice
-/// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/CHECKOUT_PRO.md.
+/// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/04-pagamentos/CHECKOUT_PRO.md.
 model CheckoutSession {
   id                  String    @id @db.Uuid
   orderId             String    @map("order_id") @db.Uuid

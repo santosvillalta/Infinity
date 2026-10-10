@@ -2,7 +2,7 @@
 
 - Responda ao usuário sempre em **português do Brasil**. Código, arquivos, comandos e identificadores podem ficar em inglês.
 - Leia `PROJECT_CONTEXT.md` antes de qualquer mudança relevante. Ele e o código atual são a fonte de verdade.
-- Inspecione arquivos existentes antes de criar ou sobrescrever. Antes de retomar: `git status` e a branch atual (não troque de branch em clone compartilhado). Estado atual, fila de PRs e regras de coordenação (IDs de risco, timestamp de migration): `docs/CURRENT_STATE.md` e `docs/START_HERE.md` §10.
+- Inspecione arquivos existentes antes de criar ou sobrescrever. Antes de retomar: `git status` e a branch atual (não troque de branch em clone compartilhado). Estado atual, fila de PRs e regras de coordenação (IDs de risco, timestamp de migration): `docs/00-comece-aqui/CURRENT_STATE.md` e `docs/00-comece-aqui/START_HERE.md` §10.
 - Preserve a arquitetura modular (`src/modules/<dominio>`, `src/integrations/<tipo>/<provedor>`, `config/`).
 - Não duplique regras nem fontes de verdade; reutilize o service existente.
 - UI não acessa Prisma nem integrações externas diretamente; leitura pública só via `*.public-repo.ts`/services.

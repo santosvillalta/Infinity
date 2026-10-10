@@ -4,7 +4,7 @@
  * proxy) e cada requisição sai de um IP distinto, como um atacante distribuído; nenhum limite é desligado.
  * Casos (amostra fresca por requisição, ordem embaralhada): A inexistente · B existente/e-mail errado · C correto sem código
  * ativo · D correto com código errado · E expirado · F consumido · G esgotado (5 tentativas).
- * SÓ banco `_test` e servidor local (recusa outra coisa). Passo a passo e resultados: docs/SEC-01_ORCAMENTO_PUBLICO.md §5.
+ * SÓ banco `_test` e servidor local (recusa outra coisa). Passo a passo e resultados: docs/05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md §5.
  * Uso: node scripts/dev/sec01-timing/verify-timing.mjs <actionId> <N> <saida.json>   (análise: stats.py <saida.json>)
  */
 import { createHmac, randomInt } from "node:crypto";

@@ -20,7 +20,7 @@ export const logisticsConfig = {
   autoDeliverOrderFromTracking: false,
   /**
    * Hosts HTTPS aceitos para link externo de rastreio vindo do provider. Vazio = nenhum link (só o código).
-   * Nenhuma URL de transportadora é "chutada": só entra aqui host confirmado (docs/05 — pendência de logística).
+   * Nenhuma URL de transportadora é "chutada": só entra aqui host confirmado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md — pendência de logística).
    */
   trackingUrlHosts: [] as readonly string[],
 } as const;

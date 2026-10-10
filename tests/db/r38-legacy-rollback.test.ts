@@ -221,7 +221,7 @@ describe("10 — compatibilidade de rollout/rollback (troca COORDENADA, nunca s�
     await expect(c.query(`INSERT INTO payment_exceptions (order_id, payment_id, kind, detail) VALUES ($1, $2, 'unmatched_provider_payment', '{"externalId":"990"}'::jsonb)
       ON CONFLICT (payment_id, kind) DO NOTHING RETURNING id`, [L.o3, L.p3a])).rejects.toThrow(/no unique or exclusion constraint matching the ON CONFLICT specification/);
     // e o código NOVO contra o schema anterior também falharia (alvo de expressão inexistente): a troca é coordenada, com
-    // manutenção + drenagem (procedimento em docs/HANDOFF_26C.md §R-38 "Rollout e rollback coordenados")
+    // manutenção + drenagem (procedimento em docs/08-historico/HANDOFF_26C.md §R-38 "Rollout e rollback coordenados")
     expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM payment_exceptions WHERE detail->>'externalId' = '990'`)).n).toBe(0);
   });
 });

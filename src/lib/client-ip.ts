@@ -40,7 +40,7 @@ let lastWarn = 0;
 function warnMisconfig(reason: string) {
   if (process.env.NODE_ENV !== "production" || Date.now() - lastWarn < 5 * 60_000) return;
   lastWarn = Date.now();
-  console.warn(`[client-ip] origem configurada mas sem IP utilizável (${reason}) — confira o proxy (docs/HANDOFF_26C.md)`);
+  console.warn(`[client-ip] origem configurada mas sem IP utilizável (${reason}) — confira o proxy (docs/08-historico/HANDOFF_26C.md)`);
 }
 
 export function resolveClientIp(headers: HeaderBag, policy: ClientIpPolicy = clientIpPolicy()): ClientIp {

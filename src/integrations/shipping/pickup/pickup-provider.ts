@@ -1,7 +1,7 @@
 import type { ShippingProvider, ShippingOption } from "@/modules/shipping/ports/shipping-provider";
 import { getSetting } from "@/modules/settings/settings.service";
 
-/** Retirada no endereço da loja. Só existe se `store.pickup_address` estiver configurado (docs/05 C6). */
+/** Retirada no endereço da loja. Só existe se `store.pickup_address` estiver configurado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md C6). */
 export class PickupProvider implements ShippingProvider {
   id = "pickup";
   async isConfigured() {
