@@ -114,4 +114,7 @@ Um PR só entra com o CI VERDE no último commit.
   tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge
   (só enquanto nenhuma base de homologação/produção a tiver aplicado; depois disso, corrigir com migration nova), ou anexe
   prova de composição nos SHAs finais (banco novo × banco existente → schema idêntico; rollback seletivo).
+  **Reserva vigente (dono, 10/10/2026):** as datas `20261023`–`20261027` são da Infinity AI (branch
+  `claude/infinity-ai-integration`). Migration nova da loja usa `20261028` ou depois, até a IA ser integrada ou a reserva ser
+  liberada pelo dono.
 - Respostas ao dono do projeto em português do Brasil; código, arquivos e identificadores podem ficar em inglês.

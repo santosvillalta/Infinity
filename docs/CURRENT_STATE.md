@@ -80,7 +80,7 @@ Situação detalhada, SHA e CI: página de cada PR.
 | 2 | #25 | R-33/R-57: limites por IP só pela origem confiável (loja e login do painel) | revisão independente; CI |
 | 3 | #27 | demonstração local no Docker para o dono (dados fictícios, Checkout Pro com contas de teste) | revisão independente; CI |
 | 4 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
-| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` para datas depois de `20261022` |
+| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
 Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22 e #24.
 
