@@ -54,7 +54,6 @@ describe("R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por 
 
   it("consulta de pedido sem conta: idem (cota de pedir código por IP)", async () => {
     withPolicy("x-forwarded-for");
-    req.h = { "x-forwarded-for": `${spoof()}, 203.0.113.51` };
     const reqMax = customerAccount.rate.requestPerIp.max;
     const at = await firstLimited(reqMax + 1, () => { req.h = { "x-forwarded-for": `${spoof()}, 203.0.113.51` }; return requestOrderCodeAction("1", email()); });
     expect(at).toBe(reqMax + 1);

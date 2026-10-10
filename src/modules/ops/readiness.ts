@@ -82,14 +82,14 @@ function envChecks(env: Env): Check[] {
   // Etapa 25: adapters de TESTE nunca podem estar ligados em produção (evento/etiqueta/estorno fictícios)
   const fixtures = [["LOGISTICS_PROVIDER_MODE", "fixture"], ["PAYMENT_GATEWAY_MODE", "fixture"], ["ADDRESS_LOOKUP_PROVIDER", "fixture"], ["EMAIL_TRANSPORT", "outbox"]].filter(([k, v]) => env[k] === v).map(([k]) => k);
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
-  // 26C.1 (R-01): IP do cliente só de origem confiável; sem política, os limites por IP do login do painel ficam desligados
+  // 26C.1 (R-01) + R-33: IP do cliente só de origem confiável; sem política, TODOS os limites por IP (painel e loja) ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");
   const ipPolicyOk = (ipSource === "x-real-ip" || ipSource === "x-forwarded-for") && Number.isInteger(hops) && hops >= 1 && hops <= 5;
   add({ id: "CLIENT_IP_SOURCE", area: "segurança", label: "Origem confiável do IP do cliente (proxy)", ref: "R-01",
     status: ipPolicyOk ? "WARNING" : "BLOCKED",
     detail: ipPolicyOk
       ? `${ipSource}${ipSource === "x-forwarded-for" ? ` (${hops} salto(s) confiável(is))` : ""} — confirme que o app só recebe conexões do proxy (origin sem acesso direto) e que o proxy sobrescreve/acrescenta o header`
-      : ipSource === "none" ? "não configurada — o IP é tratado como desconhecido; defina CLIENT_IP_SOURCE conforme o proxy do deploy (docs/HANDOFF_26C.md)" : "valor inválido em CLIENT_IP_SOURCE/TRUSTED_PROXY_HOPS" });
+      : ipSource === "none" ? "não configurada — o IP é tratado como desconhecido e os limites por IP do painel e da loja ficam desligados; defina CLIENT_IP_SOURCE conforme o proxy do deploy (docs/HANDOFF_26C.md)" : "valor inválido em CLIENT_IP_SOURCE/TRUSTED_PROXY_HOPS" });
   add({ id: "TRACKING", area: "frete", label: "Rastreio automático e etiqueta reversa", status: "WARNING", detail: "integração real pendente: nenhum provider real rastreia/emite etiqueta (Melhor Envio exige etiqueta comprada pela plataforma) — rastreio segue como código informado" });
   if (present(env.SEED_ADMIN_PASSWORD)) add({ id: "SEED_PASSWORD_ENV", area: "segurança", label: "SEED_ADMIN_PASSWORD fora do ambiente de produção", status: "WARNING", detail: "remova a senha do ambiente depois do bootstrap do administrador" });
   return c;
