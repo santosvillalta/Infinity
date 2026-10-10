@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 06:08 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 06:40 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -19,25 +19,25 @@
 **Merge autorizado sob travas:** CI verde no último commit **e** revisão independente (agente Fable/Opus seguindo
 `.agents/skills/infinity-reviewer` + `infinity-financial-review`) sem achado bloqueante.
 
-**Agora (05:56 UTC):** aguardando as revisões independentes (agentes em segundo plano; uma sessão local NÃO as recebe — refaça a
-revisão se precisar):
+**Agora (06:40 UTC):** #22 já está na `main`; correções do orçamento no #13 (`b92ff10`, CI rodando). Aguardando as revisões
+independentes que faltam (agentes em segundo plano; uma sessão local NÃO as recebe — refaça a revisão se precisar):
 
-| Revisão | Alvo |
-|---|---|
-| R-71 (Fable) | PR #21 |
-| Checkout Pro (Fable) | PR #9 |
-| Documentação (Opus) | PR #20 |
-| Docker (Opus) | PR #22 |
-| Trilho do orçamento (Fable) | PRs #10/#12/#13 |
+| Revisão | Alvo | Situação |
+|---|---|---|
+| R-71 (Fable) | PR #21 | aguardando |
+| Checkout Pro (Fable) | PR #9 | aguardando |
+| Documentação (Opus) | PR #20 | aguardando |
+| Docker (Opus) | PR #22 | feita → ressalvas aplicadas → **merged** |
+| Trilho do orçamento (Fable) | PRs #10/#12/#13 | feita (aprovado com ressalvas) → A1/A2/A4/A5 corrigidos em `b92ff10` |
 
 | PR | Branch | Head | CI | Estado |
 |---|---|---|---|---|
 | [#20](https://github.com/santosvillalta/Infinity/pull/20) docs + regras de coordenação + regra de segurança no CLAUDE.md | `claude/epic-hypatia-s4336i` | `3464d4c` | verde (run 38026692339) | aguardando revisão → merge |
 | [#21](https://github.com/santosvillalta/Infinity/pull/21) R-71 cookie de pedido assinado | `claude/r71-signed-order-access` (base = branch do #20) | `6c322bf` | verde (run 38027502206) | aguardando revisão → merge depois do #20 (mudar base para `main`) |
-| [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção + `.dockerignore` completo | `claude/fix-docker-build` | `74bdb8f` | rodando (15f37b0 verde) | revisão: APROVADO COM RESSALVAS → ressalvas aplicadas em `74bdb8f` (validado no Docker) → merge quando o CI ficar verde |
+| [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção + `.dockerignore` completo | `claude/fix-docker-build` | `74bdb8f` | verde (run 38029463083) | **MERGED** em `1b4b2f2` (06:2x UTC) |
 | [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro + "só Checkout Pro" | `claude/checkout-pro-sessions` | `51246ca` | rodando | aguardando revisão; falta incorporar a `main` depois de #20/#21/#22 |
 | (sem PR ainda) demonstração local em Docker | `claude/local-demo-docker` | `f9c977f` (sobre `5afe3d4`) | — | abrir PR depois do merge do #9 (rebase sobre a `main`) |
-| #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` (`99e58a4`) → `claude/quote-email-lookup` (`e3800f5`) → `claude/quote-request-experience` (`45da8f7`) | verdes | revisão: APROVADO COM RESSALVAS (ver §3 passo 4) | corrigindo A1/A2/A4/A5 antes de integrar (depois do #9) |
+| #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` (`99e58a4`) → `claude/quote-email-lookup` (`e3800f5`) → `claude/quote-request-experience` (**`b92ff10`**) | #10/#12 verdes; #13 rodando | revisão: APROVADO COM RESSALVAS → correções em `b92ff10` | integrar depois do #9 (ver §3) |
 | #11 skill de revisão visual (docs do Codex) | `codex/visual-accessibility-review-skill` | — | — | merge simples depois |
 | #15 → #17 → #19 IA | — | — | — | **estacionados** (decisão do dono); não integrar |
 
@@ -92,6 +92,23 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 - arquivos: `docker-compose.demo.yml`, `scripts/local/demo-setup.sh`, `.env.demo.example` (+ exceção no `.gitignore`), `docs/RODAR_LOCAL.md`;
 - validado: imagens montam com o Dockerfile do #22; `setup` idempotente; app saudável; worker rodando jobs; teste de fumaça no navegador (`handoff/demo-smoke.cjs`) entrou no painel e criou o pedido nº 7.
 
+**Trilho do orçamento — correções da revisão** (`b92ff10` na branch do #13; worktree local `wt-quote`, banco `infinity_quote_test`):
+- **A1/R-56 (fechado):** `placeOrderFromQuote` trava a linha do orçamento (`FOR UPDATE`) e relê itens/preços dentro da
+  transação; conversão repetida devolve o mesmo pedido (e-mail uma vez). Antes: pedido R$ 49,75 × orçamento R$ 0,01 e
+  erro de índice único em conversão dupla.
+- **A2/R-72:** `requestPublicQuote` (Origin + cota por IP confiável 20/h e por e-mail 5/h, `config/quotes.ts`
+  `quoteRequestRate`); `requestPublicMaintenance` usa a MESMA cota; `/api/manutencao` passou a usar `rateLimitIpKey`
+  (antes: 1º X-Forwarded-For, burlável) e devolve 429 para `rate_limited`.
+- **A4:** `quote-access.ts` não desduplica antes da assinatura. **A5:** `src/modules/quotes/quote-admin-input.ts`
+  (`seenQuoteStatus`, falha fechada sem `from`).
+- Docs: R-50 → R-71 (linha removida; o R-50 é do #9), R-51/R-52 ampliados, R-56 fechado, R-58/R-59 novos, R-72 (faixa da
+  `main`), `PROJECT_CONTEXT` §11g, `.env.example` `QUOTE_PUBLIC_ACCESS`, ordem dos rollbacks, seção 5 do
+  `ORCAMENTO_MANUTENCAO_UX.md`; página `/orcamento` sem Prisma (`quoteRequestProduct`); `truncateAll` limpa
+  `quote_viewer_sessions` e `access_code_verify_marks`.
+- Provas: `tests/db/quote-review-fixes.test.ts` (8) + teste da rota em `maintenance.test.ts`; antes/depois em
+  `docs/evidence/quote-review/` (antes: 3 falhas + rota burlável; depois: verde). Vitest completo 1165/1169 — as 4 falhas
+  foram corrigidas/explicadas (rota; `marketplace` exige `APP_ENCRYPTION_KEY`, que o CI define).
+
 **Integrando** (sessão `session_01Rqk6sPJsxFBe45qz4t78ZK`): o A-5 está correto (`32b77fe`/`5afe3d4`, CI verde run 38025548436). A sessão confirmou que não faz mais push até nova mensagem.
 
 ## 3. Próximos passos (em ordem)
@@ -101,14 +118,14 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 3. **#9:** na branch do #9, `git merge origin/main`. Conflitos esperados: `docs/RISK_REGISTER.md`, `docs/CURRENT_STATE.md`, `NEXT_STEPS`. A rota `retorno-mp` usa `parseOwnedOrders` e é compatível com o R-71. Depois:
    - rodar typecheck, lint, Vitest completo (**sozinho**, sem build em paralelo), build, `pnpm test:e2e` (`main` + `endereco`) e a suíte `checkout-pro` (`E2E_SUITE=checkout-pro`; confira `scripts/e2e/run.sh` do #9);
    - push, CI verde, merge.
-4. **Trilho do orçamento** — revisão Fable (06:05) = APROVADO COM RESSALVAS. Corrigir ANTES de integrar (testes antes/depois):
-   - **A1 (média):** `placeOrderFromQuote` (`checkout.service.ts` ~L330) lê itens FORA da transação e sem trava → `SELECT … FROM quotes WHERE id FOR UPDATE` + reler itens dentro da transação + `expectedFrom` no `convertAction`; atualizar R-56;
-   - **A2 (média):** `requestQuoteAction` sem Origin/limite → `requestHasAllowedOrigin()` + limites por e-mail e IP (config em `customerAccount.rate`); registrar R-72;
-   - **A4 (baixa):** `quote-access.ts` parse deduplica antes do MAC → aceitar se ALGUMA entrada assina;
-   - **A5 (baixa):** `expectedFrom` obrigatório nas actions do painel (ausente = conflito);
-   - **A3 (média, doc):** `CLIENT_IP_SOURCE` é pré-condição de lançamento → ampliar R-52;
-   - A6/A7 (doc/dívidas) → RISK_REGISTER, `PROJECT_CONTEXT` §11g, `.env.example` `QUOTE_PUBLIC_ACCESS`.
-   Conflito SEMÂNTICO com o R-71: o merge "limpo" de `customer-auth.service.ts` remove `import { env }` que o trilho usa (`quotePublicAccessOpen`) → manter o import.
+4. **Trilho do orçamento** — correções da revisão FEITAS em `b92ff10` (ver §2). Falta integrar (depois do #9). Na integração:
+   - conflito SEMÂNTICO com o R-71: o merge "limpo" de `customer-auth.service.ts` remove `import { env }` que o trilho usa
+     (`quotePublicAccessOpen`) → manter o import;
+   - `RISK_REGISTER`: juntar o R-72 do trilho à tabela "R-71 em diante" da `main` e trocar "próximo livre" para **R-73**;
+   - **provar a hipótese (c)7 da revisão:** pedido nascido de orçamento (`source: "quote"`, frete `provider: "quote"`) é
+     pagável pelo Checkout Pro — teste de banco: converter → criar sessão do Checkout Pro → itens/valor da preferência;
+   - conversão a partir de tela antiga: a revisão sugeriu `expectedFrom` no `convertAction`; com a trava + releitura o
+     pedido sempre sai igual ao orçamento ATUAL, então não foi feito (registrar se um revisor insistir).
 
    - na branch do #10, `git merge origin/main`;
    - resolver conflitos: o único previsto é `RISK_REGISTER` (o R-50 do trilho vira **R-71**, já na main: remover a linha duplicada do trilho e trocar as referências; manter R-51–R-57);
@@ -131,6 +148,9 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 - **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS (webhooks reais). O teste local cobre só as contas de teste, com confirmação por consulta a cada ~2 min.
 - **Estorno `unknown` preso:** definir o procedimento de liberação com prova positiva do Mercado Pago na homologação. Hoje fica reservado, que é o lado seguro.
 - **Prazo do cookie de pedido** (90 dias, igual ao anterior): decisão de produto se quiser encurtar.
+- **R-72 (resíduo):** o limite reduz volume, mas 1 pedido com o e-mail de outra pessoa ainda aparece na consulta dela (texto
+  plantado). Recomendação: pedido ainda não analisado aparece na consulta só como "aguardando análise", sem os textos, até a
+  equipe abrir. É mudança visível → precisa de aprovação do dono.
 - **IA:** estacionada (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63, restaurar o R-41 da main e renomear as migrations `ai_*` para datas depois de `20261022`.
 
 ## 5. Regras e limites seguidos
@@ -170,6 +190,14 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 - **Ciclo de import:** não importar `customer-auth.service` a partir de `orders/order-access`. O caminho é pagamentos → `ops/readiness` → política de senha: `KNOWN_WEAK_PASSWORDS is not iterable`. Use `src/lib/access-grant.ts`.
 - `.gitignore` é Latin-1: editar por bytes, não como UTF-8.
 - O trilho do orçamento define `accessGrantMac` em `customer-auth.service`. O merge de teste com o R-71 mesclou sozinho; só o `RISK_REGISTER` conflitou.
+
+**Testes (descobertos nesta etapa)**
+- `*.log` está no `.gitignore`: evidência em `docs/evidence/**` entra com `git add -f` (já sanitizada: sem caminhos do
+  sandbox, sem segredos).
+- `tests/db/setup.ts` `truncateAll` lista as tabelas À MÃO: tabela nova sem FK para uma tabela da lista sobra entre
+  execuções (foi o caso de `quote_viewer_sessions`). Rodar uma suíte 2× seguidas revela isso.
+- Teste de limite por IP confiável na rota: muda `env.CLIENT_IP_SOURCE`/`TRUSTED_PROXY_HOPS` dentro do teste com
+  `try/finally` (o `env` é lido a cada chamada de `clientIpPolicy()`).
 
 **Documentação e demonstração**
 - `docs/rollback/*.sql` e `docs/evidence/` **não podem mudar de lugar** (testes leem os rollbacks). O script de reorganização não os move.
