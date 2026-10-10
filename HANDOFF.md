@@ -4,9 +4,9 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 14:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 14:15 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
-## 0. QUEM CONDUZ AGORA (atualizado 14:35 UTC)
+## 0. QUEM CONDUZ AGORA (atualizado 14:15 UTC)
 
 **A sessão da NUVEM conduz a fila desde 12:50 UTC**, a pedido do dono ("continue de onde parou"). **Sessão local: sem push
 na `main` e nas branches da fila** (#24 `claude/r71-followup`, #25 `claude/r33-r57-trusted-ip`, #26
@@ -42,7 +42,7 @@ RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto** (na escala da skill `inf
 CORREÇÃO OBRIGATÓRIA impede; BLOCKER DE PRODUÇÃO só com o bloqueio aplicado e registrado), e aprovação visual do dono
 registrada no PR quando houver mudança visual. Fora disso, merge é decisão do dono.
 
-**Agora (14:35 UTC):** `main` = **`0be6e18`**. Integrados hoje:
+**Agora (14:15 UTC):** `main` = **`0be6e18`**. Integrados hoje:
 - #20 (`a373155`);
 - #21/R-71 (`afb71df`);
 - #9/Checkout Pro (`2e85f6c`);
@@ -56,8 +56,8 @@ O trilho do orçamento está completo. A árvore da `main` é igual à de `76ac8
 |---|---|---|---|---|
 | [#24](https://github.com/santosvillalta/Infinity/pull/24) acompanhamento R-71 | `1f52921` (`c8a9185` = main; `1f52921` = teste estático reforçado: conta toda menção de `addOwnedOrder`, 15 desvios pegos) | `ac07717`: APROVADO COM RESSALVAS (baixa 1 tratada no `1f52921`); conferência curta pedida ao revisor `a7351926e000a7eac` | rodando | merge com CI verde + conferência |
 | [#25](https://github.com/santosvillalta/Infinity/pull/25) R-33/R-57 IP confiável | `1cfedf7` (`a4e77a2` = merge da main, conflito só de imports no `checkout/actions.ts`; Vitest completo 1549/1549 na árvore integrada) | **revisão independente rodando** (revisor `a466c600e1f243aff`); a do PR é autoavaliação, não conta | rodando | ponto MÉDIO de desenho (sem política de IP = sem limite por IP na loja) a julgar; merge pela trava |
-| [#26](https://github.com/santosvillalta/Infinity/pull/26) R-72 texto só depois do envio | `9daf913` (fix `8023d38` + main) | **revisão independente rodando** (revisor `a1c622fce313e441c`) | rodando | **aprovação visual do dono** (4 capturas enviadas às ~14:15 UTC) + revisão + CI |
-| `claude/r73-followup` (sem PR ainda) | worktree `wt-r73`, branch local `r73f` | — | — | trava do frete na cobrança direta (`payOrder`): teste ANTES já falha (`scratchpad/r73f-before.log`); falta a correção |
+| [#26](https://github.com/santosvillalta/Infinity/pull/26) R-72 texto só depois do envio | `9daf913` (fix `8023d38` + main) | **revisão independente rodando** (revisor `a1c622fce313e441c`) | rodando | **aprovação visual do dono** (4 capturas enviadas às ~13:58 UTC) + revisão + CI |
+| `claude/local-demo-docker` (sem PR ainda) | `6753999` (`aec9844` = merge da main; `RODAR_LOCAL`: só `localhost`, roteiros 8 e 9) | — | — | validar no Docker (rodando), abrir PR, revisão, CI, merge |
 
 ## 2. Feito e validado
 
@@ -71,6 +71,18 @@ O trilho do orçamento está completo. A árvore da `main` é igual à de `76ac8
 - **#24:** `c8a9185` (merge da main, limpo) + `1f52921` (teste estático: conta toda menção, exato por arquivo; prova
   `docs/evidence/r71/followup-guard-variants.log` — antes 10 de 15 desvios passavam, depois 0). Local 25/25.
 - **#25:** `a4e77a2` (merge da main) + `1cfedf7` (docs: não está mais empilhado). Base trocada para `main`.
+- **#24 `89b6879`:** a conferência de `1f52921` deu APROVADO COM RISCO RESIDUAL DOCUMENTADO com a condição de fechar ou
+  registrar X1 (action nova via helper local) e X2 (assinar direto com `accessGrantMac`). Fechados no teste: exportações
+  fixas (2 arquivos `"use server"` + `order-access.ts`) e contagem de `accessGrantMac`/`serverSecret`; 19 desvios pegos.
+  Confirmação curta pedida ao mesmo revisor.
+- **Acompanhamento do R-73 — decisão:** a trava no `payOrder` quebra 18 suítes antigas (os fixtures ligam
+  `allow_unquoted_shipping` e pagam pedido "a combinar" pela cobrança direta). Proteger um caminho DESLIGADO (só Checkout
+  Pro, decisão do dono) não vale reescrever 18 fixtures agora: vira **pré-condição para religar a cobrança direta**
+  (registrar no `RISK_REGISTER` R-73 no PR de documentação; o teste pronto está em `scratchpad/r73f-payorder-test.ts.txt`).
+  Rótulo "Grátis" do frete 0 de orçamento, dica do painel e nota das sessões antigas: também só registro + pergunta ao dono.
+  `wt-r73` pode ser removido.
+- **Demo Docker:** `wt-demo` tinha um cherry-pick vazio pendurado (`git cherry-pick --quit`); `aec9844` merge da main;
+  `6753999` docs.
 - **Armadilha nova:** o `git rerere` NÃO reaplicou a resolução quando refiz o merge com outro rótulo (`origin/main` ×
   `76ac833`); conferir sempre `grep -c '<<<<<<<'` antes do `git add` e comparar `git write-tree` com a árvore validada.
 - **Armadilha nova 2:** worktree que recebe a `main` precisa de `pnpm prisma generate` + `prisma migrate deploy` no banco
@@ -175,7 +187,7 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
    conferir se o #24 entrou (os dois mexem em `meus-pedidos/actions.ts`: o #25 troca `requestIp` por `trustedRequestIp`);
    se entrou, `git merge origin/main` no #25 e rodar de novo.
 3. **#26 (R-72):** revisão independente (rodando) + CI + **aprovação visual do dono registrada no PR** → merge.
-4. **Acompanhamento do R-73** (`wt-r73`, branch local `r73f` a partir de `0be6e18`):
+4. **Acompanhamento do R-73 → só no PR de documentação** (decisão de 14:10 UTC; ver seção 2). Itens:
    - (a) `assertShippingDefined` exportada de `payments.service.ts` e usada no `openCheckoutSession` (hoje inline) e no
      `payOrder`, logo depois da checagem de status. Teste ANTES já escrito no `tests/db/quote-checkout-pro.test.ts` (3º
      teste, falha no código atual: o `payOrder` cobrava sem o frete);
@@ -200,7 +212,7 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
    prova).
 
 ## 4. Decisões pendentes do dono
-- **Visual do R-72 (#26):** 4 capturas enviadas ~14:15 UTC (pedido recebido × enviado, computador × celular). Merge só com a aprovação registrada no PR.
+- **Visual do R-72 (#26):** 4 capturas enviadas ~13:58 UTC (pedido recebido × enviado, computador × celular). Merge só com a aprovação registrada no PR.
 - **R-73 (e):** exigir o frete definido antes de ENVIAR o orçamento? Hoje a conversão exige; o cliente pode aprovar sem saber o frete e vê o total no Mercado Pago antes de pagar.
 - **Fiscal (STAGE 27):** conversar com o contador sobre MEI (nota por tipo de cliente, limite de faturamento ML + site) antes da 27A.
 - **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS (webhooks reais). O teste local cobre só as contas de teste, com confirmação por consulta a cada ~2 min.
