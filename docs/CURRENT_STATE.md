@@ -55,12 +55,14 @@
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 
 ## Fila de PRs abertos (10/10/2026)
-Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Trava do merge (autorização vigente, `START_HERE.md` §10):
-merge **sem nova consulta** dos PRs da fila aprovada, na ordem, com CI verde no último commit, revisão independente com veredito APROVADO ou APROVADO COM RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto**, e aprovação visual do dono registrada no PR quando houver mudança visual. Situação detalhada, SHA e CI: página de cada PR.
+Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Trava do merge: a autorização vigente do `START_HERE.md` §10
+(fonte única; em resumo: fila aprovada, na ordem, CI verde no último commit, revisão independente sem achado BLOQUEANTE
+ou ALTA aberto, aprovação visual do dono registrada no PR quando houver mudança visual). Situação detalhada, SHA e CI:
+página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| 1 | #20 | este: estado, regras de coordenação (IDs de risco, migrations), regra do dono no `CLAUDE.md` | conferência da revisão; CI |
+| 1 | #20 | este: estado, regras de coordenação (IDs de risco, migrations), regra do dono no `CLAUDE.md` | CI no último commit |
 | 2 | #21 (empilhado no #20) | R-71: permissão ASSINADA e com prazo no cookie de pedido | base → `main` depois do #20; CI |
 | 3 | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada (`PAYMENT_DIRECT_CHARGE_ENABLED=false`) | incorporar a `main` (o teste das ações do #9 monta o cookie com `addOwnedOrder` desde `eab562e`, compatível com o R-71; o código do #9 já lia por `parseOwnedOrders`); CI. Migrations `20261016`–`20261019` |
 | 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
@@ -81,7 +83,8 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
-2. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono): confirmar.
+2. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
+   confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.

@@ -101,6 +101,10 @@ Um PR só entra com o CI VERDE no último commit.
   (merge commit, sem rebase/force-push em branch compartilhada).
 - Push, PR e merge só com autorização explícita do dono do projeto. Merge só com CI verde no último commit.
   **Autorização vigente** (dono, na sessão do arquiteto no Claude Code, 10/10/2026): merge **sem nova consulta** dos PRs da fila aprovada, na ordem, com CI verde no último commit, revisão independente com veredito APROVADO ou APROVADO COM RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto**, e aprovação visual do dono registrada no PR quando houver mudança visual.
+  Na escala da skill `infinity-reviewer` (§6): valem APROVADO PARA AVANÇAR e APROVADO COM RISCO RESIDUAL DOCUMENTADO
+  (riscos já registrados); severidade crítica conta como BLOQUEANTE; CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR impede o
+  merge; BLOCKER DE PRODUÇÃO só com o bloqueio já aplicado no código/readiness e registrado no `RISK_REGISTER.md` —
+  senão, consultar o dono. Fora dessa trava, merge continua sendo decisão do dono.
 - Depois do merge, a próxima etapa começa numa branch NOVA a partir do `origin/main` atualizado.
 - IDs de risco/bug (`R-xx`, `B-xx`): cada trilho de PRs usa a faixa reservada na tabela "Numeração de IDs" do
   [`RISK_REGISTER.md`](RISK_REGISTER.md); um PR nunca renumera IDs da `main` nem de outro trilho.
