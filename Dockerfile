@@ -12,6 +12,8 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1 COREPACK_HOME=/op
 # corepack 0.29.x (embutido no Node 22.12.0) não conhece as chaves de assinatura atuais do npm ("Cannot find matching
 # keyid") e o pnpm não instala; 0.31.0 conhece. Versão FIXA, verificação de assinatura mantida.
 RUN npm install -g corepack@0.31.0 && corepack enable && corepack prepare pnpm@9.15.9 --activate && chmod -R a+rX /opt/corepack
+# depois de preparado, o corepack não baixa mais nada: versão do pnpm diferente da do package.json = erro claro, não download
+ENV COREPACK_ENABLE_NETWORK=0
 WORKDIR /app
 
 FROM base AS deps
@@ -30,9 +32,9 @@ RUN mkdir -p public
 # passe o domínio real no build de produção (A6); o padrão mantém o site em modo noindex.
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} NODE_ENV=production
-# o build não acessa o banco, mas `lib/db` exige DATABASE_URL ao ser importado: endereço INVÁLIDO de propósito (o mesmo do
-# CI), só neste comando — nada de segredo ou banco real fica na imagem
-RUN DATABASE_URL=postgresql://build:build@127.0.0.1:1/none pnpm prisma generate && DATABASE_URL=postgresql://build:build@127.0.0.1:1/none pnpm build
+# o build não acessa o banco, mas `lib/db` exige DATABASE_URL ao ser importado: endereço INVÁLIDO de propósito (porta 1 —
+# qualquer consulta falharia na hora), só neste comando; nada de segredo ou banco real fica na imagem (mesma ideia do CI)
+RUN export DATABASE_URL=postgresql://build:build@127.0.0.1:1/none && pnpm prisma generate && pnpm build
 
 FROM node:${NODE_VERSION}-bookworm-slim AS app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 UPLOAD_DIR=/data/uploads PRIVATE_UPLOAD_DIR=/data/private

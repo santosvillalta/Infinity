@@ -1,12 +1,37 @@
-.env
-.env.*
+# Contexto do `docker build` (o `COPY . .` dos estágios build/tools leva TUDO que não estiver aqui). Espelha o .gitignore com
+# `**/` — no .dockerignore um padrão sem barra vale SÓ na raiz (diferente do .gitignore). Nada de segredo, dump ou artefato
+# local entra na imagem, mesmo construindo a partir de uma árvore de trabalho "suja".
+**/.env
+**/.env.*
 !.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.crt
+**/*.cer
+**/*.secret*
+**/credentials.json
+**/secrets.json
+**/*.dump
+**/*.bak
+**/*.backup
+**/*.sqlite*
 node_modules
 .next
 /storage/
 public/uploads
 test-results
 playwright-report
+e2e-artifacts
+coverage
+out
+graphify-out
+.claude
+.vscode
+.idea
 *.log
 *.tsbuildinfo
 .git
@@ -15,3 +40,5 @@ backups
 .next-e2e
 # qualquer distDir alternativo de build/teste (NEXT_DIST_DIR=.next-<nome>)
 .next-*
+# cliente Prisma gerado localmente: o estágio `deps` gera o seu a partir do schema (o local pode estar defasado)
+src/generated
