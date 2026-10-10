@@ -10,7 +10,8 @@
 |---|---|
 | Branch | `claude/infinity-ai-block1-proposals`, empilhada sobre `claude/infinity-ai-agent-architecture` (PR #17, `de3b77e`), que está sobre `claude/infinity-ai-r1` (PR #15, `96e0f9c`) |
 | Dependências não integradas | #15 e #17 abertos (sem merge no `main`). Nada copiado à mão de outras sessões |
-| Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `4026a89` (com #14, #16, #18) → #15 `e295c82`/`8b49e0d` (inclui `requireCurrentUser` em `/admin/ia`) → #17 `ec577ed` → #19 `22461c0` |
+| Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `e8d483a` (com #14, #16, #18 e #8/R-38) → #15 `c23bd46` (inclui `requireCurrentUser` em `/admin/ia`; risco do patch do Next = R-44) → #17 `67bf24f` → #19 `854fc3a` |
+| Migrations com o mesmo timestamp | as da IA (`20261010…ai_chat`, `20261011…ai_conversations`, `20261012…ai_proposals`, `20261013…ai_proposals_revoked`) e as do R-38 (`20261010…`–`20261015…r38_*`) têm nomes distintos e nenhuma dependência cruzada; aplicam em ordem num banco vazio e também num banco que já tinha as da IA (provado no `_test`) |
 
 ## 1. Análise de impacto (feita antes de editar)
 **Arquivos e módulos**
