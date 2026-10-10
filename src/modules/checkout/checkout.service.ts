@@ -344,6 +344,8 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
     if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
     if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
+    // R-73: com o Checkout Pro como única forma de pagamento, frete "a combinar" viraria pedido pago SEM o frete — define antes
+    if (quote.shippingCents == null) throw new CheckoutBlockedError(["Defina o frete do orçamento antes de converter (use 0 se o frete ficar por conta do cliente ou for retirada)."]);
     const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
 
     const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
@@ -367,15 +369,15 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     }
 
     const discountCents = Math.min(quote.discountCents, subtotalCents);
-    const shippingCents = quote.shippingCents ?? 0;
-    const shippingStatus = quote.shippingCents == null ? "not_quoted" : quote.shippingCents === 0 ? "free" : "quoted";
+    const shippingCents = quote.shippingCents;
+    const shippingStatus = shippingCents === 0 ? "free" : "quoted";
     const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
     const order = await tx.order.create({ data: {
       channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id,
       subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents: subtotalCents - discountCents + shippingCents,
       customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document ?? quote.document },
       shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
-      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: quote.shippingCents == null ? "A combinar após a confirmação" : "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: shippingStatus === "not_quoted" },
+      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: false },
       notesCustomer: input.notes ?? quote.message ?? null,
       items: { createMany: { data: items } },
     } });

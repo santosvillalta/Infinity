@@ -87,4 +87,31 @@ describe("orçamento aceito → pedido → Checkout Pro → pago", () => {
     expect(await db.inventoryMovement.count({ where: { productId: pixId, type: "sale", note: `pedido ${conv.orderId}` } })).toBe(1);
     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).status).toBe("converted");
   });
+
+  it("R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento", async () => {
+    const email = "orcamento.frete@exemplo.com";
+    const r = await Q.requestQuote({ name: "Cliente Frete", email, phone: "(11) 98888-7777", items: [{ offerId: off100, quantity: 1 }], idempotencyKey: crypto.randomUUID() });
+    await Q.changeQuoteStatus(admin, r.quoteId, "in_progress", undefined, { expectedFrom: "new_" });
+    await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: null, validUntil: new Date(Date.now() + 5 * 86_400_000) }, { expectedFrom: "in_progress" });   // "a combinar"
+    await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
+    await db.quote.update({ where: { id: r.quoteId }, data: { status: "accepted" } });
+    // sem frete definido NÃO vira pedido (antes: pedido pagável só com a mercadoria — com o Checkout Pro como única forma
+    // de pagamento, o frete nunca seria cobrado)
+    await expect(Q.convertQuoteToOrder(admin, r.quoteId, endereco(email))).rejects.toThrow(/frete/i);
+    expect(await db.order.count({ where: { quoteId: r.quoteId } })).toBe(0);
+    expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).status).toBe("accepted");
+    // a equipe combina o frete com o cliente e o define no orçamento aceito → o pedido sai com o frete no total
+    await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 3200 }, { expectedFrom: "accepted" });
+    const quote = await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } });
+    const conv = await Q.convertQuoteToOrder(admin, r.quoteId, endereco(email));
+    const order = await db.order.findUniqueOrThrow({ where: { id: conv.orderId } });
+    expect(order).toMatchObject({ shippingCents: 3200, totalCents: quote.totalCents });
+    expect(order.shippingSelected).toMatchObject({ priceStatus: "quoted", provisional: false, costCents: 3200 });
+    // defesa em profundidade: pedido ANTIGO com frete a combinar não abre a página do Mercado Pago (nada é enviado)
+    await db.order.update({ where: { id: conv.orderId }, data: { shippingSelected: { ...(order.shippingSelected as object), priceStatus: "not_quoted", provisional: true } } });
+    const prefsAntes = fake.prefs.length;
+    await expect(CS.openCheckoutSession(conv.orderId)).rejects.toThrow(/frete/i);
+    expect(fake.prefs.length).toBe(prefsAntes);
+    expect(await db.checkoutSession.count({ where: { orderId: conv.orderId } })).toBe(0);
+  });
 });

@@ -154,7 +154,7 @@ Ver `docs/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 - **Frete zero tem duas naturezas distintas** (`ShippingOption.priceStatus`, também gravado em `orders.shippingSelected`):
   `quoted` (preço calculado), `free` (zero deliberado: regra de frete grátis ou retirada) e `not_quoted` (nenhuma cotação).
   Ausência de cotação nunca é tratada como frete grátis.
-- Sem cotação, a finalização é **bloqueada** com mensagem clara; só é permitida se a loja ligar `settings.checkout.allow_unquoted_shipping` (padrão `false`), e então o pedido sai marcado `not_quoted` / "a combinar".
+- Sem cotação, a finalização é **bloqueada** com mensagem clara; só é permitida se a loja ligar `settings.checkout.allow_unquoted_shipping` (padrão `false`; com o Checkout Pro como única forma de pagamento, pedido com frete "a combinar" não abre o pagamento online — R-73 — então mantenha desligado), e então o pedido sai marcado `not_quoted` / "a combinar".
 - Pendentes: A1 (CEP de origem), A2 (peso, dimensões e `[CONFIGURAR_EMBALAGENS]`).
 
 ## 11e. Pagamento — Etapa 14
