@@ -164,3 +164,31 @@ test.describe("24B.1 — celular", () => {
     await page.goto("/carrinho"); await noOverflow(page);
   });
 });
+
+/** Revisão de interface: checkout em "modo foco" — só apresentação; as saídas essenciais continuam a um toque. */
+for (const vp of [{ name: "desktop", viewport: { width: 1280, height: 900 } }, { name: "celular", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
+  test.describe(`modo foco do checkout (${vp.name})`, () => {
+    test.use({ viewport: vp.viewport, hasTouch: vp.hasTouch ?? false, isMobile: vp.isMobile ?? false });
+
+    test("cabeçalho só com a marca e 'Compra segura'; rodapé curto em nova aba; fora do checkout tudo volta", async ({ page }) => {
+      await add(page, PIXEL, /^500 unidades/);
+      await page.goto("/checkout");
+      const header = page.getByRole("banner");
+      await expect(header.getByText("Compra segura")).toBeVisible();
+      await expect(header.getByRole("search")).toHaveCount(0);                                 // sem busca, menu, categorias e conta
+      await expect(header.getByRole("link", { name: "Produtos" })).toHaveCount(0);
+      await expect(header.getByRole("button", { name: /menu/i })).toHaveCount(0);
+      await expect(header.getByRole("link", { name: /início/ })).toHaveAttribute("href", "/");   // a marca continua levando à loja
+      await expect(page.getByRole("link", { name: /Voltar ao carrinho/ }).first()).toBeVisible();
+      const footer = page.getByRole("contentinfo");
+      for (const name of ["Trocas e devoluções", "Privacidade", "Envio", "Atendimento"])
+        await expect(footer.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("target", "_blank");   // não perde o checkout
+      await expect(footer.getByRole("link", { name: "Termos de uso" })).toHaveCount(0);          // sem o mapa do site inteiro
+      await expect(page.getByLabel("Nome completo")).toBeVisible();                               // o formulário continua o caminho principal
+      await noOverflow(page);
+      await page.goto("/carrinho");                                                               // fora do checkout: cabeçalho e rodapé completos
+      await expect(page.getByRole("banner").getByRole("search").first()).toBeVisible();
+      await expect(page.getByRole("contentinfo").getByRole("link", { name: "Termos de uso" })).toBeVisible();
+    });
+  });
+}

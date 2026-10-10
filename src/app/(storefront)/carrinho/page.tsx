@@ -9,6 +9,7 @@ import { CartLineControls } from "@/components/store/cart/cart-line-controls";
 import { StickyTotalBar } from "@/components/store/cart/sticky-total-bar";
 import { isPack, itemsLabel, physicalText, unitPriceText } from "@/components/store/cart/cart-model";
 import { MAINTENANCE_PATH } from "@config/maintenance";
+import { SafeImg } from "@/components/store/safe-img";
 
 export const dynamic = "force-dynamic"; // preço e disponibilidade são sempre recalculados
 export const metadata = { title: "Carrinho", robots: { index: false } };
@@ -73,8 +74,8 @@ function CartItem({ line: l }: { line: CartLine }) {
     <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)_auto]">
       <Link href={`/p/${l.productSlug}`} tabIndex={-1} aria-hidden className="block aspect-square overflow-hidden rounded-xl bg-st-soft">
         {l.imageUrl
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={l.imageUrl} alt="" width={96} height={96} loading="lazy" className="h-full w-full object-contain" />
+          ? <SafeImg src={l.imageUrl} alt="" width={96} height={96} loading="lazy" className="h-full w-full object-contain"
+            fallback={<span className="flex h-full w-full items-center justify-center text-st-muted"><ImageOff className="h-6 w-6" /></span>} />
           : <span className="flex h-full w-full items-center justify-center text-st-muted"><ImageOff className="h-6 w-6" /></span>}
       </Link>
 

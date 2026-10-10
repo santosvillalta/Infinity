@@ -32,12 +32,12 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
       : <DataTable caption="Solicitações de pós-venda">
         <THead><TH>Pedido</TH><TH>Cliente</TH><TH>Tipo</TH><TH>Motivo</TH><TH>Recebida</TH><TH>Situação</TH></THead>
         <TBody>{r.items.map((i) => (<TR key={i.id}>
-          <TD label="Pedido"><Link className="font-medium underline underline-offset-2" href={`/admin/pos-venda/${i.id}`}>#{i.order.number}</Link><span className="block text-xs text-slate-500">{formatBRL(i.order.totalCents)}</span></TD>
-          <TD label="Cliente">{i.order.customerName || "—"}</TD>
+          <TD label="Pedido" m="title"><Link className="font-medium underline underline-offset-2" href={`/admin/pos-venda/${i.id}`}>#{i.order.number}</Link><span className="block text-xs text-slate-500">{formatBRL(i.order.totalCents)}</span></TD>
+          <TD label="Cliente" m="meta">{i.order.customerName || "—"}</TD>
           <TD label="Tipo">{TYPE_LABEL[i.type as AfterSalesType]}</TD>
           <TD label="Motivo">{reasonLabel(i.type, i.reason)}</TD>
-          <TD label="Recebida">{i.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</TD>
-          <TD label="Situação"><span className="flex flex-wrap gap-1"><Badge tone={TONE[i.status as AfterSalesStatus]}>{STATUS_PUBLIC[i.status as AfterSalesStatus].label}</Badge>
+          <TD label="Recebida" m="meta">{i.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</TD>
+          <TD label="Situação" m="wide"><span className="flex flex-wrap gap-1"><Badge tone={TONE[i.status as AfterSalesStatus]}>{STATUS_PUBLIC[i.status as AfterSalesStatus].label}</Badge>
             {i.returnStatus && <Badge tone={RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.tone ?? "neutral"}>{`Devolução: ${RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.label ?? i.returnStatus}`}</Badge>}
             {i.needsAction && <Badge tone="warning">Precisa de ação</Badge>}</span></TD>
         </TR>))}</TBody>

@@ -175,13 +175,14 @@ export function LoadingRows({ rows = 5 }: { rows?: number }) {
 
 // ------------------------------------------------------------------ tabela responsiva
 /**
- * Tabela do painel. No desktop é `<table>`; abaixo de `md` cada linha vira um cartão com os rótulos
- * ao lado dos valores (via `data-label`), então nada estoura horizontalmente.
+ * Tabela do painel. No desktop é `<table>`; abaixo de `md` cada linha vira um cartão COMPACTO (prévia UI/UX):
+ * a 1ª coluna é o título do cartão e as demais formam uma grade de 2 colunas com o rótulo (`data-label`) em cima
+ * do valor — metade da altura do formato "rótulo: valor" em linha. Ações ocupam a largura toda. CSS em globals.css (`.ad-table`).
  */
 export function DataTable({ children, caption }: { children: React.ReactNode; caption?: string }) {
   return (
     <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <table className="w-full border-collapse text-sm max-md:block">
+      <table className="ad-table w-full border-collapse text-sm max-md:block">
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
@@ -194,12 +195,16 @@ export function THead({ children }: { children: React.ReactNode }) {
 export function TH({ children, className }: { children?: React.ReactNode; className?: string }) { return <th scope="col" className={cn("py-2.5 pr-3 font-medium", className)}>{children}</th>; }
 export function TBody({ children }: { children: React.ReactNode }) { return <tbody className="max-md:block">{children}</tbody>; }
 export function TR({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <tr className={cn("border-b border-ad-line align-middle last:border-b-0 max-md:mb-3 max-md:block max-md:rounded-xl max-md:border max-md:bg-ad-raised max-md:p-3 max-md:last:border-b", className)}>{children}</tr>;
+  return <tr className={cn("border-b border-ad-line align-middle last:border-b-0", className)}>{children}</tr>;
 }
-export function TD({ children, label, className }: { children?: React.ReactNode; label?: string; className?: string }) {
+/** Papel da célula no cartão do celular (prévia UI/UX). Sem `m`: valor com rótulo, em grade de 2 colunas.
+ *  `title` = título do cartão · `badge` = situação ao lado do título · `meta` = linha discreta sem rótulo ·
+ *  `wide` = largura toda · `hide` = só no desktop. Sem nenhum `title` na linha, a 1ª célula vira o título. */
+export type MobileRole = "title" | "badge" | "meta" | "wide" | "hide";
+export function TD({ children, label, className, m }: { children?: React.ReactNode; label?: string; className?: string; m?: MobileRole }) {
   return (
-    <td data-label={label} className={cn("py-3 pr-3 max-md:flex max-md:justify-between max-md:gap-3 max-md:py-1 max-md:before:shrink-0 max-md:before:font-medium max-md:before:text-ad-muted max-md:before:content-[attr(data-label)]", className)}>
-      <span className="max-md:text-right">{children}</span>
+    <td data-label={label} data-m={m} className={cn("py-3 pr-3", className)}>
+      <span className="ad-td-value">{children}</span>
     </td>
   );
 }
@@ -211,12 +216,13 @@ export function Toolbar({ children, className }: { children: React.ReactNode; cl
 /** Abas de filtro por situação, com contagem opcional. */
 export function FilterTabs({ items, current }: { items: { label: string; href: string; count?: number; value?: string }[]; current?: string }) {
   return (
-    <nav aria-label="Filtrar por situação" className="mb-4 flex max-w-full flex-wrap gap-1 rounded-xl border border-ad-line bg-ad-subtle p-1 text-sm sm:inline-flex">
+    // prévia UI/UX: no celular as abas ficam numa faixa com rolagem horizontal (antes quebravam em até 3 linhas)
+    <nav aria-label="Filtrar por situação" className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-ad-line bg-ad-subtle p-1 text-sm [scrollbar-width:none] sm:inline-flex sm:flex-wrap sm:overflow-visible">
       {items.map((i) => {
         const active = (i.value ?? "") === (current ?? "");
         return (
           <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined}
-            className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 sm:min-h-8", active ? "bg-ad-raised font-medium text-ad-ink shadow-sm" : "text-ad-muted hover:bg-ad-raised/70 hover:text-ad-ink")}>
+            className={cn("inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 sm:min-h-8", active ? "bg-ad-raised font-medium text-ad-ink shadow-sm" : "text-ad-muted hover:bg-ad-raised/70 hover:text-ad-ink")}>
             {i.label}{i.count != null && <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-ad-subtle text-ad-ink-2" : "text-ad-muted")}>{i.count}</span>}
           </Link>
         );

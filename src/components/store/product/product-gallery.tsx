@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ProductArt } from "../product-tile";
+import { SafeImg } from "../safe-img";
 import type { TileArt } from "../tile-model";
 
 /** Galeria sem biblioteca. Proporção fixa (sem layout shift). 1 imagem → sem controles; várias → miniaturas
@@ -13,8 +14,8 @@ export function ProductGallery({ images, name, art }: { images: { url: string; a
   return (<div>
     <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-st-line bg-st-soft lg:aspect-square dark:bg-[#2c2f36]">
       {current
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={current.url} alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async" />
+        ? <SafeImg src={current.url} alt={current.alt ?? name} className="h-full w-full object-contain" fetchPriority="high" decoding="async"
+          fallback={<ProductArt kind={art} className="h-full w-full p-[12%]" />} />
         : <>
           <ProductArt kind={art} className="h-full w-full p-[12%]" />
           <span className="absolute bottom-3 left-3 rounded-full bg-st-surface/90 px-2.5 py-1 text-xs text-st-muted">Ilustração — foto do produto em breve</span>
