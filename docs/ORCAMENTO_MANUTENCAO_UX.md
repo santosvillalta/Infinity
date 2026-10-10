@@ -64,6 +64,12 @@ teste que falha no código antigo (`tests/db/quote-review-fixes.test.ts`, `tests
 | A3 (média, deploy) — R-52 | Sem política de IP (`CLIENT_IP_SOURCE=none`), terceiros podem trancar o dono (cota de códigos por e-mail) | Pré-condição de lançamento (a prontidão já bloqueia produção sem política) |
 | A6/A7 (baixa) | Documentação desatualizada e dívidas antigas | R-50 → R-71; R-56 fechado; R-58/R-59 registrados; `.env.example` documenta `QUOTE_PUBLIC_ACCESS`; ordem dos rollbacks SEC-01B → SEC-01 escrita no script; consulta do produto de partida saiu da página para o service (UI não acessa Prisma) |
 
+**Acompanhamento (revisão independente de `b92ff10`, aprovada com ressalvas baixas):** validação de itens e de fotos saiu
+da gravação — foto recusada, produto indisponível e item sem descrição também NÃO gastam a cota; cota já esgotada é recusada
+ANTES de qualquer consulta ao banco (inclusive o reenvio de um pedido já registrado); a mensagem diz o tempo real de espera e
+oferece o WhatsApp; o teste da trava (A1) espera pela sessão bloqueada pela própria transação (`pg_blocking_pids`), não por
+qualquer espera do banco; testes da camada de ações (`tests/db/quote-actions.test.ts`) provam a ligação do A5 e do Origin.
+
 **Decisão pendente do dono (R-72):** o limite reduz volume, mas um único pedido com o e-mail de outra pessoa ainda aparece
 na consulta dela. Recomendação: pedido ainda não analisado aparece na consulta só como "aguardando análise", sem os textos,
 até a equipe abrir o orçamento.

@@ -1,0 +1,15 @@
+# DEPOIS — acompanhamento da revisão de b92ff10 aplicado
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+
+
+ ✓ tests/db/quote-review-fixes.test.ts (9 tests) 2822ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1000ms
+
+ ✓ tests/db/quote-actions.test.ts (2 tests) 1282ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  07:01:30
+   Duration  6.28s (transform 862ms, setup 40ms, collect 1.54s, tests 4.10s, environment 0ms, prepare 149ms)
+

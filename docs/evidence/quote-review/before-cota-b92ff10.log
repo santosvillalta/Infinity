@@ -1,0 +1,30 @@
+# ANTES — cota pública de b92ff10 (foto recusada/produto indisponível contavam; mensagem 'alguns minutos'); comando: vitest run tests/db/quote-review-fixes.test.ts -t "NÃO gastam"
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+
+
+ ❯ tests/db/quote-review-fixes.test.ts (9 tests | 1 failed | 8 skipped) 1229ms
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota; esgotada, a recusa diz o tempo real e vem antes do banco 24ms
+     → expected [Function] to throw error matching /não é uma imagem válida/ but got 'Muitas tentativas seguidas. Aguarde a…'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota; esgotada, a recusa diz o tempo real e vem antes do banco
+AssertionError: expected [Function] to throw error matching /não é uma imagem válida/ but got 'Muitas tentativas seguidas. Aguarde a…'
+
+- Expected: 
+/não é uma imagem válida/
+
++ Received: 
+"Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo."
+
+ ❯ tests/db/quote-review-fixes.test.ts:131:39
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  07:01:22
+   Duration  2.83s (transform 853ms, setup 32ms, collect 1.22s, tests 1.23s, environment 0ms, prepare 68ms)
+

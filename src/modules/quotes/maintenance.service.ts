@@ -16,7 +16,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
-import { allowPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
+import { hitPublicQuoteRequest, peekPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
 import { InvalidImageError, sanitizeImage } from "./image-sanitize";
 
 /** Remove caracteres de controle (mantém quebra de linha) e excesso de linhas em branco. */
@@ -58,31 +58,43 @@ async function findRequestedMaintenance(idempotencyKey: string) {
 
 /**
  * Envio pelo formulário PÚBLICO (revisão do trilho, A2): conta na MESMA cota do pedido de orçamento — é um orçamento —
- * por IP confiável e por e-mail (`allowPublicQuoteRequest`). Formulário inválido e reenvio do mesmo pedido não contam.
+ * por IP confiável e por e-mail. Ordem: formulário → cota já esgotada? (sem banco) → reenvio do mesmo pedido (não conta) →
+ * fotos validadas e limpas (foto recusada não conta) → CONTA a tentativa → grava.
  */
 export async function requestPublicMaintenance(raw: unknown, photos: IncomingPhoto[], ctx: { ip: string | null }) {
   const input = maintenanceRequestSchema.parse(raw);
+  const wait = peekPublicQuoteRequest(input.contact.email, ctx.ip);
+  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
   const again = input.idempotencyKey ? await findRequestedMaintenance(input.idempotencyKey) : null;
   if (again) return again;
-  if (!allowPublicQuoteRequest(input.contact.email, ctx.ip)) throw new QuoteRateLimitedError();
-  return requestMaintenance(input, photos);
+  const clean = cleanPhotos(photos);
+  const hit = hitPublicQuoteRequest(input.contact.email, ctx.ip);
+  if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);
+  return createMaintenance(input, clean);
 }
 
 /** Cria a solicitação. Fotos validadas/limpas ANTES de qualquer gravação; falha no banco apaga o que foi salvo. */
 export async function requestMaintenance(raw: unknown, photos: IncomingPhoto[] = []) {
   const input = maintenanceRequestSchema.parse(raw);
-  if (photos.length > maintenanceLimits.maxPhotos) throw new ValidationError(`Envie no máximo ${maintenanceLimits.maxPhotos} fotos.`, "photos");
-  const clean = photos.map((p, i) => {
-    if (p.bytes.length === 0) throw new ValidationError(`A foto ${i + 1} está vazia.`, "photos");
-    if (p.bytes.length > maintenanceLimits.maxPhotoBytes) throw new ValidationError(`A foto ${i + 1} passa de ${Math.round(maintenanceLimits.maxPhotoBytes / 1024 / 1024)} MB.`, "photos");
-    try { return sanitizeImage(p.bytes); } catch (e) { if (e instanceof InvalidImageError) throw new ValidationError(`A foto ${i + 1} não é uma imagem válida (use JPG, PNG ou WebP).`, "photos"); throw e; }
-  });
-
+  const clean = cleanPhotos(photos);
   if (input.idempotencyKey) {
     const again = await findRequestedMaintenance(input.idempotencyKey);
     if (again) return again;
   }
+  return createMaintenance(input, clean);
+}
 
+/** Quantidade, tamanho e CONTEÚDO de cada foto (tipo real, metadados removidos) — falha antes de qualquer gravação. */
+function cleanPhotos(photos: IncomingPhoto[]) {
+  if (photos.length > maintenanceLimits.maxPhotos) throw new ValidationError(`Envie no máximo ${maintenanceLimits.maxPhotos} fotos.`, "photos");
+  return photos.map((p, i) => {
+    if (p.bytes.length === 0) throw new ValidationError(`A foto ${i + 1} está vazia.`, "photos");
+    if (p.bytes.length > maintenanceLimits.maxPhotoBytes) throw new ValidationError(`A foto ${i + 1} passa de ${Math.round(maintenanceLimits.maxPhotoBytes / 1024 / 1024)} MB.`, "photos");
+    try { return sanitizeImage(p.bytes); } catch (e) { if (e instanceof InvalidImageError) throw new ValidationError(`A foto ${i + 1} não é uma imagem válida (use JPG, PNG ou WebP).`, "photos"); throw e; }
+  });
+}
+
+async function createMaintenance(input: MaintenanceRequest, clean: ReturnType<typeof cleanPhotos>) {
   // chaves geradas aqui — nada do nome/caminho do cliente
   const folder = `maintenance/${new Date().toISOString().slice(0, 7)}/${randomUUID()}`;
   const stored = clean.map((c) => ({ key: `${folder}/${randomUUID()}.${c.ext}`, ...c }));

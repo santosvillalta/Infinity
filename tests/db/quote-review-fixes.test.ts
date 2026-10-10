@@ -27,7 +27,8 @@ let pixId = ""; let off100 = "";
 const futuro = () => new Date(Date.now() + 5 * 86_400_000);
 const endereco = (email: string) => ({ name: "Cliente Revisão", email, phone: "11988887777",
   address: { zip: "01310-100", street: "Rua Exemplo", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
-const waitingOnLocks = async () => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)[0]!.n;
+/** sessões esperando uma trava que ESTA sessão (pid) segura — não conta espera de nenhum outro processo no banco */
+const blockedBy = async (pid: number) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`)[0]!.n;
 
 /** orçamento só de catálogo, precificado, enviado e ACEITO (o aceite em si é coberto pelas suítes do SEC-01) */
 async function aceito(email: string) {
@@ -61,14 +62,15 @@ describe("A1 — conversão em pedido trava o orçamento e lê os itens dentro d
     // segura a linha do PRODUTO: a conversão para esperando o estoque (depois de ler o orçamento)
     let locked!: () => void; const isLocked = new Promise<void>((r) => (locked = r));
     let release!: () => void; const mayRelease = new Promise<void>((r) => (release = r));
+    let holderPid = 0;
     const holder = db.$transaction(async (tx) => {
+      holderPid = (await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`)[0]!.pid;
       await tx.$queryRaw`SELECT id FROM products WHERE id = ${pixId}::uuid FOR UPDATE`; locked(); await mayRelease;
     }, { timeout: 20_000 });
     await isLocked;
-    const base = await waitingOnLocks();
     const conv = Q.convertQuoteToOrder(admin, quoteId, endereco("a1@exemplo.com")).then((v) => ({ ok: true as const, v }), (e: Error) => ({ ok: false as const, e }));
-    for (let k = 0; k < 250 && (await waitingOnLocks()) <= base; k++) await new Promise((r) => setTimeout(r, 20));
-    expect(await waitingOnLocks(), "a conversão precisa estar esperando a trava do produto").toBeGreaterThan(base);
+    for (let k = 0; k < 250 && (await blockedBy(holderPid)) === 0; k++) await new Promise((r) => setTimeout(r, 20));
+    expect(await blockedBy(holderPid), "a conversão precisa estar esperando a trava do produto").toBeGreaterThan(0);
     // outro atendente, com a tela ATUALIZADA ("aceito"), baixa o preço para 1 centavo enquanto a conversão espera
     const edit = Q.updateQuoteItem(admin, item.id, { unitPriceCents: 1 }, { expectedFrom: "accepted" }).then(() => "editou", (e: Error) => `recusada: ${e.message}`);
     const settled = await Promise.race([edit.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), 800))]);
@@ -120,6 +122,25 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     expect(await db.quote.count({ where: { email } })).toBe(quoteRequestRate.perEmail.max);
     await expect(Q.requestPublicQuote(pedido(), { ip: null })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     expect(await db.quote.count({ where: { email } })).toBe(quoteRequestRate.perEmail.max);
+  });
+  it("foto recusada e produto indisponível NÃO gastam a cota; esgotada, a recusa diz o tempo real e vem antes do banco", async () => {
+    const email = "cota.validacao@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
+    const max = quoteRequestRate.perEmail.max;
+    const manutencao = (photos: { bytes: Buffer }[], idempotencyKey: string = crypto.randomUUID()) =>
+      requestPublicMaintenance({ issues: [ISSUE_CODES[0]], contact: { name: "Cliente Cota", phone: "11988887777", email }, idempotencyKey }, photos, { ip: null });
+    for (let i = 0; i < max + 2; i++) await expect(manutencao([{ bytes: Buffer.from("<svg onload=alert(1)>") }])).rejects.toThrow(/não é uma imagem válida/);
+    for (let i = 0; i < max + 2; i++)
+      await expect(Q.requestPublicQuote({ name: "Cliente Cota", email, phone: "(11) 98888-7777", items: [{ offerId: crypto.randomUUID(), quantity: 1 }], idempotencyKey: crypto.randomUUID() }, { ip: null }))
+        .rejects.toThrow(/não está mais disponível/);
+    const first = crypto.randomUUID();
+    expect((await manutencao([], first)).reused).toBe(false);                       // a cota continua inteira
+    for (let i = 1; i < max; i++) expect((await manutencao([])).reused).toBe(false);
+    const err = await manutencao([]).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Q.QuoteRateLimitedError);
+    expect((err as Error).message).toMatch(/Tente de novo em \d+ min/);              // janela de 1 h: nunca "alguns minutos"
+    // esgotada: nem a consulta de reenvio vai ao banco (recusa barata) — o cliente já tem o número do pedido anterior
+    await expect(manutencao([], first)).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    expect(await db.quote.count({ where: { email } })).toBe(max);
   });
   it("manutenção pela loja conta na MESMA cota (é um orçamento)", async () => {
     const email = "cota.manutencao@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);

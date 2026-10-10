@@ -91,7 +91,11 @@ export async function requestQuote(raw: unknown, source: "site" | "whatsapp" | "
     const again = await findRequestedQuote(input.idempotencyKey);
     if (again) return again;
   }
+  return createRequestedQuote(input, await quoteRequestLines(input), source);
+}
 
+/** Linhas do pedido com o preço SUGERIDO pelo servidor. Produto indisponível ou item sem descrição falham AQUI, antes de gravar. */
+async function quoteRequestLines(input: QuoteRequest) {
   const lines: Prisma.QuoteItemCreateManyQuoteInput[] = [];
   for (const item of input.items) {
     if (item.offerId) {
@@ -106,7 +110,10 @@ export async function requestQuote(raw: unknown, source: "site" | "whatsapp" | "
       lines.push({ productId: null, offerId: null, description, quantity: item.quantity, unitPriceCents: null, totalCents: null });
     }
   }
+  return lines;
+}
 
+async function createRequestedQuote(input: QuoteRequest, lines: Prisma.QuoteItemCreateManyQuoteInput[], source: "site" | "whatsapp" | "manual") {
   const validDays = await getSetting<number>("quotes.default_validity_days", 7);
   const customer = await db.customer.findUnique({ where: { email: input.email }, select: { id: true } });
   const quote = await db.quote.create({ data: {
@@ -125,25 +132,40 @@ const requestIp = createRateLimiter(quoteRequestRate.perIp);
 const requestEmail = createRateLimiter(quoteRequestRate.perEmail);
 const requestKey = { ip: (ip: string) => `orcamento-pedir-ip:${ip}`, email: (e: string) => `orcamento-pedir-email:${e}` };
 const requestEmailKey = (email: unknown) => String(email ?? "").trim().toLowerCase().slice(0, 254);
-/** Conta UMA tentativa. IP primeiro (só de origem confiável): pedido barrado pelo IP não gasta a cota do e-mail. */
-export function allowPublicQuoteRequest(email: unknown, ip: string | null): boolean {
-  if (ip && !requestIp.hit(requestKey.ip(ip)).allowed) return false;
-  return requestEmail.hit(requestKey.email(requestEmailKey(email))).allowed;
+export type PublicQuoteLimit = { allowed: boolean; retryAfterSeconds: number };
+/** Consulta SEM contar: a cota JÁ está esgotada? Recusa barata, antes de qualquer acesso ao banco. */
+export function peekPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
+  for (const p of [ip ? requestIp.peek(requestKey.ip(ip)) : null, requestEmail.peek(requestKey.email(requestEmailKey(email)))])
+    if (p && !p.allowed) return { allowed: false, retryAfterSeconds: p.retryAfterSeconds };
+  return { allowed: true, retryAfterSeconds: 0 };
 }
+/** Conta UMA tentativa (autoritativo, inclusive sob concorrência). IP primeiro: barrado pelo IP não gasta a cota do e-mail. */
+export function hitPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
+  const byIp = ip ? requestIp.hit(requestKey.ip(ip)) : null;
+  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds };
+  const byEmail = requestEmail.hit(requestKey.email(requestEmailKey(email)));
+  return { allowed: byEmail.allowed, retryAfterSeconds: byEmail.retryAfterSeconds };
+}
+export const allowPublicQuoteRequest = (email: unknown, ip: string | null) => hitPublicQuoteRequest(email, ip).allowed;
 export function resetPublicQuoteRequestLimitsForTests(ip: string | null, email?: string) {
   if (ip) requestIp.reset(requestKey.ip(ip)); if (email) requestEmail.reset(requestKey.email(requestEmailKey(email)));
 }
 
 /**
- * Pedido de orçamento pelo formulário PÚBLICO da loja. Dado inválido não gasta a cota (o cliente corrige e reenvia);
- * reenvio do MESMO pedido (mesma `idempotencyKey`: rede caiu, clique duplo) devolve o orçamento sem contar de novo.
+ * Pedido de orçamento pelo formulário PÚBLICO da loja, nesta ordem: formulário (schema) → cota já esgotada? (sem banco) →
+ * reenvio do MESMO pedido (mesma `idempotencyKey`: rede caiu, clique duplo — devolve o orçamento sem contar) → itens
+ * (produto indisponível, item sem descrição) → CONTA a tentativa → grava. Nada inválido gasta a cota: o cliente corrige e reenvia.
  */
 export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null }) {
   const input = quoteRequestSchema.parse(raw);
+  const wait = peekPublicQuoteRequest(input.email, ctx.ip);
+  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
   const again = input.idempotencyKey ? await findRequestedQuote(input.idempotencyKey) : null;
   if (again) return again;
-  if (!allowPublicQuoteRequest(input.email, ctx.ip)) throw new QuoteRateLimitedError();
-  return requestQuote(input, "site");
+  const lines = await quoteRequestLines(input);
+  const hit = hitPublicQuoteRequest(input.email, ctx.ip);
+  if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);
+  return createRequestedQuote(input, lines, "site");
 }
 
 /**
@@ -416,7 +438,14 @@ const respondQuote = createRateLimiter(customerAccount.rate.quoteRespondPerQuote
 export function resetQuoteRespondLimitsForTests(ip: string | null, quoteId?: string) {
   if (ip) respondIp.reset(`orcamento-responder-ip:${ip}`); if (quoteId) respondQuote.reset(`orcamento-responder:${quoteId}`);
 }
-export class QuoteRateLimitedError extends DomainError { constructor() { super("Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.", "rate_limited"); } }
+export class QuoteRateLimitedError extends DomainError {
+  /** `retryAfterSeconds` (pedido público): a mensagem diz o tempo real de espera em vez de "alguns minutos". */
+  constructor(retryAfterSeconds?: number) {
+    super(retryAfterSeconds
+      ? `Muitos pedidos seguidos. Tente de novo em ${Math.max(1, Math.ceil(retryAfterSeconds / 60))} min ou fale conosco pelo WhatsApp.`
+      : "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.", "rate_limited");
+  }
+}
 export class QuoteAccessClosedError extends DomainError { constructor() { super("A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail.", "closed"); } }
 
 /**

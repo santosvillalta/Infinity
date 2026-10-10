@@ -1,0 +1,58 @@
+# ANTES — ações de 45da8f7 (sem 'from' obrigatório; pedido público sem Origin); comando: vitest run tests/db/quote-actions.test.ts
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+
+
+ ❯ tests/db/quote-actions.test.ts (2 tests | 2 failed) 1161ms
+   × A5 — painel: sem o estado visto, falha fechada > sem `from` → ?erro=…Recarregue e o orçamento NÃO muda; com `from` atual → muda 31ms
+     → expected '/admin/orcamentos/740011c9-334e-4ac3-…' to match /erro=.*Recarregue/
+   × A2 — loja: pedido de orçamento exige a origem do site > sem Origin ou de outro site → recusado, nada gravado; com a origem do site → registrado 22ms
+     → expected { quoteNumber: '2' } to deeply equal { error: StringMatching{…} }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/quote-actions.test.ts > A5 — painel: sem o estado visto, falha fechada > sem `from` → ?erro=…Recarregue e o orçamento NÃO muda; com `from` atual → muda
+AssertionError: expected '/admin/orcamentos/740011c9-334e-4ac3-…' to match /erro=.*Recarregue/
+
+- Expected: 
+/erro=.*Recarregue/
+
++ Received: 
+"/admin/orcamentos/740011c9-334e-4ac3-8a53-1caecb0ad58e?ok=1"
+
+ ❯ tests/db/quote-actions.test.ts:39:47
+     37|     const r = await Q.requestQuote({ name: "Cliente Ação", email: "aca…
+     38|     const semFrom = await redirectOf(statusAction(form({ quoteId: r.qu…
+     39|     expect(decodeURIComponent(semFrom ?? "")).toMatch(/erro=.*Recarreg…
+       |                                               ^
+     40|     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId …
+     41|     const inventado = await redirectOf(statusAction(form({ quoteId: r.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/quote-actions.test.ts > A2 — loja: pedido de orçamento exige a origem do site > sem Origin ou de outro site → recusado, nada gravado; com a origem do site → registrado
+AssertionError: expected { quoteNumber: '2' } to deeply equal { error: StringMatching{…} }
+
+- Expected
++ Received
+
+  Object {
+-   "error": StringMatching /origem do pedido/,
++   "quoteNumber": "2",
+  }
+
+ ❯ tests/db/quote-actions.test.ts:55:60
+     53|     for (const origin of [null, "https://site-falso.example", "null"])…
+     54|       req.origin = origin;
+     55|       expect(await requestQuoteAction({}, payload(email))).toEqual({ e…
+       |                                                            ^
+     56|     }
+     57|     expect(await db.quote.count({ where: { email } })).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  07:01:26
+   Duration  2.62s (transform 833ms, setup 30ms, collect 1.13s, tests 1.16s, environment 0ms, prepare 72ms)
+
