@@ -3,7 +3,7 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 ~21:30 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-10 ~21:55 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
@@ -43,8 +43,27 @@
    Desvios do plano (no doc, todos do lado seguro): `.env.example` mantém o `AUTH_SECRET` de exemplo (Auth.js exige segredo
    até em dev; produção recusa); adapters de teste usam `assertNotProductionRuntime`; teste confere `reason`, não a mensagem.
 5. R-87 (A1), R-88 (A2), R-90 (G3); R-89 só com aprovação visual.
+   - **R-88 = PR #34** (`claude/r88-code-attempt-cap`, head `c8b077b`; migration `20261028120000_access_code_failures`).
+     Teste antes 13/13 falhando → 14/14. Falta: revisão independente (Opus 5.5, rodando; banco `infinity_review_test`),
+     CI, aprovação do dono para a mensagem nova (capturas em `side-session-notes/.../capturas-r88-bloqueio-codigo/`,
+     pedido ~21:50). Depois do merge do #33: incorporar a `main` e atualizar CURRENT_STATE e o resumo do RISK_REGISTER
+     (R-88 corrigido → MEDIUM −1).
+   - **R-87:** desenho em andamento — precisa de migration (`orders`: pedido feito com ou sem sessão; usar `20261028130000`
+     ou depois) e de acesso em 2 níveis (o navegador que comprou × a conta vendo pedido feito sem login). Proposta a
+     confirmar com o dono: esconder também documentos fiscais (têm o endereço) e ações de pós-venda nesses pedidos.
 6. "Entrar com o Google" (clientes).
-7. Baixos R-91 – R-98 + acabamento do #29.
+7. Baixos R-91 – R-98 + acabamento do #29 + **pendências das revisões do #33**:
+   - 1ª revisão (Opus): (7) texto do `CHECKOUT_PRO` na prontidão igual quando abre e quando recusa — muda texto da tela
+     Status (aprovação do dono); (8) teste de webhook/reconcile/jobs com a trava `homologation_outside…` ativa e pedido com
+     sessão `open`/`unknown` (recomendado ANTES da homologação real R-06); (9) `MP_HOMOLOGATED_AT` aceita data futura e
+     dia inexistente (ajustar os testes que usam `2026-10-15`).
+   - delta (Sonnet): comentário "o app usa o valor aparado" impreciso (o Auth.js lê `process.env.AUTH_SECRET` cru,
+     `src/lib/auth.ts:18`); citar a regra do "trivial" em `HOMOLOGACAO_R06.md:100`, doc R-83 e `.env.example`; separar o
+     teste da revisão em dois `it`; dar IDs aos achados 7–9 (R-99+); "container `tools`" não existe → `docker compose -f
+     docker-compose.prod.yml run --rm worker pnpm ops:readiness` (RISK_REGISTER R-84, CURRENT_STATE); qualificador "com o
+     Checkout Pro desligado" no R-86 (CURRENT_STATE, LAUNCH_READINESS); comentário obsoleto "segredos fortes fixos" no
+     teste do R-52; opcional: `AUTH_SECRET` dos testes por `randomBytes` e marcadores `segredo-forte-de-teste`/`sentinela`.
+   - #32: os 2 detalhes opcionais (a/b) do revisor da nuvem.
 8. Bateria final (regressão + revisão do sistema, com a rodada Fable 5.1) → relatório final.
 **Painel do dono (combinado de 10/10 ~21:25):** quem publica no painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`,
 versão 5) é a COORDENAÇÃO. O Arquiteto NÃO publica nele; reporta cada merge e marco (uma linha do que entrou + próximo passo)
@@ -74,7 +93,11 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
 | 21:12 | Capturas da tela Status (computador e celular) → pedido de aprovação do dono à coordenação | — |
 | 21:17 | Merge do #32 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38086047627` verde no `8b097c7`) | `main` = `f7c6f5a` |
 | 21:23 | **Dono aprovou** as 4 linhas novas da tela Status do #33 (comentário da coordenação no PR) | — |
-| 21:28 | CI do #33 verde no `5a9f350` (run `38086405415`); revisão independente ainda rodando | falta: veredito; depois incorporar `f7c6f5a`, CI, merge |
+| 21:28 | CI do #33 verde no `5a9f350` (run `38086405415`) | — |
+| 21:31 | Revisão do #33 (Opus 5.5): APROVADO COM RISCO RESIDUAL DOCUMENTADO, 0 BLOQUEANTE/ALTA, 1 MÉDIA + 8 BAIXA | — |
+| 21:33 | #33: `main` `f7c6f5a` incorporada (`9f660c6`) + correções 1, 2, 4, 5 e resíduos 3, 5, 6 (`16efd6c`) | CI rodando |
+| 21:40 | Conferência do delta do #33 (Sonnet 5.5): APROVADO COM RISCO RESIDUAL DOCUMENTADO, 8 BAIXA (→ item 7) | falta: CI do `16efd6c` → merge |
+| 21:48 | PR #34 aberto (R-88) | revisão (Opus 5.5) + CI + aprovação do dono |
 
 ---
 
