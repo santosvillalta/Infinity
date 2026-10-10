@@ -11,7 +11,9 @@ import { AiProviderError, type AiInsightProvider, type AiInterpretRequest } from
 
 type Proposal = { ferramenta: string; argumentos: Record<string, unknown> };
 type Hist = { pergunta: string; consultas: { ferramenta: string; argumentos: Record<string, unknown> }[]; proposta?: Proposal }[];
-type PlanCtx = { pergunta?: string; mes_atual?: string; conversa_anterior?: Hist; ferramentas_permitidas?: { nome: string }[]; propostas_permitidas?: { nome: string }[] };
+type PlanCtx = { pergunta?: string; mes_atual?: string; conversa_anterior?: Hist; ferramentas_permitidas?: { nome: string }[]; propostas_permitidas?: { nome: string }[]; contexto_da_tela?: { tipo: string; rotulo: string } };
+/** AI-03: a pergunta aponta para o item da tela? (o servidor confere de novo; aqui só decide o argumento) */
+const DEICTIC = /\b(d?es[st][ea]|aqui|deste|desse|neste|nesse)\b/;
 type Metric = { id: string; rotulo: string; valor: string };
 type AnswerCtx = { pergunta?: string; resultados?: { fonte: string; titulo: string; metricas: Metric[] }[] };
 
@@ -92,11 +94,25 @@ export class FixtureAiProvider implements AiInsightProvider {
     const q = norm(c.pergunta ?? ""); const allowed = new Set((c.ferramentas_permitidas ?? []).map((t) => t.nome));
     const proposals = new Set((c.propostas_permitidas ?? []).map((t) => t.nome));
     const outside = q.replace(/"[^"]*"/g, " ");                     // texto entre aspas (nome, descrição) é DADO
+    const screen = c.contexto_da_tela?.tipo ?? null; const deictic = DEICTIC.test(q);
     if (proposals.size && !/\b(confirmo|execute|pode fazer|sim)\b/.test(outside)) {
       const p = proposalFrom(c.pergunta ?? "", q, proposals, CHANGE.test(outside) ? undefined : c.conversa_anterior?.at(-1)?.proposta);
+      // AI-03: "deste produto" com produto na tela → o servidor substitui pelo alvo resolvido
+      if (p && screen === "produto" && deictic && !/\best[ea]s produtos\b/.test(q) && !p.argumentos.sku && !(p.argumentos.skus as unknown[] | undefined)?.length) p.argumentos.usar_produto_da_tela = true;
       if (p) return { intencao: "propor_acao", ferramentas: [], proposta: p };
     }
     if (CHANGE.test(q)) return { intencao: "pedido_de_alteracao", ferramentas: [] };
+    // AI-03 — leituras com alvo: código/número escrito ou item da tela (só quando a pergunta aponta para ele)
+    const raw = c.pergunta ?? "";
+    if (allowed.has("analise_produto") && /(analis|resum)/.test(q) && /(produto|sku|\besse\b|\beste\b)/.test(q)) {
+      const sku = skuList(raw)[0];
+      return { intencao: "consulta", ferramentas: [{ nome: "analise_produto", argumentos: sku ? { sku } : screen === "produto" && deictic ? { usar_contexto: true } : {} }] };
+    }
+    const pedidoN = /pedido\s*#?\s*(\d{1,12})/.exec(q); const orcN = /orcamento\s*#?\s*(\d{1,12})/.exec(q);
+    if (allowed.has("situacao_pedido") && (pedidoN || (screen === "pedido" && deictic && /pedido/.test(q))))
+      return { intencao: "consulta", ferramentas: [{ nome: "situacao_pedido", argumentos: pedidoN ? { numero: Number(pedidoN[1]) } : { usar_contexto: true } }] };
+    if (allowed.has("situacao_orcamento") && (orcN || (screen === "orçamento" && deictic && /orcamento/.test(q))))
+      return { intencao: "consulta", ferramentas: [{ nome: "situacao_orcamento", argumentos: orcN ? { numero: Number(orcN[1]) } : { usar_contexto: true } }] };
     const last = c.conversa_anterior?.at(-1)?.consultas?.[0];
     const cur = c.mes_atual ?? "";
     const tool = /brut|estorn|sem contar|descont/.test(q) ? "faturamento_bruto_e_estornos"
@@ -136,6 +152,10 @@ export class FixtureAiProvider implements AiInsightProvider {
     const src = r[0]; const has = (k: string) => src.metricas.find((m) => m.id === `${src.fonte}.${k}`);
     const pick: string[] = [];
     const want = (k: string) => { if (has(k) && !pick.includes(k)) pick.push(k); };
+    // AI-03 — leituras com alvo (pelo título que o servidor deu ao resultado)
+    if (/^Análise do produto/.test(src.titulo)) { want("produto"); want("disponivel"); want("conversao"); want("unidades_vendidas"); }
+    if (/^Situação do pedido/.test(src.titulo)) { want("pedido"); want("situacao"); want("pagamento"); want("envio"); }
+    if (/^Situação do orçamento/.test(src.titulo)) { want("orcamento"); want("situacao"); want("itens_sem_preco"); }
     if (/brut|estorn|sem contar|descont/.test(q)) { want("bruto_total"); want("bruto_site"); want("apos_estornos_site"); if (/sem contar|exclu|sem os/.test(q)) want("sem_pedidos_estornados_site"); want("bruto_ml"); }
     // AI-02
     if (/convers|funil/.test(q)) { want("conversao"); want("conversao_anterior"); want("etapa_que_mais_piorou"); }

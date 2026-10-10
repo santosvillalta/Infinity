@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import { getQuote, canQuoteTransition } from "@/modules/quotes/quotes.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
-import { Section, Alert, Button, Input, Select, FieldLabel, Badge, PageHeader, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { Section, Alert, Button, Input, Select, FieldLabel, Badge, PageHeader, StatusBadge, EmptyState, ButtonLink } from "@/components/admin/ui";
+import { chatEnabled } from "@/modules/ai/agent/chat.service";
+import { aiEntryHref } from "@/modules/ai/agent/screen-context";
 import { addItemAction, updateItemAction, removeItemAction, termsAction, statusAction, convertAction } from "../actions";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
@@ -38,9 +40,12 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
   const ended = q.status === "rejected" || q.status === "expired";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
+  // AI-03: abre o Infinity AI com este orçamento como contexto (sem dados do cliente; só para quem usa a IA)
+  const aiHref = aiEntryHref(user, "orcamento", q.id, await chatEnabled());
 
   return (<div>
     <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: "Orçamentos", href: "/admin/orcamentos" }, { label: `#${q.number}` }]}
+      actions={aiHref ? <ButtonLink href={aiHref} variant="secondary" size="sm">Analisar com o Infinity AI</ButtonLink> : undefined}
       meta={<><StatusBadge value={q.status} dict={quoteStatusLabels} />{q.kind === "maintenance" ? <Badge tone="info">manutenção</Badge> : <Badge>produtos</Badge>}
         {q.convertedOrder && <Link href={`/admin/pedidos/${q.convertedOrder.id}`} className="text-sm underline">Pedido #{q.convertedOrder.number}</Link>}</>} />
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}

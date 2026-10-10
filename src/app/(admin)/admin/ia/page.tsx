@@ -11,6 +11,7 @@ import { getConversation, listConversations, type ChatMessage } from "@/modules/
 import { proposalToolsFor } from "@/modules/ai/agent/proposal-tools";
 import { proposalsEnabled } from "@/modules/ai/agent/proposals.service";
 import { fmtDateTime } from "@/modules/ai/agent/periods";
+import { parseContextParam, publicContext, resolveScreenContext, type ScreenType } from "@/modules/ai/agent/screen-context";
 import { PageHeader, Feedback, Card, Button } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AiChat } from "@/components/admin/ai-chat";
@@ -31,12 +32,18 @@ const EXAMPLES: { q: string; tool: string }[] = [
   { q: "Quais produtos têm boa procura e pouca venda?", tool: "procura_sem_venda" },
   { q: "Onde a margem piorou no mês passado?", tool: "variacao_de_margem" },
 ];
+/** AI-03: sugestões quando há um item da tela como contexto (só com a ferramenta correspondente liberada). */
+const CONTEXT_EXAMPLES: Record<ScreenType, { q: string; tool: string }[]> = {
+  produto: [{ q: "Analise este produto.", tool: "analise_produto" }, { q: "Analise este produto nos últimos 7 dias.", tool: "analise_produto" }],
+  pedido: [{ q: "Como está este pedido?", tool: "situacao_pedido" }],
+  orcamento: [{ q: "Como está este orçamento?", tool: "situacao_orcamento" }],
+};
 
 /**
  * Infinity AI — chat SOMENTE LEITURA com histórico de 7 dias. Tudo o que esta página mostra vem do BANCO (nenhuma
  * chamada à IA ao abrir/recarregar); datas são formatadas no servidor e passadas como texto (sem divergência de hidratação).
  */
-export default async function InfinityAiPage({ searchParams }: { searchParams: Promise<{ c?: string; msg?: string; erro?: string; ok?: string; aviso?: string }> }) {
+export default async function InfinityAiPage({ searchParams }: { searchParams: Promise<{ c?: string; ctx?: string; msg?: string; erro?: string; ok?: string; aviso?: string }> }) {
   const user = await requireCurrentUser();
   requirePermission(user, "ai.query");
   const sp = await searchParams;
@@ -45,7 +52,12 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
   const enabled = env.AI_CHAT_ENABLED && switchOn;
   const provider = getAiProvider();
   const tools = new Set(toolsFor(user).map((t) => t.name));
-  const examples = EXAMPLES.filter((e) => tools.has(e.tool)).map((e) => e.q);
+  // AI-03: item da tela (`?ctx=produto:<id>`) relido no servidor com a permissão do usuário; inválido/sem acesso ⇒ ignorado com aviso
+  const ctxIn = parseContextParam(sp.ctx);
+  const screenRaw = ctxIn ? await resolveScreenContext(user, ctxIn) : null;
+  const screen = screenRaw ? { ...publicContext(screenRaw)!, id: screenRaw.id } : null;
+  const ctxIgnored = !!sp.ctx && !screen;
+  const examples = (screen ? CONTEXT_EXAMPLES[screen.tipo] : EXAMPLES).filter((e) => tools.has(e.tool)).map((e) => e.q);
   // Bloco 1: preparar propostas (prévia; sem execução) — flag + interruptor + permissão do domínio
   const proposalsOn = (await proposalsEnabled()) && proposalToolsFor(user).length > 0;
   const usage = await aiUsageSnapshot(user.id).catch(() => null);
@@ -67,9 +79,10 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
     {enabled && !provider && <Feedback kind="warning"><b>IA não configurada.</b> Nenhum provedor de IA está configurado no servidor. Os relatórios do painel continuam disponíveis.</Feedback>}
     {enabled && provider && examples.length === 0 && !proposalsOn && <Feedback kind="warning">Seu acesso não inclui nenhum dado que a consulta por IA possa ler. Peça a um administrador as permissões dos dados (vendas, estoque, pedidos, orçamentos…).</Feedback>}
     {missing && <Feedback kind="warning">Essa conversa não existe mais (foi excluída ou passou de {AI_CHAT.resultTtlHours / 24} dias).</Feedback>}
+    {ctxIgnored && <Feedback kind="warning">O item da tela não pôde ser usado como contexto (não existe mais ou seu acesso não inclui esse tipo de dado). Pergunte informando o SKU ou o número.</Feedback>}
 
-    {enabled && provider && (examples.length > 0 || proposalsOn) && <AiChat key={current?.id ?? "nova"} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
-      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} proposalsOn={proposalsOn} />}
+    {enabled && provider && (examples.length > 0 || proposalsOn || !!screen) && <AiChat key={`${current?.id ?? "nova"}:${screen?.id ?? ""}`} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
+      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} proposalsOn={proposalsOn} screen={screen} />}
 
     <div className="mt-6 grid gap-3 md:grid-cols-2">
       <Card className="p-4 text-sm">

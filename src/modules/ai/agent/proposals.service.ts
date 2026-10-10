@@ -20,6 +20,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { getProposalTool, proposalToolAllowed, type ConversationSelection, type Issue, type PrepareOutcome, type ProposalPreview, type Target } from "./proposal-tools";
 import { canonicalJson, fmtStore, proposalFingerprint, type Evidence } from "./proposal-model";
 import { permsFingerprint } from "./session";
+import type { ScreenContext } from "./screen-context";
 
 export type ProposalStatus = "awaiting_confirmation" | "expired" | "cancelled";
 export type ProposalView =
@@ -188,13 +189,13 @@ async function persistChecked(user: SessionUser, tool: AnyProposalTool, ready: R
  * Prepara a proposta pedida no chat. `tool`/`args` vêm do PLANO (não confiáveis): nome na allowlist, permissões
  * cumulativas, argumentos estritos e com EVIDÊNCIA no que o usuário escreveu. Chamado SEM transação aberta e sem IA.
  */
-export async function prepareFromChat(user: SessionUser, p: { tool: string; args: unknown; requestKey: string; conversationId: string | null; chatRequestId: string; question: string; now: Date }): Promise<PrepareResult> {
+export async function prepareFromChat(user: SessionUser, p: { tool: string; args: unknown; requestKey: string; conversationId: string | null; chatRequestId: string; question: string; now: Date; screen?: ScreenContext | null }): Promise<PrepareResult> {
   const tool = getProposalTool(p.tool);
   if (!tool || !proposalToolAllowed(user, tool)) return { kind: "refuse", message: "Essa proposta não está disponível para o seu acesso." };
   const args = tool.input.safeParse(p.args ?? {});
   if (!args.success) return { kind: "clarify", missing: [], message: "Não consegui montar a proposta com o que foi pedido. Reformule dizendo exatamente o produto, a quantidade ou o desconto e o período." };
   const [evidence, selection] = await Promise.all([conversationEvidence(user, p.conversationId, p.now, p.question, tool.name, p.chatRequestId), conversationSelection(user, p.conversationId, p.now)]);
-  const out = await tool.prepare({ user, now: p.now, evidence, selection }, args.data);
+  const out = await tool.prepare({ user, now: p.now, evidence, selection, screen: p.screen ?? null }, args.data);
   if (out.kind !== "ready") return out;
   return persistChecked(user, tool, out, { requestKey: p.requestKey, conversationId: p.conversationId, chatRequestId: p.chatRequestId }, p.now);
 }

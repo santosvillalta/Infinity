@@ -68,3 +68,37 @@ explicitamente. Variação de taxa em **pontos percentuais** (`fmtPp`), nunca co
 se o modelo pedir), termo de busca com e-mail omitido, ponta a ponta com o simulador para as 5 perguntas, hash comercial
 idêntico, validação recusa número de conversão associado a "pedidos". `ai-chat.test.ts` atualizado (16 ferramentas).
 Resultado: `ai-analysis` + `ai-chat` + `ai-chat-r2` = 45/45. Typecheck e lint limpos.
+
+### AI-03 — contexto da tela · IMPLEMENTADO · VALIDADO LOCALMENTE (inclusive visual)
+**Análise de impacto.** Leitura + UI. Sem migration (o contexto usado fica no `result` JSON da interação, já limitado a
+64 KB por CHECK). Arquivos novos: `agent/screen-context.ts` (entrada, resolução, permissão por tipo, link de entrada,
+detecção de referência "este/esse/aqui"), `agent/targets.ts` (`resolveSku` movido de `proposal-tools.ts`, reexportado —
+mesma função). Alterados: `read-tools.ts` (+3 leituras com alvo; `ToolCtx.screen`; erro `NeedsInfo`), `chat.service.ts`
+(`context` na entrada, resolvido no servidor, só `{tipo, rótulo}` ao plano, `NeedsInfo` ⇒ esclarecimento `kind: "query"`,
+`context` no resultado e na auditoria), `proposal-tools.ts` / `proposals.service.ts` (`usar_produto_da_tela`), `contract.ts`
+(regra do plano), simulador, `ai-chat.tsx` (chip "Contexto da tela" com Remover, "Contexto da tela nesta pergunta" em cada
+resposta, texto de esclarecimento genérico para leitura), `ia/page.tsx` (`?ctx=`, sugestões por tipo, aviso de contexto
+ignorado), páginas de produto/pedido/orçamento (botão "Analisar com o Infinity AI" — só com `ai.query` + permissão do dado +
+IA ligada; com `AI_CHAT_ENABLED=false`, o padrão, nada muda nessas telas). Rollback: reverter o commit.
+
+| Regra | Como é garantida |
+|---|---|
+| navegador não é confiável | só `{tipo, id}` (Zod estrito); o servidor relê o item com a permissão ATUAL; sem acesso/inexistente ⇒ descartado (nem a existência vaza) |
+| id nunca vai ao modelo | o plano recebe `contexto_da_tela: {tipo, rotulo}`; quem troca "usar_contexto" pelo alvo é o servidor |
+| alvo sempre confirmado | toda resposta mostra "Contexto da tela nesta pergunta" e a limitação "Alvo: …"; propostas ganham o aviso `via_screen` |
+| escrito vale mais que a tela | SKU/número na pergunta é usado e a resposta diz que o item da tela foi ignorado |
+| "deste produto" só com referência | proposta com `usar_produto_da_tela` exige produto na tela **e** palavra que aponte para ele; senão, pergunta |
+| sem dado de cliente | `situacao_pedido`/`situacao_orcamento` selecionam só número, situação, datas, valores e contagens (teste com nome/e-mail/telefone/endereço/notas plantados) |
+
+Novas leituras: `analise_produto` (situação, preço no site, estoque, procura/conversão, vendas, margem com custo, o que
+falta para publicar), `situacao_pedido`, `situacao_orcamento`.
+
+**Testes:** `tests/db/ai-context.test.ts` (13) — parâmetro de URL, permissão por tipo, link de entrada, referência,
+contexto no plano sem id, alvo da tela anotado, SKU escrito prevalece, sem alvo ⇒ pergunta (sem 2ª chamada), contexto
+sem permissão descartado, pedido/orçamento sem PII, número inexistente, proposta com produto da tela (aviso), proposta sem
+referência ⇒ pergunta, sem contexto ⇒ pergunta, ponta a ponta com o simulador. Suítes da IA: 130/130.
+**Visual (dev server + banco E2E descartável, 800 px e 375 px):** botão no produto; chip e sugestões; resposta com
+contexto e alvo; "Remover" tira o chip, limpa a URL e devolve o foco; sem contexto ⇒ "Qual produto?"; pedido pelo contexto.
+Achado e corrigido: valor longo (nome do produto) vazava do balão no celular por `whitespace-nowrap` — agora só valores
+curtos não quebram. Observado e **não** alterado (fora do escopo, vem do layout do painel): aviso de `key` do React no
+`AdminShell` em modo dev.

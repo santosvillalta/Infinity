@@ -6,7 +6,9 @@ import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/paym
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
-import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
+import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card, ButtonLink } from "@/components/admin/ui";
+import { chatEnabled } from "@/modules/ai/agent/chat.service";
+import { aiEntryHref } from "@/modules/ai/agent/screen-context";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction } from "../actions";
@@ -34,6 +36,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const shipment = o.shipments[0] ?? null;
   const payment = o.payments[0] ?? null;
   const unconfirmed = !!payment && (payment.creationStatus === "unknown" || payment.creationStatus === "requesting");
+  // AI-03: abre o Infinity AI com este pedido como contexto (sem dados do cliente; só para quem usa a IA)
+  const aiHref = aiEntryHref(user, "pedido", o.id, await chatEnabled());
   // R-37: exceções financeiro-operacionais — a regra (bloqueio de expedição) é do serviço/banco; a tela explica e oferece a resolução
   const openExceptions = o.paymentExceptions.filter((e) => e.status === "open");
   const stockBlocked = openExceptions.some((e) => e.kind === "paid_without_stock");
@@ -50,7 +54,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
       description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
-      actions={<StatusBadge value={o.status} dict={orderStatusLabels} />} />
+      actions={<><StatusBadge value={o.status} dict={orderStatusLabels} />{aiHref && <ButtonLink href={aiHref} variant="secondary" size="sm">Analisar com o Infinity AI</ButtonLink>}</>} />
     {pv.length > 0 && <Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert>}
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
     <div className="mb-4 grid gap-2 sm:grid-cols-3" aria-label="Situação do pedido, do pagamento e do envio">

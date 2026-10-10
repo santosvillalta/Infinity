@@ -18,7 +18,7 @@ import { AI_CHAT } from "@config/ai";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { groupByCode } from "@config/maintenance";
 import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
-import { periodTotals, lateToShipOrders } from "@/modules/insights/insights.service";
+import { periodTotals, lateToShipOrders, addBusinessDays } from "@/modules/insights/insights.service";
 import { getInsights } from "@/modules/insights/engine.service";
 import { getProductPerformance, getCostCoverage, getStockoutVsSales, getGrossAndRefunds } from "@/modules/finance/finance.service";
 import { listStockOverview } from "@/modules/inventory/inventory.service";
@@ -26,13 +26,19 @@ import { quoteQueue } from "@/modules/quotes/quotes.service";
 import { openPaymentExceptionSummary } from "@/modules/payments/payment-exceptions.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
-import { pendingAfterSalesCount } from "@/modules/after-sales/after-sales.service";
+import { pendingAfterSalesCount, activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
+import { orderStatusLabels, paymentMethodLabels, paymentStatusLabels, productStatusLabels, quoteStatusLabels, shipmentStatusLabels } from "@config/labels";
 import { INSIGHT_THRESHOLDS as INSIGHT_T } from "@config/insights";
-import { analyticsInput, funnelFor, productStats, moneyByProduct, untrackedPurchases, MIN_SAMPLE, DEVICE_LABEL } from "@/modules/analytics/analytics.service";
+import { analyticsInput, funnelFor, productStats, moneyByProduct, untrackedPurchases, getProductAnalytics, MIN_SAMPLE, DEVICE_LABEL } from "@/modules/analytics/analytics.service";
 import { searchFunnel, topQueries } from "@/modules/search/search-analytics.service";
 import { INSIGHT_TYPE_LABEL, SEVERITY_LABEL } from "@/modules/insights/engine.service";
+import { publicOfferPrice } from "@/modules/pricing/pricing.service";
+import { publicationChecklist } from "@/modules/products/products.service";
+import { getSetting } from "@/modules/settings/settings.service";
 import { db } from "@/lib/db";
 import { screenQuestion } from "./privacy";
+import { productById, resolveSku } from "./targets";
+import type { ScreenContext } from "./screen-context";
 import { checkMonth, fmtDate, fmtInt, fmtMoney, fmtPct, monthArg, periodArg, relChange, resolvePeriod, shortSpan, type ResolvedPeriod } from "./periods";
 
 export type MetricKind = "brl" | "count" | "percent" | "text";
@@ -52,7 +58,13 @@ export type ToolOutput = {
   caveats: string[];
   href: string | null;
 };
-export type ToolCtx = { user: SessionUser; now: Date };
+/** `screen`: item da tela JÁ resolvido pelo servidor (AI-03); null = sem contexto. */
+export type ToolCtx = { user: SessionUser; now: Date; screen?: ScreenContext | null };
+/**
+ * Falta o ALVO da leitura (ou ele não é identificável): o chat devolve uma pergunta de esclarecimento, sem resposta da IA.
+ * Mensagem montada pelo servidor.
+ */
+export class NeedsInfo extends Error { constructor(message: string, readonly missing: string[] = []) { super(message); this.name = "NeedsInfo"; } }
 type PermRule = { all: Permission[]; any?: Permission[] };
 type ReadTool<S extends z.ZodTypeAny> = {
   name: string; purpose: string; argsHelp: string; permission: PermRule; sources: string[]; timeoutMs: number;
@@ -578,10 +590,175 @@ const insightsDoPeriodo: ReadTool<typeof sinaisInput> = {
   },
 };
 
+// ================================================================== AI-03 — leituras com ALVO (escrito ou da tela)
+const lbl = (dict: Record<string, { label: string }>, k: string | null | undefined) => (k ? dict[k]?.label ?? k : "—");
+const numberArg = z.union([z.number().int().positive().max(1e12), z.string().regex(/^#?\d{1,12}$/)]).optional();
+const toNumber = (v: number | string) => BigInt(String(v).replace("#", ""));
+const otherOnScreen = (screen: ScreenContext | null | undefined, tipo: ScreenContext["tipo"], id: string) => screen && screen.tipo === tipo && screen.id !== id ? screen : null;
+
+/** Produto alvo: SKU escrito vale mais que a tela; `usar_contexto` só com produto na tela; nada ⇒ pergunta. */
+async function targetProduct(a: { sku?: string; usar_contexto?: boolean }, screen: ScreenContext | null | undefined) {
+  const sku = a.sku?.trim();
+  if (sku) {
+    const r = await resolveSku(sku);
+    if (r.kind === "none") throw new NeedsInfo(`Não encontrei produto com o código "${safeData(sku, 40)}". Confira o SKU exato.`, ["o SKU"]);
+    if (r.kind === "ambiguous") throw new NeedsInfo(`O código "${safeData(sku, 40)}" corresponde a mais de um produto (${r.candidates.map((s) => safeData(s, 40)).join(", ") || "candidatos sem cadastro ativo"}). Informe o SKU exato.`, ["o SKU exato"]);
+    const other = otherOnScreen(screen, "produto", r.product.id);
+    return { product: r.product, note: `Alvo: o código escrito na pergunta (SKU ${safeData(r.product.sku, 40)})${r.via === "alias" ? ", identificado por código alternativo" : ""}.${other ? ` O produto aberto na tela (${other.label}) não foi usado.` : ""}` };
+  }
+  if (a.usar_contexto && screen?.tipo === "produto") {
+    const p = await productById(screen.id);
+    if (!p) throw new NeedsInfo("O produto da tela não existe mais. Informe o SKU.", ["o SKU"]);
+    return { product: p, note: `Alvo: o produto aberto na tela — ${screen.label}.` };
+  }
+  throw new NeedsInfo("Qual produto? Informe o SKU ou abra a página do produto e use \"Analisar com o Infinity AI\".", ["o produto (SKU)"]);
+}
+
+const produtoInput = z.object({ sku: z.string().max(60).optional(), usar_contexto: z.boolean().optional(), periodo: z.enum(["7d", "30d", "mes_atual"]).default("30d") }).strict();
+const analiseProduto: ReadTool<typeof produtoInput> = {
+  name: "analise_produto",
+  purpose: "Análise de UM produto: situação, preço no site, estoque (em estoque, reservado, disponível, mínimo), procura e conversão no site, vendas em todos os canais (atual × anterior), margem (com acesso a custo) e o que falta para publicar. Use para \"analisa esse produto\" ou um SKU.",
+  argsHelp: "sku: código escrito pelo usuário; OU usar_contexto: true quando ele se refere ao produto aberto na tela (\"este/esse produto\", \"analisa esse\"); periodo: 7d | 30d | mes_atual (padrão 30d)",
+  permission: { all: ["products.read"] }, sources: ["products", "stock", "analytics_events", "v_sale_lines_profit", "channel_prices"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: produtoInput,
+  async run({ user, now, screen }, a) {
+    const t = await targetProduct(a, screen); const id = t.product.id;
+    const pa = await getProductAnalytics(user, id, { periodo: a.periodo === "mes_atual" ? "mes" : a.periodo });
+    const [offer, extra] = await Promise.all([
+      db.productOffer.findFirst({ where: { productId: id, isActive: true }, orderBy: [{ isDefault: "desc" }, { packQty: "asc" }], select: { id: true, label: true } }),
+      db.product.findUnique({ where: { id }, select: { stockMin: true } }),
+    ]);
+    const price = offer ? await publicOfferPrice(offer.id, "site", now) : null;
+    const checklist = t.product.status !== "active" ? (await publicationChecklist(id)).filter((i) => i.required && !i.ok) : [];
+    const cur = pa.current; const prev = pa.previous; const per = pa.range.label; const now_ = `situação em ${fmtDate(now)}`; const name = safeData(t.product.name);
+    const m: ToolMetric[] = [
+      { key: "produto", label: "Produto analisado", value: `${name} (SKU ${safeData(t.product.sku, 40)})`, kind: "text", family: "outro" },
+      { key: "situacao", label: "Situação do produto", value: lbl(productStatusLabels, t.product.status), kind: "text", family: "outro", period: now_ },
+      { key: "preco", label: `Preço no site${offer ? ` (${safeData(offer.label, 40)})` : ""}`, value: price ? `${fmtMoney(price.unitPriceCents)}${price.onSale ? ` (promoção; regular ${fmtMoney(price.regularPriceCents)})` : ""}` : "sem preço ativo no site", kind: price ? "brl" : "text", family: "outro", period: now_ },
+      { key: "disponivel", label: "Disponível para venda", value: fmtInt(pa.stock.available), kind: "count", family: "estoque", period: now_ },
+      { key: "em_estoque", label: "Em estoque (físico)", value: fmtInt(pa.stock.onHand), kind: "count", family: "estoque", period: now_ },
+      { key: "reservado", label: "Reservado (pedidos aguardando pagamento)", value: fmtInt(pa.stock.reserved), kind: "count", family: "estoque", period: now_ },
+      { key: "estoque_minimo", label: "Estoque mínimo cadastrado", value: fmtInt(extra?.stockMin ?? 0), kind: "count", family: "estoque" },
+      { key: "sessoes", label: "Sessões que viram o produto", value: fmtInt(cur.funnel.steps[0].sessions), kind: "count", family: "sessoes", period: per, channel: "site" },
+      { key: "sessoes_anterior", label: "Sessões que viram o produto (comparação)", value: fmtInt(prev.funnel.steps[0].sessions), kind: "count", family: "sessoes", channel: "site" },
+      { key: "conversao", label: "Conversão do produto (viu → comprou)", value: rateText(cur.funnel.finalConversion), kind: cur.funnel.finalConversion == null ? "text" : "percent", family: "conversao", period: per, channel: "site" },
+      { key: "conversao_anterior", label: "Conversão do produto (comparação)", value: rateText(prev.funnel.finalConversion), kind: prev.funnel.finalConversion == null ? "text" : "percent", family: "conversao", channel: "site" },
+      { key: "unidades_vendidas", label: "Itens vendidos (todos os canais)", value: fmtInt(cur.sales.units), kind: "count", family: "itens", period: per, channel: "todos os canais" },
+      { key: "unidades_anterior", label: "Itens vendidos (comparação)", value: fmtInt(prev.sales.units), kind: "count", family: "itens", channel: "todos os canais" },
+    ];
+    if (cur.sales.revenueCents != null) m.push({ key: "faturamento", label: "Faturamento do produto", value: fmtMoney(cur.sales.revenueCents), kind: "brl", family: "faturamento", period: per, channel: "todos os canais" },
+      { key: "faturamento_anterior", label: "Faturamento do produto (comparação)", value: fmtMoney(prev.sales.revenueCents ?? 0), kind: "brl", family: "faturamento", channel: "todos os canais" });
+    if (pa.visibility.canCost && cur.sales.units > 0) m.push({ key: "margem", label: "Margem de contribuição do produto", value: cur.sales.marginRatio == null ? "indisponível (venda sem custo)" : fmtPct(cur.sales.marginRatio), kind: cur.sales.marginRatio == null ? "text" : "percent", family: "margem", period: per, channel: "todos os canais" });
+    if (checklist.length) m.push({ key: "pendencias_publicacao", label: "Itens obrigatórios que faltam para publicar", value: fmtInt(checklist.length), kind: "count", family: "outro" });
+    const caveats = [t.note];
+    if (cur.funnel.lowSample) caveats.push(`Amostra pequena: menos de ${MIN_SAMPLE} sessões viram o produto — a conversão oscila muito.`);
+    const table_ = checklist.length
+      ? table(["O que falta para publicar", "Como resolver"], checklist.map((i) => [i.label, i.hint]), checklist.length)
+      : table(["Etapa (site)", "Sessões (atual)", "Sessões (comparação)"], cur.funnel.steps.map((s, i) => [s.label, fmtInt(s.sessions), fmtInt(prev.funnel.steps[i].sessions)]), cur.funnel.steps.length);
+    return { title: `Análise do produto — ${name}`, period: { label: per }, metrics: m, table: table_,
+      notes: [SITE_ONLY, "Itens vendidos = ofertas vendidas (um pacote conta 1).", ...(pa.visibility.canFin ? [] : ["Faturamento não exibido: exige a permissão de relatórios financeiros."]),
+        ...(pa.visibility.canCost ? [] : ["Margem não exibida: exige as permissões de relatórios financeiros e de custos."])],
+      caveats, href: `/admin/produtos/${id}?aba=desempenho` };
+  },
+};
+
+const pedidoInput = z.object({ numero: numberArg, usar_contexto: z.boolean().optional() }).strict();
+const situacaoPedido: ReadTool<typeof pedidoInput> = {
+  name: "situacao_pedido",
+  purpose: "Situação de UM pedido (sem dados do cliente): pedido, pagamento, envio, prazo de despacho, itens, valores, solicitações de pós-venda e exceções de pagamento abertas. Use para \"como está esse pedido?\" ou um número de pedido.",
+  argsHelp: "numero: número do pedido escrito pelo usuário; OU usar_contexto: true quando ele se refere ao pedido aberto na tela (\"este/esse pedido\")",
+  permission: { all: ["orders.read"] }, sources: ["orders", "payments", "shipments", "after_sales_requests", "payment_exceptions"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: pedidoInput,
+  async run({ now, screen }, a) {
+    const select = { id: true, number: true, status: true, createdAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, totalCents: true, shippingCents: true, discountCents: true,
+      items: { select: { quantity: true, product: { select: { leadTimeDays: true } } } },
+      payments: { orderBy: { createdAt: "desc" as const }, take: 1, select: { method: true, status: true } },
+      shipments: { orderBy: { createdAt: "desc" as const }, take: 1, select: { status: true, trackingCode: true, postedAt: true } } } as const;
+    let o; let note: string;
+    if (a.numero !== undefined) {
+      o = await db.order.findUnique({ where: { number: toNumber(a.numero) }, select });
+      if (!o) throw new NeedsInfo(`Não encontrei o pedido #${String(a.numero).replace("#", "")}. Confira o número.`, ["o número do pedido"]);
+      const other = otherOnScreen(screen, "pedido", o.id);
+      note = `Alvo: o pedido #${o.number} escrito na pergunta.${other ? ` O pedido aberto na tela (${other.label}) não foi usado.` : ""}`;
+    } else if (a.usar_contexto && screen?.tipo === "pedido") {
+      o = await db.order.findUnique({ where: { id: screen.id }, select });
+      if (!o) throw new NeedsInfo("O pedido da tela não existe mais. Informe o número.", ["o número do pedido"]);
+      note = `Alvo: o pedido aberto na tela — ${screen.label}.`;
+    } else throw new NeedsInfo("Qual pedido? Informe o número ou abra a página do pedido e use \"Analisar com o Infinity AI\".", ["o número do pedido"]);
+    const [exceptions, afterSales, fallback] = await Promise.all([db.paymentException.count({ where: { orderId: o.id, status: "open" } }), activeRequestsForOrder(o.id), getSetting<number>("shipping.default_lead_time_days", 0)]);
+    const lead = Math.max(0, ...o.items.map((i) => i.product.leadTimeDays ?? fallback));
+    const deadline = o.paidAt && lead > 0 ? addBusinessDays(o.paidAt, lead) : null;
+    const late = !!deadline && !o.shippedAt && ["paid", "preparing"].includes(o.status) && deadline.getTime() < now.getTime();
+    const pay = o.payments[0]; const ship = o.shipments[0]; const per = `situação em ${fmtDate(now)}`;
+    const m: ToolMetric[] = [
+      { key: "pedido", label: "Pedido", value: `#${o.number}`, kind: "text", family: "pedidos" },
+      { key: "situacao", label: "Situação do pedido", value: lbl(orderStatusLabels, o.status), kind: "text", family: "outro", period: per },
+      { key: "pagamento", label: "Pagamento", value: pay ? `${lbl(paymentStatusLabels, pay.status)} (${lbl(paymentMethodLabels, pay.method)})` : "nenhuma cobrança registrada", kind: "text", family: "outro", period: per },
+      { key: "envio", label: "Envio", value: ship ? `${lbl(shipmentStatusLabels, ship.status)}${ship.trackingCode ? " — com código de rastreio" : ""}` : "sem envio registrado", kind: "text", family: "outro", period: per },
+      { key: "prazo_despacho", label: "Prazo de despacho", value: deadline ? `${fmtDate(deadline)}${late ? " — ATRASADO" : ""}` : o.paidAt ? "sem prazo configurado" : "conta a partir do pagamento", kind: "text", family: "outro" },
+      { key: "itens", label: "Itens do pedido", value: `${fmtInt(o.items.length)} linha(s), ${fmtInt(o.items.reduce((s, i) => s + i.quantity, 0))} unidade(s)`, kind: "text", family: "itens" },
+      { key: "total", label: "Total do pedido", value: fmtMoney(o.totalCents), kind: "brl", family: "faturamento" },
+      { key: "frete", label: "Frete cobrado", value: fmtMoney(o.shippingCents), kind: "brl", family: "frete" },
+      { key: "pos_venda", label: "Solicitações de pós-venda em andamento", value: fmtInt(afterSales.length), kind: "count", family: "pedidos" },
+      { key: "excecoes", label: "Exceções de pagamento abertas", value: fmtInt(exceptions), kind: "count", family: "excecoes" },
+    ];
+    const dates = [["Feito em", o.createdAt], ["Pago em", o.paidAt], ["Enviado em", o.shippedAt ?? ship?.postedAt ?? null], ["Entregue em", o.deliveredAt], ["Cancelado em", o.cancelledAt]] as const;
+    const caveats = [note, ...(late ? ["O prazo de despacho venceu e o pedido ainda não foi postado."] : []), ...(exceptions > 0 ? ["Há exceção de pagamento aberta: o pedido não deve ser atendido normalmente até ela ser resolvida na tela do pedido."] : [])];
+    return { title: `Situação do pedido #${o.number}`, period: { label: per }, metrics: m,
+      table: table(["Marco", "Data"], dates.filter(([, d]) => d).map(([k, d]) => [k, fmtDate(d as Date)]), dates.filter(([, d]) => d).length),
+      notes: ["Sem dados do cliente (nome, contato, endereço): só número, situação, datas e valores.", "A IA só consulta: mudar a situação, cancelar ou estornar é feito na tela do pedido."], caveats, href: `/admin/pedidos/${o.id}` };
+  },
+};
+
+const orcamentoInput = z.object({ numero: numberArg, usar_contexto: z.boolean().optional() }).strict();
+const situacaoOrcamento: ReadTool<typeof orcamentoInput> = {
+  name: "situacao_orcamento",
+  purpose: "Situação de UM orçamento ou pedido de manutenção (sem dados do cliente nem notas internas): etapa, idade, validade, itens com e sem preço, valor gravado, sintomas (manutenção) e pedido gerado. Use para \"como está esse orçamento?\" ou um número.",
+  argsHelp: "numero: número do orçamento escrito pelo usuário; OU usar_contexto: true quando ele se refere ao orçamento aberto na tela",
+  permission: { all: ["quotes.write"] }, sources: ["quotes", "quote_items", "quote_issues"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: orcamentoInput,
+  async run({ now, screen }, a) {
+    const select = { id: true, number: true, status: true, kind: true, createdAt: true, validUntil: true, sentAt: true, totalCents: true,
+      items: { select: { quantity: true, unitPriceCents: true } }, issues: { select: { groupCode: true } }, convertedOrder: { select: { number: true } } } as const;
+    let q; let note: string;
+    if (a.numero !== undefined) {
+      q = await db.quote.findUnique({ where: { number: toNumber(a.numero) }, select });
+      if (!q) throw new NeedsInfo(`Não encontrei o orçamento #${String(a.numero).replace("#", "")}. Confira o número.`, ["o número do orçamento"]);
+      const other = otherOnScreen(screen, "orcamento", q.id);
+      note = `Alvo: o orçamento #${q.number} escrito na pergunta.${other ? ` O orçamento aberto na tela (${other.label}) não foi usado.` : ""}`;
+    } else if (a.usar_contexto && screen?.tipo === "orcamento") {
+      q = await db.quote.findUnique({ where: { id: screen.id }, select });
+      if (!q) throw new NeedsInfo("O orçamento da tela não existe mais. Informe o número.", ["o número do orçamento"]);
+      note = `Alvo: o orçamento aberto na tela — ${screen.label}.`;
+    } else throw new NeedsInfo("Qual orçamento? Informe o número ou abra a página do orçamento e use \"Analisar com o Infinity AI\".", ["o número do orçamento"]);
+    const ageDays = Math.floor((now.getTime() - q.createdAt.getTime()) / 86_400_000);
+    const pending = q.items.filter((i) => i.unitPriceCents == null).length;
+    const expired = !!q.validUntil && q.validUntil.getTime() < now.getTime();
+    const groups = [...new Set(q.issues.map((i) => i.groupCode))];
+    const per = `situação em ${fmtDate(now)}`;
+    const m: ToolMetric[] = [
+      { key: "orcamento", label: "Orçamento", value: `#${q.number} (${q.kind === "maintenance" ? "manutenção" : "produtos"})`, kind: "text", family: "orcamentos" },
+      { key: "situacao", label: "Etapa", value: lbl(quoteStatusLabels, q.status), kind: "text", family: "outro", period: per },
+      { key: "idade", label: "Idade", value: `${fmtInt(ageDays)} dia(s)`, kind: "text", family: "orcamentos" },
+      { key: "validade", label: "Validade", value: q.validUntil ? `${fmtDate(q.validUntil)}${expired ? " (vencida)" : ""}` : "sem validade definida", kind: "text", family: "orcamentos" },
+      { key: "itens", label: "Itens", value: fmtInt(q.items.length), kind: "count", family: "orcamentos" },
+      { key: "itens_sem_preco", label: "Itens sem preço", value: fmtInt(pending), kind: "count", family: "orcamentos" },
+      { key: "valor", label: "Valor gravado do orçamento", value: q.totalCents == null ? "ainda sem valor" : fmtMoney(q.totalCents), kind: q.totalCents == null ? "text" : "brl", family: "orcamentos" },
+    ];
+    if (q.kind === "maintenance") m.push({ key: "sintomas", label: "Grupos de sintomas marcados pelo cliente", value: groups.map((g) => groupByCode(g)?.label ?? g).join(", ") || "nenhum", kind: "text", family: "outro" });
+    if (q.convertedOrder) m.push({ key: "pedido_gerado", label: "Pedido gerado", value: `#${q.convertedOrder.number}`, kind: "text", family: "pedidos" });
+    const caveats = [note, ...(pending > 0 ? ["Há itens sem preço: o valor gravado não é o final."] : []), ...(expired && ["sent", "accepted"].includes(q.status) ? ["A validade venceu com o orçamento ainda em aberto."] : [])];
+    return { title: `Situação do orçamento #${q.number}`, period: { label: per }, metrics: m, table: null,
+      notes: ["Sem dados do cliente nem notas internas: só número, etapa, datas, itens e valor gravado.", ...(q.kind === "maintenance" ? ["Sintomas são os OBSERVADOS pelo cliente — não são diagnóstico."] : []),
+        "A IA só consulta: mudar a etapa, enviar ao cliente ou converter em pedido é feito na tela do orçamento."], caveats, href: `/admin/orcamentos/${q.id}` };
+  },
+};
+
 // ------------------------------------------------------------------ allowlist (Map: nome → definição)
 type AnyTool = ReadTool<z.ZodTypeAny>;
 const ALL: AnyTool[] = [vendasPeriodo, brutoEstornos, produtosMaisVendidos, estoqueBaixo, riscoDeRuptura, rupturaXVendas, pedidosAtencao, quoteTool("products"), quoteTool("maintenance"), lacunasDeCusto, excecoesFinanceiras,
-  funilDeConversao, procuraSemVenda, variacaoDeMargem, demandaDeBusca, insightsDoPeriodo] as unknown as AnyTool[];
+  funilDeConversao, procuraSemVenda, variacaoDeMargem, demandaDeBusca, insightsDoPeriodo,
+  analiseProduto, situacaoPedido, situacaoOrcamento] as unknown as AnyTool[];
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const READ_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

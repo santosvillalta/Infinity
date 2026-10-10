@@ -21,6 +21,8 @@ import { getStock } from "@/modules/inventory/inventory.service";
 import { previewPromotion } from "@/modules/promotions/promotions.service";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { safeData } from "./read-tools";
+import { resolveSku, type Resolved } from "./targets";
+import { refersToScreen, type ScreenContext } from "./screen-context";
 import { PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { fmtInt, fmtMoney } from "./periods";
 import { bindDiscount, bindMargin, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, type Binding, type Evidence } from "./proposal-model";
@@ -53,7 +55,23 @@ export type PrepareCtx = {
   selection: ConversationSelection;
   /** preparar de novo: os parâmetros já foram normalizados e validados pelo servidor no preparo original */
   reprepare?: boolean;
+  /** AI-03: item aberto na tela, JÁ resolvido pelo servidor (com permissão); null = sem contexto */
+  screen?: ScreenContext | null;
 };
+
+/**
+ * AI-03 — "deste produto" com a página do produto aberta. Só vale se: há PRODUTO na tela, a pergunta APONTA para ele
+ * ("deste", "esse", "aqui"…) e nenhum SKU foi escrito. O alvo vira aviso no cartão para o usuário conferir.
+ */
+function screenProduct(ctx: PrepareCtx, wanted: boolean | undefined): { sku: string; label: string } | PrepareOutcome | null {
+  if (!wanted || ctx.reprepare) return null;
+  if (ctx.screen?.tipo !== "produto") return { kind: "clarify", missing: ["o SKU do produto"], message: "Não há produto aberto na tela para usar como alvo. Informe o SKU do produto." };
+  if (!refersToScreen([ctx.evidence.current, ...ctx.evidence.chain]))
+    return { kind: "clarify", missing: ["o SKU do produto"], message: "Não ficou claro qual produto. Informe o SKU ou diga \"deste produto\" com a página dele aberta." };
+  return { sku: ctx.screen.sku, label: ctx.screen.label };
+}
+const isOutcome = (x: unknown): x is PrepareOutcome => !!x && typeof x === "object" && "kind" in x;
+const viaScreen = (label: string): Issue => ({ code: "via_screen", message: `Produto identificado pelo contexto da tela: ${label}. Confira se é o produto certo antes de qualquer execução.` });
 type PermRule = { all: Permission[] };
 export type ProposalTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
   name: "rascunho_produto" | "entrada_estoque" | "promocao";
@@ -89,36 +107,22 @@ function toInt(v: unknown): number | null {
 }
 const cleanText = (s: string | undefined, max: number) => (s ? safeData(s, max) : "");
 
-// ------------------------------------------------------------------ resolução de SKU (sem ambiguidade)
-type Resolved = { kind: "ok"; via: "sku" | "alias"; product: { id: string; sku: string; name: string; status: string; kind: string; bundleStockMode: string; needsReview: boolean } }
-  | { kind: "none" } | { kind: "ambiguous"; candidates: string[] };
-const productSelect = { id: true, sku: true, name: true, status: true, kind: true, bundleStockMode: true, needsReview: true, deletedAt: true } as const;
-export async function resolveSku(raw: string): Promise<Resolved> {
-  const code = raw.trim();
-  if (!code || code.length > 60) return { kind: "none" };
-  const bySku = await db.product.findFirst({ where: { sku: code.toUpperCase(), deletedAt: null }, select: productSelect });
-  if (bySku) return { kind: "ok", via: "sku", product: bySku };
-  const alias = await db.productAlias.findFirst({ where: { alias: { in: [...new Set([code, code.toUpperCase()])] } }, select: { status: true, productId: true, candidateProductIds: true } });
-  if (alias?.status === "ambiguous" || (alias && alias.candidateProductIds.length > 1)) {
-    const c = await db.product.findMany({ where: { id: { in: alias.candidateProductIds }, deletedAt: null }, select: { sku: true }, orderBy: { sku: "asc" } });
-    return { kind: "ambiguous", candidates: c.map((x) => x.sku) };
-  }
-  if (alias?.status === "resolved" && alias.productId) {
-    const p = await db.product.findFirst({ where: { id: alias.productId, deletedAt: null }, select: productSelect });
-    if (p) return { kind: "ok", via: "alias", product: p };
-  }
-  return { kind: "none" };
-}
+// ------------------------------------------------------------------ resolução de SKU (sem ambiguidade) — `targets.ts`
+export { resolveSku };
 
 // ================================================================== 1. ENTRADA DE ESTOQUE
-const entradaInput = z.object({ sku: z.string().max(60).optional(), quantidade: intLike, motivo: z.string().max(400).optional() }).strict();
+const entradaInput = z.object({ sku: z.string().max(60).optional(), quantidade: intLike, motivo: z.string().max(400).optional(), usar_produto_da_tela: z.boolean().optional() }).strict();
 const entradaEstoque: ProposalTool<typeof entradaInput> = {
   name: "entrada_estoque", version: 1, label: "Entrada de estoque",
   purpose: "PREPARAR (sem executar) uma ENTRADA de unidades no estoque de UM produto, com motivo. Não faz saída, correção, contagem nem reversão.",
-  argsHelp: "sku: código do produto como o usuário escreveu; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
+  argsHelp: "sku: código do produto como o usuário escreveu; OU usar_produto_da_tela: true quando ele diz \"deste/desse produto\" com o produto aberto na tela; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
   permission: { all: ["ai.query", "ai.propose.inventory", "products.read"] },
   input: entradaInput,
-  async prepare({ now, evidence, reprepare }, a) {
+  async prepare(ctx, a) {
+    const { now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    if (sp) a = { ...a, sku: sp.sku };
     const missing: string[] = [];
     if (!a.sku?.trim()) missing.push("o SKU do produto");
     const qty = a.quantidade === undefined ? undefined : toInt(a.quantidade);
@@ -133,7 +137,8 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
 
     if (!reprepare) {
       // cada valor do modelo VINCULADO ao pedido atual (ou à continuação da mesma operação pendente)
-      const issue = unbound([[`o SKU "${safeData(a.sku!, 40)}"`, bindSku(evidence, a.sku!)], [`a quantidade ${fmtInt(qty)}`, bindQuantity(evidence, qty)],
+      // SKU vindo da TELA não está no texto: a vinculação dele é o próprio contexto (exibido como aviso no cartão)
+      const issue = unbound([...(sp ? [] : [[`o SKU "${safeData(a.sku!, 40)}"`, bindSku(evidence, a.sku!)] as [string, Binding]]), [`a quantidade ${fmtInt(qty)}`, bindQuantity(evidence, qty)],
         ["o motivo da entrada", bindText(evidence, motivo, /\bmotivo\b/i)]]);
       if (issue) return issue;
     }
@@ -146,6 +151,7 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
     const s = await getStock(p.id);
     const name = safeData(p.name);
     const warnings: Issue[] = [];
+    if (sp) warnings.push(viaScreen(sp.label));
     if (r.via === "alias") warnings.push({ code: "via_alias", message: `Produto identificado pelo código alternativo "${safeData(a.sku!, 40)}" → SKU ${safeData(p.sku, 40)}.` });
     if (p.status !== "active") warnings.push({ code: "not_active", message: `${name}: produto ${STATUS_LABEL[p.status] ?? p.status} — a entrada não o coloca à venda.` });
     if (p.needsReview) warnings.push({ code: "needs_review", message: `${name}: cadastro marcado para revisão.` });
@@ -247,19 +253,24 @@ const rascunhoProduto: ProposalTool<typeof rascunhoInput> = {
 const promocaoInput = z.object({
   percentual: intLike, skus: z.array(z.string().max(60)).max(60).optional(), usar_produtos_da_conversa: z.boolean().optional(),
   inicio: z.string().max(30).optional(), fim: z.string().max(30).optional(), margem_minima: intLike, nome: z.string().max(200).optional(),
+  usar_produto_da_tela: z.boolean().optional(),
 }).strict();
 const promocao: ProposalTool<typeof promocaoInput> = {
   name: "promocao", version: 1, label: "Promoção",
   purpose: "PREPARAR (sem salvar nem publicar) uma promoção PERCENTUAL em produtos escolhidos, com início e fim explícitos e margem mínima opcional, usando as regras da central de promoções.",
-  argsHelp: "percentual: inteiro 1–90; skus: lista de SKUs escritos pelo usuário OU usar_produtos_da_conversa: true quando ele disser \"estes produtos\"; inicio e fim: \"AAAA-MM-DDTHH:mm\" SOMENTE se o usuário escreveu data com ano e hora (nunca calcule a partir de \"por N dias\", \"até o fim de semana\" ou \"amanhã\" — deixe vazio); margem_minima: percentual inteiro, se pedido.",
+  argsHelp: "percentual: inteiro 1–90; skus: lista de SKUs escritos pelo usuário OU usar_produtos_da_conversa: true quando ele disser \"estes produtos\" (lista exibida na conversa) OU usar_produto_da_tela: true quando disser \"neste/deste produto\" com o produto aberto na tela; inicio e fim: \"AAAA-MM-DDTHH:mm\" SOMENTE se o usuário escreveu data com ano e hora (nunca calcule a partir de \"por N dias\", \"até o fim de semana\" ou \"amanhã\" — deixe vazio); margem_minima: percentual inteiro, se pedido.",
   permission: { all: ["ai.query", "ai.propose.promotions", "products.write"] },
   input: promocaoInput,
-  async prepare({ user, now, evidence, selection, reprepare }, a) {
+  async prepare(ctx, a) {
+    const { user, now, evidence, selection, reprepare } = ctx;
     const missing: string[] = [];
     const pct = a.percentual === undefined ? undefined : toInt(a.percentual);
     if (a.percentual === undefined) missing.push("o percentual de desconto");
-    // ---- produtos: lista explícita, ou seleção IDENTIFICÁVEL da conversa (nunca adivinhada)
+    // ---- produtos: lista explícita, ou seleção IDENTIFICÁVEL da conversa (nunca adivinhada), ou o produto da TELA (AI-03)
     let skus: string[] = (a.skus ?? []).map((s) => s.trim()).filter(Boolean);
+    const sp = skus.length || a.usar_produtos_da_conversa ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    if (sp) skus = [sp.sku];
     if (!skus.length && a.usar_produtos_da_conversa) {
       if (!selection) return { kind: "clarify", missing: ["os produtos"], message: "Não identifiquei nesta conversa uma lista de produtos já exibida. Informe os SKUs dos produtos da promoção." };
       if (selection.total > selection.skus.length) return { kind: "clarify", missing: ["os produtos"], message: `A lista exibida (${selection.source}) tinha ${fmtInt(selection.total)} produtos, mas só ${fmtInt(selection.skus.length)} apareceram. Informe os SKUs exatos.` };
@@ -326,6 +337,7 @@ const promocao: ProposalTool<typeof promocaoInput> = {
       else if (r.marginRatio == null) { blockers.push({ code: `margin_unknown:${r.offerId}`, message: `${label}: sem custo cadastrado — margem desconhecida, não dá para garantir a margem mínima de ${minMargin}%.` }); marginOf.set(r.offerId, "desconhecida (sem custo)"); }
       else { marginOf.set(r.offerId, pct2(r.marginRatio)); if (r.marginRatio * 100 < minMargin) blockers.push({ code: `margin_below:${r.offerId}`, message: `${label}: margem estimada ${pct2(r.marginRatio)} — abaixo da margem mínima pedida (${minMargin}%).` }); }
     }
+    if (sp) warnings.unshift(viaScreen(sp.label));
     if (startsAt < now) warnings.push({ code: "start_past", message: `O início (${fmtLocal(a.inicio!)}) já passou: publicada, a promoção valeria imediatamente.` });
     const blockedOffer = (offerId: string) => blockers.some((b) => b.code.endsWith(`:${offerId}`));
     const taxRate = await getTaxRatePercent();
