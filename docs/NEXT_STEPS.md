@@ -8,23 +8,23 @@
 1. ~~**R-37 — cobrança com resultado ambíguo.**~~ Incorporado à `main` (PR #4, `3f41054`).
 2. ~~**R-38 — conciliação de estorno sem atribuição por valor.**~~ Incorporado à `main` (PR #8, `e8d483a`, 10/10/2026;
    CI pós-merge verde).
-3. **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;
+3. **Homologação real do Mercado Pago (R-06)** — pré-requisito: Checkout Pro (#9, a única forma de pagamento) integrado.
+   Pix, cartão, webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova de K1/K6;
    só então registrar `MP_HOMOLOGATED_AT`.
 4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).
 5. **Backup/restore completo**, incluindo arquivos e documentos fiscais (R-04), criptografado e offsite, com restore provado.
 6. **Integrações reais e configuração de produção** (domínio/HTTPS, proxy e `CLIENT_IP_SOURCE`, Resend, Melhor Envio,
    segredos no cofre, dados legais) — R-01, R-07, R-09.
 7. **Observabilidade** (R-23): alertas de 5xx, checkout, webhook, `refund.*`, `email.failed`, jobs, fiscal.
-8. **Hardening restante:** R-33, R-35, R-36, B-08, #418 e demais itens do RISK_REGISTER.
+8. **Hardening restante:** R-33, R-35, R-36, #418 e demais itens do RISK_REGISTER.
 9. **Segurança final:** MFA do admin (R-02), LGPD (R-08), revisão do threat model (R-28).
 10. **Produção interna** (Fase 1 do [`PRODUCTION_ROLLOUT_PLAN.md`](PRODUCTION_ROLLOUT_PLAN.md)).
 11. **Beta controlado** (Fase 2).
 12. **Lançamento** (Fase 3).
 
-### PROPOSTA DO ARQUITETO (10/10/2026) — AINDA NÃO APROVADA
-Antes do item 3, fechar a fila de PRs que são segurança e corrigir o R-71 (cookie de pedido não assinado, HIGH, existe na
-`main`). Ordem sugerida da fila e pendências de cada PR: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos".
-Só passa a valer com aprovação explícita do dono do projeto.
+### ANTES DO ITEM 3 — aprovado pelo dono em 10/10/2026
+Fechar a fila de PRs que são segurança e corrigir o R-71 (cookie de pedido não assinado, HIGH, existe na `main`); integrar o
+Checkout Pro como única forma de pagamento. Ordem e pendências: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos".
 
 ## IMPORTANTE — NF-e É CORE OBRIGATÓRIO
 O site **NÃO deve ser considerado operacional para lançamento real sem fluxo fiscal funcional.** Nenhuma venda real
