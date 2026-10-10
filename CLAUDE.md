@@ -2,12 +2,18 @@
 
 - Responda ao usuário sempre em **português do Brasil**. Código, arquivos, comandos e identificadores podem ficar em inglês.
 - Leia `PROJECT_CONTEXT.md` antes de qualquer mudança relevante. Ele e o código atual são a fonte de verdade.
-- Inspecione arquivos existentes antes de criar ou sobrescrever. O projeto não usa git: liste o que mudou antes de retomar trabalho.
+- Inspecione arquivos existentes antes de criar ou sobrescrever. Estado atual, fila de PRs e regras de coordenação (IDs de risco, timestamp de migration): `docs/CURRENT_STATE.md` e `docs/START_HERE.md` §10.
 - Preserve a arquitetura modular (`src/modules/<dominio>`, `src/integrations/<tipo>/<provedor>`, `config/`).
 - Não duplique regras nem fontes de verdade; reutilize o service existente.
 - UI não acessa Prisma nem integrações externas diretamente; leitura pública só via `*.public-repo.ts`/services.
 - Integrações ficam atrás de ports/adapters.
 - Mudanças de alto risco (checkout, pagamento, estoque, pedidos, migrations, auth) exigem análise de impacto e plano de rollback antes.
+- **Segurança e dinheiro vêm antes de prazo** (regra do dono do projeto). Toda mudança que toque pagamento, estorno, cancelamento, checkout, estoque, pedido, acesso/autenticação ou dados pessoais exige:
+  1. teste que reproduz o problema ou o cenário ANTES da correção (falha antes, passa depois);
+  2. cenários de falha: resposta perdida, duplicidade, clique duplo, concorrência, atraso, provedor fora, acesso de outra pessoa;
+  3. análise de impacto e plano de rollback escritos no repositório;
+  4. revisão independente (skills `infinity-reviewer` + `infinity-financial-review`) antes do merge.
+  Na dúvida, o sistema fica do lado seguro (reservar, bloquear, pedir revisão humana): nunca liberar dinheiro, estoque ou acesso por suposição, tempo decorrido ou ausência de resposta.
 - Desktop e mobile têm igual importância; nada essencial pode depender de hover.
 - Alterações visuais em pequenos checkpoints revisáveis — pare e peça aprovação visual antes de avançar.
 - Nunca altere dados comerciais reais (produto, preço, estoque) só para preencher layout; placeholder fica identificado e fora do banco.
