@@ -9,6 +9,23 @@
 
 ## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
 
+### ⚠ PARADA POR LIMITE DE USO (10/10 ~22:45 UTC) — retomar daqui
+- `main` = `a3d563c` (#30–#33 integrados). Worktree do Arquiteto local: `.claude/worktrees/dreamy-cohen-e8452d`, na branch
+  `claude/r88-code-attempt-cap`, com o commit LOCAL `35bf892` (NÃO enviado): tetos separados (códigos de conta contam só os
+  de conta) — corrige o achado 1 (ALTA) da revisão do delta do #34 (oráculo a partir do 2º login); teste diferencial falha no
+  `0ce6c26` (`docs/evidence/r88/delta-before.log`) e passa (24/24).
+- **Falta no #34:** atualizar docs (doc R-88 §57-60, §73-74 texto antigo, §90 velocidade, §113-114 rollback, §142-145 uso do
+  script, §157; RISK_REGISTER R-88; CURRENT_STATE fila com duas linhas "5" e R-88; comentário no serviço); achados BAIXA 2–6 da
+  revisão do delta (desbloqueio com finalidade não libera o envio; encerra cadastro em andamento; script recusar operador igual a
+  finalidade ou com "@"); `review-after`/`delta-after` log; push; CI; NOVA revisão independente (Opus 5.5) do SHA novo;
+  **reconfirmação do dono** do risco de bloqueio por terceiros (perguntada; resposta não chegou) e aviso de que o envio passa a
+  até 40 códigos/dia por endereço. Texto da mensagem já aprovado e aplicado.
+- **PR #35** (aviso nota fiscal sob pedido, head `a8f417b`): revisão Sonnet 5.5 rodando (comentário no PR); CI; aprovação visual
+  pedida (capturas em `side-session-notes/.../capturas-nota-fiscal-sob-pedido/`).
+- Observação para registrar (pré-existente, não do #34): cadastro com e-mail de quem comprou como visitante → login devolve
+  "inválido" (cliente sem senha) × "não confirmado" (conta criada pelo atacante) — oráculo de "este e-mail já comprou?". Avaliar.
+- Depois: R-90 (rascunho em `scratchpad/r90-draft.md` da sessão; texto do painel), R-87 (aguardando 3 respostas do dono), 5b.
+
 ### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
 - **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
   RESSALVAS** — 1 MÉDIA (falta E2E do cadastro de produto, da barra de atalhos do celular e do login novo; a abertura
