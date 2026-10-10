@@ -1,0 +1,67 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/sys-acc
+
+stdout | tests/db/zz-sysacc-probe.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P1 — visitante anônimo com o e-mail de conta comprovada > sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo
+[P1] conta da vítima depois: { name: 'Ligue 0800 000 para liberar sua conta', phone: '21988887777' }
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P1 — visitante anônimo com o e-mail de conta comprovada > sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo
+[P1] endereços salvos da vítima: [
+  {
+    recipient: 'Atacante Recebedor',
+    street: 'Rua do Atacante',
+    number: '666',
+    isDefault: true
+  }
+]
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P1 — visitante anônimo com o e-mail de conta comprovada > sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo
+[P1] detalhe na conta da vítima: {
+  address: {
+    recipient: 'Atacante Recebedor',
+    street: 'Rua do Atacante',
+    number: '666',
+    complement: null,
+    district: 'Centro',
+    city: 'São Paulo',
+    state: 'SP',
+    zip: '04567000'
+  },
+  notes: 'texto plantado',
+  action: {
+    label: 'Pagamento pendente',
+    hint: 'Conclua o pagamento para prepararmos o envio.'
+  }
+}
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P1 — visitante anônimo com o e-mail de conta comprovada > sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo
+[P1] auditoria da conta da vítima: [ 'customer.account_created', 'customer.email_verified' ]
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P3 — confirmação de e-mail sem teto cumulativo de tentativas por e-mail > atacante cadastra o e-mail da vítima e, a cada login, ganha um código novo preso ao SEU navegador: 30 códigos × 5 palpites em 15 min
+[P3] em uma janela de 15 min: 31 códigos emitidos ao navegador do atacante, 150 palpites errados aceitos para conferência, 10 logins limitados, 31 e-mails à vítima
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P2 — sinal de tempo: escrita síncrona só no caso positivo > consulta de pedido sem conta: o código é gravado ANTES da resposta só quando número + e-mail batem
+[P2] requestOrderLookupCode mediana: e-mail certo 8.71 ms × errado 1.93 ms
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P2 — sinal de tempo: escrita síncrona só no caso positivo > cadastro: e-mail com conta comprovada × e-mail novo (Argon2id em ambos)
+[P2] signUp mediana: conta comprovada 18.39 ms × e-mail novo 27.86 ms
+
+stdout | tests/db/zz-sysacc-probe.test.ts > P2 — sinal de tempo: escrita síncrona só no caso positivo > 'esqueci minha senha': gravação síncrona só quando há cadastro com o e-mail
+[P2] requestPasswordReset mediana: com conta 7.53 ms × sem conta 1.48 ms
+
+ ✓ tests/db/zz-sysacc-probe.test.ts (5 tests) 10385ms
+   ✓ P1 — visitante anônimo com o e-mail de conta comprovada > sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo 477ms
+   ✓ P3 — confirmação de e-mail sem teto cumulativo de tentativas por e-mail > atacante cadastra o e-mail da vítima e, a cada login, ganha um código novo preso ao SEU navegador: 30 códigos × 5 palpites em 15 min 3101ms
+   ✓ P2 — sinal de tempo: escrita síncrona só no caso positivo > consulta de pedido sem conta: o código é gravado ANTES da resposta só quando número + e-mail batem 1862ms
+   ✓ P2 — sinal de tempo: escrita síncrona só no caso positivo > cadastro: e-mail com conta comprovada × e-mail novo (Argon2id em ambos) 1978ms
+   ✓ P2 — sinal de tempo: escrita síncrona só no caso positivo > 'esqueci minha senha': gravação síncrona só quando há cadastro com o e-mail 1520ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  19:52:49
+   Duration  12.33s (transform 1.11s, setup 28ms, collect 1.60s, tests 10.39s, environment 0ms, prepare 65ms)
+

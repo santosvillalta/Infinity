@@ -1,0 +1,437 @@
+<title>Painel da Infinity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: uma coluna de leitura (≈ 860px). Cada etapa e área tem um "LED" de status, como os pixels de um painel. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --fg: #141820;
+  --muted: #5b6474;
+  --line: #dde2ea;
+  --accent: #1f5fe0;
+  --ok: #17924d;
+  --warn: #c27c00;
+  --bad: #cc2f27;
+  --off: #c3cad6;
+  --ok-soft: #e3f4ea;
+  --warn-soft: #fbf0d9;
+  --bad-soft: #fbe5e3;
+  --off-soft: #eef1f5;
+  --glow: 0.55;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1015; --surface: #151a22; --fg: #e8ebf1; --muted: #9aa3b3; --line: #262d39;
+    --accent: #6f9bff; --ok: #3ccf7c; --warn: #f0ad2e; --bad: #ff6a5f; --off: #3a4352;
+    --ok-soft: #12291d; --warn-soft: #2d2410; --bad-soft: #321614; --off-soft: #1b212b; --glow: 0.9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1015; --surface: #151a22; --fg: #e8ebf1; --muted: #9aa3b3; --line: #262d39;
+  --accent: #6f9bff; --ok: #3ccf7c; --warn: #f0ad2e; --bad: #ff6a5f; --off: #3a4352;
+  --ok-soft: #12291d; --warn-soft: #2d2410; --bad-soft: #321614; --off-soft: #1b212b; --glow: 0.9;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 860px; margin: 0 auto; padding-inline: 16px; padding-block: 28px 64px; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 2.8rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 700; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.85em; }
+.eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.muted { color: var(--muted); }
+section { display: grid; gap: 16px; }
+.section-head { display: grid; gap: 4px; }
+a { color: var(--accent); }
+
+/* LED */
+.led { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--off); display: inline-block; }
+.led.ok { background: var(--ok); box-shadow: 0 0 calc(8px * var(--glow)) var(--ok); }
+.led.warn { background: var(--warn); box-shadow: 0 0 calc(8px * var(--glow)) var(--warn); }
+.led.bad { background: var(--bad); box-shadow: 0 0 calc(8px * var(--glow)) var(--bad); }
+
+/* Topo */
+header { display: grid; gap: 18px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; color: var(--muted); }
+.verdict { background: var(--bad-soft); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; }
+.verdict strong { color: var(--bad); font-family: var(--display); font-size: 1.2rem; }
+.strip { display: grid; gap: 10px; }
+.strip-dots { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.strip-dots .led { width: 18px; height: 18px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .led { width: 9px; height: 9px; }
+
+/* Roteiro */
+.road { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 8px; }
+.road li { position: relative; padding: 0 0 22px 26px; display: grid; gap: 4px; }
+.road li:last-child { padding-bottom: 0; }
+.road li > .led { position: absolute; left: -8px; top: 5px; width: 14px; height: 14px; outline: 3px solid var(--bg); }
+.road .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.road .n { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.off { background: var(--off-soft); color: var(--muted); }
+.who { font-size: 0.85rem; color: var(--muted); }
+
+/* Áreas */
+.areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.area { background: var(--surface); padding: 14px 16px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-content: start; min-width: 0; }
+.area .led { margin-top: 6px; }
+.area p { grid-column: 2; font-size: 0.9rem; color: var(--muted); }
+
+/* Decisões */
+.decisions { display: grid; gap: 12px; }
+.decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 8px; }
+.decision .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: baseline; }
+.rec { font-size: 0.92rem; }
+.rec b { color: var(--accent); }
+
+/* PRs */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 0.92rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--mono); font-size: 0.82rem; white-space: nowrap; }
+
+/* Tarefas */
+.tasks-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.meter { display: flex; gap: 4px; flex-wrap: wrap; }
+.meter .led { width: 10px; height: 10px; }
+.tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.task { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.task.done { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.task.done .t-title { text-decoration: line-through; text-decoration-color: var(--ok); }
+.task input[type=checkbox] { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ok); cursor: pointer; }
+.task input[type=checkbox]:focus-visible, .task textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.task label { font-weight: 600; cursor: pointer; }
+.task .why { grid-column: 2; font-size: 0.88rem; color: var(--muted); }
+.task textarea { grid-column: 2; width: 100%; min-height: 38px; resize: vertical; font: inherit; font-size: 0.9rem; padding: 6px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.task .stamp { grid-column: 2; font-size: 0.78rem; color: var(--muted); }
+.notice { font-size: 0.88rem; color: var(--muted); }
+
+/* Glossário */
+dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; }
+dt { font-weight: 700; }
+dd { margin: 0; color: var(--muted); }
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; gap: 2px; } dd { margin-bottom: 10px; } }
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+@media (prefers-reduced-motion: no-preference) { .task { transition: background-color .2s, border-color .2s; } }
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Infinity Technology · loja virtual</div>
+  <h1>Painel da Infinity</h1>
+  <div class="meta">
+    <span>Atualizado em <b>10/10/2026</b></span>
+    <span>Versão oficial: <span class="mono">main e8d483a</span></span>
+    <span>Testes automáticos: <b>verdes</b></span>
+  </div>
+  <div class="verdict">
+    <strong>Ainda não pode vender de verdade</strong>
+    <p>A loja e o painel estão construídos e testados. Faltam a nota fiscal, o pagamento testado com a conta real, os dados dos produtos e a configuração do site no ar.</p>
+  </div>
+  <div class="strip" aria-label="Progresso até o lançamento">
+    <div class="eyebrow">Caminho até o lançamento</div>
+    <div class="strip-dots" id="strip"></div>
+    <div class="legend">
+      <span><i class="led ok"></i>concluído</span>
+      <span><i class="led warn"></i>esperando você</span>
+      <span><i class="led bad"></i>bloqueado</span>
+      <span><i class="led"></i>a fazer</span>
+    </div>
+  </div>
+</header>
+
+<section id="roteiro">
+  <div class="section-head">
+    <h2>As etapas, em ordem</h2>
+    <p class="muted">Cada etapa só começa quando a anterior termina, salvo o que você puder adiantar em paralelo.</p>
+  </div>
+  <ol class="road" id="road"></ol>
+</section>
+
+<section id="decisoes">
+  <div class="section-head">
+    <h2>Decisões que esperam você</h2>
+    <p class="muted">Responda no chat. Depois que você decide, eu atualizo este painel.</p>
+  </div>
+  <div class="decisions" id="decisions"></div>
+</section>
+
+<section id="modelos">
+  <div class="section-head">
+    <h2>Qual modelo usar em cada chat</h2>
+    <p class="muted">Você escolhe o modelo ao abrir uma sessão do Claude Code. A regra prática: se mexe com dinheiro, estoque, acesso ou dados de cliente, use o Fable.</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Modelo</th><th>Use para</th><th>Custo relativo</th></tr></thead>
+      <tbody>
+        <tr><td><b>Fable 5.1</b></td><td>Arquiteto (este chat). Pagamento, estorno, cancelamento, checkout, estoque, nota fiscal, acesso de cliente, mudanças no banco, bugs difíceis e revisões de segurança.</td><td>O mais caro: cerca de 2,5 vezes o Opus. Gasta a cota do plano mais rápido.</td></tr>
+        <tr><td><b>Opus 5.5</b></td><td>Implementação comum: telas, textos da loja, painel, integrações já planejadas, ajustes visuais.</td><td>Referência</td></tr>
+        <tr><td><b>Sonnet 5.5</b></td><td>Tarefas leves: atualizar documentação, procurar algo no código, resumir um PR.</td><td>Metade do Opus</td></tr>
+        <tr><td><b>Haiku 5.5</b></td><td>Não recomendo neste projeto.</td><td>O mais barato</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="tarefas">
+  <div class="section-head">
+    <div class="tasks-head">
+      <h2>Seu dever de casa</h2>
+      <span class="muted" id="task-count"></span>
+    </div>
+    <p class="muted">Coisas que só você pode fornecer. Marque o que já resolveu e deixe uma nota, se quiser. Eu consigo ler o que você marcar aqui.</p>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+  </div>
+  <p class="notice" id="task-notice" hidden></p>
+  <ul class="tasks" id="tasks"></ul>
+</section>
+
+<section id="areas">
+  <div class="section-head">
+    <h2>Como está cada parte do sistema</h2>
+  </div>
+  <div class="areas" id="area-grid"></div>
+</section>
+
+<section id="prs">
+  <div class="section-head">
+    <h2>Pacotes de mudança esperando aprovação</h2>
+    <p class="muted">São os PRs abertos no GitHub. Nenhum deles está na versão oficial ainda. As setas indicam pacotes que dependem um do outro.</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Ordem sugerida</th><th>PR</th><th>O que é</th><th>Situação</th></tr></thead>
+      <tbody id="pr-rows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="glossario">
+  <div class="section-head"><h2>Palavras que aparecem por aqui</h2></div>
+  <dl>
+    <dt>Versão oficial (main)</dt><dd>O código que vale. Tudo o que vai para o ar sai daqui.</dd>
+    <dt>PR</dt><dd>Um pacote de mudanças que espera sua aprovação para entrar na versão oficial.</dd>
+    <dt>Testes automáticos (CI)</dt><dd>Um robô que roda mais de mil verificações a cada mudança. Verde quer dizer que tudo passou.</dd>
+    <dt>Migration</dt><dd>Uma mudança na estrutura do banco de dados. Precisa ser feita com cuidado e ter um plano para desfazer.</dd>
+    <dt>Homologação</dt><dd>Testar uma integração com a conta real do fornecedor (por exemplo, o Mercado Pago) antes de abrir para clientes.</dd>
+    <dt>NF-e</dt><dd>Nota fiscal eletrônica. Sem ela, nenhuma venda real pode acontecer.</dd>
+    <dt>R-xx</dt><dd>Número de um risco no registro de riscos do projeto (<span class="mono">docs/RISK_REGISTER.md</span>).</dd>
+  </dl>
+</section>
+
+<footer>
+  Fonte: <span class="mono">docs/CURRENT_STATE.md</span>, <span class="mono">docs/NEXT_STEPS.md</span>, <span class="mono">docs/RISK_REGISTER.md</span> e <span class="mono">docs/05-DADOS-PENDENTES.md</span> no repositório, conferidos com o GitHub e com a sessão "Integrando" em 10/10/2026.
+</footer>
+</div>
+
+<script>
+const STAGES = [
+  { n: "Já feito", s: "ok", t: "Loja, painel, pós-venda e atendimento", d: "Etapas 1 a 26: vitrine, busca, carrinho, checkout, conta do cliente, pedidos, estoque, financeiro, analytics, devoluções e atendimento." },
+  { n: "Já feito", s: "ok", t: "Proteções do pagamento e do estorno", d: "Correções R-37 e R-38: o sistema não perde dinheiro nem estoque quando o Mercado Pago responde de forma confusa ou atrasada." },
+  { n: "Etapa 0", s: "ok", t: "Arrumação da documentação", d: "Estado atualizado, regra para os números de risco não colidirem e ordem sugerida dos PRs. Concluída em 10/10.", who: "" },
+  { n: "Etapa 1", s: "warn", t: "Fechar os pacotes de segurança", d: "Aprovar os PRs do orçamento (#10, #12, #13) e corrigir o link de pedido que mostra dados do cliente a quem tiver o link (R-71).", who: "Esperando sua aprovação" },
+  { n: "Etapa 2", s: "off", t: "Pagamento com a conta real", d: "Testar Pix, boleto, avisos do Mercado Pago e estornos com a conta real (R-06). Decidir se o Checkout Pro (#9) entra.", who: "Precisa das suas credenciais do Mercado Pago" },
+  { n: "Etapa 3", s: "bad", t: "Nota fiscal (NF-e)", d: "O maior item que falta (R-39). Começa com a conversa com o contador sobre o MEI.", who: "Você + contador, depois o Claude" },
+  { n: "Etapa 4", s: "off", t: "Backup completo", d: "Hoje o backup cobre o banco de dados, mas não os anexos e documentos (R-04). Falta criptografar e guardar fora do servidor." },
+  { n: "Etapa 5", s: "off", t: "Colocar no ar", d: "Domínio, hospedagem, e-mail, proteção do login do painel e dados da empresa (R-01, R-07, R-09).", who: "Precisa das suas contas e escolhas" },
+  { n: "Etapa 6", s: "off", t: "Alertas", d: "Ser avisado quando o checkout, o pagamento, o e-mail ou um estorno falharem (R-23)." },
+  { n: "Etapa 7", s: "off", t: "Segurança final", d: "Segundo fator de login para o painel (R-02) e direitos de privacidade dos clientes pela LGPD (R-08)." },
+  { n: "Etapa 8", s: "off", t: "Lançamento em três fases", d: "Primeiro, uso interno com vendas reais controladas. Depois, um beta com poucos clientes. Por fim, a abertura ao público." }
+];
+
+const DECISIONS = [
+  { t: "Inteligência artificial no painel", s: "warn", st: "Em conversa", r: "Deixar os 3 PRs de IA guardados até depois do lançamento. Nada se perde, e o foco fica no que impede vender." },
+  { t: "Corrigir o link de pedido (R-71)", s: "ok", st: "Aprovado em 10/10", r: "Corrigido e testado. O mesmo defeito também deixava outra pessoa iniciar uma cobrança no pedido. Falta a revisão e a sua aprovação do pacote." },
+  { t: "Como o cliente vai pagar", s: "off", st: "Na etapa 2", r: "Decidir junto com o teste na conta real. Para cartão, o Checkout Pro é o caminho mais seguro: o cliente digita o cartão no site do Mercado Pago, nunca no seu." },
+  { t: "Estorno com resultado desconhecido", s: "off", st: "Na etapa 2", r: "Quando a resposta do Mercado Pago se perde, o valor fica reservado até haver prova. Isso é o lado seguro. Na homologação, descobrir com o Mercado Pago como provar que um estorno não aconteceu, para definir como liberar esse valor com segurança." },
+  { t: "Nota fiscal e MEI", s: "off", st: "Antes da etapa 3", r: "Conversar com o contador antes de qualquer código. A regra de nota do MEI e o limite de faturamento mudam o tamanho do trabalho." },
+  { t: "Nova ordem das etapas", s: "warn", st: "Aguardando", r: "Fechar os pacotes de segurança e o R-71 antes do teste de pagamento. Está registrada como proposta em docs/NEXT_STEPS.md." }
+];
+
+const AREAS = [
+  { s: "ok", t: "Vitrine e busca", d: "Home, categorias, produto, busca e páginas institucionais." },
+  { s: "ok", t: "Carrinho e checkout", d: "Preço e total sempre recalculados no servidor." },
+  { s: "warn", t: "Conta do cliente", d: "Pronta. Depende do e-mail real para confirmações e senhas." },
+  { s: "ok", t: "Pós-venda e atendimento", d: "Devoluções, mensagens e anexos funcionando." },
+  { s: "ok", t: "Painel administrativo", d: "Pedidos, produtos, preços, promoções, estoque, financeiro e permissões." },
+  { s: "ok", t: "Estoque", d: "Reservas e baixas seguras, inclusive na disputa pela última unidade." },
+  { s: "warn", t: "Pagamento", d: "Código pronto. Nunca testado com a conta real do Mercado Pago." },
+  { s: "warn", t: "Frete", d: "Tabela própria e retirada prontas. Melhor Envio ainda não configurado." },
+  { s: "bad", t: "E-mail", d: "Provedor (Resend) não configurado." },
+  { s: "bad", t: "Nota fiscal", d: "Ainda não existe." },
+  { s: "warn", t: "Backup", d: "Banco de dados provado. Arquivos ainda fora do backup." },
+  { s: "bad", t: "Alertas", d: "Nenhum alerta automático ainda." },
+  { s: "bad", t: "Dados dos produtos", d: "Preços do site, estoque, fotos e medidas ainda não fornecidos." },
+  { s: "bad", t: "Site no ar", d: "Sem domínio e sem hospedagem definidos." }
+];
+
+const PRS = [
+  { o: "1", n: "#20", t: "Arrumação: estado atualizado, regra de numeração de riscos e a regra permanente de segurança no CLAUDE.md (só documentação).", st: "Aberto em 10/10. Pronto para revisar", s: "ok" },
+  { o: "1b", n: "R-71", t: "Correção do link de pedido: o cookie agora tem assinatura do servidor. Sem ela, ninguém abre o pedido de outra pessoa.", st: "Pronta e testada. Entra depois do #20", s: "warn" },
+  { o: "2", n: "#11", t: "Ferramenta de revisão visual para o revisor (só documentação).", st: "Pronto para revisar", s: "ok" },
+  { o: "3", n: "#10 → #12 → #13", t: "Orçamento: acesso por código enviado ao e-mail, consulta só pelo e-mail e pedido de orçamento guiado.", st: "Precisa ser atualizado com a versão oficial e da sua aprovação visual", s: "warn" },
+  { o: "4", n: "#9", t: "Checkout Pro: o cliente paga na página do Mercado Pago. Vem desligado. Em 10/10 recebeu a correção A-5: um estorno com resultado desconhecido não pode mais ser liberado na mão (antes permitia devolver R$ 140 de R$ 100 pagos).", st: "Correção enviada, testes rodando. Decisão na etapa 2", s: "warn" },
+  { o: "Guardar", n: "#15 → #17 → #19", t: "Assistente de IA no painel: consulta, plano do agente e propostas sem execução. Vem desligado.", st: "Esperando sua decisão sobre a IA", s: "off" }
+];
+
+const TASKS = [
+  { id: "preco-site", t: "Definir o preço de venda do site de cada produto", w: "Não pode ser copiado do Mercado Livre, que embute cerca de 16% de tarifa." },
+  { id: "estoque-real", t: "Contar o estoque real de cada produto", w: "O estoque que aparece no Mercado Livre não é importado como real." },
+  { id: "fotos-descricoes", t: "Fotos, descrições e especificações técnicas", w: "Sem isso os produtos ficam em rascunho." },
+  { id: "peso-medidas", t: "Peso e medidas de cada produto e das embalagens", w: "Necessário para calcular o frete." },
+  { id: "custos", t: "Custo dos 7 produtos que ainda não têm custo", w: "Sem custo, o financeiro mostra a margem como desconhecida." },
+  { id: "duvidas-catalogo", t: "Responder as dúvidas do catálogo", w: "Composição dos kits, marca \"DH\", títulos cortados e part number do CI (lista B em docs/05-DADOS-PENDENTES.md)." },
+  { id: "dados-empresa", t: "Razão social, CNPJ, endereço e logo", w: "Aparecem no rodapé, nas políticas e na nota fiscal." },
+  { id: "cep-prazo", t: "CEP de onde saem os envios e prazo de despacho", w: "Usados na cotação de frete." },
+  { id: "whatsapp", t: "Número do WhatsApp comercial", w: "Para o botão de contato e os orçamentos." },
+  { id: "politicas", t: "Textos de garantia, troca, privacidade e termos", w: "Já existem rascunhos. Precisam de revisão jurídica." },
+  { id: "contador", t: "Conversar com o contador sobre MEI e nota fiscal", w: "Quais vendas exigem nota e se o faturamento somado (Mercado Livre + site) cabe no MEI." },
+  { id: "mercado-pago", t: "Criar a aplicação de desenvolvedor no Mercado Pago", w: "Gera as credenciais de teste e de produção para a etapa 2." },
+  { id: "dominio", t: "Escolher e registrar o domínio", w: "O endereço do site, por exemplo infinity….com.br." },
+  { id: "hospedagem", t: "Escolher a hospedagem (servidor + banco de dados)", w: "Posso sugerir opções quando chegarmos lá." },
+  { id: "email-resend", t: "Criar conta no Resend ligada ao domínio", w: "Para enviar confirmação de pedido, códigos de acesso e troca de senha." }
+];
+
+const LABEL = { ok: "Concluído", warn: "Esperando você", bad: "Bloqueado", off: "A fazer" };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const led = (s) => el("i", "led " + (s === "off" ? "" : s));
+const pill = (s, text) => { const p = el("span", "pill " + s); p.append(led(s), document.createTextNode(text || LABEL[s])); return p; };
+
+// Faixa de LEDs do topo e roteiro
+const strip = document.getElementById("strip");
+const road = document.getElementById("road");
+STAGES.forEach((st) => {
+  const dot = led(st.s); dot.title = st.n + ": " + st.t; strip.append(dot);
+  const li = el("li");
+  li.append(led(st.s));
+  const row = el("div", "row");
+  row.append(el("span", "n", st.n), el("h3", null, st.t), pill(st.s));
+  li.append(row, el("p", null, st.d));
+  if (st.who) li.append(el("p", "who", st.who));
+  road.append(li);
+});
+
+// Decisões
+const dec = document.getElementById("decisions");
+DECISIONS.forEach((d) => {
+  const box = el("div", "decision");
+  const row = el("div", "row");
+  row.append(el("h3", null, d.t), pill(d.s, d.st));
+  const rec = el("p", "rec");
+  rec.append(el("b", null, "Minha recomendação: "), document.createTextNode(d.r));
+  box.append(row, rec);
+  dec.append(box);
+});
+
+// Áreas
+const grid = document.getElementById("area-grid");
+AREAS.forEach((a) => {
+  const box = el("div", "area");
+  box.append(led(a.s), el("h3", null, a.t), el("p", null, a.d));
+  grid.append(box);
+});
+
+// PRs
+const tbody = document.getElementById("pr-rows");
+PRS.forEach((p) => {
+  const tr = el("tr");
+  const st = el("td"); st.append(pill(p.s, p.st));
+  tr.append(el("td", null, p.o), el("td", "num", p.n), el("td", null, p.t), st);
+  tbody.append(tr);
+});
+
+// Tarefas: o estado fica no banco do artefato (coleção "tarefas"), um documento por tarefa.
+const state = {};
+let canSave = false;
+const list = document.getElementById("tasks");
+const notice = document.getElementById("task-notice");
+const fmt = (iso) => { try { return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }); } catch { return ""; } };
+
+let renderLater = false;
+function scheduleRender() {
+  const a = document.activeElement;
+  if (a && a.tagName === "TEXTAREA" && list.contains(a)) { renderLater = true; return; }
+  renderTasks();
+}
+list.addEventListener("focusout", () => { if (renderLater) { renderLater = false; setTimeout(scheduleRender, 0); } });
+function renderTasks() {
+  const fid = document.activeElement && document.activeElement.id;
+  list.textContent = "";
+  let done = 0;
+  const meter = document.getElementById("meter");
+  meter.textContent = "";
+  TASKS.forEach((task) => {
+    const s = state[task.id] || {};
+    if (s.feito) done++;
+    meter.append(led(s.feito ? "ok" : "off"));
+    const li = el("li", "task" + (s.feito ? " done" : ""));
+    const cb = el("input"); cb.type = "checkbox"; cb.id = "t-" + task.id; cb.checked = !!s.feito; cb.disabled = !canSave;
+    cb.addEventListener("change", () => save(task.id, { feito: cb.checked }));
+    const lab = el("label", "t-title", task.t); lab.htmlFor = cb.id;
+    li.append(cb, lab, el("p", "why", task.w));
+    const ta = el("textarea"); ta.id = "n-" + task.id; ta.placeholder = "Nota (opcional)"; ta.value = s.nota || ""; ta.disabled = !canSave;
+    ta.setAttribute("aria-label", "Nota sobre: " + task.t);
+    ta.addEventListener("change", () => save(task.id, { nota: ta.value.trim() }));
+    li.append(ta);
+    if (s.em) li.append(el("p", "stamp", "Atualizado em " + fmt(s.em)));
+    list.append(li);
+  });
+  document.getElementById("task-count").textContent = done + " de " + TASKS.length + " resolvidas";
+  if (fid && fid.startsWith("t-")) { const f = document.getElementById(fid); if (f) f.focus(); }
+}
+
+let db = null;
+const pending = {};
+async function save(id, patch) {
+  if (!db) return;
+  const next = Object.assign({}, state[id] || {}, patch, { em: new Date().toISOString() });
+  state[id] = next;
+  renderTasks();
+  if (pending[id]) { pending[id].next = next; return; }
+  pending[id] = { next };
+  try {
+    while (pending[id].next) {
+      const body = pending[id].next; pending[id].next = null;
+      await db.doc("tarefas/" + id).set({ feito: !!body.feito, nota: body.nota || "", em: body.em });
+    }
+  } catch (e) {
+    if (e && e.code === "invalid_argument") { canSave = false; showNotice("Você pode ver esta lista, mas não tem permissão para alterá-la."); }
+    else showNotice("Não consegui salvar agora. Tente de novo em instantes.");
+    renderTasks();
+  } finally { delete pending[id]; }
+}
+function showNotice(t) { notice.textContent = t; notice.hidden = false; }
+
+renderTasks();
+(async () => {
+  try {
+    db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  } catch { db = null; }
+  if (!db) { showNotice("O salvamento da lista não está disponível nesta visualização. Abra o painel pelo claude.ai para marcar as tarefas."); return; }
+  canSave = true;
+  renderTasks();
+  db.collection("tarefas").onSnapshot((snap) => {
+    snap.docs.forEach((d) => { if (!pending[d.id]) state[d.id] = d.data(); });
+    scheduleRender();
+  }, () => { canSave = false; showNotice("A conexão com a lista foi interrompida. Recarregue a página."); renderTasks(); });
+})();
+</script>

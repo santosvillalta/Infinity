@@ -4,9 +4,107 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 20:20 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 20:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L` (ENCERRADA a pedido do dono — troca para sessão local)
 
-## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
+## ⇢ ESTADO EXATO NA TROCA DE SESSÃO (10/10/2026, ~20:35 UTC) — LEIA PRIMEIRO
+A sessão da nuvem parou a pedido do dono (economia). Uma sessão LOCAL continua. **Esta seção vale mais que o resto do arquivo**
+(o que vem depois é histórico). Confira os SHAs no GitHub antes de agir.
+
+### `main`
+`a401ea6` (#28). CI pós-merge verde (run 136). 37 migrations. Fila aprovada de 10/10 concluída (#26, #27, #25, #28).
+
+### PRs abertos
+Todos abertos por esta sessão. Nenhum tem comentário de revisão no GitHub: as revisões independentes são relatórios de
+subagentes (resumidos aqui). Merge: commit de merge, título `Merge PR #N: …` (inglês), corpo com veredito da revisão e CI.
+
+| PR | Branch / head | O que é | Revisão independente | CI no head | Próximo passo |
+|---|---|---|---|---|---|
+| #30 | `claude/r52-production-ip-policy` / `3ebc747` | R-52: produção não sobe sem política de IP (`src/instrumentation.ts` + `src/lib/runtime-env.ts`); também recusa `TRUSTED_PROXY_HOPS` inválido | **APROVADO PARA AVANÇAR** (re-revisão do delta `8ccdadd..3ebc747`) | em andamento desde 20:18 | CI verde → merge (1º). Achado 4 (prontidão duplica a regra) vai no PR dos bloqueios; 5b está no #31 |
+| #31 | `claude/system-review-findings` / `2b481ef` | registro R-83 – R-98, status corrigidos, decisões e fila no `CURRENT_STATE` | **APROVADO PARA AVANÇAR** (re-revisão; R-40 corrigido para ATIVO) | em andamento desde 20:21 | CI verde → merge DEPOIS do #30. Conflito esperado no `CURRENT_STATE.md` (os dois removem os pendentes 6/7 e acrescentam as decisões de ~19:45): ficar com o texto do #31 (é o mais completo) e conferir com `check-doc-links.py`; depois CI de novo |
+| #32 | `claude/r82-ip-followup` / `7a25cfb` | R-82: `adminLoginContext` testado, guarda de header por nome literal (caminho exato), rótulo fixo na auditoria, testes dos limites do checkout | **APROVADO PARA AVANÇAR** (re-revisão do delta `4414d36..7a25cfb`) | em andamento desde 20:27 | CI verde → merge (depois do #30; a exceção `src/lib/runtime-env.ts` do guarda só passa a valer com o #30 — mesclagem verificada verde pelo revisor). Nits opcionais NÃO feitos: (a) o guarda dos isentos não pega `h.get(XFF)` via parâmetro `Headers` (acrescentar `|\bHeaders\b|\.get\(`); (b) `code()` trata `//` dentro de string como comentário |
+| #29 | (outra sessão) | melhorias visuais de UI/UX | — | — | aguarda aprovação visual do dono. Cria `docs/UIUX_PREVIEW_INTEGRATION.md` no TOPO de `docs/`: depois da reorganização, deveria ir para `docs/03-funcionalidades/` com linha no índice `docs/README.md` |
+| #15 → #17 → #19 → #23 | (IA) | Infinity AI | — | — | estacionado; sessão IA IMPLEMENTAÇÃO em `claude/infinity-ai-integration` (sem push); migrations na faixa reservada `20261023`–`20261027` |
+
+### Branch sem PR (trabalho em andamento)
+`claude/production-blockers` / `ad6c5e1` — R-83 a R-86 (ordem 4). Commits: `998ce9f` = análise de impacto e rollback ANTES do
+código (`docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md` + linha no índice); `ad6c5e1` = teste
+`tests/db/production-blockers.test.ts` escrito ANTES (falha por desenho; importa `runtime-env.ts`, que chega com o #30).
+**Próximo:** depois do merge do #30, `git merge origin/main` na branch; implementar conforme o doc; ajustar `tests/db/ops.test.ts`
+(o cenário "READY" não tem `NODE_ENV` e passa a ser "só FISCAL bloqueado"); evidência antes/depois; prova real de subida para
+segredos fracos (`handoff/artefatos-nuvem/r52-proof.sh`); PR; revisão independente com `infinity-reviewer` E
+`infinity-financial-review` (toca Checkout Pro); CI; merge. Decisões de desenho já escritas no doc:
+- servidor de homologação se declara `APP_ENV=homologation` (continua "produção" para as guardas; atualizar `HOMOLOGACAO_R06.md`
+  §2.2 no PR) — porque a homologação real roda com `NODE_ENV=production` e recusar `homologation` "em produção" a impediria;
+- `productionBlockers` ganha `homologation_outside_homologation_server` (só abrir/oferecer sessão; observação de sessões e
+  cobranças existentes inalterada);
+- `assertNotProduction` passa a exigir banco `*_test` (cobre os 20 scripts de `scripts/dev` e `scripts/e2e`);
+- prontidão: `FISCAL` sempre BLOQUEADO; `BACKUP_RESTORE_PROVEN_AT` e `ALERTS_CONFIGURED_AT` declarados por data; `RUNTIME`
+  (PRONTO só com `NODE_ENV=production` e `APP_ENV` vazio/`production`); cobrança direta BLOQUEADA em produção; texto do
+  `PAYMENT_HOMOLOGATION` sem boleto; usar `isProductionRuntime`/`clientIpPolicyValid`/`productionSecretsError` de `runtime-env`;
+- segredos fracos ou de exemplo recusam subir no mesmo gancho do R-52; `.env.example` com `AUTH_SECRET=""`.
+
+### Revisões em andamento ou interrompidas
+**Nenhuma.** Todas terminaram com relatório. Nenhum agente rodando. A checagem programada desta sessão foi apagada e as
+assinaturas de atividade dos PRs #30–#32 foram removidas: **a sessão local precisa acompanhar o CI e fazer os merges.**
+
+### Ordem autorizada de correção (dono, ~20:05 UTC; mesmo critério de merge; mudança visual só com aprovação do dono)
+1. #30 (R-52) → 2. #31 (registro) → 3. #32 (R-82) → 4. bloqueios de produção R-83 – R-86 (branch acima) → 5. R-87 e R-88 (rito
+completo, decisões abaixo) e R-90 (procedimento e rótulo do painel); R-89 com aprovação visual → 6. "Entrar com o Google" (depois
+de R-87/R-88) → 7. baixos R-91 – R-98 → refazer a bateria final (regressão + revisão do sistema) depois que #29 e a IA entrarem,
+antes do lançamento → painel e relatório final.
+Critério de merge: `START_HERE.md` §10 + autorizações do dono (fila; R-82; R-52 e a ordem acima com o mesmo critério): revisão
+independente sem BLOQUEANTE/ALTA aberto, CI verde no último commit, aprovação visual registrada quando houver mudança visual.
+
+### Decisões do dono (10/10)
+- **#27** (integrado fora da ordem): **manter** (~19:45).
+- **R-52:** em PRODUÇÃO, recusar subir sem a política de IP, com mensagem que diga a variável exata; dev, testes e demonstração
+  inalterados (~19:45). Implementado no #30.
+- **R-82:** autorizado, mesmo critério (~19:45).
+- **Bateria final** vale para a `main` atual; refazer antes do lançamento depois de #29 e IA (~19:45).
+- **A1 = R-87:** checkout sem login nunca altera conta existente (dados só no pedido); o pedido aparece em "Minha conta" marcado
+  "feito sem entrar na conta", sem endereço, observação nem botão Pagar; quem comprou paga pelo link do pedido (~20:05).
+  Pontos de código: `checkout.service.ts` `upsertCustomer` (ramo sem sessão) e o endereço salvo com `isDefault: true`;
+  `order-access.ts` `canAccessOrder` (o acesso pela conta não pode liberar pagar/verificar desse pedido).
+- **A2 = R-88:** teto de 10 tentativas erradas por e-mail e finalidade em 24 h (soma durável); depois nenhum código vale até a
+  janela acabar (mensagem + WhatsApp); não emitir código novo a cada login quando há um recente; teto diário de e-mails (~20:05).
+- **G3 = R-90:** por ora, cancelar e refazer; ação humana com prova só depois da homologação. ATENÇÃO: sessão `unknown` sem
+  preferência hoje impede cancelar (o pedido fica parado e visível) (~20:05).
+- **Ordem de correção** acima, autorizada com o mesmo critério (~20:05).
+- **Google (~20:15):** "Entrar com o Google" para CLIENTES (painel não; Apple depois), depois de R-87/R-88. OIDC Authorization Code
+  + PKCE, `state`, `nonce`; ID token validado no servidor (assinatura, `iss`, `aud`, `exp`); adapter atrás de porta em
+  `src/integrations/auth/google`; usa `socialLogin.google` de `config/customer-account.ts` (hoje `{ google: { enabled: false } }`),
+  desligado por padrão e só aparece com credenciais reais; vínculo pelo `sub` em tabela própria (depois do 1º vínculo, entra pelo
+  `sub`, nunca só pelo e-mail); e-mail com conta existente só liga com `email_verified = true`; só nome e e-mail (LGPD); sessão
+  igual à de hoje (token novo a cada login), auditoria, limites por IP confiável; migration `20261028`+ (a reserva
+  `20261023`–`20261027` da IA já está no `START_HERE.md` §10 desde o #28 — confirmar no PR); rito completo, testes com provedor
+  falso (sem rede), item na prontidão, revisão independente, aprovação visual do botão (computador e celular); guia ao dono para
+  criar o cliente OAuth no Google Cloud (mesmo projeto do Gemini), URI de redirecionamento local e do domínio, chave fora do repositório.
+- **Política de modelos:** **não encontrei registro desta decisão** nesta sessão (nem no contexto disponível, nem no repositório,
+  nem neste arquivo). Confirmar com o dono e registrar aqui.
+
+### Revisão do sistema inteiro (`main` `a401ea6`)
+Consolidação enviada ao dono: `handoff/artefatos-nuvem/revisao-sistema-10-10.md` (achados → R-83 – R-98, registrados no #31).
+Sondas temporárias dos revisores (não commitadas no produto): `handoff/artefatos-nuvem/sys-pay-repro.test.ts`,
+`sys-acc-probe.test.ts.txt` + `.log`, `sysops-rb/` (cadeia de rollback e deriva). Outros: `painel-infinity.html` (fonte do painel
+`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`), `docs-reorg/` (script e tabela de movimentos da reorganização),
+`findings_edit.py`, `r52-proof.sh`, relatórios de revisão do Docker e do orçamento.
+
+### Armadilhas novas desta etapa (as antigas seguem na §6)
+- Next 15.5: o `register()` do `instrumentation` roda na subida pelo `prepare()` do construtor, não aguardado (o erro só vira log
+  "Failed to prepare server") → a recusa precisa de `process.exit(1)`, não de `throw`.
+- `next build` exige `DATABASE_URL` definido (fictício serve: `postgresql://nobody:nobody@127.0.0.1:1/none`); a imagem roda
+  `node .next/standalone/server.js`.
+- `scripts/dev/check-doc-links.py` confere todo arquivo UTF-8 versionado, menos `docs/evidence/` e `prisma/migrations/`; recusa
+  referência curta `docs/0N`; ainda não roda no CI.
+- Nunca editar migration aplicada nem corrigir deriva com `db:migrate:dev` (derrubaria `search_vector`, trigram e 5 FKs só do SQL).
+- `git checkout --ours <arquivo>` pega o arquivo INTEIRO do nosso lado (perde mudanças não conflitantes do outro). Para resolver só
+  o trecho: `git checkout -m <arquivo>` e editar os marcadores (rótulos `ours`/`theirs`).
+- `tests/db/ops.test.ts`: o `ENV_PRODUCAO` não tem `NODE_ENV`.
+- Disco: o cache de build do Docker enche o disco (`docker builder prune -af`).
+- Worktrees descartáveis com mudanças locais, que NÃO precisam ser preservadas: `wt-docstest` (teste antigo da reorganização) e
+  `wt-ip` (branch local antiga `ip-trusted`, superada pelo #25).
+
+## 0. QUEM CONDUZ AGORA (histórico — ver o estado exato acima)
 
 **COORDENAÇÃO (dono, ~15:05 UTC):** a sessão LOCAL "Arquiteto chat continuidade" passa a coordenar esta sessão da nuvem e a
 sessão "IA IMPLEMENTAÇÃO". A IA trabalha em paralelo na branch `claude/infinity-ai-integration`, sem merge e sem tocar nas

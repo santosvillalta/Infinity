@@ -1,0 +1,55 @@
+# Documentação da Infinity Technology
+
+> Índice único. Cada documento tem **uma** função; quando dois falam do mesmo assunto, vale o que está marcado como
+> **fonte de verdade** abaixo. Regras permanentes para o Claude: [`../CLAUDE.md`](../CLAUDE.md). Regras de negócio e decisões:
+> [`../PROJECT_CONTEXT.md`](../PROJECT_CONTEXT.md).
+
+## Por onde começar
+1. [`00-comece-aqui/START_HERE.md`](00-comece-aqui/START_HERE.md) — o que é o sistema, stack, comandos, workflow Git.
+2. [`00-comece-aqui/CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) — estado real agora e fila de PRs.
+3. [`00-comece-aqui/NEXT_STEPS.md`](00-comece-aqui/NEXT_STEPS.md) — ordem aprovada do que vem a seguir.
+4. [`00-comece-aqui/RODAR_LOCAL.md`](00-comece-aqui/RODAR_LOCAL.md) — rodar a loja no seu computador (Docker) e testar o pagamento.
+
+## Mapa por categoria
+
+| Categoria | Documento | Para quê | Tipo |
+|---|---|---|---|
+| **Comece aqui** | [`START_HERE.md`](00-comece-aqui/START_HERE.md) | entrada para pessoa ou Claude sem o histórico das conversas | vivo |
+| | [`CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) | estado real, concluído × aberto, fila de PRs, decisões pendentes | vivo — **fonte de verdade do estado** |
+| | [`NEXT_STEPS.md`](00-comece-aqui/NEXT_STEPS.md) | ordem aprovada das próximas etapas (inclui NF-e) | vivo — **fonte de verdade da ordem** |
+| | [`RODAR_LOCAL.md`](00-comece-aqui/RODAR_LOCAL.md) | demonstração local em Docker, contas de teste, roteiro de teste do pagamento | vivo |
+| **Negócio e dados** | [`00-RECONCILIACAO.md`](01-negocio-e-dados/00-RECONCILIACAO.md) | reconciliação inicial das planilhas e do catálogo | histórico |
+| | [`01-ANALISE-DADOS.md`](01-negocio-e-dados/01-ANALISE-DADOS.md) | análise das planilhas e do Mercado Livre, catálogo canônico, caso de teste financeiro | referência |
+| | [`05-DADOS-PENDENTES.md`](01-negocio-e-dados/05-DADOS-PENDENTES.md) | tudo o que o dono ainda precisa fornecer (preços, estoque, fotos, empresa) | vivo — **fonte de verdade das pendências de dados** |
+| | [`06-PRINCIPIOS-UX.md`](01-negocio-e-dados/06-PRINCIPIOS-UX.md) | "simples por fora, robusto por dentro" | referência |
+| **Arquitetura** | [`02-ARQUITETURA.md`](02-arquitetura/02-ARQUITETURA.md) | stack, camadas, integrações, segurança, infraestrutura | referência |
+| | [`03-MODELO-DADOS.md`](02-arquitetura/03-MODELO-DADOS.md) | modelo relacional | referência (o schema do Prisma vence) |
+| | [`CORE_PLATFORM_MAP.md`](02-arquitetura/CORE_PLATFORM_MAP.md) | módulos e acoplamentos | referência |
+| | [`banco.md`](02-arquitetura/banco.md) | banco, migrations, drift conhecido | vivo |
+| | [`seed.md`](02-arquitetura/seed.md) | o que o seed cria | referência |
+| **Funcionalidades** | [`admin-produtos.md`](03-funcionalidades/admin-produtos.md) · [`admin-precos.md`](03-funcionalidades/admin-precos.md) · [`admin-estoque.md`](03-funcionalidades/admin-estoque.md) · [`auth-admin.md`](03-funcionalidades/auth-admin.md) | painel: catálogo, preços, estoque, acesso | referência |
+| | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
+| | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
+| **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
+| | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
+| | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
+| **Segurança** | [`SECURITY_BASELINE.md`](05-seguranca/SECURITY_BASELINE.md) · [`SECURITY_HARDENING_PLAN.md`](05-seguranca/SECURITY_HARDENING_PLAN.md) · [`THREAT_MODEL_ADMIN.md`](05-seguranca/THREAT_MODEL_ADMIN.md) | base, plano de endurecimento e modelo de ameaças | referência |
+| | [`REVERSIBILITY_POLICY.md`](05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel | vivo |
+| | [`R-71_ACESSO_PEDIDO.md`](05-seguranca/R-71_ACESSO_PEDIDO.md) · [`SEC-01_ORCAMENTO_PUBLICO.md`](05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md) · [`SEC-01B_ORCAMENTOS_POR_EMAIL.md`](05-seguranca/SEC-01B_ORCAMENTOS_POR_EMAIL.md) | correções de acesso público (pedido e orçamento) | referência |
+| **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
+| | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
+| **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
+| | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
+| | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
+| **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
+| **Operacional** | [`rollback/`](rollback/) | scripts de reversão de migration (usados por testes; não mover) | vivo |
+| | [`evidence/`](evidence/) | evidências versionadas (logs sanitizados, antes/depois) | registro |
+
+## Padrão dos documentos
+- **Lugar:** cada documento fica na pasta da sua categoria. Documento novo entra na categoria certa e ganha uma linha nesta tabela.
+- **Topo:** título (`# …`) e, logo abaixo, a linha de navegação `> [Índice da documentação](../README.md) › **Categoria**`.
+- **Tipo:** *vivo* (atualizado a cada etapa), *referência* (muda quando a arquitetura muda), *histórico* (não se reescreve: só se
+  acrescenta nota de atualização).
+- **Fonte de verdade:** um assunto tem um dono. Os outros documentos apontam para ele, não repetem.
+- **Idioma:** português do Brasil; código, caminhos e identificadores podem ficar em inglês.
+- **Links:** sempre relativos. `python3 scripts/dev/check-doc-links.py` confere todos (Markdown e menções `docs/…`).

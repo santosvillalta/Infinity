@@ -1,0 +1,176 @@
+/**
+ * PROVA TEMPORÁRIA da revisão de sistema (acesso e dados pessoais) — NÃO COMMITAR.
+ * P1: checkout de VISITANTE com o e-mail de uma conta JÁ comprovada (sem prova de posse do e-mail).
+ * P2: sinal estrutural de tempo — escrita síncrona no banco só quando o pedido/conta existe.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { roles } from "@config/roles";
+import type { SessionUser } from "@/modules/auth/rbac";
+import { setChannelPrice } from "@/modules/pricing/pricing.service";
+import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { recordMovement } from "@/modules/inventory/inventory.service";
+import { updateSetting } from "@/modules/settings/settings.service";
+import * as Cart from "@/modules/cart/cart.service";
+import { placeOrder } from "@/modules/checkout/checkout.service";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
+import * as Auth from "@/modules/customers/customer-auth.service";
+import * as Acc from "@/modules/customers/customer-account.service";
+import { canAccessOrder } from "@/modules/orders/order-access";
+
+const admin: SessionUser = { id: "00000000-0000-4000-8000-000000000242", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+const IP = "198.51.100.7";
+const SENHA = "bancada de testes azul";
+const sent: EmailMessage[] = [];
+const flush = () => new Promise((r) => setTimeout(r, 30));
+const lastCode = (to: string, subject: RegExp) => { const m = sent.filter((x) => x.to === to && subject.test(x.subject)).at(-1); return m ? /\b(\d{6})\b/.exec(m.text)![1]! : null; };
+let off100 = "";
+
+async function register(email: string, name: string) {
+  Auth.resetCustomerAuthLimitsForTests(IP, email);
+  const s = await Auth.signUp({ name, email, password: SENHA, confirm: SENHA }, { ip: IP });
+  if (s.status !== "sent") throw new Error("cadastro");
+  await flush();
+  const r = await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, s.ticket, { ip: IP });
+  if (!r.ok) throw new Error("confirmação");
+  return r;
+}
+
+beforeAll(async () => {
+  process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  await truncateAll(); await runSeed();
+  setEmailSenderForTests({ id: "teste", isConfigured: () => true, send: async (m) => { sent.push(m); return { id: null }; } });
+  const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
+  off100 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix.id, packQty: 100 } } })).id;
+  await db.product.update({ where: { id: pix.id }, data: { needsReview: false } });
+  await setChannelPrice(admin, { channelCode: "site", offerId: off100, regularPriceCents: 4975 });
+  await addImage(admin, pix.id, { url: "/uploads/x.jpg", alt: "x" });
+  await updateProduct(admin, pix.id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+  await recordMovement(admin, { productId: pix.id, type: "in_", quantity: 100_000 });
+  await setProductStatus(admin, pix.id, "active");
+  await updateSetting(admin, "store.origin_zip", "01001-000");
+  await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio (teste)", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 500000, priceCents: 2500, etaDays: 3 }] } } });
+});
+afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
+
+describe("P1 — visitante anônimo com o e-mail de conta comprovada", () => {
+  it("sobrescreve nome/telefone, planta endereço padrão e pedido na conta da vítima; a vítima pode pagá-lo", async () => {
+    const email = "vitima@exemplo.com";
+    const v = await register(email, "Vitoria Real");
+    await db.customer.update({ where: { id: v.customerId }, data: { phone: "11911112222" } });
+    expect(await Acc.listCustomerAddresses(v.customerId)).toHaveLength(0);
+
+    // ATACANTE: sem sessão (customerId null), sem código, sem prova de posse do e-mail
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, off100, 1);
+    const o = await placeOrder(t, null, { name: "Ligue 0800 000 para liberar sua conta", email, phone: "21988887777",
+      address: { recipient: "Atacante Recebedor", zip: "04567-000", street: "Rua do Atacante", number: "666", district: "Centro", city: "São Paulo", state: "SP" },
+      shippingOptionId: "internal_table:table", notes: "texto plantado" });
+
+    const after = await db.customer.findUniqueOrThrow({ where: { id: v.customerId } });
+    console.log("[P1] conta da vítima depois:", { name: after.name, phone: after.phone });
+    expect(after.name).toBe("Ligue 0800 000 para liberar sua conta");          // nome trocado por anônimo
+    expect(after.phone).toBe("21988887777");                                     // telefone trocado por anônimo
+    const identity = await Auth.resolveCustomerSession(v.session.token);
+    expect(identity?.name).toBe("Ligue 0800 000 para liberar sua conta");       // sessão da vítima já lê o nome novo (checkout pré-preenche)
+
+    const addrs = await Acc.listCustomerAddresses(v.customerId);
+    console.log("[P1] endereços salvos da vítima:", addrs.map((a) => ({ recipient: a.recipient, street: a.street, number: a.number, isDefault: a.isDefault })));
+    expect(addrs.some((a) => a.street === "Rua do Atacante" && a.isDefault)).toBe(true);
+
+    const list = await Acc.listCustomerOrderSummaries(v.customerId, 1);
+    expect(list.items.map((i) => i.number)).toContain(o.orderNumber);           // pedido aparece na conta comprovada na hora
+    const det = await Acc.getCustomerOrderDetail(v.customerId, o.orderNumber);
+    console.log("[P1] detalhe na conta da vítima:", { address: det?.address, notes: det?.notes, action: det?.action });
+    expect(det?.address.street).toBe("Rua do Atacante");
+    expect(await canAccessOrder(o.orderId, { customerId: v.customerId })).toBe(true);   // a vítima logada passa no controle de pagar
+    expect(sent.some((m) => m.to === email && /pedido/i.test(m.subject))).toBe(true);
+    const audits = await db.auditLog.findMany({ where: { entityId: v.customerId }, select: { action: true } });
+    console.log("[P1] auditoria da conta da vítima:", audits.map((a) => a.action));
+    expect(audits.map((a) => a.action)).not.toContain("customer.profile_updated");      // troca não auditada
+  });
+});
+
+describe("P3 — confirmação de e-mail sem teto cumulativo de tentativas por e-mail", () => {
+  it("atacante cadastra o e-mail da vítima e, a cada login, ganha um código novo preso ao SEU navegador: 30 códigos × 5 palpites em 15 min", async () => {
+    const email = "alvo.sem.conta@exemplo.com";
+    Auth.resetCustomerAuthLimitsForTests(IP, email);
+    const s = await Auth.signUp({ name: "Atacante", email, password: SENHA, confirm: SENHA }, { ip: null });
+    if (s.status !== "sent") throw new Error();
+    let codes = 1; let wrong = 0; let limited = 0;
+    for (let i = 0; i < 40; i++) {
+      const l = await Auth.logInWithPassword({ email, password: SENHA }, { ip: null });   // sem política de IP (R-52)
+      if (l.status === "limited") { limited++; continue; }
+      if (l.status !== "unverified") throw new Error(l.status);
+      codes++;
+      await flush();
+      const real = lastCode(email, /Confirme/)!;
+      for (let k = 0; k < 5; k++) {
+        const guess = String((Number(real) + 1 + k) % 1_000_000).padStart(6, "0");
+        const r = await Auth.confirmEmail({ code: guess }, l.ticket, { ip: null });
+        if (!r.ok && r.reason === "invalid") wrong++;
+      }
+    }
+    const mails = sent.filter((m) => m.to === email && /Confirme/.test(m.subject)).length;
+    console.log(`[P3] em uma janela de 15 min: ${codes} códigos emitidos ao navegador do atacante, ${wrong} palpites errados aceitos para conferência, ${limited} logins limitados, ${mails} e-mails à vítima`);
+    expect(codes).toBeGreaterThanOrEqual(30);
+    expect(wrong).toBeGreaterThanOrEqual(150);
+  });
+});
+
+describe("P2 — sinal de tempo: escrita síncrona só no caso positivo", () => {
+  const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]!; };
+  it("consulta de pedido sem conta: o código é gravado ANTES da resposta só quando número + e-mail batem", async () => {
+    const email = "dono.pedido@exemplo.com";
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, off100, 1);
+    const o = await placeOrder(t, null, { name: "Dono Pedido", email, phone: "11999990000", address: { zip: "04567-000", street: "Rua X", number: "1", district: "Centro", city: "São Paulo", state: "SP" }, shippingOptionId: "internal_table:table" });
+    Auth.resetCustomerAuthLimitsForTests(IP, email);
+    const before = await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } });
+    await Auth.requestOrderLookupCode({ orderNumber: o.orderNumber, email }, { ip: null });
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } })).toBe(before + 1);  // já gravado ao retornar (síncrono)
+
+    const N = 150; const hit: number[] = []; const miss: number[] = [];
+    for (let i = 0; i < N; i++) {
+      for (const [arr, e] of [[hit, email], [miss, `nao.e.dono${i}@exemplo.com`]] as const) {
+        Auth.resetCustomerAuthLimitsForTests(IP, e);
+        const t0 = performance.now();
+        await Auth.requestOrderLookupCode({ orderNumber: o.orderNumber, email: e }, { ip: null });
+        arr.push(performance.now() - t0);
+      }
+    }
+    console.log(`[P2] requestOrderLookupCode mediana: e-mail certo ${median(hit).toFixed(2)} ms × errado ${median(miss).toFixed(2)} ms`);
+    expect(median(hit)).toBeGreaterThan(median(miss));
+  });
+
+  it("cadastro: e-mail com conta comprovada × e-mail novo (Argon2id em ambos)", async () => {
+    const email = "ja.comprovada@exemplo.com";
+    await register(email, "Ja Comprovada");
+    const N = 40; const verified: number[] = []; const fresh: number[] = [];
+    for (let i = 0; i < N; i++) {
+      for (const [arr, e] of [[verified, email], [fresh, `novo${i}@exemplo.com`]] as const) {
+        Auth.resetCustomerAuthLimitsForTests(IP, e);
+        const t0 = performance.now();
+        await Auth.signUp({ name: "Qualquer Um", email: e, password: SENHA, confirm: SENHA }, { ip: null });
+        arr.push(performance.now() - t0);
+      }
+    }
+    console.log(`[P2] signUp mediana: conta comprovada ${median(verified).toFixed(2)} ms × e-mail novo ${median(fresh).toFixed(2)} ms`);
+  });
+
+  it("'esqueci minha senha': gravação síncrona só quando há cadastro com o e-mail", async () => {
+    const email = "tem.conta@exemplo.com";
+    await register(email, "Tem Conta");
+    const N = 150; const hit: number[] = []; const miss: number[] = [];
+    for (let i = 0; i < N; i++) {
+      for (const [arr, e] of [[hit, email], [miss, `sem.conta${i}@exemplo.com`]] as const) {
+        Auth.resetCustomerAuthLimitsForTests(IP, e);
+        const t0 = performance.now();
+        await Auth.requestPasswordReset({ email: e }, { ip: null });
+        arr.push(performance.now() - t0);
+      }
+    }
+    console.log(`[P2] requestPasswordReset mediana: com conta ${median(hit).toFixed(2)} ms × sem conta ${median(miss).toFixed(2)} ms`);
+    expect(median(hit)).toBeGreaterThan(median(miss));
+  });
+});

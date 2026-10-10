@@ -1,0 +1,16 @@
+# Riscos a registrar no PR de documentação (faixa da `main`, próximo livre depois do R-72 = R-73)
+
+Rascunho do arquiteto, 10/10/2026. Cada linha: severidade, descrição, evidência, mitigação atual, condição de fechamento.
+
+| ID | Sev. | Risco | Evidência | Hoje | Fecha quando |
+|---|---|---|---|---|---|
+| R-73 | LOW | Checkout Pro: merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | revisão de `51246ca`, achado 4 (`CHECKOUT_PRO.md` §17) | sem efeito em dinheiro: nada é marcado pago sem consulta por id | homologação K1/K3 prova o comportamento real; alerta operacional se a MO falhar N vezes |
+| R-74 | LOW | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | revisão de `51246ca`, achado 5 | só acontece se a cobrança direta for religada (`PAYMENT_DIRECT_CHARGE_ENABLED=true`) | tela mostra a cobrança direta viva enquanto existir, ou religar exige drenagem |
+| R-75 | LOW | Pedido **sob encomenda** (`allowBackorder`) perde o caminho de pagamento quando a reserva vence: `allocateOrderStock(reserve)` ignora `allow_backorder` → "não está mais disponível no estoque" (falso) | 3ª conferência do #9 (`eab562e`), item (c)4; preexistente (também em `payOrder` e na aprovação tardia) | cliente refaz o pedido; nenhum efeito em dinheiro | no modo `reserve`, não contar falta quando `products.allow_backorder`; teste: produto encomenda com `onHand 0`, reserva `released` → `openCheckoutSession` abre |
+| R-76 | LOW | Permissão assinada do cookie de pedido (R-71) e de orçamento usam `AUTH_SECRET` direto, sem derivação (HKDF) por finalidade e sem rotação com chave anterior | revisão do #21 (baixos) | rótulos separados (`order|`, `quote|`/`grant|`) evitam troca entre finalidades | derivar chave por finalidade e aceitar a chave anterior por um período na rotação |
+| R-77 | LOW | Imagem Docker — cadeia de suprimentos e reprodutibilidade: CI não roda `docker build`; corepack instalado pelo registry sem hash fixado; base `node:22.12.0-bookworm-slim` por tag, não por digest; `.nvmrc` = `22` flutuante × imagem 22.12.0 | revisão do #22 (baixos 2–4 e pré-existentes) | build validado à mão num daemon real; versões exatas de corepack/pnpm | job de CI com `docker build --target app/tools` + `pnpm --version` como `app`; Node fixado por digest (≥ 22.14 traz corepack novo); `.nvmrc` = versão exata |
+| R-78 | LOW | Imagem Docker — código da aplicação gravável pelo próprio processo (`--chown=app:app` e `chown -R app:app /app`) | revisão do #22 (pré-existente) | container sem shell exposto; usuário sem privilégio | copiar como root e deixar o `app` dono só de `/data` |
+| R-79 | LOW | Reenvio de pedido de orçamento/manutenção procura a `idempotencyKey` no `audit_logs` por caminho JSON (sem índice) — custo cresce com o log | revisões do trilho do orçamento | teto de TENTATIVAS (30/h por IP, 15/h por e-mail) limita quantas buscas cada origem faz | índice de expressão ou coluna própria para a chave de idempotência |
+
+Também anotar (não é risco, é calibração da homologação): `minTermSeconds` = 5 min no Checkout Pro — medir o tempo real
+de pagamento (login no MP + cartão + 3DS) e considerar 10 min (`config/checkout-pro.ts`).
