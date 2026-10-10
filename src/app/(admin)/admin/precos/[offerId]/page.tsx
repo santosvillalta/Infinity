@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
@@ -17,7 +17,7 @@ const dt = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_
  * "Alterar preço" com o painel de impacto, e "Mais opções" recolhido. Mesmas Server Actions e mesmos campos de antes.
  */
 export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = (await currentUser())!; requirePermission(user, "products.write"); const { offerId } = await params; const { erro, ok } = await searchParams;
+  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const { offerId } = await params; const { erro, ok } = await searchParams;
   const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { id: true, sku: true, name: true } }, channelPrices: { where: { channel: { code: "site" } }, include: { tiers: { orderBy: { minQty: "asc" } } } }, listings: { select: { externalTitle: true, externalPriceCents: true, externalPromoPriceCents: true } } } });
   if (!offer) notFound();
   const cp = offer.channelPrices[0] ?? null;

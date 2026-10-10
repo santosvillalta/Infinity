@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { getAttentionItems, PRIORITY_LABEL, LEVEL_LABEL } from "@/modules/attention/attention.service";
 import { getAttentionDetail } from "@/modules/attention/tracking.service";
@@ -16,7 +16,7 @@ const dt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo
 const EVENT: Record<string, string> = { detectado: "Detectado", em_analise: "Entrou em análise", acompanhado: "Passou a ser acompanhado", resolvido: "Marcado como resolvido", ignorado: "Ignorado", reaberto: "Reaberto", nova_evidencia: "Nova evidência detectada" };
 
 export default async function AttentionDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id } = await params; const sp = await searchParams;
   let d; try { d = await getAttentionDetail(user, id, getAttentionItems); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const c = d.current; const t = d.tracking;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listProducts } from "@/modules/products/products.service";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
@@ -8,7 +8,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PageFeedback } from "@/components/admin/page-feedback";
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const canWrite = user.permissions.includes("products.write");
   const qs = (() => { const u = new URLSearchParams(); for (const k of ["q", "status", "review", "page"]) if (sp[k]) u.set(k, sp[k]!); const t = u.toString(); return t ? `?${t}` : ""; })();

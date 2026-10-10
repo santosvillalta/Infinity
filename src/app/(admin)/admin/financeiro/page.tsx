@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getKpis, getSeries, getChannelComparison, getProductPerformance, getProductsWithoutSales } from "@/modules/finance/finance.service";
 import { Kpi, MiniBars, money, pct } from "@/components/admin/finance-ui";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; channel?: string; g?: string }> }) {
-  const user = (await currentUser())!; requirePermission(user, "finance.read");
+  const user = await requireCurrentUser(); requirePermission(user, "finance.read");
   const sp = await searchParams;
   const from = sp.from ? new Date(`${sp.from}T00:00:00-03:00`) : new Date(Date.now() - 29 * 86_400_000);
   const to = sp.to ? new Date(`${sp.to}T23:59:59-03:00`) : new Date();

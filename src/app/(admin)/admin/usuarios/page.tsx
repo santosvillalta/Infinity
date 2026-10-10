@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listUsers, assignableRoles, ROLE_LABELS } from "@/modules/users/users.service";
 import { PageHeader, Section, Button, Badge, Card } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
@@ -9,7 +9,7 @@ import { createUserAction, resetPasswordAction, setRolesAction, setActiveAction 
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const [users, roles] = await Promise.all([listUsers(user), Promise.resolve(assignableRoles(user))]);
   const fmt = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "nunca");

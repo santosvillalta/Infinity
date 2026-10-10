@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getImportReport } from "@/modules/imports/imports.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/admin/ui";
 export const dynamic = "force-dynamic";
 
 export default async function ImportDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok } = await searchParams;
   let rel; try { rel = await getImportReport(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const c = rel.counts;
