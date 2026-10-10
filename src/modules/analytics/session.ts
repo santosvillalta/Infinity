@@ -4,6 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import { rateLimitIpKey } from "@/lib/client-ip";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, optedOut, type RequestContext } from "./collect";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,5 +21,5 @@ export async function analyticsContext(opts: { create: boolean } = { create: tru
   }
   let siteHost: string | null = null;
   try { siteHost = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").hostname; } catch { /* sem domínio */ }
-  return { sessionId: optOut ? null : sessionId, userAgent: h.get("user-agent"), optOut, ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip"), siteHost };
+  return { sessionId: optOut ? null : sessionId, userAgent: h.get("user-agent"), optOut, ip: rateLimitIpKey(h), siteHost };   // R-33: chave de limite de origem confiável, nunca gravada
 }

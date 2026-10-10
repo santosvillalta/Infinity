@@ -1,5 +1,5 @@
 "use server";
-import { headers } from "next/headers";
+import { trustedRequestIp } from "@/lib/request-ip";
 import { allowAddressRequest, lookupPostalCode, searchAddresses, type PostalCodeResult, type SearchResult } from "@/modules/address/address.service";
 
 /**
@@ -7,10 +7,7 @@ import { allowAddressRequest, lookupPostalCode, searchAddresses, type PostalCode
  * Entrada mínima (CEP, ou rua + cidade + UF); nenhum dado do cliente/carrinho segue adiante. Nunca lança:
  * falha vira `unavailable` e a tela continua manual.
  */
-async function ip() {
-  const h = await headers();
-  return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
-}
+const ip = trustedRequestIp;   // R-33: só origem confiável; null = sem política (limite por IP pulado)
 export type LimitedResult = { status: "limited" };
 
 export async function lookupZipAction(zip: string): Promise<PostalCodeResult | LimitedResult> {

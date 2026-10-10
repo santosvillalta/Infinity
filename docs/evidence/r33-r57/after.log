@@ -1,0 +1,10 @@
+# comando: pnpm vitest run tests/db/r33-r57-trusted-ip.test.ts
+# código: DEPOIS — correção R-33/R-57 sobre 48c378f (Windows, Postgres 16 em Docker, banco _test)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN  v2.1.9 <repo>
+ ✓ tests/db/r33-r57-trusted-ip.test.ts (6 tests) 3542ms
+   ✓ R-57 — login do painel: header recusado não desliga o limite por IP; a auditoria guarda o IP resolvido > chave de limite (`limitKey`) separada do IP auditado: 30 falhas de contas diferentes → a 31ª é barrada pelo IP 795ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  07:10:50
+   Duration  7.16s (transform 967ms, setup 35ms, collect 3.12s, tests 3.54s, environment 0ms, prepare 152ms)
