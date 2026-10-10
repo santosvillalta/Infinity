@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 19:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 20:15 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,22 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**REVISÃO DO SISTEMA (main `a401ea6`, ~19:40–20:00 UTC), 3 revisores:** pagamento = APROVADO COM RISCO RESIDUAL
+DOCUMENTADO (condição: registrar); acesso e dados pessoais = BLOCKER DE PRODUÇÃO (A1, A2); prontidão = BLOCKER DE PRODUÇÃO
+(readiness diz READY sem fiscal/backup/alertas — ALTA). Achados novos a registrar como **R-83 em diante** (a faixa 71–90
+acaba no R-90; abrir bloco 91–110 para a `main`). **DECISÕES DO DONO (~20:10 UTC):**
+- **A1** (checkout sem login com e-mail de conta confirmada altera a conta): nunca alterar a conta; o pedido aparece em
+  "Minha conta" **marcado "feito sem entrar na conta", sem endereço, observação nem botão Pagar** (quem comprou paga pelo link).
+- **A2** (sem teto acumulado de tentativas de código): **10 erros por e-mail e finalidade em 24 h**; depois nenhum código
+  vale até a janela acabar (mensagem + WhatsApp); não emitir código novo a cada login quando já há um recente.
+- **G3** (sessão vencida/desconhecida deixa o pedido sem saída): **por ora, cancelar e refazer**; documentar o procedimento
+  real (ATENÇÃO: sessão `unknown` sem preferência hoje impede cancelar — registrar). Ação humana com prova fica para depois
+  da homologação.
+- **Ordem autorizada com o mesmo critério de merge:** (1) PR de registro dos achados; (2) bloqueios de produção P1–P4
+  (readiness fiscal/backup/alertas; Checkout Pro recusa `homologation` em produção + scripts exigem `_test`; segredos na
+  subida; cobrança direta BLOQUEADA); (3) A1, A2, G3 e G1 (G1 muda texto: aprovação visual do dono); (4) baixos.
+Consolidação completa: `scratchpad/revisao-sistema-10-10.md` (enviada ao dono). PR #30 (R-52) aberto, revisão rodando.
 
 **DECISÕES DO DONO (~19:45 UTC):**
 1. **#27: manter** (integrado fora da ordem; não reverter).
