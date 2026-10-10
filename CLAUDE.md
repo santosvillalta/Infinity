@@ -7,11 +7,11 @@
 - Não duplique regras nem fontes de verdade; reutilize o service existente.
 - UI não acessa Prisma nem integrações externas diretamente; leitura pública só via `*.public-repo.ts`/services.
 - Integrações ficam atrás de ports/adapters.
-- **Segurança e dinheiro vêm antes de prazo** (regra do dono do projeto). Mudança de código, schema, migration, configuração ou dados que toque checkout, pagamento, estorno, cancelamento, estoque/reserva, pedido, acesso/autenticação ou dados pessoais exige, antes do merge:
-  1. teste que reproduz o problema ou o cenário (falha antes, passa depois);
+- **Segurança e dinheiro vêm antes de prazo** (regra do dono do projeto). Toda migration, e toda mudança de código, schema, configuração ou dados que toque checkout, pagamento, estorno, cancelamento, estoque/reserva, pedido, acesso/autenticação ou dados pessoais, exige:
+  1. teste que reproduz o problema ou o cenário ANTES da correção (falha antes, passa depois);
   2. cenários de falha: resposta perdida, duplicidade, clique duplo, concorrência, atraso, provedor fora, acesso de outra pessoa;
-  3. análise de impacto e plano de rollback escritos no repositório;
-  4. revisão independente — outra sessão ou agente, nunca o autor — seguindo `.agents/skills/infinity-reviewer/SKILL.md` e, se tocar dinheiro, pedido, estoque/reserva ou webhook, também `.agents/skills/infinity-financial-review/SKILL.md`.
+  3. análise de impacto e plano de rollback escritos no repositório ANTES de implementar;
+  4. antes do merge, revisão independente — outra sessão ou agente, nunca o autor — seguindo `.agents/skills/infinity-reviewer/SKILL.md` e, se tocar dinheiro, pedido, estoque/reserva ou webhook, também `.agents/skills/infinity-financial-review/SKILL.md`.
   Na dúvida, o sistema fica do lado seguro (reservar, bloquear, pedir revisão humana): resultado desconhecido de cobrança ou estorno nunca vira "falhou", "não pago" ou "estornado" por suposição, tempo decorrido ou ausência de resposta; dinheiro nunca é liberado (estorno, nova cobrança, saldo) e acesso nunca é concedido sem prova. Exceção já aprovada: a reserva de ESTOQUE de pedido não pago expira (`reservationTtlMinutes`; com cobrança desconhecida, teto `reservationHoldMaxMinutes` — R-37/R-40), porque o pagamento tardio realoca o estoque ou abre exceção visível.
 - Desktop e mobile têm igual importância; nada essencial pode depender de hover.
 - Alterações visuais em pequenos checkpoints revisáveis — pare e peça aprovação visual antes de avançar.

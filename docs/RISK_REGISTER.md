@@ -27,8 +27,10 @@ no trilho de IA = provedor de IA e renumeração do patch; R-42–R-50 no PR #9;
 3. Risco descoberto num PR mas que **existe na `main`** recebe o próximo número livre da faixa da `main` (bloco "71–90"
    abaixo); a reserva (ID → PR) é anotada nesta tabela no próprio PR. Se o PR não for integrado, a linha vai para a `main`
    num PR só de documentação. Vale para riscos registrados a partir de 10/10/2026 (não é retroativa: o R-42 do PR #9 e o
-   R-57 do trilho do orçamento ficam nas faixas dos trilhos).
-4. `B-xx` (`BUG_TRIAGE.md`) não tem faixas: usa o próximo livre da `main` (hoje B-10), com a reserva (ID → PR) anotada aqui.
+   R-57 do trilho do orçamento ficam nas faixas dos trilhos). Antes de reservar, conferir as reservas dos PRs abertos; o
+   mesmo ID reservado por dois PRs ⇒ quem fizer merge depois renumera.
+4. `B-xx` (`BUG_TRIAGE.md`) não tem faixas: usa o próximo livre da `main` (hoje B-10), com a reserva (ID → PR) anotada aqui,
+   com o mesmo desempate da regra 3.
 
 Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encontra só riscos, nunca faixas.
 
