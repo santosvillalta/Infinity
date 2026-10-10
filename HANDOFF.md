@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 20:15 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 20:20 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,18 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**NOVA TAREFA DO DONO (~20:15 UTC) — "Entrar com o Google" para CLIENTES** (painel inalterado; Apple depois), na fila
+**depois de R-87 e R-88**. OIDC Authorization Code + PKCE, `state` e `nonce`; ID token validado no servidor (assinatura,
+`iss`, `aud`, `exp`); adapter atrás de porta em `src/integrations/auth/google`; usa `socialLogin.google` de
+`config/customer-account.ts` (hoje `{ google: { enabled: false } }`), desligado por padrão e só aparece com credenciais
+reais. Vínculo por `sub` em tabela própria (depois do 1º vínculo, entra pelo `sub`, nunca só pelo e-mail); e-mail com conta
+existente só liga com `email_verified = true`. Só nome e e-mail (LGPD). Sessão igual à de hoje, auditoria e limites por IP
+confiável. Migration `20261028`+ (a reserva 20261023–27 da IA já está no `START_HERE.md` §10 desde o #28 — confirmar no
+PR). Rito completo + testes com provedor falso + item na prontidão + aprovação visual do botão (computador e celular) +
+guia ao dono (cliente OAuth no Google Cloud, mesmo projeto do Gemini; URI local e do domínio; chave fora do repositório).
+**PRs abertos (~20:20):** #30 R-52 (revisão: APROVADO PARA AVANÇAR; baixos corrigidos em `3ebc747`, re-revisão do delta);
+#31 registro dos achados (revisão rodando); #32 R-82 (revisão rodando).
 
 **REVISÃO DO SISTEMA (main `a401ea6`, ~19:40–20:00 UTC), 3 revisores:** pagamento = APROVADO COM RISCO RESIDUAL
 DOCUMENTADO (condição: registrar); acesso e dados pessoais = BLOCKER DE PRODUÇÃO (A1, A2); prontidão = BLOCKER DE PRODUÇÃO
