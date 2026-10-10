@@ -8,6 +8,12 @@
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
+**COORDENAÇÃO (dono, ~15:05 UTC):** a sessão LOCAL "Arquiteto chat continuidade" passa a coordenar esta sessão da nuvem e a
+sessão "IA IMPLEMENTAÇÃO". A IA trabalha em paralelo na branch `claude/infinity-ai-integration`, sem merge e sem tocar nas
+branches da nuvem. **A nuvem não mexe nessa branch.** Ordem: primeiro a fila da nuvem (#25, #26, demonstração #27,
+documentação, bateria final); a IA só entra depois, com autorização do dono. **Na reorganização de `docs/`, registrar aqui a
+lista de arquivos movidos (antigo → novo) para a IA se ajustar.**
+
 **A sessão da NUVEM conduz a fila desde 12:50 UTC**, a pedido do dono ("continue de onde parou"). **Sessão local: sem push
 na `main` e nas branches da fila** (#25 `claude/r33-r57-trusted-ip`, #26 `claude/r72-quote-pending-view`,
 #27 `claude/local-demo-docker`). Se a nuvem parar (créditos), siga a seção 3 a partir do estado real
