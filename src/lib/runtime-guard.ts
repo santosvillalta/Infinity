@@ -7,9 +7,27 @@ import { isProductionRuntime } from "./runtime-env";
 
 export { isProductionRuntime };
 
-/** Scripts de demonstração/fixture nunca rodam em produção. */
-export function assertNotProduction(what: string, env: Record<string, string | undefined> = process.env) {
+/** Adapters de TESTE (e-mail na caixa local, CEP fictício) nunca rodam em produção. Em desenvolvimento, qualquer banco. */
+export function assertNotProductionRuntime(what: string, env: Record<string, string | undefined> = process.env) {
   if (isProductionRuntime(env)) throw new Error(`${what} é um script de DESENVOLVIMENTO/TESTE e foi bloqueado em produção (NODE_ENV=production). Nada foi alterado.`);
+}
+
+/** Nome do banco da `DATABASE_URL` (sem credenciais), ou null se ausente/ilegível. */
+function databaseName(url: string | undefined): string | null {
+  if (!url) return null;
+  try { return decodeURIComponent(new URL(url).pathname.replace(/^\//, "")) || null; } catch { return null; }
+}
+
+/**
+ * Scripts de demonstração/fixture (`scripts/dev`, `scripts/e2e`: mexem em preço e estoque, criam equipe com senhas públicas)
+ * nunca rodam em produção NEM fora de um banco de teste (R-84): o runtime só olha variáveis que podem estar erradas no
+ * servidor; o nome do banco (`*_test`) é a segunda trava. Recusa antes de tocar no banco.
+ */
+export function assertNotProduction(what: string, env: Record<string, string | undefined> = process.env) {
+  assertNotProductionRuntime(what, env);
+  const name = databaseName(env.DATABASE_URL);
+  if (!name?.endsWith("_test"))
+    throw new Error(`${what} só roda em banco de TESTE (nome terminado em _test); a DATABASE_URL aponta para ${name ? `"${name}"` : "nenhum banco (ausente ou ilegível)"}. Nada foi alterado.`);
 }
 
 /**

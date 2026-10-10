@@ -1,0 +1,17 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/production-blockers.test.ts (10 tests) 3389ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 491ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 318ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  17:52:09
+   Duration  6.53s (transform 818ms, setup 24ms, collect 2.80s, tests 3.39s, environment 0ms, prepare 118ms)
+

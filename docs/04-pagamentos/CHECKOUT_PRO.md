@@ -154,7 +154,9 @@ pendente/análise/recusado/cancelado por webhook/consulta, e `chargeback` nunca 
   código revisado com a evidência da homologação.
 - **Homologação** (`homologation`): K1 e K6 são o que a homologação existe para comprovar → o adapter real roda; sem valor
   homologado, `live_mode`/`is_test` observados são REGISTRADOS (`ok_homologation_…`) e não bloqueiam. Readiness `WARNING`;
-  em runtime de produção = `BLOCKED`.
+  em runtime de produção = `BLOCKED`. Em runtime de produção, a sessão só ABRE e só é OFERECIDA no servidor que se declara
+  `APP_ENV=homologation` (R-84: senão `production_blocked:homologation_outside_homologation_server`); a observação de sessões e
+  cobranças já existentes não passa por essa trava.
 - **Produção** (`production`): abrir sessão exige K1 e K6 comprovados e os valores de K6 preenchidos; sem isso
   `production_blocked` (readiness `BLOCKED`) e o adapter real nem é construído.
 

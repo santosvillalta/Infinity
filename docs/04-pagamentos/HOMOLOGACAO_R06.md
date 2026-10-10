@@ -97,20 +97,21 @@ documentação, simulação e homologação"):
 |---|---|
 | `DATABASE_URL` | o banco próprio de homologação |
 | `NEXT_PUBLIC_SITE_URL`, `AUTH_URL` | `https://<host-de-homologação>` (mesma origem) |
-| `AUTH_SECRET`, `APP_ENCRYPTION_KEY` | gerados SÓ para este ambiente |
+| `AUTH_SECRET`, `APP_ENCRYPTION_KEY` | gerados SÓ para este ambiente (`openssl rand -base64 32`, um para cada); segredo ausente, curto ou de exemplo **não sobe** (R-85) |
 | `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | credenciais de **TESTE** da aplicação de homologação no MP (*Dados da integração → Testes → Credenciais de teste*; o token de teste começa com `APP_USR`, como o de produção — D8) |
 | `MP_WEBHOOK_SECRET` | assinatura secreta configurada no painel do MP para a URL de homologação |
 | `PAYMENT_GATEWAY_TIMEOUT_MS` | vazio (20 s); só H-08/H-14 usam outro valor, e só durante o cenário |
 | `MP_HOMOLOGATED_AT` | **vazio** durante toda a homologação (preenchido só na aprovação, §6) |
-| `EMAIL_TRANSPORT` | `outbox` ou Resend com domínio de teste (nenhum e-mail para pessoa real) |
+| `EMAIL_TRANSPORT` | Resend com domínio de teste (nenhum e-mail para pessoa real); `outbox` é recusado em runtime de produção, e este servidor é produção para as guardas |
 | `PAYMENT_GATEWAY_MODE` | NÃO `fixture` (o gateway tem de ser o MP) |
-| `NODE_ENV` / `APP_ENV` | `production` / vazio (comportamento de produção) |
+| `NODE_ENV` / `APP_ENV` | `production` / **`homologation`** (R-84): continua produção para todas as guardas; sem esse valor, o Checkout Pro com `MP_EXPECTED_ENVIRONMENT=homologation` **não abre sessão** em runtime de produção (contas de teste num servidor de produção). **Nunca** `staging-demo`/`e2e`/`test`/`development` aqui: desligam as guardas de produção |
 | `CLIENT_IP_SOURCE` / `TRUSTED_PROXY_HOPS` | conforme o proxy (`x-real-ip`, ou `x-forwarded-for` com o número de proxies confiáveis); **sem isso o servidor não sobe** (R-52) |
 
-`pnpm ops:readiness` **esperado** neste ambiente: `MP_CREDENTIALS` **READY** com credencial de teste (o readiness só reconhece o
-prefixo antigo `TEST-` — achado §0.1 item 4; conferir MANUALMENTE que o token é o de teste da conta vendedora de teste),
-`PAYMENT_HOMOLOGATION` BLOCKED (correto até a aprovação), `MP_WEBHOOK_SECRET`/`MP_WEBHOOK_URL`/`SITE_URL` READY.
-Qualquer outro BLOCKED de pagamento = corrigir antes de começar.
+`pnpm ops:readiness` **esperado** neste ambiente (o servidor de homologação nunca é go-live): BLOCKED **corretos** em `RUNTIME`
+(`APP_ENV=homologation`), `MP_CREDENTIALS` e `CHECKOUT_PRO` (conta de TESTE em runtime de produção; conferir MANUALMENTE que o
+token é o de teste da conta vendedora de teste — o prefixo `APP_USR-` não distingue), `PAYMENT_HOMOLOGATION` (até a aprovação),
+`FISCAL`, `BACKUP_RESTORE` e `ALERTS` (go-live, R-83); `MP_WEBHOOK_SECRET`/`MP_WEBHOOK_URL`/`SITE_URL`/`AUTH_SECRET`/
+`APP_ENCRYPTION_KEY` READY. Qualquer outro BLOCKED de pagamento ou de segurança = corrigir antes de começar.
 
 ### 2.3 Mercado Pago (painel)
 Passo a passo simples no §10. Resumo: aplicação de homologação (Checkout Transparente/API), contas de teste vendedor e comprador
@@ -533,8 +534,12 @@ cada resposta possível.
 - Painel do MP → Webhooks: tópicos **Pagamentos** e **Ordens comerciais**, URL `https://<host>/api/webhooks/mercadopago`, segredo no
   cofre. A Infinity NÃO envia `notification_url` na preferência.
 - Retorno: `https://<host>/pedido/<id>/retorno-mp` (montado pela loja). Compras em janela anônima logada como **comprador de teste**.
-- Worker rodando (job `checkout-pro`). `pnpm ops:readiness`: `CHECKOUT_PRO` = WARNING (homologação), nunca BLOCKED;
-  `MP_CREDENTIALS` = WARNING com `MP_EXPECTED_ENVIRONMENT=homologation` (o token de conta de teste também é `APP_USR-`, A-7).
+- Worker rodando (job `checkout-pro`). `pnpm ops:readiness` NO SERVIDOR DE HOMOLOGAÇÃO (`APP_ENV=homologation`, §2.2):
+  `CHECKOUT_PRO` e `MP_CREDENTIALS` = **BLOCKED, e isso é o correto** (conta de TESTE em runtime de produção; o token de conta
+  de teste também é `APP_USR-`, A-7) — o que importa é a sessão abrir, e ela abre porque o servidor se declara
+  `APP_ENV=homologation` (R-84). WARNING só aparece fora do runtime de produção (máquina local).
+  **Nunca** use `APP_ENV=staging-demo`, `e2e`, `test` ou `development` no servidor de homologação para "limpar" esses
+  BLOCKED: esses valores desligam TODAS as guardas de produção num servidor exposto à internet.
 - **Banco em UTC (A-6):** `DATABASE_TIMEZONE` = READY no readiness. A aplicação fixa a sessão em UTC; não ponha `options` de fuso na
   `DATABASE_URL` (prevalece sobre a aplicação). Na homologação local o banco estava em America/Sao_Paulo e deslocava horários.
 - **`NEXT_PUBLIC_SITE_URL` = o host público do túnel/proxy (A-1):** retorno do Mercado Pago e redirecionamento usam esse valor.

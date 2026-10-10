@@ -14,6 +14,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
 import { db } from "@/lib/db";
+import { authSecretProblem, clientIpPolicyValid, encryptionKeyProblem, isProductionRuntime } from "@/lib/runtime-env";
 
 export type CheckStatus = "READY" | "WARNING" | "BLOCKED";
 export type Check = { id: string; area: string; label: string; status: CheckStatus; detail: string; ref?: string;
@@ -55,15 +56,65 @@ async function getSettingRaw(key: string): Promise<unknown> {
   return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
 }
 
+/**
+ * R-84: identidade do runtime. Go-live só com build de produção (`NODE_ENV=production`) e `APP_ENV` vazio ou `production`:
+ * `staging-demo`/`e2e`/`test`/`development` desligam as guardas de produção; `homologation` é o servidor de homologação (guardas
+ * ligadas, mas com contas de teste); outro valor é desconhecido. Nenhum deles é go-live.
+ */
+export function runtimeCheck(env: Env): Check {
+  const base = { id: "RUNTIME", area: "infra", label: "Ambiente de produção (NODE_ENV e APP_ENV)", ref: "R-84" };
+  const appEnv = env.APP_ENV ?? "";
+  if (env.NODE_ENV !== "production") return { ...base, status: "BLOCKED", detail: `NODE_ENV=${env.NODE_ENV || "(vazio)"} — não é o build de produção; as guardas de produção ficam desligadas` };
+  if (appEnv === "" || appEnv === "production") return { ...base, status: "READY", detail: "NODE_ENV=production; APP_ENV vazio ou production" };
+  const why = appEnv === "homologation" ? "servidor de HOMOLOGAÇÃO (contas de teste do Mercado Pago) — não é go-live"
+    : ["staging-demo", "e2e", "test", "development"].includes(appEnv) ? "desliga as guardas de produção (demonstração/teste)"
+    : "valor desconhecido — use vazio (ou production) no servidor de produção";
+  return { ...base, status: "BLOCKED", detail: `APP_ENV=${JSON.stringify(appEnv.slice(0, 40))}: ${why}` };
+}
+
+/**
+ * Data declarada no ambiente (AAAA-MM-DD) por quem fez a prova — mesmo modelo do `MP_HOMOLOGATED_AT`. Devolve o problema ou
+ * null: ausente, inválida (formato ou dia inexistente) ou no futuro.
+ */
+function declaredDateProblem(v: string | undefined, now = Date.now()): string | null {
+  if (!v || v.trim() === "") return "ausente";
+  const t = Date.parse(`${v}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v) return "inválida (esperado AAAA-MM-DD)";
+  if (t > now) return "no futuro";
+  return null;
+}
+
+/**
+ * R-83 (revisão do sistema inteiro, 10/10/2026): o portão de go-live não chega a PRONTO sem fiscal (R-39), backup com restore
+ * provado (R-04) e alertas (R-23). FISCAL só é liberado por mudança de código revisada, junto com a emissão (Stage 27).
+ */
+export function launchGateChecks(env: Env): Check[] {
+  const declared = (id: string, label: string, ref: string, key: string, what: string): Check => {
+    const problem = declaredDateProblem(env[key]);
+    return { id, area: "operação", label, ref, status: problem ? "BLOCKED" : "READY",
+      detail: problem ? `${key} ${problem} — ${what}` : `declarado em ${env[key]} (${key})` };
+  };
+  return [
+    { id: "FISCAL", area: "fiscal", label: "Emissão de nota fiscal (NF-e)", ref: "R-39", status: "BLOCKED",
+      detail: "a emissão fiscal ainda não existe (Stage 27): nenhuma venda real sem nota — a liberação é uma mudança de código revisada, junto com a emissão" },
+    declared("BACKUP_RESTORE", "Backup com restauração provada", "R-04", "BACKUP_RESTORE_PROVEN_AT",
+      "defina a data (AAAA-MM-DD) só depois de restaurar de verdade o banco E os arquivos, a partir de backup criptografado com cópia externa"),
+    declared("ALERTS", "Alertas de operação", "R-23", "ALERTS_CONFIGURED_AT",
+      "defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout, webhook, refund.*, email.failed, jobs e um monitor externo do /api/health"),
+  ];
+}
+
 function envChecks(env: Env): Check[] {
   const c: Check[] = [];
   const add = (x: Check) => c.push(x);
+  add(runtimeCheck(env));
   add({ id: "DATABASE_URL", area: "infra", label: "Banco de dados configurado", status: present(env.DATABASE_URL) ? "READY" : "BLOCKED", detail: present(env.DATABASE_URL) ? "definido" : "ausente" });
-  const secretOk = present(env.AUTH_SECRET) && (env.AUTH_SECRET ?? "").length >= 32;
-  add({ id: "AUTH_SECRET", area: "segurança", label: "Segredo de sessão (AUTH_SECRET)", status: secretOk ? "READY" : "BLOCKED", detail: !present(env.AUTH_SECRET) ? "ausente" : secretOk ? "definido (tamanho adequado)" : "curto demais (mín. 32 caracteres)" });
+  // R-85: mesma regra da subida do servidor (`src/lib/runtime-env.ts`) — curto ou valor público (exemplo/desenvolvimento) bloqueia
+  const secretProblem = authSecretProblem(env.AUTH_SECRET);
+  add({ id: "AUTH_SECRET", area: "segurança", label: "Segredo de sessão (AUTH_SECRET)", status: secretProblem ? "BLOCKED" : "READY", detail: secretProblem ?? "definido (tamanho adequado)" });
   add({ id: "AUTH_URL", area: "segurança", label: "URL pública do login (AUTH_URL)", status: isPlaceholderUrl(env.AUTH_URL) ? "BLOCKED" : isHttps(env.AUTH_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.AUTH_URL) ? "ausente ou provisória" : isHttps(env.AUTH_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
-  const keyOk = present(env.APP_ENCRYPTION_KEY) && (() => { try { return Buffer.from(env.APP_ENCRYPTION_KEY!, "base64").length >= 32; } catch { return false; } })();
-  add({ id: "APP_ENCRYPTION_KEY", area: "segurança", label: "Chave de criptografia de tokens", status: keyOk ? "READY" : "BLOCKED", detail: !present(env.APP_ENCRYPTION_KEY) ? "ausente" : keyOk ? "definida (32 bytes)" : "formato inválido (esperado 32 bytes em base64)" });
+  const keyProblem = encryptionKeyProblem(env.APP_ENCRYPTION_KEY);
+  add({ id: "APP_ENCRYPTION_KEY", area: "segurança", label: "Chave de criptografia de tokens", status: keyProblem ? "BLOCKED" : "READY", detail: keyProblem ?? "definida (32 bytes)" });
   add({ id: "SITE_URL", area: "domínio", label: "Domínio público (NEXT_PUBLIC_SITE_URL)", status: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "BLOCKED" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) ? "provisório — site fica noindex e sem URL de webhook" : isHttps(env.NEXT_PUBLIC_SITE_URL) ? "HTTPS" : "não usa HTTPS", ref: "A6" });
   if (!isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && !isPlaceholderUrl(env.AUTH_URL) && new URL(env.NEXT_PUBLIC_SITE_URL!).host !== new URL(env.AUTH_URL!).host)
     add({ id: "DOMAIN_MATCH", area: "domínio", label: "AUTH_URL e domínio público coincidem", status: "WARNING", detail: "hosts diferentes — confirme se é intencional" });
@@ -71,10 +122,10 @@ function envChecks(env: Env): Check[] {
   add({ id: "MP_WEBHOOK_SECRET", area: "pagamento", label: "Segredo do webhook do Mercado Pago", status: present(env.MP_WEBHOOK_SECRET) ? "READY" : "BLOCKED", detail: present(env.MP_WEBHOOK_SECRET) ? "definido" : "ausente — nenhum webhook é aceito", ref: "A3/D1" });
   add({ id: "MP_WEBHOOK_URL", area: "pagamento", label: "URL pública do webhook", status: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? "READY" : "BLOCKED", detail: !isPlaceholderUrl(env.NEXT_PUBLIC_SITE_URL) && isHttps(env.NEXT_PUBLIC_SITE_URL) ? `${new URL(env.NEXT_PUBLIC_SITE_URL!).origin}/api/webhooks/mercadopago` : "depende do domínio (A6)", ref: "A6" });
   // 26C.3 (R-06): código de estorno/conciliação pronto NÃO é homologação. Só vira READY quando alguém registra, depois do
-  // roteiro real (Pix, boleto, webhook, estorno parcial/total e conciliação com o Mercado Pago de produção), a data em MP_HOMOLOGATED_AT.
+  // roteiro real (Pix, cartão, webhook, estorno parcial/total e conciliação com o Mercado Pago de produção), a data em MP_HOMOLOGATED_AT.
   const homolog = /^\d{4}-\d{2}-\d{2}$/.test(env.MP_HOMOLOGATED_AT ?? "") && !Number.isNaN(Date.parse(env.MP_HOMOLOGATED_AT!));
   add({ id: "PAYMENT_HOMOLOGATION", area: "pagamento", label: "Homologação real do Mercado Pago", status: homolog ? "READY" : "BLOCKED",
-    detail: homolog ? `registrada em ${env.MP_HOMOLOGATED_AT}` : "não registrada — Pix, boleto, webhook, estorno e conciliação ainda não foram provados com o Mercado Pago real (R-06). Defina MP_HOMOLOGATED_AT (AAAA-MM-DD) só depois do roteiro", ref: "R-06" });
+    detail: homolog ? `registrada em ${env.MP_HOMOLOGATED_AT}` : "não registrada — Pix, cartão, webhook, estorno e conciliação ainda não foram provados com o Mercado Pago real (R-06). Defina MP_HOMOLOGATED_AT (AAAA-MM-DD) só depois do roteiro", ref: "R-06" });
   const fromOk = present(env.EMAIL_FROM) && !/localhost|\[CONFIGURAR/.test(env.EMAIL_FROM ?? "");
   add({ id: "EMAIL", area: "e-mail", label: "E-mail transacional (Resend)", status: present(env.RESEND_API_KEY) && fromOk ? "READY" : "BLOCKED", detail: !present(env.RESEND_API_KEY) ? "RESEND_API_KEY ausente — clientes não recebem confirmação" : !fromOk ? "EMAIL_FROM ausente ou provisório" : "definido", ref: "A7" });
   const s3 = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_PUBLIC_URL"].every((k) => present(env[k]));
@@ -86,7 +137,7 @@ function envChecks(env: Env): Check[] {
   add({ id: "TEST_ADAPTERS", area: "segurança", label: "Adapters de teste desligados", status: fixtures.length ? "BLOCKED" : "READY", detail: fixtures.length ? `ligados: ${fixtures.join(", ")} — só para prévia/E2E` : "nenhum adapter de teste" });
   // 26C.1 (R-01) + R-33: IP do cliente só de origem confiável; sem política, TODOS os limites por IP (painel e loja) ficam desligados
   const ipSource = env.CLIENT_IP_SOURCE || "none"; const hops = Number(env.TRUSTED_PROXY_HOPS || "1");
-  const ipPolicyOk = (ipSource === "x-real-ip" || ipSource === "x-forwarded-for") && Number.isInteger(hops) && hops >= 1 && hops <= 5;
+  const ipPolicyOk = clientIpPolicyValid(env);   // a mesma regra da subida do servidor (R-52)
   add({ id: "CLIENT_IP_SOURCE", area: "segurança", label: "Origem confiável do IP do cliente (proxy)", ref: "R-01",
     status: ipPolicyOk ? "WARNING" : "BLOCKED",
     detail: ipPolicyOk
@@ -123,8 +174,6 @@ async function databaseTimezoneCheck(): Promise<Check> {
   return { id: "DATABASE_TIMEZONE", area: "infra", label: "Fuso da sessão do banco em UTC", status: utc ? "READY" : "BLOCKED",
     detail: utc ? r.tz : `${r.tz} — horários gravados pelo banco ficariam deslocados; remova o "options" de fuso da DATABASE_URL (a aplicação fixa UTC)` };
 }
-/** Runtime de PRODUÇÃO (não teste/E2E/dev/prévia) — mesma regra para credenciais e Checkout Pro. */
-const isProdRuntime = (env: Env) => env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
 /**
  * Credenciais do Mercado Pago. A-7 (homologação local): o prefixo NÃO identifica conta de teste — contas de TESTE também usam
  * `APP_USR-`. `TEST-` continua bloqueando; instalação declarada de homologação (`MP_EXPECTED_ENVIRONMENT=homologation`) nunca
@@ -138,18 +187,18 @@ export function mpCredentialsCheck(env: Env): Check {
   if (!present(env.MP_ACCESS_TOKEN) || (needsPublicKey && !present(env.MP_PUBLIC_KEY))) return { ...base, status: "BLOCKED", detail: "ausentes — sem pagamento online" };
   if ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-")) return { ...base, status: "BLOCKED", detail: "credencial de TESTE em produção" };
   if (env.MP_EXPECTED_ENVIRONMENT === "homologation")
-    return { ...base, status: isProdRuntime(env) ? "BLOCKED" : "WARNING", detail: "credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não distingue teste de produção" };
+    return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: "credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não distingue teste de produção" };
   return { ...base, status: "READY", detail: "definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTED_ACCOUNT_ID)" };
 }
 /**
- * Forma de pagamento (decisão do dono, 10/10/2026): só Checkout Pro. Cobrança direta ligada → aviso; nenhuma forma online
- * ligada → bloqueado (o site não vende). Só configuração: nada consulta o gateway.
+ * Forma de pagamento (decisão do dono, 10/10/2026): só Checkout Pro. Cobrança direta ligada → BLOQUEADO em runtime de produção
+ * (R-86), aviso fora dele; nenhuma forma online ligada → bloqueado (o site não vende). Só configuração: nada consulta o gateway.
  */
 export function paymentPathCheck(env: Env): Check {
   const base = { id: "PAYMENT_PATH", area: "pagamento", label: "Forma de pagamento (só Checkout Pro)", ref: "R-06" };
   const direct = env.PAYMENT_DIRECT_CHARGE_ENABLED === "true";
   const checkoutPro = env.CHECKOUT_PRO_ENABLED === "true";
-  if (direct) return { ...base, status: "WARNING", detail: "cobrança DIRETA ligada (PAYMENT_DIRECT_CHARGE_ENABLED=true) — decisão do dono (10/10/2026): pagamento só pela página do Mercado Pago" };
+  if (direct) return { ...base, status: isProductionRuntime(env) ? "BLOCKED" : "WARNING", detail: "cobrança DIRETA ligada (PAYMENT_DIRECT_CHARGE_ENABLED=true) — decisão do dono (10/10/2026): pagamento só pela página do Mercado Pago" };
   if (!checkoutPro) return { ...base, status: "BLOCKED", detail: "nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambiente e conta esperados)" };
   return { ...base, status: "READY", detail: "só Checkout Pro (Pix e cartão na página do Mercado Pago); cobrança direta desligada" };
 }
@@ -165,8 +214,8 @@ export function checkoutProConfigCheck(env: Env): Check {
   const expected = env.MP_EXPECTED_ENVIRONMENT; const account = env.MP_EXPECTED_ACCOUNT_ID;
   if (expected !== "homologation" && expected !== "production") return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ENVIRONMENT (homologation|production) — nenhuma sessão é aberta" };
   if (!account || !/^\d{1,20}$/.test(account)) return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ACCOUNT_ID (id numérico da conta vendedora) — nenhuma sessão é aberta" };
-  if (expected === "homologation" && isProdRuntime(env)) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
-  const blockers = productionBlockers(expected);
+  if (expected === "homologation" && isProductionRuntime(env)) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
+  const blockers = productionBlockers(expected, undefined, undefined, env);
   if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/04-pagamentos/CHECKOUT_PRO.md §5)` };
   return { ...base, status: expected === "homologation" ? "WARNING" : "READY", detail: `ligado em ${expected} (conta ${account}) — contratos pendentes: ${pending}` };
 }
@@ -274,7 +323,7 @@ async function legalChecks(): Promise<Check[]> {
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env), ...launchGateChecks(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });

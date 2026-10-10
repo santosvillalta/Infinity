@@ -3,7 +3,7 @@
  * Casos especiais para exercitar a resiliência da tela: CEP 09999-998 / rua "Indisponivel" → provedor fora do ar;
  * CEP 09999-997 → não responde (estoura o timeout); CEP 00000-000 → inexistente; CEP 04567-001 → CEP geral (sem rua/bairro).
  */
-import { assertNotProduction } from "@/lib/runtime-guard";
+import { assertNotProductionRuntime } from "@/lib/runtime-guard";
 import { foldKey } from "@/modules/address/address-normalize";
 import { AddressProviderError, type AddressCandidate, type AddressLookupProvider, type AddressSearchQuery } from "@/modules/address/ports/address-lookup-provider";
 
@@ -19,7 +19,7 @@ const never = (signal: AbortSignal) => new Promise<never>((_, reject) => signal.
 
 export class FixtureAddressProvider implements AddressLookupProvider {
   readonly id = "fixture";
-  constructor() { assertNotProduction("FixtureAddressProvider"); }
+  constructor() { assertNotProductionRuntime("FixtureAddressProvider"); }
   async lookupByPostalCode(zip: string, signal: AbortSignal) {
     if (zip === "09999998") throw new AddressProviderError("http");
     if (zip === "09999997") return never(signal);

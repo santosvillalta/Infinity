@@ -7,9 +7,10 @@
 
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
 **Atualização 10/10/2026 (revisão do sistema inteiro, `main` `a401ea6`):** veredito mantido e ampliado. Além de R-39, R-06,
-R-04 e R-01 (abaixo): **R-83** — a própria `pnpm ops:readiness` pode responder PRONTO sem fiscal, backup e alertas (não use
-só ela como portão até a correção); **R-84** — identidade do runtime não conferida e Checkout Pro aceita `homologation` em
-produção; **R-85** — o app sobe com segredo público; **R-86** — religar a cobrança direta é só aviso; **R-87/R-88** — acesso
+R-04 e R-01 (abaixo): ~~R-83, R-85, R-86~~ **corrigidos no PR dos bloqueios de produção** (a `pnpm ops:readiness` ganhou
+`FISCAL`, `BACKUP_RESTORE` e `ALERTS` e não chega mais a PRONTO sem eles; produção não sobe com segredo fraco ou público;
+cobrança direta religada é BLOQUEADA na prontidão em produção — o app em si ainda cobra se a flag for ligada, ver R-86); **R-84** mitigado no mesmo PR (`RUNTIME` na prontidão; Checkout Pro
+`homologation` só no servidor de homologação; scripts só em banco `_test`); **R-87/R-88** — acesso
 (checkout sem login altera conta; sem teto de tentativas de código); **R-89/R-90** — pagamento (convite a pagar de novo;
 pedido sem saída com sessão vencida/desconhecida); **R-52** (produção sem política de IP: o servidor passará a recusar
 subir quando o PR #30 entrar); **R-07** (e-mail real), **R-08** (LGPD), **R-23** (alertas) e os contratos **K1/K6** do Checkout Pro.
