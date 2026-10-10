@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 14:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 15:30 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,15 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**Desde 14:50 UTC:**
+- **#26 integrado** (`da25036`): visual aprovado pelo dono (~14:55, registrado no PR), conferência APROVADA, CI verde.
+- **Main `da25036` levada a #25 (`90b0e8f`, CI verde; 130/130 local), #27 (`2cb54b6`) e documentação (`93b4992`).**
+- **#27:** a revisão (`ca0e76e`) deu CORREÇÃO OBRIGATÓRIA (A1: token real cobraria de verdade e o guia dizia o contrário;
+  A2: CRLF no Windows; A3–A9: guia × código, foto, volumes, marcador). Corrigido em `1999980` e validado no Docker real,
+  inclusive scripts em CRLF dentro da imagem. Re-revisão pedida ao mesmo revisor (`aed560868f183243c`).
+- **Docs:** R-81 (demo não distingue token de teste × real), reserva de migrations da IA no START_HERE §10 (`21b8b31`).
+- **Armadilha:** o cache de build do Docker encheu o disco (22 GB): `docker builder prune -af` depois de cada validação.
 
 **Desde 14:15 UTC:**
 - O processo da sessão reiniciou ~14:25 UTC (Postgres e `dockerd` caíram: `service postgresql start`; `nohup dockerd &`).
