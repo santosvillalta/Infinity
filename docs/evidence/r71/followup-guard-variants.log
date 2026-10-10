@@ -1,0 +1,39 @@
+# R-71 — teste estático de quem emite permissão de pedido: 15 desvios, lógica anterior × lógica nova
+# sonda: réplica literal da lógica de src/modules/orders/__tests__/order-access-callers.test.ts sobre uma CÓPIA de src/,
+# um desvio por vez. PASSA = o teste fica verde (desvio NÃO pego); FALHA = o teste pega o desvio.
+
+## ANTES (lógica de ac07717: procura a chamada "addOwnedOrder(", pula pastas generated/ e __tests__, só .ts/.tsx)
+baseline: PASSA
+A import com alias: PASSA
+B import * as OA; OA.addOwnedOrder(: FALHA (pega: src/app/(storefront)/novo/actions.ts)
+C passada como valor (const f = addOwnedOrder): PASSA
+C2 valor em reduce(addOwnedOrder, raw): PASSA
+D reexport com alias + chamada: PASSA
+E reexport simples + chamada: FALHA (pega: src/app/(storefront)/novo/actions.ts)
+F chamada em .tsx: FALHA (pega: src/app/(storefront)/novo/page.tsx)
+G addOwnedOrder.call(: PASSA
+H nova action exportada em arquivo PERMITIDO: PASSA
+I wrapper exportado em order-access.ts: PASSA
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pega: src/app/(storefront)/pedido/[id]/actions.ts)
+K chamada em .js: PASSA
+L pasta de rota chamada generated/: PASSA
+M addOwnedOrder?.(: PASSA
+N chamada multilinha addOwnedOrder\n(: FALHA (pega: src/app/(storefront)/novo/actions.ts)
+
+## DEPOIS (conta toda menção do nome em src/, exceto o client do Prisma e arquivos *.test.*; contagem exata por arquivo)
+baseline: PASSA
+A import com alias: FALHA (pega: src/app/(storefront)/novo/actions.ts=1)
+B import * as OA; OA.addOwnedOrder(: FALHA (pega: src/app/(storefront)/novo/actions.ts=1)
+C passada como valor (const f = addOwnedOrder): FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
+C2 valor em reduce(addOwnedOrder, raw): FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
+D reexport com alias + chamada: FALHA (pega: src/modules/orders/grants.ts=1)
+E reexport simples + chamada: FALHA (pega: src/app/(storefront)/novo/actions.ts=2, src/modules/orders/grants.ts=1)
+F chamada em .tsx: FALHA (pega: src/app/(storefront)/novo/page.tsx=2)
+G addOwnedOrder.call(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
+H nova action exportada em arquivo PERMITIDO: FALHA (pega: src/app/(storefront)/meus-pedidos/actions.ts=3)
+I wrapper exportado em order-access.ts: FALHA (pega: src/modules/orders/order-access.ts=4)
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pega: src/app/(storefront)/pedido/[id]/actions.ts=1)
+K chamada em .js: FALHA (pega: src/app/(storefront)/novo/actions.js=2)
+L pasta de rota chamada generated/: FALHA (pega: src/app/(storefront)/generated/actions.ts=2)
+M addOwnedOrder?.(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
+N chamada multilinha addOwnedOrder\n(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
