@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { runReadiness, type Check } from "@/modules/ops/readiness";
 import { readinessStatusLabels } from "@config/labels";
@@ -24,7 +24,7 @@ function Tabela({ itens, caption }: { itens: Check[]; caption: string }) {
 
 /** O que falta para vender, separado entre o que o lojista resolve no painel e o que depende de infraestrutura. */
 export default async function StatusPage() {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   requirePermission(user, "settings.write");
   const r = await runReadiness();
   const comercial = r.checks.filter((c) => c.scope === "comercial");

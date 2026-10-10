@@ -66,5 +66,10 @@
   "engines": {
     "node": ">=22.12 <23",
     "pnpm": ">=9.15 <10"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "next@15.5.25": "patches/next@15.5.25.patch"
+    }
   }
 }

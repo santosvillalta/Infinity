@@ -54,6 +54,25 @@ export const envSchema = z.object({
    * 26C.3 (R-12) — tempo máximo de cada chamada HTTP ao gateway de pagamento (ms). Estourou = chamada abortada e resultado
    * DESCONHECIDO (nunca "falhou"): o estorno fica reservado até a conciliação. Padrão 20 s; 3–60 s.
    */
+  /**
+   * Checkout Pro (hospedado pelo Mercado Pago) — DESLIGADO por padrão. Ligar exige também o ambiente e a conta ESPERADOS
+   * abaixo, definidos pelo dono a partir do painel ANTES da operação; o que o gateway devolve (live_mode, collector_id,
+   * /users/me) só CONFERE essa configuração, nunca a define. Ver docs/CHECKOUT_PRO.md.
+   */
+  CHECKOUT_PRO_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  /**
+   * Cobrança DIRETA pela API (Pix/boleto/cartão gerados no próprio site — R-37). DESLIGADA por padrão: decisão do dono
+   * (10/10/2026) — todo pagamento é feito na página do Mercado Pago (Checkout Pro). Desligada, `payOrder` recusa NO SERVIDOR
+   * e as telas não a oferecem; se o Checkout Pro também não estiver pronto, o pedido fica com pagamento indisponível — nunca
+   * com um caminho alternativo de cobrança. Ligar só por decisão explícita (as suítes antigas da R-37 a ligam nos testes).
+   */
+  PAYMENT_DIRECT_CHARGE_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  /** Ambiente em que esta instalação opera: homologation (contas de teste) ou production. Não é o `live_mode` do gateway. */
+  MP_EXPECTED_ENVIRONMENT: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["homologation", "production"]).optional()),
+  /** Gateway do Checkout Pro: "real" (Mercado Pago) ou "fixture" (TESTE de E2E/prévia — recusado em produção; readiness acusa). */
+  CHECKOUT_PRO_GATEWAY_MODE: z.enum(["real", "fixture"]).default("real"),
+  /** Id numérico da conta vendedora esperada (o `id` de /users/me e o `collector_id` da preferência). Não é segredo. */
+  MP_EXPECTED_ACCOUNT_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().regex(/^\d{1,20}$/).optional()),
   PAYMENT_GATEWAY_TIMEOUT_MS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(3_000).max(60_000).default(20_000)),
   /**
    * 26C.1 (R-01) — de onde vem o IP do cliente. Header de encaminhamento só vale se a INFRAESTRUTURA garante quem o

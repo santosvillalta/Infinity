@@ -1,0 +1,51 @@
+Diagnóstico (6fc83e7, 4 processos de CPU em segundo plano, nproc=4): 60 rodadas do cenário numa execução.
+Vigia: se o portão (n === 4) não abrir em 2 s, a rodada é marcada 'travada' e o portão é liberado para registrar o resultado.
+
+Rodadas: 60 · travadas: 1
+
+contagem | travou | consultas a getCharge | verificação manual (status/code) | retorno (code)
+      40 | False  |                     4 | done/ok:1/0                      | ok:1/0
+      15 | False  |                     4 | done/ok:0/0                      | ok:1/0
+       3 | False  |                     4 | done/ok:1/0                      | ok:0/0
+       1 | False  |                     4 | done/ok:0/0                      | ok:0/0
+       1 | True   |                     3 | skipped/not_due                  | ok:1/0
+
+Rodada travada (completa):
+{
+ "round": 31,
+ "hung": true,
+ "getChargeCalls": 3,
+ "callers": [
+  "observeChargeById",
+  "discoverSessionCharges",
+  "observeChargeById"
+ ],
+ "webhook": {
+  "accepted": true,
+  "duplicated": false,
+  "processed": true,
+  "httpStatus": 200,
+  "paymentId": "158824d1-5ace-44b6-98bd-c90e84cc2771"
+ },
+ "retorno": {
+  "status": "checked",
+  "code": "ok:1/0"
+ },
+ "manual": {
+  "status": "skipped",
+  "code": "not_due",
+  "candidates": 0,
+  "linked": 0,
+  "held": 0,
+  "stale": 0,
+  "errors": 0,
+  "complete": true
+ },
+ "job": {
+  "handled": true,
+  "reason": "stale",
+  "paymentId": null
+ },
+ "observations": 2,
+ "stale": 1
+}

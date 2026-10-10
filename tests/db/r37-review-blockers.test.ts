@@ -451,7 +451,11 @@ describe("cobrança ADICIONAL (order_already_paid): estorno nunca afeta o pagame
     fake.providerRefunds.set(x.charge.externalId, [{ providerRefundId: "r1", amountCents: 3_000, status: "approved", createdAt: new Date() }]);
     expect(await Exc.verifyExceptionAtGateway(admin, ex.id)).toMatchObject({ resolved: false, code: "refund_amount_unconfirmed" });
     expect(await db.paymentException.findUniqueOrThrow({ where: { id: ex.id } })).toMatchObject({ status: "open" });
-    expect((await db.payment.findUniqueOrThrow({ where: { id: x.old.id } })).status).toBe("approved");   // nada aplicado sem prova
+    // R-38 (6ª revisão): a lista REAL da cobrança entra pelo caminho comum de evidência (por id): R$ 30 aprovados ⇒ a cobrança
+    // fica PARCIALMENTE estornada (verdade parcial); a exceção continua aberta e nenhum efeito terminal é aplicado sem prova
+    expect((await db.payment.findUniqueOrThrow({ where: { id: x.old.id } })).status).toBe("partially_refunded");
+    expect(await db.providerRefundObservation.count({ where: { paymentId: x.old.id, providerRefundId: "r1", amountCents: 3_000, status: "approved" } })).toBe(1);
+    expect((await db.$queryRaw<{ due: boolean }[]>`SELECT refund_effects_due_at IS NOT NULL AS due FROM payments WHERE id = ${x.old.id}::uuid`)[0].due).toBe(false);
     await legitUntouched(x);
   });
 });

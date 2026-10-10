@@ -1,0 +1,63 @@
+sha: 6fc83e7 docs: correções da homologação local (A-1…A-10), roteiro (A-9), riscos R-44/R-45 e análise do A-4
+carga: 4 processos de CPU; nproc=4; filtro: CONCORRÊNCIA: webhook; rodadas: 60
+rodada 1: passou
+rodada 2: passou
+rodada 3: passou
+rodada 4: passou
+rodada 5: passou
+rodada 6: passou
+rodada 7: passou
+rodada 8: passou
+rodada 9: passou
+rodada 10: passou
+rodada 11: passou
+rodada 12: passou
+rodada 13: passou
+rodada 14: passou
+rodada 15: passou
+rodada 16: passou
+rodada 17: passou
+rodada 18: passou
+rodada 19: passou
+rodada 20: passou
+rodada 21: passou
+rodada 22: FALHOU —      → Test timed out in 5000ms.
+rodada 23: passou
+rodada 24: passou
+rodada 25: passou
+rodada 26: passou
+rodada 27: passou
+rodada 28: passou
+rodada 29: passou
+rodada 30: passou
+rodada 31: passou
+rodada 32: FALHOU —      → Test timed out in 5000ms.
+rodada 33: passou
+rodada 34: passou
+rodada 35: passou
+rodada 36: passou
+rodada 37: passou
+rodada 38: passou
+rodada 39: passou
+rodada 40: passou
+rodada 41: passou
+rodada 42: passou
+rodada 43: passou
+rodada 44: passou
+rodada 45: passou
+rodada 46: passou
+rodada 47: passou
+rodada 48: passou
+rodada 49: passou
+rodada 50: passou
+rodada 51: passou
+rodada 52: passou
+rodada 53: passou
+rodada 54: passou
+rodada 55: passou
+rodada 56: passou
+rodada 57: passou
+rodada 58: passou
+rodada 59: passou
+rodada 60: passou
+RESUMO: 58 passaram, 2 falharam (de 60)

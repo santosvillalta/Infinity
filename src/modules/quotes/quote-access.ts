@@ -10,7 +10,7 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { customerAccount } from "@config/customer-account";
-import { accessGrantMac } from "@/modules/customers/customer-auth.service";
+import { accessGrantMac } from "@/lib/access-grant";
 
 const C = customerAccount.quoteAccess;
 export const QUOTES_COOKIE = C.cookie;

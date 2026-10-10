@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  next@15.5.25:
+    hash: 2f2ztgwkmzcltjgb5xeu3fvmwy
+    path: patches/next@15.5.25.patch
+
 importers:
 
   .:
@@ -34,10 +39,10 @@ importers:
         version: 1.47.0(react@19.1.0)
       next:
         specifier: 15.5.25
-        version: 15.5.25(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+        version: 15.5.25(patch_hash=2f2ztgwkmzcltjgb5xeu3fvmwy)(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       next-auth:
         specifier: 5.0.0-beta.32
-        version: 5.0.0-beta.32(next@15.5.25(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0)
+        version: 5.0.0-beta.32(next@15.5.25(patch_hash=2f2ztgwkmzcltjgb5xeu3fvmwy)(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0)
       pg:
         specifier: ^8.23.0
         version: 8.23.0
@@ -5174,13 +5179,13 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next-auth@5.0.0-beta.32(next@15.5.25(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0):
+  next-auth@5.0.0-beta.32(next@15.5.25(patch_hash=2f2ztgwkmzcltjgb5xeu3fvmwy)(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0):
     dependencies:
       '@auth/core': 0.41.3
-      next: 15.5.25(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      next: 15.5.25(patch_hash=2f2ztgwkmzcltjgb5xeu3fvmwy)(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       react: 19.1.0
 
-  next@15.5.25(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
+  next@15.5.25(patch_hash=2f2ztgwkmzcltjgb5xeu3fvmwy)(@playwright/test@1.51.1)(@types/node@20.19.43)(react-dom@19.1.0(react@19.1.0))(react@19.1.0):
     dependencies:
       '@next/env': 15.5.25
       '@swc/helpers': 0.5.15

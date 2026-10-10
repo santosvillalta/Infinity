@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { ValidationError } from "@/lib/errors";
 import { getChannelDetail, analyticsInput, CHANNELS } from "@/modules/analytics/analytics.service";
 import { resolveRange } from "@/modules/insights/insights.service";
@@ -12,7 +12,7 @@ import { FunnelView, pct1 } from "@/components/admin/analytics-ui";
 export const dynamic = "force-dynamic";
 
 export default async function ChannelPage({ params, searchParams }: { params: Promise<{ canal: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { canal } = await params;
   if (!CHANNELS.includes(canal as (typeof CHANNELS)[number])) notFound();
   let f = analyticsInput.parse(await searchParams); let erro: string | null = null;

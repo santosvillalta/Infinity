@@ -306,7 +306,7 @@ export async function getOrderConfirmation(orderId: string) {
     where: { id: orderId },
     select: { id: true, number: true, status: true, placedAt: true, subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, customerSnapshot: true, shippingAddress: true, shippingSelected: true, notesCustomer: true,
       items: { select: { nameSnapshot: true, skuSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true } },
-      reservations: { select: { expiresAt: true, status: true }, where: { status: ReservationStatus.active }, take: 1 } },
+      reservations: { select: { expiresAt: true, status: true }, where: { status: ReservationStatus.active }, orderBy: { expiresAt: "asc" }, take: 1 } },
   });
   if (!o) return null;
   const { reservations, ...rest } = o;

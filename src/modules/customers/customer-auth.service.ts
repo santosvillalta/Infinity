@@ -17,6 +17,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
+import { serverSecret } from "@/lib/access-grant";
 import { env } from "@config/env";
 import { customerAccount } from "@config/customer-account";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -68,16 +69,14 @@ export function resetCustomerAuthLimitsForTests(ip: string, email?: string, cust
 }
 
 // ---------------------------------------------------------------- segredos
-let processKey: string | null = null;
 function secret(): string {
-  // em produção AUTH_SECRET/APP_ENCRYPTION_KEY são obrigatórios (config/env); em dev sem eles, chave do processo
-  return env.AUTH_SECRET ?? env.APP_ENCRYPTION_KEY ?? (processKey ??= randomBytes(32).toString("hex"));
+  // fonte única em lib/access-grant (também assina as permissões de pedido do R-71): AUTH_SECRET/APP_ENCRYPTION_KEY,
+  // obrigatórios em produção (config/env); em dev sem eles, chave do processo
+  return serverSecret();
 }
 /** `subjectId`: o pedido (order_lookup) ou o orçamento (quote_access) a que o código está preso; a finalidade entra no HMAC */
 const codeHash = (purpose: Purpose, email: string, code: string, subjectId: string | null) =>
   createHmac("sha256", secret()).update(`${purpose}|${email}|${subjectId ?? ""}|${code}`).digest("hex");
-/** SEC-01: assinatura de permissões guardadas em cookie (rótulo distinto dos códigos → nunca colide com um codeHash) */
-export const accessGrantMac = (payload: string) => createHmac("sha256", secret()).update(`grant|${payload}`).digest("base64url");
 export const sessionTokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));

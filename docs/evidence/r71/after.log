@@ -1,0 +1,33 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 /home/user/Infinity
+
+stdout | tests/db/r71-order-access.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão emitida pelo servidor (checkout / código de consulta) abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão vencida é ignorada; prazo maior que o emitido é recusado
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/r71-order-access.test.ts (8 tests) 1712ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  05:06:40
+   Duration  2.97s (transform 700ms, setup 34ms, collect 964ms, tests 1.71s, environment 0ms, prepare 53ms)
+

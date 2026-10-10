@@ -1,0 +1,31 @@
+// SONDA TEMPORÁRIA (não versionada como teste): reproduz o A-5 no SHA b9a8cf9 e mede o dano.
+import { afterAll, beforeAll, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
+import { RefundMP } from "./helpers/fake-mp-refunds";
+import * as Pay from "@/modules/payments/payments.service";
+import * as Refunds from "@/modules/payments/refunds.service";
+import * as CS from "@/modules/payments/checkout-sessions.service";
+const A = { id: "", email: "a5.probe@exemplo.com" };
+beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
+afterAll(async () => { Pay.setGatewayForTests(null); await truncateAll(); await db.$disconnect(); });
+it("sonda A-5 (cobrança direta, Checkout Pro desligado)", async () => {
+  const mp = new RefundMP(); Pay.setGatewayForTests(mp);
+  const o = await orderFor(A.id, A.email, "paid"); const ext = "8559999001";
+  await db.payment.updateMany({ where: { orderId: o.orderId }, data: { amountCents: 10_000, externalId: ext } }); mp.paidOf.set(ext, 10_000);
+  const p = await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } });
+  const log = (...x: unknown[]) => console.log("[SONDA]", ...x);
+  log("checkoutProSetup().enabled =", CS.checkoutProSetup().enabled);
+  mp.refundModes = ["exec_timeout"];
+  const r = await Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: p.id, reason: "adjustment", amountCents: 4_000, idempotencyKey: "probe-a5-0001" });
+  mp.ledger.get(ext)!.at(-1)!.hidden = true;
+  log("1) POST executado, resposta perdida:", r.status, "| dinheiro que saiu no gateway =", mp.moneyOut(ext), "| listagem =", JSON.stringify(await mp.listRefunds(ext)));
+  log("   exposição antes =", (await Refunds.paymentExposure(db, p.id)).exposure);
+  const later = new Date(Date.now() + 61 * 60_000);
+  const out = await Refunds.closeUnknownRefund(admin, r.refundId, { justification: "Conferido no painel: o estorno não aparece na lista.", externalEvidence: "Painel MP 10/10, Ana" }, later);
+  const row = await db.paymentRefund.findUniqueOrThrow({ where: { id: r.refundId } });
+  log("2) closeUnknownRefund após 61 min:", JSON.stringify(out), "| linha =", row.status, row.failureCode, "| exposição depois =", (await Refunds.paymentExposure(db, p.id)).exposure);
+  mp.configured = false;
+  const m = await Refunds.requestRefund(admin, { orderId: o.orderId, paymentId: p.id, reason: "adjustment", amountCents: 10_000, idempotencyKey: "probe-a5-0002" });
+  log("3) estorno MANUAL de R$ 100,00 aceito?", m.status, m.amountCents, "| total devolvível ao cliente = R$", (mp.moneyOut(ext) + m.amountCents) / 100, "(pago R$ 100,00)");
+});

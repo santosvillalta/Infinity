@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getCompany } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
@@ -7,7 +7,7 @@ import { saveCompanyAction } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function CompanyPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const fields = await getCompany(user);
   const pendentes = fields.filter((f) => f.pending).length;

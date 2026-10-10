@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/admin/ui";
 
 /** Custo por unidade base, vigente hoje. Informar novo custo cria nova vigência (a partir de agora); o passado não muda. */
 export default async function CostsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = (await currentUser())!; requirePermission(user, "costs.read");
+  const user = await requireCurrentUser(); requirePermission(user, "costs.read");
   const { erro, ok } = await searchParams; const canWrite = user.permissions.includes("costs.write");
   const products = await db.product.findMany({ where: { deletedAt: null }, select: { id: true, sku: true, name: true, kind: true, baseUnit: true }, orderBy: { sku: "asc" } });
   const rows = await Promise.all(products.map(async (p) => ({ ...p, cost: p.kind === "bundle" ? await bundleCostAt(p.id) : await costAt(p.id) })));

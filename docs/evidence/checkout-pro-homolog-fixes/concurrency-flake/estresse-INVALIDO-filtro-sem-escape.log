@@ -1,0 +1,23 @@
+sha: 675c9f6 Checkout Pro (A-10): E2E do pós-venda — cancelamento aprovado de pedido do Checkout Pro só com a orientação
+carga: 4 processos de CPU; nproc=4; filtro: CONCORRÊNCIA (determinística); rodadas: 20
+rodada 1: FALHOU — 
+rodada 2: FALHOU — 
+rodada 3: FALHOU — 
+rodada 4: FALHOU — 
+rodada 5: FALHOU — 
+rodada 6: FALHOU — 
+rodada 7: FALHOU — 
+rodada 8: FALHOU — 
+rodada 9: FALHOU — 
+rodada 10: FALHOU — 
+rodada 11: FALHOU — 
+rodada 12: FALHOU — 
+rodada 13: FALHOU — 
+rodada 14: FALHOU — 
+rodada 15: FALHOU — 
+rodada 16: FALHOU — 
+rodada 17: FALHOU — 
+rodada 18: FALHOU — 
+rodada 19: FALHOU — 
+rodada 20: FALHOU — 
+RESUMO: 0 passaram, 20 falharam (de 20)

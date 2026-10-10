@@ -57,7 +57,8 @@ export interface PaymentGateway {
   findPaymentsByReference(externalReference: string): Promise<PaymentStatusResult[]>;
   /** `idempotencyKey` (Etapa 25): uma chave POR estorno do ledger — dois estornos parciais de mesmo valor não colidem. */
   refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult>;
-  /** Estornos do pagamento no gateway (26C.3 — conciliação de resultado desconhecido). Só CONSULTA: nunca cria estorno. */
+  /** Estornos do pagamento no gateway (26C.3 — conciliação de resultado desconhecido). Só CONSULTA: nunca cria estorno.
+   *  R-38: devolve a lista COMPLETA ou lança `GatewayCallError("unknown")` (item ilegível = lista incompleta = inconclusiva). */
   listRefunds(externalId: string): Promise<ProviderRefund[]>;
   cancel(externalId: string): Promise<void>;
   /** Valida assinatura do webhook e devolve o id do recurso a consultar. Nunca confia no corpo. */

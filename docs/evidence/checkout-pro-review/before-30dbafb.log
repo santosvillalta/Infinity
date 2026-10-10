@@ -1,0 +1,50 @@
+# ANTES — código de 30dbafb (re-conferência: reserva vencida dependia do job; link mínimo de 60 s sem horário); comando: vitest run tests/db/checkout-pro-sessions.test.ts -t "revisão do PR #9"
+
+ RUN  v2.1.9 <worktree>
+
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+ ❯ tests/db/checkout-pro-sessions.test.ts (32 tests | 2 failed | 28 skipped) 2239ms
+   × 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 317ms
+     → expected { …(5) } to be an instance of ReservationEndingError
+   × 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 131ms
+     → A separação dos itens deste pedido está terminando. Aguarde um minuto e clique em pagar de novo. Nada foi cobrado.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+AssertionError: expected { …(5) } to be an instance of ReservationEndingError
+ ❯ tests/db/checkout-pro-sessions.test.ts:342:17
+    340|     const calls = fake.calls + fake.accountCalls;
+    341|     const err = await CS.openCheckoutSession(o2.orderId).catch((e: Err…
+    342|     expect(err).toBeInstanceOf(CS.ReservationEndingError);
+       |                 ^
+    343|     expect((err as Error).message).toContain(`termina às ${ending.toLo…
+    344|     expect(await sessions(o2.orderId)).toHaveLength(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros
+ReservationEndingError: A separação dos itens deste pedido está terminando. Aguarde um minuto e clique em pagar de novo. Nada foi cobrado.
+ ❯ src/modules/payments/checkout-sessions.service.ts:236:95
+
+ ❯ Proxy._transactionWithCallback ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Module.openCheckoutSession src/modules/payments/checkout-sessions.service.ts:223:19
+ ❯ tests/db/checkout-pro-sessions.test.ts:352:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed | 28 skipped (32)
+   Start at  07:15:51
+   Duration  3.72s (transform 868ms, setup 26ms, collect 1.20s, tests 2.24s, environment 0ms, prepare 60ms)
+
