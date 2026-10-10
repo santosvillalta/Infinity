@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 16:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 17:00 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,61 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**17:00 UTC — PR de documentação aberto: #28** (branch `claude/epic-hypatia-s4336i`, head `45913d5`). Revisão independente
+rodando; CI. **`docs/` reorganizado por categoria** — PARA A SESSÃO DA IA (`claude/infinity-ai-integration`): depois do merge do
+#28, ao trazer a `main`, o git segue as renomeações; referências NOVAS da branch da IA a `docs/<arquivo>.md` precisam do caminho
+novo (tabela abaixo). Conferir com `python3 scripts/dev/check-doc-links.py`. Migrations aplicadas e `docs/evidence/` mantêm os
+caminhos antigos de propósito. `docs/rollback/` e `docs/evidence/` não mudaram de lugar.
+
+<details><summary>Movimentos (antes → agora, 42 arquivos)</summary>
+
+| Antes | Agora |
+|---|---|
+| `docs/00-RECONCILIACAO.md` | `docs/01-negocio-e-dados/00-RECONCILIACAO.md` |
+| `docs/01-ANALISE-DADOS.md` | `docs/01-negocio-e-dados/01-ANALISE-DADOS.md` |
+| `docs/02-ARQUITETURA.md` | `docs/02-arquitetura/02-ARQUITETURA.md` |
+| `docs/03-MODELO-DADOS.md` | `docs/02-arquitetura/03-MODELO-DADOS.md` |
+| `docs/04-PLANO-IMPLEMENTACAO.md` | `docs/07-lancamento/04-PLANO-IMPLEMENTACAO.md` |
+| `docs/05-DADOS-PENDENTES.md` | `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md` |
+| `docs/06-PRINCIPIOS-UX.md` | `docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md` |
+| `docs/BUG_TRIAGE.md` | `docs/06-riscos-e-bugs/BUG_TRIAGE.md` |
+| `docs/CHECKOUT_PRO.md` | `docs/04-pagamentos/CHECKOUT_PRO.md` |
+| `docs/CORE_PLATFORM_MAP.md` | `docs/02-arquitetura/CORE_PLATFORM_MAP.md` |
+| `docs/CURRENT_STATE.md` | `docs/00-comece-aqui/CURRENT_STATE.md` |
+| `docs/HANDOFF_24B3.md` | `docs/08-historico/HANDOFF_24B3.md` |
+| `docs/HANDOFF_25.md` | `docs/08-historico/HANDOFF_25.md` |
+| `docs/HANDOFF_26.md` | `docs/08-historico/HANDOFF_26.md` |
+| `docs/HANDOFF_26A.md` | `docs/08-historico/HANDOFF_26A.md` |
+| `docs/HANDOFF_26C.md` | `docs/08-historico/HANDOFF_26C.md` |
+| `docs/HOMOLOGACAO_LOCAL_RESULTADOS.md` | `docs/04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md` |
+| `docs/HOMOLOGACAO_R06.md` | `docs/04-pagamentos/HOMOLOGACAO_R06.md` |
+| `docs/LAUNCH_READINESS.md` | `docs/07-lancamento/LAUNCH_READINESS.md` |
+| `docs/NEXT_STEPS.md` | `docs/00-comece-aqui/NEXT_STEPS.md` |
+| `docs/ORCAMENTO_MANUTENCAO_UX.md` | `docs/03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md` |
+| `docs/PRODUCTION_ROLLOUT_PLAN.md` | `docs/07-lancamento/PRODUCTION_ROLLOUT_PLAN.md` |
+| `docs/R-33_R-57_IP_CONFIAVEL.md` | `docs/05-seguranca/R-33_R-57_IP_CONFIAVEL.md` |
+| `docs/R-71_ACESSO_PEDIDO.md` | `docs/05-seguranca/R-71_ACESSO_PEDIDO.md` |
+| `docs/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md` | `docs/05-seguranca/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md` |
+| `docs/REVERSIBILITY_POLICY.md` | `docs/05-seguranca/REVERSIBILITY_POLICY.md` |
+| `docs/RISK_REGISTER.md` | `docs/06-riscos-e-bugs/RISK_REGISTER.md` |
+| `docs/RODAR_LOCAL.md` | `docs/00-comece-aqui/RODAR_LOCAL.md` |
+| `docs/SEC-01B_ORCAMENTOS_POR_EMAIL.md` | `docs/05-seguranca/SEC-01B_ORCAMENTOS_POR_EMAIL.md` |
+| `docs/SEC-01_ORCAMENTO_PUBLICO.md` | `docs/05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md` |
+| `docs/SECURITY_BASELINE.md` | `docs/05-seguranca/SECURITY_BASELINE.md` |
+| `docs/SECURITY_HARDENING_PLAN.md` | `docs/05-seguranca/SECURITY_HARDENING_PLAN.md` |
+| `docs/START_HERE.md` | `docs/00-comece-aqui/START_HERE.md` |
+| `docs/THREAT_MODEL_ADMIN.md` | `docs/05-seguranca/THREAT_MODEL_ADMIN.md` |
+| `docs/admin-estoque.md` | `docs/03-funcionalidades/admin-estoque.md` |
+| `docs/admin-precos.md` | `docs/03-funcionalidades/admin-precos.md` |
+| `docs/admin-produtos.md` | `docs/03-funcionalidades/admin-produtos.md` |
+| `docs/auth-admin.md` | `docs/03-funcionalidades/auth-admin.md` |
+| `docs/banco.md` | `docs/02-arquitetura/banco.md` |
+| `docs/carrinho.md` | `docs/03-funcionalidades/carrinho.md` |
+| `docs/loja-publica.md` | `docs/03-funcionalidades/loja-publica.md` |
+| `docs/seed.md` | `docs/02-arquitetura/seed.md` |
+
+</details>
 
 **16:30 UTC — #25 integrado (`13a6eee`)**: revisão independente (reiniciada às 15:55) APROVADO COM RISCO RESIDUAL
 DOCUMENTADO; condição D (R-52 reescrito: sem `CLIENT_IP_SOURCE`, nenhum limite por IP funciona, loja e painel) em `c3f7da2`;
