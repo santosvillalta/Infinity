@@ -78,8 +78,8 @@
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | Checkout Pro: validade do pagamento = reserva + 30 min e a reserva não é estendida → pagamento tardio possível (realoca ou exceção visível); se o MP respeita a validade é K2 | homologação (K2/H-04) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| **R-83** (HIGH) | a prontidão pode dizer PRONTO sem fiscal, backup e alertas | PR de bloqueios de produção (fila, ordem 4) |
-| R-84, R-85, R-86 | identidade do runtime / `homologation` em produção; segredo público aceito na subida; cobrança direta só aviso | PR de bloqueios de produção (fila, ordem 4) |
+| R-83, R-85, R-86 | **corrigidos no código** (PR dos bloqueios de produção): prontidão com `FISCAL`, `BACKUP_RESTORE` e `ALERTS`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada BLOQUEADA na prontidão em produção (resíduo: a flag ainda liga a cobrança no app — R-86) | `FISCAL` só com o Stage 27; datas de backup e alertas só depois de fazer |
+| R-84 | **mitigado** (mesmo PR): `RUNTIME` na prontidão; Checkout Pro `homologation` só no servidor `APP_ENV=homologation`; scripts só em banco `_test` | resíduo: o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente com `NODE_ENV=development` (que deixa worker e scripts como "não produção"); só o `pnpm ops:readiness` rodado com o MESMO arquivo do worker denuncia |
 | R-87, R-88 | checkout sem login altera conta confirmada; sem teto de tentativas de código | decididos pelo dono (~20:05); PRs próprios (rito completo) |
 | R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) |
 | R-91 – R-98 | baixos da revisão do sistema | depois dos anteriores |
@@ -98,10 +98,9 @@ Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28, #29, #30 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria; UI/UX; R-52 | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
-| 2 | este PR | registro dos achados da revisão do sistema (R-83 – R-98) e status corrigidos | revisão; CI |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28, #29, #30, #31 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria; UI/UX; R-52; registro R-83 – R-98 | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
 | 3 | #32 | R-82: testes e rótulo da auditoria do #25 (autorizado) | revisão independente; CI |
-| 4 | (a abrir) | bloqueios de produção: R-83, R-84, R-85, R-86 | — |
+| 4 | este PR | bloqueios de produção: R-83, R-84, R-85, R-86 | revisão independente (`infinity-reviewer` + `infinity-financial-review`); CI |
 | 5 | (a abrir) | R-87, R-88 (decididos), R-90 (procedimento), R-89 (aprovação visual) | — |
 | 6 | (a abrir) | "Entrar com o Google" para clientes (pedido do dono, ~20:15; depois de R-87 e R-88) | rito completo; aprovação visual do botão |
 | 7 | (a abrir) | baixos R-91 – R-98 | — |

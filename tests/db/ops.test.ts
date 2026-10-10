@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +22,7 @@ import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 /** Valores sentinela: se aparecerem em qualquer saída, houve vazamento. */
 const SEGREDOS = { AUTH_SECRET: "SENTINELA-AUTH-SECRET-0123456789-abcdef", MP_ACCESS_TOKEN: "APP_USR-SENTINELA-TOKEN-999", MP_WEBHOOK_SECRET: "SENTINELA-WEBHOOK-777",
-  RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
+  RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: randomBytes(32).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
 const ENV_PRODUCAO = { DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br", AUTH_URL: "https://loja.dominio-real.com.br",
   EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", CLIENT_IP_SOURCE: "x-real-ip", MP_HOMOLOGATED_AT: "2026-10-15", ...SEGREDOS };
 
@@ -69,7 +70,7 @@ describe("Etapa 22 — readiness", () => {
     expect(s("SITE_URL")).toMatchObject({ status: "BLOCKED", detail: "não usa HTTPS" });
   });
 
-  it("com credenciais, domínio, dados legais, catálogo completo, frete e admin forte, não sobra BLOCKED", async () => {
+  it("com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83)", async () => {
     // dados de TESTE, criados só nesta suíte para provar que o verificador libera quando tudo existe
     const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
     const off = await db.productOffer.findFirstOrThrow({ where: { productId: pix.id, packQty: 100 } });
@@ -87,13 +88,17 @@ describe("Etapa 22 — readiness", () => {
     // (contratos K1–K8 comprovados e valores observados de K6 registrados por mudança de código revisada), aqui simulada
     setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
       observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
-    const r = await runReadiness({ ...ENV_PRODUCAO, CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
+    // R-83/R-84: runtime de produção declarado e as provas de backup e alertas registradas por data
+    const r = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", BACKUP_RESTORE_PROVEN_AT: "2026-10-09", ALERTS_CONFIGURED_AT: "2026-10-09",
+      CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
       .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));
-    expect(r.checks.filter((c) => c.status === "BLOCKED")).toEqual([]);
+    // o go-live continua impossível até a emissão fiscal existir (Stage 27): é o objetivo do R-83
+    expect(r.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id)).toEqual(["FISCAL"]);
+    expect(r.checks.find((c) => c.id === "RUNTIME")).toMatchObject({ status: "READY" });
     expect(r.checks.find((c) => c.id === "PAYMENT_PATH")).toMatchObject({ status: "READY" });
     expect(r.checks.find((c) => c.id === "CATALOG_READY")).toMatchObject({ status: "READY", detail: expect.stringMatching(/^1 produto/) });
-    expect(["READY", "WARNING"]).toContain(r.status);
-    expect(formatReadiness(r)).toContain("READY FOR PRODUCTION");
+    expect(r.status).toBe("BLOCKED");
+    expect(formatReadiness(r)).toContain("BLOCKED FOR PRODUCTION");
   });
 
   it("allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear", async () => {
@@ -129,7 +134,7 @@ describe("Etapa 22 — guardas de produção", () => {
     expect(isProductionRuntime({ NODE_ENV: "production", APP_ENV: "e2e" })).toBe(false);
     expect(isProductionRuntime({ NODE_ENV: "development" })).toBe(false);
     expect(() => assertNotProduction("publish-demo", { NODE_ENV: "production" })).toThrow(/bloqueado em produção/);
-    expect(() => assertNotProduction("publish-demo", { NODE_ENV: "production", APP_ENV: "e2e" })).not.toThrow();
+    expect(() => assertNotProduction("publish-demo", { NODE_ENV: "production", APP_ENV: "e2e", DATABASE_URL: "postgresql://u:p@localhost:5432/infinity_store_test" })).not.toThrow();
   });
 
   it("senha fraca/de desenvolvimento do administrador é recusada em produção", () => {
