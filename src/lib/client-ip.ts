@@ -85,3 +85,12 @@ export function rateLimitIpKey(headers: HeaderBag, policy: ClientIpPolicy = clie
   if (parts.length < policy.hops) { warnMisconfig("short-chain"); return unresolved; }
   return normalizeIp(parts[parts.length - policy.hops]) ?? (warnMisconfig("malformed"), unresolved);
 }
+
+/**
+ * Contexto do LOGIN DO PAINEL (R-57; R-82: uma função só, para a ligação ser testável). `ip` = IP de origem confiável ou null
+ * (vai para a AUDITORIA); `limitKey` = chave das camadas de IP (`rateLimitIpKey`: com política, header recusado nunca pula a
+ * camada); `userAgent` cortado em 300 caracteres.
+ */
+export function adminLoginContext(headers: HeaderBag): { ip: string | null; limitKey: string | null; userAgent: string | null } {
+  return { ip: resolveClientIp(headers).ip, limitKey: rateLimitIpKey(headers), userAgent: headers.get("user-agent")?.slice(0, 300) ?? null };
+}

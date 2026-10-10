@@ -1,0 +1,17 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r82-ip-followup.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/r82-ip-followup.test.ts (10 tests) 2082ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > IPv4 e IPv6 da cauda com `ip: null` (cadeia recusada): `after.limit` é `ip-conta`, sem endereço 904ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada da conta → `conta` 441ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  20:11:27
+   Duration  3.95s (transform 1.12s, setup 51ms, collect 1.48s, tests 2.08s, environment 0ms, prepare 77ms)
+
