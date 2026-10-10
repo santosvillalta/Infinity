@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 import type { Permission } from "@config/roles";
-import { AI_PROPOSALS } from "@config/ai";
+import { AI_ACTIONS, AI_PROPOSALS } from "@config/ai";
 import { promotionLimits } from "@config/promotions";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
@@ -19,13 +19,14 @@ import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
 import { skuExists, slugExists } from "@/modules/products/products.repo";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { previewPromotion } from "@/modules/promotions/promotions.service";
+import { estimateMargin } from "@/modules/pricing/pricing.service";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { safeData } from "./read-tools";
 import { resolveSku, type Resolved } from "./targets";
 import { refersToScreen, type ScreenContext } from "./screen-context";
 import { PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { fmtInt, fmtMoney } from "./periods";
-import { bindDiscount, bindMargin, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, type Binding, type Evidence } from "./proposal-model";
+import { bindDiscount, bindMargin, bindMoney, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, toCents, type Binding, type Evidence } from "./proposal-model";
 
 // ------------------------------------------------------------------ tipos
 export type Issue = { code: string; message: string };
@@ -74,7 +75,7 @@ const isOutcome = (x: unknown): x is PrepareOutcome => !!x && typeof x === "obje
 const viaScreen = (label: string): Issue => ({ code: "via_screen", message: `Produto identificado pelo contexto da tela: ${label}. Confira se é o produto certo antes de qualquer execução.` });
 type PermRule = { all: Permission[] };
 export type ProposalTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
-  name: "rascunho_produto" | "entrada_estoque" | "promocao";
+  name: "rascunho_produto" | "entrada_estoque" | "promocao" | "editar_texto_produto" | "preco_canal" | "status_pedido" | "cancelar_pedido" | "etapa_orcamento";
   version: number;
   label: string;
   purpose: string;
@@ -325,6 +326,8 @@ const promocao: ProposalTool<typeof promocaoInput> = {
     // MESMA prévia da central de promoções (somente leitura): preço regular, promocional, margem, conflitos, ciências
     const pv = await previewPromotion(user, draft, { now });
     const blockers: Issue[] = pv.blockers.map((b) => ({ code: `domain:${b.code}`, message: b.message }));
+    // decisão do dono: o assistente prepara descontos de no máximo 30% (a central de promoções aceita até 90%)
+    if (pct > AI_ACTIONS.maxDiscountPercent) blockers.unshift({ code: "ai_discount_cap", message: `O assistente prepara descontos de até ${AI_ACTIONS.maxDiscountPercent}% (decisão do dono). Para ${pct}%, use a central de promoções.` });
     const warnings: Issue[] = [...pv.acks.map((b) => ({ code: `ack:${b.code}`, message: `Exigiria ciência na execução: ${b.message}` })), ...pv.warnings.map((b) => ({ code: `domain:${b.code}`, message: b.message }))];
     const withRow = new Set(pv.rows.map((r) => r.productId));
     for (const p of products) if (!withRow.has(p.id)) blockers.push({ code: `no_price:${p.sku}`, message: `${safeData(p.name)} (${safeData(p.sku, 40)}): sem preço ativo no site — a promoção não teria efeito nele. Retire-o do pedido ou defina o preço antes.` });
@@ -375,9 +378,155 @@ const promocao: ProposalTool<typeof promocaoInput> = {
 };
 const pct2 = (ratio: number) => `${(ratio * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
+// ================================================================== 4. TEXTO DO PRODUTO (AI-05, baixo risco)
+/** texto escrito pelo usuário para um campo: sem controle/marcação, espaços colapsados; nunca reescrito */
+const plainText = (s: string | undefined, max: number) => (s ? s.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠-⁤⁦-⁩﻿]/g, "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max + 1) : "");
+const editarInput = z.object({ sku: z.string().max(60).optional(), usar_produto_da_tela: z.boolean().optional(), nome: z.string().max(400).optional(), descricao_curta: z.string().max(1200).optional() }).strict();
+const editarTextoProduto: ProposalTool<typeof editarInput> = {
+  name: "editar_texto_produto", version: 1, label: "Texto do produto",
+  purpose: "PREPARAR (sem executar) a troca do NOME e/ou da DESCRIÇÃO CURTA de UM produto, exatamente com o texto que o usuário escreveu (antes → depois). Não muda preço, estoque, endereço (slug), fotos nem situação.",
+  argsHelp: "sku: código escrito pelo usuário OU usar_produto_da_tela: true (\"deste produto\" com o produto aberto na tela); nome: o NOVO nome exatamente como o usuário escreveu (normalmente entre aspas); descricao_curta: a NOVA descrição curta exatamente como escrita. Nunca reescreva, resuma, traduza ou invente texto.",
+  permission: { all: ["ai.query", "ai.propose.products", "products.read"] },
+  input: editarInput,
+  async prepare(ctx, a) {
+    const { now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    const sku = a.sku?.trim() || sp?.sku;
+    if (!sku) return clarify(["o produto (SKU)"]);
+    const nome = plainText(a.nome, 200); const desc = plainText(a.descricao_curta, 300);
+    if (!nome && !desc) return clarify(["o novo nome ou a nova descrição curta, escritos exatamente (entre aspas)"]);
+    if (nome && (nome.length < 3 || nome.length > 200)) return { kind: "clarify", missing: ["o nome"], message: "O nome precisa ter de 3 a 200 caracteres." };
+    if (desc && desc.length > 300) return { kind: "clarify", missing: ["a descrição curta"], message: "A descrição curta pode ter até 300 caracteres." };
+    const pii = screenQuestion(`${nome} ${desc}`);
+    if (pii.length) return { kind: "clarify", missing: ["o texto"], message: `O texto parece conter dado pessoal (${pii.map((f) => PRIVACY_LABEL[f]).join(", ")}). Texto de produto não deve identificar pessoas.` };
+    if (!reprepare) {
+      const items: [string, Binding][] = [];
+      if (!sp) items.push([`o SKU "${safeData(sku, 40)}"`, bindSku(evidence, sku)]);
+      if (nome) items.push(["o novo nome", bindText(evidence, nome, /\bnome\b/i)]);
+      if (desc) items.push(["a nova descrição curta", bindText(evidence, desc, /\bdescri[cç][aã]o\b/i)]);
+      const issue = unbound(items);
+      if (issue) return issue;
+    }
+    const r = await resolveSku(sku);
+    if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(sku, 40)}". Confira o SKU exato.` };
+    if (r.kind === "ambiguous") return { kind: "clarify", missing: ["o SKU exato"], message: `O código "${safeData(sku, 40)}" corresponde a mais de um produto. Informe o SKU exato.` };
+    const cur = await db.product.findUnique({ where: { id: r.product.id }, select: { id: true, sku: true, name: true, shortDescription: true, status: true, updatedAt: true } });
+    if (!cur) return { kind: "clarify", missing: ["o SKU"], message: "O produto não existe mais." };
+    const changesName = !!nome && nome !== cur.name; const changesDesc = !!desc && desc !== (cur.shortDescription ?? "");
+    if (!changesName && !changesDesc) return { kind: "refuse", message: `O texto pedido é igual ao atual de ${safeData(cur.name)}: nada mudaria.` };
+    const warnings: Issue[] = [];
+    if (sp) warnings.push(viaScreen(sp.label));
+    if (r.via === "alias") warnings.push({ code: "via_alias", message: `Produto identificado pelo código alternativo "${safeData(sku, 40)}" → SKU ${safeData(cur.sku, 40)}.` });
+    if (cur.status === "active") warnings.push({ code: "live_text", message: "Produto publicado: o novo texto aparece na loja assim que a ação for executada." });
+    const rows: string[][] = [];
+    if (changesName) rows.push(["Nome", safeData(cur.name, 200), nome]);
+    if (changesDesc) rows.push(["Descrição curta", cur.shortDescription ? safeData(cur.shortDescription, 300) : "— (vazia)", desc]);
+    return {
+      kind: "ready",
+      targets: [{ type: "product", id: cur.id, sku: cur.sku, label: safeData(cur.name) }],
+      params: { sku: cur.sku, nome: changesName ? nome : null, descricao_curta: changesDesc ? desc : null },
+      observed: { productId: cur.id, name: cur.name, shortDescription: cur.shortDescription ?? null, status: cur.status, updatedAt: cur.updatedAt.toISOString() },
+      preview: {
+        action: "Texto do produto",
+        summary: `Trocar ${[changesName ? "o nome" : "", changesDesc ? "a descrição curta" : ""].filter(Boolean).join(" e ")} de ${safeData(cur.name)} (SKU ${safeData(cur.sku, 40)}).`,
+        facts: [{ label: "Produto", value: `${safeData(cur.name)} (SKU ${safeData(cur.sku, 40)})` }, { label: "Situação", value: STATUS_LABEL[cur.status] ?? cur.status },
+          { label: "Não muda", value: "endereço (slug), preço, estoque, fotos e situação" }],
+        table: { caption: "Antes → depois", columns: ["Campo", "Agora", "Depois"], rows },
+        missing: [],
+        conditions: [`Texto lido em ${fmtStore(now)} (horário de Brasília). Se o produto for editado por outra pessoa antes da execução, a proposta é cancelada (nada é sobrescrito).`,
+          "O texto novo é exatamente o que você escreveu — o assistente não reescreve. Desfazer = uma nova edição (o histórico fica na auditoria)."],
+      },
+      blockers: [], warnings,
+    };
+  },
+};
+
 // ------------------------------------------------------------------ allowlist (Map: nome → definição)
 type AnyTool = ProposalTool<z.ZodTypeAny>;
-const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao] as unknown as AnyTool[];
+// ================================================================== 5. PREÇO POR CANAL (AI-06, risco médio)
+const precoInput = z.object({ sku: z.string().max(60).optional(), usar_produto_da_tela: z.boolean().optional(), oferta: z.string().max(80).optional(), preco: z.union([z.number(), z.string().max(30)]).optional() }).strict();
+const precoCanal: ProposalTool<typeof precoInput> = {
+  name: "preco_canal", version: 1, label: "Preço no site",
+  purpose: "PREPARAR (sem executar) a troca do PREÇO REGULAR de UMA opção de venda de UM produto no SITE, com o valor exato escrito pelo usuário: antes → depois, margem estimada (com acesso a custo), promoções ativas e limites.",
+  argsHelp: "sku: código escrito OU usar_produto_da_tela: true (\"deste produto\" com o produto aberto); oferta: nome da opção de venda (ex.: \"Unidade\", \"Pacote com 100\") se o produto tiver mais de uma; preco: o NOVO preço exatamente como escrito (ex.: \"R$ 49,90\"). Nunca calcule preço a partir de percentuais ou margens.",
+  permission: { all: ["ai.query", "ai.propose.prices", "products.read"] },
+  input: precoInput,
+  async prepare(ctx, a) {
+    const { user, now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    const sku = a.sku?.trim() || sp?.sku;
+    const missing: string[] = [];
+    if (!sku) missing.push("o produto (SKU)");
+    if (a.preco === undefined) missing.push("o novo preço (ex.: R$ 49,90)");
+    if (missing.length) return clarify(missing);
+    const cents = toCents(a.preco);
+    if (cents == null) return { kind: "clarify", missing: ["o preço"], message: "Não consegui ler o preço. Escreva o valor em reais, por exemplo: R$ 49,90." };
+    if (!reprepare) {
+      const items: [string, Binding][] = [[`o preço ${fmtMoney(cents)}`, bindMoney(evidence, cents)]];
+      if (!sp) items.unshift([`o SKU "${safeData(sku!, 40)}"`, bindSku(evidence, sku!)]);
+      const issue = unbound(items);
+      if (issue) return issue;
+    }
+    const r = await resolveSku(sku!);
+    if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(sku!, 40)}". Confira o SKU exato.` };
+    if (r.kind === "ambiguous") return { kind: "clarify", missing: ["o SKU exato"], message: `O código "${safeData(sku!, 40)}" corresponde a mais de um produto. Informe o SKU exato.` };
+    const p = r.product;
+    const offers = await db.productOffer.findMany({ where: { productId: p.id, isActive: true }, orderBy: [{ isDefault: "desc" }, { packQty: "asc" }], select: { id: true, label: true, packQty: true, minQty: true, qtyStep: true } });
+    if (!offers.length) return { kind: "refuse", message: `${safeData(p.name)} não tem opção de venda ativa para receber preço. Ative uma na tela de produtos.` };
+    const wanted = a.oferta?.trim().toLowerCase();
+    const offer = wanted ? offers.find((o) => o.label.toLowerCase() === wanted) : offers.length === 1 ? offers[0] : null;
+    if (!offer) return { kind: "clarify", missing: ["a opção de venda"], message: `Para qual opção de venda de ${safeData(p.name)}? ${offers.map((o) => `"${safeData(o.label, 40)}"`).join(", ")}.` };
+    const cp = await db.channelPrice.findFirst({ where: { offerId: offer.id, channel: { code: "site" } }, select: { id: true, regularPriceCents: true, promoPriceCents: true, wholesalePriceCents: true, isActive: true, updatedAt: true } });
+    if (cp && cp.regularPriceCents === cents) return { kind: "refuse", message: `O preço de ${safeData(p.name)} (${safeData(offer.label, 40)}) já é ${fmtMoney(cents)}: nada mudaria.` };
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (cp?.promoPriceCents != null && cents <= cp.promoPriceCents) blockers.push({ code: "below_promo_price", message: `O preço regular precisa ficar acima do preço promocional manual (${fmtMoney(cp.promoPriceCents)}). Ajuste-o na tela de preços antes.` });
+    if (cp?.wholesalePriceCents != null && cents <= cp.wholesalePriceCents) blockers.push({ code: "below_wholesale", message: `O preço regular precisa ficar acima do preço de atacado (${fmtMoney(cp.wholesalePriceCents)}). Ajuste-o na tela de preços antes.` });
+    const change = cp ? (cents - cp.regularPriceCents) / cp.regularPriceCents : null;
+    if (change != null && change < -AI_ACTIONS.maxDiscountPercent / 100) blockers.push({ code: "ai_price_cut_cap", message: `Redução de ${fmtPctSigned(change)}: o assistente só prepara reduções de até ${AI_ACTIONS.maxDiscountPercent}% (decisão do dono). Para mais, use a tela de preços.` });
+    if (change != null && change > AI_ACTIONS.maxDiscountPercent / 100) warnings.push({ code: "big_increase", message: `Aumento de ${fmtPctSigned(change)} sobre o preço atual — confira se o valor está certo.` });
+    let marginLabel = "não calculada"; let unitCost: number | null = null;
+    if (hasPermission(user, "costs.read")) {
+      const m = await estimateMargin(user, { offerId: offer.id, channelCode: "site", priceCents: cents, at: now });
+      unitCost = m.unitCostCents;
+      if (m.profitCents == null) { marginLabel = "desconhecida (sem custo)"; warnings.push({ code: "no_cost", message: `${safeData(p.name)}: sem custo cadastrado — margem desconhecida (não é zero).` }); }
+      else {
+        marginLabel = m.marginRatio == null ? "—" : pct2(m.marginRatio);
+        if (m.profitCents < 0) blockers.push({ code: "loss", message: `Com ${fmtMoney(cents)} o preço fica ABAIXO do custo + encargos (prejuízo de ${fmtMoney(-m.profitCents)} por venda).` });
+        else if (m.belowMinimum) warnings.push({ code: "ack:low_margin", message: `margem estimada ${marginLabel} — abaixo do mínimo configurado da loja.` });
+      }
+    } else warnings.push({ code: "no_cost_access", message: "Margem não calculada: exige a permissão de custos." });
+    const promos = await db.promotion.findMany({ where: { publishedAt: { not: null }, isActive: true, startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { gt: now } }], AND: [{ OR: [{ scope: "all" }, { scope: "products", items: { some: { productId: p.id } } }, { scope: "category", categoryId: { not: null } }] }] }, select: { name: true, scope: true, categoryId: true, type: true, value: true } });
+    const prodCat = (await db.product.findUnique({ where: { id: p.id }, select: { categoryId: true } }))?.categoryId ?? null;
+    const active = promos.filter((x) => x.scope !== "category" || x.categoryId === prodCat);
+    if (active.length) warnings.push({ code: "active_promotion", message: `Há promoção ativa neste produto (${active.map((x) => safeData(x.name, 60)).join("; ")}): o desconto passa a valer sobre o NOVO preço regular.` });
+    if (sp) warnings.unshift(viaScreen(sp.label));
+    if (p.status !== "active") warnings.push({ code: "not_active", message: `${safeData(p.name)}: produto ${STATUS_LABEL[p.status] ?? p.status} — o preço só aparece para o cliente quando ele estiver publicado.` });
+    return {
+      kind: "ready",
+      targets: [{ type: "product", id: p.id, sku: p.sku, label: safeData(p.name) }],
+      params: { sku: p.sku, oferta: offer.label, preco: (cents / 100).toFixed(2) },
+      observed: { productId: p.id, offerId: offer.id, channelPriceId: cp?.id ?? null, regularPriceCents: cp?.regularPriceCents ?? null, promoPriceCents: cp?.promoPriceCents ?? null,
+        wholesalePriceCents: cp?.wholesalePriceCents ?? null, isActive: cp?.isActive ?? null, updatedAt: cp?.updatedAt.toISOString() ?? null, unitCostCents: unitCost },
+      preview: {
+        action: "Preço no site",
+        summary: `Trocar o preço regular de ${safeData(p.name)} (${safeData(offer.label, 40)}) no site para ${fmtMoney(cents)}.`,
+        facts: [{ label: "Produto", value: `${safeData(p.name)} (SKU ${safeData(p.sku, 40)})` }, { label: "Opção de venda", value: safeData(offer.label, 40) }, { label: "Canal", value: "site (o Mercado Livre não muda)" }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Preço regular", cp ? fmtMoney(cp.regularPriceCents) : "sem preço", fmtMoney(cents)],
+          ["Variação", "—", change == null ? "primeiro preço" : fmtPctSigned(change)], ["Margem estimada", "—", marginLabel]] },
+        missing: [],
+        conditions: [`Preço e custo lidos em ${fmtStore(now)} (horário de Brasília). Se o preço ou o custo mudarem antes da execução, a proposta é cancelada (nada é sobrescrito).`,
+          "Preço promocional manual, atacado e faixas por quantidade NÃO mudam. Promoções da central continuam valendo sobre o novo regular.",
+          "Margem estimada = (preço − custo − imposto configurado − taxa do canal) ÷ preço; não é lucro líquido."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+const fmtPctSigned = (ratio: number) => `${ratio > 0 ? "+" : ratio < 0 ? "−" : ""}${pct2(Math.abs(ratio))}`;
+
+const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao, editarTextoProduto, precoCanal] as unknown as AnyTool[];
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const PROPOSAL_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

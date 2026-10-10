@@ -15,7 +15,9 @@ import { parseContextParam, publicContext, resolveScreenContext, type ScreenType
 import { PageHeader, Feedback, Card, Button } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AiChat } from "@/components/admin/ai-chat";
-import { toggleAiChatAction, toggleAiProposalsAction } from "./actions";
+import { toggleAiActionPausedAction, toggleAiActionsAction, toggleAiChatAction, toggleAiProposalsAction } from "./actions";
+import { ACTION_POLICY, actionsState, canExecuteTool } from "@/modules/ai/actions/policy";
+import { getProposalTool } from "@/modules/ai/agent/proposal-tools";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Infinity AI" };
@@ -49,6 +51,10 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const switchOn = (await getSetting<unknown>("ai.chat.enabled", false)) === true;
   const proposalsSwitchOn = (await getSetting<unknown>("ai.proposals.enabled", false)) === true;
+  // AI-05: interruptor da execução e ações pausadas (a tela só mostra; quem decide é o servidor a cada confirmação)
+  const actionsSwitchOn = (await getSetting<unknown>("ai.actions.enabled", false)) === true;
+  const actions = await actionsState();
+  const executableTools = Object.entries(ACTION_POLICY).filter(([, p]) => p.executable).map(([name, p]) => ({ name, risk: p.risk, label: getProposalTool(name)?.label ?? name }));
   const enabled = env.AI_CHAT_ENABLED && switchOn;
   const provider = getAiProvider();
   const tools = new Set(toolsFor(user).map((t) => t.name));
@@ -82,7 +88,7 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
     {ctxIgnored && <Feedback kind="warning">O item da tela não pôde ser usado como contexto (não existe mais ou seu acesso não inclui esse tipo de dado). Pergunte informando o SKU ou o número.</Feedback>}
 
     {enabled && provider && (examples.length > 0 || proposalsOn || !!screen) && <AiChat key={`${current?.id ?? "nova"}:${screen?.id ?? ""}`} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
-      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} proposalsOn={proposalsOn} screen={screen} />}
+      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} proposalsOn={proposalsOn} actionsOn={proposalsOn && actions.enabled && executableTools.some((t) => canExecuteTool(user, t.name))} screen={screen} />}
 
     <div className="mt-6 grid gap-3 md:grid-cols-2">
       <Card className="p-4 text-sm">
@@ -100,9 +106,17 @@ export default async function InfinityAiPage({ searchParams }: { searchParams: P
         <form action={toggleAiChatAction}><input type="hidden" name="enable" value={switchOn ? "0" : "1"} />
           <Button type="submit" size="sm" variant={switchOn ? "secondary" : "primary"}>{switchOn ? "Pausar consultas por IA" : "Reativar consultas por IA"}</Button></form>
         {env.AI_PROPOSALS_ENABLED && <div className="mt-4 border-t border-ad-line pt-3">
-          <p className="mb-3 text-ad-ink-2">Propostas (prévia, sem execução): {proposalsSwitchOn ? "preparação habilitada." : "preparação pausada."}</p>
+          <p className="mb-3 text-ad-ink-2">Propostas (prévia): {proposalsSwitchOn ? "preparação habilitada." : "preparação pausada."}</p>
           <form action={toggleAiProposalsAction}><input type="hidden" name="enable" value={proposalsSwitchOn ? "0" : "1"} />
             <Button type="submit" size="sm" variant="secondary">{proposalsSwitchOn ? "Pausar preparação de propostas" : "Reativar preparação de propostas"}</Button></form></div>}
+        {env.AI_PROPOSALS_ENABLED && env.AI_ACTIONS_ENABLED && <div className="mt-4 border-t border-ad-line pt-3">
+          <p className="mb-3 text-ad-ink-2">Execução de propostas confirmadas: {actionsSwitchOn ? "habilitada (sempre com confirmação por botão)." : "pausada."} Desligar não desfaz nada já executado.</p>
+          <form action={toggleAiActionsAction}><input type="hidden" name="enable" value={actionsSwitchOn ? "0" : "1"} />
+            <Button type="submit" size="sm" variant="secondary">{actionsSwitchOn ? "Pausar execução pelo assistente" : "Reativar execução pelo assistente"}</Button></form>
+          <ul className="mt-3 grid gap-2" aria-label="Ações executáveis">{executableTools.map((t) => <li key={t.name} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{t.label} <span className="text-xs text-ad-muted">— risco {t.risk === "B" ? "baixo" : t.risk === "M" ? "médio" : "alto"}{actions.paused.has(t.name) ? " · pausada" : ""}</span></span>
+            <form action={toggleAiActionPausedAction}><input type="hidden" name="tool" value={t.name} /><input type="hidden" name="pause" value={actions.paused.has(t.name) ? "0" : "1"} />
+              <Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-8">{actions.paused.has(t.name) ? "Reativar" : "Pausar"}</Button></form></li>)}</ul></div>}
       </Card>}
     </div>
   </div>);

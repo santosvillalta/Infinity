@@ -475,6 +475,8 @@ model Product {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz
+  /// Infinity AI (AI-05): proposta que criou este rascunho — marca idempotente (única), sem FK
+  sourceProposalId    String?         @map("source_proposal_id") @db.Uuid
 
   category          Category?               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   brand             Brand?                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
@@ -698,6 +700,8 @@ model Promotion {
   createdById    String?   @map("created_by_id") @db.Uuid
   /// concorrência otimista (duas pessoas editando a mesma promoção)
   version        Int       @default(1)
+  /// Infinity AI (AI-06): proposta que criou esta promoção — marca idempotente (única), sem FK
+  sourceProposalId String? @map("source_proposal_id") @db.Uuid
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
   category   Category?       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -1983,9 +1987,18 @@ model AiProposal {
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
   expiresAt        DateTime        @map("expires_at") @db.Timestamptz
   closedAt         DateTime?       @map("closed_at") @db.Timestamptz
-  /// expired | user | superseded | revoked (autorização mudou durante o preparo — 20261013120000)
+  /// expired | user | superseded | revoked (autorização mudou durante o preparo — 20261013120000) | changed | executed | failed
   closeReason      String?         @map("close_reason")
   supersededBy     String?         @map("superseded_by") @db.Uuid
+  /// AI-05: autoridade de execução (fencing) — só quem tem o epoch atual grava o efeito e conclui
+  epoch            Int             @default(0)
+  leaseUntil       DateTime?       @map("lease_until") @db.Timestamptz
+  confirmedBy      String?         @map("confirmed_by") @db.Uuid
+  confirmedAt      DateTime?       @map("confirmed_at") @db.Timestamptz
+  executedAt       DateTime?       @map("executed_at") @db.Timestamptz
+  /// efeito (ids, resumo) ou motivo; evidência de execução não expira
+  result           Json?
+  errorCode        String?         @map("error_code")
   user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation     AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   chatRequest      AiChatRequest?  @relation(fields: [chatRequestId], references: [id], onDelete: SetNull)

@@ -83,3 +83,22 @@ export const AI_PROPOSALS = {
   /** tamanho máximo (bytes de JSON) — o banco repete com CHECK */
   maxBytes: { preview: 32_768, observed: 16_384, targets: 8_192, params: 4_096, issues: 8_192 },
 };
+
+/**
+ * INFINITY AI — EXECUÇÃO CONFIRMADA (AI-05..AI-07). Executar NÃO chama a IA (determinístico sobre a proposta gravada) e
+ * por isso não consome orçamento. Travas existem só dentro da transação curta do efeito (nunca durante IA, espera humana
+ * ou chamada externa). Decisões do dono: permissão `ai.execute.<domínio>`; evidência de execução sem expurgo; teto de 30%
+ * de desconto por proposta; cancelar pedido só como proposta.
+ */
+export const AI_ACTIONS = {
+  /** autoridade de execução (lease): maior que o tempo máximo da transação do efeito */
+  leaseMs: 120_000,
+  /** transação do efeito: espera por trava e duração máxima */
+  lockTimeout: "5s",
+  statementTimeout: "20s",
+  txTimeoutMs: 30_000,
+  /** reconciliação (job `reconcile-ai-proposals`): propostas por rodada */
+  reconcileBatch: 100,
+  /** promoção/preço pelo assistente: desconto máximo por proposta (%) — abaixo do teto da central (90%) */
+  maxDiscountPercent: 30,
+};

@@ -41,6 +41,20 @@ function proposalFrom(raw: string, q: string, allowed: Set<string>, last?: Propo
     const mm = /margem m[ií]nima de (\d+)\s*%/i.exec(raw); if (mm) a.margem_minima = Number(mm[1]);
     return { ferramenta: "promocao", argumentos: a };
   }
+  // AI-06: troca de PREÇO — copia o valor escrito ("R$ 49,90"); nunca calcula
+  if (allowed.has("preco_canal") && /(troqu|mud|alter|atualiz|pass)/.test(q) && /\bpreco\b/.test(q) && /R\$\s*\d/.test(raw)) {
+    const a: Record<string, unknown> = {}; const sku = skuList(raw)[0]; if (sku) a.sku = sku;
+    const price = /R\$\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/.exec(raw); if (price) a.preco = `R$ ${price[1]}`;
+    const offer = /op[cç][aã]o\s+"([^"]+)"/i.exec(raw); if (offer) a.oferta = offer[1];
+    return { ferramenta: "preco_canal", argumentos: a };
+  }
+  // AI-05: troca de NOME / DESCRIÇÃO CURTA — copia literalmente o texto entre aspas
+  if (allowed.has("editar_texto_produto") && /(troqu|mud|alter|atualiz)/.test(q) && /(\bnome\b|descri[cç][aã]o)/.test(q) && /"[^"]+"/.test(raw)) {
+    const a: Record<string, unknown> = {}; const sku = skuList(raw)[0]; if (sku) a.sku = sku;
+    const nome = /\bnome\b[^"]*"([^"]+)"/i.exec(raw); if (nome) a.nome = nome[1];
+    const desc = /descri[cç][aã]o(?:\s+curta)?[^"]*"([^"]+)"/i.exec(raw); if (desc) a.descricao_curta = desc[1];
+    return { ferramenta: "editar_texto_produto", argumentos: a };
+  }
   if (allowed.has("rascunho_produto") && /(cadastro|rascunho)/.test(q) && /produto/.test(q)) {
     const a: Record<string, unknown> = {}; const name = /(?:produto|chamado|nome)\s*:?\s*"([^"]+)"/i.exec(raw); if (name) a.nome = name[1];
     const sku = skuList(raw)[0]; if (sku) a.sku = sku;

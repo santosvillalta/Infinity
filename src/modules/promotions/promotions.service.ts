@@ -245,9 +245,19 @@ const STALE = "Esta promoção foi alterada por outra pessoa. Atualize antes de 
  */
 export async function savePromotion(user: SessionUser, raw: unknown, now = new Date()) {
   requirePermission(user, "products.write");
+  const prep = await prepareSave(user, raw, now);
+  return db.$transaction((tx) => savePromotionTx(tx, user, prep, now));
+}
+
+type SaveInput = z.infer<typeof saveSchema>;
+type BeforePromotion = NonNullable<Awaited<ReturnType<typeof loadWithItems>>>;
+const loadWithItems = (id: string) => db.promotion.findUnique({ where: { id }, include: { items: { select: { productId: true } } } });
+/** Validação de salvar/publicar (fora da transação): versão, estado e — ao publicar — prévia recalculada, impressão e ciências. */
+export type PreparedSave = { s: SaveInput; draft: PromotionDraft; before: BeforePromotion | null; wasPublished: boolean; publishing: boolean };
+async function prepareSave(user: SessionUser, raw: unknown, now: Date): Promise<PreparedSave> {
   const s = saveSchema.parse(raw);
   const draft = normalize(promotionDraftSchema.parse(s.draft));
-  const before = s.id ? await db.promotion.findUnique({ where: { id: s.id }, include: { items: { select: { productId: true } } } }) : null;
+  const before = s.id ? await loadWithItems(s.id) : null;
   if (s.id && !before) throw new NotFoundError("Promoção");
   if (before && s.version !== before.version) throw new ConflictError(STALE, "version");
   const wasPublished = !!before?.publishedAt;
@@ -262,26 +272,60 @@ export async function savePromotion(user: SessionUser, raw: unknown, now = new D
     const missing = pv.acks.filter((a) => !s.ack.includes(a.code));
     if (missing.length) throw new ValidationError(`Confirme que está ciente: ${missing[0].message}`, "ack");
   }
+  return { s, draft, before, wasPublished, publishing };
+}
+
+/**
+ * Trava as linhas dos PRODUTOS que a promoção afeta, em ordem de id (mesma ordem do resto do sistema ⇒ sem deadlock).
+ * Todo escritor de preço/custo/promoção serializa nesta trava (docs/AI_AGENT_ARCHITECTURE.md §7.1): a reconferência da
+ * execução confirmada do Infinity AI, feita com os produtos travados, não é ultrapassada por uma publicação concorrente.
+ */
+export async function lockPromotionTargets(tx: Prisma.TransactionClient, i: Pick<PromotionDraft, "scope" | "categoryId" | "productIds">) {
+  if (i.scope === "products") { if (i.productIds.length) await tx.$queryRaw`SELECT id FROM products WHERE id = ANY(${i.productIds}::uuid[]) ORDER BY id FOR UPDATE`; }
+  else if (i.scope === "category") { if (i.categoryId) await tx.$queryRaw`SELECT id FROM products WHERE category_id = ${i.categoryId}::uuid AND deleted_at IS NULL ORDER BY id FOR UPDATE`; }
+  else await tx.$queryRaw`SELECT id FROM products WHERE deleted_at IS NULL ORDER BY id FOR UPDATE`;
+}
+
+/**
+ * Corpo transacional de salvar/publicar (painel e execução confirmada do Infinity AI — AI-06). Ao publicar, trava os
+ * produtos-alvo antes de gravar. `sourceProposalId` (único) é a marca idempotente da execução.
+ */
+export async function savePromotionTx(tx: Prisma.TransactionClient, user: SessionUser, prep: PreparedSave, now: Date, opts: { sourceProposalId?: string } = {}) {
+  requirePermission(user, "products.write");
+  const { s, draft, before, wasPublished, publishing } = prep;
+  if (publishing) await lockPromotionTargets(tx, draft);
   const data = { name: draft.name, description: draft.description ?? null, type: draft.type, value: draft.value, startsAt: draft.startsAt, endsAt: draft.endsAt ?? null, scope: draft.scope, categoryId: draft.categoryId ?? null };
-  return db.$transaction(async (tx) => {
-    let id = s.id;
-    if (!before) {
-      const p = await tx.promotion.create({ data: { ...data, origin: draft.origin, suggestionType: draft.suggestionType ?? null, createdById: user.id,
-        isActive: publishing, publishedAt: publishing ? now : null, items: draft.scope === "products" ? { create: draft.productIds.map((productId) => ({ productId })) } : undefined } });
-      id = p.id;
-    } else {
-      const moved = await tx.promotion.updateMany({ where: { id: before.id, version: before.version }, data: { ...data, version: { increment: 1 },
-        ...(publishing && !wasPublished ? { isActive: true, publishedAt: now } : {}) } });
-      if (!moved.count) throw new ConflictError(STALE, "version");
-      await tx.promotionItem.deleteMany({ where: { promotionId: before.id } });
-      if (draft.scope === "products") await tx.promotionItem.createMany({ data: draft.productIds.map((productId) => ({ promotionId: before.id, productId })) });
-    }
-    const after = await tx.promotion.findUniqueOrThrow({ where: { id }, include: { items: { select: { productId: true } } } });
-    const action = !before ? (publishing ? "promotion.published" : "promotion.draft_created") : !wasPublished && publishing ? "promotion.published" : wasPublished ? "promotion.updated_live" : "promotion.draft_updated";
-    await audit({ actorType: "user", actorId: user.id, action, entityType: "promotion", entityId: id!, before: before ? snapshot(before) : null,
-      after: { ...snapshot(after), ...(publishing ? { fingerprint: s.fingerprint, acknowledged: s.ack.length } : {}), origin: after.origin, suggestionType: after.suggestionType } }, tx);
-    return { id: id!, status: statusOf(after, now), version: after.version };
-  });
+  let id = s.id;
+  if (!before) {
+    const p = await tx.promotion.create({ data: { ...data, origin: draft.origin, suggestionType: draft.suggestionType ?? null, createdById: user.id,
+      isActive: publishing, publishedAt: publishing ? now : null, ...(opts.sourceProposalId ? { sourceProposalId: opts.sourceProposalId } : {}),
+      items: draft.scope === "products" ? { create: draft.productIds.map((productId) => ({ productId })) } : undefined } });
+    id = p.id;
+  } else {
+    const moved = await tx.promotion.updateMany({ where: { id: before.id, version: before.version }, data: { ...data, version: { increment: 1 },
+      ...(publishing && !wasPublished ? { isActive: true, publishedAt: now } : {}) } });
+    if (!moved.count) throw new ConflictError(STALE, "version");
+    await tx.promotionItem.deleteMany({ where: { promotionId: before.id } });
+    if (draft.scope === "products") await tx.promotionItem.createMany({ data: draft.productIds.map((productId) => ({ promotionId: before.id, productId })) });
+  }
+  const after = await tx.promotion.findUniqueOrThrow({ where: { id }, include: { items: { select: { productId: true } } } });
+  const action = !before ? (publishing ? "promotion.published" : "promotion.draft_created") : !wasPublished && publishing ? "promotion.published" : wasPublished ? "promotion.updated_live" : "promotion.draft_updated";
+  await audit({ actorType: "user", actorId: user.id, action, entityType: "promotion", entityId: id!, before: before ? snapshot(before) : null,
+    after: { ...snapshot(after), ...(publishing ? { fingerprint: s.fingerprint, acknowledged: s.ack.length } : {}), origin: after.origin, suggestionType: after.suggestionType,
+      ...(opts.sourceProposalId ? { via: "infinity_ai", proposalId: opts.sourceProposalId } : {}) } }, tx);
+  return { id: id!, status: statusOf(after, now), version: after.version };
+}
+
+/**
+ * AI-06: publicação de uma promoção NOVA a partir de uma prévia JÁ recalculada pelo executor dentro da transação (com os
+ * produtos travados) — as mesmas regras de `savePromotion` (sem bloqueio; cada ciência "ack" confirmada pela pessoa).
+ */
+export function preparedPublication(draftRaw: unknown, pv: ImpactPreview, ack: string[]): PreparedSave {
+  const draft = normalize(promotionDraftSchema.parse(draftRaw));
+  if (pv.blockers.length) throw new ValidationError(`Não é possível publicar: ${pv.blockers[0].message}`, "preview");
+  const missing = pv.acks.filter((a) => !ack.includes(a.code));
+  if (missing.length) throw new ValidationError(`Confirme que está ciente: ${missing[0].message}`, "ack");
+  return { s: { mode: "publish", fingerprint: pv.fingerprint, ack, draft: draftRaw }, draft, before: null, wasPublished: false, publishing: true };
 }
 
 const lifecycleSchema = z.object({ id: z.string().uuid(), version: z.coerce.number().int().min(1) }).strict();
@@ -290,6 +334,10 @@ async function lifecycle(user: SessionUser, raw: unknown, name: string, fn: (p: 
   requirePermission(user, "products.write");
   const i = lifecycleSchema.parse(raw);
   return db.$transaction(async (tx) => {
+    // MESMA ordem de travas da publicação (produtos → promoção), senão pausar × editar a mesma promoção poderiam se travar;
+    // se o escopo mudar no meio, a versão muda e a conferência abaixo recusa (STALE)
+    const pre = await tx.promotion.findUnique({ where: { id: i.id }, select: { scope: true, categoryId: true, items: { select: { productId: true } } } });
+    if (pre) await lockPromotionTargets(tx, { scope: pre.scope as PromotionDraft["scope"], categoryId: pre.categoryId, productIds: pre.items.map((x) => x.productId) });
     await tx.$queryRaw`SELECT id FROM promotions WHERE id = ${i.id}::uuid FOR UPDATE`;
     const p = await loadForLifecycle(tx, i.id);
     if (!p) throw new NotFoundError("Promoção");
@@ -325,6 +373,7 @@ export async function resumePromotion(user: SessionUser, raw: unknown, now = new
   const missing = pv.acks.filter((a) => !i.ack.includes(a.code));
   if (missing.length) throw new ValidationError(`Confirme que está ciente: ${missing[0].message}`, "ack");
   return db.$transaction(async (tx) => {
+    await lockPromotionTargets(tx, { scope: p.scope as PromotionDraft["scope"], categoryId: p.categoryId, productIds: p.items.map((x) => x.productId) });
     const moved = await tx.promotion.updateMany({ where: { id: p.id, version: p.version }, data: { isActive: true, version: { increment: 1 } } });
     if (!moved.count) throw new ConflictError(STALE, "version");
     await audit({ actorType: "user", actorId: user.id, action: "promotion.resumed", entityType: "promotion", entityId: p.id, before: { status: "paused" }, after: { status: statusOf({ ...p, isActive: true }, now), fingerprint: i.fingerprint } }, tx);

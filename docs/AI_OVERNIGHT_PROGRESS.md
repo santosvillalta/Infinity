@@ -102,3 +102,52 @@ contexto e alvo; "Remover" tira o chip, limpa a URL e devolve o foco; sem contex
 Achado e corrigido: valor longo (nome do produto) vazava do balão no celular por `whitespace-nowrap` — agora só valores
 curtos não quebram. Observado e **não** alterado (fora do escopo, vem do layout do painel): aviso de `key` do React no
 `AdminShell` em modo dev.
+
+### AI-05 — execução confirmada (infraestrutura + ações de baixo risco) · IMPLEMENTADO · VALIDADO LOCALMENTE (inclusive visual)
+**Análise de impacto (alto risco: migration + escrita comercial).**
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| Migration `20261016120000_ai_proposal_execution` | estados de execução + `epoch`/`lease_until`/`confirmed_*`/`executed_at`/`result`/`error_code` em `ai_proposals` (CHECKs de coerência); 9 permissões novas (`ai.execute.*`, `ai.propose.prices/orders/quotes`) só para admin; settings `ai.actions.enabled` e `ai.actions.paused`; colunas NULL `products.source_proposal_id` e `promotions.source_proposal_id` (únicas, sem FK) e índice único de movimento `ai_proposal` | aditiva; nenhuma linha comercial existente muda. Rollback FUNCIONAL (flags) preferido; rollback de schema `docs/rollback/20261016120000_ai_proposal_execution.down.sql` recusa se já houve execução ou efeito (evidência não é apagada). Os rollbacks do Bloco 1 passaram a recusar enquanto esta migration estiver aplicada |
+| `products.service.ts` | `createProduct`/`updateProduct` passam a delegar o corpo da transação a `createProductTx`/`updateProductTx` (mesma validação, mesma auditoria; a variante aceita a transação do executor e a marca da proposta) | comportamento do painel idêntico (suíte completa); auditoria ganha `via/proposalId` só quando vem da IA |
+| `src/modules/ai/actions/` (novo) | `policy.ts` (matriz de ações: executável, risco, permissões, irreversível, só-banco, como desfazer), `handlers.ts` (reconferência com alvo travado + efeito pelo service de domínio + busca do efeito pela marca), `executor.ts` (confirmação, claim, transação do efeito, falha, reconciliação) | o agente NÃO importa executor nem handlers (teste estático); handlers só usam variantes `*Tx` de uma lista fechada; sem IA/rede/SQL livre |
+| Rota `POST /admin/ia/propostas/confirmar` | único ponto de entrada da execução | mesmas defesas HTTP (origem, JSON, tamanho, usuário relido) |
+| Job `reconcile-ai-proposals` (60 s) | encerra execuções interrompidas | nunca repete a ação |
+| Tela | cartão com "Confirmar e executar", ciências exigidas, 2ª confirmação se irreversível, estados executando/executada/falhou/precisa de revisão/mudou; interruptores na `/admin/ia` (execução global e pausa por ação) | texto sempre explícito; nada só por cor |
+| Flag de deploy `AI_ACTIONS_ENABLED` | padrão **false** | com ela desligada nada é executável (a prévia continua igual ao Bloco 1) |
+
+**Garantias e onde estão provadas** (`tests/db/ai-execution.test.ts`, 20):
+- só o clique com a impressão digital da prévia executa; "confirmo" no chat não muda a proposta;
+- flag, interruptor e pausa por ação; preparar ≠ executar (`ai.execute.*` + permissão do domínio); permissões diferentes das da prévia ⇒ preparar de novo; outro usuário ⇒ 404; impressão errada, vencida, com bloqueio ⇒ recusa — sempre sem efeito;
+- prévia desatualizada: o FILTRO pega edição feita no painel antes da confirmação; a RECONFERÊNCIA dentro da transação pega a edição feita DEPOIS do filtro e do claim (corrida real, via gancho de teste); escritor concorrente do mesmo produto espera a trava e aplica depois (ordem provada pela auditoria);
+- 5 confirmações simultâneas ⇒ 1 efeito e 1 evento; falha depois do efeito e antes do commit ⇒ o efeito é desfeito junto; SKU tomado entre a reconferência e o efeito ⇒ o banco recusa e nada é criado;
+- queda entre o claim e o efeito ⇒ a reconciliação só age após o lease, revoga o epoch e marca falha; FENCING: executor antigo que retoma depois da revogação não grava; rede de segurança acha o efeito pela marca;
+- evidência executada não é expurgada (propostas sem efeito, sim); CHECK recusa estados de execução incoerentes; rota de confirmação (origem, sessão, autoria, corpo estrito, `no-store`).
+Rollback: `tests/db/ai-execution-rollback.test.ts` (4) + `ai-proposals-rollback.test.ts` atualizado (ordem documentada).
+
+**Ações executáveis nesta etapa:** `rascunho_produto` (cria RASCUNHO não publicado e marcado para revisão; desfazer = arquivar)
+e `editar_texto_produto` — proposta nova: troca do nome e/ou da descrição curta com o texto EXATO escrito pelo usuário
+(vinculado à pergunta), antes → depois, aviso quando o produto está publicado; desfazer = nova edição.
+**Visual:** pedido "Troque o nome deste produto para "…"" com o produto da tela → cartão com antes → depois, avisos e
+"Confirmar e executar" → "Ação executada" com resumo, data, link e como desfazer; conferido no banco (efeito, auditoria
+com ator = pessoa, `epoch` 1). Ajustes feitos na conferência: texto de abertura do chat agora diz quando a execução está
+disponível; lista de conversas sem rolagem horizontal com título longo.
+**Suíte completa (Vitest) após a AI-05:** 1403 ✓ / 6 ✗ → 3 eram de ambiente (`APP_ENCRYPTION_KEY` ausente no `.env.test`
+local; com a chave de teste, 13/13), 1 era a lista fechada de jobs (`reconcile-ai-proposals` acrescentado ao teste) e 2 são
+as conhecidas do Windows registradas pela sessão anterior (regex com `\n` em arquivo CRLF; sem o comando `zip`).
+
+### AI-06 — produtos, preços e promoções · IMPLEMENTADO · VALIDADO LOCALMENTE
+**Análise de impacto (alto risco: preço e promoção da loja).**
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| Pré-requisito §7.1 — escritores de preço/custo/promoção | `setChannelPrice` (via `setChannelPriceTx`), `setPriceTiers`, `setProductCost`, `savePromotion` (via `savePromotionTx`), pausar/encerrar/cancelar agendamento e reativar passam a TRAVAR as linhas dos produtos afetados (ordem de id) dentro da própria transação | mesma ordem de travas do checkout (`reserve`) ⇒ sem deadlock; pausar/encerrar travam produtos ANTES da promoção (mesma ordem da publicação); transações curtas. Sem isso a reconferência de promoção/preço não seria atômica |
+| `promotions.service.ts` | `savePromotion` = `prepareSave` (validação, sem mudança) + `savePromotionTx`; `lockPromotionTargets`; `preparedPublication` (publicação nova a partir de prévia recalculada, mesmas regras: sem bloqueio, cada ciência confirmada) | comportamento do painel idêntico |
+| `pricing.service.ts` | `setChannelPriceTx`; `estimateMargin` aceita `priceCents` opcional (margem de preço hipotético com a MESMA fórmula) | aditivo |
+| Promoção executável | handler reconfere com os produtos travados: recalcula a prévia do domínio e exige a MESMA impressão digital; sem bloqueio novo; margem mínima pedida ainda atendida; publica via `savePromotionTx` com `source_proposal_id` | ciências do domínio (`ack:*`) exigidas no clique; teto de **30%** (decisão do dono) vira bloqueio no preparo |
+| Proposta nova `preco_canal` | troca do preço REGULAR de uma opção de venda no site, com o valor EXATO escrito (vinculado à pergunta; nunca calculado); opção ambígua ⇒ pergunta; bloqueios: prejuízo, corte acima de 30%, regular ≤ promocional manual/atacado; avisos: aumento acima de 30%, promoção ativa, sem custo, produto não publicado; margem abaixo do mínimo ⇒ ciência | só o regular muda (promocional manual, atacado, situação mantidos); reconferência compara preço (inclusive `updated_at`) e custo com o produto travado |
+
+**Testes:** `tests/db/ai-execution-commerce.test.ts` (10) — promoção publicada = prévia do domínio (agendada, marca, auditoria
+com impressão), teto de 30%, ciência de margem exigida, filtro (custo mudou), reconferência na transação (preço mudou depois
+do claim), escritor de preço concorrente ESPERA a trava e aplica depois (ordem pela auditoria), preço: só o regular muda
+(atacado intacto, histórico de preço gravado), prejuízo + corte acima do teto bloqueiam, preço igual não vira proposta,
+valor não escrito ⇒ pergunta, opção ambígua ⇒ pergunta, custo alterado depois do claim ⇒ "mudou". Suítes da IA + domínio:
+214/214. Typecheck e lint limpos.

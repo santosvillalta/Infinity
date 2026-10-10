@@ -44,8 +44,8 @@ const pageUrl = (conv: string | null, ctx: ActiveCtx | null) => {
   return qs ? `/admin/ia?${qs}` : "/admin/ia";
 };
 
-export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays, proposalsOn = false, screen = null }: {
-  examples: string[]; maxChars: number; retentionDays: number; proposalsOn?: boolean; screen?: ActiveCtx | null;
+export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays, proposalsOn = false, actionsOn = false, screen = null }: {
+  examples: string[]; maxChars: number; retentionDays: number; proposalsOn?: boolean; actionsOn?: boolean; screen?: ActiveCtx | null;
   conversations: Conv[]; conversation: { id: string; title: string; messages: { id: string; question: string; askedLabel: string; result: Res }[] } | null;
 }) {
   const router = useRouter();
@@ -132,9 +132,9 @@ export function AiChat({ examples, maxChars, conversations: initialConversations
     <nav aria-label="Conversas" className="min-w-0 rounded-xl border border-ad-line bg-ad-raised p-3 lg:self-start">
       <Link href="/admin/ia" className="mb-3 flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line-strong text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><Plus aria-hidden="true" className="h-4 w-4" />Nova conversa</Link>
       {conversations.length === 0 ? <p className="text-xs text-ad-muted">Nenhuma conversa nos últimos {retentionDays} dias.</p> : (
-        <ul className="grid max-h-56 gap-1 overflow-y-auto lg:max-h-[28rem]">
-          {conversations.map((c) => <li key={c.id}><Link href={`/admin/ia?c=${c.id}`} aria-current={c.id === convId ? "page" : undefined}
-            className={cn("flex min-h-11 flex-col justify-center rounded-lg px-2 py-1 text-sm hover:bg-ad-subtle sm:min-h-9", c.id === convId && "bg-ad-subtle font-medium")}>
+        <ul className="grid max-h-56 gap-1 overflow-y-auto overflow-x-hidden lg:max-h-[28rem]">
+          {conversations.map((c) => <li key={c.id} className="min-w-0"><Link href={`/admin/ia?c=${c.id}`} aria-current={c.id === convId ? "page" : undefined}
+            className={cn("flex min-h-11 min-w-0 flex-col justify-center rounded-lg px-2 py-1 text-sm hover:bg-ad-subtle sm:min-h-9", c.id === convId && "bg-ad-subtle font-medium")}>
             <span className="truncate">{c.title}</span><span className="text-[11px] text-ad-muted">{c.lastMessageLabel}</span></Link></li>)}
         </ul>)}
       <p className="mt-3 text-[11px] leading-snug text-ad-muted">O histórico fica guardado por {retentionDays} dias a partir de cada pergunta e é apagado automaticamente.</p>
@@ -148,8 +148,10 @@ export function AiChat({ examples, maxChars, conversations: initialConversations
       <ol aria-label="Mensagens" aria-live="polite" className="grid min-w-0 gap-4 px-4 py-4">
         {messages.length === 0 && <li className="text-sm text-ad-muted">
           {ctx && <p className="mb-2">Você abriu o assistente a partir de <b>{ctx.label}</b>. Perguntas sobre {CTX_NOUN[ctx.tipo]} usam esse item como alvo, e cada resposta mostra sobre o que foi.</p>}
-          <p className="mb-2">Pergunte sobre vendas, estoque, pedidos, orçamentos ou manutenção. {proposalsOn
-            ? <>O assistente <b>consulta, analisa e prepara propostas</b> de rascunho de produto, entrada de estoque e promoção — <b>a execução pelo assistente ainda não está disponível</b>: nada é alterado.</>
+          <p className="mb-2">Pergunte sobre vendas, estoque, pedidos, orçamentos ou manutenção. {proposalsOn && actionsOn
+            ? <>O assistente <b>consulta, analisa e prepara propostas</b>. Nada muda até você conferir a prévia e clicar em <b>“Confirmar e executar”</b> no cartão — escrever “sim” no chat não executa nada.</>
+            : proposalsOn
+            ? <>O assistente <b>consulta, analisa e prepara propostas</b> de rascunho de produto, texto do produto, entrada de estoque e promoção — <b>a execução pelo assistente não está disponível</b>: nada é alterado.</>
             : <>Esta versão <b>apenas consulta e analisa</b> — não altera nada.</>}</p>
           <ul className="flex flex-wrap gap-2" aria-label="Perguntas de exemplo">{examples.map((x) => <li key={x}><button type="button" disabled={busy} onClick={() => { setQuestion(x); focusInput(); }}
             className="min-h-11 rounded-full border border-ad-line px-3 text-left text-sm text-ad-ink-2 hover:border-ad-line-strong hover:text-ad-ink disabled:opacity-60 sm:min-h-9">{x}</button></li>)}</ul></li>}

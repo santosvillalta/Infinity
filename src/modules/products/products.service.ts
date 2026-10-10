@@ -25,19 +25,30 @@ export async function getProduct(user: Actor, id: string) {
   return p;
 }
 
+type Tx = Prisma.TransactionClient;
+
 export async function createProduct(user: Actor, raw: unknown) {
   requirePermission(user, "products.write");
   const input: ProductInput = productInputSchema.parse(raw);
   if (await skuExists(input.sku)) throw new ConflictError(`SKU ${input.sku} já existe`, "sku");
   const slug = input.slug ?? slugify(input.name);
   if (await slugExists(slug)) throw new ConflictError(`Slug ${slug} já existe`, "slug");
-  return db.$transaction(async (tx) => {
-    const created = await tx.product.create({ data: { ...input, slug, status: ProductStatus.draft } });
-    // toda peça simples nasce com a oferta "Unidade" (pack 1) para poder receber preço
-    if (created.kind === "simple") await tx.productOffer.create({ data: { productId: created.id, label: "Unidade", packQty: 1, isDefault: true } });
-    await audit({ ...actorCtx(user), action: "product.created", entityType: "product", entityId: created.id, after: { sku: created.sku, name: created.name } }, tx);
-    return created;
-  });
+  return db.$transaction((tx) => createProductTx(tx, user, input, slug));
+}
+
+/**
+ * Corpo transacional da criação (sempre RASCUNHO + oferta "Unidade" para peça simples + auditoria) — o mesmo para o
+ * painel e para a execução confirmada do Infinity AI (AI-05), que roda dentro da transação do executor junto com a
+ * transição da proposta. `sourceProposalId` (único) é a marca idempotente da execução. SKU/slug únicos no banco são a
+ * garantia final contra duplicidade.
+ */
+export async function createProductTx(tx: Tx, user: Actor, input: ProductInput, slug: string, opts: { sourceProposalId?: string } = {}) {
+  requirePermission(user, "products.write");
+  const created = await tx.product.create({ data: { ...input, slug, status: ProductStatus.draft, ...(opts.sourceProposalId ? { sourceProposalId: opts.sourceProposalId } : {}) } });
+  // toda peça simples nasce com a oferta "Unidade" (pack 1) para poder receber preço
+  if (created.kind === "simple") await tx.productOffer.create({ data: { productId: created.id, label: "Unidade", packQty: 1, isDefault: true } });
+  await audit({ ...actorCtx(user), action: "product.created", entityType: "product", entityId: created.id, after: { sku: created.sku, name: created.name, ...(opts.sourceProposalId ? { via: "infinity_ai", proposalId: opts.sourceProposalId } : {}) } }, tx);
+  return created;
 }
 
 export async function updateProduct(user: Actor, id: string, raw: unknown) {
@@ -46,17 +57,21 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
   const before = await findAdminProductById(id);
   if (!before) throw new NotFoundError("Produto");
   if (patch.slug && (await slugExists(patch.slug, id))) throw new ConflictError(`Slug ${patch.slug} já existe`, "slug");
+  return db.$transaction((tx) => updateProductTx(tx, user, id, patch, before as Record<string, unknown>));
+}
+
+/** Corpo transacional da edição (mesma auditoria antes → depois). Usado pelo painel e pela execução confirmada (AI-05). */
+export async function updateProductTx(tx: Tx, user: Actor, id: string, patch: ProductUpdate, before: Record<string, unknown>, extra: { proposalId?: string } = {}) {
+  requirePermission(user, "products.write");
   const data: Prisma.ProductUpdateInput = { ...patch, category: undefined, brand: undefined } as Prisma.ProductUpdateInput;
   if ("categoryId" in patch) data.category = patch.categoryId ? { connect: { id: patch.categoryId } } : { disconnect: true };
   if ("brandId" in patch) data.brand = patch.brandId ? { connect: { id: patch.brandId } } : { disconnect: true };
   delete (data as Record<string, unknown>).categoryId; delete (data as Record<string, unknown>).brandId;
-  return db.$transaction(async (tx) => {
-    const updated = await tx.product.update({ where: { id }, data });
-    const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => (before as Record<string, unknown>)[k] !== v));
-    await audit({ ...actorCtx(user), action: "product.updated", entityType: "product", entityId: id,
-      before: Object.fromEntries(Object.keys(changed).map((k) => [k, (before as Record<string, unknown>)[k]])), after: changed }, tx);
-    return updated;
-  });
+  const updated = await tx.product.update({ where: { id }, data });
+  const changed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => before[k] !== v));
+  await audit({ ...actorCtx(user), action: "product.updated", entityType: "product", entityId: id,
+    before: Object.fromEntries(Object.keys(changed).map((k) => [k, before[k]])), after: { ...changed, ...(extra.proposalId ? { via: "infinity_ai", proposalId: extra.proposalId } : {}) } }, tx);
+  return updated;
 }
 
 export type ChecklistItem = { key: string; label: string; ok: boolean; required: boolean; hint: string; tab: "informacoes" | "venda" | "estoque" | "fotos" | "medidas" | "seo" };

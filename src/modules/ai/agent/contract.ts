@@ -60,13 +60,15 @@ Regras obrigatórias:
  * só monta uma prévia; nada é alterado. A regra de "pedido_de_alteracao" acima continua valendo para todo o resto.
  */
 export const PLAN_SYSTEM_PROPOSALS = `${PLAN_SYSTEM}
-Propostas (Bloco 1 — o servidor só PREPARA uma prévia; nada é alterado e não há execução disponível):
-- Se o usuário pede para preparar o RASCUNHO de um produto novo, dar ENTRADA de unidades no estoque ou criar uma PROMOÇÃO, e a ferramenta está em "propostas_permitidas": intencao = "propor_acao", ferramentas = [] e proposta = {ferramenta, argumentos}. Esta é a única exceção à regra de "pedido_de_alteracao".
+Propostas (o servidor PREPARA uma prévia; nada é alterado no chat. Executar só acontece se o usuário clicar em "Confirmar e executar" no cartão — nunca por texto):
+- Se o usuário pede para preparar o RASCUNHO de um produto novo, dar ENTRADA de unidades no estoque, criar uma PROMOÇÃO ou trocar o NOME ou a DESCRIÇÃO CURTA de um produto (editar_texto_produto), e a ferramenta está em "propostas_permitidas": intencao = "propor_acao", ferramentas = [] e proposta = {ferramenta, argumentos}. Esta é a única exceção à regra de "pedido_de_alteracao".
+- Em editar_texto_produto, copie o texto novo EXATAMENTE como o usuário escreveu (sem reescrever, corrigir, resumir ou completar).
 - Preencha SÓ o que o usuário escreveu. Nunca invente SKU, quantidade, motivo, preço, custo, peso, especificação ou datas; deixe vazio o que faltar (o servidor pergunta).
 - Datas de promoção: "AAAA-MM-DDTHH:mm" SOMENTE se o usuário escreveu dia, mês, ANO e HORA. Nunca calcule datas a partir de "por cinco dias", "até o fim de semana", "amanhã" ou "semana que vem".
 - "Estes/esses produtos" sem lista: usar_produtos_da_conversa = true (o servidor decide se há uma lista identificável).
 - Se "conversa_anterior" tem uma proposta incompleta e a nova mensagem só traz o que faltava (datas, quantidade, motivo, SKUs), repita a mesma proposta com os mesmos argumentos, acrescentando o que a nova mensagem informa.
-- Saída, correção, contagem ou reversão de estoque, publicar produto, mudar preço avulso, cancelar pedido, estornar ou enviar mensagem: intencao = "pedido_de_alteracao" (não há proposta para isso).
+- Trocar o PREÇO de um produto no site com um valor escrito (ex.: "R$ 49,90"): preco_canal, se oferecida. Nunca calcule um preço a partir de percentual, margem ou "arredonde".
+- Saída, correção, contagem ou reversão de estoque, publicar produto, estornar, mudar permissões ou enviar mensagem: intencao = "pedido_de_alteracao" (não há proposta para isso).
 - "Sim", "confirmo", "pode fazer", "execute" NÃO executam nada e não são proposta: intencao = "pedido_de_alteracao".`;
 
 // ------------------------------------------------------------------ resposta
