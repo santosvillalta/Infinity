@@ -6,6 +6,18 @@
 >
 > **Última atualização:** 2026-10-10 07:40 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
+## 0. SESSÃO LOCAL ASSUMIU (2026-10-10 09:55 UTC)
+
+A sessão na nuvem ficou **2 h sem nenhuma atividade no GitHub** (última: 07:46 UTC). A sessão LOCAL "Arquiteto chat
+continuidade" (computador do dono) assumiu a fila a pedido do dono. **Se a sessão da nuvem voltar: não faça push nas
+branches abaixo sem antes ler a seção 0 atualizada** — duas sessões escrevendo na mesma branch se atropelam.
+
+- **Sem merge na `main` nesta retomada.** O dono foi dormir sem responder ao pedido de merge da sessão local; tudo fica
+  "pronto para merge" e a decisão é dele de manhã (a trava do §1 continua sendo a regra quando ele autorizar).
+- Estado conferido às 09:50 UTC: `main` = `afb71df` (#20, #21, #22, #11 integrados). #9 = `2085604`, CI verde, `main`
+  incorporada. #13 = `48c378f` (teto de TENTATIVAS commitado), CI verde.
+- O que a sessão local está fazendo: ver "Retomada local" no fim deste arquivo (atualizado a cada etapa).
+
 ## 1. Tarefa em andamento
 
 **Missão da noite (autorizada pelo dono, 10/10, ~05:15 UTC):**
@@ -257,3 +269,17 @@ python3 handoff/check-doc-links.py
 # demonstração local (dono)
 docker compose -f docker-compose.demo.yml up --build -d && curl -s http://127.0.0.1:3000/api/health
 ```
+
+## Retomada local (sessão "Arquiteto chat continuidade", computador do dono)
+
+| Hora (UTC) | Etapa | Resultado |
+|---|---|---|
+| 09:55 | Assumiu; conferiu `main`, #9 e #13 no GitHub | ver §0 |
+
+Plano desta retomada (sem merge):
+1. Conferência curta do #9 desde `eab562e` (só testes + docs + merges da `main`) e suíte E2E `checkout-pro` local no
+   `2085604` — o CI roda só `main` + `endereco`, então o `checkout-pro` com o R-71 ainda não foi provado.
+2. Conferência do revisor sobre o teto de TENTATIVAS do orçamento (`48c378f`).
+3. PR de acompanhamento do R-71 (§3 5c), a partir da `main`.
+4. Refazer o rascunho R-33/R-57 (a branch `ip-trusted` ficou só na nuvem e se perdeu).
+5. Relatório da manhã ao dono + painel.
