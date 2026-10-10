@@ -35,6 +35,10 @@ Na primeira vez o Docker baixa e monta tudo: leva de 5 a 15 minutos. Nas próxim
 Os e-mails não saem de verdade: ficam na caixa de saída de teste acima. Ao criar uma conta nova, o código de confirmação
 aparece lá.
 
+**Use sempre `http://localhost:3000`, nunca `http://127.0.0.1:3000`.** A loja confere de que endereço vêm os formulários
+(proteção contra envio forjado por outro site) e recusa um endereço diferente do configurado: com `127.0.0.1`, o pedido
+de orçamento é recusado, e o login do painel pode não se completar.
+
 ## 3. Contas de teste do Mercado Pago (para testar o pagamento)
 
 Sem isto a loja funciona, mas o pagamento aparece como **indisponível**. Você faz uma vez, sem gastar nada.
@@ -72,6 +76,8 @@ o **nome do titular** escolhe o resultado (por exemplo `APRO` = aprovado; a list
 | 5 | Copie o link do pedido e abra numa outra janela anônima, sem entrar na conta | A loja **não mostra** o pedido e pede para comprovar o e-mail (proteção R-71) |
 | 6 | No painel do Mercado Pago, entre como **Vendedor** de teste e devolva **parte** de um pagamento aprovado | Em alguns minutos o painel da loja mostra o estorno parcial. O pedido não muda sozinho para "estornado" |
 | 7 | No painel da loja, abra um pedido pago pelo Mercado Pago e procure como estornar | Não há botão de estorno: aparece a orientação para estornar no painel do Mercado Pago. Mesmo forçando, o servidor recusa |
+| 8 | Num pedido novo, **não pague**: espere mais de 30 minutos (a reserva do estoque vence) e só então clique em **Pagar com Mercado Pago** | A loja separa o estoque de novo, por mais 30 minutos, e abre o pagamento. Se o item tiver acabado nesse meio-tempo, ela avisa que não há mais estoque e nada é cobrado |
+| 9 | **Orçamento → pedido → pagamento.** Na loja, peça um orçamento de um produto em `/orcamento` com o e-mail de uma cliente de teste. No painel (**Orçamentos**): abra, passe para "Em análise", dê preço aos itens, **defina o frete** (0 se for retirada ou por conta do cliente) e envie. Na loja, em "Acompanhar solicitação", use o código da caixa de e-mails de teste e **aprove**. No painel, **Converter em pedido**. Na loja, em **Meus pedidos** (número do pedido + e-mail + código), abra o pedido e pague com o cartão aprovado | O pedido nasce com o valor do orçamento **mais o frete** e é pago uma vez. O orçamento fica "Virou pedido". Sem o frete definido, o painel **não** converte: proteção R-73, para nunca cobrar só a mercadoria |
 
 O estorno de pagamento do Checkout Pro é feito **no painel do Mercado Pago**, e a loja só lê e mostra o que aconteceu
 (decisão A-10, `docs/CHECKOUT_PRO.md`). Assim nenhum estorno sai da loja por engano, e o valor devolvido entra na conta.
@@ -101,6 +107,8 @@ homologação final, com o domínio público.
 | "Ambiente ou conta divergente" no pagamento | O token não é da conta VENDEDORA de teste cujo User ID está em `MP_EXPECTED_ACCOUNT_ID` |
 | A página não abre | Docker Desktop fechado, ou o `setup` ainda não terminou: `docker compose -f docker-compose.demo.yml logs setup` |
 | Porta 3000 ocupada | Feche o outro programa que usa a porta 3000 (outro projeto rodando) |
+| Orçamento recusado com "Não foi possível confirmar a origem do pedido", ou o login do painel volta para a tela de entrada | O navegador está em `127.0.0.1`: use `http://localhost:3000` |
+| "Defina o frete do orçamento antes de converter" no painel | O orçamento está com frete "a combinar". Defina o valor (0 se for retirada ou por conta do cliente) e converta de novo |
 | Quero os dados de demonstração originais de volta | `down -v` e depois `up --build -d` |
 
 ## 7. Segurança desta demonstração
