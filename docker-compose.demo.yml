@@ -1,0 +1,78 @@
+# DEMONSTRAÇÃO LOCAL (computador do dono): loja + painel + tarefas automáticas com DADOS FICTÍCIOS, em http://localhost:3000.
+# Passo a passo para quem não é técnico: docs/RODAR_LOCAL.md.
+#
+#   1. (uma vez) copie .env.demo.example para .env.demo — e, para testar o pagamento, preencha as credenciais de TESTE
+#   2. docker compose -f docker-compose.demo.yml up --build -d
+#   3. abra http://localhost:3000 (loja) e http://localhost:3000/admin (painel)
+#   Parar: docker compose -f docker-compose.demo.yml down        Apagar tudo e recomeçar: ... down -v
+#
+# Segurança: banco próprio da demonstração (nome termina em `_test`: os scripts de dados fictícios recusam qualquer outro);
+# segredos gerados na primeira subida e guardados só no volume `demo-secrets`; APP_ENV=staging-demo (nunca "produção");
+# portas expostas só em 127.0.0.1. NUNCA use este arquivo nem estas credenciais em produção.
+name: infinity-demo
+
+x-demo-env: &demo-env
+  DATABASE_URL: postgresql://infinity:infinity@db:5432/infinity_demo_test
+  APP_ENV: staging-demo
+  NEXT_PUBLIC_SITE_URL: http://localhost:3000
+  AUTH_URL: http://localhost:3000
+  CLIENT_IP_SOURCE: none
+  EMAIL_TRANSPORT: outbox
+  LOGISTICS_PROVIDER_MODE: fixture
+  ADDRESS_LOOKUP_PROVIDER: viacep
+  AI_PROVIDER: none
+  UPLOAD_DIR: /data/uploads
+  PRIVATE_UPLOAD_DIR: /data/private
+  # pagamento: só Checkout Pro (página do Mercado Pago), com as contas de TESTE do .env.demo
+  CHECKOUT_PRO_GATEWAY_MODE: real
+  MP_EXPECTED_ENVIRONMENT: homologation
+
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_demo_test }
+    volumes: ["demo-pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U infinity -d infinity_demo_test"], interval: 5s, timeout: 5s, retries: 20 }
+
+  # roda uma vez a cada subida: segredos (só na 1ª), migrations (mesmo comando da produção) e dados fictícios (só na 1ª)
+  setup:
+    build: { context: ., target: tools }
+    user: "0:0"
+    env_file: [{ path: .env.demo, required: false }]
+    environment:
+      <<: *demo-env
+      SEED_ADMIN_EMAIL: admin@infinity.local
+      SEED_ADMIN_PASSWORD: dev-only-change-me
+    command: ["bash", "scripts/local/demo-setup.sh"]
+    volumes: ["demo-secrets:/demo-secrets", "demo-outbox:/demo-outbox"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  app:
+    build: { context: ., target: app, args: { NEXT_PUBLIC_SITE_URL: "http://localhost:3000" } }
+    init: true
+    env_file: [{ path: .env.demo, required: false }]
+    environment: *demo-env
+    command: ["sh", "-c", "set -a && . /demo-secrets/secrets.env && set +a && exec node server.js"]
+    volumes: ["demo-secrets:/demo-secrets:ro", "demo-uploads:/data/uploads", "demo-private:/data/private", "demo-outbox:/app/storage/dev-outbox"]
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  # tarefas automáticas: confirma pagamentos consultando o Mercado Pago, expira reservas, concilia estornos, envia avisos
+  worker:
+    build: { context: ., target: tools }
+    init: true
+    env_file: [{ path: .env.demo, required: false }]
+    environment: *demo-env
+    command: ["bash", "-c", "set -a && . /demo-secrets/secrets.env && set +a && exec pnpm jobs:run"]
+    volumes: ["demo-secrets:/demo-secrets:ro", "demo-outbox:/app/storage/dev-outbox"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+volumes:
+  demo-pgdata: {}
+  demo-secrets: {}
+  demo-uploads: {}
+  demo-private: {}
+  demo-outbox: {}
