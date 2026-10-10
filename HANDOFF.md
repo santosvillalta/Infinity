@@ -3,7 +3,7 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 ~21:15 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-10 ~21:30 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
@@ -45,7 +45,10 @@
 5. R-87 (A1), R-88 (A2), R-90 (G3); R-89 só com aprovação visual.
 6. "Entrar com o Google" (clientes).
 7. Baixos R-91 – R-98 + acabamento do #29.
-8. Bateria final (regressão + revisão do sistema, com a rodada Fable 5.1) → painel e relatório final.
+8. Bateria final (regressão + revisão do sistema, com a rodada Fable 5.1) → relatório final.
+**Painel do dono (combinado de 10/10 ~21:25):** quem publica no painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`,
+versão 5) é a COORDENAÇÃO. O Arquiteto NÃO publica nele; reporta cada merge e marco (uma linha do que entrou + próximo passo)
+e, no item 8, manda o conteúdo do relatório final para a coordenação publicar.
 Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do dono pela coordenação antes do merge.
 
 ### Ambiente local (Windows 11)
@@ -68,7 +71,10 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
 | 21:01 | #32: `main` incorporada (`8b097c7`) | CI rodando |
 | 21:03 | Merge do #31 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38084806401` verde no `e4a5efe`). CI pós-merge do `df99680` (#29+#30) verde | `main` = `1b568e7` |
 | 21:07 | PR #33 aberto (R-83 – R-86) | CI + revisão independente rodando |
-| 21:12 | Capturas da tela Status (computador e celular) → pedido de aprovação do dono à coordenação | aguardando |
+| 21:12 | Capturas da tela Status (computador e celular) → pedido de aprovação do dono à coordenação | — |
+| 21:17 | Merge do #32 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38086047627` verde no `8b097c7`) | `main` = `f7c6f5a` |
+| 21:23 | **Dono aprovou** as 4 linhas novas da tela Status do #33 (comentário da coordenação no PR) | — |
+| 21:28 | CI do #33 verde no `5a9f350` (run `38086405415`); revisão independente ainda rodando | falta: veredito; depois incorporar `f7c6f5a`, CI, merge |
 
 ---
 
