@@ -6,7 +6,9 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **10/10/2026 (manhã): `main` = `afb71df`** — PR #20 (estado, regras de coordenação, regra de segurança do dono;
+- **10/10/2026 (tarde): `main` = `2e85f6c`** — PR #9 (Checkout Pro, a ÚNICA forma de pagamento; migrations
+  `20261016`–`20261019`, 34 no total) sobre `afb71df`. R-71 corrigido (PR #21).
+- 10/10/2026 (manhã): `main` = `afb71df` — PR #20 (estado, regras de coordenação, regra de segurança do dono;
   `a373155`) + PR #21 (R-71: permissão assinada no cookie de pedido; `afb71df`), sobre `103fa65`. Migrations na `main`:
   **30** (nenhuma nova). PRs abertos: ver § "Fila de PRs abertos".
 - 10/10/2026 (madrugada): `main` = `103fa65` — `e8d483a` (merge do PR #8 — R-38, CI pós-merge verde run 38019711792)
@@ -48,7 +50,6 @@
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento e passa no controle de acesso de pagar/verificar pagamento. Existe na `main` (cookie como prova desde a Etapa 21) | **corrigido no código** no PR #21 (empilhado no #20; [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md)); revisão independente aprovada com ressalvas baixas — aguarda o merge do #20 |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |
@@ -66,7 +67,7 @@ página de cada PR.
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
 | feito | #20, #21 | estado e regras de coordenação; R-71 (permissão ASSINADA e com prazo no cookie de pedido) | integrados em 10/10 (`a373155`, `afb71df`) |
-| 3 | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada (`PAYMENT_DIRECT_CHARGE_ENABLED=false`) | CI no último commit (`main` com #20/#21 incorporada; o teste das ações monta o cookie com `addOwnedOrder`, compatível com o R-71). Migrations `20261016`–`20261019` |
+| feito | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada | integrado em 10/10 (`2e85f6c`); aprovação visual do dono registrada no PR |
 | 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` (`20261010`–`20261013`) para depois da última da `main` |
 | feito | #22, #11 | Dockerfile de produção; skill de revisão visual | integrados em 10/10 |

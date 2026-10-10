@@ -47,7 +47,16 @@ export const customerAccount = {
     passwordChangePerCustomer: { max: 10, windowMs: 15 * 60_000 },
     /** alterar dados/endereços */
     profilePerCustomer: { max: 30, windowMs: 10 * 60_000 },
+    /** SEC-01: aceitar/recusar orçamento — por IP e por orçamento (folgado: o dono pode errar, recarregar, usar 2 abas) */
+    quoteRespondPerIp: { max: 30, windowMs: 15 * 60_000 },
+    quoteRespondPerQuote: { max: 10, windowMs: 15 * 60_000 },
   },
+  /**
+   * SEC-01 — consulta de orçamento sem conta. Pedir/validar o código usa os MESMOS limites e o mesmo código da consulta
+   * de pedido (`rate.request*`, `rate.verifyPerIp`, `code`). Depois do código certo, ESTE navegador recebe uma permissão
+   * assinada (HMAC no servidor) e com prazo, por orçamento, num cookie httpOnly. Nada de e-mail na URL nem no cookie.
+   */
+  quoteAccess: { cookie: "infinity_orcamentos", ttlHours: 24, maxQuotes: 10 },
   orders: { pageSize: 10 },
   paths: {
     login: "/entrar", signup: "/criar-conta", confirm: "/confirmar-email", forgot: "/esqueci-minha-senha", reset: "/redefinir-senha",

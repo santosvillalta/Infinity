@@ -1226,6 +1226,7 @@ model Quote {
   issues         QuoteIssue[]
   maintenance    QuoteMaintenance?
   attachments    QuoteAttachment[]
+  accessCodes    CustomerAccessCode[]
   supportCases   SupportCase[]
 
   @@map("quotes")
@@ -1616,12 +1617,14 @@ model CustomerSession {
   @@map("customer_sessions")
 }
 
-/// Código de uso único (confirmação de e-mail, redefinição de senha, consulta de pedido sem conta). Só o HMAC do código.
+/// Código de uso único (confirmação de e-mail, redefinição de senha, consulta de pedido ou de orçamento sem conta). Só o HMAC do código.
 model CustomerAccessCode {
   id          String    @id @default(uuid()) @db.Uuid
   email       String
   purpose     String
   orderId     String?   @map("order_id") @db.Uuid
+  /// quote_access (SEC-01): o código só vale para este orçamento
+  quoteId     String?   @map("quote_id") @db.Uuid
   codeHash    String    @map("code_hash") @db.Char(64)
   /// verify_email: SHA-256 do token do navegador que provou a senha (cookie httpOnly)
   bindingHash String?   @map("binding_hash") @db.Char(64)
@@ -1632,9 +1635,20 @@ model CustomerAccessCode {
   consumedAt  DateTime? @map("consumed_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   order       Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quote       Quote?    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([email, purpose, createdAt])
+  @@index([quoteId])
   @@map("customer_access_codes")
+}
+
+/// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo
+/// caminho grava no WAL e espera o flush: tempo uniforme sem reduzir durabilidade). Sempre vazia; não guarda dados.
+model AccessCodeVerifyMark {
+  id BigInt   @id @default(autoincrement())
+  at DateTime @default(now()) @db.Timestamptz
+
+  @@map("access_code_verify_marks")
 }
 
 /// Solicitação de pós-venda do cliente (24B.3): cancelamento ou devolução. Solicitação ≠ decisão ≠ efeito — nada aqui
