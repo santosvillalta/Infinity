@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, Lightbulb, Plus, Tag } from "lucide-react";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/modules/auth/rbac";
 import { listPromotionsCentral, type PromotionListItem } from "@/modules/promotions/promotions.service";
 import { promotionsSummary } from "@/modules/promotions/promotion-performance";
@@ -64,7 +64,7 @@ function SuggestionCard({ s, canCost }: { s: Suggestion; canCost: boolean }) {
  * todo CTA leva ao assistente pré-preenchido (prévia do servidor + confirmação). Visões por permissão.
  */
 export default async function PromotionsCentral({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.v === sp.aba)?.v ?? "visao");
   const filtro = (["draft", "scheduled", "active", "paused", "ended"] as const).find((s) => s === sp.situacao);

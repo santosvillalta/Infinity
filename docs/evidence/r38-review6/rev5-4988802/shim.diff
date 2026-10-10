@@ -1,0 +1,63 @@
+diff --git a/src/modules/payments/payments.service.ts b/src/modules/payments/payments.service.ts
+index 9ea15bf..ac3ebaa 100644
+--- a/src/modules/payments/payments.service.ts
++++ b/src/modules/payments/payments.service.ts
+@@ -176,11 +176,14 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
+  * volta), exceções e cancelamento aprovado; SÓ DEPOIS a obrigação é dada por cumprida (compare-and-set pelo instante gravado).
+  * Uma queda entre o commit do pagamento e o pedido, ou entre o pedido e o estoque, deixa a obrigação pendente para o job.
+  */
++let refundEffectsBarrier: ((stage: "effects_read") => Promise<void>) | null = null;
++export function setRefundEffectsBarrierForTests(fn: typeof refundEffectsBarrier) { refundEffectsBarrier = fn; }
+ export async function completePaymentRefundEffects(paymentId: string, source: string, justChanged = false) {
+   // instante da obrigação lido como TEXTO (precisão de microssegundos do banco; Date do JS truncaria e o CAS nunca casaria)
+   const [p] = await db.$queryRaw<{ orderId: string; status: PaymentStatus; due: string | null }[]>`SELECT order_id AS "orderId", status, refund_effects_due_at::text AS due
+     FROM payments WHERE id = ${paymentId}::uuid`;
+   if (!p) return { done: false };
++  await refundEffectsBarrier?.("effects_read");
+   if (p.status === "refunded" || p.status === "chargeback") {
+     // cobrança DUPLICADA (aprovada depois de outro pagamento liquidar o pedido — exceção `order_already_paid`): devolvê-la
+     // encerra só a exceção; o pedido segue o pagamento que o liquidou (nunca "estornado" nem estoque devolvido por ela)
+diff --git a/tests/db/r38-review5-upgrade.test.ts b/tests/db/r38-review5-upgrade.test.ts
+index 1e84c35..8882d95 100644
+--- a/tests/db/r38-review5-upgrade.test.ts
++++ b/tests/db/r38-review5-upgrade.test.ts
+@@ -44,7 +44,7 @@ const later = (min: number) => new Date(Date.now() + min * 60_000);
+ const q = async <T,>(sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows[0] as T;
+ const movements = async (orderId: string, type: "sale" | "cancellation") => (await q<{ n: number }>(`SELECT count(*)::int AS n FROM inventory_movements m
+   JOIN stock_reservations r ON r.id = m.reference_id AND m.reference_type = 'stock_reservation' WHERE r.order_id = $1 AND m.type = $2::"MovementType"`, [orderId, type])).n;
+-const ob = (paymentId: string) => q<{ due: boolean; hold: string | null }>(`SELECT refund_effects_due_at IS NOT NULL AS due, refund_effects_hold AS hold FROM payments WHERE id = $1`, [paymentId]);
++const ob = (paymentId: string) => q<{ due: boolean; hold: string | null }>(`SELECT refund_effects_due_at IS NOT NULL AS due, NULL::text AS hold FROM payments WHERE id = $1`, [paymentId]);
+ const status = async (orderId: string) => (await q<{ s: string }>(`SELECT status::text AS s FROM orders WHERE id = $1`, [orderId])).s;
+ const audits = async (action: string, entityId: string) => (await q<{ n: number }>(`SELECT count(*)::int AS n FROM audit_logs WHERE action = $1 AND entity_id = $2`, [action, entityId])).n;
+ 
+diff --git a/tests/db/r38-review5.test.ts b/tests/db/r38-review5.test.ts
+index 161221a..dbe9d26 100644
+--- a/tests/db/r38-review5.test.ts
++++ b/tests/db/r38-review5.test.ts
+@@ -25,7 +25,7 @@ const payment = (id: string) => db.payment.findUniqueOrThrow({ where: { id } });
+ const reservationIds = async (orderId: string) => (await db.stockReservation.findMany({ where: { orderId }, select: { id: true } })).map((r) => r.id);
+ const movements = async (orderId: string, type: "sale" | "cancellation") => db.inventoryMovement.count({ where: { type, referenceId: { in: await reservationIds(orderId) } } });
+ const ob = async (paymentId: string) => (await db.$queryRaw<{ due: boolean; v: string; hold: string | null }[]>`SELECT refund_effects_due_at IS NOT NULL AS due,
+-  refund_effects_version::text AS v, refund_effects_hold AS hold FROM payments WHERE id = ${paymentId}::uuid`)[0];
++  '0'::text AS v, NULL::text AS hold FROM payments WHERE id = ${paymentId}::uuid`)[0];
+ async function paidOrder(tag: string) {
+   const email = `${tag}.${randomUUID().slice(0, 6)}@exemplo.com`; const cid = await customer(email);
+   const o = await orderFor(cid, email, "awaiting_payment");
+@@ -40,7 +40,7 @@ const parkOthers = async (keep: string[]) => {
+   await db.paymentRefund.updateMany({ where: { paymentId: { notIn: keep }, status: { in: ["processing", "unknown"] } }, data: { nextReconcileAt: later(60 * 24 * 365) } });
+   await db.paymentRefund.updateMany({ where: { paymentId: { notIn: keep }, status: "succeeded", effectsAppliedAt: null }, data: { effectsAppliedAt: new Date() } });
+   await db.providerRefundObservation.deleteMany({ where: { paymentId: { notIn: keep } } });
+-  await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL, refund_effects_hold = NULL WHERE NOT (id::text = ANY(${keep}))`;
++  await db.$executeRaw`UPDATE payments SET refund_effects_due_at = NULL WHERE NOT (id::text = ANY(${keep}))`;
+ };
+ async function crashOn(name: string, when: string, run: () => Promise<unknown>) {
+   await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'queda simulada (${name})'; END $$`);
+@@ -109,7 +109,7 @@ describe("3 — confirmação da obrigação sob concorrência", () => {
+     const w = pauseNextEffectsWorker();
+     const worker = Pay.completePaymentRefundEffects(o.paymentId, "job");
+     await w.hit;
+-    await db.$executeRaw`UPDATE payments SET refund_effects_version = refund_effects_version + 1, refund_effects_due_at = now() WHERE id = ${o.paymentId}::uuid`;   // reabertura (reparo)
++    await db.$executeRaw`UPDATE payments SET refund_effects_due_at = now() WHERE id = ${o.paymentId}::uuid`;   // reabertura (reparo)
+     w.release();
+     expect(await worker).toMatchObject({ outcome: "done", done: false });                           // efeitos feitos, obrigação NÃO confirmada por ele
+     expect(await ob(o.paymentId)).toMatchObject({ due: true });

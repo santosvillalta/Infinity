@@ -1,0 +1,3 @@
+# Patches do pnpm (`pnpm.patchedDependencies`): o hash gravado no lockfile e a aplicação dependem do conteúdo exato.
+# Sem esta regra, um checkout Windows com core.autocrlf=true converteria para CRLF.
+patches/*.patch text eol=lf

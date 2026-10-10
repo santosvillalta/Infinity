@@ -33,7 +33,7 @@ export const testGateway: PaymentGateway = {
   refund: async (externalId, amountCents) => {
     gatewayCalls.refund.push({ externalId, amountCents });
     // 26C.3: recusa do gateway = evidência de NÃO execução (erro genérico agora significaria resultado DESCONHECIDO)
-    if (failRefund) throw new GatewayCallError("not_executed", "http_400", 400);
+    if (failRefund) throw new GatewayCallError("not_executed", "not_sent_refused");   // R-38: única falha provada = "nem saiu"
     return { externalId, refundedCents: amountCents ?? 0, status: amountCents != null ? "partially_refunded" : "refunded" };
   },
   listRefunds: async () => [], findPaymentsByReference: async () => [],

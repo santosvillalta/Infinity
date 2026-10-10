@@ -190,7 +190,7 @@ describe("Etapa 16 — orçamentos", () => {
     await expect(Q.updateQuoteTerms(atend, r.quoteId, { discountCents: 1 })).rejects.toThrow(/convertido/);
   });
 
-  it("conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre ou estoque insuficiente", async () => {
+  it("conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente", async () => {
     const naoAceito = await Q.requestQuote({ ...ENDERECO, email: "naoaceito@exemplo.com", items: [{ offerId: off100, quantity: 1 }] });
     await expect(Q.convertQuoteToOrder(atend, naoAceito.quoteId, ENDERECO)).rejects.toThrow(/aceitos/);
 
@@ -204,18 +204,24 @@ describe("Etapa 16 — orçamentos", () => {
     await db.quoteItem.updateMany({ where: { quoteId: semPrecoQuote.quoteId }, data: { unitPriceCents: null, totalCents: null } });
     await expect(Q.convertQuoteToOrder(atend, semPrecoQuote.quoteId, ENDERECO)).rejects.toThrow(/sem preço/);
 
+    // R-73: frete "a combinar" não vira pedido (com o Checkout Pro como única forma de pagamento, o frete nunca seria cobrado)
+    const semFrete = await orcamentoPronto("semfrete@exemplo.com");
+    await expect(Q.convertQuoteToOrder(atend, semFrete.quoteId, ENDERECO)).rejects.toThrow(/Defina o frete/);
+    expect(await db.order.count({ where: { quoteId: semFrete.quoteId } })).toBe(0);
+
     // valor acima do limite do banco é recusado com mensagem clara (não estoura o tipo)
     await expect(Q.requestQuote({ ...ENDERECO, email: "gigante@exemplo.com", items: [{ offerId: off100, quantity: 999_999 }] })).rejects.toThrow(/limite do sistema/);
 
     // estoque insuficiente interrompe sem criar pedido nem reserva
     const grande = await Q.requestQuote({ ...ENDERECO, email: "grande@exemplo.com", items: [{ offerId: off100, quantity: 40_000 }] });
-    await db.quote.update({ where: { id: grande.quoteId }, data: { status: "accepted" } });
+    await db.quote.update({ where: { id: grande.quoteId }, data: { status: "accepted", shippingCents: 0 } });
     await expect(Q.convertQuoteToOrder(atend, grande.quoteId, ENDERECO)).rejects.toThrow(/estoque insuficiente/i);
     expect(await db.order.count({ where: { quoteId: grande.quoteId } })).toBe(0);
     expect((await db.quote.findUniqueOrThrow({ where: { id: grande.quoteId } })).status).toBe("accepted");
 
     // oferta desativada depois do aceite também bloqueia
     const desativada = await orcamentoPronto("desativada@exemplo.com");
+    await db.quote.update({ where: { id: desativada.quoteId }, data: { shippingCents: 0 } });
     await updateOffer(admin, off100, { isActive: false });
     await expect(Q.convertQuoteToOrder(atend, desativada.quoteId, ENDERECO)).rejects.toThrow(/embalagem/);
     await updateOffer(admin, off100, { isActive: true });

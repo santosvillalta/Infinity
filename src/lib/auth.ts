@@ -4,6 +4,7 @@
  */
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { redirect } from "next/navigation";
 import { authConfig } from "./auth.config";
 import { loginWithCredentials } from "@/modules/auth/auth.service";
 import type { SessionUser } from "@/modules/auth/rbac";
@@ -42,4 +43,15 @@ export async function currentUser(): Promise<SessionUser | null> {
   const u = s?.user as (SessionUser & { issuedAt?: number }) | undefined;
   if (!u?.id) return null;
   return loadSessionUser(u.id, u.issuedAt ?? null);
+}
+
+/**
+ * Usuário atual para as PÁGINAS do painel: sem usuário (sessão ausente, usuário desativado/removido ou sessão
+ * invalidada) → /admin/login, como o middleware. O layout faz o mesmo, mas no App Router página e layout
+ * renderizam em paralelo — sem isto a página lia `permissions` de null. Não substitui `requirePermission`.
+ */
+export async function requireCurrentUser(): Promise<SessionUser> {
+  const user = await currentUser();
+  if (!user) redirect("/admin/login");
+  return user;
 }

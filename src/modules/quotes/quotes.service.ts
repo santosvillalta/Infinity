@@ -10,6 +10,7 @@
  *  - custos, margens e dados internos nunca saem na visão pública;
  *  - RBAC (`quotes.write`) e auditoria em toda mutação administrativa.
  */
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -132,19 +133,21 @@ const requestIp = createRateLimiter(quoteRequestRate.perIp);
 const requestEmail = createRateLimiter(quoteRequestRate.perEmail);
 const requestKey = { ip: (ip: string) => `orcamento-pedir-ip:${ip}`, email: (e: string) => `orcamento-pedir-email:${e}` };
 const requestEmailKey = (email: unknown) => String(email ?? "").trim().toLowerCase().slice(0, 254);
-export type PublicQuoteLimit = { allowed: boolean; retryAfterSeconds: number };
+/** `by`: qual limite recusou (IP confiável ou e-mail) — só quando `allowed` é false. */
+export type PublicQuoteLimit = { allowed: boolean; retryAfterSeconds: number; by?: "ip" | "email" };
 /** Consulta SEM contar: a cota de CRIAÇÃO já está esgotada? Recusa antes de validar itens/fotos. */
 export function peekPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
-  for (const p of [ip ? requestIp.peek(requestKey.ip(ip)) : null, requestEmail.peek(requestKey.email(requestEmailKey(email)))])
-    if (p && !p.allowed) return { allowed: false, retryAfterSeconds: p.retryAfterSeconds };
-  return { allowed: true, retryAfterSeconds: 0 };
+  const byIp = ip ? requestIp.peek(requestKey.ip(ip)) : null;
+  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds, by: "ip" };
+  const byEmail = requestEmail.peek(requestKey.email(requestEmailKey(email)));
+  return byEmail.allowed ? { allowed: true, retryAfterSeconds: 0 } : { allowed: false, retryAfterSeconds: byEmail.retryAfterSeconds, by: "email" };
 }
 /** Conta UMA criação (autoritativo, inclusive sob concorrência). IP primeiro: barrado pelo IP não gasta a cota do e-mail. */
 export function hitPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
   const byIp = ip ? requestIp.hit(requestKey.ip(ip)) : null;
-  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds };
+  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds, by: "ip" };
   const byEmail = requestEmail.hit(requestKey.email(requestEmailKey(email)));
-  return { allowed: byEmail.allowed, retryAfterSeconds: byEmail.retryAfterSeconds };
+  return byEmail.allowed ? { allowed: true, retryAfterSeconds: byEmail.retryAfterSeconds } : { allowed: false, retryAfterSeconds: byEmail.retryAfterSeconds, by: "email" };
 }
 export const allowPublicQuoteRequest = (email: unknown, ip: string | null) => hitPublicQuoteRequest(email, ip).allowed;
 // Revisão de f2d9caa: TENTATIVAS têm balde próprio (contadas logo depois do schema) — sem ele, envio inválido nunca contava e
@@ -155,13 +158,30 @@ const attemptKey = { ip: (ip: string) => `orcamento-tentar-ip:${ip}`, email: (e:
 /** Conta UMA tentativa com formulário válido, antes de qualquer acesso ao banco. IP primeiro (só de origem confiável). */
 export function hitPublicQuoteAttempt(email: unknown, ip: string | null): PublicQuoteLimit {
   const byIp = ip ? attemptIp.hit(attemptKey.ip(ip)) : null;
-  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds };
+  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds, by: "ip" };
   const byEmail = attemptEmail.hit(attemptKey.email(requestEmailKey(email)));
-  return { allowed: byEmail.allowed, retryAfterSeconds: byEmail.retryAfterSeconds };
+  return byEmail.allowed ? { allowed: true, retryAfterSeconds: byEmail.retryAfterSeconds } : { allowed: false, retryAfterSeconds: byEmail.retryAfterSeconds, by: "email" };
+}
+// Revisão de 48c378f: a recusa por limite era SILENCIOSA — quem soubesse o e-mail de um cliente trancava o pedido dele sem
+// rastro no painel. Agora a PRIMEIRA recusa de cada janela, por limite que recusou (IP ou e-mail), vira um registro de
+// auditoria; as seguintes não (o atacante não enche a auditoria). Sem e-mail em claro: só um hash curto, para correlacionar.
+const refusalAudit = createRateLimiter({ max: 1, windowMs: quoteRequestRate.attemptsPerEmail.windowMs });
+const emailFingerprint = (email: unknown) => createHash("sha256").update(requestEmailKey(email)).digest("hex").slice(0, 16);
+/** Recusa por limite no pedido PÚBLICO: registra (1× por janela e limite) e devolve o erro com o tempo real de espera. */
+export async function publicQuoteRefused(limit: "tentativas" | "criacao", r: PublicQuoteLimit, email: unknown, ip: string | null) {
+  const who = r.by === "ip" && ip ? `ip:${ip}` : `email:${emailFingerprint(email)}`;
+  if (refusalAudit.hit(`${limit}:${who}`).allowed)                 // falha ao registrar não muda a recusa (que já vale)
+    await audit({ actorType: "system", action: "quote.request.rate_limited", entityType: "quote", entityId: null,
+      after: { limit, by: r.by ?? "email", emailSha256: emailFingerprint(email) }, ip }).catch(() => undefined);
+  return new QuoteRateLimitedError(r.retryAfterSeconds);
 }
 export function resetPublicQuoteRequestLimitsForTests(ip: string | null, email?: string) {
   if (ip) { requestIp.reset(requestKey.ip(ip)); attemptIp.reset(attemptKey.ip(ip)); }
   if (email) { requestEmail.reset(requestKey.email(requestEmailKey(email))); attemptEmail.reset(attemptKey.email(requestEmailKey(email))); }
+  for (const limit of ["tentativas", "criacao"]) {
+    if (ip) refusalAudit.reset(`${limit}:ip:${ip}`);
+    if (email) refusalAudit.reset(`${limit}:email:${emailFingerprint(email)}`);
+  }
 }
 
 /**
@@ -174,14 +194,14 @@ export function resetPublicQuoteRequestLimitsForTests(ip: string | null, email?:
 export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null }) {
   const input = quoteRequestSchema.parse(raw);
   const attempt = hitPublicQuoteAttempt(input.email, ctx.ip);
-  if (!attempt.allowed) throw new QuoteRateLimitedError(attempt.retryAfterSeconds);
+  if (!attempt.allowed) throw await publicQuoteRefused("tentativas", attempt, input.email, ctx.ip);
   const again = input.idempotencyKey ? await findRequestedQuote(input.idempotencyKey) : null;
   if (again) return again;
   const wait = peekPublicQuoteRequest(input.email, ctx.ip);
-  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
+  if (!wait.allowed) throw await publicQuoteRefused("criacao", wait, input.email, ctx.ip);
   const lines = await quoteRequestLines(input);
   const hit = hitPublicQuoteRequest(input.email, ctx.ip);
-  if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);
+  if (!hit.allowed) throw await publicQuoteRefused("criacao", hit, input.email, ctx.ip);
   return createRequestedQuote(input, lines, "site");
 }
 

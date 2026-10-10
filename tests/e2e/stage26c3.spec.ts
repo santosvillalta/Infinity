@@ -8,7 +8,8 @@ import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
  * 26C.3 — estorno com resultado NÃO confirmado (R-03). Gateway de TESTE (PAYMENT_GATEWAY_MODE=fixture): estorno de R$ 0,17
  * é EXECUTADO e a resposta se perde (timeout) — pelo MESMO serviço real do painel. Prova na tela: nunca aparece como
  * "falhou" nem "concluído"; valor reservado; nenhum estorno duplicado oferecido; Atendimento não verifica/estorna; a ação
- * "Verificar situação no Mercado Pago" só CONSULTA e concilia; o cliente vê "em processamento" até a confirmação.
+ * "Verificar situação no Mercado Pago" só CONSULTA (R-38: sem o id do estorno nada é atribuído por valor — continua reservado);
+ * o cliente vê "em processamento" até a confirmação.
  */
 const FABIO = "fabio.teste@exemplo.com";
 const SHOTS = "test-results/stage26c3"; mkdirSync(SHOTS, { recursive: true });
@@ -94,15 +95,17 @@ test.describe.serial("26C.3 — estorno com resultado não confirmado", () => {
     await ctx.close();
   });
 
-  test("'Verificar situação no Mercado Pago' só consulta e concilia: concluído, sem novo estorno", async ({ browser }) => {
+  // R-38: o gateway de teste EXECUTOU os R$ 0,17 e perdeu a resposta — sem o id do estorno, a consulta não prova que o estorno
+  // listado é este: continua reservado, nunca "concluído" por coincidência de valor, e nenhum estorno novo é criado
+  test("'Verificar situação no Mercado Pago' só consulta: sem prova de identidade continua reservado, sem novo estorno", async ({ browser }) => {
     const { ctx, page } = await staff(browser, "admin");
     await page.goto(`/admin/pedidos/${P.orderId}`);
     await page.locator('[data-refund-status="unknown"]').getByRole("button", { name: "Verificar situação no Mercado Pago" }).click();
-    await expect(page.getByText("Confirmado no Mercado Pago: o estorno foi concluído.")).toBeVisible();
-    await expect(page.locator('[data-refund-status="unknown"]')).toHaveCount(0);
-    await expect(page.locator('[data-refund-status="succeeded"]')).toHaveCount(1);                          // o MESMO estorno, agora concluído
-    await expect(page.getByText(/em estorno sem resultado confirmado/)).toHaveCount(0);
-    await page.screenshot({ path: `${SHOTS}/pedido-estorno-conciliado-1280.png`, fullPage: true });
+    await expect(page.getByText(/a resposta do pedido de estorno se perdeu/)).toBeVisible();
+    await expect(page.locator('[data-refund-status="unknown"]')).toHaveCount(1);                            // o MESMO estorno, ainda reservado
+    await expect(page.locator('[data-refund-status="succeeded"]')).toHaveCount(0);
+    await expect(page.getByText(/R\$\s?0,17 em estorno sem resultado confirmado/)).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/pedido-estorno-identidade-nao-comprovada-1280.png`, fullPage: true });
     await ctx.close();
   });
 });

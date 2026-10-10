@@ -1,6 +1,6 @@
 "use server";
 import { cookies } from "next/headers";
-import { ORDERS_COOKIE, addOwnedOrder } from "@/modules/orders/order-access";
+import { ORDERS_COOKIE, addOwnedOrder, ordersCookieOptions } from "@/modules/orders/order-access";
 import { requestOrderLookupCode, verifyOrderLookupCode } from "@/modules/customers/customer-auth.service";
 import { trustedRequestIp } from "@/lib/request-ip";
 
@@ -19,6 +19,6 @@ export async function verifyOrderCodeAction(orderNumber: string, email: string, 
   const r = await verifyOrderLookupCode({ orderNumber: String(orderNumber ?? "").slice(0, 20), email: String(email ?? "").slice(0, 254), code: String(code ?? "").slice(0, 12) }, { ip: await trustedRequestIp() });
   if (!r.ok) return { ok: false, error: r.reason === "limited" ? "Muitas tentativas. Aguarde alguns minutos e tente de novo." : "Código inválido ou expirado." };
   const jar = await cookies();
-  jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, r.orderId), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 90, secure: process.env.NODE_ENV === "production" });
+  jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, r.orderId), ordersCookieOptions());
   return { ok: true, orderId: r.orderId };
 }

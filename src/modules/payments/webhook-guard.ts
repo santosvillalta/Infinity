@@ -48,6 +48,7 @@ export function parseWebhookBody(raw: string, maxBytes = WEBHOOK_MAX_BYTES): Par
   const short = (x: unknown) => (typeof x === "string" && x.length <= 64 ? x : null);
   if (o.type != null && short(o.type) == null) return { ok: false, reason: "payload estruturalmente inválido" };
   if (o.action != null && short(o.action) == null) return { ok: false, reason: "payload estruturalmente inválido" };
+  if (o.topic != null && short(o.topic) == null) return { ok: false, reason: "payload estruturalmente inválido" };
   let dataId: string | null = null;
   if (o.data != null) {
     if (typeof o.data !== "object" || Array.isArray(o.data)) return { ok: false, reason: "payload estruturalmente inválido" };
@@ -58,5 +59,7 @@ export function parseWebhookBody(raw: string, maxBytes = WEBHOOK_MAX_BYTES): Par
       else return { ok: false, reason: "payload estruturalmente inválido" };
     }
   }
-  return { ok: true, type: short(o.type), action: short(o.action), dataId };
+  // formato LEGADO do Mercado Pago (`{resource, topic}` / `?topic=…&id=…`): `topic` faz o papel de `type` (revisão do PR #9) —
+  // sem isso uma merchant order nesse formato seria consultada como PAGAMENTO
+  return { ok: true, type: short(o.type) ?? short(o.topic), action: short(o.action), dataId };
 }

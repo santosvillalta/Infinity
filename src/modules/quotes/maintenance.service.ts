@@ -16,7 +16,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
-import { hitPublicQuoteAttempt, hitPublicQuoteRequest, peekPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
+import { hitPublicQuoteAttempt, hitPublicQuoteRequest, peekPublicQuoteRequest, publicQuoteRefused, recalcQuote } from "./quotes.service";
 import { InvalidImageError, sanitizeImage } from "./image-sanitize";
 
 /** Remove caracteres de controle (mantém quebra de linha) e excesso de linhas em branco. */
@@ -65,14 +65,14 @@ async function findRequestedMaintenance(idempotencyKey: string) {
 export async function requestPublicMaintenance(raw: unknown, photos: IncomingPhoto[], ctx: { ip: string | null }) {
   const input = maintenanceRequestSchema.parse(raw);
   const attempt = hitPublicQuoteAttempt(input.contact.email, ctx.ip);
-  if (!attempt.allowed) throw new QuoteRateLimitedError(attempt.retryAfterSeconds);
+  if (!attempt.allowed) throw await publicQuoteRefused("tentativas", attempt, input.contact.email, ctx.ip);
   const again = input.idempotencyKey ? await findRequestedMaintenance(input.idempotencyKey) : null;
   if (again) return again;
   const wait = peekPublicQuoteRequest(input.contact.email, ctx.ip);
-  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
+  if (!wait.allowed) throw await publicQuoteRefused("criacao", wait, input.contact.email, ctx.ip);
   const clean = cleanPhotos(photos);
   const hit = hitPublicQuoteRequest(input.contact.email, ctx.ip);
-  if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);
+  if (!hit.allowed) throw await publicQuoteRefused("criacao", hit, input.contact.email, ctx.ip);
   return createMaintenance(input, clean);
 }
 

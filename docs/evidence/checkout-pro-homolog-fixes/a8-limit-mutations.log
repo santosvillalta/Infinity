@@ -1,0 +1,37 @@
+== M1 — limite conta TODAS as notificações do id (não só 404); isenção de conhecido mantida
+✓ A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 320ms
+× A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita) 150ms
+✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 606ms
+✓ A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 431ms
+× A-8 — webhook de pagamento que o gateway não conhece > consultas BEM-SUCEDIDAS nunca contam: id que o gateway conhece e a loja não (8 notificações) é consultado em todas 60ms
+× A-8 — webhook de pagamento que o gateway não conhece > só consultas que DERAM 404 contam: eventos suspensos pelo limite não somam à contagem 71ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 4 to be 5 // Object.is equality
+AssertionError: expected { accepted: true, …(4) } to match object { httpStatus: 200, …(2) }
+AssertionError: expected [ …(4) ] to have a length of 5 but got 4
+Tests  3 failed | 6 passed | 6 skipped (15)
+== M2 — limite conta TODAS as notificações e sem isenção de recurso conhecido
+× A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita) 170ms
+× A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 399ms
+× A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 288ms
+× A-8 — webhook de pagamento que o gateway não conhece > consultas BEM-SUCEDIDAS nunca contam: id que o gateway conhece e a loja não (8 notificações) é consultado em todas 40ms
+× A-8 — webhook de pagamento que o gateway não conhece > só consultas que DERAM 404 contam: eventos suspensos pelo limite não somam à contagem 48ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 4 to be 5 // Object.is equality
+AssertionError: expected { accepted: true, …(4) } to match object { accepted: true, …(2) }
+AssertionError: expected { accepted: true, …(4) } to match object { processed: true, httpStatus: 200 }
+AssertionError: expected { accepted: true, …(4) } to match object { httpStatus: 200, …(2) }
+AssertionError: expected [ …(4) ] to have a length of 5 but got 4
+Tests  5 failed | 4 passed | 6 skipped (15)
+== M3 — só 404, sem isenção de recurso conhecido
+✓ A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 301ms
+✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 446ms
+× A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 233ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { accepted: true, …(4) } to match object { processed: true, httpStatus: 200 }
+Tests  1 failed | 8 passed | 6 skipped (15)
+== Correção atual
+✓ tests/db/checkout-pro-homolog-fixes.test.ts (15 tests | 6 skipped) 2849ms
+✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 516ms
+✓ A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 396ms
+Tests  9 passed | 6 skipped (15)

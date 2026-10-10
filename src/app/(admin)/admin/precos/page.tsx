@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/modules/auth/rbac";
 import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
@@ -12,7 +12,7 @@ import { PageHeader, StatCard, FilterTabs, Input, Button, Badge, ButtonLink, Emp
  * Mesmas consultas e mesma permissão de antes; nada é alterado nesta tela (alterar = página da oferta).
  */
 export default async function PricesPage({ searchParams }: { searchParams: Promise<{ q?: string; sem?: string; promo?: string }> }) {
-  const user = (await currentUser())!; requirePermission(user, "products.write"); const sp = await searchParams;
+  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const sp = await searchParams;
   const offers = await db.productOffer.findMany({ where: { product: { deletedAt: null, ...(sp.q ? { OR: [{ name: { contains: sp.q, mode: "insensitive" } }, { sku: { contains: sp.q.toUpperCase() } }] } : {}) } },
     include: { product: { select: { sku: true, name: true, status: true } }, channelPrices: { where: { channel: { code: "site" } } }, listings: { select: { externalPriceCents: true, externalPromoPriceCents: true }, take: 1 } }, orderBy: [{ product: { sku: "asc" } }, { packQty: "asc" }] });
   const rows = await Promise.all(offers.map(async (o) => ({ o, price: await publicOfferPrice(o.id) })));

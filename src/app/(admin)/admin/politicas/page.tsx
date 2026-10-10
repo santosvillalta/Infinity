@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getPolicies } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Textarea, Button, Badge, Feedback } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
@@ -8,7 +8,7 @@ import { savePolicyAction } from "../empresa/actions";
 export const dynamic = "force-dynamic";
 
 export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string; p?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const policies = await getPolicies(user);
   const atual = policies.find((x) => x.key === sp.p) ?? policies[0];

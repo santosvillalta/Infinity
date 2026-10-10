@@ -196,6 +196,8 @@ describe("ciclo completo admin → cliente → admin", () => {
     await precificarEEnviar(r.quoteId);
     const acc = await sessao(email);
     await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acc, { ip: ip() });
+    // R-73: frete a combinar precisa ser definido antes de virar pedido (0 = por conta do cliente / retirada)
+    await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0 }, { expectedFrom: "accepted" });
     const out = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Cliente Fluxo", email, phone: "11988887777",
       address: { zip: "01310-100", street: "Rua Exemplo", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
     const [conv] = await Q.listCustomerQuotes(acc);

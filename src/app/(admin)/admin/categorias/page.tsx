@@ -1,5 +1,5 @@
 import { FolderTree, Tag } from "lucide-react";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listCategories } from "@/modules/categories/categories.service";
 import { Section, Alert, Button, Input, Select, FieldLabel, StatCard, Badge, ButtonLink, PageHeader, EmptyState } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -11,7 +11,7 @@ import { createCategoryAction, updateCategoryAction, deleteCategoryAction } from
  * Mesmas Server Actions e mesmos campos (`$id`, name, sortOrder, isActive, parentId).
  */
 export default async function CategoriesPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
-  const user = (await currentUser())!; const { erro } = await searchParams;
+  const user = await requireCurrentUser(); const { erro } = await searchParams;
   const cats = await listCategories(user);
   const canWrite = user.permissions.includes("products.write");
   const roots = cats.filter((c) => !c.parentId || !cats.some((p) => p.id === c.parentId));

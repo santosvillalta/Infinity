@@ -6,6 +6,14 @@ export const paymentsConfig = {
   pollingIntervalMinutes: 5,
   pixExpirationMinutes: 30,
   /**
+   * A-8 (homologação local): notificação de recurso que o gateway NÃO conhece (404). Responde 200 sem efeito e o evento fica
+   * reprocessável, mas as consultas são LIMITADAS: o MESMO evento reentregue consulta no máximo 2 vezes (o 2º 404 o encerra) e o
+   * MESMO id de recurso consulta no máximo `maxLookupsPerResource` vezes na janela — depois disso, sem consulta (200, encerrado).
+   * Conta SÓ consultas que deram 404; nunca limita id que a loja já conhece (cobrança local ou observação do Checkout Pro) nem
+   * consulta bem-sucedida. Pagamento que só passe a existir depois continua coberto pela descoberta/conciliação periódica.
+   */
+  webhookNotFound: { maxLookupsPerResource: 5, windowHours: 24 },
+  /**
    * 26C.3 — conciliação de estornos sem resultado final (`unknown` e `processing` antigo). Só CONSULTA o gateway; nunca cria
    * estorno. Backoff: base × 2^tentativas, limitado a `maxBackoffMinutes`; depois de `maxAutoAttempts` o job para e o estorno
    * continua reservado e visível (ação manual "Verificar situação" segue disponível).
@@ -13,10 +21,7 @@ export const paymentsConfig = {
   refundReconcile: {
     /** `processing` mais velho que isto = processo pode ter caído entre o gateway e o banco → entra na conciliação. */
     staleProcessingMinutes: 10,
-    /** Ausência do estorno na consulta só vira "não executado" depois desta janela (atraso de propagação no gateway). */
-    notFoundGraceMinutes: 30,
-    /** Estorno do gateway criado até este tanto ANTES do registro local ainda é candidato (relógios diferentes). */
-    clockSkewMinutes: 5,
+    // R-38: sem janela "não encontrado ⇒ failed" nem casamento por valor/data — identidade só pelo id do estorno no gateway.
     baseBackoffMinutes: 2,
     maxBackoffMinutes: 360,
     maxAutoAttempts: 20,
@@ -24,6 +29,8 @@ export const paymentsConfig = {
     batch: 20,
     /** Ação manual: intervalo mínimo entre verificações do MESMO estorno. */
     manualCooldownSeconds: 30,
+    /** R-38: estorno concluído com efeitos ainda pendentes há mais que isto = processo caiu entre a conclusão e os efeitos → o job completa. */
+    effectsGraceSeconds: 60,
   },
   /**
    * R-37 — conciliação de COBRANÇA com resultado desconhecido (`unknown`, ou `requesting` que ficou para trás). Só CONSULTA

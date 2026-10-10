@@ -15,6 +15,8 @@ import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
+import { setCheckoutProForTests } from "@/modules/payments/checkout-sessions.service";
+import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 /** Valores sentinela: se aparecerem em qualquer saída, houve vazamento. */
@@ -81,8 +83,14 @@ describe("Etapa 22 — readiness", () => {
       ["policies.privacy_html", "<p>teste</p>"], ["policies.returns_html", "<p>teste</p>"], ["policies.shipping_html", "<p>teste</p>"]] as const) await updateSetting(admin, k, v);
     await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 30000, priceCents: 2500 }] } } });
     await db.user.updateMany({ data: { passwordHash: await hash("Uma-Senha-Forte-De-Teste-2026!"), email: "dono@dominio-real.com.br" } });
-    const r = await runReadiness(ENV_PRODUCAO);
+    // produção decidida pelo dono: pagamento SÓ pelo Checkout Pro, ligado em `production` — com a homologação concluída
+    // (contratos K1–K8 comprovados e valores observados de K6 registrados por mudança de código revisada), aqui simulada
+    setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
+      observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
+    const r = await runReadiness({ ...ENV_PRODUCAO, CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
+      .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));
     expect(r.checks.filter((c) => c.status === "BLOCKED")).toEqual([]);
+    expect(r.checks.find((c) => c.id === "PAYMENT_PATH")).toMatchObject({ status: "READY" });
     expect(r.checks.find((c) => c.id === "CATALOG_READY")).toMatchObject({ status: "READY", detail: expect.stringMatching(/^1 produto/) });
     expect(["READY", "WARNING"]).toContain(r.status);
     expect(formatReadiness(r)).toContain("READY FOR PRODUCTION");
@@ -194,7 +202,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");

@@ -1,0 +1,406 @@
+
+> infinity-store@0.1.0 test:e2e <repo>
+> bash scripts/e2e/run.sh
+
+== E2E suíte: main
+◇ injected env (6) from .env.test // tip: ⌘ override existing { override: true }
+[WebServer] NOTICE:  drop cascades to 146 other objects
+[WebServer] DETAIL:  drop cascades to table _prisma_migrations
+[WebServer] drop cascades to extension pgcrypto
+[WebServer] drop cascades to extension pg_trgm
+[WebServer] drop cascades to extension unaccent
+[WebServer] drop cascades to type "ProductKind"
+[WebServer] drop cascades to type "ProductStatus"
+[WebServer] drop cascades to type "SaleMode"
+[WebServer] drop cascades to type "BaseUnit"
+[WebServer] drop cascades to type "BundleStockMode"
+[WebServer] drop cascades to type "AliasSource"
+[WebServer] drop cascades to type "AliasStatus"
+[WebServer] drop cascades to type "AttributeType"
+[WebServer] drop cascades to type "CostSource"
+[WebServer] drop cascades to type "PriceField"
+[WebServer] drop cascades to type "PriceChangeReason"
+[WebServer] drop cascades to type "PromotionType"
+[WebServer] drop cascades to type "PromotionScope"
+[WebServer] drop cascades to type "CouponType"
+[WebServer] drop cascades to type "MovementType"
+[WebServer] drop cascades to type "ReservationStatus"
+[WebServer] drop cascades to type "OrderStatus"
+[WebServer] drop cascades to type "PaymentMethod"
+[WebServer] drop cascades to type "PaymentStatus"
+[WebServer] drop cascades to type "PaymentTxKind"
+[WebServer] drop cascades to type "ShipmentStatus"
+[WebServer] drop cascades to type "QuoteStatus"
+[WebServer] drop cascades to type "QuoteSource"
+[WebServer] drop cascades to type "ChannelCode"
+[WebServer] drop cascades to type "StockPolicy"
+[WebServer] drop cascades to type "ImportedFrom"
+[WebServer] drop cascades to type "ImportKind"
+[WebServer] drop cascades to type "ImportStatus"
+[WebServer] drop cascades to type "ImportRowStatus"
+[WebServer] drop cascades to type "ActorType"
+[WebServer] drop cascades to type "JobStatus"
+[WebServer] drop cascades to type "SettingType"
+[WebServer] drop cascades to type "ConsentKind"
+[WebServer] drop cascades to type "DocumentType"
+[WebServer] drop cascades to table users
+[WebServer] drop cascades to table roles
+[WebServer] drop cascades to table permissions
+[WebServer] drop cascades to table role_permissions
+[WebServer] drop cascades to table user_roles
+[WebServer] drop cascades to table customers
+[WebServer] drop cascades to table addresses
+[WebServer] drop cascades to table consents
+[WebServer] drop cascades to table categories
+[WebServer] drop cascades to table brands
+[WebServer] drop cascades to table products
+[WebServer] drop cascades to table product_images
+[WebServer] drop cascades to table attributes
+[WebServer] drop cascades to table product_attribute_values
+[WebServer] drop cascades to table product_aliases
+[WebServer] drop cascades to table product_offers
+[WebServer] drop cascades to table bundle_items
+[WebServer] drop cascades to table product_costs
+[WebServer] drop cascades to table channel_prices
+[WebServer] drop cascades to table price_tiers
+[WebServer] drop cascades to table promotions
+[WebServer] drop cascades to table promotion_items
+[WebServer] drop cascades to table coupons
+[WebServer] drop cascades to table coupon_redemptions
+[WebServer] drop cascades to table price_history
+[WebServer] drop cascades to table inventory_movements
+[WebServer] drop cascades to table stock_reservations
+[WebServer] drop cascades to table carts
+[WebServer] drop cascades to table cart_items
+[WebServer] drop cascades to table orders
+[WebServer] drop cascades to table order_items
+[WebServer] drop cascades to table payments
+[WebServer] drop cascades to table payment_transactions
+[WebServer] drop cascades to table shipping_methods
+[WebServer] drop cascades to table shipping_rules
+[WebServer] drop cascades to table shipments
+[WebServer] drop cascades to table quotes
+[WebServer] drop cascades to table quote_items
+[WebServer] drop cascades to table sales_channels
+[WebServer] drop cascades to table channel_fee_rules
+[WebServer] drop cascades to table marketplace_listings
+[WebServer] drop cascades to table channel_orders
+[WebServer] drop cascades to table channel_order_items
+[WebServer] drop cascades to table settings
+[WebServer] drop cascades to table integrations
+[WebServer] drop cascades to table audit_logs
+[WebServer] drop cascades to table jobs
+[WebServer] drop cascades to table webhook_inbox
+[WebServer] drop cascades to table imports
+[WebServer] drop cascades to table import_rows
+[WebServer] drop cascades to function trg_channel_prices_offer_belongs()
+[WebServer] drop cascades to function recompute_stock_cache(uuid)
+[WebServer] drop cascades to function trg_recompute_stock_cache()
+[WebServer] drop cascades to function trg_reservation_within_available()
+[WebServer] drop cascades to function trg_channel_prices_history()
+[WebServer] drop cascades to function trg_products_sku_immutable()
+[WebServer] drop cascades to function product_cost_at(uuid,timestamp with time zone)
+[WebServer] drop cascades to function week_start(timestamp with time zone)
+[WebServer] drop cascades to view v_sale_lines
+[WebServer] drop cascades to view v_sale_lines_profit
+[WebServer] drop cascades to view v_orders_summary
+[WebServer] drop cascades to view v_weekly_kpis
+[WebServer] and 46 other objects (see server log for list)
+[WebServer] E2E fixture: prepare-db
+[WebServer] E2E fixture: seed-attention
+[WebServer] E2E fixture: prepare-preview
+[WebServer] E2E fixture: prepare-accounts
+[WebServer] E2E fixture: prepare-search
+[WebServer] E2E fixture: prepare-after-sales
+[WebServer] E2E fixture: prepare-stage25
+[WebServer] E2E fixture: prepare-stage26
+[WebServer] E2E fixture: prepare-stage26 --26a
+[WebServer] E2E: banco pronto
+[WebServer] 
+[WebServer] > infinity-store@0.1.0 start <repo>
+[WebServer] > next start -p 3200 -H 127.0.0.1 --keepAliveTimeout 600000
+[WebServer] 
+[WebServer]    ▲ Next.js 15.5.25
+[WebServer]    - Local:        http://127.0.0.1:3200
+[WebServer]    - Network:      http://127.0.0.1:3200
+[WebServer] 
+[WebServer]  ✓ Starting...
+[WebServer]  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+[WebServer]  ✓ Ready in 612ms
+
+Running 110 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+  ✓  1 tests/e2e/atencao.spec.ts:16:7 › Centro de Atenção — desktop (3.3s)
+  ✓  2 tests/e2e/atencao.spec.ts:16:7 › Centro de Atenção — celular (2.8s)
+  ✓  3 tests/e2e/busca.spec.ts:19:7 › busca — loja (desktop) › A/B/C/E/F) receiver, MRV208, mrv 208, P39, externo — resultados certos e card único por produto (1.3s)
+  ✓  4 tests/e2e/busca.spec.ts:36:7 › busca — loja (desktop) › D/G) typo encontra; código errado sugere sem trocar; sem resultado tem caminhos; problema leva à manutenção (1.2s)
+  ✓  5 tests/e2e/busca.spec.ts:51:7 › busca — loja (desktop) › XSS: a consulta volta como TEXTO (385ms)
+  ✓  6 tests/e2e/busca.spec.ts:59:7 › busca — loja (desktop) › H) autocomplete: combobox acessível, setas/Enter/Esc, sugestões de produto/categoria/termo aprovado (2.1s)
+  ✓  7 tests/e2e/busca.spec.ts:84:7 › busca — loja (desktop) › corrida: resposta antiga (lenta) de “receiver” não sobrescreve “mrv208” (3.6s)
+  ✓  8 tests/e2e/busca.spec.ts:98:7 › busca — loja (desktop) › eventos: busca vista com recibo e clique no resultado (sem a consulta no corpo do navegador) (1.1s)
+  ✓  9 tests/e2e/busca.spec.ts:109:36 › busca — loja (desktop) › capturas 1440px (560ms)
+  ✓  10 tests/e2e/busca.spec.ts:109:36 › busca — loja (desktop) › capturas 768px (504ms)
+  ✓  11 tests/e2e/busca.spec.ts:117:7 › busca — celular › 390 e 320: resultados e sem resultado sem overflow; autocomplete tocável e fecha (4.7s)
+  ✓  12 tests/e2e/busca.spec.ts:138:7 › busca — painel › I/J/K/L/M) painel mostra candidato, oportunidade, anomalia e insuficiente; revisar → adicionar → verificar → desfazer (4.2s)
+  ✓  13 tests/e2e/catalogo.spec.ts:9:7 › catálogo — desktop › filtros na lateral, estado na URL, chip removível e voltar do navegador (788ms)
+  ✓  14 tests/e2e/catalogo.spec.ts:25:7 › catálogo — desktop › busca pelo formulário vai para /buscar?q= e resultado vazio oferece caminhos (950ms)
+  ✓  15 tests/e2e/catalogo.spec.ts:36:7 › catálogo — desktop › parâmetros inválidos não quebram a página (412ms)
+  ✓  16 tests/e2e/catalogo.spec.ts:43:7 › catálogo — desktop › categoria usa a mesma base (título, trilha, filtros) (562ms)
+  ✓  17 tests/e2e/catalogo.spec.ts:55:7 › catálogo — celular › gaveta de filtros: abre como diálogo, fecha com Esc e devolve o foco; sem overflow (520ms)
+  ✓  18 tests/e2e/catalogo.spec.ts:70:7 › catálogo — celular › aplicar filtro na gaveta fecha a gaveta e mostra o chip (663ms)
+  ✓  19 tests/e2e/checkout.spec.ts:36:7 › 24B.1 — carrinho (desktop) › vazio: mensagem útil, ver produtos, busca e atalho discreto para ajuda (433ms)
+  ✓  20 tests/e2e/checkout.spec.ts:44:7 › 24B.1 — carrinho (desktop) › A+C) 1 produto em pack: pacotes × total físico, sem 'Quantidade: 2' ambíguo (1.7s)
+  ✓  21 tests/e2e/checkout.spec.ts:55:7 › 24B.1 — carrinho (desktop) › B+D) vários produtos; + / digitar mudam a quantidade pelo servidor; estoque insuficiente explica na linha; remover (3.4s)
+  ✓  22 tests/e2e/checkout.spec.ts:74:7 › 24B.1 — checkout (desktop) › E) etapas: erros por campo com foco; voltar não apaga; revisão com valores do servidor e políticas (2.6s)
+  ✓  23 tests/e2e/checkout.spec.ts:92:7 › 24B.1 — checkout (desktop) › G) CEP sem tabela: só aparece o que a integração devolve — nada vira 'grátis' por falta de cotação (2.1s)
+  ✓  24 tests/e2e/checkout.spec.ts:108:7 › 24B.1 — checkout (desktop) › H) duplo clique em Finalizar cria UM pedido; recarregar a confirmação não duplica (2.8s)
+  ✓  25 tests/e2e/checkout.spec.ts:127:7 › 24B.1 — celular › F) carrinho com barra de total; checkout com resumo compacto e total visível; 320 px sem overflow (3.2s)
+  ✓  26 tests/e2e/conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece (3.1s)
+  ✓  27 tests/e2e/conta.spec.ts:96:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (3.1s)
+  ✓  28 tests/e2e/conta.spec.ts:114:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (1.1s)
+  ✓  29 tests/e2e/conta.spec.ts:127:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (2.4s)
+  ✓  30 tests/e2e/conta.spec.ts:161:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (1.5s)
+  ✓  31 tests/e2e/conta.spec.ts:180:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (8.5s)
+  ✓  32 tests/e2e/conta.spec.ts:252:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (2.0s)
+  ✓  33 tests/e2e/conta.spec.ts:268:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (350ms)
+[WebServer] `x-forwarded-host` header with value `localhost:3200` does not match `origin` header with value `site-malicioso.example` from a forwarded Server Actions request. Aborting the action.
+[WebServer]  ⨯ [Error: Invalid Server Actions request.]
+[WebServer]  ⨯ [Error: Invalid Server Actions request.]
+  ✓  34 tests/e2e/conta.spec.ts:278:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (2.8s)
+  ✓  35 tests/e2e/conta.spec.ts:312:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (1.7s)
+  ✓  36 tests/e2e/conta.spec.ts:324:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (1.7s)
+  ✓  37 tests/e2e/fluxos-criticos.spec.ts:38:7 › loja: catálogo → carrinho → checkout → pedido › catálogo e página de produto, com preço do servidor e sem dado interno (808ms)
+  ✓  38 tests/e2e/fluxos-criticos.spec.ts:49:7 › loja: catálogo → carrinho → checkout → pedido › trocar de oferta atualiza o preço pelo servidor; adicionar ao carrinho (1.7s)
+  ✓  39 tests/e2e/fluxos-criticos.spec.ts:64:7 › loja: catálogo → carrinho → checkout → pedido › checkout: cotação de frete no servidor e criação do pedido (1.5s)
+  ✓  40 tests/e2e/fluxos-criticos.spec.ts:97:7 › loja: catálogo → carrinho → checkout → pedido › IDOR: o link do pedido sozinho não abre em outro navegador (652ms)
+  ✓  41 tests/e2e/fluxos-criticos.spec.ts:110:7 › loja: catálogo → carrinho → checkout → pedido › meus pedidos (sem conta): resposta neutra para e-mail certo ou errado; nada do pedido aparece sem o código (913ms)
+  ✓  42 tests/e2e/fluxos-criticos.spec.ts:125:5 › orçamento público: solicitar e acompanhar (840ms)
+  ✓  43 tests/e2e/fluxos-criticos.spec.ts:144:7 › painel administrativo › login e lista de pedidos mostra o pedido da loja (1.5s)
+  ✓  44 tests/e2e/fluxos-criticos.spec.ts:153:7 › painel administrativo › importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica (2.3s)
+  ✓  45 tests/e2e/fluxos-criticos.spec.ts:179:7 › painel administrativo › RBAC: operador de estoque não abre financeiro, importação nem integrações por URL direta (1.7s)
+  ✓  46 tests/e2e/fluxos-criticos.spec.ts:194:7 › painel administrativo › HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece (1.5s)
+  ✓  47 tests/e2e/fluxos-criticos.spec.ts:209:7 › painel administrativo › HUD no celular: menu vira gaveta e a tabela não estoura a tela (1.3s)
+  ✓  48 tests/e2e/fluxos-criticos.spec.ts:226:7 › painel administrativo › sem sessão, qualquer rota do painel manda para o login (467ms)
+  ✓  49 tests/e2e/fluxos-criticos.spec.ts:234:5 › acessibilidade do painel: pular para o conteúdo, rótulos e situação com texto (1.5s)
+  ✓  50 tests/e2e/fluxos-criticos.spec.ts:253:7 › 23B — autonomia do administrador › rascunho → publicado só pela interface: checklist, preço, medidas, estoque e foto (4.6s)
+  ✓  51 tests/e2e/fluxos-criticos.spec.ts:309:7 › 23B — autonomia do administrador › frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis (2.7s)
+  ✓  52 tests/e2e/fluxos-criticos.spec.ts:358:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja (2.1s)
+[WebServer]  ⨯ TypeError: Cannot read properties of null (reading 'permissions')
+[WebServer]     at C (.next/server/app/(admin)/admin/page.js:10:12583) {
+[WebServer]   digest: '4241231045'
+[WebServer] }
+  ✓  53 tests/e2e/fluxos-criticos.spec.ts:373:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso (4.1s)
+  ✓  54 tests/e2e/fluxos-criticos.spec.ts:437:7 › 23B — autonomia do administrador › produto no celular: abas e formulários sem estouro horizontal (2.0s)
+  ✓  55 tests/e2e/fluxos-criticos.spec.ts:455:7 › 23C.1 — visão geral e drill-down › card → detalhe: total do card = soma das linhas; pedido do detalhe abre (2.2s)
+  ✓  56 tests/e2e/fluxos-criticos.spec.ts:472:7 › 23C.1 — visão geral e drill-down › filtros no detalhe e navegação por teclado até um card (4.7s)
+  ✓  57 tests/e2e/fluxos-criticos.spec.ts:486:7 › 23C.1 — visão geral e drill-down › operação de hoje: pedido e item clicáveis; contexto do item sem endereço completo (1.6s)
+  ✓  58 tests/e2e/fluxos-criticos.spec.ts:497:7 › 23C.1 — visão geral e drill-down › sem acesso financeiro: sem cards de faturamento e detalhe bloqueado por URL (877ms)
+  ✓  59 tests/e2e/fluxos-criticos.spec.ts:507:7 › 23C.1 — visão geral e drill-down › visão geral e operação no celular sem estouro horizontal (1.8s)
+  ✓  60 tests/e2e/fluxos-criticos.spec.ts:522:7 › 23C.2 — analytics, funil e canais › visita real ao produto cria sessão pseudônima (httpOnly); Sec-GPC não cria nada (1.7s)
+  ✓  61 tests/e2e/fluxos-criticos.spec.ts:538:7 › 23C.2 — analytics, funil e canais › navegador não fabrica compra: evento forjado é ignorado e o funil não muda (1.4s)
+  ✓  62 tests/e2e/fluxos-criticos.spec.ts:552:7 › 23C.2 — analytics, funil e canais › visão geral → canal → detalhe; Mercado Livre sem métricas inventadas; etapa e comparação abrem (2.6s)
+  ✓  63 tests/e2e/fluxos-criticos.spec.ts:573:7 › 23C.2 — analytics, funil e canais › aba Desempenho do produto abre com funil, estoque e vendas (1.5s)
+  ✓  64 tests/e2e/fluxos-criticos.spec.ts:583:7 › 23C.2 — analytics, funil e canais › RBAC e celular: estoque não abre analytics nem canais; páginas cabem na tela (2.3s)
+  ✓  65 tests/e2e/fluxos-criticos.spec.ts:600:5 › SEO com domínio provisório: robots bloqueia tudo e páginas privadas são noindex (391ms)
+  ✓  66 tests/e2e/manutencao.spec.ts:15:7 › manutenção — desktop › A) cliente leigo: categoria → sintomas (vários) → remover → voltar/avançar mantém tudo → revisão → enviado (4.7s)
+  ✓  67 tests/e2e/manutencao.spec.ts:50:7 › manutenção — desktop › B) cliente técnico: palpite de peça é opcional e secundário, sem afirmar causa (750ms)
+  ✓  68 tests/e2e/manutencao.spec.ts:58:7 › manutenção — desktop › C) não sei o problema: um toque basta; erro do servidor volta à etapa certa sem perder dados (4.7s)
+  ✓  69 tests/e2e/manutencao.spec.ts:76:7 › manutenção — desktop › foto inválida é recusada no navegador; vídeo não é oferecido como função falsa (1.5s)
+  ✓  70 tests/e2e/manutencao.spec.ts:89:7 › manutenção — celular › cartões tocáveis, seleção e fluxo sem overflow (609ms)
+  ✓  71 tests/e2e/pos-compra.spec.ts:57:7 › pós-compra — cliente › lista: cards entendidos em segundos (situação, pagamento, envio, itens, total, solicitação, ação certa) (2.6s)
+  ✓  72 tests/e2e/pos-compra.spec.ts:71:7 › pós-compra — cliente › detalhes: aguardando pagamento, enviado com rastreio, enviado sem rastreio, entregue com documento — nada inventado (3.7s)
+[WebServer] `x-forwarded-host` header with value `localhost:3200` does not match `origin` header with value `site-malicioso.example` from a forwarded Server Actions request. Aborting the action.
+[WebServer]  ⨯ [Error: Invalid Server Actions request.] { digest: '777020053' }
+  ✓  73 tests/e2e/pos-compra.spec.ts:102:7 › pós-compra — cliente › solicitações: em análise visível sem nota interna; nova solicitação de cancelamento (clique duplo = uma); suporte contextual (6.3s)
+  ✓  74 tests/e2e/pos-compra.spec.ts:147:7 › pós-compra — cliente › IDOR: outra conta não abre pedido, rastreio, documento nem solicitação da Elisa (2.8s)
+  ✓  75 tests/e2e/pos-compra.spec.ts:165:7 › pós-compra — painel › fila de pós-venda com contador; detalhe com pedido, cliente, motivo, histórico; decidir não mexe no pedido (2.2s)
+  ✓  76 tests/e2e/produto.spec.ts:12:5 › produto em rascunho e inexistente não abrem (404, sem indexação) (416ms)
+  -  77 tests/e2e/produto.spec.ts:21:7 › página de produto — desktop › packs por rádio, quantidade no passo, CEP validado; exemplo não compra
+  -  78 tests/e2e/produto.spec.ts:61:7 › página de produto — desktop › teclado: setas trocam a embalagem
+  -  79 tests/e2e/produto.spec.ts:72:7 › página de produto — celular › sem overflow; compra, frete e ajuda acessíveis; sem barra fixa quando não há compra
+  ✓  80 tests/e2e/r37.spec.ts:46:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Estamos confirmando seu pagamento' — nunca 'pague de novo', recusado ou erro interno (desktop e celular) (1.8s)
+  ✓  81 tests/e2e/r37.spec.ts:63:7 › R-37 — cobrança com resultado não confirmado › painel: 'Resultado ainda não confirmado', sem cancelar, indicador na lista; atendimento só vê (3.0s)
+  ✓  82 tests/e2e/r37.spec.ts:85:7 › R-37 — cobrança com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta e liga a MESMA cobrança; o cliente passa a ver o Pix dela (2.6s)
+  ✓  83 tests/e2e/r37.spec.ts:105:7 › R-37 — cobrança com resultado não confirmado › exceções: pago SEM estoque bloqueia a expedição e pede ação; pago em pedido CANCELADO fica visível; cliente sem promessa de envio (7.3s)
+  ✓  84 tests/e2e/r37.spec.ts:165:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Verificar agora' consulta e converge sem gerar outra cobrança (1.8s)
+  ✓  85 tests/e2e/r38.spec.ts:46:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › legado ambíguo pago e enviado + estornado com QR antigo — 1280px (1.6s)
+  ✓  86 tests/e2e/r38.spec.ts:62:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › aguardando pagamento com Pix/boleto ESTORNADOS antes da aprovação — 1280px (1.3s)
+  ✓  87 tests/e2e/r38.spec.ts:46:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › legado ambíguo pago e enviado + estornado com QR antigo — 390px (1.3s)
+  ✓  88 tests/e2e/r38.spec.ts:62:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › aguardando pagamento com Pix/boleto ESTORNADOS antes da aprovação — 390px (1.1s)
+  ✓  89 tests/e2e/stage25.spec.ts:58:7 › Etapa 25 — cliente › rastreio real com eventos; sem provider/falha: só o código, nada inventado, nada técnico (2.4s)
+  ✓  90 tests/e2e/stage25.spec.ts:76:7 › Etapa 25 — cliente › devolução: etapas reais, o que depende do cliente, etiqueta privada, recebimento parcial, reembolso real (3.6s)
+  ✓  91 tests/e2e/stage25.spec.ts:103:7 › Etapa 25 — cliente › fotos: cliente anexa na PRÓPRIA devolução; outra conta não vê pedido, etiqueta nem foto (IDOR) (4.1s)
+  ✓  92 tests/e2e/stage25.spec.ts:127:7 › Etapa 25 — painel › fila: 'precisa de ação' e devoluções; hold de expedição explicado no pedido; executar cancelamento com estorno de teste (4.2s)
+[WebServer] `x-forwarded-host` header with value `localhost:3200` does not match `origin` header with value `site-malicioso.example` from a forwarded Server Actions request. Aborting the action.
+[WebServer]  ⨯ [Error: Invalid Server Actions request.] { digest: '777020053' }
+  ✓  93 tests/e2e/stage25.spec.ts:147:7 › Etapa 25 — painel › devolução ponta a ponta: autorizar → envio manual → receber (divergência) → inspecionar → reembolsar; CSRF (5.1s)
+  ✓  94 tests/e2e/stage26.spec.ts:55:7 › Etapa 26 — cliente › Minha Conta → Atendimento → nova conversa (tipo → assunto → pedido → mensagem → anexo) → detalhe; clique duplo = UM (3.8s)
+  ✓  95 tests/e2e/stage26.spec.ts:85:7 › Etapa 26 — cliente › equipe respondeu → indicador → abre (lê) → responde; resolvido: 'ainda preciso de ajuda' reabre (4.8s)
+  ✓  96 tests/e2e/stage26.spec.ts:122:7 › Etapa 26 — cliente › anexos e caracteres especiais: XSS aparece como TEXTO e não executa; nome de arquivo longo quebra (2.0s)
+  ✓  97 tests/e2e/stage26.spec.ts:142:7 › Etapa 26 — cliente › suporte contextual: pedido (continua atendimento existente / abre novo já com o pedido) e devolução (3.6s)
+  ✓  98 tests/e2e/stage26.spec.ts:166:7 › Etapa 26 — segurança › IDOR (caso e anexo), CSRF, mass assignment e XSS pela rota; conta errada vê em qual conta está (2.2s)
+  ✓  99 tests/e2e/stage26.spec.ts:188:7 › Etapa 26 — segurança › papel sem permissão de suporte não entra no atendimento do painel nem baixa anexo (804ms)
+  ✓  100 tests/e2e/stage26.spec.ts:198:7 › Etapa 26 — painel › fila → caso → contexto → responde → nota interna → atribui → resolve; nota não aparece para o cliente (7.7s)
+  ✓  101 tests/e2e/stage26.spec.ts:239:7 › Etapa 26 — painel › casos de revisão: com devolução, com anexo, com nota interna; Visão Geral mostra 'aguardando a equipe' (1.8s)
+  ✓  102 tests/e2e/stage26a.spec.ts:44:7 › 26A.2 — conversa de ida e volta › CLIENTE abre conversa: Minha Conta → Atendimento → Nova conversa → Reclamação → Entrega → pedido → mensagem → enviar (2.1s)
+  ✓  103 tests/e2e/stage26a.spec.ts:63:7 › 26A.2 — conversa de ida e volta › ADMIN vê na fila 'Precisa responder' com prioridade CALCULADA e motivo; responde → vai para 'Aguardando cliente' (4.3s)
+  ✓  104 tests/e2e/stage26a.spec.ts:84:7 › 26A.2 — conversa de ida e volta › CLIENTE vê a resposta ('Equipe Infinity', 'Aguardando sua resposta') e responde de novo (2.2s)
+  ✓  105 tests/e2e/stage26a.spec.ts:100:7 › 26A.2 — conversa de ida e volta › ADMIN vê a conversa voltar para 'Precisa responder' (relógio recomeçou) (1.4s)
+  ✓  106 tests/e2e/stage26a.spec.ts:112:7 › 26A.2 — prioridade: cenários e segurança › fila mostra Urgente (espera) antes de Alta; elevação manual explica quem/por quê; cliente não manipula pela rota (4.3s)
+  ✓  107 tests/e2e/stage26c3.spec.ts:38:7 › 26C.3 — estorno com resultado não confirmado › resposta perdida: 'resultado ainda não confirmado', valor reservado, sem estorno duplicado, indicador no painel (3.6s)
+  ✓  108 tests/e2e/stage26c3.spec.ts:76:7 › 26C.3 — estorno com resultado não confirmado › cliente vê 'em processamento' — nunca 'concluído' — enquanto não há confirmação (934ms)
+  ✓  109 tests/e2e/stage26c3.spec.ts:89:7 › 26C.3 — estorno com resultado não confirmado › Atendimento não executa nem verifica estorno (a ação não aparece) (764ms)
+  ✓  110 tests/e2e/stage26c3.spec.ts:100:7 › 26C.3 — estorno com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta: sem prova de identidade continua reservado, sem novo estorno (2.0s)
+
+  3 skipped
+  107 passed (4.6m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts/main/report
+
+== E2E suíte: endereco
+◇ injected env (6) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+[WebServer] NOTICE:  drop cascades to 146 other objects
+[WebServer] DETAIL:  drop cascades to table _prisma_migrations
+[WebServer] drop cascades to extension pgcrypto
+[WebServer] drop cascades to extension pg_trgm
+[WebServer] drop cascades to extension unaccent
+[WebServer] drop cascades to type "ProductKind"
+[WebServer] drop cascades to type "ProductStatus"
+[WebServer] drop cascades to type "SaleMode"
+[WebServer] drop cascades to type "BaseUnit"
+[WebServer] drop cascades to type "BundleStockMode"
+[WebServer] drop cascades to type "AliasSource"
+[WebServer] drop cascades to type "AliasStatus"
+[WebServer] drop cascades to type "AttributeType"
+[WebServer] drop cascades to type "CostSource"
+[WebServer] drop cascades to type "PriceField"
+[WebServer] drop cascades to type "PriceChangeReason"
+[WebServer] drop cascades to type "PromotionType"
+[WebServer] drop cascades to type "PromotionScope"
+[WebServer] drop cascades to type "CouponType"
+[WebServer] drop cascades to type "MovementType"
+[WebServer] drop cascades to type "ReservationStatus"
+[WebServer] drop cascades to type "OrderStatus"
+[WebServer] drop cascades to type "PaymentMethod"
+[WebServer] drop cascades to type "PaymentStatus"
+[WebServer] drop cascades to type "PaymentTxKind"
+[WebServer] drop cascades to type "ShipmentStatus"
+[WebServer] drop cascades to type "QuoteStatus"
+[WebServer] drop cascades to type "QuoteSource"
+[WebServer] drop cascades to type "ChannelCode"
+[WebServer] drop cascades to type "StockPolicy"
+[WebServer] drop cascades to type "ImportedFrom"
+[WebServer] drop cascades to type "ImportKind"
+[WebServer] drop cascades to type "ImportStatus"
+[WebServer] drop cascades to type "ImportRowStatus"
+[WebServer] drop cascades to type "ActorType"
+[WebServer] drop cascades to type "JobStatus"
+[WebServer] drop cascades to type "SettingType"
+[WebServer] drop cascades to type "ConsentKind"
+[WebServer] drop cascades to type "DocumentType"
+[WebServer] drop cascades to table users
+[WebServer] drop cascades to table roles
+[WebServer] drop cascades to table permissions
+[WebServer] drop cascades to table role_permissions
+[WebServer] drop cascades to table user_roles
+[WebServer] drop cascades to table customers
+[WebServer] drop cascades to table addresses
+[WebServer] drop cascades to table consents
+[WebServer] drop cascades to table categories
+[WebServer] drop cascades to table brands
+[WebServer] drop cascades to table products
+[WebServer] drop cascades to table product_images
+[WebServer] drop cascades to table attributes
+[WebServer] drop cascades to table product_attribute_values
+[WebServer] drop cascades to table product_aliases
+[WebServer] drop cascades to table product_offers
+[WebServer] drop cascades to table bundle_items
+[WebServer] drop cascades to table product_costs
+[WebServer] drop cascades to table channel_prices
+[WebServer] drop cascades to table price_tiers
+[WebServer] drop cascades to table promotions
+[WebServer] drop cascades to table promotion_items
+[WebServer] drop cascades to table coupons
+[WebServer] drop cascades to table coupon_redemptions
+[WebServer] drop cascades to table price_history
+[WebServer] drop cascades to table inventory_movements
+[WebServer] drop cascades to table stock_reservations
+[WebServer] drop cascades to table carts
+[WebServer] drop cascades to table cart_items
+[WebServer] drop cascades to table orders
+[WebServer] drop cascades to table order_items
+[WebServer] drop cascades to table payments
+[WebServer] drop cascades to table payment_transactions
+[WebServer] drop cascades to table shipping_methods
+[WebServer] drop cascades to table shipping_rules
+[WebServer] drop cascades to table shipments
+[WebServer] drop cascades to table quotes
+[WebServer] drop cascades to table quote_items
+[WebServer] drop cascades to table sales_channels
+[WebServer] drop cascades to table channel_fee_rules
+[WebServer] drop cascades to table marketplace_listings
+[WebServer] drop cascades to table channel_orders
+[WebServer] drop cascades to table channel_order_items
+[WebServer] drop cascades to table settings
+[WebServer] drop cascades to table integrations
+[WebServer] drop cascades to table audit_logs
+[WebServer] drop cascades to table jobs
+[WebServer] drop cascades to table webhook_inbox
+[WebServer] drop cascades to table imports
+[WebServer] drop cascades to table import_rows
+[WebServer] drop cascades to function trg_channel_prices_offer_belongs()
+[WebServer] drop cascades to function recompute_stock_cache(uuid)
+[WebServer] drop cascades to function trg_recompute_stock_cache()
+[WebServer] drop cascades to function trg_reservation_within_available()
+[WebServer] drop cascades to function trg_channel_prices_history()
+[WebServer] drop cascades to function trg_products_sku_immutable()
+[WebServer] drop cascades to function product_cost_at(uuid,timestamp with time zone)
+[WebServer] drop cascades to function week_start(timestamp with time zone)
+[WebServer] drop cascades to view v_sale_lines
+[WebServer] drop cascades to view v_sale_lines_profit
+[WebServer] drop cascades to view v_orders_summary
+[WebServer] drop cascades to view v_weekly_kpis
+[WebServer] and 46 other objects (see server log for list)
+[WebServer] E2E fixture: prepare-db
+[WebServer] E2E fixture: seed-attention
+[WebServer] E2E fixture: prepare-preview
+[WebServer] E2E fixture: prepare-accounts
+[WebServer] E2E fixture: prepare-search
+[WebServer] E2E fixture: prepare-after-sales
+[WebServer] E2E fixture: prepare-stage25
+[WebServer] E2E fixture: prepare-stage26
+[WebServer] E2E fixture: prepare-stage26 --26a
+[WebServer] E2E: banco pronto
+[WebServer] 
+[WebServer] > infinity-store@0.1.0 start <repo>
+[WebServer] > next start -p 3200 -H 127.0.0.1 --keepAliveTimeout 600000
+[WebServer] 
+[WebServer]    ▲ Next.js 15.5.25
+[WebServer]    - Local:        http://127.0.0.1:3200
+[WebServer]    - Network:      http://127.0.0.1:3200
+[WebServer] 
+[WebServer]  ✓ Starting...
+[WebServer]  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+[WebServer]  ✓ Ready in 744ms
+
+Running 6 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+  ✓  1 tests/e2e/checkout-endereco.spec.ts:24:7 › endereço — desktop › A) CEP → rua, bairro, cidade e UF preenchidos; número/complemento não; tudo editável (1.8s)
+  ✓  2 tests/e2e/checkout-endereco.spec.ts:38:7 › endereço — desktop › B) rua → sugestões (sem escolher sozinho); teclado seleciona; CEP/bairro/cidade/UF preenchidos; contexto filtra outra cidade (2.6s)
+  ✓  3 tests/e2e/checkout-endereco.spec.ts:63:7 › endereço — desktop › sem cidade/UF a busca por rua não roda e explica o que falta (1.2s)
+[WebServer] [endereço] cep indisponível: timeout
+[WebServer] [endereço] cep indisponível: http
+  ✓  4 tests/e2e/checkout-endereco.spec.ts:70:7 › endereço — desktop › C) provedor fora do ar / lento / CEP inexistente / CEP geral: aviso, preenchimento manual e o checkout continua (6.8s)
+  ✓  5 tests/e2e/checkout-endereco.spec.ts:90:7 › endereço — desktop › D) preenchido pelo CEP → cliente corrige rua e bairro → revisão usa o corrigido (1.9s)
+  ✓  6 tests/e2e/checkout-endereco.spec.ts:107:7 › endereço — celular › sugestões tocáveis (≥ 44 px), dentro da tela, sem overflow em 390 e 320 (2.5s)
+
+  6 passed (39.9s)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts/endereco/report
+
