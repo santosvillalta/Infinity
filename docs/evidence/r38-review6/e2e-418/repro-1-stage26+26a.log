@@ -1,0 +1,148 @@
+◇ injected env (6) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+[WebServer] NOTICE:  drop cascades to 147 other objects
+[WebServer] DETAIL:  drop cascades to table _prisma_migrations
+[WebServer] drop cascades to extension pgcrypto
+[WebServer] drop cascades to extension pg_trgm
+[WebServer] drop cascades to extension unaccent
+[WebServer] drop cascades to type "ProductKind"
+[WebServer] drop cascades to type "ProductStatus"
+[WebServer] drop cascades to type "SaleMode"
+[WebServer] drop cascades to type "BaseUnit"
+[WebServer] drop cascades to type "BundleStockMode"
+[WebServer] drop cascades to type "AliasSource"
+[WebServer] drop cascades to type "AliasStatus"
+[WebServer] drop cascades to type "AttributeType"
+[WebServer] drop cascades to type "CostSource"
+[WebServer] drop cascades to type "PriceField"
+[WebServer] drop cascades to type "PriceChangeReason"
+[WebServer] drop cascades to type "PromotionType"
+[WebServer] drop cascades to type "PromotionScope"
+[WebServer] drop cascades to type "CouponType"
+[WebServer] drop cascades to type "MovementType"
+[WebServer] drop cascades to type "ReservationStatus"
+[WebServer] drop cascades to type "OrderStatus"
+[WebServer] drop cascades to type "PaymentMethod"
+[WebServer] drop cascades to type "PaymentStatus"
+[WebServer] drop cascades to type "PaymentTxKind"
+[WebServer] drop cascades to type "ShipmentStatus"
+[WebServer] drop cascades to type "QuoteStatus"
+[WebServer] drop cascades to type "QuoteSource"
+[WebServer] drop cascades to type "ChannelCode"
+[WebServer] drop cascades to type "StockPolicy"
+[WebServer] drop cascades to type "ImportedFrom"
+[WebServer] drop cascades to type "ImportKind"
+[WebServer] drop cascades to type "ImportStatus"
+[WebServer] drop cascades to type "ImportRowStatus"
+[WebServer] drop cascades to type "ActorType"
+[WebServer] drop cascades to type "JobStatus"
+[WebServer] drop cascades to type "SettingType"
+[WebServer] drop cascades to type "ConsentKind"
+[WebServer] drop cascades to type "DocumentType"
+[WebServer] drop cascades to table users
+[WebServer] drop cascades to table roles
+[WebServer] drop cascades to table permissions
+[WebServer] drop cascades to table role_permissions
+[WebServer] drop cascades to table user_roles
+[WebServer] drop cascades to table customers
+[WebServer] drop cascades to table addresses
+[WebServer] drop cascades to table consents
+[WebServer] drop cascades to table categories
+[WebServer] drop cascades to table brands
+[WebServer] drop cascades to table products
+[WebServer] drop cascades to table product_images
+[WebServer] drop cascades to table attributes
+[WebServer] drop cascades to table product_attribute_values
+[WebServer] drop cascades to table product_aliases
+[WebServer] drop cascades to table product_offers
+[WebServer] drop cascades to table bundle_items
+[WebServer] drop cascades to table product_costs
+[WebServer] drop cascades to table channel_prices
+[WebServer] drop cascades to table price_tiers
+[WebServer] drop cascades to table promotions
+[WebServer] drop cascades to table promotion_items
+[WebServer] drop cascades to table coupons
+[WebServer] drop cascades to table coupon_redemptions
+[WebServer] drop cascades to table price_history
+[WebServer] drop cascades to table inventory_movements
+[WebServer] drop cascades to table stock_reservations
+[WebServer] drop cascades to table carts
+[WebServer] drop cascades to table cart_items
+[WebServer] drop cascades to table orders
+[WebServer] drop cascades to table order_items
+[WebServer] drop cascades to table payments
+[WebServer] drop cascades to table payment_transactions
+[WebServer] drop cascades to table shipping_methods
+[WebServer] drop cascades to table shipping_rules
+[WebServer] drop cascades to table shipments
+[WebServer] drop cascades to table quotes
+[WebServer] drop cascades to table quote_items
+[WebServer] drop cascades to table sales_channels
+[WebServer] drop cascades to table channel_fee_rules
+[WebServer] drop cascades to table marketplace_listings
+[WebServer] drop cascades to table channel_orders
+[WebServer] drop cascades to table channel_order_items
+[WebServer] drop cascades to table settings
+[WebServer] drop cascades to table integrations
+[WebServer] drop cascades to table audit_logs
+[WebServer] drop cascades to table jobs
+[WebServer] drop cascades to table webhook_inbox
+[WebServer] drop cascades to table imports
+[WebServer] drop cascades to table import_rows
+[WebServer] drop cascades to function trg_channel_prices_offer_belongs()
+[WebServer] drop cascades to function recompute_stock_cache(uuid)
+[WebServer] drop cascades to function trg_recompute_stock_cache()
+[WebServer] drop cascades to function trg_reservation_within_available()
+[WebServer] drop cascades to function trg_channel_prices_history()
+[WebServer] drop cascades to function trg_products_sku_immutable()
+[WebServer] drop cascades to function product_cost_at(uuid,timestamp with time zone)
+[WebServer] drop cascades to function week_start(timestamp with time zone)
+[WebServer] drop cascades to view v_sale_lines
+[WebServer] drop cascades to view v_sale_lines_profit
+[WebServer] drop cascades to view v_orders_summary
+[WebServer] drop cascades to view v_weekly_kpis
+[WebServer] and 47 other objects (see server log for list)
+[WebServer] E2E fixture: prepare-db
+[WebServer] E2E fixture: seed-attention
+[WebServer] E2E fixture: prepare-preview
+[WebServer] E2E fixture: prepare-accounts
+[WebServer] E2E fixture: prepare-search
+[WebServer] E2E fixture: prepare-after-sales
+[WebServer] E2E fixture: prepare-stage25
+[WebServer] E2E fixture: prepare-stage26
+[WebServer] E2E fixture: prepare-stage26 --26a
+[WebServer] E2E: banco pronto
+[WebServer] 
+[WebServer] > infinity-store@0.1.0 start <repo>
+[WebServer] > next start -p 3200 -H 127.0.0.1 --keepAliveTimeout 600000
+[WebServer] 
+[WebServer]    ▲ Next.js 15.5.25
+[WebServer]    - Local:        http://127.0.0.1:3200
+[WebServer]    - Network:      http://127.0.0.1:3200
+[WebServer] 
+[WebServer]  ✓ Starting...
+[WebServer]  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+[WebServer]  ✓ Ready in 755ms
+
+Running 13 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+  ✓  1 tests/e2e/stage26.spec.ts:55:7 › Etapa 26 — cliente › Minha Conta → Atendimento → nova conversa (tipo → assunto → pedido → mensagem → anexo) → detalhe; clique duplo = UM (4.9s)
+  ✓  2 tests/e2e/stage26.spec.ts:85:7 › Etapa 26 — cliente › equipe respondeu → indicador → abre (lê) → responde; resolvido: 'ainda preciso de ajuda' reabre (5.5s)
+  ✓  3 tests/e2e/stage26.spec.ts:122:7 › Etapa 26 — cliente › anexos e caracteres especiais: XSS aparece como TEXTO e não executa; nome de arquivo longo quebra (2.1s)
+  ✓  4 tests/e2e/stage26.spec.ts:142:7 › Etapa 26 — cliente › suporte contextual: pedido (continua atendimento existente / abre novo já com o pedido) e devolução (3.6s)
+  ✓  5 tests/e2e/stage26.spec.ts:166:7 › Etapa 26 — segurança › IDOR (caso e anexo), CSRF, mass assignment e XSS pela rota; conta errada vê em qual conta está (1.9s)
+  ✓  6 tests/e2e/stage26.spec.ts:188:7 › Etapa 26 — segurança › papel sem permissão de suporte não entra no atendimento do painel nem baixa anexo (784ms)
+  ✓  7 tests/e2e/stage26.spec.ts:198:7 › Etapa 26 — painel › fila → caso → contexto → responde → nota interna → atribui → resolve; nota não aparece para o cliente (8.5s)
+  ✓  8 tests/e2e/stage26.spec.ts:239:7 › Etapa 26 — painel › casos de revisão: com devolução, com anexo, com nota interna; Visão Geral mostra 'aguardando a equipe' (2.0s)
+  ✓  9 tests/e2e/stage26a.spec.ts:44:7 › 26A.2 — conversa de ida e volta › CLIENTE abre conversa: Minha Conta → Atendimento → Nova conversa → Reclamação → Entrega → pedido → mensagem → enviar (2.1s)
+  ✓  10 tests/e2e/stage26a.spec.ts:63:7 › 26A.2 — conversa de ida e volta › ADMIN vê na fila 'Precisa responder' com prioridade CALCULADA e motivo; responde → vai para 'Aguardando cliente' (4.5s)
+  ✓  11 tests/e2e/stage26a.spec.ts:84:7 › 26A.2 — conversa de ida e volta › CLIENTE vê a resposta ('Equipe Infinity', 'Aguardando sua resposta') e responde de novo (2.3s)
+  ✓  12 tests/e2e/stage26a.spec.ts:100:7 › 26A.2 — conversa de ida e volta › ADMIN vê a conversa voltar para 'Precisa responder' (relógio recomeçou) (1.4s)
+  ✓  13 tests/e2e/stage26a.spec.ts:112:7 › 26A.2 — prioridade: cenários e segurança › fila mostra Urgente (espera) antes de Alta; elevação manual explica quem/por quê; cliente não manipula pela rota (3.9s)
+
+  13 passed (1.1m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report ../../..<scratchpad>/e2e418-1/report
+

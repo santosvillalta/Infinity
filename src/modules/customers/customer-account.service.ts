@@ -10,6 +10,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 import { audit } from "@/modules/audit/audit.service";
+import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment } from "@/modules/payments/payment-identity";
 import { attentionOf, deadlineText, deliveryLabel, headline, isActive, itemLine, nextInfo, paymentLabel, pendingAction, steps, timeline, type ViewInput } from "./order-view";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { afterSalesBanner, canRequest, trackingUrl } from "@/modules/after-sales/after-sales-model";
@@ -25,7 +26,9 @@ const ORDER_SELECT = {
   id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true,
   subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
   items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true }, orderBy: { id: "asc" as const } },
-  payments: { select: { status: true, method: true, amountCents: true, creationStatus: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
+  // R-38: todas as tentativas do pedido (poucas) + a identidade do pagamento que o liquidou — o cliente vê ESSE, nunca "o mais recente"
+  settledPaymentId: true,
+  payments: { select: { ...CUSTOMER_PAYMENT_SELECT, method: true, amountCents: true, creationStatus: true }, orderBy: { createdAt: "desc" as const } },
   // R-37: só o TIPO da exceção aberta (dinheiro recebido fora do fluxo normal) — nenhum detalhe interno
   paymentExceptions: { where: { status: "open" }, select: { kind: true } },
   // Etapa 25: id (só servidor — eventos), link de rastreio JÁ validado e última sincronização; nada disso vai cru ao cliente
@@ -39,10 +42,14 @@ const findRows = (where: object, take: number, skip = 0) => db.order.findMany({ 
 /** Documentos de fixture de teste nunca chegam ao cliente em produção. */
 const visibleSources = () => (isProductionRuntime() ? ["fiscal_provider"] : ["fiscal_provider", "test_fixture"]);
 
+const pick = (o: OrderRow) => {
+  const p = customerFacingPayment(o);
+  return p ? { status: p.status, method: p.method, amountCents: p.amountCents, creationStatus: p.creationStatus } : null;
+};
 function toInput(o: OrderRow): ViewInput {
   const sel = (o.shippingSelected ?? null) as ViewInput["shippingSelected"];
   return { status: o.status, placedAt: o.placedAt, paidAt: o.paidAt, shippedAt: o.shippedAt, deliveredAt: o.deliveredAt, cancelledAt: o.cancelledAt,
-    payment: o.payments[0] ?? null, shipment: o.shipments[0] ?? null, shippingSelected: sel, attention: attentionOf(o.paymentExceptions) };
+    payment: pick(o), shipment: o.shipments[0] ?? null, shippingSelected: sel, attention: attentionOf(o.paymentExceptions) };
 }
 
 export type CustomerOrderSummaryDTO = ReturnType<typeof toSummary>;
@@ -114,7 +121,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
     shippingMethod: sel.displayName ?? null,
     address: { recipient: a.recipient ?? "", street: a.street ?? "", number: a.number ?? "", complement: a.complement ?? null, district: a.district ?? "", city: a.city ?? "", state: a.state ?? "", zip: a.zip ?? "" },
     steps: steps(v), timeline: timeline(v), notes: o.notesCustomer, nextInfo: nextInfo(v), orderStatus: o.status,
-    paymentAmountCents: o.payments[0]?.amountCents ?? null,
+    paymentAmountCents: pick(o)?.amountCents ?? null,
     tracking: shp?.trackingCode ? { code: shp.trackingCode, provider: shp.provider, service: shp.serviceName,
       // link: o validado na sincronização (provider confiável) ou a lista segura da 24B.3 — nunca montado com chute
       url: shp.trackingUrl ?? trackingUrl(shp.provider, shp.trackingCode), lastSyncAt: shp.trackingSyncedAt,

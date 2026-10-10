@@ -3,7 +3,7 @@
  * injeta falhas depois/antes de criar e responde à busca por referência. Nada sai da máquina.
  */
 import { randomUUID } from "node:crypto";
-import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund } from "@/modules/payments/ports/payment-gateway";
+import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult, type ProviderRefund, type RefundResult } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 
 export type Mode = "ok" | "reject" | "lost_before" | "exec_timeout" | "exec_reset" | "exec_500" | "exec_invalid" | "exec_plain_error" | "hang" | "hang_before";
@@ -39,7 +39,7 @@ export class FakeMP implements PaymentGateway {
   private view(c: Charge): PaymentStatusResult { return { externalId: c.externalId, status: c.status, amountCents: c.amountCents, externalReference: c.ref, pixQrCode: `QR-${c.externalId}` }; }
   async getPayment(externalId: string) { const c = this.charges.find((x) => x.externalId === externalId); if (!c) throw new GatewayCallError("unknown", "http_404"); return this.view(c); }
   async findPaymentsByReference(ref: string) { if (this.searchDown) throw new GatewayCallError("unknown", "http_503", 503); return this.charges.filter((x) => x.ref === ref).map((c) => this.view(c)); }
-  async refund(externalId: string, amountCents?: number) { return { externalId, refundedCents: amountCents ?? 0, status: "partially_refunded" as const }; }
+  async refund(externalId: string, amountCents?: number): Promise<RefundResult> { return { externalId, refundedCents: amountCents ?? 0, status: "partially_refunded" as const }; }
   async listRefunds(externalId: string) { return [...(this.providerRefunds.get(externalId) ?? [])]; }
   /** Estorno pelo PAINEL do gateway: parcial mantém a cobrança "approved" (como o MP); o total a deixa "refunded". */
   refundInPanel(externalId: string, cents: number) {
