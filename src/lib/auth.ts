@@ -9,7 +9,7 @@ import { authConfig } from "./auth.config";
 import { loginWithCredentials } from "@/modules/auth/auth.service";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
-import { resolveClientIp } from "./client-ip";
+import { rateLimitIpKey, resolveClientIp } from "./client-ip";
 
 declare module "next-auth" {
   interface Session { user: SessionUser & DefaultSession["user"] }
@@ -22,8 +22,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: { email: {}, password: {} },
       async authorize(credentials, request) {
         // 26C.1 (R-01): IP só de origem CONFIÁVEL (política explícita); sem ela, null — nunca o 1º X-Forwarded-For
+        // R-57: o LIMITE usa `rateLimitIpKey` (header recusado com política → balde `ip-indisponivel`, nunca pula a camada);
+        // a auditoria continua com o IP resolvido (ou null)
         const { ip } = resolveClientIp(request.headers);
-        const result = await loginWithCredentials(credentials, { ip, userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null });
+        const result = await loginWithCredentials(credentials, { ip, limitKey: rateLimitIpKey(request.headers), userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null });
         if (!result.ok) return null;
         return { id: result.user.id, email: result.user.email, name: result.user.name, roles: result.user.roles, permissions: result.user.permissions };
       },

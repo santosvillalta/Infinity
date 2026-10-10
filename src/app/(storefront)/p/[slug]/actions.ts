@@ -1,10 +1,10 @@
 "use server";
-import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { quoteOfferPrice } from "@/modules/catalog/catalog.service";
 import { quoteOfferShipping } from "@/modules/shipping/shipping.service";
 import { DomainError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { trustedRequestIp } from "@/lib/request-ip";
 
 /** Preço sempre calculado no servidor; o navegador só informa oferta e quantidade. */
 export async function priceForAction(offerId: string, quantity: number) {
@@ -21,9 +21,8 @@ const shippingLimiter = createRateLimiter({ max: 20, windowMs: 60_000 });
 
 /** Frete estimado na página do produto. Entrada: CEP + oferta + quantidade; preço e prazo vêm do servidor. */
 export async function shippingForAction(zip: string, offerId: string, quantity: number): Promise<ShippingEstimate> {
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
-  if (!shippingLimiter.hit(`frete-produto:${ip}`).allowed) return { ok: false, field: "limit", message: "Muitas consultas seguidas. Aguarde um minuto e tente de novo." };
+  const ip = await trustedRequestIp();   // R-33: só origem confiável; null = sem política (limite por IP pulado)
+  if (ip && !shippingLimiter.hit(`frete-produto:${ip}`).allowed) return { ok: false, field: "limit", message: "Muitas consultas seguidas. Aguarde um minuto e tente de novo." };
   try {
     const r = await quoteOfferShipping(zip, offerId, quantity);
     return { ok: true, unavailableReason: r.unavailableReason,

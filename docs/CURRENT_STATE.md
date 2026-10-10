@@ -6,7 +6,10 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **10/10/2026 (tarde, ~15:45 UTC): `main` = `5defaf1`**. Entraram #26 (R-72: o texto de quem pediu só aparece depois do
+- **10/10/2026 (tarde, ~16:30 UTC): `main` = `13a6eee`** — #25 (R-33/R-57: limites por IP da loja e do login do painel só
+  pela origem confiável). Revisão independente: aprovado com risco residual documentado (R-52 reescrito; acompanhamento
+  R-82). Sem migration (37).
+- 10/10/2026 (tarde, ~15:45 UTC): `main` = `5defaf1`. Entraram #26 (R-72: o texto de quem pediu só aparece depois do
   envio do orçamento; `da25036`) e #27 (demonstração local no Docker; `5defaf1`). Migrations: **37** (nenhuma nova).
   **O #27 entrou antes do #25**, fora da ordem da fila aprovada (o #25 ainda aguardava a revisão independente). Conferido:
   os dois não conflitam nem dependem um do outro; a exceção foi informada ao dono.
@@ -55,6 +58,7 @@
 | R-71 — cookie de pedido | permissão ASSINADA e com prazo; id conferido pelo tipo; teste estático de quem emite | PR #21 (`afb71df`), PR #24 (`3210e49`) — `R-71_ACESSO_PEDIDO.md` |
 | R-72 (resíduo) — texto plantado | na consulta do cliente, o texto de quem pediu só aparece depois do envio do orçamento | PR #26 (`da25036`) — `R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md` |
 | Demonstração local para o dono | loja, painel e tarefas automáticas no Docker com dados fictícios; Checkout Pro com contas de TESTE (R-81: a loja não distingue token de teste de token real) | PR #27 (`5defaf1`) — `RODAR_LOCAL.md` |
+| R-33/R-57 — IP confiável nos limites | todo limite por IP da loja e o login do painel usam a mesma política (`CLIENT_IP_SOURCE`); header ausente ou recusado cai no balde `ip-indisponivel`, nunca sem limite. Sem política, nenhum limite por IP funciona (R-52; a prontidão bloqueia produção) | PR #25 (`13a6eee`) — `R-33_R-57_IP_CONFIAVEL.md` |
 | Orçamento público (SEC-01/01B) | código no e-mail, consulta só pelo e-mail, pedido guiado, cota e teto de tentativas (R-72), conversão travada (A1), frete obrigatório para virar pedido (R-73) | PRs #10, #12, #13 — `SEC-01_ORCAMENTO_PUBLICO.md`, `SEC-01B_ORCAMENTOS_POR_EMAIL.md`, `ORCAMENTO_MANUTENCAO_UX.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
@@ -65,7 +69,7 @@
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| R-33, R-57 | limites por IP da LOJA e do login do painel pela origem confiável | PR #25 (fila) |
+| R-82 | acompanhamento da revisão do #25: ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria, testes de pedido/frete do checkout | PR de acompanhamento (toca autenticação: revisão independente) |
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
@@ -80,12 +84,11 @@ Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
-| 1 | #25 | R-33/R-57: limites por IP só pela origem confiável (loja e login do painel) | revisão independente; CI |
-| 2 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57) | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
+| 1 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
-Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #26 e #27.
+Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #25, #26 e #27.
 
 ## Decisões do dono do projeto
 Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
@@ -106,6 +109,9 @@ Pendentes:
    teste (`RODAR_LOCAL.md`, integrado no PR #27).
 5. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
    confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
+6. **R-52 — produção sem política de IP:** recusar subir em produção com `CLIENT_IP_SOURCE=none`, ou só avisar no boot?
+   (hoje a prontidão marca BLOQUEADO, mas o app sobe). Um balde global de reserva não é recomendado (travaria as vendas).
+7. **#27 integrado fora da ordem** (antes do #25): manter (recomendado; sem conflito nem dependência) ou reverter.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.
