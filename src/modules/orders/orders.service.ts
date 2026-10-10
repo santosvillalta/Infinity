@@ -140,7 +140,26 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
   if (!ADMIN_MOVABLE.includes(next)) throw new ValidationError("Este status é definido pelo fluxo de pagamento (aprovar, cancelar ou estornar).", "status");
   const exists = await db.order.findUnique({ where: { id: orderId }, select: { id: true } });
   if (!exists) throw new NotFoundError("Pedido");
-  const out = await db.$transaction(async (tx) => {
+  const out = await db.$transaction((tx) => changeOrderStatusTx(tx, user, orderId, next, note));
+  if (!out.changed) return { changed: false, status: next };
+  await sendStatusEmails(orderId, next);
+  return { changed: true, status: next };
+}
+
+/** E-mails ao cliente de uma mudança de status — SEMPRE depois do commit (nunca dentro da transação). */
+export async function sendStatusEmails(orderId: string, next: OrderStatus) {
+  if (next === "shipped") await sendOrderEmail(orderId, "order_shipped");
+  if (next === "delivered") await sendOrderEmail(orderId, "order_delivered");
+}
+
+/**
+ * Corpo transacional da mudança de status operacional (painel e execução confirmada do Infinity AI — AI-07): tudo
+ * revalidado com o pedido TRAVADO. Não envia e-mail (quem chama envia depois do commit — `sendStatusEmails`).
+ */
+export async function changeOrderStatusTx(tx: Tx, user: SessionUser, orderId: string, next: OrderStatus, note?: string, extra: { proposalId?: string } = {}) {
+  requirePermission(user, "orders.status");
+  if (!ADMIN_MOVABLE.includes(next)) throw new ValidationError("Este status é definido pelo fluxo de pagamento (aprovar, cancelar ou estornar).", "status");
+  {
     // tudo revalidado com o pedido TRAVADO (corrida com solicitação de cancelamento / outra aba)
     const order = await lockOrder(tx, orderId);
     if (!order) throw new NotFoundError("Pedido");
@@ -167,13 +186,10 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
           events: [...events, { at: now.toISOString(), status: "delivered", source: "manual", by: user.id }] as never } });
       }
     }
-    await audit({ actorType: "user", actorId: user.id, action: `order.status.${next}`, entityType: "order", entityId: orderId, before: { status: order.status }, after: { status: next, note: note ?? null } }, tx);
+    await audit({ actorType: "user", actorId: user.id, action: `order.status.${next}`, entityType: "order", entityId: orderId, before: { status: order.status },
+      after: { status: next, note: note ?? null, ...(extra.proposalId ? { via: "infinity_ai", proposalId: extra.proposalId } : {}) } }, tx);
     return { changed: true as const, before: order.status };
-  });
-  if (!out.changed) return { changed: false, status: next };
-  if (next === "shipped") await sendOrderEmail(orderId, "order_shipped");
-  if (next === "delivered") await sendOrderEmail(orderId, "order_delivered");
-  return { changed: true, status: next };
+  }
 }
 
 export const shipmentInputSchema = z.object({

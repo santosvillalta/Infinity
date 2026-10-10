@@ -167,6 +167,40 @@ export function saidCode(texts: string[], code: string): boolean {
   return !!c && texts.some((t) => new RegExp(`(?<![A-Z0-9-])${c}(?![A-Z0-9-])`, "i").test(t));
 }
 
+// ------------------------------------------------------------------ dinheiro (AI-06: proposta de preço)
+/**
+ * Valor em reais → centavos inteiros, sem adivinhar: "R$ 49,90", "49,90", "1.234,56", "49.90" e 49.9 → 4990/123456;
+ * "1.000" (milhar sem decimais) → 100000. Qualquer outra forma ⇒ null (o servidor pergunta).
+ */
+export function toCents(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) && v > 0 && v < 10_000_000 ? Math.round(v * 100) : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/r\$|reais|real/gi, "").replace(/\s+/g, "").trim();
+  let n: number | null = null;
+  if (/^\d{1,3}(\.\d{3})*,\d{1,2}$/.test(t) || /^\d+,\d{1,2}$/.test(t)) n = Number(t.replace(/\./g, "").replace(",", "."));
+  else if (/^\d+\.\d{1,2}$/.test(t)) n = Number(t);
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) n = Number(t.replace(/\./g, ""));
+  else if (/^\d+$/.test(t)) n = Number(t);
+  return n != null && Number.isFinite(n) && n > 0 && n < 10_000_000 ? Math.round(n * 100) : null;
+}
+const PRICE_WORD = /\b(pre[cç]o|valor|custar|cobrar|vender por|passar para|para)\b/;
+/**
+ * Valores em dinheiro ESCRITOS: com "R$", seguidos de "reais", ou com vírgula decimal numa frase que fala de preço.
+ * Negados/exemplos não contam. Vários candidatos ⇒ ambíguo (pergunta).
+ */
+export function moneyCandidates(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of text.matchAll(/(R\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?|\d+\.\d{1,2})(\s*reais)?/gi)) {
+    const [, rs, num, reais] = m; const at = m.index!;
+    if (negated(text, at)) continue;
+    const sentence = fold(text.slice(Math.max(0, at - 60), at));
+    if (!rs && !reais && !(num.includes(",") && PRICE_WORD.test(sentence))) continue;
+    const c = toCents(num); if (c != null) out.add(c);
+  }
+  return out;
+}
+export const bindMoney = (ev: Evidence, cents: number) => bindWith(ev, moneyCandidates, one(cents));
+
 /** Duração legível entre duas datas ("4 dias, 23 h e 59 min"). */
 export function fmtDuration(from: Date, to: Date): string {
   let min = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000));

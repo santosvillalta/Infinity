@@ -38,7 +38,9 @@ if (!EXTERNAL && process.env.NEXT_PUBLIC_SITE_URL && new URL(process.env.NEXT_PU
 
 // adapters de TESTE — valem para o servidor (webServer) e para os specs que chamam fixtures (execFileSync herda o env)
 const E2E_ENV = { APP_ENV: "e2e", LOGISTICS_PROVIDER_MODE: "fixture", PAYMENT_GATEWAY_MODE: "fixture", EMAIL_TRANSPORT: "outbox",
-  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "fixture", AI_CHAT_ENABLED: "true", AI_PROPOSALS_ENABLED: "true" };
+  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "fixture", AI_CHAT_ENABLED: "true", AI_PROPOSALS_ENABLED: "true",
+  // AI-05..07: execução confirmada ligada no E2E para provar o fluxo real (só com o simulador e o banco descartável)
+  AI_ACTIONS_ENABLED: "true" };
 Object.assign(process.env, E2E_ENV);
 
 const ENDERECO = /checkout-endereco\.spec\.ts$/;

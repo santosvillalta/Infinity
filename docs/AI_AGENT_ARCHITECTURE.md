@@ -1,8 +1,12 @@
 # Infinity AI — arquitetura do agente operacional controlado (PLANEJAMENTO)
 
-> **Este documento é planejamento. Nada aqui está implementado nem autorizado.** Nenhuma ferramenta de escrita, migration,
-> endpoint ou mudança de autenticação foi criada nesta etapa. A implementação de cada bloco (§12) exige aprovação própria.
-> Fonte do comportamento ATUAL (somente leitura): [`HANDOFF_AI_R1.md`](HANDOFF_AI_R1.md). Este documento não o repete.
+> **Atualização (2026-10-10, branch `claude/infinity-ai-complete`, sem merge):** os blocos planejados aqui foram
+> implementados e validados localmente na sessão autônoma autorizada pelo dono — registro por etapa, impacto e testes em
+> [`AI_OVERNIGHT_PROGRESS.md`](AI_OVERNIGHT_PROGRESS.md); liberação gradual, interruptores e rollback em
+> [`AI_ROLLOUT.md`](AI_ROLLOUT.md). As seções abaixo continuam sendo o desenho de referência; onde o texto diz "não
+> implementado", vale a tabela de status a seguir. Nada disso está na `main` nem em produção.
+> Texto original: este documento era planejamento; a implementação de cada bloco (§12) exigia aprovação própria.
+> Fonte do comportamento da consulta (somente leitura): [`HANDOFF_AI_R1.md`](HANDOFF_AI_R1.md).
 
 ## 0. Base analisada e status
 | Item | Valor |
@@ -16,7 +20,14 @@
 | R1 — consulta/análise somente leitura | sim | sim | sim (run 37918724873, `f7930fd`) | **não** (R-41) |
 | R2 — chat, histórico 7 d, referências, bruto × estornos | sim | sim (Vitest 1110 ✓; E2E 108 ✓ + 3 pulados por desenho, 6 ✓) | sim (run 37971538747, `96e0f9c`) | **não** |
 | Bloco 1 — propostas e prévia, SEM execução ([`AI_BLOCK1_PROPOSALS.md`](AI_BLOCK1_PROPOSALS.md)) | sim (branch `claude/infinity-ai-block1-proposals`) | ver o documento do bloco | ver o PR do bloco | **não** |
-| Execução de ações (Bloco 2) | **não** | — | — | — |
+| AI-02 — análise cruzada (funil, procura × venda, margem, busca, insights) | sim (`claude/infinity-ai-complete`) | sim | PR #23 (rascunho, só CI) | **não** |
+| AI-03 — contexto da tela resolvido no servidor | sim | sim (inclusive visual) | PR #23 | **não** |
+| AI-05 — execução confirmada (claim + epoch/lease + reconferência na transação + reconciliação) | sim | sim (inclusive visual) | PR #23 | **não** |
+| AI-06 — produtos, preços e promoções (travas §7.1) | sim | sim | PR #23 | **não** |
+| AI-07 — estoque, status de pedido, etapa de orçamento; cancelamento só prévia | sim | sim (Vitest + E2E) | PR #23 | **não** |
+| AI-08 — áreas sensíveis: só leitura/proposta; saúde das integrações | sim | sim | PR #23 | **não** |
+| AI-09 — alertas proativos determinísticos (painel e Centro de Atenção) | sim | sim (inclusive visual) | PR #23 | **não** |
+| AI-10 — red team, fuzzing, carga, guarda de ordens sensíveis, observabilidade, roteiro de homologação, rollout | sim | sim (homologação só ensaiada com o simulador) | PR #23 | **não** — roteiro pronto (`scripts/ai/homologate.ts`), falta a chave do dono |
 
 Dependências desta arquitetura: PR #15 (merge humano; CI já verde no `96e0f9c`), homologação do provider real (R-41).
 Trabalhos paralelos que tocam domínios citados aqui e **não** estão no `main`: #14 (sessão do admin), #13/#12/#10 (orçamentos),

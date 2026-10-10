@@ -379,15 +379,18 @@ describe("Validade, cancelamento, preparar de novo, idempotência e limites", ()
     for (const q of ["Sim, confirmo", "pode fazer", "execute a proposta"]) {
       const x = await ask(admin, q, r.conversationId!);
       expect(x.status, q).toBe("refused");
-      expect((x as { message: string }).message).toMatch(/execução pelo assistente ainda não está disponível/);
+      expect((x as { message: string }).message).toMatch(/confirmação escrita no chat não executa nada/);   // AI-05: só o botão do cartão executa
     }
     expect(await db.aiProposal.count()).toBe(1);
     expect((await db.aiProposal.findFirstOrThrow()).status).toBe("awaiting_confirmation");
   });
 
-  it("o banco recusa estados de execução (CHECK) — nem por acesso direto", async () => {
+  it("o banco recusa estados de execução INCONSISTENTES (CHECK) — nem por acesso direto", async () => {
+    // AI-05: os estados de execução existem, mas só com a evidência exigida (lease/confirmante, resultado, encerramento coerente)
     const v = view(await ask(admin, "Adicione 2 unidades do SKU RCV-DH7508 ao estoque, motivo: compra"));
-    for (const s of ["executing", "succeeded", "needs_review", "failed"]) await expect(db.aiProposal.update({ where: { id: v.id }, data: { status: s, closedAt: new Date(), closeReason: "user" } })).rejects.toThrow();
+    for (const data of [{ status: "executing", closedAt: new Date(), closeReason: "user" }, { status: "executing" }, { status: "succeeded", closedAt: new Date(), closeReason: "executed" },
+      { status: "needs_review", closedAt: new Date(), closeReason: "user" }, { status: "failed" }, { status: "inventado", closedAt: new Date(), closeReason: "user" }])
+      await expect(db.aiProposal.update({ where: { id: v.id }, data })).rejects.toThrow();
   });
 });
 

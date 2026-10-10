@@ -88,6 +88,9 @@ async function seedSettings() {
     { key: "ai.chat.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: consultas habilitadas" },
     // Infinity AI Bloco 1: interruptor da preparação de PROPOSTAS (sem execução). Também exige AI_PROPOSALS_ENABLED.
     { key: "ai.proposals.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: preparar propostas (sem execução)" },
+    // AI-05..07: interruptores da EXECUÇÃO confirmada (também exige AI_ACTIONS_ENABLED) e ações pausadas individualmente.
+    { key: "ai.actions.enabled", value: true, type: "boolean", group: "ai", label: "Infinity AI: executar propostas confirmadas" },
+    { key: "ai.actions.paused", value: [], type: "json", group: "ai", label: "Infinity AI: ações pausadas individualmente" },
   ];
   for (const r of rows) {
     await db.setting.upsert({ where: { key: r.key }, update: {}, create: { key: r.key, value: r.value as never, type: r.type, group: r.group, label: r.label } });

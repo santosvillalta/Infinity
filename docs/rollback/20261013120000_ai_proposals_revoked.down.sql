@@ -5,6 +5,10 @@
 BEGIN;
 LOCK TABLE "ai_proposals" IN ACCESS EXCLUSIVE MODE;
 DO $$ BEGIN
+  -- AI-05: a execução (20261016120000) redefine este CHECK — reverta-a primeiro (ela recusa se já houve execução)
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261016120000_ai_proposal_execution') THEN
+    RAISE EXCEPTION 'rollback recusado: reverta primeiro 20261016120000_ai_proposal_execution';
+  END IF;
   IF EXISTS (SELECT 1 FROM "ai_proposals" WHERE "close_reason" = 'revoked') THEN
     RAISE EXCEPTION 'rollback recusado: há proposta encerrada como revoked — espere o expurgo ou reverta o Bloco 1 inteiro';
   END IF;

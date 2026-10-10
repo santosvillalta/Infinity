@@ -130,20 +130,31 @@ export async function setChannelPrice(user: SessionUser, raw: unknown) {
   const offer = await db.productOffer.findUnique({ where: { id: input.offerId } });
   if (!offer) throw new NotFoundError("Oferta");
   validatePriceRules(input, offer);
-  const channel = await db.salesChannel.findUniqueOrThrow({ where: { code: input.channelCode } });
+  return db.$transaction((tx) => setChannelPriceTx(tx, user, input, offer));
+}
+
+/**
+ * Corpo transacional do preço (painel e execução confirmada do Infinity AI — AI-06). TRAVA a linha do PRODUTO antes de
+ * gravar (docs/AI_AGENT_ARCHITECTURE.md §7.1): todo escritor de preço/custo/promoção serializa na MESMA trava, então a
+ * reconferência da IA (feita com o produto travado) nunca é ultrapassada por uma mudança concorrente.
+ */
+export async function setChannelPriceTx(tx: Tx, user: SessionUser, input: z.infer<typeof channelPriceInputSchema>, offer: { id: string; productId: string; minQty: number; qtyStep: number }, extra: { proposalId?: string } = {}) {
+  requirePermission(user, "products.write");
+  validatePriceRules(input, offer);
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${offer.productId}::uuid FOR UPDATE`;
+  const channel = await tx.salesChannel.findUniqueOrThrow({ where: { code: input.channelCode } });
   const data = { regularPriceCents: input.regularPriceCents, promoPriceCents: input.promoPriceCents ?? null, promoStartsAt: input.promoStartsAt ?? null, promoEndsAt: input.promoEndsAt ?? null,
     wholesalePriceCents: input.wholesalePriceCents ?? null, wholesaleMinQty: input.wholesaleMinQty ?? null, isActive: input.isActive, needsReview: false };
-  return db.$transaction(async (tx) => {
-    // autor/motivo para o trigger de price_history (local à transação)
-    await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', ${input.reason}, true)`;
-    const before = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId: offer.id } });
-    const cp = before
-      ? await tx.channelPrice.update({ where: { id: before.id }, data })
-      : await tx.channelPrice.create({ data: { ...data, channelId: channel.id, productId: offer.productId, offerId: offer.id } });
-    await audit({ actorType: "user", actorId: user.id, action: before ? "price.updated" : "price.created", entityType: "channel_price", entityId: cp.id,
-      before: before ? { regularPriceCents: before.regularPriceCents, promoPriceCents: before.promoPriceCents, wholesalePriceCents: before.wholesalePriceCents, isActive: before.isActive } : null, after: { ...data, channel: input.channelCode, offerId: offer.id } }, tx);
-    return cp;
-  });
+  // autor/motivo para o trigger de price_history (local à transação)
+  await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', ${input.reason}, true)`;
+  const before = await tx.channelPrice.findFirst({ where: { channelId: channel.id, offerId: offer.id } });
+  const cp = before
+    ? await tx.channelPrice.update({ where: { id: before.id }, data })
+    : await tx.channelPrice.create({ data: { ...data, channelId: channel.id, productId: offer.productId, offerId: offer.id } });
+  await audit({ actorType: "user", actorId: user.id, action: before ? "price.updated" : "price.created", entityType: "channel_price", entityId: cp.id,
+    before: before ? { regularPriceCents: before.regularPriceCents, promoPriceCents: before.promoPriceCents, wholesalePriceCents: before.wholesalePriceCents, isActive: before.isActive } : null,
+    after: { ...data, channel: input.channelCode, offerId: offer.id, ...(extra.proposalId ? { via: "infinity_ai", proposalId: extra.proposalId } : {}) } }, tx);
+  return cp;
 }
 
 export const tierInputSchema = z.object({ minQty: z.coerce.number().int().min(2), unitPriceCents: z.coerce.number().int().min(0) });
@@ -163,6 +174,8 @@ export async function setPriceTiers(user: SessionUser, channelPriceId: string, r
     lastQty = t.minQty; lastPrice = t.unitPriceCents;
   }
   return db.$transaction(async (tx) => {
+    // mesma trava de produto de todo escritor de preço/custo/promoção (§7.1 — serializa com a reconferência da IA)
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${cp.productId}::uuid FOR UPDATE`;
     await tx.$executeRaw`SELECT set_config('app.actor_id', ${user.id}, true), set_config('app.price_reason', 'manual', true)`;
     await tx.priceTier.deleteMany({ where: { channelPriceId } });
     if (tiers.length) await tx.priceTier.createMany({ data: tiers.map((t) => ({ channelPriceId, ...t })) });
@@ -187,10 +200,13 @@ export type MarginEstimate = {
  * Margem estimada de UMA unidade da oferta no canal, na data: receita − custo(pack) − taxa estimada do canal − imposto configurado.
  * Custo ausente → profit/margin NULL + alerta. Frete não entra (é por pedido).
  */
-export async function estimateMargin(user: SessionUser, opts: { offerId: string; channelCode?: "site" | "mercado_livre"; quantity?: number; at?: Date }): Promise<MarginEstimate> {
+export async function estimateMargin(user: SessionUser, opts: { offerId: string; channelCode?: "site" | "mercado_livre"; quantity?: number; at?: Date; priceCents?: number }): Promise<MarginEstimate> {
   requirePermission(user, "costs.read");
   const at = opts.at ?? new Date(); const quantity = opts.quantity ?? 1;
-  const r = await resolveUnitPrice({ offerId: opts.offerId, channelCode: opts.channelCode ?? "site", quantity, at });
+  // `priceCents` (AI-06): margem de um preço HIPOTÉTICO com a MESMA fórmula (proposta de preço); sem ele, o preço vigente
+  let r: { unitPriceCents: number; channelId: string };
+  if (opts.priceCents === undefined) r = await resolveUnitPrice({ offerId: opts.offerId, channelCode: opts.channelCode ?? "site", quantity, at });
+  else r = { unitPriceCents: opts.priceCents, channelId: (await db.salesChannel.findUniqueOrThrow({ where: { code: opts.channelCode ?? "site" }, select: { id: true } })).id };
   const offer = await db.productOffer.findUniqueOrThrow({ where: { id: opts.offerId }, include: { product: { select: { kind: true } } } });
   const unitCost = offer.product.kind === "bundle" ? await bundleCostAt(offer.productId, at) : await costAt(offer.productId, at);
   const costPerPack = unitCost === null ? null : unitCost * offer.packQty;

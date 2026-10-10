@@ -194,7 +194,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "purge-ai-history"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Infinity AI: expurgo do histórico de 7 dias
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "purge-ai-history", "reconcile-ai-proposals"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Infinity AI: expurgo do histórico de 7 dias · AI-05: reconciliação de execuções
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");

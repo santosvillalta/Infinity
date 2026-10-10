@@ -47,6 +47,12 @@ const insertProposal = (cl: PgClient, status: string, expires: string) => cl.que
    VALUES ($1, gen_random_uuid(), 'entrada_estoque', 1, $2, '[]', '{}', '{}', '{}', '[]', '[]', repeat('a', 64), 'x', now() - interval '1 hour', ${expires},
      CASE WHEN $2 = 'awaiting_confirmation' THEN NULL ELSE now() END, CASE WHEN $2 = 'awaiting_confirmation' THEN NULL ELSE 'user' END)`, [userId, status]);
 const switchTo = (on: boolean) => c.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.proposals.enabled'`, [JSON.stringify(on)]);
+/** AI-05: a sequência documentada reverte PRIMEIRO a execução (20261016120000); os rollbacks do Bloco 1 recusam sem isso */
+const DOWN_EXEC = readFileSync(path.resolve("docs/rollback/20261016120000_ai_proposal_execution.down.sql"), "utf8");
+async function downExecution() {
+  await c.query(`UPDATE settings SET value = 'false'::jsonb WHERE key = 'ai.actions.enabled'`);
+  try { await c.query(DOWN_EXEC); return null; } catch (e) { await c.query("ROLLBACK").catch(() => undefined); return (e as Error).message; }
+}
 
 beforeAll(async () => {
   expect(tmpName.endsWith("_test")).toBe(true);
@@ -54,6 +60,9 @@ beforeAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.query(`CREATE DATABASE "${tmpName}"`); await a.end();
   deploy();
   c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
+  // o Bloco 1 só é revertido depois da execução: o script dele recusa enquanto 20261016120000 estiver aplicada
+  expect(await runDown()).toMatch(/reverta primeiro 20261016120000/);
+  expect(await downExecution()).toBeNull();
   userId = (await one<{ id: string }>(c, `INSERT INTO users (email, password_hash, name, updated_at) VALUES ('rb.ia@teste.local', 'x', 'RB', now()) RETURNING id`)).id;
   await c.query(`INSERT INTO roles (code, name) VALUES ('admin', 'admin') ON CONFLICT DO NOTHING`);
   await c.query(`INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = 'admin' AND p.code LIKE 'ai.propose.%' ON CONFLICT DO NOTHING`);
@@ -109,7 +118,8 @@ describe("rollback de 20261012120000_ai_proposals", () => {
     const after = await snapshot();
     expect(after).toMatchObject({ table: null, perms: 0, grants: 0, setting: 0, migration: 0 });
     expect([after.audit, after.ledger, after.chat]).toEqual([before.audit, before.ledger, before.chat]);
-    deploy();                                                                   // reaplica
+    deploy();                                                                   // reaplica (inclusive a execução, 20261016120000)
+    expect(await downExecution()).toBeNull();                                   // estado do Bloco 1 para as próximas provas
     const again = await snapshot();
     expect(again).toMatchObject({ table: "ai_proposals", perms: 3, setting: 1, migration: before.migration });
     expect([again.audit, again.ledger, again.chat]).toEqual([before.audit, before.ledger, before.chat]);

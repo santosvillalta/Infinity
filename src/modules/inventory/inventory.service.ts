@@ -266,18 +266,31 @@ export const movementInputSchema = z.object({
 export async function recordMovement(user: SessionUser, raw: unknown) {
   requirePermission(user, "inventory.write");
   const input = movementInputSchema.parse(raw);
-  const sign = { in_: 1, return_: 1, out: -1, loss: -1, adjustment: 0, bundle_assembly: 0 }[input.type];
-  const quantity = sign === 0 ? input.quantity : sign * Math.abs(input.quantity);
   const p = await db.product.findUnique({ where: { id: input.productId }, select: { kind: true, bundleStockMode: true, deletedAt: true } });
   if (!p || p.deletedAt) throw new NotFoundError("Produto");
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") throw new ValidationError("Kit com estoque derivado dos componentes: movimente os componentes", "productId");
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
-    const before = await ownStock(tx, input.productId);
-    const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
-    await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.recorded", entityType: "product", entityId: input.productId, before: { onHand: before.onHand }, after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note } }, tx);
-    return m;
-  });
+  return db.$transaction((tx) => recordMovementTx(tx, user, input));
+}
+
+/**
+ * Corpo transacional do movimento (painel e execução confirmada do Infinity AI — AI-07): produto TRAVADO, movimento
+ * (nunca saldo direto) e auditoria na mesma transação. Com `referenceType = 'ai_proposal'` o índice único do banco
+ * impede um segundo movimento da mesma proposta.
+ */
+export async function recordMovementTx(tx: Tx, user: SessionUser, raw: unknown) {
+  requirePermission(user, "inventory.write");
+  const input = movementInputSchema.parse(raw);
+  const sign = { in_: 1, return_: 1, out: -1, loss: -1, adjustment: 0, bundle_assembly: 0 }[input.type];
+  const quantity = sign === 0 ? input.quantity : sign * Math.abs(input.quantity);
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  const p = await tx.product.findUnique({ where: { id: input.productId }, select: { kind: true, bundleStockMode: true, deletedAt: true } });
+  if (!p || p.deletedAt) throw new NotFoundError("Produto");
+  if (p.kind === "bundle" && p.bundleStockMode === "from_components") throw new ValidationError("Kit com estoque derivado dos componentes: movimente os componentes", "productId");
+  const before = await ownStock(tx, input.productId);
+  const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
+  await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.recorded", entityType: "product", entityId: input.productId, before: { onHand: before.onHand },
+    after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note, ...(input.referenceType === "ai_proposal" ? { via: "infinity_ai", proposalId: input.referenceId } : {}) } }, tx);
+  return m;
 }
 
 /** Inventário físico: informa a contagem real; o sistema gera UM movimento `inventory_count` com a diferença (nunca edita o passado). */

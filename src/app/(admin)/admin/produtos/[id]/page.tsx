@@ -2,6 +2,8 @@ import { ImpactPanel } from "@/components/admin/impact-panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
+import { chatEnabled } from "@/modules/ai/agent/chat.service";
+import { aiEntryHref } from "@/modules/ai/agent/screen-context";
 import { db } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -40,11 +42,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const falta = missingSentence(checklist);
   const canWrite = user.permissions.includes("products.write");
   const H = () => <><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$tab" value={tab} /></>;
+  // AI-03: abre o Infinity AI com este produto como contexto (só para quem usa a IA, com ela ligada)
+  const aiHref = aiEntryHref(user, "produto", p.id, await chatEnabled());
 
   return (<div>
     <PageHeader title={p.name} breadcrumbs={[{ label: "Produtos", href: "/admin/produtos" }, { label: p.name }]}
       description={`Código ${p.sku}${p.kind === "bundle" ? " · kit" : ""}`}
-      actions={<><StatusBadge value={p.status} dict={productStatusLabels} />{p.status === "active" && <ButtonLink href={`/p/${p.slug}`} target="_blank" variant="secondary" size="sm">Ver na loja</ButtonLink>}</>} />
+      actions={<><StatusBadge value={p.status} dict={productStatusLabels} />{p.status === "active" && <ButtonLink href={`/p/${p.slug}`} target="_blank" variant="secondary" size="sm">Ver na loja</ButtonLink>}
+        {aiHref && <ButtonLink href={aiHref} variant="secondary" size="sm">Analisar com o Infinity AI</ButtonLink>}</>} />
     <PageFeedback sp={sp} />
 
     {/* resumo operacional (23C.1): só números com fonte real; cada um leva ao detalhe */}

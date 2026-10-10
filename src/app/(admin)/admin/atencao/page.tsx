@@ -12,6 +12,9 @@ import { AttentionActions } from "@/components/admin/attention-actions";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ATTENTION_STATES, STATE_LABEL } from "@config/attention";
 import { changeStateAction } from "./actions";
+import { chatEnabled } from "@/modules/ai/agent/chat.service";
+import { proactiveAlerts } from "@/modules/ai/proactive/alerts";
+import { AiAlerts } from "@/components/admin/ai-alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -25,10 +28,13 @@ export default async function AttentionPage({ searchParams }: { searchParams: Pr
   const produto = f.produto ? await db.product.findUnique({ where: { id: f.produto }, select: { name: true } }) : null;
   const sel = "h-8 rounded-md border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950";
   const keep = { periodo: f.periodo, de: f.de, ate: f.ate, produto: f.produto, ...(f.estado !== "ativos" ? { estado: f.estado } : {}) };
+  // AI-09: alertas proativos do Infinity AI (determinísticos, sem IA) — só para quem usa a IA, com ela ligada
+  const aiAlerts = user.permissions.includes("ai.query") && (await chatEnabled()) ? await proactiveAlerts(user).catch(() => []) : null;
   return (<div>
     <PageHeader title="Centro de atenção" description={`${r.range.label}${produto ? ` · ${produto.name}` : ""}. O que olhar primeiro, com o motivo de cada prioridade. Nada é alterado automaticamente.`} />
     {erro && <Feedback kind="error">{erro}</Feedback>}
     <PageFeedback sp={sp} />
+    {aiAlerts && aiAlerts.length > 0 && <AiAlerts alerts={aiAlerts} title="Alertas do Infinity AI" compact />}
     <PeriodFilter base="/admin/atencao" f={f} />
     <form action="/admin/atencao" method="get" className="mb-4 flex flex-wrap items-end gap-2 text-xs" aria-label="Filtros do centro de atenção">
       {Object.entries(keep).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}

@@ -17,6 +17,11 @@ export const permissions = [
   // a executar no futuro; cada proposta ainda exige `ai.query` e a permissão do dado. Padrão: só admin
   // (migration 20261012120000_ai_proposals).
   "ai.propose.products", "ai.propose.inventory", "ai.propose.promotions",
+  // AI-06/07: preparar propostas de preço, pedido e orçamento (mesma regra: só prévia).
+  "ai.propose.prices", "ai.propose.orders", "ai.propose.quotes",
+  // AI-05..07: EXECUTAR uma proposta confirmada (decisão do dono: permissão própria, separada de preparar). Sempre junto
+  // com a permissão do domínio (ex.: products.write). Padrão: só admin (migration 20261016120000_ai_proposal_execution).
+  "ai.execute.products", "ai.execute.inventory", "ai.execute.promotions", "ai.execute.prices", "ai.execute.orders", "ai.execute.quotes",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

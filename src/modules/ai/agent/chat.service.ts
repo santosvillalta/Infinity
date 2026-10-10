@@ -24,7 +24,9 @@ import { AiProviderError, type AiInsightProvider } from "../ports/ai-insight-pro
 import { breakerAllows, breakerFailure, breakerReleaseTrial, breakerSuccess } from "../circuit-breaker";
 import { aiTimeoutMs } from "../ai-insights.service";
 import { AiBudgetExceeded, reserveAiCall, settleAiCall, type AiFeature } from "../budget";
-import { getReadTool, toolAllowed, toolsFor, type ToolOutput } from "./read-tools";
+import { getReadTool, NeedsInfo, toolAllowed, toolsFor, type ToolOutput } from "./read-tools";
+import { contextForPlan, publicContext, resolveScreenContext, screenContextInput, type PublicScreenContext, type ScreenContext } from "./screen-context";
+import { sensitiveCommandOf, sensitiveDomainOf } from "../actions/policy";
 import { normalizeQuestion, PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { ANSWER_OUTPUT, ANSWER_SYSTEM, answerJsonSchema, PLAN_OUTPUT, PLAN_SYSTEM, PLAN_SYSTEM_PROPOSALS, planJsonSchema, planSchema, PROMPT_VERSION_CHAT, validateAnswer, type RenderedAnswer } from "./contract";
 import { fmtDate, fmtDateTime, monthKey } from "./periods";
@@ -34,14 +36,16 @@ import { expireAndPurgeProposals, getLatestProposalViews, getProposalViews, prep
 
 // ------------------------------------------------------------------ tipos públicos (o que a tela recebe)
 export type PublicToolResult = ToolOutput & { source: string; tool: string };
-export type AnsweredPayload = { answer: RenderedAnswer; results: PublicToolResult[]; caveats: string[]; askedAt: string; dataAsOf: string; rejected: { tool: string; reason: string }[]; provider: string };
+/** `context` (AI-03): o item da tela usado nesta pergunta, como o servidor o resolveu — a tela mostra "Sobre: …". */
+export type AnsweredPayload = { answer: RenderedAnswer; results: PublicToolResult[]; caveats: string[]; askedAt: string; dataAsOf: string; rejected: { tool: string; reason: string }[]; provider: string; context?: PublicScreenContext | null };
 type Base = { requestId?: string; conversationId?: string | null };
 export type ChatResult =
   | (Base & { status: "answered"; requestId: string; question: string } & AnsweredPayload)
   /** Bloco 1: proposta PREPARADA (prévia gravada no servidor; nada foi alterado). `proposal` = estado ATUAL, relido do banco. */
   | (Base & { status: "proposal"; requestId: string; question: string; proposalId: string; proposal: ProposalView | null })
   /** Bloco 1: faltou dado para preparar a proposta — o servidor pergunta (nada foi gravado como proposta). */
-  | (Base & { status: "clarify"; requestId: string; question: string; message: string; missing: string[] })
+  /** `kind` (AI-03): `query` = faltou o alvo de uma LEITURA; ausente/`proposal` = faltou dado de uma proposta. */
+  | (Base & { status: "clarify"; requestId: string; question: string; message: string; missing: string[]; kind?: "proposal" | "query"; context?: PublicScreenContext | null })
   | (Base & { status: "refused"; reason: "change_request" | "out_of_scope" | "privacy" | "proposal_unavailable" | "proposal_limit"; message: string })
   | (Base & { status: "in_progress"; requestId: string; message: string })
   | (Base & { status: "busy"; message: string })
@@ -50,7 +54,9 @@ export type ChatResult =
 /** Uma interação da conversa (pergunta + resultado), como a tela mostra. */
 export type ChatMessage = { id: string; question: string; askedAt: string; result: ChatResult };
 
-export const askInput = z.object({ question: z.string().min(1).max(4000), requestKey: z.string().uuid(), conversationId: z.string().uuid().nullable().optional() }).strict();
+/** `context` (AI-03): item da tela `{tipo, id}` — NÃO confiável; o servidor relê e confere a permissão (screen-context.ts). */
+export const askInput = z.object({ question: z.string().min(1).max(4000), requestKey: z.string().uuid(), conversationId: z.string().uuid().nullable().optional(),
+  context: screenContextInput.nullable().optional() }).strict();
 
 const MSG = {
   disabled: "A consulta por IA está desligada neste ambiente.",
@@ -58,8 +64,8 @@ const MSG = {
   paused: "A consulta por IA está pausada temporariamente após falhas seguidas do provedor. Tente mais tarde.",
   budget_check_failed: "Não foi possível verificar o limite de uso da IA agora, então nenhuma consulta foi feita. Tente de novo em instantes.",
   change: "Esta versão do Infinity AI apenas CONSULTA e ANALISA os dados. Ela não altera produtos, preços, estoque, pedidos, orçamentos ou pagamentos — faça a mudança na tela própria do painel.",
-  changeProposals: "O Infinity AI apenas CONSULTA, ANALISA e PREPARA propostas de rascunho de produto, entrada de estoque e promoção — a execução pelo assistente ainda não está disponível, e uma confirmação escrita no chat não executa nada. Outras mudanças (saída ou correção de estoque, preços, pedidos, pagamentos, mensagens) são feitas na tela própria do painel.",
-  scope: "Não encontrei uma consulta permitida para essa pergunta. Posso responder sobre vendas (inclusive bruto e estornos), comparação de períodos, produtos mais vendidos, estoque, pedidos que precisam de atenção, orçamentos, fila de manutenção, lacunas de custo, ruptura × vendas e exceções financeiras.",
+  changeProposals: "O Infinity AI CONSULTA, ANALISA e PREPARA propostas (rascunho de produto, texto do produto, preço no site, entrada de estoque, promoção, situação do pedido e etapa do orçamento). Uma proposta só é executada pelo botão \"Confirmar e executar\" do cartão, quando a ação está liberada — uma confirmação escrita no chat não executa nada. Outras mudanças (saída ou correção de estoque, pagamentos, estornos, mensagens) são feitas na tela própria do painel.",
+  scope: "Não encontrei uma consulta permitida para essa pergunta. Posso responder sobre vendas (inclusive bruto e estornos), comparação de períodos, produtos mais vendidos, estoque, pedidos que precisam de atenção, orçamentos, fila de manutenção, lacunas de custo, ruptura × vendas, exceções financeiras, funil de conversão do site, produtos com muita procura e pouca venda, onde a margem piorou, demanda na busca e leituras do motor de insights.",
   busy: "Você já tem uma consulta em andamento. Aguarde a resposta ou cancele antes de perguntar de novo.",
   in_progress: "Esta pergunta ainda está sendo respondida.",
   timeout: "A consulta demorou demais e foi interrompida. Tente de novo; a tentativa conta no limite de uso.",
@@ -132,6 +138,9 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
 
   const now = opts.now ?? new Date();
   const fp = permsFingerprint(userIn);
+  // AI-03: item da tela relido no banco com a permissão ATUAL; inutilizável ⇒ descartado (a pergunta segue sem contexto)
+  const screen: ScreenContext | null = input.context ? await resolveScreenContext(userIn, input.context) : null;
+  const contextDropped = !!input.context && !screen;
   // limpeza do próprio usuário: consultas abandonadas (processo caiu). O histórico vencido é apagado pelo job e nunca exibido.
   await db.aiChatRequest.updateMany({ where: { userId: userIn.id, status: "in_progress", createdAt: { lt: new Date(now.getTime() - AI_CHAT.staleInProgressMs) } }, data: { status: "failed", errorCode: "abandoned", finishedAt: now } });
 
@@ -184,9 +193,9 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
   async function finish(res: ChatResult, code: string) {
     const status = res.status === "answered" || res.status === "proposal" || res.status === "clarify" ? "answered" : res.status === "refused" ? "refused" : res.status === "error" && res.reason === "cancelled" ? "cancelled" : "failed";
     // proposta: a conversa guarda SÓ o id (a prévia vive em ai_proposals, com prazo próprio); esclarecimento: só a pergunta do servidor
-    const stored = res.status === "answered" ? { answer: res.answer, results: res.results, caveats: res.caveats, askedAt: res.askedAt, dataAsOf: res.dataAsOf, rejected: res.rejected, provider: res.provider }
+    const stored = res.status === "answered" ? { answer: res.answer, results: res.results, caveats: res.caveats, askedAt: res.askedAt, dataAsOf: res.dataAsOf, rejected: res.rejected, provider: res.provider, context: res.context ?? null }
       : res.status === "proposal" ? { kind: "proposal", proposalId: res.proposalId }
-      : res.status === "clarify" ? { kind: "clarify", message: res.message, missing: res.missing }
+      : res.status === "clarify" ? { kind: "clarify", message: res.message, missing: res.missing, clarifyKind: res.kind ?? "proposal", context: res.context ?? null }
       : { status: res.status, reason: "reason" in res ? res.reason : null, message: "message" in res ? res.message : null };
     // só fecha se ainda estiver em andamento: um cancelamento (ou EXCLUSÃO da conversa) prevalece — nada é recriado
     const moved = await db.aiChatRequest.updateMany({ where: { id: row.id, status: "in_progress" }, data: { status, result: stored as never, plan: (trail.plan ?? undefined) as never,
@@ -195,6 +204,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     await audit({ actorType: "user", actorId: userIn.id, action: status === "answered" ? "ai.chat.answered" : "ai.chat.failed", entityType: "ai_chat_request", entityId: row.id,
       after: { outcome: status, reason: code, tools: trail.tools, rejectedTools: trail.rejected, providerCalls: trail.providerCalls, durationMs: Date.now() - started,
         provider: provider!.id, model: provider!.model, promptVersion: PROMPT_VERSION_CHAT, questionChars: question.length, followUp: !!input.conversationId, stored: moved.count > 0,
+        screenContext: screen?.tipo ?? null, screenContextDropped: contextDropped,
         ...(res.status === "proposal" ? { proposalId: res.proposalId } : res.status === "clarify" ? { clarify: true } : {}) } }).catch(() => undefined);
   }
 
@@ -252,6 +262,11 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     const allowedNames = available.map((t) => t.name);
     // Bloco 1: ferramentas de PROPOSTA só entram no plano com flag + interruptor ligados E permissões do usuário
     const proposalTools = (await proposalsEnabled()) ? proposalToolsFor(user) : [];
+    const changeMsg = proposalTools.length ? MSG.changeProposals : MSG.change;
+    // AI-10: ORDEM explícita em área sensível (estorne, emita a nota, mande WhatsApp, dê permissão…) é recusada AQUI, antes
+    // de chamar o provedor — não depende de o modelo classificar a pergunta e não consome orçamento.
+    const ordered = sensitiveCommandOf(question);
+    if (ordered) throw new Stop({ ...ids, status: "refused", reason: "change_request", message: `${ordered.message} ${changeMsg}` }, `change_request:${ordered.code}`);
     const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now, fp) : [];
     // ---------- 1. plano (com contexto LIMITADO da mesma conversa)
     const planRaw = await callProvider(provider!, "chat_plan", {
@@ -259,13 +274,17 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
       outputDescription: proposalTools.length ? "Registra o plano: consulta (ferramentas de leitura da lista) ou UMA proposta a preparar (sem execução)." : "Registra o plano de consulta (somente ferramentas de leitura da lista).",
       instruction: "Planeje a consulta para a pergunta acima e registre o plano.",
       context: { pergunta: question, hoje: fmtDate(now), mes_atual: monthKey(now), conversa_anterior: history,
+        ...(screen ? { contexto_da_tela: contextForPlan(screen) } : {}),
         ferramentas_permitidas: available.map((t) => ({ nome: t.name, finalidade: t.purpose, argumentos: t.argsHelp })),
         ...(proposalTools.length ? { propostas_permitidas: proposalTools.map((t) => ({ nome: t.name, finalidade: t.purpose, argumentos: t.argsHelp })) } : {}) },
     });
     const plan = planSchema.safeParse(planRaw);
     if (!plan.success) throw new Stop({ ...ids, status: "error", reason: "invalid_output", message: MSG.invalid }, "invalid_plan");
-    const changeMsg = proposalTools.length ? MSG.changeProposals : MSG.change;
-    if (plan.data.intencao === "pedido_de_alteracao") throw new Stop({ ...ids, status: "refused", reason: "change_request", message: changeMsg }, "change_request");
+    if (plan.data.intencao === "pedido_de_alteracao") {
+      // AI-08: área sensível (estorno, pagamento, fiscal, permissões, mensagens…) ⇒ a política do domínio e a tela certa (texto fixo)
+      const sensitive = sensitiveDomainOf(question);
+      throw new Stop({ ...ids, status: "refused", reason: "change_request", message: sensitive ? `${sensitive.message} ${changeMsg}` : changeMsg }, sensitive ? `change_request:${sensitive.code}` : "change_request");
+    }
     if (plan.data.intencao === "propor_acao") return runProposal(plan.data.proposta ?? null, changeMsg);
 
     // ---------- 2. validação do plano no SERVIDOR (o modelo não é autoridade)
@@ -289,10 +308,16 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     for (const [k, c] of calls.slice(0, AI_CHAT.maxToolCallsPerQuestion).entries()) {
       if (!toolAllowed(user, c.tool)) { trail.rejected.push({ tool: c.tool.name, reason: "forbidden" }); continue; }
       try {
-        const out = await withDeadline(c.tool.run({ user, now }, c.args), c.tool.timeoutMs);
+        const out = await withDeadline(c.tool.run({ user, now, screen }, c.args), c.tool.timeoutMs);
         results.push({ ...out, source: `F${k + 1}`, tool: c.tool.name });
         trail.tools.push(c.tool.name);
       } catch (e) {
+        if (e instanceof NeedsInfo) {               // AI-03: alvo ausente/não identificável ⇒ pergunta do SERVIDOR (sem 2ª chamada à IA)
+          trail.plan = calls.slice(0, AI_CHAT.maxToolCallsPerQuestion).map((x) => ({ tool: x.tool.name, args: x.args }));
+          const res: ChatResult = { ...ids, status: "clarify", requestId: row.id, question, message: e.message, missing: e.missing, kind: "query", context: publicContext(screen) };
+          await finish(res, "clarify_query");
+          return res;
+        }
         console.error("[ai-chat] ferramenta", c.tool.name, (e as Error)?.name ?? "erro");
         throw new Stop({ ...ids, status: "error", reason: "tool", message: MSG.tool }, `tool:${c.tool.name}`);
       }
@@ -314,7 +339,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     await checkCancelled();
     await revalidate();
     const caveats = [...new Set(results.flatMap((r) => r.caveats))];
-    const payload: AnsweredPayload = { answer: v.value, results, caveats, askedAt: now.toISOString(), dataAsOf: now.toISOString(), rejected: trail.rejected, provider: provider!.id };
+    const payload: AnsweredPayload = { answer: v.value, results, caveats, askedAt: now.toISOString(), dataAsOf: now.toISOString(), rejected: trail.rejected, provider: provider!.id, context: publicContext(screen) };
     const res: ChatResult = { ...ids, status: "answered", requestId: row.id, question, ...payload };
     await finish(res, "answered");
     return res;
@@ -338,7 +363,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     await revalidate();
     if (!proposalToolAllowed(user, tool)) throw new Stop({ ...ids, status: "refused", reason: "proposal_unavailable", message: changeMsg }, "proposal_forbidden");
     let out;
-    try { out = await prepareFromChat(user, { tool: tool.name, args, requestKey: input.requestKey, conversationId, chatRequestId: row.id, question, now }); }
+    try { out = await prepareFromChat(user, { tool: tool.name, args, requestKey: input.requestKey, conversationId, chatRequestId: row.id, question, now, screen }); }
     catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") throw new Stop({ ...ids, status: "error", reason: "cancelled", message: MSG.cancelled }, "deleted");
       if (e instanceof ValidationError) throw new Stop({ ...ids, status: "refused", reason: "proposal_unavailable", message: e.message }, "proposal_invalid");
@@ -348,7 +373,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     trail.tools.push(`proposta:${tool.name}`);
     await checkCancelled();
     let res: ChatResult;
-    if (out.kind === "clarify") res = { ...ids, status: "clarify", requestId: row.id, question, message: out.message, missing: out.missing };
+    if (out.kind === "clarify") res = { ...ids, status: "clarify", requestId: row.id, question, message: out.message, missing: out.missing, kind: "proposal", context: publicContext(screen) };
     else if (out.kind === "refuse") res = { ...ids, status: "refused", reason: "proposal_unavailable", message: out.message };
     else if (out.kind === "limit") res = { ...ids, status: "refused", reason: "proposal_limit", message: out.message };
     else if (out.kind === "session") throw new Stop({ ...ids, status: "error", reason: "session", message: MSG.session }, "session_changed_during_prepare");
@@ -392,7 +417,8 @@ function readStored(user: SessionUser, r: StoredRow, now = new Date()): ChatResu
   if (r.status === "answered" && res.kind === "proposal" && typeof res.proposalId === "string")
     return { ...ids, status: "proposal", requestId: r.id, question: r.question, proposalId: res.proposalId, proposal: null };
   if (r.status === "answered" && res.kind === "clarify")
-    return { ...ids, status: "clarify", requestId: r.id, question: r.question, message: String(res.message ?? ""), missing: Array.isArray(res.missing) ? res.missing.map(String) : [] };
+    return { ...ids, status: "clarify", requestId: r.id, question: r.question, message: String(res.message ?? ""), missing: Array.isArray(res.missing) ? res.missing.map(String) : [],
+      kind: res.clarifyKind === "query" ? "query" : "proposal", context: (res.context as PublicScreenContext | null | undefined) ?? null };
   if (r.status === "answered") {
     const a = res.answer as { resposta?: unknown } | undefined;
     if (!a || !Array.isArray(a.resposta)) return { ...ids, status: "error", reason: "legacy", message: MSG.legacy };

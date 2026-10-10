@@ -16,6 +16,7 @@ import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
 import { purgeAiHistory } from "@/modules/ai/agent/chat.service";
+import { reconcileAiProposals } from "@/modules/ai/actions/executor";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
 
@@ -34,6 +35,9 @@ export const JOBS: JobDef[] = [
   // Infinity AI: APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias; Bloco 1: expira propostas
   // vencidas e apaga as terminais com mais de 30 dias (lotes limitados, SKIP LOCKED). Não toca ledger nem auditoria.
   { name: "purge-ai-history", lockKey: 22_009, everySeconds: 3600, run: () => purgeAiHistory() },
+  // Infinity AI (AI-05): execução interrompida (lease vencido) — acha o efeito pela marca da proposta ou, sem efeito,
+  // revoga o epoch e marca falha (ações só-banco). Nunca repete a ação. Roda mesmo com a execução desligada.
+  { name: "reconcile-ai-proposals", lockKey: 22_010, everySeconds: 60, run: () => reconcileAiProposals() },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

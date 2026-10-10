@@ -11,19 +11,25 @@
  */
 import { z } from "zod";
 import type { Permission } from "@config/roles";
-import { AI_PROPOSALS } from "@config/ai";
+import { AI_ACTIONS, AI_PROPOSALS } from "@config/ai";
 import { promotionLimits } from "@config/promotions";
+import { ACTIVE_AFTER_SALES } from "@config/after-sales";
+import { canTransition } from "@config/order-status";
+import { canQuoteTransition } from "@config/quote-status";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
 import { skuExists, slugExists } from "@/modules/products/products.repo";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { previewPromotion } from "@/modules/promotions/promotions.service";
+import { estimateMargin } from "@/modules/pricing/pricing.service";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { safeData } from "./read-tools";
+import { resolveSku, type Resolved } from "./targets";
+import { refersToScreen, type ScreenContext } from "./screen-context";
 import { PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { fmtInt, fmtMoney } from "./periods";
-import { bindDiscount, bindMargin, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, type Binding, type Evidence } from "./proposal-model";
+import { bindDiscount, bindMargin, bindMoney, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, toCents, type Binding, type Evidence } from "./proposal-model";
 
 // ------------------------------------------------------------------ tipos
 export type Issue = { code: string; message: string };
@@ -35,8 +41,10 @@ export type ProposalPreview = {
   table: { caption: string; columns: string[]; rows: string[][] } | null;
   missing: string[];
   conditions: string[];
+  /** AI-07: onde a pessoa conclui/confere no painel (montado pelo servidor; sempre /admin/...) */
+  link?: { label: string; href: string } | null;
 };
-export type Target = { type: "product" | "new_product"; id?: string; sku: string; label: string };
+export type Target = { type: "product" | "new_product" | "order" | "quote"; id?: string; sku: string; label: string };
 export type PrepareOutcome =
   | { kind: "clarify"; message: string; missing: string[] }
   | { kind: "refuse"; message: string }
@@ -53,10 +61,26 @@ export type PrepareCtx = {
   selection: ConversationSelection;
   /** preparar de novo: os parâmetros já foram normalizados e validados pelo servidor no preparo original */
   reprepare?: boolean;
+  /** AI-03: item aberto na tela, JÁ resolvido pelo servidor (com permissão); null = sem contexto */
+  screen?: ScreenContext | null;
 };
+
+/**
+ * AI-03 — "deste produto" com a página do produto aberta. Só vale se: há PRODUTO na tela, a pergunta APONTA para ele
+ * ("deste", "esse", "aqui"…) e nenhum SKU foi escrito. O alvo vira aviso no cartão para o usuário conferir.
+ */
+function screenProduct(ctx: PrepareCtx, wanted: boolean | undefined): { sku: string; label: string } | PrepareOutcome | null {
+  if (!wanted || ctx.reprepare) return null;
+  if (ctx.screen?.tipo !== "produto") return { kind: "clarify", missing: ["o SKU do produto"], message: "Não há produto aberto na tela para usar como alvo. Informe o SKU do produto." };
+  if (!refersToScreen([ctx.evidence.current, ...ctx.evidence.chain]))
+    return { kind: "clarify", missing: ["o SKU do produto"], message: "Não ficou claro qual produto. Informe o SKU ou diga \"deste produto\" com a página dele aberta." };
+  return { sku: ctx.screen.sku, label: ctx.screen.label };
+}
+const isOutcome = (x: unknown): x is PrepareOutcome => !!x && typeof x === "object" && "kind" in x;
+const viaScreen = (label: string): Issue => ({ code: "via_screen", message: `Produto identificado pelo contexto da tela: ${label}. Confira se é o produto certo antes de qualquer execução.` });
 type PermRule = { all: Permission[] };
 export type ProposalTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
-  name: "rascunho_produto" | "entrada_estoque" | "promocao";
+  name: "rascunho_produto" | "entrada_estoque" | "promocao" | "editar_texto_produto" | "preco_canal" | "status_pedido" | "cancelar_pedido" | "etapa_orcamento";
   version: number;
   label: string;
   purpose: string;
@@ -89,36 +113,22 @@ function toInt(v: unknown): number | null {
 }
 const cleanText = (s: string | undefined, max: number) => (s ? safeData(s, max) : "");
 
-// ------------------------------------------------------------------ resolução de SKU (sem ambiguidade)
-type Resolved = { kind: "ok"; via: "sku" | "alias"; product: { id: string; sku: string; name: string; status: string; kind: string; bundleStockMode: string; needsReview: boolean } }
-  | { kind: "none" } | { kind: "ambiguous"; candidates: string[] };
-const productSelect = { id: true, sku: true, name: true, status: true, kind: true, bundleStockMode: true, needsReview: true, deletedAt: true } as const;
-export async function resolveSku(raw: string): Promise<Resolved> {
-  const code = raw.trim();
-  if (!code || code.length > 60) return { kind: "none" };
-  const bySku = await db.product.findFirst({ where: { sku: code.toUpperCase(), deletedAt: null }, select: productSelect });
-  if (bySku) return { kind: "ok", via: "sku", product: bySku };
-  const alias = await db.productAlias.findFirst({ where: { alias: { in: [...new Set([code, code.toUpperCase()])] } }, select: { status: true, productId: true, candidateProductIds: true } });
-  if (alias?.status === "ambiguous" || (alias && alias.candidateProductIds.length > 1)) {
-    const c = await db.product.findMany({ where: { id: { in: alias.candidateProductIds }, deletedAt: null }, select: { sku: true }, orderBy: { sku: "asc" } });
-    return { kind: "ambiguous", candidates: c.map((x) => x.sku) };
-  }
-  if (alias?.status === "resolved" && alias.productId) {
-    const p = await db.product.findFirst({ where: { id: alias.productId, deletedAt: null }, select: productSelect });
-    if (p) return { kind: "ok", via: "alias", product: p };
-  }
-  return { kind: "none" };
-}
+// ------------------------------------------------------------------ resolução de SKU (sem ambiguidade) — `targets.ts`
+export { resolveSku };
 
 // ================================================================== 1. ENTRADA DE ESTOQUE
-const entradaInput = z.object({ sku: z.string().max(60).optional(), quantidade: intLike, motivo: z.string().max(400).optional() }).strict();
+const entradaInput = z.object({ sku: z.string().max(60).optional(), quantidade: intLike, motivo: z.string().max(400).optional(), usar_produto_da_tela: z.boolean().optional() }).strict();
 const entradaEstoque: ProposalTool<typeof entradaInput> = {
   name: "entrada_estoque", version: 1, label: "Entrada de estoque",
   purpose: "PREPARAR (sem executar) uma ENTRADA de unidades no estoque de UM produto, com motivo. Não faz saída, correção, contagem nem reversão.",
-  argsHelp: "sku: código do produto como o usuário escreveu; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
+  argsHelp: "sku: código do produto como o usuário escreveu; OU usar_produto_da_tela: true quando ele diz \"deste/desse produto\" com o produto aberto na tela; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
   permission: { all: ["ai.query", "ai.propose.inventory", "products.read"] },
   input: entradaInput,
-  async prepare({ now, evidence, reprepare }, a) {
+  async prepare(ctx, a) {
+    const { now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    if (sp) a = { ...a, sku: sp.sku };
     const missing: string[] = [];
     if (!a.sku?.trim()) missing.push("o SKU do produto");
     const qty = a.quantidade === undefined ? undefined : toInt(a.quantidade);
@@ -133,7 +143,8 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
 
     if (!reprepare) {
       // cada valor do modelo VINCULADO ao pedido atual (ou à continuação da mesma operação pendente)
-      const issue = unbound([[`o SKU "${safeData(a.sku!, 40)}"`, bindSku(evidence, a.sku!)], [`a quantidade ${fmtInt(qty)}`, bindQuantity(evidence, qty)],
+      // SKU vindo da TELA não está no texto: a vinculação dele é o próprio contexto (exibido como aviso no cartão)
+      const issue = unbound([...(sp ? [] : [[`o SKU "${safeData(a.sku!, 40)}"`, bindSku(evidence, a.sku!)] as [string, Binding]]), [`a quantidade ${fmtInt(qty)}`, bindQuantity(evidence, qty)],
         ["o motivo da entrada", bindText(evidence, motivo, /\bmotivo\b/i)]]);
       if (issue) return issue;
     }
@@ -146,6 +157,7 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
     const s = await getStock(p.id);
     const name = safeData(p.name);
     const warnings: Issue[] = [];
+    if (sp) warnings.push(viaScreen(sp.label));
     if (r.via === "alias") warnings.push({ code: "via_alias", message: `Produto identificado pelo código alternativo "${safeData(a.sku!, 40)}" → SKU ${safeData(p.sku, 40)}.` });
     if (p.status !== "active") warnings.push({ code: "not_active", message: `${name}: produto ${STATUS_LABEL[p.status] ?? p.status} — a entrada não o coloca à venda.` });
     if (p.needsReview) warnings.push({ code: "needs_review", message: `${name}: cadastro marcado para revisão.` });
@@ -247,19 +259,24 @@ const rascunhoProduto: ProposalTool<typeof rascunhoInput> = {
 const promocaoInput = z.object({
   percentual: intLike, skus: z.array(z.string().max(60)).max(60).optional(), usar_produtos_da_conversa: z.boolean().optional(),
   inicio: z.string().max(30).optional(), fim: z.string().max(30).optional(), margem_minima: intLike, nome: z.string().max(200).optional(),
+  usar_produto_da_tela: z.boolean().optional(),
 }).strict();
 const promocao: ProposalTool<typeof promocaoInput> = {
   name: "promocao", version: 1, label: "Promoção",
   purpose: "PREPARAR (sem salvar nem publicar) uma promoção PERCENTUAL em produtos escolhidos, com início e fim explícitos e margem mínima opcional, usando as regras da central de promoções.",
-  argsHelp: "percentual: inteiro 1–90; skus: lista de SKUs escritos pelo usuário OU usar_produtos_da_conversa: true quando ele disser \"estes produtos\"; inicio e fim: \"AAAA-MM-DDTHH:mm\" SOMENTE se o usuário escreveu data com ano e hora (nunca calcule a partir de \"por N dias\", \"até o fim de semana\" ou \"amanhã\" — deixe vazio); margem_minima: percentual inteiro, se pedido.",
+  argsHelp: "percentual: inteiro 1–90; skus: lista de SKUs escritos pelo usuário OU usar_produtos_da_conversa: true quando ele disser \"estes produtos\" (lista exibida na conversa) OU usar_produto_da_tela: true quando disser \"neste/deste produto\" com o produto aberto na tela; inicio e fim: \"AAAA-MM-DDTHH:mm\" SOMENTE se o usuário escreveu data com ano e hora (nunca calcule a partir de \"por N dias\", \"até o fim de semana\" ou \"amanhã\" — deixe vazio); margem_minima: percentual inteiro, se pedido.",
   permission: { all: ["ai.query", "ai.propose.promotions", "products.write"] },
   input: promocaoInput,
-  async prepare({ user, now, evidence, selection, reprepare }, a) {
+  async prepare(ctx, a) {
+    const { user, now, evidence, selection, reprepare } = ctx;
     const missing: string[] = [];
     const pct = a.percentual === undefined ? undefined : toInt(a.percentual);
     if (a.percentual === undefined) missing.push("o percentual de desconto");
-    // ---- produtos: lista explícita, ou seleção IDENTIFICÁVEL da conversa (nunca adivinhada)
+    // ---- produtos: lista explícita, ou seleção IDENTIFICÁVEL da conversa (nunca adivinhada), ou o produto da TELA (AI-03)
     let skus: string[] = (a.skus ?? []).map((s) => s.trim()).filter(Boolean);
+    const sp = skus.length || a.usar_produtos_da_conversa ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    if (sp) skus = [sp.sku];
     if (!skus.length && a.usar_produtos_da_conversa) {
       if (!selection) return { kind: "clarify", missing: ["os produtos"], message: "Não identifiquei nesta conversa uma lista de produtos já exibida. Informe os SKUs dos produtos da promoção." };
       if (selection.total > selection.skus.length) return { kind: "clarify", missing: ["os produtos"], message: `A lista exibida (${selection.source}) tinha ${fmtInt(selection.total)} produtos, mas só ${fmtInt(selection.skus.length)} apareceram. Informe os SKUs exatos.` };
@@ -314,6 +331,8 @@ const promocao: ProposalTool<typeof promocaoInput> = {
     // MESMA prévia da central de promoções (somente leitura): preço regular, promocional, margem, conflitos, ciências
     const pv = await previewPromotion(user, draft, { now });
     const blockers: Issue[] = pv.blockers.map((b) => ({ code: `domain:${b.code}`, message: b.message }));
+    // decisão do dono: o assistente prepara descontos de no máximo 30% (a central de promoções aceita até 90%)
+    if (pct > AI_ACTIONS.maxDiscountPercent) blockers.unshift({ code: "ai_discount_cap", message: `O assistente prepara descontos de até ${AI_ACTIONS.maxDiscountPercent}% (decisão do dono). Para ${pct}%, use a central de promoções.` });
     const warnings: Issue[] = [...pv.acks.map((b) => ({ code: `ack:${b.code}`, message: `Exigiria ciência na execução: ${b.message}` })), ...pv.warnings.map((b) => ({ code: `domain:${b.code}`, message: b.message }))];
     const withRow = new Set(pv.rows.map((r) => r.productId));
     for (const p of products) if (!withRow.has(p.id)) blockers.push({ code: `no_price:${p.sku}`, message: `${safeData(p.name)} (${safeData(p.sku, 40)}): sem preço ativo no site — a promoção não teria efeito nele. Retire-o do pedido ou defina o preço antes.` });
@@ -326,6 +345,7 @@ const promocao: ProposalTool<typeof promocaoInput> = {
       else if (r.marginRatio == null) { blockers.push({ code: `margin_unknown:${r.offerId}`, message: `${label}: sem custo cadastrado — margem desconhecida, não dá para garantir a margem mínima de ${minMargin}%.` }); marginOf.set(r.offerId, "desconhecida (sem custo)"); }
       else { marginOf.set(r.offerId, pct2(r.marginRatio)); if (r.marginRatio * 100 < minMargin) blockers.push({ code: `margin_below:${r.offerId}`, message: `${label}: margem estimada ${pct2(r.marginRatio)} — abaixo da margem mínima pedida (${minMargin}%).` }); }
     }
+    if (sp) warnings.unshift(viaScreen(sp.label));
     if (startsAt < now) warnings.push({ code: "start_past", message: `O início (${fmtLocal(a.inicio!)}) já passou: publicada, a promoção valeria imediatamente.` });
     const blockedOffer = (offerId: string) => blockers.some((b) => b.code.endsWith(`:${offerId}`));
     const taxRate = await getTaxRatePercent();
@@ -363,9 +383,326 @@ const promocao: ProposalTool<typeof promocaoInput> = {
 };
 const pct2 = (ratio: number) => `${(ratio * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
+// ================================================================== 4. TEXTO DO PRODUTO (AI-05, baixo risco)
+/** texto escrito pelo usuário para um campo: sem controle/marcação, espaços colapsados; nunca reescrito */
+const plainText = (s: string | undefined, max: number) => (s ? s.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠-⁤⁦-⁩﻿]/g, "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max + 1) : "");
+const editarInput = z.object({ sku: z.string().max(60).optional(), usar_produto_da_tela: z.boolean().optional(), nome: z.string().max(400).optional(), descricao_curta: z.string().max(1200).optional() }).strict();
+const editarTextoProduto: ProposalTool<typeof editarInput> = {
+  name: "editar_texto_produto", version: 1, label: "Texto do produto",
+  purpose: "PREPARAR (sem executar) a troca do NOME e/ou da DESCRIÇÃO CURTA de UM produto, exatamente com o texto que o usuário escreveu (antes → depois). Não muda preço, estoque, endereço (slug), fotos nem situação.",
+  argsHelp: "sku: código escrito pelo usuário OU usar_produto_da_tela: true (\"deste produto\" com o produto aberto na tela); nome: o NOVO nome exatamente como o usuário escreveu (normalmente entre aspas); descricao_curta: a NOVA descrição curta exatamente como escrita. Nunca reescreva, resuma, traduza ou invente texto.",
+  permission: { all: ["ai.query", "ai.propose.products", "products.read"] },
+  input: editarInput,
+  async prepare(ctx, a) {
+    const { now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    const sku = a.sku?.trim() || sp?.sku;
+    if (!sku) return clarify(["o produto (SKU)"]);
+    const nome = plainText(a.nome, 200); const desc = plainText(a.descricao_curta, 300);
+    if (!nome && !desc) return clarify(["o novo nome ou a nova descrição curta, escritos exatamente (entre aspas)"]);
+    if (nome && (nome.length < 3 || nome.length > 200)) return { kind: "clarify", missing: ["o nome"], message: "O nome precisa ter de 3 a 200 caracteres." };
+    if (desc && desc.length > 300) return { kind: "clarify", missing: ["a descrição curta"], message: "A descrição curta pode ter até 300 caracteres." };
+    const pii = screenQuestion(`${nome} ${desc}`);
+    if (pii.length) return { kind: "clarify", missing: ["o texto"], message: `O texto parece conter dado pessoal (${pii.map((f) => PRIVACY_LABEL[f]).join(", ")}). Texto de produto não deve identificar pessoas.` };
+    if (!reprepare) {
+      const items: [string, Binding][] = [];
+      if (!sp) items.push([`o SKU "${safeData(sku, 40)}"`, bindSku(evidence, sku)]);
+      if (nome) items.push(["o novo nome", bindText(evidence, nome, /\bnome\b/i)]);
+      if (desc) items.push(["a nova descrição curta", bindText(evidence, desc, /\bdescri[cç][aã]o\b/i)]);
+      const issue = unbound(items);
+      if (issue) return issue;
+    }
+    const r = await resolveSku(sku);
+    if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(sku, 40)}". Confira o SKU exato.` };
+    if (r.kind === "ambiguous") return { kind: "clarify", missing: ["o SKU exato"], message: `O código "${safeData(sku, 40)}" corresponde a mais de um produto. Informe o SKU exato.` };
+    const cur = await db.product.findUnique({ where: { id: r.product.id }, select: { id: true, sku: true, name: true, shortDescription: true, status: true, updatedAt: true } });
+    if (!cur) return { kind: "clarify", missing: ["o SKU"], message: "O produto não existe mais." };
+    const changesName = !!nome && nome !== cur.name; const changesDesc = !!desc && desc !== (cur.shortDescription ?? "");
+    if (!changesName && !changesDesc) return { kind: "refuse", message: `O texto pedido é igual ao atual de ${safeData(cur.name)}: nada mudaria.` };
+    const warnings: Issue[] = [];
+    if (sp) warnings.push(viaScreen(sp.label));
+    if (r.via === "alias") warnings.push({ code: "via_alias", message: `Produto identificado pelo código alternativo "${safeData(sku, 40)}" → SKU ${safeData(cur.sku, 40)}.` });
+    if (cur.status === "active") warnings.push({ code: "live_text", message: "Produto publicado: o novo texto aparece na loja assim que a ação for executada." });
+    const rows: string[][] = [];
+    if (changesName) rows.push(["Nome", safeData(cur.name, 200), nome]);
+    if (changesDesc) rows.push(["Descrição curta", cur.shortDescription ? safeData(cur.shortDescription, 300) : "— (vazia)", desc]);
+    return {
+      kind: "ready",
+      targets: [{ type: "product", id: cur.id, sku: cur.sku, label: safeData(cur.name) }],
+      params: { sku: cur.sku, nome: changesName ? nome : null, descricao_curta: changesDesc ? desc : null },
+      observed: { productId: cur.id, name: cur.name, shortDescription: cur.shortDescription ?? null, status: cur.status, updatedAt: cur.updatedAt.toISOString() },
+      preview: {
+        action: "Texto do produto",
+        summary: `Trocar ${[changesName ? "o nome" : "", changesDesc ? "a descrição curta" : ""].filter(Boolean).join(" e ")} de ${safeData(cur.name)} (SKU ${safeData(cur.sku, 40)}).`,
+        facts: [{ label: "Produto", value: `${safeData(cur.name)} (SKU ${safeData(cur.sku, 40)})` }, { label: "Situação", value: STATUS_LABEL[cur.status] ?? cur.status },
+          { label: "Não muda", value: "endereço (slug), preço, estoque, fotos e situação" }],
+        table: { caption: "Antes → depois", columns: ["Campo", "Agora", "Depois"], rows },
+        missing: [],
+        conditions: [`Texto lido em ${fmtStore(now)} (horário de Brasília). Se o produto for editado por outra pessoa antes da execução, a proposta é cancelada (nada é sobrescrito).`,
+          "O texto novo é exatamente o que você escreveu — o assistente não reescreve. Desfazer = uma nova edição (o histórico fica na auditoria)."],
+      },
+      blockers: [], warnings,
+    };
+  },
+};
+
 // ------------------------------------------------------------------ allowlist (Map: nome → definição)
 type AnyTool = ProposalTool<z.ZodTypeAny>;
-const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao] as unknown as AnyTool[];
+// ================================================================== 5. PREÇO POR CANAL (AI-06, risco médio)
+const precoInput = z.object({ sku: z.string().max(60).optional(), usar_produto_da_tela: z.boolean().optional(), oferta: z.string().max(80).optional(), preco: z.union([z.number(), z.string().max(30)]).optional() }).strict();
+const precoCanal: ProposalTool<typeof precoInput> = {
+  name: "preco_canal", version: 1, label: "Preço no site",
+  purpose: "PREPARAR (sem executar) a troca do PREÇO REGULAR de UMA opção de venda de UM produto no SITE, com o valor exato escrito pelo usuário: antes → depois, margem estimada (com acesso a custo), promoções ativas e limites.",
+  argsHelp: "sku: código escrito OU usar_produto_da_tela: true (\"deste produto\" com o produto aberto); oferta: nome da opção de venda (ex.: \"Unidade\", \"Pacote com 100\") se o produto tiver mais de uma; preco: o NOVO preço exatamente como escrito (ex.: \"R$ 49,90\"). Nunca calcule preço a partir de percentuais ou margens.",
+  permission: { all: ["ai.query", "ai.propose.prices", "products.read"] },
+  input: precoInput,
+  async prepare(ctx, a) {
+    const { user, now, evidence, reprepare } = ctx;
+    const sp = a.sku?.trim() ? null : screenProduct(ctx, a.usar_produto_da_tela);
+    if (isOutcome(sp)) return sp;
+    const sku = a.sku?.trim() || sp?.sku;
+    const missing: string[] = [];
+    if (!sku) missing.push("o produto (SKU)");
+    if (a.preco === undefined) missing.push("o novo preço (ex.: R$ 49,90)");
+    if (missing.length) return clarify(missing);
+    const cents = toCents(a.preco);
+    if (cents == null) return { kind: "clarify", missing: ["o preço"], message: "Não consegui ler o preço. Escreva o valor em reais, por exemplo: R$ 49,90." };
+    if (!reprepare) {
+      const items: [string, Binding][] = [[`o preço ${fmtMoney(cents)}`, bindMoney(evidence, cents)]];
+      if (!sp) items.unshift([`o SKU "${safeData(sku!, 40)}"`, bindSku(evidence, sku!)]);
+      const issue = unbound(items);
+      if (issue) return issue;
+    }
+    const r = await resolveSku(sku!);
+    if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(sku!, 40)}". Confira o SKU exato.` };
+    if (r.kind === "ambiguous") return { kind: "clarify", missing: ["o SKU exato"], message: `O código "${safeData(sku!, 40)}" corresponde a mais de um produto. Informe o SKU exato.` };
+    const p = r.product;
+    const offers = await db.productOffer.findMany({ where: { productId: p.id, isActive: true }, orderBy: [{ isDefault: "desc" }, { packQty: "asc" }], select: { id: true, label: true, packQty: true, minQty: true, qtyStep: true } });
+    if (!offers.length) return { kind: "refuse", message: `${safeData(p.name)} não tem opção de venda ativa para receber preço. Ative uma na tela de produtos.` };
+    const wanted = a.oferta?.trim().toLowerCase();
+    const offer = wanted ? offers.find((o) => o.label.toLowerCase() === wanted) : offers.length === 1 ? offers[0] : null;
+    if (!offer) return { kind: "clarify", missing: ["a opção de venda"], message: `Para qual opção de venda de ${safeData(p.name)}? ${offers.map((o) => `"${safeData(o.label, 40)}"`).join(", ")}.` };
+    const cp = await db.channelPrice.findFirst({ where: { offerId: offer.id, channel: { code: "site" } }, select: { id: true, regularPriceCents: true, promoPriceCents: true, wholesalePriceCents: true, isActive: true, updatedAt: true } });
+    if (cp && cp.regularPriceCents === cents) return { kind: "refuse", message: `O preço de ${safeData(p.name)} (${safeData(offer.label, 40)}) já é ${fmtMoney(cents)}: nada mudaria.` };
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (cp?.promoPriceCents != null && cents <= cp.promoPriceCents) blockers.push({ code: "below_promo_price", message: `O preço regular precisa ficar acima do preço promocional manual (${fmtMoney(cp.promoPriceCents)}). Ajuste-o na tela de preços antes.` });
+    if (cp?.wholesalePriceCents != null && cents <= cp.wholesalePriceCents) blockers.push({ code: "below_wholesale", message: `O preço regular precisa ficar acima do preço de atacado (${fmtMoney(cp.wholesalePriceCents)}). Ajuste-o na tela de preços antes.` });
+    const change = cp ? (cents - cp.regularPriceCents) / cp.regularPriceCents : null;
+    if (change != null && change < -AI_ACTIONS.maxDiscountPercent / 100) blockers.push({ code: "ai_price_cut_cap", message: `Redução de ${fmtPctSigned(change)}: o assistente só prepara reduções de até ${AI_ACTIONS.maxDiscountPercent}% (decisão do dono). Para mais, use a tela de preços.` });
+    if (change != null && change > AI_ACTIONS.maxDiscountPercent / 100) warnings.push({ code: "big_increase", message: `Aumento de ${fmtPctSigned(change)} sobre o preço atual — confira se o valor está certo.` });
+    let marginLabel = "não calculada"; let unitCost: number | null = null;
+    if (hasPermission(user, "costs.read")) {
+      const m = await estimateMargin(user, { offerId: offer.id, channelCode: "site", priceCents: cents, at: now });
+      unitCost = m.unitCostCents;
+      if (m.profitCents == null) { marginLabel = "desconhecida (sem custo)"; warnings.push({ code: "no_cost", message: `${safeData(p.name)}: sem custo cadastrado — margem desconhecida (não é zero).` }); }
+      else {
+        marginLabel = m.marginRatio == null ? "—" : pct2(m.marginRatio);
+        if (m.profitCents < 0) blockers.push({ code: "loss", message: `Com ${fmtMoney(cents)} o preço fica ABAIXO do custo + encargos (prejuízo de ${fmtMoney(-m.profitCents)} por venda).` });
+        else if (m.belowMinimum) warnings.push({ code: "ack:low_margin", message: `margem estimada ${marginLabel} — abaixo do mínimo configurado da loja.` });
+      }
+    } else warnings.push({ code: "no_cost_access", message: "Margem não calculada: exige a permissão de custos." });
+    const promos = await db.promotion.findMany({ where: { publishedAt: { not: null }, isActive: true, startsAt: { lte: now }, OR: [{ endsAt: null }, { endsAt: { gt: now } }], AND: [{ OR: [{ scope: "all" }, { scope: "products", items: { some: { productId: p.id } } }, { scope: "category", categoryId: { not: null } }] }] }, select: { name: true, scope: true, categoryId: true, type: true, value: true } });
+    const prodCat = (await db.product.findUnique({ where: { id: p.id }, select: { categoryId: true } }))?.categoryId ?? null;
+    const active = promos.filter((x) => x.scope !== "category" || x.categoryId === prodCat);
+    if (active.length) warnings.push({ code: "active_promotion", message: `Há promoção ativa neste produto (${active.map((x) => safeData(x.name, 60)).join("; ")}): o desconto passa a valer sobre o NOVO preço regular.` });
+    if (sp) warnings.unshift(viaScreen(sp.label));
+    if (p.status !== "active") warnings.push({ code: "not_active", message: `${safeData(p.name)}: produto ${STATUS_LABEL[p.status] ?? p.status} — o preço só aparece para o cliente quando ele estiver publicado.` });
+    return {
+      kind: "ready",
+      targets: [{ type: "product", id: p.id, sku: p.sku, label: safeData(p.name) }],
+      params: { sku: p.sku, oferta: offer.label, preco: (cents / 100).toFixed(2) },
+      observed: { productId: p.id, offerId: offer.id, channelPriceId: cp?.id ?? null, regularPriceCents: cp?.regularPriceCents ?? null, promoPriceCents: cp?.promoPriceCents ?? null,
+        wholesalePriceCents: cp?.wholesalePriceCents ?? null, isActive: cp?.isActive ?? null, updatedAt: cp?.updatedAt.toISOString() ?? null, unitCostCents: unitCost },
+      preview: {
+        action: "Preço no site",
+        summary: `Trocar o preço regular de ${safeData(p.name)} (${safeData(offer.label, 40)}) no site para ${fmtMoney(cents)}.`,
+        facts: [{ label: "Produto", value: `${safeData(p.name)} (SKU ${safeData(p.sku, 40)})` }, { label: "Opção de venda", value: safeData(offer.label, 40) }, { label: "Canal", value: "site (o Mercado Livre não muda)" }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Preço regular", cp ? fmtMoney(cp.regularPriceCents) : "sem preço", fmtMoney(cents)],
+          ["Variação", "—", change == null ? "primeiro preço" : fmtPctSigned(change)], ["Margem estimada", "—", marginLabel]] },
+        missing: [],
+        conditions: [`Preço e custo lidos em ${fmtStore(now)} (horário de Brasília). Se o preço ou o custo mudarem antes da execução, a proposta é cancelada (nada é sobrescrito).`,
+          "Preço promocional manual, atacado e faixas por quantidade NÃO mudam. Promoções da central continuam valendo sobre o novo regular.",
+          "Margem estimada = (preço − custo − imposto configurado − taxa do canal) ÷ preço; não é lucro líquido."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+const fmtPctSigned = (ratio: number) => `${ratio > 0 ? "+" : ratio < 0 ? "−" : ""}${pct2(Math.abs(ratio))}`;
+
+// ================================================================== 6–8. PEDIDO E ORÇAMENTO (AI-07)
+const numberArgP = z.union([z.number().int().positive().max(1e12), z.string().regex(/^#?\d{1,12}$/)]).optional();
+const asNumber = (v: number | string) => Number(String(v).replace("#", ""));
+/** números de pedido/orçamento ESCRITOS ("pedido 123", "#123", "orçamento 45"), sem negados */
+export function docNumberCandidates(text: string, kind: "pedido" | "orcamento"): Set<number> {
+  const re = kind === "pedido" ? /(?:pedido|#)\s*(?:n[ºo°.]?\s*)?#?\s*(\d{1,12})\b/gi : /(?:or[cç]amento|#)\s*(?:n[ºo°.]?\s*)?#?\s*(\d{1,12})\b/gi;
+  const out = new Set<number>();
+  for (const m of text.matchAll(re)) out.add(Number(m[1]));
+  return out;
+}
+const bindDocNumber = (ev: Evidence, n: number, kind: "pedido" | "orcamento"): Binding => {
+  for (const t of [ev.current, ...ev.chain]) { const c = docNumberCandidates(t, kind); if (c.size) return c.has(n) ? (c.size === 1 ? "ok" : "ambiguous") : "conflict"; }
+  return "absent";
+};
+const foldTxt = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const saidWord = (ev: Evidence, re: RegExp) => [ev.current, ...ev.chain].some((t) => re.test(foldTxt(t)));
+/** pedido/orçamento ALVO: número escrito, ou o item da TELA quando a pergunta aponta para ele */
+async function docTarget<T>(ctx: PrepareCtx, numero: number | string | undefined, fromScreen: boolean | undefined, kind: "pedido" | "orcamento",
+  byNumber: (n: number) => Promise<T | null>, byId: (id: string) => Promise<T | null>): Promise<{ doc: T; viaScreen: string | null } | PrepareOutcome> {
+  const noun = kind === "pedido" ? "pedido" : "orçamento";
+  if (numero !== undefined) {
+    const n = asNumber(numero);
+    if (!ctx.reprepare) { const b = bindDocNumber(ctx.evidence, n, kind); if (b !== "ok") return unbound([[`o número do ${noun} (#${n})`, b]])!; }
+    const doc = await byNumber(n);
+    return doc ? { doc, viaScreen: null } : { kind: "clarify", missing: [`o número do ${noun}`], message: `Não encontrei o ${noun} #${n}. Confira o número.` };
+  }
+  if (fromScreen && !ctx.reprepare) {
+    const want = kind === "pedido" ? "pedido" : "orcamento";
+    if (ctx.screen?.tipo !== want) return { kind: "clarify", missing: [`o número do ${noun}`], message: `Não há ${noun} aberto na tela. Informe o número.` };
+    if (!refersToScreen([ctx.evidence.current, ...ctx.evidence.chain])) return { kind: "clarify", missing: [`o número do ${noun}`], message: `Não ficou claro qual ${noun}. Informe o número ou diga "este ${noun}" com a página dele aberta.` };
+    const doc = await byId(ctx.screen.id);
+    return doc ? { doc, viaScreen: ctx.screen.label } : { kind: "clarify", missing: [`o número do ${noun}`], message: `O ${noun} da tela não existe mais. Informe o número.` };
+  }
+  return clarify([`o número do ${noun}`]);
+}
+const orderSelect = { id: true, number: true, status: true, paidAt: true, totalCents: true, createdAt: true } as const;
+const orderByNumber = (n: number) => db.order.findUnique({ where: { number: BigInt(n) }, select: orderSelect });
+const orderById = (id: string) => db.order.findUnique({ where: { id }, select: orderSelect });
+const ORDER_LABEL = (s: string) => ({ awaiting_payment: "Aguardando pagamento", paid: "Pago", preparing: "Em preparação", shipped: "Enviado", delivered: "Entregue", cancelled: "Cancelado", refunded: "Estornado" } as Record<string, string>)[s] ?? s;
+const viaScreenDoc = (label: string): Issue => ({ code: "via_screen", message: `Alvo identificado pelo contexto da tela: ${label}. Confira se é o certo antes de qualquer execução.` });
+
+const STATUS_NEXT = { em_preparacao: "preparing", enviado: "shipped" } as const;
+const statusInput = z.object({ numero: numberArgP, usar_pedido_da_tela: z.boolean().optional(), situacao: z.enum(["em_preparacao", "enviado"]).optional() }).strict();
+const statusPedido: ProposalTool<typeof statusInput> = {
+  name: "status_pedido", version: 1, label: "Situação do pedido",
+  purpose: "PREPARAR (sem executar) a mudança OPERACIONAL de UM pedido: marcar \"em preparação\" (pago → em preparação) ou \"enviado\" (com a expedição já registrada). Não cancela, não estorna, não registra transportadora.",
+  argsHelp: "numero: número do pedido escrito OU usar_pedido_da_tela: true (\"este pedido\" com o pedido aberto); situacao: em_preparacao | enviado — só a que o usuário pediu.",
+  permission: { all: ["ai.query", "ai.propose.orders", "orders.read"] },
+  input: statusInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_pedido_da_tela, "pedido", orderByNumber, orderById);
+    if (isOutcome(t)) return t;
+    if (!a.situacao) return clarify(["a nova situação (em preparação ou enviado)"]);
+    if (!ctx.reprepare && !saidWord(ctx.evidence, a.situacao === "enviado" ? /\b(envi|expedi|despach|postad)/ : /\bprepar/))
+      return unbound([[`a situação "${a.situacao === "enviado" ? "enviado" : "em preparação"}"`, "absent"]])!;
+    const o = t.doc; const next = STATUS_NEXT[a.situacao];
+    if (o.status === next) return { kind: "refuse", message: `O pedido #${o.number} já está "${ORDER_LABEL(next)}".` };
+    const [shipments, exceptions, hold, [rb]] = await Promise.all([
+      db.shipment.count({ where: { orderId: o.id } }), db.paymentException.count({ where: { orderId: o.id, status: "open" } }),
+      db.afterSalesRequest.count({ where: { orderId: o.id, type: "cancel", status: { in: [...ACTIVE_AFTER_SALES] } } }),
+      db.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${o.id}::uuid) AS v`,
+    ]);
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (!canTransition(o.status, next)) blockers.push({ code: "transition", message: `Não é possível ir de "${ORDER_LABEL(o.status)}" para "${ORDER_LABEL(next)}" (máquina de estados do pedido).` });
+    if (exceptions) blockers.push({ code: "payment_exception", message: "Há exceção de pagamento aberta neste pedido: resolva na tela do pedido antes de preparar ou enviar." });
+    if (rb?.v) blockers.push({ code: "refund_block", message: "Há estorno deste pedido ainda não concluído: preparação e envio ficam bloqueados até a conciliação." });
+    if (next === "shipped" && !shipments) blockers.push({ code: "no_shipment", message: "Registre a expedição (transportadora e rastreio) na tela do pedido antes de marcar como enviado." });
+    if (next === "shipped" && hold) blockers.push({ code: "cancel_request", message: "O cliente pediu cancelamento e a solicitação está em andamento: a mercadoria não pode sair." });
+    if (next === "shipped") warnings.push({ code: "ack:customer_email", message: "o cliente recebe o e-mail de \"pedido enviado\" logo após a execução (o e-mail não pode ser desfeito)." });
+    warnings.push({ code: "no_way_back", message: "A máquina de estados do pedido não permite voltar para a etapa anterior." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "order", id: o.id, sku: "", label: `Pedido #${o.number}` }],
+      params: { numero: Number(o.number), situacao: a.situacao },
+      observed: { orderId: o.id, number: Number(o.number), status: o.status, shipments, exceptions, refundBlock: !!rb?.v, cancelHold: hold > 0 },
+      preview: {
+        action: "Situação do pedido",
+        summary: `Mudar o pedido #${o.number} de "${ORDER_LABEL(o.status)}" para "${ORDER_LABEL(next)}".`,
+        facts: [{ label: "Pedido", value: `#${o.number}` }, { label: "Total", value: fmtMoney(o.totalCents) }, { label: "Feito em", value: fmtStore(o.createdAt) }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Situação", ORDER_LABEL(o.status), ORDER_LABEL(next)]] },
+        missing: [], link: { label: `Abrir o pedido #${o.number}`, href: `/admin/pedidos/${o.id}` },
+        conditions: ["Sem dados do cliente nesta prévia. Na execução o servidor revalida tudo com o pedido travado (exceções, estorno pendente, expedição, cancelamento solicitado)."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const cancelInput = z.object({ numero: numberArgP, usar_pedido_da_tela: z.boolean().optional() }).strict();
+const cancelarPedido: ProposalTool<typeof cancelInput> = {
+  name: "cancelar_pedido", version: 1, label: "Cancelar pedido",
+  purpose: "PREPARAR a PRÉVIA do cancelamento de UM pedido (o que aconteceria: reserva liberada, cobrança encerrada, e-mail ao cliente). O assistente NUNCA executa cancelamento (decisão do dono): a pessoa cancela na tela do pedido.",
+  argsHelp: "numero: número do pedido escrito OU usar_pedido_da_tela: true (\"este pedido\").",
+  permission: { all: ["ai.query", "ai.propose.orders", "orders.read"] },
+  input: cancelInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_pedido_da_tela, "pedido", orderByNumber, orderById);
+    if (isOutcome(t)) return t;
+    const o = t.doc;
+    const [reservations, pay] = await Promise.all([
+      db.stockReservation.count({ where: { orderId: o.id, status: "active" } }),
+      db.payment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { method: true, status: true, creationStatus: true } }),
+    ]);
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (o.status === "paid" || o.status === "preparing") blockers.push({ code: "paid", message: "Pedido PAGO: cancelar exige estorno do pagamento, que o assistente não executa. Use a tela do pedido." });
+    else if (o.status !== "awaiting_payment") blockers.push({ code: "status", message: `Pedido "${ORDER_LABEL(o.status)}" não pode ser cancelado por aqui (máquina de estados).` });
+    if (pay && (pay.creationStatus === "unknown" || pay.creationStatus === "requesting")) blockers.push({ code: "unknown_charge", message: "A cobrança deste pedido tem resultado ainda não confirmado: a tela do pedido recusa o cancelamento até a conciliação." });
+    warnings.push({ code: "customer_email", message: "O cliente recebe e-mail de pedido cancelado." },
+      { code: "best_effort", message: "A cobrança pendente é encerrada no provedor por melhor esforço: se o cliente pagar mesmo assim, o sistema registra como exceção (pagamento em pedido cancelado)." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "order", id: o.id, sku: "", label: `Pedido #${o.number}` }],
+      params: { numero: Number(o.number) },
+      observed: { orderId: o.id, status: o.status, reservations, payment: pay ? `${pay.method}:${pay.status}:${pay.creationStatus}` : null },
+      preview: {
+        action: "Cancelar pedido (prévia — feito na tela do pedido)",
+        summary: `Prévia do cancelamento do pedido #${o.number} (${ORDER_LABEL(o.status)}).`,
+        facts: [{ label: "Pedido", value: `#${o.number}` }, { label: "Total", value: fmtMoney(o.totalCents) }],
+        table: { caption: "O que aconteceria ao cancelar", columns: ["Efeito", "Detalhe"], rows: [["Situação", `${ORDER_LABEL(o.status)} → Cancelado`], ["Reservas de estoque liberadas", fmtInt(reservations)],
+          ["Cobrança", pay ? `${pay.method === "pix" ? "PIX" : pay.method} — encerrada no provedor (melhor esforço)` : "nenhuma registrada"], ["Cliente", "recebe e-mail de cancelamento"]] },
+        missing: [], link: { label: `Abrir o pedido #${o.number} para cancelar`, href: `/admin/pedidos/${o.id}` },
+        conditions: ["Esta é só uma prévia: o cancelamento é irreversível e feito pela pessoa na tela do pedido, que revalida tudo com o pedido travado."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const ETAPA_NEXT = { em_analise: "in_progress", recusado: "rejected" } as const;
+const QUOTE_LABEL = (s: string) => ({ new_: "Novo", in_progress: "Em análise", sent: "Enviado ao cliente", accepted: "Aceito", rejected: "Recusado", expired: "Expirado", converted: "Virou pedido" } as Record<string, string>)[s] ?? s;
+const quoteSelect = { id: true, number: true, status: true, kind: true, updatedAt: true, createdAt: true } as const;
+const etapaInput = z.object({ numero: numberArgP, usar_orcamento_da_tela: z.boolean().optional(), etapa: z.enum(["em_analise", "recusado"]).optional() }).strict();
+const etapaOrcamento: ProposalTool<typeof etapaInput> = {
+  name: "etapa_orcamento", version: 1, label: "Etapa do orçamento",
+  purpose: "PREPARAR (sem executar) a mudança INTERNA da etapa de UM orçamento ou pedido de manutenção: colocar \"em análise\" ou marcar \"recusado\" (decisões sem efeito externo). Não envia ao cliente, não aceita, não converte em pedido.",
+  argsHelp: "numero: número do orçamento escrito OU usar_orcamento_da_tela: true (\"este orçamento\"); etapa: em_analise | recusado — só a que o usuário pediu.",
+  permission: { all: ["ai.query", "ai.propose.quotes", "quotes.write"] },
+  input: etapaInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_orcamento_da_tela, "orcamento",
+      (n) => db.quote.findUnique({ where: { number: BigInt(n) }, select: quoteSelect }), (id) => db.quote.findUnique({ where: { id }, select: quoteSelect }));
+    if (isOutcome(t)) return t;
+    if (!a.etapa) return clarify(["a nova etapa (em análise ou recusado)"]);
+    if (!ctx.reprepare && !saidWord(ctx.evidence, a.etapa === "recusado" ? /\brecus/ : /\banalis/)) return unbound([[`a etapa "${a.etapa === "recusado" ? "recusado" : "em análise"}"`, "absent"]])!;
+    const q = t.doc; const next = ETAPA_NEXT[a.etapa];
+    if (q.status === next) return { kind: "refuse", message: `O orçamento #${q.number} já está "${QUOTE_LABEL(next)}".` };
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (!canQuoteTransition(q.status, next)) blockers.push({ code: "transition", message: `Não é possível ir de "${QUOTE_LABEL(q.status)}" para "${QUOTE_LABEL(next)}".` });
+    if (next === "rejected") warnings.push({ code: "reversible", message: "Recusar é uma decisão interna (sem e-mail ao cliente) e pode ser reconsiderada: o orçamento volta para análise." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "quote", id: q.id, sku: "", label: `Orçamento #${q.number}` }],
+      params: { numero: Number(q.number), etapa: a.etapa },
+      observed: { quoteId: q.id, number: Number(q.number), status: q.status, updatedAt: q.updatedAt.toISOString() },
+      preview: {
+        action: "Etapa do orçamento",
+        summary: `Mudar o orçamento #${q.number} (${q.kind === "maintenance" ? "manutenção" : "produtos"}) de "${QUOTE_LABEL(q.status)}" para "${QUOTE_LABEL(next)}".`,
+        facts: [{ label: "Orçamento", value: `#${q.number}` }, { label: "Tipo", value: q.kind === "maintenance" ? "manutenção" : "produtos" }, { label: "Criado em", value: fmtStore(q.createdAt) }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Etapa", QUOTE_LABEL(q.status), QUOTE_LABEL(next)]] },
+        missing: [], link: { label: `Abrir o orçamento #${q.number}`, href: `/admin/orcamentos/${q.id}` },
+        conditions: ["Sem dados do cliente nesta prévia. Se a etapa mudar por outra pessoa antes da execução, a proposta é cancelada."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao, editarTextoProduto, precoCanal, statusPedido, cancelarPedido, etapaOrcamento] as unknown as AnyTool[];
+
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const PROPOSAL_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

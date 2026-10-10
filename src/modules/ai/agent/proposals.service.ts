@@ -20,15 +20,37 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { getProposalTool, proposalToolAllowed, type ConversationSelection, type Issue, type PrepareOutcome, type ProposalPreview, type Target } from "./proposal-tools";
 import { canonicalJson, fmtStore, proposalFingerprint, type Evidence } from "./proposal-model";
 import { permsFingerprint } from "./session";
+import type { ScreenContext } from "./screen-context";
+import { actionsState, canExecuteTool, policyOf } from "../actions/policy";
 
-export type ProposalStatus = "awaiting_confirmation" | "expired" | "cancelled";
+/** Estados GRAVADOS aqui: aguardando/expirada/cancelada. Os de execução só o executor grava (src/modules/ai/actions). */
+export type ProposalStatus = "awaiting_confirmation" | "expired" | "cancelled" | "executing" | "succeeded" | "failed" | "needs_review";
+/** AI-05: o que a tela precisa para oferecer (ou não) a confirmação — calculado no SERVIDOR com a política e as flags. */
+export type ExecutionView = {
+  /** a ação é executável pelo assistente agora (política + handler + flags + não pausada) */
+  executable: boolean;
+  /** ESTE usuário pode confirmar ESTA proposta agora (permissões de execução, aguardando, sem bloqueio) */
+  canExecute: boolean;
+  /** ciências exigidas pela prévia do domínio (marcar cada uma antes de confirmar) */
+  requiredAcks: Issue[];
+  irreversible: boolean;
+  undo: string | null;
+  /** por que não dá para executar (texto para a tela), quando não dá */
+  unavailable: string | null;
+  /** depois da execução: o que mudou e onde ver; ou o erro (nada mudou) */
+  effect: { summary: string; href: string | null } | null;
+  error: string | null;
+  executedLabel: string | null;
+};
 export type ProposalView =
   | { id: string; visible: true; tool: string; toolVersion: number; status: ProposalStatus; statusLabel: string; closeReason: string | null; preview: ProposalPreview;
       targets: { sku: string; label: string }[]; blockers: Issue[]; warnings: Issue[]; createdAt: string; createdLabel: string; expiresAt: string; expiresLabel: string;
-      fingerprint: string; canCancel: boolean; canReprepare: boolean; supersededBy: string | null; replacedFrom?: string | null }
+      fingerprint: string; canCancel: boolean; canReprepare: boolean; supersededBy: string | null; replacedFrom?: string | null; execution: ExecutionView }
   | { id: string; visible: false; reason: "permission" | "session"; message: string; canReprepare: boolean };
 
-export const STATUS_LABEL: Record<ProposalStatus, string> = { awaiting_confirmation: "Preparada — aguardando (execução indisponível)", expired: "Expirada", cancelled: "Cancelada" };
+export const STATUS_LABEL: Record<ProposalStatus, string> = { awaiting_confirmation: "Preparada — aguardando confirmação", expired: "Expirada", cancelled: "Cancelada",
+  executing: "Executando…", succeeded: "Executada", failed: "Falhou — nada foi alterado", needs_review: "Precisa de revisão" };
+const NOT_EXECUTABLE_LABEL = "Preparada — aguardando (execução indisponível)";
 const HIDDEN = {
   permission: "Você não tem mais acesso a este tipo de proposta ou aos dados dela; o conteúdo não é exibido.",
   session: "Suas permissões mudaram desde que esta proposta foi preparada; o conteúdo não é exibido. Prepare de novo para ver com os dados atuais.",
@@ -188,13 +210,13 @@ async function persistChecked(user: SessionUser, tool: AnyProposalTool, ready: R
  * Prepara a proposta pedida no chat. `tool`/`args` vêm do PLANO (não confiáveis): nome na allowlist, permissões
  * cumulativas, argumentos estritos e com EVIDÊNCIA no que o usuário escreveu. Chamado SEM transação aberta e sem IA.
  */
-export async function prepareFromChat(user: SessionUser, p: { tool: string; args: unknown; requestKey: string; conversationId: string | null; chatRequestId: string; question: string; now: Date }): Promise<PrepareResult> {
+export async function prepareFromChat(user: SessionUser, p: { tool: string; args: unknown; requestKey: string; conversationId: string | null; chatRequestId: string; question: string; now: Date; screen?: ScreenContext | null }): Promise<PrepareResult> {
   const tool = getProposalTool(p.tool);
   if (!tool || !proposalToolAllowed(user, tool)) return { kind: "refuse", message: "Essa proposta não está disponível para o seu acesso." };
   const args = tool.input.safeParse(p.args ?? {});
   if (!args.success) return { kind: "clarify", missing: [], message: "Não consegui montar a proposta com o que foi pedido. Reformule dizendo exatamente o produto, a quantidade ou o desconto e o período." };
   const [evidence, selection] = await Promise.all([conversationEvidence(user, p.conversationId, p.now, p.question, tool.name, p.chatRequestId), conversationSelection(user, p.conversationId, p.now)]);
-  const out = await tool.prepare({ user, now: p.now, evidence, selection }, args.data);
+  const out = await tool.prepare({ user, now: p.now, evidence, selection, screen: p.screen ?? null }, args.data);
   if (out.kind !== "ready") return out;
   return persistChecked(user, tool, out, { requestKey: p.requestKey, conversationId: p.conversationId, chatRequestId: p.chatRequestId }, p.now);
 }
@@ -204,16 +226,44 @@ type Row = NonNullable<Awaited<ReturnType<typeof db.aiProposal.findFirst>>>;
 const effectiveStatus = (r: Pick<Row, "status" | "expiresAt">, now: Date): ProposalStatus =>
   r.status === "awaiting_confirmation" && r.expiresAt <= now ? "expired" : (r.status as ProposalStatus);
 
-function toView(user: SessionUser, r: Row, now: Date): ProposalView {
+type ActionsState = Awaited<ReturnType<typeof actionsState>>;
+/** estados terminais SEM efeito: dá para preparar de novo (executada/executando/em revisão, não) */
+const REPREPARABLE: ProposalStatus[] = ["expired", "cancelled", "failed"];
+
+function executionOf(user: SessionUser, r: Row, status: ProposalStatus, st: ActionsState): ExecutionView {
+  const policy = policyOf(r.tool);
+  const executable = !!policy?.executable && st.enabled && !st.paused.has(r.tool);
+  const warnings = (r.warnings as Issue[]) ?? [];
+  const blockers = (r.blockers as Issue[]) ?? [];
+  const res = (r.result ?? null) as { effect?: { summary?: string; href?: string }; error?: string; changed?: string } | null;
+  const unavailable = !policy?.executable ? policy?.whyNot ?? "A execução desta ação pelo assistente não está disponível."
+    : !st.enabled ? "A execução pelo assistente está desligada neste momento."
+    : st.paused.has(r.tool) ? "Esta ação está pausada pela administração."
+    : !canExecuteTool(user, r.tool) ? "Seu acesso permite preparar, mas não executar esta ação."
+    : blockers.length ? "A proposta tem bloqueios: corrija e prepare de novo." : null;
+  return {
+    executable,
+    canExecute: executable && status === "awaiting_confirmation" && !blockers.length && canExecuteTool(user, r.tool),
+    requiredAcks: warnings.filter((w) => w.code.startsWith("ack:")),
+    irreversible: !!policy?.irreversible, undo: policy?.undo ?? null, unavailable: status === "awaiting_confirmation" ? unavailable : null,
+    effect: status === "succeeded" && res?.effect?.summary ? { summary: String(res.effect.summary), href: typeof res.effect.href === "string" && /^\/admin\//.test(res.effect.href) ? res.effect.href : null } : null,
+    error: status === "failed" ? String(res?.error ?? "A execução falhou. Nada foi alterado.") : status === "cancelled" && r.closeReason === "changed" ? String(res?.changed ?? "Os dados mudaram desde a prévia.") : null,
+    executedLabel: r.executedAt ? fmtStore(r.executedAt) : null,
+  };
+}
+
+function toView(user: SessionUser, r: Row, now: Date, st: ActionsState): ProposalView {
   const tool = getProposalTool(r.tool);
   const allowed = !!tool && proposalToolAllowed(user, tool);
   if (!allowed) return { id: r.id, visible: false, reason: "permission", message: HIDDEN.permission, canReprepare: false };
-  if (r.permsFingerprint !== permsFingerprint(user)) return { id: r.id, visible: false, reason: "session", message: HIDDEN.session, canReprepare: true };
+  if (r.permsFingerprint !== permsFingerprint(user)) return { id: r.id, visible: false, reason: "session", message: HIDDEN.session, canReprepare: REPREPARABLE.includes(effectiveStatus(r, now)) || effectiveStatus(r, now) === "awaiting_confirmation" };
   const status = effectiveStatus(r, now);
-  return { id: r.id, visible: true, tool: r.tool, toolVersion: r.toolVersion, status, statusLabel: STATUS_LABEL[status], closeReason: status === "expired" ? "expired" : r.closeReason,
+  const execution = executionOf(user, r, status, st);
+  const statusLabel = status === "awaiting_confirmation" && !execution.executable ? NOT_EXECUTABLE_LABEL : STATUS_LABEL[status];
+  return { id: r.id, visible: true, tool: r.tool, toolVersion: r.toolVersion, status, statusLabel, closeReason: status === "expired" ? "expired" : r.closeReason,
     preview: r.preview as ProposalPreview, targets: (r.targets as Target[]).map((t) => ({ sku: t.sku, label: t.label })), blockers: r.blockers as Issue[], warnings: r.warnings as Issue[],
     createdAt: r.createdAt.toISOString(), createdLabel: fmtStore(r.createdAt), expiresAt: r.expiresAt.toISOString(), expiresLabel: fmtStore(r.expiresAt), fingerprint: r.fingerprint,
-    canCancel: status === "awaiting_confirmation", canReprepare: status !== "awaiting_confirmation" && !r.supersededBy, supersededBy: r.supersededBy };
+    canCancel: status === "awaiting_confirmation", canReprepare: REPREPARABLE.includes(status) && !r.supersededBy, supersededBy: r.supersededBy, execution };
 }
 
 /**
@@ -230,9 +280,9 @@ export async function getProposalViews(user: SessionUser, ids: string[], now = n
   requirePermission(user, "ai.query");
   const valid = ids.filter((x) => z.string().uuid().safeParse(x).success).slice(0, AI_CHAT.maxMessagesPerConversation);
   if (!valid.length) return new Map();
-  const rows = await db.aiProposal.findMany({ where: { id: { in: valid }, userId: user.id } });
+  const [rows, st] = await Promise.all([db.aiProposal.findMany({ where: { id: { in: valid }, userId: user.id } }), actionsState()]);
   await settleExpired(rows.filter((r) => effectiveStatus(r, now) === "expired" && r.status === "awaiting_confirmation").map((r) => r.id), now);
-  return new Map(rows.map((r) => [r.id, toView(user, r, now)]));
+  return new Map(rows.map((r) => [r.id, toView(user, r, now, st)]));
 }
 /**
  * Para a CONVERSA: se a proposta foi preparada de novo, mostra a mais recente da cadeia (do próprio usuário), marcada
@@ -263,7 +313,7 @@ export async function cancelProposal(user: SessionUser, raw: unknown, now = new 
   const r = await db.aiProposal.findFirst({ where: { id: proposalId, userId: user.id } });
   if (!r) throw new NotFoundError("Proposta");
   const tool = getProposalTool(r.tool);
-  if (!tool || !proposalToolAllowed(user, tool)) return toView(user, r, now);
+  if (!tool || !proposalToolAllowed(user, tool)) return toView(user, r, now, await actionsState());
   // transição CONDICIONAL + evento na MESMA transação: falha de um desfaz o outro; duas abas ⇒ uma transição, um evento
   await db.$transaction(async (tx) => {
     const moved = await tx.aiProposal.updateMany({ where: { id: r.id, userId: user.id, status: "awaiting_confirmation", expiresAt: { gt: now } }, data: { status: "cancelled", closedAt: now, closeReason: "user" } });
@@ -292,6 +342,8 @@ export async function reprepareProposal(user: SessionUser, raw: unknown, now = n
   const tool = getProposalTool(r.tool);
   if (!tool || !proposalToolAllowed(user, tool)) return { kind: "refuse", message: HIDDEN.permission };
   if (r.supersededBy) return { kind: "refuse", message: "Esta proposta já foi preparada de novo. Use a mais recente." };
+  // AI-05: executada, em execução ou em revisão NÃO é preparada de novo (evita repetir um efeito); aguardando é substituída
+  if (r.status === "executing" || r.status === "succeeded" || r.status === "needs_review") return { kind: "refuse", message: "Esta proposta já foi executada (ou está em execução/revisão) e não pode ser preparada de novo. Peça uma nova na conversa, se precisar." };
   const params = Object.fromEntries(Object.entries((r.params ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
   const args = tool.input.safeParse(params);
   if (!args.success) return { kind: "refuse", message: "Não foi possível preparar de novo esta proposta. Peça de novo na conversa." };
@@ -311,8 +363,9 @@ export async function expireAndPurgeProposals(now = new Date()) {
     UPDATE ai_proposals SET status = 'expired', closed_at = expires_at, close_reason = 'expired'
     WHERE id IN (SELECT id FROM ai_proposals WHERE status = 'awaiting_confirmation' AND expires_at <= ${now} ORDER BY expires_at LIMIT ${batch} FOR UPDATE SKIP LOCKED)`;
   const cutoff = new Date(now.getTime() - AI_PROPOSALS.retentionDays * 86_400_000);
+  // só propostas SEM efeito (expiradas/canceladas); executadas, falhas e em revisão são EVIDÊNCIA e não expiram (decisão do dono)
   const purged = await db.$executeRaw`
     DELETE FROM ai_proposals
-    WHERE id IN (SELECT id FROM ai_proposals WHERE status <> 'awaiting_confirmation' AND closed_at <= ${cutoff} ORDER BY closed_at LIMIT ${batch} FOR UPDATE SKIP LOCKED)`;
+    WHERE id IN (SELECT id FROM ai_proposals WHERE status IN ('expired', 'cancelled') AND closed_at <= ${cutoff} ORDER BY closed_at LIMIT ${batch} FOR UPDATE SKIP LOCKED)`;
   return { proposalsExpired: expired, proposalsPurged: purged };
 }

@@ -90,12 +90,16 @@ export async function getFunnel(user: SessionUser, raw: unknown) {
   const f = analyticsInput.parse(raw ?? {});
   const r = resolveRange(f); const pr = previousRange(r);
   const [current, previous] = await Promise.all([funnelFor(f, r), funnelFor(f, pr)]);
-  // transparência: pedidos pagos do site no período que NÃO têm sessão rastreada (ex.: recusa de rastreio, outro dispositivo)
+  return { filters: f, range: r, current, previous, untrackedPurchases: await untrackedPurchases(r, f.produto) };
+}
+
+/** Transparência: pedidos pagos do site no período que NÃO têm sessão rastreada (ex.: recusa de rastreio, outro dispositivo). */
+export async function untrackedPurchases(r: Pick<Range, "from" | "to">, productId?: string) {
   const [untracked] = await db.$queryRaw<{ n: bigint }[]>`
     SELECT COUNT(DISTINCT e.order_id) AS n FROM analytics_events e
     WHERE e.type = 'purchase_completed' AND e.session_id IS NULL AND e.occurred_at >= ${r.from} AND e.occurred_at <= ${r.to}
-      ${f.produto ? Prisma.sql`AND e.product_id = ${f.produto}::uuid` : Prisma.empty}`;
-  return { filters: f, range: r, current, previous, untrackedPurchases: num(untracked.n) };
+      ${productId ? Prisma.sql`AND e.product_id = ${productId}::uuid` : Prisma.empty}`;
+  return num(untracked.n);
 }
 
 /** Detalhe de uma etapa do funil: de onde vêm as sessões (produto, dispositivo, origem, dia). Sem sessões individuais. */
@@ -139,7 +143,8 @@ export async function moneyByProduct(r: Range, productIds?: string[] | null, can
   return new Map(rows.map((x) => {
     const revenue = num(x.revenue); const cost = num(x.missing) > 0 || x.cost === null ? null : num(x.cost);
     const profit = cost === null ? null : revenue - cost - num(x.fees) - num(x.ship) - num(x.tax);
-    return [x.product_id, { units: num(x.units), baseUnits: num(x.base_units), orders: num(x.orders), revenueCents: revenue, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue }];
+    return [x.product_id, { units: num(x.units), baseUnits: num(x.base_units), orders: num(x.orders), revenueCents: revenue, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue,
+      feesCents: num(x.fees), shippingCents: num(x.ship), taxCents: num(x.tax) }];
   }));
 }
 
