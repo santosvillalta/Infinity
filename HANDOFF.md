@@ -13,6 +13,8 @@ sessão "IA IMPLEMENTAÇÃO". A IA trabalha em paralelo na branch `claude/infini
 branches da nuvem. **A nuvem não mexe nessa branch.** Ordem: primeiro a fila da nuvem (#25, #26, demonstração #27,
 documentação, bateria final); a IA só entra depois, com autorização do dono. **Na reorganização de `docs/`, registrar aqui a
 lista de arquivos movidos (antigo → novo) para a IA se ajustar.**
+**Migrations (dono, ~15:15 UTC):** `20261023`–`20261027` reservadas para a IA; migration nova da loja usa `20261028` ou depois
+(registrado no `START_HERE.md` §10 do PR de documentação, `21b8b31`).
 
 **A sessão da NUVEM conduz a fila desde 12:50 UTC**, a pedido do dono ("continue de onde parou"). **Sessão local: sem push
 na `main` e nas branches da fila** (#25 `claude/r33-r57-trusted-ip`, #26 `claude/r72-quote-pending-view`,
