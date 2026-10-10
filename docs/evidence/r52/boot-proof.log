@@ -1,0 +1,72 @@
+# R-52 — prova real (next build + next start / server.js standalone), 2026-10-10T19:57Z
+## ANTES — main a401ea6
+[B1-main-sem-politica] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: (nenhuma) · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3101
+  |    - Network:      http://127.0.0.1:3101
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  |  ✓ Ready in 742ms
+## DEPOIS — branch claude/r52-production-ip-policy
+[A1-sem-politica] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: (nenhuma) · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3102
+  |    - Network:      http://127.0.0.1:3102
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  | [R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: ausente):
+  |   - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;
+  |   - CLIENT_IP_SOURCE=x-real-ip — o proxy confiável SOBRESCREVE o X-Real-IP com o IP do visitante.
+[A2-standalone-sem-politica] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: (nenhuma) · modo: standalone
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3103
+  |    - Network:      http://127.0.0.1:3103
+  |  ✓ Starting...
+  | [R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: ausente):
+  |   - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;
+  |   - CLIENT_IP_SOURCE=x-real-ip — o proxy confiável SOBRESCREVE o X-Real-IP com o IP do visitante.
+  | Sem isso, nenhum limite por IP da loja e do login do painel funciona. Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md
+[A3-none-explicito] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: CLIENT_IP_SOURCE=none · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3104
+  |    - Network:      http://127.0.0.1:3104
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  | [R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: none):
+  |   - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;
+  |   - CLIENT_IP_SOURCE=x-real-ip — o proxy confiável SOBRESCREVE o X-Real-IP com o IP do visitante.
+[A4-x-forwarded-for] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: CLIENT_IP_SOURCE=x-forwarded-for TRUSTED_PROXY_HOPS=1 · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3105
+  |    - Network:      http://127.0.0.1:3105
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  |  ✓ Ready in 850ms
+[A5-standalone-x-real-ip] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: CLIENT_IP_SOURCE=x-real-ip · modo: standalone
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3106
+  |    - Network:      http://127.0.0.1:3106
+  |  ✓ Starting...
+  |  ✓ Ready in 225ms
+[A6-demo-staging-sem-politica] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: APP_ENV=staging-demo · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3107
+  |    - Network:      http://127.0.0.1:3107
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  |  ✓ Ready in 764ms
+[A7-e2e-sem-politica] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: APP_ENV=e2e · modo: next
+  |    ▲ Next.js 15.5.25
+  |    - Local:        http://127.0.0.1:3108
+  |    - Network:      http://127.0.0.1:3108
+  |  ✓ Starting...
+  |  ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+  |  ✓ Ready in 798ms

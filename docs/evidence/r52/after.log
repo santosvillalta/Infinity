@@ -1,0 +1,15 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/r52-production-ip-policy.test.ts
+◇ injected env (4) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (10 tests) 28ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:50:40
+   Duration  2.77s (transform 1.66s, setup 54ms, collect 2.27s, tests 28ms, environment 0ms, prepare 118ms)
+
