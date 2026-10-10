@@ -1,0 +1,22 @@
+ ✓ tests/db/checkout-pro-homolog-fixes.test.ts (19 tests) 7348ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 378ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 626ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 491ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno 474ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto 375ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda 356ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado 337ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação 710ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) nunca é encerrado — a exposição não muda 631ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → nada é encerrado 300ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela continua contando no teto depois do encerramento 313ms
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 4440ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 389ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo 338ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto 331ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite 338ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST 411ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui 431ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5 376ms
+ Test Files  2 passed (2)
+      Tests  30 passed (30)

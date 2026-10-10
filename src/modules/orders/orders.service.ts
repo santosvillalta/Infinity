@@ -129,6 +129,16 @@ export async function refundFulfillmentBlock(tx: Tx, orderId: string) {
   const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${orderId}::uuid) AS v`;
   return r?.v ?? null;
 }
+/**
+ * Checkout Pro — barreira de cumprimento (mesma função do banco, `checkout_charge_fulfillment_block`): cobrança da sessão do
+ * pedido com disputa aberta no Mercado Pago (in_mediation/charged_back — efeitos só com contrato K4) ou que deixou de passar
+ * na validação numa consulta posterior. Sem cobranças de sessão, devolve sempre nulo (checkout atual inalterado).
+ */
+export async function checkoutChargeFulfillmentBlock(tx: Tx, orderId: string) {
+  const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT checkout_charge_fulfillment_block(${orderId}::uuid) AS v`;
+  return r?.v ?? null;
+}
+export const CHECKOUT_CHARGE_FULFILLMENT_BLOCK = "O pagamento deste pedido está em disputa no Mercado Pago (ou deixou de passar na conferência). A preparação e o envio ficam bloqueados até a revisão.";
 export const REFUND_FULFILLMENT_BLOCK = "Há estorno do pagamento deste pedido que ainda não foi concluído no sistema (ou pode ter devolvido o valor inteiro). A preparação e o envio ficam bloqueados até a conciliação do estorno.";
 
 export async function shippingHold(tx: Tx, orderId: string) {
@@ -150,6 +160,7 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "status");
     // R-38: estorno do pagamento LIQUIDANTE ainda não convergiu (efeitos pendentes / possivelmente total) — não prepara nem envia
     if ((next === "preparing" || next === "shipped") && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "status");
+    if ((next === "preparing" || next === "shipped") && (await checkoutChargeFulfillmentBlock(tx, orderId))) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "status");
     if (next === "shipped") {
       const shipment = await tx.shipment.findFirst({ where: { orderId } });
       if (!shipment) throw new ValidationError("Registre a expedição (transportadora e rastreio) antes de marcar como enviado.", "shipment");
@@ -206,6 +217,7 @@ export async function registerShipment(user: SessionUser, orderId: string, raw: 
     // R-38: com ou sem rastreio — expedição de pedido cujo estorno ainda não convergiu fica bloqueada (o banco repete a regra
     // para a postagem). Correção de dado de envio JÁ expedido continua permitida (a mercadoria já saiu).
     if (order.status !== "shipped" && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "shipment");
+    if (order.status !== "shipped" && (await checkoutChargeFulfillmentBlock(tx, orderId))) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "shipment");
     // HOLD: enquanto a mercadoria não saiu, cancelamento em andamento impede a expedição (correção de dado de
     // envio já expedido continua permitida — ali não há mais o que segurar)
     if (order.status !== "shipped" && (await shippingHold(tx, orderId))) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");

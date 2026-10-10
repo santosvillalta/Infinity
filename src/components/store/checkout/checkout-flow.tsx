@@ -14,6 +14,7 @@ import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
 import type { AddressCandidate } from "@/modules/address/ports/address-lookup-provider";
 import { createLatest, mergeAutofill, type AutoFields } from "./address-model";
 import { StreetAutocomplete } from "./street-autocomplete";
+import { checkoutProStepText, initialPaymentChoice, paymentStepMode, submittedPaymentChoice } from "./payment-model";
 import {
   CHECKOUT_STEPS, addressErrors, changedPriceOfferIds, contactErrors, emptyAddress, emptyContact, formatDocument, formatPhone,
   type Address, type CheckoutStep, type Contact, type PaymentChoice,
@@ -24,7 +25,8 @@ type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: st
 type SavedAddress = Address & { id: string };
 /** Conta logada (24B.2): só dados da própria conta para PREENCHER; nada disso define preço/frete. */
 type Account = { name: string; email: string; phone: string; addresses: SavedAddress[] } | null;
-type Props = { initial: Initial; initialZip: string; gatewayReady: boolean; whatsappUrl: string | null; reservationMinutes: number; account?: Account };
+/** `checkoutPro`: Checkout Pro OFERECIDO (servidor decide) — a etapa de pagamento só informa (A-2). */
+type Props = { initial: Initial; initialZip: string; gatewayReady: boolean; checkoutPro?: { maxInstallments: number } | null; whatsappUrl: string | null; reservationMinutes: number; account?: Account };
 
 const POLICIES = [
   { href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/envio", label: "Envio" },
@@ -41,7 +43,8 @@ const field = "mt-1.5 h-12 w-full rounded-xl border border-st-line bg-st-surface
  * apagam nada); dados de cartão nunca passam por aqui. Todo valor exibido veio do servidor; a finalização manda
  * só identificação, endereço, id da opção de entrega e o que foi revisado (`expected`) para o servidor RECUSAR divergência.
  */
-export function CheckoutFlow({ initial, initialZip, gatewayReady, whatsappUrl, reservationMinutes, account = null }: Props) {
+export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = null, whatsappUrl, reservationMinutes, account = null }: Props) {
+  const payMode = paymentStepMode({ checkoutPro: !!checkoutPro, gatewayReady });
   const [step, setStep] = useState<CheckoutStep>(1);
   const [visited, setVisited] = useState<CheckoutStep>(1);
   const [contact, setContact] = useState<Contact>(account ? { ...emptyContact, name: account.name, email: account.email, phone: formatPhone(account.phone) } : emptyContact);
@@ -50,7 +53,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, whatsappUrl, r
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteMsg, setQuoteMsg] = useState<string | null>(null);
   const [optionId, setOptionId] = useState<string | null>(null);
-  const [payment, setPayment] = useState<PaymentChoice | null>(gatewayReady ? "pix" : null);
+  const [payment, setPayment] = useState<PaymentChoice | null>(initialPaymentChoice(payMode));
   const [notes, setNotes] = useState("");
   const [review, setReview] = useState<CheckoutReview | null>(null);
   const [changed, setChanged] = useState<string[]>([]);
@@ -178,7 +181,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, whatsappUrl, r
       lines: review.lines.map((l) => ({ offerId: l.offerId, quantity: l.quantity, unitPriceCents: l.unitPriceCents ?? 0 })) };
     startSubmit(async () => {
       let r: CheckoutState | undefined;
-      try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, paymentMethod: payment, notes, idempotencyKey, expected }); }
+      try { r = await placeOrderAction({ contact, address, shippingOptionId: optionId, paymentMethod: submittedPaymentChoice(payMode, payment), notes, idempotencyKey, expected }); }
       catch (e) { if (isRedirect(e)) throw e; r = { error: "Não foi possível concluir o pedido agora. Tente novamente — o pedido não será duplicado.", step: 4 }; }
       finally { sending.current = false; }
       if (!r) return;   // redirecionado para a página do pedido
@@ -323,8 +326,15 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, whatsappUrl, r
 
       {/* ===== 3. pagamento ===== */}
       {step === 3 && <section aria-labelledby="co-passo">
-        <StepHead refEl={headRef} title="Pagamento" hint={gatewayReady ? "Escolha como vai pagar. O pagamento é gerado depois de finalizar, com o valor calculado pela loja." : undefined} />
-        {gatewayReady ? <fieldset>
+        <StepHead refEl={headRef} title="Pagamento" hint={payMode === "checkout_pro" ? "O pagamento é feito no Mercado Pago depois de finalizar, com o valor calculado pela loja."
+          : payMode === "direct" ? "Escolha como vai pagar. O pagamento é gerado depois de finalizar, com o valor calculado pela loja." : undefined} />
+        {payMode === "checkout_pro" && checkoutPro ? (() => { const t = checkoutProStepText(checkoutPro.maxInstallments); return (
+          <div className="rounded-2xl border border-st-ink bg-st-surface p-5 shadow-[inset_0_0_0_1px_var(--st-ink)]" data-payment-mode="checkout-pro">
+            <p className="flex items-start gap-3 font-semibold"><CreditCard className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />{t.title}</p>
+            <p className="mt-1.5 text-sm">{t.detail}</p>
+            <p className="mt-2 text-sm text-st-muted">{t.when}</p>
+          </div>); })()
+        : payMode === "direct" ? <fieldset>
           <legend className="sr-only">Forma de pagamento</legend>
           <div role="radiogroup" aria-label="Forma de pagamento" className="grid gap-2.5 sm:grid-cols-2">
             {PAYMENT_OPTIONS.map(({ code, label, hint, Icon }) => { const on = payment === code;
@@ -366,7 +376,8 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, whatsappUrl, r
           </ReviewBlock>
           <ReviewBlock title="Contato" edit={{ onClick: () => go(1) }}><p>{contact.name} · {contact.email} · {contact.phone}</p></ReviewBlock>
           <ReviewBlock title="Pagamento" edit={{ onClick: () => go(3) }}>
-            <p>{payment ? `${PAYMENT_OPTIONS.find((p) => p.code === payment)?.label} — gerado após finalizar` : "Combinado com a loja após o pedido"}</p>
+            <p>{payMode === "checkout_pro" && checkoutPro ? checkoutProStepText(checkoutPro.maxInstallments).review
+              : payment ? `${PAYMENT_OPTIONS.find((p) => p.code === payment)?.label} — gerado após finalizar` : "Combinado com a loja após o pedido"}</p>
           </ReviewBlock>
         </dl>
 

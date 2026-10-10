@@ -207,4 +207,10 @@ describe("26A.7 — rota HTTP: tamanho e content-type antes do serviço; respost
     const p = parseWebhookBody(JSON.stringify({ type: "payment", action: "a", data: { id: 42, status: "approved", amount: 1 }, status: "approved" }));
     expect(p).toEqual({ ok: true, type: "payment", action: "a", dataId: "42" });
   });
+  it("parser: formato LEGADO (`{resource, topic}`) — `topic` vira o tipo; `topic` inválido é recusado (revisão do PR #9)", () => {
+    expect(parseWebhookBody(JSON.stringify({ resource: "https://api.mercadolibre.com/merchant_orders/9", topic: "merchant_order" })))
+      .toEqual({ ok: true, type: "merchant_order", action: null, dataId: null });
+    expect(parseWebhookBody(JSON.stringify({ type: "payment", topic: "merchant_order" }))).toMatchObject({ type: "payment" });   // `type` vence
+    expect(parseWebhookBody(JSON.stringify({ topic: { x: 1 } }))).toEqual({ ok: false, reason: "payload estruturalmente inválido" });
+  });
 });

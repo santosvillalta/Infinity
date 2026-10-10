@@ -1,0 +1,1 @@
+b800162 Checkout Pro: corrige a revisão independente do PR #9

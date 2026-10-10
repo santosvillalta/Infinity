@@ -1,0 +1,622 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/checkout-pro-review1.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A1: approved → in_mediation → status DESCONHECIDO: disputa e bloqueio de expedição permanecem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A1: approved → in_mediation → status DESCONHECIDO: disputa e bloqueio de expedição permanecem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A2: trabalhador A consulta 'approved' e pausa; B registra a disputa; A retoma — NÃO limpa a disputa nem sobrescreve B
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A2: trabalhador A consulta 'approved' e pausa; B registra a disputa; A retoma — NÃO limpa a disputa nem sobrescreve B
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A3: A registra observação válida e pausa ANTES de aplicar; B registra retenção (valor divergente); A não aplica ignorando B
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A3: A registra observação válida e pausa ANTES de aplicar; B registra retenção (valor divergente); A não aplica ignorando B
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A4: só resolução VÁLIDA E ATUAL libera — 'approved' antigo/sem data não libera; charged_back (K4) não libera; mediação resolvida libera
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A4: só resolução VÁLIDA E ATUAL libera — 'approved' antigo/sem data não libera; charged_back (K4) não libera; mediação resolvida libera
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 5: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 5: reembolso concluído
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 6: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B3: controle — sem disputa o estorno segue normalmente
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B3: controle — sem disputa o estorno segue normalmente
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B3: controle — sem disputa o estorno segue normalmente
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 7: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B3: controle — sem disputa o estorno segue normalmente
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 7: reembolso concluído
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 8: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 8: reembolso concluído
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 9: reembolso concluído
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 10: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 10: reembolso concluído
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "queried_at" does not exist`
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C2: queda ENTRE gravar a observação e aplicar → a próxima consulta grava versão nova e aplica (uma vez)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C2: queda ENTRE gravar a observação e aplicar → a próxima consulta grava versão nova e aplica (uma vez)
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C3: reparo do polling (pagamento aprovado com pedido aguardando) NÃO liquida cobrança cuja observação mais nova está retida
+[e-mail:dev] para=caio.cpr1@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C3: reparo do polling (pagamento aprovado com pedido aguardando) NÃO liquida cobrança cuja observação mais nova está retida
+prisma:error 
+Invalid `db.checkoutChargeObservation.create()` invocation in
+<worktree>/tests/db/checkout-pro-review1.test.ts:232:40
+
+  229 // estado deixado por uma queda: cobrança da sessão já 'approved' localmente, pedido ainda aguardando, e uma observação mais
+  230 // nova RETEVE a cobrança (valor divergente)
+  231 const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste-cp", method: "credit_card", status: "approved", amountCents: o.total, externalId: id, checkoutSessionId: o.sessionId } });
+→ 232 await db.checkoutChargeObservation.create({
+        data: {
+          externalId: "7000000026",
+          sessionId: "7afe88ef-b26c-42db-9917-06832d967b05",
+          ~~~~~~~~~
+          orderId: "86b86946-6da0-4302-b3a3-54cbd14d822f",
+          paymentId: "e7cc71de-5548-42b4-a116-f43530ff12fc",
+          verdict: "held_amount",
+          verdictDetail: "teste",
+          firstSource: "job",
+          lastSource: "job",
+          queriedAt: new Date("2026-10-02T12:58:19.479Z"),
+      ?   id?: String,
+      ?   providerStatus?: String | Null,
+      ?   statusDetail?: String | Null,
+      ?   externalReference?: String | Null,
+      ?   merchantOrderId?: String | Null,
+      ?   collectorId?: String | Null,
+      ?   currencyId?: String | Null,
+      ?   amountCents?: Int | Null,
+      ?   liveMode?: Boolean | Null,
+      ?   isTest?: Boolean | Null,
+      ?   paymentTypeId?: String | Null,
+      ?   paymentMethodId?: String | Null,
+      ?   installments?: Int | Null,
+      ?   disputeOpen?: Boolean,
+      ?   observations?: Int,
+      ?   firstObservedAt?: DateTime,
+      ?   lastObservedAt?: DateTime,
+      ?   session?: CheckoutSessionCreateNestedOneWithoutChargeObservationsInput,
+      ?   order?: OrderCreateNestedOneWithoutCheckoutChargeObservationsInput,
+      ?   payment?: PaymentCreateNestedOneWithoutCheckoutChargeObservationInput
+        }
+      })
+
+Unknown argument `sessionId`. Did you mean `session`? Available options are marked with ?.
+
+ ❯ tests/db/checkout-pro-review1.test.ts (13 tests | 11 failed) 4923ms
+   × A — disputa e atualidade das observações > A1: approved → in_mediation → status DESCONHECIDO: disputa e bloqueio de expedição permanecem 441ms
+     → expected { …(25) } to match object { disputeOpen: true }
+(24 matching properties omitted from actual)
+   × A — disputa e atualidade das observações > A2: trabalhador A consulta 'approved' e pausa; B registra a disputa; A retoma — NÃO limpa a disputa nem sobrescreve B 277ms
+     → expected { …(25) } to match object { disputeOpen: true, …(1) }
+(23 matching properties omitted from actual)
+   × A — disputa e atualidade das observações > A3: A registra observação válida e pausa ANTES de aplicar; B registra retenção (valor divergente); A não aplica ignorando B 245ms
+     → expected [ 'approved' ] to not include 'approved'
+   × A — disputa e atualidade das observações > A4: só resolução VÁLIDA E ATUAL libera — 'approved' antigo/sem data não libera; charged_back (K4) não libera; mediação resolvida libera 261ms
+     → expected null to be 'provider_dispute' // Object.is equality
+   × B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido) 311ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada 280ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado 366ms
+     → expected true to be false // Object.is equality
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem 334ms
+   × B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido) 370ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa 261ms
+     → expected '\nInvalid `prisma.$executeRawUnsafe()…' to match /checkout_charge_observation_stale/
+   × C — 2ª barreira no banco e recuperação após queda > C2: queda ENTRE gravar a observação e aplicar → a próxima consulta grava versão nova e aplica (uma vez) 234ms
+     → actual value must be number or bigint, received "undefined"
+   × C — 2ª barreira no banco e recuperação após queda > C3: reparo do polling (pagamento aprovado com pedido aguardando) NÃO liquida cobrança cuja observação mais nova está retida 141ms
+     → 
+Invalid `db.checkoutChargeObservation.create()` invocation in
+<worktree>/tests/db/checkout-pro-review1.test.ts:232:40
+
+  229 // estado deixado por uma queda: cobrança da sessão já 'approved' localmente, pedido ainda aguardando, e uma observação mais
+  230 // nova RETEVE a cobrança (valor divergente)
+  231 const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste-cp", method: "credit_card", status: "approved", amountCents: o.total, externalId: id, checkoutSessionId: o.sessionId } });
+→ 232 await db.checkoutChargeObservation.create({
+        data: {
+          externalId: "7000000026",
+          sessionId: "7afe88ef-b26c-42db-9917-06832d967b05",
+          ~~~~~~~~~
+          orderId: "86b86946-6da0-4302-b3a3-54cbd14d822f",
+          paymentId: "e7cc71de-5548-42b4-a116-f43530ff12fc",
+          verdict: "held_amount",
+          verdictDetail: "teste",
+          firstSource: "job",
+          lastSource: "job",
+          queriedAt: new Date("2026-10-02T12:58:19.479Z"),
+      ?   id?: String,
+      ?   providerStatus?: String | Null,
+      ?   statusDetail?: String | Null,
+      ?   externalReference?: String | Null,
+      ?   merchantOrderId?: String | Null,
+      ?   collectorId?: String | Null,
+      ?   currencyId?: String | Null,
+      ?   amountCents?: Int | Null,
+      ?   liveMode?: Boolean | Null,
+      ?   isTest?: Boolean | Null,
+      ?   paymentTypeId?: String | Null,
+      ?   paymentMethodId?: String | Null,
+      ?   installments?: Int | Null,
+      ?   disputeOpen?: Boolean,
+      ?   observations?: Int,
+      ?   firstObservedAt?: DateTime,
+      ?   lastObservedAt?: DateTime,
+      ?   session?: CheckoutSessionCreateNestedOneWithoutChargeObservationsInput,
+      ?   order?: OrderCreateNestedOneWithoutCheckoutChargeObservationsInput,
+      ?   payment?: PaymentCreateNestedOneWithoutCheckoutChargeObservationInput
+        }
+      })
+
+Unknown argument `sessionId`. Did you mean `session`? Available options are marked with ?.
+stdout | tests/db/checkout-pro-actions.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pelo cookie do navegador: abre e devolve o link do Mercado Pago (host aceito)
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > limite de frequência por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > criação com resultado INCERTO (resposta perdida): sem erro, sem link, estado 'unknown' — nunca 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 6 recebido
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[pagamento:checkout-pro] PrismaClientUnknownRequestError
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+prisma:error 
+Invalid `tx.checkoutSession.update()` invocation in
+<worktree>/src/modules/payments/checkout-sessions.service.ts:284:30
+
+  281 if (pref.externalReference !== s.external_reference) check = { check: "mismatch", detail: `reference_mismatch,${check.detail}` };
+  282 if (check.check === "match" && !isAllowedCheckoutUrl(pref.checkoutUrl)) check = { check: "unverified", detail: pref.checkoutUrl ? "checkout_url_not_allowed" : "checkout_url_missing" };
+  283 const ok = check.check === "match";
+→ 284 await tx.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_preference_id_check\"", severity: "ERROR", detail: Some("Failing row contains (77c47908-30d1-4f57-b7e8-c5a67b41f451, 424528d1-a47a-4f2e-a9ef-0451228322b9, teste-cp, open, 7475, {credit_card,pix}, cps-77c47908-30d1-4f57-b7e8-c5a67b41f451, INFS-6-77c47908-30d1-4f57-b7e8-c5a67b41f451, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..., https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-02 13:28:22.232+00, null, null, 0, null, null, null, 2026-10-02 12:58:22.241+00, 2026-10-02 12:58:22.246464+00, 2026-10-02 13:03:22.232+00, null, 0, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 7 recebido
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[pagamento:checkout-pro] Error
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > reaproveitamento: segunda chamada devolve o MESMO link, sem POST novo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > verifyCheckoutProAction > dono verifica (só consulta); sem acesso → não encontrado; limite por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > sem acesso / id forjado → /meus-pedidos, sem nenhuma consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 13 recebido
+
+ ❯ tests/db/checkout-pro-actions.test.ts (12 tests | 3 failed) 3754ms
+   × openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado' 164ms
+     → expected 'Não foi possível abrir o pagamento ag…' to match /não pague de novo/i
+   × openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro 141ms
+     → expected 'Não foi possível abrir o pagamento ag…' to be undefined
+   × 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo 238ms
+     → expected 'awaiting_payment' to be 'paid' // Object.is equality
+   ✓ rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta 363ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+AssertionError: expected 'Não foi possível abrir o pagamento ag…' to match /não pague de novo/i
+
+- Expected: 
+/não pague de novo/i
+
++ Received: 
+"Não foi possível abrir o pagamento agora. Nada foi cobrado por esta tentativa — tente de novo em instantes ou fale conosco."
+
+ ❯ tests/db/checkout-pro-actions.test.ts:88:21
+     86|     fake.createPreference = async (i) => ({ ...(await orig(i)), prefer…
+     87|     const r = await openCheckoutProAction({}, form(id));
+     88|     expect(r.error).toMatch(/não pague de novo/i);
+       |                     ^
+     89|     expect(r.error).not.toMatch(/nada foi cobrado/i);
+     90|     expect(await db.checkoutSession.findFirstOrThrow({ where: { orderI…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+AssertionError: expected 'Não foi possível abrir o pagamento ag…' to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+"Não foi possível abrir o pagamento agora. Nada foi cobrado por esta tentativa — tente de novo em instantes ou fale conosco."
+
+ ❯ tests/db/checkout-pro-actions.test.ts:97:21
+     95|     const r = await openCheckoutProAction({}, form(id));
+     96|     expect(analytics.calls).toBe(1);
+     97|     expect(r.error).toBeUndefined();
+       |                     ^
+     98|     expect(r.url).toMatch(/^https:\/\/www\.mercadopago\.com\.br\//);
+     99|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+AssertionError: expected 'awaiting_payment' to be 'paid' // Object.is equality
+
+Expected: "paid"
+Received: "awaiting_payment"
+
+ ❯ tests/db/checkout-pro-actions.test.ts:134:74
+    132|     const searches = fake.chargeSearches;
+    133|     expect((await verifyCheckoutProAction({}, form(id))).error).toBeUn…
+    134|     expect((await db.order.findUniqueOrThrow({ where: { id } })).statu…
+       |                                                                          ^
+    135|     expect(fake.chargeSearches).toBe(searches);                       …
+    136|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A1: approved → in_mediation → status DESCONHECIDO: disputa e bloqueio de expedição permanecem
+AssertionError: expected { …(25) } to match object { disputeOpen: true }
+(24 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
++   "disputeOpen": false,
+  }
+
+ ❯ tests/db/checkout-pro-review1.test.ts:66:30
+     64|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+     65|     fake.set(o.ext, { status: "status_novo_do_provedor" }); await webh…
+     66|     expect(await obs(o.ext)).toMatchObject({ disputeOpen: true });
+       |                              ^
+     67|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+     68|     await expect(changeOrderStatus(admin, o.orderId, "preparing")).rej…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A2: trabalhador A consulta 'approved' e pausa; B registra a disputa; A retoma — NÃO limpa a disputa nem sobrescreve B
+AssertionError: expected { …(25) } to match object { disputeOpen: true, …(1) }
+(23 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
+-   "providerStatus": "in_mediation",
++   "disputeOpen": false,
++   "providerStatus": "approved",
+  }
+
+ ❯ tests/db/checkout-pro-review1.test.ts:81:30
+     79|     expect(await obs(o.ext)).toMatchObject({ disputeOpen: true, provid…
+     80|     g.open(); await workerA.catch(() => undefined);
+     81|     expect(await obs(o.ext)).toMatchObject({ disputeOpen: true, provid…
+       |                              ^
+     82|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+     83|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A3: A registra observação válida e pausa ANTES de aplicar; B registra retenção (valor divergente); A não aplica ignorando B
+AssertionError: expected [ 'approved' ] to not include 'approved'
+ ❯ tests/db/checkout-pro-review1.test.ts:98:65
+     96|     g.open(); await workerA.catch(() => undefined);
+     97|     setBarrier(null);
+     98|     expect((await charges(o.orderId)).map((p) => p.status)).not.toCont…
+       |                                                                 ^
+     99|     expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+    100|     expect(await obs(id)).toMatchObject({ verdict: "held_amount" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > A — disputa e atualidade das observações > A4: só resolução VÁLIDA E ATUAL libera — 'approved' antigo/sem data não libera; charged_back (K4) não libera; mediação resolvida libera
+AssertionError: expected null to be 'provider_dispute' // Object.is equality
+
+- Expected: 
+"provider_dispute"
+
++ Received: 
+null
+
+ ❯ tests/db/checkout-pro-review1.test.ts:108:38
+    106|     const disputeAt = fake.charges.get(o.ext)!.providerUpdatedAt!;
+    107|     fake.set(o.ext, { status: "approved", providerUpdatedAt: new Date(…
+    108|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+       |                                      ^
+    109|     fake.set(o.ext, { status: "approved", providerUpdatedAt: null }); …
+    110|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido)
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "amountCents": 1000,
++   "refundId": "22d5df75-b5c5-4fea-a167-1cb677fc16ff",
++   "reused": false,
++   "status": "succeeded",
++ }
+
+ ❯ tests/db/checkout-pro-review1.test.ts:129:62
+    127|   it("B1: disputa aberta → estorno recusado ANTES de reservar ou envia…
+    128|     const o = await disputed();
+    129|     await expect(Pay.refundPayment(admin, o.paymentId, 1_000)).rejects…
+       |                                                              ^
+    130|     await expect(refundOrder(admin, o.orderId)).rejects.toThrow(/dispu…
+    131|     expect(await refundsOf(o.paymentId)).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "amountCents": 500,
++   "refundId": "95b1b70a-5bbe-4f46-a180-b392054f3de2",
++   "reused": false,
++   "status": "manual_pending",
++ }
+
+ ❯ tests/db/checkout-pro-review1.test.ts:137:172
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/checkout-pro-review1.test.ts:155:23
+    153|       () => Pay.refundPayment(admin, o.paymentId, 1_000));
+    154|     expect(blockedBeforeRelease).toBe(true);
+    155|     expect(result.ok).toBe(false);
+       |                       ^
+    156|     expect(!result.ok && result.e.message).toMatch(/disputa/i);
+    157|     expect(await refundsOf(o.paymentId)).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido)
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "amountCents": 500,
++   "refundId": "74154299-8712-4dd6-81fe-92b3430fcd20",
++   "reused": false,
++   "status": "succeeded",
++ }
+
+ ❯ tests/db/checkout-pro-review1.test.ts:182:60
+    180|     const extraPay = ps.find((p) => p.externalId === extra)!;
+    181|     fake.set(extra, { status: "in_mediation" }); await webhook(extra);
+    182|     await expect(Pay.refundPayment(admin, extraPay.id, 500)).rejects.t…
+       |                                                            ^
+    183|     await refundOrder(admin, o.orderId, 1_000);                       …
+    184|     expect(await refundsOf(o.paymentId)).toBe(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa
+AssertionError: expected '\nInvalid `prisma.$executeRawUnsafe()…' to match /checkout_charge_observation_stale/
+
+- Expected: 
+/checkout_charge_observation_stale/
+
++ Received: 
+"
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column \"queried_at\" does not exist`"
+
+ ❯ tests/db/checkout-pro-review1.test.ts:194:72
+    192|     fake.set(o.ext, { status: "in_mediation" }); await webhook(o.ext);
+    193|     const upd = (set: string) => sqlErr(db.$executeRawUnsafe(`UPDATE c…
+    194|     expect(await upd(`queried_at = queried_at - interval '1 minute'`))…
+       |                                                                        ^
+    195|     expect(await upd(`provider_updated_at = provider_updated_at - inte…
+    196|     expect(await upd(`dispute_open = false, provider_status = 'status_…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C2: queda ENTRE gravar a observação e aplicar → a próxima consulta grava versão nova e aplica (uma vez)
+TypeError: actual value must be number or bigint, received "undefined"
+ ❯ tests/db/checkout-pro-review1.test.ts:221:37
+    219|     const v1 = (await obs(id)).version;
+    220|     await CC.discoverSessionCharges(o.sessionId, { trigger: "manual" }…
+    221|     expect((await obs(id)).version).toBeGreaterThan(v1);
+       |                                     ^
+    222|     expect((await charges(o.orderId)).map((p) => p.status)).toEqual(["…
+    223|     expect((await orderOf(o.orderId)).status).toBe("paid");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/14]⎯
+
+ FAIL  tests/db/checkout-pro-review1.test.ts > C — 2ª barreira no banco e recuperação após queda > C3: reparo do polling (pagamento aprovado com pedido aguardando) NÃO liquida cobrança cuja observação mais nova está retida
+PrismaClientValidationError: 
+Invalid `db.checkoutChargeObservation.create()` invocation in
+<worktree>/tests/db/checkout-pro-review1.test.ts:232:40
+
+  229 // estado deixado por uma queda: cobrança da sessão já 'approved' localmente, pedido ainda aguardando, e uma observação mais
+  230 // nova RETEVE a cobrança (valor divergente)
+  231 const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste-cp", method: "credit_card", status: "approved", amountCents: o.total, externalId: id, checkoutSessionId: o.sessionId } });
+→ 232 await db.checkoutChargeObservation.create({
+        data: {
+          externalId: "7000000026",
+          sessionId: "7afe88ef-b26c-42db-9917-06832d967b05",
+          ~~~~~~~~~
+          orderId: "86b86946-6da0-4302-b3a3-54cbd14d822f",
+          paymentId: "e7cc71de-5548-42b4-a116-f43530ff12fc",
+          verdict: "held_amount",
+          verdictDetail: "teste",
+          firstSource: "job",
+          lastSource: "job",
+          queriedAt: new Date("2026-10-02T12:58:19.479Z"),
+      ?   id?: String,
+      ?   providerStatus?: String | Null,
+      ?   statusDetail?: String | Null,
+      ?   externalReference?: String | Null,
+      ?   merchantOrderId?: String | Null,
+      ?   collectorId?: String | Null,
+      ?   currencyId?: String | Null,
+      ?   amountCents?: Int | Null,
+      ?   liveMode?: Boolean | Null,
+      ?   isTest?: Boolean | Null,
+      ?   paymentTypeId?: String | Null,
+      ?   paymentMethodId?: String | Null,
+      ?   installments?: Int | Null,
+      ?   disputeOpen?: Boolean,
+      ?   observations?: Int,
+      ?   firstObservedAt?: DateTime,
+      ?   lastObservedAt?: DateTime,
+      ?   session?: CheckoutSessionCreateNestedOneWithoutChargeObservationsInput,
+      ?   order?: OrderCreateNestedOneWithoutCheckoutChargeObservationsInput,
+      ?   payment?: PaymentCreateNestedOneWithoutCheckoutChargeObservationInput
+        }
+      })
+
+Unknown argument `sessionId`. Did you mean `session`? Available options are marked with ?.
+ ❯ throwValidationException ../../../../../..<repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:45:9
+ ❯ Wn.handleRequestError ../../../../../..<repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:202:7
+ ❯ Wn.handleAndLogRequestError ../../../../../..<repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request ../../../../../..<repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a ../../../../../..<repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/checkout-pro-review1.test.ts:232:5
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/14]⎯
+
+ Test Files  2 failed (2)
+      Tests  14 failed | 11 passed (25)
+   Start at  12:58:13
+   Duration  10.76s (transform 931ms, setup 35ms, collect 1.50s, tests 8.68s, environment 0ms, prepare 117ms)
+

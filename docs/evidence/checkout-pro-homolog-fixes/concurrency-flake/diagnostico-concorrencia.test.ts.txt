@@ -1,0 +1,44 @@
+// DIAGNÓSTICO TEMPORÁRIO (não versionado): repete o cenário do teste de CONCORRÊNCIA e registra, por rodada, quem chamou
+// getCharge e o resultado de cada participante. Vigia: se o portão (n === 4) não abrir em 2 s, registra e libera.
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { db, truncateAll } from "./setup";
+import { customer, orderFor, setupStore } from "./helpers/stage25";
+import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
+import { RefundMP } from "./helpers/fake-mp-refunds";
+import * as Pay from "@/modules/payments/payments.service";
+import * as CS from "@/modules/payments/checkout-sessions.service";
+import * as CC from "@/modules/payments/checkout-charges.service";
+
+const A = { id: "", email: "diag.cpc@exemplo.com" };
+const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
+const SIM = { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } };
+let fake: FakeCheckoutPro;
+const webhook = (id: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ type: "payment", data: { id } }), { "data.id": id });
+beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
+beforeEach(() => { fake = new FakeCheckoutPro(); CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM, contracts: null }); Pay.setGatewayForTests(new RefundMP()); Pay.setCheckoutProObservableForTests(true); });
+afterAll(async () => { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false); await truncateAll(); await db.$disconnect(); });
+
+const caller = () => { const s = new Error().stack ?? ""; return s.includes("discoverSessionCharges") ? "discoverSessionCharges" : s.includes("observeChargeById") ? "observeChargeById" : "?"; };
+it("diagnóstico", async () => {
+  const rounds = Number(process.env.DIAG_ROUNDS ?? 40); const out: unknown[] = [];
+  for (let k = 0; k < rounds; k++) {
+    fake = new FakeCheckoutPro(); CS.setCheckoutProForTests({ gateway: fake });
+    const o = await orderFor(A.id, A.email, "awaiting_payment");
+    const v = await CS.openCheckoutSession(o.orderId);
+    const pref = fake.prefs.at(-1)! as Pref;
+    const id = fake.pay(pref, { method: "card" });
+    let n = 0; const calls: string[] = []; let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let hung = false; const watchdog = setTimeout(() => { hung = true; release(); }, 2000);
+    fake.beforeGetCharge = async () => { n += 1; calls.push(caller()); if (n === 4) release(); await gate; };
+    const rs = await Promise.allSettled([webhook(id), CC.handleCheckoutProReturn(o.orderId, { paymentId: id, preferenceId: pref.preferenceId }),
+      CC.discoverSessionCharges(v.sessionId, { trigger: "manual" }), CC.observeChargeById(id, "job")]);
+    clearTimeout(watchdog); fake.beforeGetCharge = null;
+    const val = (r: PromiseSettledResult<unknown>) => r.status === "fulfilled" ? r.value : { rejected: String((r as PromiseRejectedResult).reason) };
+    const ob = await db.checkoutChargeObservation.findUnique({ where: { externalId: id }, select: { observations: true } });
+    const stale = await db.auditLog.count({ where: { action: "checkout_charge.stale_observation_ignored", entityId: v.sessionId } });
+    out.push({ round: k, hung, getChargeCalls: n, callers: calls, webhook: val(rs[0]), retorno: val(rs[1]), manual: val(rs[2]), job: val(rs[3]), observations: ob?.observations, stale });
+  }
+  writeFileSync(process.env.DIAG_OUT ?? "/dev/null", JSON.stringify(out, null, 1));
+  expect(out.length).toBe(rounds);
+}, 600_000);
