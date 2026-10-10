@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
@@ -24,6 +25,19 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.getByLabel(/senha/i).fill(who.password);
   await page.getByRole("button", { name: /entrar/i }).click();
   await page.waitForURL(/\/admin(\?.*)?$/);
+}
+
+/** Log do `next start` do webServer (playwright.config.ts); com E2E_BASE_URL (servidor externo) não há log local. */
+const SERVER_LOG = process.env.E2E_BASE_URL ? null
+  : path.resolve(process.env.E2E_ARTIFACTS_DIR ?? `e2e-artifacts/${process.env.E2E_SUITE ?? "all"}`, "server.log");
+const serverLogSize = () => (SERVER_LOG && existsSync(SERVER_LOG) ? statSync(SERVER_LOG).size : 0);
+
+/** Nenhum erro de renderização registrado pelo servidor desde `desde` (bytes do log). */
+async function semErroNoServidor(desde: number) {
+  if (!SERVER_LOG || !existsSync(SERVER_LOG)) return;
+  await new Promise((r) => setTimeout(r, 1000));                         // o log passa por `sed -u | tee`: dá tempo de chegar
+  const novo = readFileSync(SERVER_LOG).subarray(desde).toString("utf8");
+  expect(novo, "erro no log do servidor").not.toMatch(/TypeError|Cannot read properties of (null|undefined)/);
 }
 
 async function semDadosInternos(page: Page) {
@@ -427,14 +441,30 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await p2.goto("/admin/pedidos");
     await expect(p2.getByRole("heading", { level: 1, name: "Pedidos" })).toBeVisible();
 
+    const sessaoAtendente = await outro.storageState();                    // o MESMO JWT, reaproveitado após a desativação
+
     const cartao = page.locator("div").filter({ hasText: "atendente.e2e@exemplo.com" }).filter({ has: page.getByText("Gerenciar acesso") }).last();
     await cartao.getByText("Gerenciar acesso").click();
     page.once("dialog", (d) => d.accept());
     await cartao.getByRole("button", { name: "Desativar" }).click();
     await expect(page.getByText(/desativado: o acesso foi encerrado/)).toBeVisible();
+    const logAntes = serverLogSize();
     await p2.goto("/admin/pedidos");                                        // mesmo JWT, próxima requisição
     await expect(p2).toHaveURL(/\/admin\/login/);
     await outro.close();
+    // /admin (Visão geral) não exige permissão no middleware: a PÁGINA também precisa tratar o usuário desativado
+    // (layout e página renderizam em paralelo — antes a página lia `permissions` de null e o servidor registrava TypeError)
+    const terceiro = await browser.newContext({ storageState: sessaoAtendente }); const p3 = await terceiro.newPage();
+    await p3.goto("/admin");
+    await expect(p3).toHaveURL(/\/admin\/login/);
+    // o layout costuma vencer: encerra a sessão (Etapa 23B) → confirmação de saída com retorno ao login; senão, a página → login
+    const destino = new URL(p3.url());
+    expect(destino.pathname === "/admin/login" || (destino.pathname === "/api/auth/signout" && destino.searchParams.get("callbackUrl") === "/admin/login"),
+      `destino inesperado: ${destino.pathname}${destino.search}`).toBe(true);
+    await expect(p3.getByRole("heading", { name: "Visão geral" })).toHaveCount(0);              // nada do painel
+    await expect(p3.getByRole("navigation", { name: "Seções do painel" })).toHaveCount(0);
+    await terceiro.close();
+    await semErroNoServidor(logAntes);
   });
 
   test("produto no celular: abas e formulários sem estouro horizontal", async ({ browser }) => {

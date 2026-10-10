@@ -1,0 +1,222 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/checkout-pro-a10.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 1: reembolso concluído
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: reembolso concluído
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2 estornado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — concluída
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7: cancelamento — concluída
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: reembolso iniciado
+
+ ❯ tests/db/checkout-pro-a10.test.ts (9 tests | 6 failed) 4164ms
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > o padrão da configuração é o painel do Mercado Pago (reverter exige mudança de código) 8ms
+     → expected undefined to be 'provider_panel' // Object.is equality
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 384ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado 399ms
+     → promise resolved "{ kind: 'refund', refund: { …(4) } }" instead of rejecting
+   × A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto 273ms
+     → listObservedProviderRefunds is not a function
+   × A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite 310ms
+     → listObservedProviderRefunds is not a function
+   × A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST 370ms
+     → listObservedProviderRefunds is not a function
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui 425ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5 409ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > o padrão da configuração é o painel do Mercado Pago (reverter exige mudança de código)
+AssertionError: expected undefined to be 'provider_panel' // Object.is equality
+
+- Expected: 
+"provider_panel"
+
++ Received: 
+undefined
+
+ ❯ tests/db/checkout-pro-a10.test.ts:68:45
+     66| describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o ser…
+     67|   it("o padrão da configuração é o painel do Mercado Pago (reverter ex…
+     68|     expect(checkoutProConfig.refundChannel).toBe("provider_panel");
+       |                                             ^
+     69|     expect(Refunds.checkoutProRefundChannel()).toBe("provider_panel");
+     70|     expect(Refunds.refundChannelFor({ checkoutSessionId: "x" })).toBe(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "amountCents": 500,
++   "refundId": "8ad6efa0-abab-4a8d-932f-e4a0eb0128b9",
++   "reused": false,
++   "status": "succeeded",
++ }
+
+ ❯ tests/db/checkout-pro-a10.test.ts:76:174
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+AssertionError: promise resolved "{ kind: 'refund', refund: { …(4) } }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "kind": "refund",
++   "refund": Object {
++     "amountCents": 7475,
++     "refundId": "3974a962-0a7b-47ab-9258-cab046d15b39",
++     "reused": false,
++     "status": "succeeded",
++   },
++ }
+
+ ❯ tests/db/checkout-pro-a10.test.ts:90:98
+     88|     const r = await createAfterSalesRequest(A.id, { orderNumber: o.ord…
+     89|     await changeAfterSalesStatus(admin, { id: r.id, to: "approved", ve…
+     90|     await expect(executeCancellation(admin, { requestId: r.id, idempot…
+       |                                                                                                  ^
+     91|     expect(mp.posts).toBe(0);
+     92|     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+TypeError: listObservedProviderRefunds is not a function
+ ❯ tests/db/checkout-pro-a10.test.ts:108:32
+    106|     const stock = await onHand();
+    107|     const r = await panelRefund(o, 500);
+    108|     const list = await Refunds.listObservedProviderRefunds(o.orderId);
+       |                                ^
+    109|     expect(list).toEqual([expect.objectContaining({ providerRefundId: …
+    110|     expect((await payOf(o.paymentId)).status).toBe("partially_refunded…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+TypeError: listObservedProviderRefunds is not a function
+ ❯ tests/db/checkout-pro-a10.test.ts:120:32
+    118|     const o = await paid();
+    119|     await panelRefund(o, 700);
+    120|     const [ob] = await Refunds.listObservedProviderRefunds(o.orderId);
+       |                                ^
+    121|     const exposure = await Refunds.paymentExposure(db, o.paymentId);
+    122|     expect(await Refunds.setObservedRefundNote(admin, ob.id, { note: "…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+TypeError: listObservedProviderRefunds is not a function
+ ❯ tests/db/checkout-pro-a10.test.ts:149:26
+    147|     const units = (await db.orderItem.findMany({ where: { orderId: o.o…
+    148|     expect(await onHand()).toBe(stock + units);                       …
+    149|     expect(await Refunds.listObservedProviderRefunds(o.orderId)).toEqu…
+       |                          ^
+    150|     expect(mp.posts).toBe(0);
+    151|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 3 passed (9)
+   Start at  00:36:03
+   Duration  6.00s (transform 1.13s, setup 40ms, collect 1.49s, tests 4.16s, environment 0ms, prepare 64ms)
+

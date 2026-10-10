@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getInsights, insightsInput } from "@/modules/insights/engine.service";
@@ -23,7 +23,7 @@ const DEV: Record<string, string> = { mobile: "Celular", desktop: "Computador", 
 
 /** Drill-down de UMA consulta: os números, o caminho das pessoas e o resultado de hoje — não é preciso confiar na IA. */
 export default async function SearchTermPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const q = normalizeQuery(sp.q ?? "").normalized;
   const f = insightsInput.parse({ periodo: sp.periodo });

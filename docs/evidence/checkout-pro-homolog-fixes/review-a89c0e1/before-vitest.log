@@ -1,0 +1,67 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN  v2.1.9 <clone>
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 1 recebido
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 1 aprovado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 2 recebido
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 2 aprovado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 2: reembolso iniciado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 3 recebido
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 3 aprovado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 3: reembolso iniciado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 4 recebido
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 4 aprovado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 4: reembolso iniciado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5 recebido
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 5 aprovado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5: reembolso iniciado
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts (19 tests | 1 failed | 15 skipped) 3043ms
+   × A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno 409ms
+     → promise resolved "{ accepted: true, …(4) }" instead of rejecting
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) nunca é encerrado — a exposição não muda 638ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → nada é encerrado 351ms
+   ✓ A-5 — encerrar estorno `unknown` sem fluxo de saída > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela continua contando no teto depois do encerramento 320ms
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+ ❯ tests/db/checkout-pro-a10.test.ts (11 tests | 2 failed | 9 skipped) 1332ms
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado 8ms
+     → setRefundPrecheckBarrierForTests is not a function
+   × A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — a simulação do canal é só para testes: em NODE_ENV=production lança erro 1ms
+     → setRefundPrecheckBarrierForTests is not a function
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado
+ FAIL  tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — a simulação do canal é só para testes: em NODE_ENV=production lança erro
+TypeError: setRefundPrecheckBarrierForTests is not a function
+ ❯ tests/db/checkout-pro-a10.test.ts:58:62
+     56|   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OB…
+     57|   Pay.setGatewayForTests(mp); Pay.setCheckoutProObservableForTests(tru…
+     58|   Refunds.setCheckoutProRefundChannelForTests(null); Refunds.setRefund…
+       |                                                              ^
+     59| });
+     60| afterAll(async () => {
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
+AssertionError: promise resolved "{ accepted: true, …(4) }" instead of rejecting
+- Expected
++ Received
+- [Error: rejected promise]
++ Object {
++   "accepted": true,
++   "duplicated": false,
++   "httpStatus": 200,
++   "processed": false,
++   "reason": "pagamento inexistente no gateway",
++ }
+ ❯ tests/db/checkout-pro-homolog-fixes.test.ts:157:31
+    155|     // o gateway muda o pagamento (estorno total no painel) e a consul…
+    156|     const real = fake.charges.get(id)!; fake.charges.delete(id);
+    157|     await expect(send(id, "b")).rejects.toThrow();                    …
+       |                               ^
+    158|     await expect(send(id, "b")).rejects.toThrow();
+    159|     expect((await ev(id, "b")).processedAt).toBeNull();               …
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ Test Files  2 failed (2)
+      Tests  3 failed | 3 passed | 24 skipped (30)
+   Start at  14:35:53
+   Duration  6.36s (transform 901ms, setup 32ms, collect 1.49s, tests 4.38s, environment 0ms, prepare 93ms)

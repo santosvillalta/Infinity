@@ -19,7 +19,9 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        # mesma Docker Official Image (namespace docker/library, publicada pela Docker no ECR Public; digest idêntico ao do
+        # Docker Hub) — evita o rate limit de pull anônimo do Docker Hub, que derrubava o job em "Initialize containers"
+        image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
         ports: ["5432:5432"]
         options: >-

@@ -1,0 +1,207 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/r38-review6.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r38-review6.test.ts > 1 — histórico `refunded` SEM prova + consulta REAL que confirma o MESMO `refunded` > webhook → consulta ao gateway confirma `refunded` (mesma cobrança, mesmo valor): prova persistida sem mudança de status; pedido/estoque convergem 1×; replay não duplica
+[e-mail:dev] para=p1-hook.7e30df@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r38-review6.test.ts > 1 — histórico `refunded` SEM prova + consulta REAL que confirma o MESMO `refunded` > webhook → consulta ao gateway confirma `refunded` (mesma cobrança, mesmo valor): prova persistida sem mudança de status; pedido/estoque convergem 1×; replay não duplica
+[e-mail:dev] para=p1-hook.7e30df@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > pagamento liquidante `refunded` sem prova com exceção aberta: a lista entra pelo caminho comum (por id), a exceção resolve e os efeitos convergem; nenhum estorno local, nenhum POST
+[e-mail:dev] para=p2-own.b95ea4@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > pagamento liquidante `refunded` sem prova com exceção aberta: a lista entra pelo caminho comum (por id), a exceção resolve e os efeitos convergem; nenhum estorno local, nenhum POST
+[e-mail:dev] para=p2-own.b95ea4@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > cobrança ADICIONAL (`order_already_paid`) `refunded` sem prova: a verificação resolve a exceção dela e descarta a obrigação; pedido e estoque do pagamento liquidante intactos
+[e-mail:dev] para=p2-adic.062987@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > cobrança ADICIONAL (`order_already_paid`) `refunded` sem prova: a verificação resolve a exceção dela e descarta a obrigação; pedido e estoque do pagamento liquidante intactos
+[e-mail:dev] para=p2-adic.062987@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > status só LOCAL / origem nominal: `applyPaymentStatus(refunded, source webhook)` sem consulta não é prova
+[e-mail:dev] para=n-local.b648ac@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > status só LOCAL / origem nominal: `applyPaymentStatus(refunded, source webhook)` sem consulta não é prova
+[e-mail:dev] para=n-local.b648ac@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > resposta DIVERGENTE: valor diferente, outra cobrança ou status não terminal ⇒ nada gravado
+[e-mail:dev] para=n-div.4750d9@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > resposta DIVERGENTE: valor diferente, outra cobrança ou status não terminal ⇒ nada gravado
+[e-mail:dev] para=n-div.4750d9@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > consulta que FALHA (cobrança desconhecida no gateway) e prova INSUFICIENTE (lista aprovada parcial): exceção aberta, quarentena mantida
+[e-mail:dev] para=n-fail.ad19b9@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > consulta que FALHA (cobrança desconhecida no gateway) e prova INSUFICIENTE (lista aprovada parcial): exceção aberta, quarentena mantida
+[e-mail:dev] para=n-fail.ad19b9@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r38-review6.test.ts > 4 — concorrência: trabalhador antigo × confirmação real × chargeback novo > trabalhador lê a obrigação retida (v1, sem prova) e pausa; a consulta real prova e conclui; um CHARGEBACK confirmado abre v2 e cai antes dos efeitos; o antigo retoma sem encerrar nem reter v2; o job converge 1×
+[e-mail:dev] para=c-old.e5992d@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r38-review6.test.ts > 4 — concorrência: trabalhador antigo × confirmação real × chargeback novo > trabalhador lê a obrigação retida (v1, sem prova) e pausa; a consulta real prova e conclui; um CHARGEBACK confirmado abre v2 e cai antes dos efeitos; o antigo retoma sem encerrar nem reter v2; o job converge 1×
+[e-mail:dev] para=c-old.e5992d@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+ ❯ tests/db/r38-review6.test.ts (7 tests | 6 failed) 2517ms
+   × 1 — histórico `refunded` SEM prova + consulta REAL que confirma o MESMO `refunded` > webhook → consulta ao gateway confirma `refunded` (mesma cobrança, mesmo valor): prova persistida sem mudança de status; pedido/estoque convergem 1×; replay não duplica 300ms
+     → expected { …(27) } to match object { status: 'refunded' }
+(46 matching properties omitted from actual)
+   × 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > pagamento liquidante `refunded` sem prova com exceção aberta: a lista entra pelo caminho comum (por id), a exceção resolve e os efeitos convergem; nenhum estorno local, nenhum POST 220ms
+     → expected { resolved: false, …(3) } to match object { resolved: true, …(1) }
+(2 matching properties omitted from actual)
+   × 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > cobrança ADICIONAL (`order_already_paid`) `refunded` sem prova: a verificação resolve a exceção dela e descarta a obrigação; pedido e estoque do pagamento liquidante intactos 202ms
+     → expected { resolved: false, …(3) } to match object { resolved: true, …(1) }
+(2 matching properties omitted from actual)
+   × 3 — controles negativos: a quarentena continua > resposta DIVERGENTE: valor diferente, outra cobrança ou status não terminal ⇒ nada gravado 194ms
+     → expected { changed: false, …(3) } to match object { confirmation: 'other_charge' }
+(4 matching properties omitted from actual)
+   × 3 — controles negativos: a quarentena continua > consulta que FALHA (cobrança desconhecida no gateway) e prova INSUFICIENTE (lista aprovada parcial): exceção aberta, quarentena mantida 180ms
+     → expected +0 to be 1 // Object.is equality
+   × 4 — concorrência: trabalhador antigo × confirmação real × chargeback novo > trabalhador lê a obrigação retida (v1, sem prova) e pausa; a consulta real prova e conclui; um CHARGEBACK confirmado abre v2 e cai antes dos efeitos; o antigo retoma sem encerrar nem reter v2; o job converge 1× 198ms
+     → expected { due: true, v: 1, …(2) } to match object { due: false, proven: true }
+(2 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 1 — histórico `refunded` SEM prova + consulta REAL que confirma o MESMO `refunded` > webhook → consulta ao gateway confirma `refunded` (mesma cobrança, mesmo valor): prova persistida sem mudança de status; pedido/estoque convergem 1×; replay não duplica
+AssertionError: expected { …(27) } to match object { status: 'refunded' }
+(46 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "status": "refunded",
++   "status": "paid",
+  }
+
+ ❯ tests/db/r38-review6.test.ts:86:36
+     84|     await webhook(o.ext);
+     85|     // efeito FINANCEIRO primeiro (pedido/estoque/obrigação), depois a…
+     86|     expect(await order(o.orderId)).toMatchObject({ status: "refunded" …
+       |                                    ^
+     87|     expect(await movements(o.orderId, "cancellation")).toBe(sales);
+     88|     expect(await ob(o.paymentId)).toMatchObject({ due: false, hold: nu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > pagamento liquidante `refunded` sem prova com exceção aberta: a lista entra pelo caminho comum (por id), a exceção resolve e os efeitos convergem; nenhum estorno local, nenhum POST
+AssertionError: expected { resolved: false, …(3) } to match object { resolved: true, …(1) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "code": "refund_confirmed",
+-   "resolved": true,
++   "resolved": false,
+  }
+
+ ❯ tests/db/r38-review6.test.ts:112:58
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 2 — verificação de exceção com lista aprovada SUFICIENTE (nada persistido antes) > cobrança ADICIONAL (`order_already_paid`) `refunded` sem prova: a verificação resolve a exceção dela e descarta a obrigação; pedido e estoque do pagamento liquidante intactos
+AssertionError: expected { resolved: false, …(3) } to match object { resolved: true, …(1) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "code": "refund_confirmed",
+-   "resolved": true,
++   "resolved": false,
+  }
+
+ ❯ tests/db/r38-review6.test.ts:134:58
+    132|     fake.charges.push({ externalId: ext, key: `k-${ext}`, ref: `ref-${…
+    133|     fake.panel(ext, o.amount);
+    134|     expect(await verifyExceptionAtGateway(admin, ex.id)).toMatchObject…
+       |                                                          ^
+    135|     expect(await ob(extra.id)).toMatchObject({ due: false, hold: null,…
+    136|     expect(await audits("payment.refund_effects_discarded", extra.id))…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > resposta DIVERGENTE: valor diferente, outra cobrança ou status não terminal ⇒ nada gravado
+AssertionError: expected { changed: false, …(3) } to match object { confirmation: 'other_charge' }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "confirmation": "other_charge",
++   "changed": false,
++   "orderId": "b23748dc-f93e-416b-a5a2-b3c6a57a0e73",
++   "previous": "refunded",
++   "status": "refunded",
+  }
+
+ ❯ tests/db/r38-review6.test.ts:161:8
+    159|     await webhook(o.ext);
+    160|     expect(await Pay.applyPaymentStatus(o.paymentId, "refunded", { sou…
+    161|       .toMatchObject({ confirmation: "other_charge" });
+       |        ^
+    162|     charge(o.ext).status = "approved"; charge(o.ext).amountCents = o.a…
+    163|     await webhook(o.ext);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 3 — controles negativos: a quarentena continua > consulta que FALHA (cobrança desconhecida no gateway) e prova INSUFICIENTE (lista aprovada parcial): exceção aberta, quarentena mantida
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/r38-review6.test.ts:178:93
+    176|     fake.panel(o.ext, Math.floor(o.amount / 2));                      …
+    177|     expect(await verifyExceptionAtGateway(admin, ex.id)).toMatchObject…
+    178|     expect(await db.providerRefundObservation.count({ where: { payment…
+       |                                                                                             ^
+    179|     expect(await confirmations(o.paymentId)).toBe(0);
+    180|     expect(await db.paymentException.findUniqueOrThrow({ where: { id: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/r38-review6.test.ts > 4 — concorrência: trabalhador antigo × confirmação real × chargeback novo > trabalhador lê a obrigação retida (v1, sem prova) e pausa; a consulta real prova e conclui; um CHARGEBACK confirmado abre v2 e cai antes dos efeitos; o antigo retoma sem encerrar nem reter v2; o job converge 1×
+AssertionError: expected { due: true, v: 1, …(2) } to match object { due: false, proven: true }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "due": false,
+-   "proven": true,
++   "due": true,
++   "proven": false,
+  }
+
+ ❯ tests/db/r38-review6.test.ts:201:35
+    199|     charge(o.ext).status = "refunded";
+    200|     await webhook(o.ext);                                             …
+    201|     expect(await ob(o.paymentId)).toMatchObject({ due: false, proven: …
+       |                                   ^
+    202|     expect(await order(o.orderId)).toMatchObject({ status: "refunded" …
+    203|     // contestação confirmada pela consulta: obrigação NOVA (v2); o pr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  03:47:35
+   Duration  3.89s (transform 784ms, setup 40ms, collect 1.04s, tests 2.52s, environment 0ms, prepare 68ms)
+

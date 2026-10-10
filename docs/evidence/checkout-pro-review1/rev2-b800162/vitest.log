@@ -1,0 +1,218 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/checkout-pro-review2.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D1: aprovado → mediação → aprovação MAIS RECENTE com VALOR divergente: retenção e disputa permanecem; zero estorno novo e zero POST
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D1: aprovado → mediação → aprovação MAIS RECENTE com VALOR divergente: retenção e disputa permanecem; zero estorno novo e zero POST
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com CONTA divergente na aprovação mais recente → held_account; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com CONTA divergente na aprovação mais recente → held_account; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com AMBIENTE divergente na aprovação mais recente → held_environment; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com AMBIENTE divergente na aprovação mais recente → held_environment; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com IDENTIDADE divergente na aprovação mais recente → held_identity; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com IDENTIDADE divergente na aprovação mais recente → held_identity; disputa e bloqueio permanecem; zero estorno novo
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 5: reembolso iniciado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 5: reembolso concluído
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D4: retenção ANTERIOR (valor divergente) + mediação → resposta posterior 'boa' e atual NÃO desfaz a retenção nem encerra a disputa
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D4: retenção ANTERIOR (valor divergente) + mediação → resposta posterior 'boa' e atual NÃO desfaz a retenção nem encerra a disputa
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D5: SQL direto não encerra disputa com veredito retido (nem retendo e encerrando na mesma escrita); controle ligado encerra
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D5: SQL direto não encerra disputa com veredito retido (nem retendo e encerrando na mesma escrita); controle ligado encerra
+[e-mail:dev] para=dora.cpr2@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+ ❯ tests/db/checkout-pro-review2.test.ts (7 tests | 6 failed) 3978ms
+   × D — encerramento de disputa exige cobrança VALIDADA > D1: aprovado → mediação → aprovação MAIS RECENTE com VALOR divergente: retenção e disputa permanecem; zero estorno novo e zero POST 429ms
+     → expected { …(31) } to match object { verdict: 'held_amount', …(2) }
+(28 matching properties omitted from actual)
+   × D — encerramento de disputa exige cobrança VALIDADA > D2: idem com CONTA divergente na aprovação mais recente → held_account; disputa e bloqueio permanecem; zero estorno novo 333ms
+     → expected { …(31) } to match object { verdict: 'held_account', …(1) }
+(29 matching properties omitted from actual)
+   × D — encerramento de disputa exige cobrança VALIDADA > D2: idem com AMBIENTE divergente na aprovação mais recente → held_environment; disputa e bloqueio permanecem; zero estorno novo 333ms
+     → expected { …(31) } to match object { verdict: 'held_environment', …(1) }
+(29 matching properties omitted from actual)
+   × D — encerramento de disputa exige cobrança VALIDADA > D2: idem com IDENTIDADE divergente na aprovação mais recente → held_identity; disputa e bloqueio permanecem; zero estorno novo 310ms
+     → expected { …(31) } to match object { verdict: 'held_identity', …(1) }
+(29 matching properties omitted from actual)
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno 436ms
+   × D — encerramento de disputa exige cobrança VALIDADA > D4: retenção ANTERIOR (valor divergente) + mediação → resposta posterior 'boa' e atual NÃO desfaz a retenção nem encerra a disputa 308ms
+     → expected { …(31) } to match object { verdict: 'held_amount', …(1) }
+(29 matching properties omitted from actual)
+   × D — encerramento de disputa exige cobrança VALIDADA > D5: SQL direto não encerra disputa com veredito retido (nem retendo e encerrando na mesma escrita); controle ligado encerra 321ms
+     → expected 'ACEITO' to match /checkout_charge_dispute_close_unproven/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D1: aprovado → mediação → aprovação MAIS RECENTE com VALOR divergente: retenção e disputa permanecem; zero estorno novo e zero POST
+AssertionError: expected { …(31) } to match object { verdict: 'held_amount', …(2) }
+(28 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "disputeKind": "in_mediation",
+-   "disputeOpen": true,
++   "disputeOpen": false,
+    "verdict": "held_amount",
+  }
+
+ ❯ tests/db/checkout-pro-review2.test.ts:80:30
+     78|     fake.set(o.ext, { status: "approved", amountCents: o.total + 100 }…
+     79|     expect(fake.charges.get(o.ext)!.providerUpdatedAt!.getTime()).toBe…
+     80|     expect(await obs(o.ext)).toMatchObject({ verdict: "held_amount", d…
+       |                              ^
+     81|     expect(await blocked(o.orderId)).toBe("provider_dispute");
+     82|     await expect(changeOrderStatus(admin, o.orderId, "preparing")).rej…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com CONTA divergente na aprovação mais recente → held_account; disputa e bloqueio permanecem; zero estorno novo
+AssertionError: expected { …(31) } to match object { verdict: 'held_account', …(1) }
+(29 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
++   "disputeOpen": false,
+    "verdict": "held_account",
+  }
+
+ ❯ tests/db/checkout-pro-review2.test.ts:96:32
+     94|       const o = await disputed();
+     95|       fake.set(o.ext, { status: "approved", ...patch }); await webhook…
+     96|       expect(await obs(o.ext)).toMatchObject({ verdict, disputeOpen: t…
+       |                                ^
+     97|       expect(await blocked(o.orderId)).toBe("provider_dispute");
+     98|       await expectNoNewRefund(o);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com AMBIENTE divergente na aprovação mais recente → held_environment; disputa e bloqueio permanecem; zero estorno novo
+AssertionError: expected { …(31) } to match object { verdict: 'held_environment', …(1) }
+(29 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
++   "disputeOpen": false,
+    "verdict": "held_environment",
+  }
+
+ ❯ tests/db/checkout-pro-review2.test.ts:96:32
+     94|       const o = await disputed();
+     95|       fake.set(o.ext, { status: "approved", ...patch }); await webhook…
+     96|       expect(await obs(o.ext)).toMatchObject({ verdict, disputeOpen: t…
+       |                                ^
+     97|       expect(await blocked(o.orderId)).toBe("provider_dispute");
+     98|       await expectNoNewRefund(o);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D2: idem com IDENTIDADE divergente na aprovação mais recente → held_identity; disputa e bloqueio permanecem; zero estorno novo
+AssertionError: expected { …(31) } to match object { verdict: 'held_identity', …(1) }
+(29 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
++   "disputeOpen": false,
+    "verdict": "held_identity",
+  }
+
+ ❯ tests/db/checkout-pro-review2.test.ts:96:32
+     94|       const o = await disputed();
+     95|       fake.set(o.ext, { status: "approved", ...patch }); await webhook…
+     96|       expect(await obs(o.ext)).toMatchObject({ verdict, disputeOpen: t…
+       |                                ^
+     97|       expect(await blocked(o.orderId)).toBe("provider_dispute");
+     98|       await expectNoNewRefund(o);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D4: retenção ANTERIOR (valor divergente) + mediação → resposta posterior 'boa' e atual NÃO desfaz a retenção nem encerra a disputa
+AssertionError: expected { …(31) } to match object { verdict: 'held_amount', …(1) }
+(29 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "disputeOpen": true,
++   "disputeOpen": false,
+    "verdict": "held_amount",
+  }
+
+ ❯ tests/db/checkout-pro-review2.test.ts:120:30
+    118|     expect(await obs(o.ext)).toMatchObject({ verdict: "held_amount", d…
+    119|     fake.set(o.ext, { status: "approved", amountCents: o.total }); awa…
+    120|     expect(await obs(o.ext)).toMatchObject({ verdict: "held_amount", d…
+       |                              ^
+    121|     expect(await blocked(o.orderId)).not.toBeNull();
+    122|     await expectNoNewRefund(o);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/checkout-pro-review2.test.ts > D — encerramento de disputa exige cobrança VALIDADA > D5: SQL direto não encerra disputa com veredito retido (nem retendo e encerrando na mesma escrita); controle ligado encerra
+AssertionError: expected 'ACEITO' to match /checkout_charge_dispute_close_unproven/
+
+- Expected: 
+/checkout_charge_dispute_close_unproven/
+
++ Received: 
+"ACEITO"
+
+ ❯ tests/db/checkout-pro-review2.test.ts:132:64
+    130|     fake.set(h.ext, { status: "in_mediation", amountCents: h.total + 1…
+    131|     expect(await obs(h.ext)).toMatchObject({ verdict: "held_amount", d…
+    132|     expect(await upd(h.ext, `dispute_open = false, ${newer}`)).toMatch…
+       |                                                                ^
+    133|     expect(await upd(h.ext, `dispute_open = false, verdict = 'linked',…
+    134|     expect((await obs(h.ext)).disputeOpen).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  14:25:41
+   Duration  5.45s (transform 894ms, setup 33ms, collect 1.17s, tests 3.98s, environment 0ms, prepare 57ms)
+

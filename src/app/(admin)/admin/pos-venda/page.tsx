@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listAfterSales } from "@/modules/after-sales/after-sales.service";
 import { reasonLabel, STATUS_PUBLIC, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
@@ -14,7 +14,7 @@ const TONE: Record<AfterSalesStatus, "warning" | "info" | "success" | "neutral">
 
 /** Fila de solicitações de cancelamento/devolução + devoluções operacionais. Mais antigas primeiro (quem espera há mais tempo). */
 export default async function AfterSalesQueue({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const r = await listAfterSales(user, sp);
   const tabs = [{ v: "acao", l: "Precisa de ação" }, { v: "ativas", l: "Em aberto" }, { v: "devolucao", l: "Devoluções" }, { v: "open", l: "Recebidas" }, { v: "under_review", l: "Em análise" },

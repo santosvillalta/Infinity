@@ -85,14 +85,14 @@ Compatibilidade de schema **não** torna uma imagem elegível. Não são elegív
 
 Se alguma premissa mudar, parar e reportar.
 
-## 4. Limitações e riscos residuais (registrados em `RISK_REGISTER.md`, R-51 a R-59 e R-72)
+## 4. Limitações e riscos residuais (registrados em `RISK_REGISTER.md`, R-51 a R-59 e R-72; o antigo R-50 é o R-71)
 
 - **Limitadores em memória, por processo:** com várias instâncias, a cota se multiplica. Os limites de pedir e validar são compartilhados entre pedido e orçamento.
 - **Permissão bearer:** quem tiver o cookie acessa aquele orçamento por até 24 h. Não há revogação individual; só expira ou cai com a troca de destinatário.
 - **Envio de e-mail não durável:** a emissão e o envio rodam em segundo plano, sem fila nem nova tentativa. Se o processo cair ou o e-mail falhar, o cliente pede outro código (os limites permitem). A entrega real depende do provedor configurado (Resend); em dev/E2E, o e-mail vai para `storage/dev-outbox`.
 - **Diferença de tempo na validação (resíduo medido, não eliminado):** na configuração final **durável**, pela action HTTP em localhost, com 600 amostras por caso (duas rodadas de 300), sobra +0,53 ms para "código ativo com código errado × e-mail errado" (AUC 0,54, IC [+0,15, +0,81]). "E-mail confere sem código" e "número existe" não se distinguem (IC cruza 0). A exploração prática é estimada, não provada impossível. Detalhes e limites em §5.
 - **Sem política de IP (`none`):** não há limite por IP nos fluxos de orçamento; o custo de banco de validações em massa fica limitado só pelos limites por e-mail e por código. Com política configurada, entrada abusiva não desliga o limite (R3b). O login do **painel** (`resolveClientIp`) ainda trata header recusado como "sem IP" (R-57, preexistente, fora do escopo).
-- **Pedidos (fora do escopo; antigo R-50 deste trilho, hoje R-71 — correção no PR #21, permissão assinada; pela ordem da fila, entra na `main` antes deste trilho):** o cookie `infinity_orders` guarda UUIDs **sem assinatura**; quem conhece o UUID de um pedido fabrica o cookie e abre `/pedido/[id]`.
+- **Pedidos (fora do escopo; antigo R-50 deste trilho, hoje R-71 — corrigido pelo PR #21 com permissão assinada, já na `main`):** o cookie `infinity_orders` guarda UUIDs **sem assinatura**; quem conhece o UUID de um pedido fabrica o cookie e abre `/pedido/[id]`.
 - **Itens do orçamento:** ~~edição concorrente com a conversão não serializada~~ — fechado: as edições do painel travam a linha do orçamento (#13) e, desde a revisão de 10/10, a conversão em pedido também (R-56).
 
 ## 5. Medição de tempo da validação (local — não roda no CI; revisões sobre 0acd5dd e 7d191cc)

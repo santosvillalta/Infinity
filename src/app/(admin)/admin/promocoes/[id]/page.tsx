@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
 import { draftOf, getPromotion, previewPromotion } from "@/modules/promotions/promotions.service";
@@ -29,7 +29,7 @@ const REC_TONE = { insufficient: "neutral", continue: "success", adjust: "warnin
  * (recomendação determinística). Ações com barreira (classe + reversibilidade + confirmação). Nada muda sem confirmação.
  */
 export default async function PromotionDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const now = new Date();
   const p = await getPromotion(user, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });

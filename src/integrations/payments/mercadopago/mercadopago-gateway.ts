@@ -97,6 +97,31 @@ export function classifyTransportError(e: unknown): GatewayCallError {
   return new GatewayCallError(code.startsWith("not_sent_") ? "not_executed" : "unknown", code);
 }
 
+export type MercadoPagoHttp = { accessToken: string | undefined; fetchImpl: typeof fetch; timeoutMs: number };
+/**
+ * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
+ * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
+ * UMA requisição: nenhum retry automático aqui (o SDK oficial repete 429/5xx/erro de rede — este código não usa o SDK).
+ * Compartilhada pela cobrança direta e pelo Checkout Pro.
+ */
+export async function mercadoPagoRequest<T>(http: MercadoPagoHttp, path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
+  if (!http.accessToken) return null;
+  const { idempotencyKey, ...rest } = init;
+  let res: Response;
+  try {
+    res = await http.fetchImpl(`https://api.mercadopago.com${path}`, {
+      ...rest,
+      signal: AbortSignal.timeout(http.timeoutMs),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${http.accessToken}`, ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}), ...(rest.headers ?? {}) },
+    });
+  } catch (e) { throw classifyTransportError(e); }
+  let text: string;
+  try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
+  if (!res.ok) throw classifyHttpFailure(res.status);
+  if (!text) return null;
+  try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
+}
+
 /**
  * O que guardamos do pagamento (26A.7 — minimização): só o operacional. O objeto do MP traz e-mail/CPF do pagador,
  * nome do titular e dígitos do cartão — nada disso é necessário para conciliar, então não é persistido.
@@ -112,26 +137,9 @@ export class MercadoPagoGateway implements PaymentGateway {
     private readonly timeoutMs: number = env.PAYMENT_GATEWAY_TIMEOUT_MS) {}
   isConfigured() { return !!this.accessToken; }
 
-  /**
-   * Chamada HTTP com TEMPO MÁXIMO (26C.3 — `PAYMENT_GATEWAY_TIMEOUT_MS`) e falha CLASSIFICADA (`GatewayCallError`): o chamador
-   * decide o efeito financeiro pela classificação, nunca pela mensagem. Nada de corpo/cabeçalho do gateway vai para o erro.
-   */
-  private async call<T>(path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
-    if (!this.accessToken) return null;
-    const { idempotencyKey, ...rest } = init;
-    let res: Response;
-    try {
-      res = await this.fetchImpl(`https://api.mercadopago.com${path}`, {
-        ...rest,
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.accessToken}`, ...(idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {}), ...(rest.headers ?? {}) },
-      });
-    } catch (e) { throw classifyTransportError(e); }
-    let text: string;
-    try { text = await res.text(); } catch (e) { throw res.ok ? new GatewayCallError("unknown", transportCode(e) === "timeout" ? "timeout" : "response_lost", res.status) : classifyHttpFailure(res.status); }
-    if (!res.ok) throw classifyHttpFailure(res.status);
-    if (!text) return null;
-    try { return JSON.parse(text) as T; } catch { throw new GatewayCallError("unknown", "invalid_response", res.status); }
+  /** Chamada HTTP única (sem retry) com tempo máximo e falha classificada — `mercadoPagoRequest`. */
+  private call<T>(path: string, init: RequestInit & { idempotencyKey?: string }): Promise<T | null> {
+    return mercadoPagoRequest<T>({ accessToken: this.accessToken, fetchImpl: this.fetchImpl, timeoutMs: this.timeoutMs }, path, init);
   }
 
   private toResult(p: MpPayment): PaymentResult {
@@ -206,11 +214,17 @@ export class MercadoPagoGateway implements PaymentGateway {
    * operação lógica nunca vira dois estornos no gateway. O SDK oficial repete este POST com a MESMA chave em erro de rede e
    * 429/5xx — ou seja, para o Mercado Pago esses casos são "pode ter acontecido", nunca "não aconteceu".
    * Aqui NÃO há retry automático: resultado desconhecido volta como `GatewayCallError("unknown")` e a conciliação consulta.
+   * R-38: "não executado" só com PROVA — a requisição nem saiu (DNS/conexão recusada ou não estabelecida) ou falhou a
+   * validação LOCAL do id (nada enviado). Qualquer resposta HTTP de erro (400/401/403/404/422 inclusive) chegou ao servidor e
+   * nenhuma documentação integral consultável prova que ela garante "nenhum estorno executado" ⇒ desconhecido (saldo reservado).
    */
   async refund(externalId: string, amountCents?: number, idempotencyKey?: string): Promise<RefundResult> {
     if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
     const r = await this.call<MpRefund>(`/v1/payments/${externalId}/refunds`, {
       method: "POST", body: JSON.stringify(amountCents != null ? { amount: amountCents / 100 } : {}), idempotencyKey: idempotencyKey ?? `refund-${externalId}-${amountCents ?? "full"}`,
+    }).catch((e: unknown) => {
+      if (e instanceof GatewayCallError && e.outcome === "not_executed" && e.httpStatus != null) throw new GatewayCallError("unknown", e.code, e.httpStatus);
+      throw e;
     });
     // 2xx sem estorno identificável: o pedido chegou e pode ter sido executado — nunca "falhou"
     const parsed = r ? parseRefund(r) : null;
@@ -224,7 +238,11 @@ export class MercadoPagoGateway implements PaymentGateway {
     if (!MP_PAYMENT_ID.test(externalId)) throw new GatewayCallError("not_executed", "invalid_payment_id");
     const list = await this.call<unknown>(`/v1/payments/${externalId}/refunds`, { method: "GET" });
     if (!Array.isArray(list)) throw new GatewayCallError("unknown", "invalid_response");
-    return list.map((x) => parseRefund(x as MpRefund)).filter((x): x is ProviderRefund => x != null);
+    // R-38: um item ilegível (sem id/valor) é um estorno que NÃO sabemos quanto devolveu — descartá-lo tornaria a lista
+    // incompleta e o teto/conciliação calculariam a menos. Lista incompleta ⇒ consulta inconclusiva (nada é decidido).
+    const parsed = list.map((x) => parseRefund(x as MpRefund));
+    if (parsed.some((x) => x == null)) throw new GatewayCallError("unknown", "incomplete_list");
+    return parsed as ProviderRefund[];
   }
 
   async cancel(externalId: string): Promise<void> {
