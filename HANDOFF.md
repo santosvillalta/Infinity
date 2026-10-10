@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 06:02 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 06:08 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -37,7 +37,7 @@ revisão se precisar):
 | [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção + `.dockerignore` completo | `claude/fix-docker-build` | `74bdb8f` | rodando (15f37b0 verde) | revisão: APROVADO COM RESSALVAS → ressalvas aplicadas em `74bdb8f` (validado no Docker) → merge quando o CI ficar verde |
 | [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro + "só Checkout Pro" | `claude/checkout-pro-sessions` | `51246ca` | rodando | aguardando revisão; falta incorporar a `main` depois de #20/#21/#22 |
 | (sem PR ainda) demonstração local em Docker | `claude/local-demo-docker` | `f9c977f` (sobre `5afe3d4`) | — | abrir PR depois do merge do #9 (rebase sobre a `main`) |
-| #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` → `claude/quote-email-lookup` → `claude/quote-request-experience` | — | — | integrar depois do #9 |
+| #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` (`99e58a4`) → `claude/quote-email-lookup` (`e3800f5`) → `claude/quote-request-experience` (`45da8f7`) | verdes | revisão: APROVADO COM RESSALVAS (ver §3 passo 4) | corrigindo A1/A2/A4/A5 antes de integrar (depois do #9) |
 | #11 skill de revisão visual (docs do Codex) | `codex/visual-accessibility-review-skill` | — | — | merge simples depois |
 | #15 → #17 → #19 IA | — | — | — | **estacionados** (decisão do dono); não integrar |
 
@@ -101,7 +101,15 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 3. **#9:** na branch do #9, `git merge origin/main`. Conflitos esperados: `docs/RISK_REGISTER.md`, `docs/CURRENT_STATE.md`, `NEXT_STEPS`. A rota `retorno-mp` usa `parseOwnedOrders` e é compatível com o R-71. Depois:
    - rodar typecheck, lint, Vitest completo (**sozinho**, sem build em paralelo), build, `pnpm test:e2e` (`main` + `endereco`) e a suíte `checkout-pro` (`E2E_SUITE=checkout-pro`; confira `scripts/e2e/run.sh` do #9);
    - push, CI verde, merge.
-4. **Trilho do orçamento:**
+4. **Trilho do orçamento** — revisão Fable (06:05) = APROVADO COM RESSALVAS. Corrigir ANTES de integrar (testes antes/depois):
+   - **A1 (média):** `placeOrderFromQuote` (`checkout.service.ts` ~L330) lê itens FORA da transação e sem trava → `SELECT … FROM quotes WHERE id FOR UPDATE` + reler itens dentro da transação + `expectedFrom` no `convertAction`; atualizar R-56;
+   - **A2 (média):** `requestQuoteAction` sem Origin/limite → `requestHasAllowedOrigin()` + limites por e-mail e IP (config em `customerAccount.rate`); registrar R-72;
+   - **A4 (baixa):** `quote-access.ts` parse deduplica antes do MAC → aceitar se ALGUMA entrada assina;
+   - **A5 (baixa):** `expectedFrom` obrigatório nas actions do painel (ausente = conflito);
+   - **A3 (média, doc):** `CLIENT_IP_SOURCE` é pré-condição de lançamento → ampliar R-52;
+   - A6/A7 (doc/dívidas) → RISK_REGISTER, `PROJECT_CONTEXT` §11g, `.env.example` `QUOTE_PUBLIC_ACCESS`.
+   Conflito SEMÂNTICO com o R-71: o merge "limpo" de `customer-auth.service.ts` remove `import { env }` que o trilho usa (`quotePublicAccessOpen`) → manter o import.
+
    - na branch do #10, `git merge origin/main`;
    - resolver conflitos: o único previsto é `RISK_REGISTER` (o R-50 do trilho vira **R-71**, já na main: remover a linha duplicada do trilho e trocar as referências; manter R-51–R-57);
    - `quote-access.ts`: trocar o import de `accessGrantMac` para `@/lib/access-grant` e apagar a cópia em `customer-auth.service.ts`;
