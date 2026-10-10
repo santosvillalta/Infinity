@@ -46,8 +46,8 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Atendimento, pós-venda (painel) | PRONTO | E2E `stage26`, `stage26a`, `pos-compra` |
 | | Upload de imagem de produto | RESSALVA | R-10 |
 | CORE | Orders, OrderItems | PRONTO | idempotência, clique duplo, snapshot |
-| | Payments | RESSALVA | R-06 (homologação real); R-12 resolvido para o MP (26C.3); R-37 resolvido no código (29/09 — tentativa + conciliação + liquidação atômica + exceções; fechamento com o CI do PR); R-40 (validade do Pix × reserva) |
-| | Refunds | PRONTO NA ARQUITETURA / RESSALVA | R-03 resolvido (26C.3: `unknown` reserva o teto + conciliação); falta homologar com o MP real (R-06) |
+| | Payments | RESSALVA | **Só Checkout Pro** desde 10/10 (PR #9; decisão do dono): a loja cria a sessão (preferência) e o cliente paga na página do Mercado Pago; a cobrança direta fica desligada e é recusada no servidor. Falta a homologação real (R-06: contratos K1–K8 de `CHECKOUT_PRO.md`); produção bloqueada até K1/K6. R-37/R-38 integrados; R-40 (validade do Pix × reserva) |
+| | Refunds | PRONTO NA ARQUITETURA / RESSALVA | Checkout Pro: estorno **só no painel do Mercado Pago** (A-10); a loja lê e mostra (R-45). R-03 resolvido (26C.3); falta homologar com o MP real (R-06) |
 | | Reservations, InventoryMovements | PRONTO | concorrência e última unidade provadas |
 | | Shipments, Tracking, Returns | RESSALVA | fluxo provado com fixture; sem provider real de rastreio/etiqueta |
 | | Notifications | RESSALVA | R-07, R-11 |
@@ -58,7 +58,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Resend | BLOQUEADO | R-07 |
 | | Storage | RESSALVA | local em volume (1 instância); S3/R2 pronto no código, não exercitado |
 | | Mercado Livre (leitura) | PRONTO (opcional) | importação por arquivo |
-| INFRA | PostgreSQL, migrations | PRONTO | 20/20; drift conhecido documentado |
+| INFRA | PostgreSQL, migrations | PRONTO | 37 na `main` (10/10); drift conhecido documentado |
 | | Backups | BLOQUEADO | R-04 (arquivos, criptografia, offsite) |
 | | Restore | PRONTO (banco) | provado 28/09 |
 | | Jobs | PRONTO | runner com advisory locks; 7 jobs |
@@ -66,28 +66,28 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Logs | RESSALVA | R-16 |
 | | Monitoring | BLOQUEADO | R-23 |
 | | CI | PRONTO | R-05 resolvido: run 36508494768 verde (commit `d8a5554`); proteção do `main` pendente (recomendação) |
-| | Build / deploy | RESSALVA | Dockerfile + compose; proxy HTTPS não documentado (R-01) |
+| | Build / deploy | RESSALVA | Dockerfile volta a montar (PR #22); demonstração local no Docker (PR #27); proxy HTTPS não documentado (R-01); cadeia de suprimentos da imagem (R-78, R-79) |
 
-## PAYMENT DATA FLOW
+## PAYMENT DATA FLOW (Checkout Pro — a ÚNICA forma de pagamento desde 10/10/2026)
 ```
-Browser ──(Pix/boleto: nada sensível)──────────────► Infinity (server action: orderId, método)
-Browser ──(cartão, QUANDO ativado: SDK/Bricks MP)──► Mercado Pago ──token──► Browser ──cardToken──► Infinity
-Infinity ──(valor DO PEDIDO, token, e-mail/nome/CPF do pagador)──► Mercado Pago /v1/payments
-Mercado Pago ──(webhook: só id + assinatura)──► Infinity ──(consulta GET /v1/payments/{id})──► status/valor
+Browser ──(clique "Pagar com Mercado Pago": só orderId)──► Infinity (server action; dono do pedido conferido — R-71)
+Infinity ──(valor DO PEDIDO, prazo, external_reference exclusiva)──► Mercado Pago /checkout/preferences ──link──► Browser
+Browser ──(cartão / Pix digitados NA PÁGINA DO MERCADO PAGO)──► Mercado Pago   (a Infinity nunca vê dado de cartão)
+Mercado Pago ──(webhook: só id + assinatura; retorno do navegador; consulta periódica)──► Infinity
+Infinity ──(consulta GET por id: valor, moeda, conta, ambiente, referência conferidos)──► liquida o pedido UMA vez
 ```
-Campos de pagamento que a Infinity **persiste** (`payments`): `gateway`, `method`, `status`, `amount_cents`, `installments`,
-`external_id`, `gateway_fee_cents`, `net_cents`, `pix_qr_code`, `pix_qr_base64`, `pix_expires_at`, `boleto_url`,
-`boleto_barcode`, `card_brand`, `card_last4`. `payment_transactions.raw` = `safeRaw` (id, status, status_detail, valor,
-moeda, método, tipo, parcelas, datas, live_mode). `webhook_inbox` = tipo/ação/id + `x-request-id`.
-**Nunca**: PAN, CVV, validade, titular, e-mail/CPF do pagador vindos do MP. Nenhum dado sensível desnecessário
-encontrado → nenhum CRITICAL. Hoje o cartão está DESLIGADO na interface; antes de ligar: revisão completa do fluxo
-Bricks (tokenização no navegador, CSP para `sdk.mercadopago.com`, sem campos próprios de cartão).
+Campos que a Infinity **persiste**: sessão (`checkout_sessions`: preferência, referência, prazo, conferência de conta e ambiente) e
+observações de cobrança (`checkout_charge_observations`: id, veredito, status, valor, `live_mode`, `is_test`, meio,
+parcelas, disputa); `payments` só para a cobrança vinculada. **Nunca**: PAN, CVV, validade, titular. A cobrança DIRETA
+(Pix/boleto pela loja, cartão por Bricks) existe no código, mas fica **desligada** (`PAYMENT_DIRECT_CHARGE_ENABLED=false`)
+e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o acompanhamento do R-73. Detalhes:
+[`CHECKOUT_PRO.md`](CHECKOUT_PRO.md).
 
 ## Launch gates
 | Gate | Critério | Estado |
 |---|---|---|
 | G-SECURITY | Nenhum CRITICAL aberto; R-01 corrigido E configurado (`CLIENT_IP_SOURCE` + origin sem acesso direto); senha do admin trocada | **Aberto** (código de R-01 pronto; configuração de produção pendente) |
-| G-PAYMENT | Pix/boleto homologados no sandbox MP com domínio real; webhook recebido e validado; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED); R-37 resolvido no código (fechamento com o CI do PR); incluir R-40 na homologação |
+| G-PAYMENT | Checkout Pro homologado com contas de teste e domínio real (contratos K1–K8 de `CHECKOUT_PRO.md`; roteiro `HOMOLOGACAO_R06.md` §11); webhook recebido e validado; K1/K6 comprovados por mudança de código revisada antes de produção; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED); R-37 resolvido no código (fechamento com o CI do PR); incluir R-40 na homologação |
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
