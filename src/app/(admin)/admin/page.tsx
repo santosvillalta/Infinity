@@ -10,6 +10,7 @@ import { STATE_LABEL } from "@config/attention";
 import { money, pct } from "@/components/admin/finance-ui";
 import { PageHeader, Section, Card, Feedback, EmptyState, ButtonLink, Badge, Select, Button, inputClass } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
+import { todoView, type NavBadge } from "@/components/admin/todo-model";
 import { SeverityBadge, Delta, qs } from "@/components/admin/insights-ui";
 import { TrendChart, BarChart, RankBars, SplitBar, FunnelChart } from "@/components/admin/charts";
 
@@ -42,28 +43,26 @@ function ReadingCard({ r }: { r: Reading }) {
 }
 
 /** Prévia UI/UX — "Para fazer agora": as MESMAS contagens dos números do menu (getNavBadges), no topo da Visão geral,
- *  cada uma com o destino da fila. Ordem = dinheiro primeiro, depois cliente esperando, depois operação. */
-const TODO: { href: string; title: string; icon: LucideIcon; cta: string }[] = [
-  { href: "/admin/pedidos", title: "Pagamentos a conferir", icon: ReceiptText, cta: "Conferir" },
-  { href: "/admin/atendimento", title: "Conversas aguardando", icon: MessagesSquare, cta: "Responder" },
-  { href: "/admin/pos-venda", title: "Pós-venda", icon: RotateCcw, cta: "Resolver" },
-  { href: "/admin/operacao", title: "Para despachar", icon: Truck, cta: "Abrir operação" },
-  { href: "/admin/orcamentos", title: "Orçamentos novos", icon: FileText, cta: "Responder" },
-];
-function TodoStrip({ badges }: { badges: Record<string, { count: number; severity: "ok" | "atencao" | "acao"; hint: string }> }) {
-  const items = TODO.filter((t) => badges[t.href]?.count);
-  if (items.length === 0) return (<p className="mb-5 flex items-center gap-2 rounded-xl border border-ad-success/25 bg-ad-success-bg px-4 py-3 text-sm text-ad-success">
-    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />Tudo em dia: nenhum pedido, conversa ou solicitação esperando a equipe.</p>);
+ *  cada uma com o destino da fila (ordem e regras em `todo-model.ts`; aqui só os ícones e o desenho). */
+const TODO_ICON: Record<string, LucideIcon> = { "/admin/pedidos": ReceiptText, "/admin/atendimento": MessagesSquare, "/admin/pos-venda": RotateCcw, "/admin/operacao": Truck, "/admin/orcamentos": FileText };
+function TodoStrip({ badges }: { badges: Record<string, NavBadge> | null }) {
+  const view = todoView(badges);
+  // leitura falhou: aviso neutro — nunca "tudo em dia" por suposição
+  if (view.kind === "erro") return (<p role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-ad-warning/25 bg-ad-warning-bg px-4 py-3 text-sm text-ad-warning">
+    <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />Não consegui carregar as pendências agora. Recarregue a página ou abra as filas pelo menu.</p>);
+  // "em dia" só nas filas que esta pessoa acompanha (as contagens respeitam a permissão de cada uma)
+  if (view.kind === "em-dia") return (<p className="mb-5 flex items-center gap-2 rounded-xl border border-ad-success/25 bg-ad-success-bg px-4 py-3 text-sm text-ad-success">
+    <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />Tudo em dia: nada esperando a equipe nas filas que você acompanha.</p>);
   return (<section aria-labelledby="para-fazer" className="mb-5">
     <h2 id="para-fazer" className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Para fazer agora</h2>
     {/* celular: lista compacta (uma linha por fila, número à direita); a partir de `sm`: cartões com a explicação */}
     <ul className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
-      {items.map((t) => { const b = badges[t.href]; const I = t.icon; const acao = b.severity === "acao";
+      {view.items.map((t) => { const I = TODO_ICON[t.href] ?? ArrowRight; const acao = t.severity === "acao";
         return (<li key={t.href}><Link href={t.href} className={cn("group flex h-full min-h-14 items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors sm:flex-col sm:items-stretch sm:gap-0 sm:p-3",
           acao ? "border-ad-danger/30 bg-ad-danger-bg/60 hover:border-ad-danger/60" : "border-ad-warning/30 bg-ad-warning-bg/60 hover:border-ad-warning/60")}>
           <span className={cn("flex min-w-0 flex-1 items-center gap-2 text-sm font-medium sm:flex-none sm:text-xs", acao ? "text-ad-danger" : "text-ad-warning")}><I aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="truncate">{t.title}</span></span>
-          <span className="text-xl font-semibold tabular-nums tracking-tight sm:mt-1 sm:text-2xl">{b.count}</span>
-          <span className="mt-0.5 hidden text-xs text-ad-ink-2 sm:line-clamp-2">{b.hint}</span>
+          <span className="text-xl font-semibold tabular-nums tracking-tight sm:mt-1 sm:text-2xl">{t.count}</span>
+          <span className="mt-0.5 hidden text-xs text-ad-ink-2 sm:line-clamp-2">{t.hint}</span>
           <span className="inline-flex items-center gap-1 text-xs font-semibold group-hover:underline sm:mt-auto sm:pt-2"><span className="sr-only sm:not-sr-only">{t.cta}</span><ArrowRight aria-hidden="true" className="h-4 w-4 sm:h-3 sm:w-3" /></span>
         </Link></li>); })}
     </ul>
@@ -103,7 +102,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erroPeriodo = e.message; f = periodInput.parse({}); }
   const [ov, bo] = await Promise.all([getOverview(user, f), getBusinessOverview(user, f)]);
   const ops = user.permissions.includes("orders.read") ? await getOperations(user, { filtro: "a_enviar" }) : null;
-  const todo = await getNavBadges(user).catch(() => ({}));
+  const todo = await getNavBadges(user).catch(() => null);                 // null = não deu para ler (≠ "nada pendente")
   const k = ov.kpis;
   const d = (m: string) => `/admin/indicadores/${m}${qs(f)}`;
   const att = k ? await getAttentionSummary(user, {}) : null;
