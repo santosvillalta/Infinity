@@ -96,7 +96,7 @@ describe("R-33 — nenhum código da aplicação lê o IP do header fora de `src
     const walk = (d: string) => { for (const f of readdirSync(d)) { const p = path.join(d, f); if (statSync(p).isDirectory()) { if (f !== "generated" && f !== "__tests__") walk(p); } else if (/\.tsx?$/.test(f)) files.push(p); } };
     walk(root);
     const offenders = files
-      .filter((f) => !f.endsWith(path.join("lib", "client-ip.ts")) && !f.endsWith(path.join("ops", "readiness.ts")))
+      .filter((f) => !["src/lib/client-ip.ts", "src/modules/ops/readiness.ts"].includes(path.relative(process.cwd(), f).split(path.sep).join("/")))   // caminho EXATO (R-82)
       .filter((f) => { const s = readFileSync(f, "utf8"); return /\.get\(\s*["'](x-forwarded-for|x-real-ip)["']\s*\)/i.test(s) || /\brequestIp\(\)/.test(s); })
       .map((f) => path.relative(process.cwd(), f));
     expect(offenders).toEqual([]);

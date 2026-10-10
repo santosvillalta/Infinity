@@ -31,6 +31,9 @@ function withPolicy(source: "none" | "x-forwarded-for", hops = 1) { Object.assig
 let seq = 0;
 const spoof = () => `198.51.100.${(++seq % 250) + 1}`;               // o que o visitante escreve à esquerda
 const LIMIT = /Muitas tentativas/;
+/** Código sem comentários: as checagens estáticas não podem ser satisfeitas (nem acusadas) por texto de comentário. */
+const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/.*$/gm, "$1");
+const rel = (f: string) => path.relative(process.cwd(), f).split(path.sep).join("/");
 
 beforeAll(async () => { await truncateAll(); });
 afterAll(async () => { Object.assign(policy, saved); req.h = {}; await truncateAll(); await db.$disconnect(); });
@@ -48,21 +51,20 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     expect(adminLoginContext!(new Headers({ "user-agent": "u".repeat(400) })).userAgent).toHaveLength(300);
     withPolicy("none");
     expect(adminLoginContext!(new Headers({ "x-forwarded-for": "203.0.113.50" }))).toEqual({ ip: null, limitKey: null, userAgent: null });
-    withPolicy("none");
   });
 
   it("o `authorize` do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
-    const src = readFileSync(path.resolve("src/lib/auth.ts"), "utf8");
-    expect(src).toMatch(/loginWithCredentials\(\s*credentials\s*,\s*adminLoginContext\(\s*request\.headers\s*\)\s*\)/);
+    const src = code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"));
+    expect(src).toMatch(/loginWithCredentials\(\s*credentials\s*,\s*adminLoginContext\(\s*request\.headers\s*\)\s*,?\s*\)/);
     expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);                // nada montado à mão no auth.ts
   });
 });
 
 /** Nomes de header de IP; como texto literal só podem aparecer onde são VALOR da política. */
-const IP_HEADER_LITERAL = /["'`](x-forwarded-for|x-real-ip|forwarded|cf-connecting-ip|true-client-ip|x-client-ip)["'`]/i;
+const IP_HEADER_LITERAL = /["'`](?:[\w-]+-)?(?:forwarded-for|real-ip|client-ip|connecting-ip)["'`]|["'`]forwarded["'`]/i;
 /** O guarda do #25 (`r33-r57-trusted-ip.test.ts`): só `.get("x-forwarded-for"|"x-real-ip")` com o nome escrito ali. */
 const OLD_GUARD = /\.get\(\s*["'](x-forwarded-for|x-real-ip)["']\s*\)/i;
-const POLICY_VALUE_FILES = [path.join("lib", "client-ip.ts"), path.join("ops", "readiness.ts"), path.join("lib", "runtime-env.ts")];
+const POLICY_VALUE_FILES = ["src/lib/client-ip.ts", "src/modules/ops/readiness.ts", "src/lib/runtime-env.ts"];   // caminho EXATO
 
 describe("R-82 (2) — guarda estático por nome literal de header", () => {
   it("o padrão pega os desvios que o guarda antigo deixava passar (mutação M2 da revisão do #25)", () => {
@@ -73,10 +75,12 @@ describe("R-82 (2) — guarda estático por nome literal de header", () => {
       `headers.get('True-Client-IP')`,
       `const nome = "Forwarded"`,
       `h.get("x-client-ip")`,
+      `h.get("x-vercel-forwarded-for")`, `h.get("fastly-client-ip")`, `h.get("x-cluster-client-ip")`,
     ]) {
       expect(IP_HEADER_LITERAL.test(desvio), desvio).toBe(true);
       expect(OLD_GUARD.test(desvio), `o guarda antigo já pegava: ${desvio}`).toBe(false);   // a lacuna que este item fecha
     }
+    for (const desvio of [`// o proxy acrescenta ao \`X-Forwarded-For\``, `/* "x-real-ip" */`]) expect(IP_HEADER_LITERAL.test(code(desvio)), desvio).toBe(false);   // comentário não acusa
     for (const ok of [`// o proxy confiável acrescenta ao X-Forwarded-For`, `trustedRequestIp()`, `"forwarded-to-team"`]) expect(IP_HEADER_LITERAL.test(ok), ok).toBe(false);
   });
 
@@ -85,10 +89,17 @@ describe("R-82 (2) — guarda estático por nome literal de header", () => {
     const walk = (d: string) => { for (const f of readdirSync(d)) { const p = path.join(d, f); if (statSync(p).isDirectory()) { if (f !== "generated" && f !== "__tests__") walk(p); } else if (/\.(ts|tsx|js|mjs)$/.test(f)) files.push(p); } };
     walk(path.resolve("src"));
     const offenders = files
-      .filter((f) => !POLICY_VALUE_FILES.some((allowed) => f.endsWith(allowed)))
-      .filter((f) => IP_HEADER_LITERAL.test(readFileSync(f, "utf8")))
-      .map((f) => path.relative(process.cwd(), f));
+      .filter((f) => !POLICY_VALUE_FILES.includes(rel(f)))
+      .filter((f) => IP_HEADER_LITERAL.test(code(readFileSync(f, "utf8"))))
+      .map(rel);
     expect(offenders).toEqual([]);
+  });
+
+  it("os arquivos isentos (fora `client-ip.ts`) usam os nomes só como valor da política: não leem headers", () => {
+    for (const f of POLICY_VALUE_FILES.filter((x) => x !== "src/lib/client-ip.ts")) {
+      let src = ""; try { src = code(readFileSync(path.resolve(f), "utf8")); } catch { continue; }   // runtime-env.ts chega com o #30
+      expect(/next\/headers|\.headers\b|headers\.get\(/.test(src), f).toBe(false);
+    }
   });
 });
 
@@ -104,6 +115,14 @@ describe("R-82 (3) — auditoria de login barrado grava a camada, nunca o IP", (
       expect(after?.limit, tail).toBe("ip-conta");
       expect(JSON.stringify(after)).not.toContain(tail.split(":")[0] === "2001" ? "2001" : tail);
     }
+  });
+
+  it("camada do IP (30 falhas de e-mails diferentes no mesmo IP) → `ip`", async () => {
+    const lk = "203.0.113.99";
+    let last = "";
+    for (let i = 0; i < 31; i++) { last = `r82-ip-${++seq}@exemplo.com`; await loginWithCredentials({ email: last, password: "senha-errada-123" }, { ip: null, limitKey: lk, userAgent: null }); }
+    const row = await db.auditLog.findFirst({ where: { action: "auth.login.rate_limited" }, orderBy: { createdAt: "desc" }, select: { after: true } });
+    expect(row?.after).toMatchObject({ email: last, limit: "ip" });
   });
 
   it("camada da conta → `conta`", async () => {
