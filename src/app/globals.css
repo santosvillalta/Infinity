@@ -300,6 +300,7 @@ body { background: var(--background); color: var(--foreground); }
 }
 }
 
-/* Prévia UI/UX (fora do @layer: precisa vencer o utilitário `bottom-5`): com a barra de compra fixa no celular,
-   o botão flutuante do WhatsApp sobe para não ficar escondido atrás dela. */
+/* Prévia UI/UX (fora do @layer: precisa vencer o utilitário `bottom-5`): com uma barra fixa de compra no celular
+   (produto: `purchase-panel`; carrinho: `sticky-total-bar`), o botão flutuante do WhatsApp (`whatsapp-fab`) sobe
+   para não ficar escondido atrás dela. */
 @media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }

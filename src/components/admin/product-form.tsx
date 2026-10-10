@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ActionState } from "@/lib/admin-action";
 import { FieldLabel, inputClass, Button, Alert } from "./ui";
@@ -30,8 +30,17 @@ export function ProductForm({ action, values = {}, categories, brands, mode }: {
   const v = (k: string) => (values[k] == null ? "" : String(values[k]));
   const chk = (k: string) => Boolean(values[k]);
   const check = "h-4 w-4 accent-[var(--ad-accent)]";
+  // campo inválido dentro de um grupo FECHADO: o navegador não consegue mostrar o erro e o envio parece travado.
+  // `invalid` não borbulha, mas passa pela fase de captura do formulário: abre o grupo antes do aviso do navegador.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current; if (!form) return;
+    const open = (e: Event) => { (e.target as HTMLElement).closest("details")?.setAttribute("open", ""); };
+    form.addEventListener("invalid", open, true);
+    return () => form.removeEventListener("invalid", open, true);
+  }, []);
   return (
-    <form action={act} className="grid gap-4 md:grid-cols-2">
+    <form ref={formRef} action={act} className="grid gap-4 md:grid-cols-2">
       {values.id && <input type="hidden" name="$id" value={String(values.id)} />}
       {state.error && <div className="md:col-span-2"><Alert kind="error">{state.error}</Alert></div>}
       {state.ok && <div className="md:col-span-2"><Alert kind="ok">Salvo.</Alert></div>}

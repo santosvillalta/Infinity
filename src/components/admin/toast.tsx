@@ -16,7 +16,8 @@ export function SuccessToast({ text }: { text: string }) {
     } catch { /* sem history: segue */ }
   }, []);
   if (!open) return null;
-  return (<div role="status" aria-live="polite" className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-md items-start gap-2 rounded-xl border border-ad-success/30 bg-ad-raised p-3 text-sm shadow-xl sm:left-auto sm:right-4 sm:mx-0">
+  // no celular fica ACIMA da barra de atalhos do painel (shell.tsx, < md): o aviso só fecha no botão
+  return (<div role="status" aria-live="polite" className="fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 mx-auto md:bottom-3 flex max-w-md items-start gap-2 rounded-xl border border-ad-success/30 bg-ad-raised p-3 text-sm shadow-xl sm:left-auto sm:right-4 sm:mx-0">
     <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ad-success" />
     <p className="min-w-0 flex-1 break-words">{text}</p>
     <button type="button" onClick={() => setOpen(false)} aria-label="Fechar aviso" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-ad-subtle"><X aria-hidden="true" className="h-4 w-4" /></button>
