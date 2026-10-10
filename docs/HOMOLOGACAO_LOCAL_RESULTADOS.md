@@ -76,6 +76,7 @@ Cada item traz a evidência e a correção **sugerida**, para ser confirmada con
 ### A-5 — Estorno `unknown` não tem fluxo de encerramento
 - **Efeito:** 401/403 viram `unknown` e o valor fica reservado, sem tela ou ação administrativa para reconciliar, encerrar ou liberar (limitação conhecida do R-38).
 - **Sugestão:** ação administrativa auditada, com prova externa, para encerrar `unknown`.
+- **Situação (10/10/2026, revisão do PR #9):** a ação de encerramento implementada liberava o valor sem prova de não execução e foi **removida**; o `unknown` continua reservado e só a análise humana é registrada (`CHECKOUT_PRO.md` §16, "Estorno `unknown`: análise humana").
 
 ### A-10 — Decisão de produto: estorno do Checkout Pro só pelo painel do Mercado Pago
 - **Decisão (dono do projeto, 02/10/2026):** para pagamentos do **Checkout Pro**, o estorno é feito **apenas no painel do Mercado Pago**, não pelo admin da Infinity. A Infinity só **lê e reflete** o estorno externo.

@@ -363,7 +363,7 @@ Commits na mesma branch, um por achado; evidência de falha antes/passa depois e
 | A-1 | Retorno do Mercado Pago redireciona para `NEXT_PUBLIC_SITE_URL` (mesmo helper da `back_url`), nunca para a URL interna atrás de proxy/túnel; nenhum cabeçalho de proxy é confiável | `885386b` |
 | A-2 | Com o Checkout Pro oferecido (`checkoutProOffered()`, regra única também da página do pedido), a etapa "Pagamento" só informa: "cartão de crédito … ou Pix, conforme disponível", no Mercado Pago depois de finalizar; nenhum meio é enviado. Desligado = nada muda | `34730f5`, `0c8f5ff` |
 | A-3 | Preferência exclui `ticket`, `debit_card`, `prepaid_card`, `account_money` (decisão do dono). `held_method` continua a defesa. K8 aberto | `cc0bee1` |
-| A-5 | Ação auditada "Encerrar como não executado" para estorno `unknown` SEM id do gateway (ver "Estorno `unknown`: encerramento") | `fb0f652`, `6011423` |
+| A-5 | ~~Ação "Encerrar como não executado"~~ — **revertida na revisão do PR #9** (liberava saldo por ausência/tempo): hoje só "Registrar análise (não libera o valor)" (ver "Estorno `unknown`: análise humana") | `fb0f652`, `6011423`; correção `32b77fe` |
 | A-6 | Sessão do banco da aplicação em UTC (`-c TimeZone=UTC`); `options` na própria `DATABASE_URL` prevalece (comportamento do `pg`, verificado) → readiness `DATABASE_TIMEZONE` confere o fuso efetivo | `4020c92` |
 | A-7 | Readiness: `APP_USR-` não prova conta de produção; com `MP_EXPECTED_ENVIRONMENT=homologation` o item é WARNING (BLOCKED em runtime de produção); `TEST-` segue BLOCKED | `3510d36` |
 | A-8 | Webhook cujo recurso o gateway E a loja não conhecem (404) → 200 sem efeito, evento reprocessável; limite: 2 consultas por evento e 5 por id em 24 h, contando SÓ consultas que deram 404. Recurso que a loja JÁ conhece (cobrança local/observação): nenhum limite e 404 continua 500 (revisão de `a89c0e1`). 401/403/5xx/timeout seguem 500 | `93d1813`, `8225d37`, `93ba8a2`, revisão de `a89c0e1` |
@@ -388,20 +388,29 @@ Commits na mesma branch, um por achado; evidência de falha antes/passa depois e
   estornado e a venda volta ao estoque (pedido não expedido). A solicitação de cancelamento aprovada **não se conclui sozinha** —
   a regra do R-38 exige estorno do ledger ligado à solicitação (nenhuma associação externa é inventada); a equipe a conclui
   ("Concluída"), auditado. **Ainda não provado com o Mercado Pago real: estorno total externo e notificação real de estorno.**
-- **Estornos `unknown` antigos** (criados antes do A-10, como o da homologação) continuam reservados e só saem pela ação do A-5.
+- **Estornos `unknown` antigos** (criados antes do A-10, como o da homologação) continuam reservados; só a conciliação (id do gateway) os resolve.
 
-### Estorno `unknown`: encerramento (A-5)
-Um POST de estorno recusado com status HTTP (ex.: 401) vira `unknown` sem id do gateway; a conciliação nunca o resolve. A ação
-"Encerrar como não executado (com prova)" (painel do pedido/pós-venda, `refunds.execute`) exige justificativa (≥ 20 caracteres),
-referência da prova externa, confirmação, linha `unknown` sem id do gateway e sem revisão, idade ≥ 60 min e uma consulta NOVA e
-bem-sucedida da lista de estornos (gravada como evidência). O teto continua somando todo estorno que o gateway lista sem vínculo
-(`payment_refund_exposure`) — só é liberado o que o Mercado Pago não mostra. Auditoria `refund.unknown_closed`.
+### Estorno `unknown`: análise humana (A-5) — nunca liberação
+Um POST de estorno recusado com status HTTP (ex.: 401), ou executado com a resposta perdida, vira `unknown` sem id do gateway; a
+conciliação nunca o resolve por valor/data (R-38) e o valor fica reservado no teto (`payment_refund_exposure`).
 
-**Recusa por estorno sem vínculo de MESMO valor** (pode ser este; sem id não há prova). Procedimento MANUAL (mesmo texto da tela):
-1) no painel do Mercado Pago, abra o pagamento e confira o estorno de mesmo valor (data, hora e origem); 2) registre o que conferiu
-na observação interna do pedido; 3) não faça outro estorno — o valor continua reservado (o lado seguro); 4) leve o caso ao
-responsável técnico: **a liberação depende de decisão do dono do projeto — não há fluxo no sistema** (limite do R-38,
-`HANDOFF_26C.md`).
+**Revisão do PR #9 (achado A-5, corrigido em `32b77fe`):** a ação anterior "Encerrar como não executado (com prova)" mudava a linha
+para `failed` (liberando o valor) após 60 min + consulta sem estorno sem vínculo de mesmo valor + justificativa. **Nada disso prova
+não execução:** a listagem do Mercado Pago pode ainda não mostrar um estorno executado, e o painel mostra o mesmo. Reprodução com o
+gateway simulado (POST executado, resposta perdida, estorno oculto na listagem, 61 min, justificativa válida): a linha virava `failed`,
+a exposição caía de R$ 40 para 0 e um estorno MANUAL de R$ 100 era aceito — R$ 140 devolvíveis para R$ 100 pagos, também em
+cobrança DIRETA com o Checkout Pro desligado. Evidência antes/depois: `docs/evidence/a5-unknown-no-release/`.
+
+**Regra atual:** sem prova POSITIVA e correlacionada de não execução, a linha continua `unknown`, reservada e conciliável. Não há,
+hoje, contrato do Mercado Pago que forneça essa prova (nenhum fluxo novo foi inventado). A ação "Registrar análise (não libera o
+valor)" (painel do pedido/pós-venda, `refunds.execute`) só grava na auditoria (`refund.unknown_review_noted`) a análise
+(≥ 20 caracteres) e o que foi conferido; a consulta feita nela grava os estornos listados como observação (origem `unknown_review`),
+que passam a contar no teto. Nunca muda status, teto, agenda da conciliação ou efeitos; nunca chama POST. `closeUnknownRefund` e
+`closeUnknownMinAgeMinutes` foram removidos. Linhas antigas `failed` com `operator_closed_not_executed` (se existirem) mantêm o rótulo.
+
+**Liberação de um `unknown` preso:** depende de decisão do dono do projeto, fora do sistema (limite do R-38, `HANDOFF_26C.md`).
+Procedimento: 1) no painel do Mercado Pago, confira o pagamento e os estornos (data, hora, origem); 2) registre a análise na tela;
+3) não faça outro estorno — o valor continua reservado (o lado seguro); 4) leve o caso ao responsável técnico.
 
 ### Revisão independente de `a89c0e1` — correções e riscos registrados
 Evidência (falha antes/passa depois e mutações): `docs/evidence/checkout-pro-homolog-fixes/review-a89c0e1/`. Tudo com Mercado Pago
@@ -410,7 +419,7 @@ SIMULADO; nada aqui comprova contrato real (R-06 e K1–K8 pendentes).
 | Item | O que mudou |
 |---|---|
 | A-8 (média) | O `catch` do 404 respondia 200 e, no 2º 404 do mesmo evento, ENCERRAVA o evento para qualquer recurso: estorno/disputa de pagamento já conhecido notificado durante um 404 transitório se perdia (o reenvio virava "duplicado"). Agora 200/encerramento só para recurso que a loja não conhece (`knownResource`; falha na conferência = conhecido); conhecido → 500 sem a marca de 404, o gateway reenvia |
-| A-5 (média) | Testes para as três guardas de `closeUnknownRefund` que sobreviviam a mutação: recusa com id do gateway (`provider_refund_id`/`legacy`), revalidação do id externo, gravação da evidência `close_unknown`. Código já estava correto |
+| A-5 (média) | Testes para as três guardas de `closeUnknownRefund` que sobreviviam a mutação: recusa com id do gateway (`provider_refund_id`/`legacy`), revalidação do id externo, gravação da evidência `close_unknown`. *(Superado: a ação de encerramento foi removida na revisão do PR #9 — ver "Estorno `unknown`: análise humana"; os mesmos cenários hoje provam que nada é liberado.)* |
 | A-10 (baixa) | Teste da corrida no modo manual (cobrança do Checkout Pro aprovada entre a pré-checagem e a transação — ponto de teste `setRefundPrecheckBarrierForTests`) e contagem de `listRefunds` (a pré-checagem recusa ANTES de consultar o gateway) |
 | Ganchos de teste | `setCheckoutProRefundChannelForTests` e `setRefundPrecheckBarrierForTests` lançam erro com `NODE_ENV=production` |
 

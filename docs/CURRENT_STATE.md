@@ -9,6 +9,8 @@
   `claude/checkout-pro-sessions` (PR #9, Checkout Pro DESLIGADO por padrão) incorporou essa `main` por merge commit;
   base do PR #9 = `main`; migrations: 34 (as 4 do Checkout Pro, `20261016`–`20261019`, só na branch). PR #9 NÃO mergeado;
   R-06 incompleto. O risco "Preferences API" do PR #9 passou de R-41 para R-50 (R-41 = patch do Next, da `main`).
+  Revisão do PR #9, achado A-5 (10/10, `32b77fe`): o encerramento de estorno `unknown` por ausência/tempo foi REMOVIDO (liberava
+  saldo sem prova de não execução); só a análise humana é registrada — `docs/CHECKOUT_PRO.md` §16.
 - 09/10/2026: `main` = `4026a89` (PR #16 backport do #418 via `patches/next@15.5.25.patch`; PR #18 `postgres:16` do
   ECR Public no CI; PR #14 `requireCurrentUser` nas páginas do painel). A branch `claude/affectionate-tesla-k1omga`
   (PR #8, R-38) incorporou essa `main` por merge commit; migrations: 30 (nenhuma nova na `main`). PR #8 integrado depois (`e8d483a`).

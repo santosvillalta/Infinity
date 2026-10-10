@@ -595,7 +595,7 @@ mesma sessão.
 | **Banco em America/Sao_Paulo deslocou horários** — A-6 | Sessão da aplicação em UTC + readiness `DATABASE_TIMEZONE` (§11.2) | Corrigido no código |
 | **Webhook de id desconhecido → 500** (simulação do painel) — A-8 | 200 sem efeito, com limite de consultas (CP-19) | Corrigido no código |
 | **Readiness só reconhecia `TEST-`** — A-7 | `APP_USR-` de teste com homologação declarada = WARNING (§11.2) | Corrigido no código |
-| **Estorno `unknown` preso** (401 sem id) — A-5 | Ação "Encerrar como não executado (com prova)"; recusa explicada se houver estorno sem vínculo de mesmo valor (`CHECKOUT_PRO.md` §16) | Corrigido no código |
+| **Estorno `unknown` preso** (401 sem id) — A-5 | Continua reservado (R-38). A ação de encerramento foi **removida** na revisão do PR #9 (liberava saldo por ausência/tempo); hoje só "Registrar análise (não libera o valor)"; a liberação depende de decisão do dono, fora do sistema (`CHECKOUT_PRO.md` §16) | Reservado; sem liberação automática |
 | Aspas no `.env` → 403 vazio no `curl` | §11.2 | Diagnóstico corrigido |
 
 Continuam **abertos, sem explicação** (não afirmar como provado): `merchant_order` real chegou com 502 e nunca apareceu no túnel nem

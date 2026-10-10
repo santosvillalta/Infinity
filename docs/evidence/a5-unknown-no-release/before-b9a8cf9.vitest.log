@@ -1,0 +1,159 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /var/tmp/pr9-before
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+ ❯ tests/db/a5-unknown-refund-no-release.test.ts (4 tests | 4 failed) 2603ms
+   × A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor 404ms
+     → expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+   × A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos 287ms
+     → expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+   × A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam 253ms
+     → Não foi possível consultar os estornos no Mercado Pago agora. Nada foi alterado — tente de novo.
+   × A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto 313ms
+     → expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+AssertionError: expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "effectsAppliedAt": null,
+-   "failureCode": "timeout",
+-   "nextReconcileAt": 2026-10-10T04:37:41.189Z,
++   "failureCode": "operator_closed_not_executed",
++   "nextReconcileAt": null,
+    "providerRefundId": null,
+-   "status": "unknown",
++   "status": "failed",
+  }
+
+ ❯ operatorReview tests/db/a5-unknown-refund-no-release.test.ts:46:37
+     44|   expect(before).toMatchObject({ status: "unknown", providerRefundId: …
+     45|   const out = await Refunds.recordUnknownRefundReview(admin, refundId,…
+     46|   expect(pick(await row(refundId))).toEqual(before);                  …
+       |                                     ^
+     47|   expect(await exposure(paymentId)).toBe(reserved);                   …
+     48|   expect(await db.auditLog.count({ where: { action: "refund.unknown_cl…
+ ❯ tests/db/a5-unknown-refund-no-release.test.ts:74:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+AssertionError: expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "effectsAppliedAt": null,
+-   "failureCode": "timeout",
+-   "nextReconcileAt": 2026-10-10T04:37:41.505Z,
++   "failureCode": "operator_closed_not_executed",
++   "nextReconcileAt": null,
+    "providerRefundId": null,
+-   "status": "unknown",
++   "status": "failed",
+  }
+
+ ❯ operatorReview tests/db/a5-unknown-refund-no-release.test.ts:46:37
+     44|   expect(before).toMatchObject({ status: "unknown", providerRefundId: …
+     45|   const out = await Refunds.recordUnknownRefundReview(admin, refundId,…
+     46|   expect(pick(await row(refundId))).toEqual(before);                  …
+       |                                     ^
+     47|   expect(await exposure(paymentId)).toBe(reserved);                   …
+     48|   expect(await db.auditLog.count({ where: { action: "refund.unknown_cl…
+ ❯ tests/db/a5-unknown-refund-no-release.test.ts:96:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+DomainError: Não foi possível consultar os estornos no Mercado Pago agora. Nada foi alterado — tente de novo.
+ ❯ Module.closeUnknownRefund src/modules/payments/refunds.service.ts:577:17
+    575|   let list: ProviderRefund[];
+    576|   try { list = await gw.listRefunds(row.payment.externalId); }
+    577|   catch { throw new ConflictError("Não foi possível consultar os estor…
+       |                 ^
+    578| 
+    579|   return db.$transaction(async (tx) => {
+ ❯ operatorReview tests/db/a5-unknown-refund-no-release.test.ts:45:15
+ ❯ tests/db/a5-unknown-refund-no-release.test.ts:112:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+AssertionError: expected { status: 'failed', …(4) } to deeply equal { status: 'unknown', …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "effectsAppliedAt": null,
+-   "failureCode": "timeout",
+-   "nextReconcileAt": 2026-10-10T04:37:42.067Z,
++   "failureCode": "operator_closed_not_executed",
++   "nextReconcileAt": null,
+    "providerRefundId": null,
+-   "status": "unknown",
++   "status": "failed",
+  }
+
+ ❯ operatorReview tests/db/a5-unknown-refund-no-release.test.ts:46:37
+     44|   expect(before).toMatchObject({ status: "unknown", providerRefundId: …
+     45|   const out = await Refunds.recordUnknownRefundReview(admin, refundId,…
+     46|   expect(pick(await row(refundId))).toEqual(before);                  …
+       |                                     ^
+     47|   expect(await exposure(paymentId)).toBe(reserved);                   …
+     48|   expect(await db.auditLog.count({ where: { action: "refund.unknown_cl…
+ ❯ tests/db/a5-unknown-refund-no-release.test.ts:140:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  04:35:38
+   Duration  4.16s (transform 960ms, setup 26ms, collect 1.28s, tests 2.60s, environment 0ms, prepare 53ms)
+
