@@ -1,10 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { ORDERS_COOKIE, addOwnedOrder } from "@/modules/orders/order-access";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { trustedRequestIp } from "@/lib/request-ip";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { placeOrder, CheckoutBlockedError, CheckoutChangedError, getCheckoutSummary, getCheckoutReview, type CheckoutReview } from "@/modules/checkout/checkout.service";
 import { InsufficientStockError } from "@/modules/inventory/inventory.service";
@@ -23,10 +24,8 @@ export type CheckoutState = {
 /** Cotação e revisão podem chamar a transportadora; pedido cria reserva de estoque. Limites por IP (instância única — ver lib/rate-limit). */
 const quoteLimiter = createRateLimiter({ max: 30, windowMs: 60_000 });
 const orderLimiter = createRateLimiter({ max: 10, windowMs: 10 * 60_000 });
-async function clientIp() {
-  const h = await headers();
-  return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
-}
+/** R-33: chave por IP só de origem CONFIÁVEL; sem política (null) o limite por IP é pulado (chave comum trancaria todos). */
+const underIpLimit = async (limiter: typeof quoteLimiter, prefix: string) => { const ip = await trustedRequestIp(); return !ip || limiter.hit(`${prefix}:${ip}`).allowed; };
 const LIMIT = "Muitas tentativas seguidas. Aguarde um minuto e tente de novo.";
 
 export type ShippingOptionView = { id: string; name: string; priceCents: number; priceStatus: "quoted" | "free" | "not_quoted"; etaDays: number | null; estimated: boolean; note: string | null };
@@ -38,7 +37,7 @@ export type ShippingQuoteState =
 export async function checkoutShippingAction(rawZip: string): Promise<ShippingQuoteState> {
   const zip = zipSchema.safeParse(String(rawZip ?? ""));
   if (!zip.success) return { ok: false, field: "zip", message: "Informe um CEP com 8 dígitos." };
-  if (!quoteLimiter.hit(`frete-checkout:${await clientIp()}`).allowed) return { ok: false, field: "limit", message: LIMIT };
+  if (!(await underIpLimit(quoteLimiter, "frete-checkout"))) return { ok: false, field: "limit", message: LIMIT };
   const token = await readCartToken();
   if (!token) return { ok: false, field: "cart", message: "Seu carrinho está vazio." };
   try {
@@ -56,7 +55,7 @@ export type ReviewState = { ok: true; review: CheckoutReview } | { ok: false; fi
 
 /** Etapa "Revisão": valores recalculados no servidor, com o frete RECOTADO a partir do id escolhido. */
 export async function checkoutReviewAction(rawZip: string, shippingOptionId: string | null): Promise<ReviewState> {
-  if (!quoteLimiter.hit(`frete-checkout:${await clientIp()}`).allowed) return { ok: false, field: null, step: 4, message: LIMIT };
+  if (!(await underIpLimit(quoteLimiter, "frete-checkout"))) return { ok: false, field: null, step: 4, message: LIMIT };
   const token = await readCartToken();
   if (!token) return { ok: false, field: "cart", step: 4, message: "Seu carrinho está vazio." };
   try {
@@ -86,7 +85,7 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
     const field = String(path[0] === "contact" || path[0] === "address" ? path[1] ?? path[0] : path[0] ?? "");
     return { error: "Confira os dados informados.", field, step: stepForField(field) };
   }
-  if (!orderLimiter.hit(`pedido:${await clientIp()}`).allowed) return { error: LIMIT, step: 4 };
+  if (!(await underIpLimit(orderLimiter, "pedido"))) return { error: LIMIT, step: 4 };
   const token = await readCartToken();
   if (!token) return { error: "Seu carrinho está vazio.", step: 4, changed: "cart" };
 

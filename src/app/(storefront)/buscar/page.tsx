@@ -2,7 +2,7 @@ import { CatalogView } from "@/components/store/catalog/catalog-view";
 import { SearchTracker } from "@/components/store/catalog/search-tracker";
 import { SEARCH } from "@config/search";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { requestIp } from "@/lib/request-ip";
+import { trustedRequestIp } from "@/lib/request-ip";
 import { sanitizeQueryForAnalytics } from "@/modules/search/sanitize";
 import { issueSearchReceipt } from "@/modules/search/search-receipts";
 import { loadCatalog } from "../c/load-catalog";
@@ -16,7 +16,8 @@ const limiter = createRateLimiter(SEARCH.rate.searchPerIp);
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
   const hasQ = typeof raw.q === "string" && raw.q.trim() !== "";
-  const limited = hasQ && !limiter.hit(`busca:${await requestIp()}`).allowed;
+  const ip = hasQ ? await trustedRequestIp() : null;   // R-33: só origem confiável; null = sem política (sem limite por IP)
+  const limited = !!ip && !limiter.hit(`busca:${ip}`).allowed;
   const { state, result } = await loadCatalog(limited ? { ...raw, q: undefined } : raw);
   // recibo: o que o SERVIDOR mostrou (consulta saneada, sem PII) — base dos eventos de busca
   let searchId: string | null = null;

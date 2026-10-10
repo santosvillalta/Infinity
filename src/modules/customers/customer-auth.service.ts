@@ -58,6 +58,8 @@ const K = {
   signupIp: (ip: string) => `conta-cadastro-ip:${ip}`, signupEmail: (e: string) => `conta-cadastro-email:${e}`, resendEmail: (e: string) => `conta-reenvio-email:${e}`,
   resetIp: (ip: string) => `conta-recuperar-ip:${ip}`, resetEmail: (e: string) => `conta-recuperar-email:${e}`, change: (id: string) => `conta-trocar-senha:${id}`,
 };
+/** R-33: camada de IP só com IP de origem CONFIÁVEL; sem política (null) ficam os limites por e-mail/código/conta. */
+const ipAllowed = (limiter: { hit: (k: string) => { allowed: boolean } }, key: (ip: string) => string, ip: string | null) => !ip || limiter.hit(key(ip)).allowed;
 export function resetCustomerAuthLimitsForTests(ip: string, email?: string, customerId?: string) {
   L.reqIp.reset(K.reqIp(ip)); L.verIp.reset(K.verIp(ip)); L.loginIp.reset(K.loginIp(ip)); L.signupIp.reset(K.signupIp(ip)); L.resetIp.reset(K.resetIp(ip));
   if (email) {
@@ -148,7 +150,7 @@ export type SignupResult = { status: "sent"; ticket: ConfirmationTicket } | Inva
  *    guardada NO CÓDIGO (a conta só recebe a senha ao confirmar);
  *  - conta já confirmada → nenhum código; e-mail avisando "você já tem conta" (entrar / esqueci minha senha).
  */
-export async function signUp(raw: unknown, ctx: { ip: string }): Promise<SignupResult> {
+export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<SignupResult> {
   const r = raw as { name?: unknown; email?: unknown; password?: unknown; confirm?: unknown } | null;
   const name = nameSchema.safeParse(r?.name);
   if (!name.success) return { status: "invalid", field: "name", message: "Informe seu nome." };
@@ -158,7 +160,7 @@ export async function signUp(raw: unknown, ctx: { ip: string }): Promise<SignupR
   const weak = customerPasswordError(password, { email: email.data });
   if (weak) return { status: "invalid", field: "password", message: weak };
   if (password !== r?.confirm) return { status: "invalid", field: "confirm", message: "As senhas não são iguais." };
-  if (!L.signupIp.hit(K.signupIp(ctx.ip)).allowed || !L.signupEmail.hit(K.signupEmail(email.data)).allowed) return { status: "limited" };
+  if (!ipAllowed(L.signupIp, K.signupIp, ctx.ip) || !L.signupEmail.hit(K.signupEmail(email.data)).allowed) return { status: "limited" };
 
   const pending = await hashPassword(password);   // sempre (mesmo custo em todos os casos)
   const ticket = newTicket(email.data);
@@ -178,18 +180,19 @@ export async function signUp(raw: unknown, ctx: { ip: string }): Promise<SignupR
 // ---------------------------------------------------------------- login
 export type LoginResult = { status: "ok"; customerId: string; session: Session } | { status: "unverified"; ticket: ConfirmationTicket } | { status: "invalid" } | { status: "limited" };
 
-export async function logInWithPassword(raw: unknown, ctx: { ip: string }): Promise<LoginResult> {
+export async function logInWithPassword(raw: unknown, ctx: { ip: string | null }): Promise<LoginResult> {
   const r = raw as { email?: unknown; password?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const password = rawPassword(r?.password);
   if (!email.success || !password) return { status: "invalid" };
-  const allowed = [L.loginIpEmail.hit(K.loginIpEmail(ctx.ip, email.data)), L.loginIp.hit(K.loginIp(ctx.ip)), L.loginEmail.hit(K.loginEmail(email.data))].every((h) => h.allowed);
+  const ip = ctx.ip;
+  const allowed = [ip ? L.loginIpEmail.hit(K.loginIpEmail(ip, email.data)) : null, ip ? L.loginIp.hit(K.loginIp(ip)) : null, L.loginEmail.hit(K.loginEmail(email.data))].every((h) => !h || h.allowed);
   if (!allowed) return { status: "limited" };
 
   const c = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, passwordHash: true, emailVerifiedAt: true, deletedAt: true } });
   // sem conta, sem senha (visitante/conta antiga por código) ou excluída: mesmo custo e mesma resposta
   const ok = c?.passwordHash && !c.deletedAt ? await verifyPassword(c.passwordHash, password) : await spendPasswordTime(password);
   if (!ok || !c?.passwordHash) return { status: "invalid" };
-  L.loginIpEmail.reset(K.loginIpEmail(ctx.ip, email.data));
+  if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
   if (!c.emailVerifiedAt) {
     // só quem acertou a senha chega aqui: novo código preso a este navegador
     const ticket = newTicket(email.data);
@@ -217,8 +220,8 @@ export async function resendConfirmation(ticket: { token?: unknown; email?: unkn
 export type ConfirmResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" };
 
 /** Código + navegador certo → e-mail comprovado, senha escolhida aplicada, sessão aberta. */
-export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown } | null, ctx: { ip: string }): Promise<ConfirmResult> {
-  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown } | null, ctx: { ip: string | null }): Promise<ConfirmResult> {
+  if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const code = codeSchema.safeParse((raw as { code?: unknown } | null)?.code); const email = emailSchema.safeParse(ticket?.email);
   if (!code.success || !email.success || !validToken(ticket?.token)) return { ok: false, reason: "invalid" };
   // tentativa errada precisa PERSISTIR (contador) — por isso a validação tem transação própria
@@ -239,10 +242,10 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
 
 // ---------------------------------------------------------------- recuperação / redefinição
 /** "Esqueci minha senha": mesma resposta exista ou não a conta. Código só se houver cadastro com o e-mail. */
-export async function requestPasswordReset(raw: unknown, ctx: { ip: string }): Promise<RequestResult> {
+export async function requestPasswordReset(raw: unknown, ctx: { ip: string | null }): Promise<RequestResult> {
   const email = emailSchema.safeParse((raw as { email?: unknown } | null)?.email);
   if (!email.success) return { status: "invalid", field: "email" };
-  if (!L.resetIp.hit(K.resetIp(ctx.ip)).allowed || !L.resetEmail.hit(K.resetEmail(email.data)).allowed) return { status: "limited" };
+  if (!ipAllowed(L.resetIp, K.resetIp, ctx.ip) || !L.resetEmail.hit(K.resetEmail(email.data)).allowed) return { status: "limited" };
   const c = await db.customer.findUnique({ where: { email: email.data }, select: { deletedAt: true } });
   if (c && !c.deletedAt) await issueCode(email.data, "password_reset");
   return { status: "sent" };
@@ -251,8 +254,8 @@ export async function requestPasswordReset(raw: unknown, ctx: { ip: string }): P
 export type ResetResult = { ok: true } | { ok: false; reason: "invalid" | "limited" } | { ok: false; reason: "password"; field: "password" | "confirm"; message: string };
 
 /** Código + nova senha. Senha trocada, código consumido (sem replay), TODAS as sessões revogadas, e-mail comprovado. */
-export async function resetPassword(raw: unknown, ctx: { ip: string }): Promise<ResetResult> {
-  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+export async function resetPassword(raw: unknown, ctx: { ip: string | null }): Promise<ResetResult> {
+  if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const r = raw as { email?: unknown; code?: unknown; password?: unknown; confirm?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !code.success) return { ok: false, reason: "invalid" };
@@ -322,20 +325,20 @@ export async function getCustomerSecurity(customerId: string) {
 
 // ---------------------------------------------------------------- consulta de pedido sem conta
 /** Mesma resposta exista ou não o pedido/e-mail. Só há código se o número E o e-mail da compra baterem. */
-export async function requestOrderLookupCode(raw: unknown, ctx: { ip: string }): Promise<RequestResult> {
+export async function requestOrderLookupCode(raw: unknown, ctx: { ip: string | null }): Promise<RequestResult> {
   const r = raw as { email?: unknown; orderNumber?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber);
   if (!email.success) return { status: "invalid", field: "email" };
   if (!num.success) return { status: "invalid", field: "order" };
-  if (!L.reqIp.hit(K.reqIp(ctx.ip)).allowed || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
+  if (!ipAllowed(L.reqIp, K.reqIp, ctx.ip) || !L.reqEmail.hit(K.reqEmail(email.data)).allowed) return { status: "limited" };
   const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true, customerSnapshot: true } });
   if (order && String((order.customerSnapshot as { email?: string }).email ?? "").toLowerCase() === email.data) await issueCode(email.data, "order_lookup", { orderId: order.id, orderNumber: num.data });
   return { status: "sent" };
 }
 
-export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string }): Promise<{ ok: true; orderId: string } | { ok: false; reason: "invalid" | "limited" }> {
+export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; orderId: string } | { ok: false; reason: "invalid" | "limited" }> {
   const r = raw as { email?: unknown; orderNumber?: unknown; code?: unknown } | null;
-  if (!L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
+  if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
   const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
