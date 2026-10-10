@@ -115,3 +115,36 @@ describe("rollback de 20261012120000_ai_proposals", () => {
     expect([again.audit, again.ledger, again.chat]).toEqual([before.audit, before.ledger, before.chat]);
   });
 });
+
+// Rollback ISOLADO de 20261013120000_ai_proposals_revoked (roda depois da reaplicação acima: tabela e as duas migrations de volta)
+describe("rollback de 20261013120000_ai_proposals_revoked", () => {
+  const DOWN_REVOKED = readFileSync(path.resolve("docs/rollback/20261013120000_ai_proposals_revoked.down.sql"), "utf8");
+  const state = async () => ({
+    check: (await one<{ d: string }>(c, `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'ai_proposals_close_reason_chk'`)).d,
+    migration: (await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261013120000_ai_proposals_revoked'`)).n,
+    rows: JSON.stringify((await c.query(`SELECT id, status, close_reason FROM ai_proposals ORDER BY id`)).rows),
+  });
+  const runRevokedDown = async () => { try { await c.query(DOWN_REVOKED); return null; } catch (e) { await c.query("ROLLBACK").catch(() => undefined); return (e as Error).message; } };
+
+  it("RECUSA com proposta encerrada como `revoked` — nada muda (CHECK, registro e linhas intactos)", async () => {
+    await c.query(`INSERT INTO ai_proposals (user_id, request_key, tool, tool_version, status, targets, params, preview, observed, blockers, warnings, fingerprint, perms_fingerprint, created_at, expires_at, closed_at, close_reason)
+      VALUES ($1, gen_random_uuid(), 'entrada_estoque', 1, 'cancelled', '[]', '{}', '{}', '{}', '[]', '[]', repeat('b', 64), 'x', now() - interval '1 hour', now() - interval '30 minutes', now(), 'revoked')`, [userId]);
+    const before = await state();
+    expect(before.check).toMatch(/revoked/);
+    expect(await runRevokedDown()).toMatch(/revoked/);
+    expect(await state()).toEqual(before);
+  });
+
+  it("sem dados incompatíveis ⇒ reverte só o motivo `revoked` (CHECK antigo, registro removido); reaplicar funciona", async () => {
+    await c.query(`DELETE FROM ai_proposals WHERE close_reason = 'revoked'`);
+    expect(await runRevokedDown()).toBeNull();
+    const after = await state();
+    expect(after.check).not.toMatch(/revoked/);
+    expect(after.migration).toBe(0);
+    await expect(c.query(`INSERT INTO ai_proposals (user_id, request_key, tool, tool_version, status, targets, params, preview, observed, blockers, warnings, fingerprint, perms_fingerprint, created_at, expires_at, closed_at, close_reason)
+      VALUES ($1, gen_random_uuid(), 'entrada_estoque', 1, 'cancelled', '[]', '{}', '{}', '{}', '[]', '[]', repeat('c', 64), 'x', now() - interval '1 hour', now() - interval '30 minutes', now(), 'revoked')`, [userId])).rejects.toThrow();   // CHECK antigo de volta
+    deploy();
+    const again = await state();
+    expect(again.check).toMatch(/revoked/); expect(again.migration).toBe(1);
+  });
+});

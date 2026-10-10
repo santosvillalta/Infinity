@@ -18,7 +18,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getProposalTool, proposalToolAllowed, type ConversationSelection, type Issue, type PrepareOutcome, type ProposalPreview, type Target } from "./proposal-tools";
-import { canonicalJson, fmtStore, proposalFingerprint } from "./proposal-model";
+import { canonicalJson, fmtStore, proposalFingerprint, type Evidence } from "./proposal-model";
 import { permsFingerprint } from "./session";
 
 export type ProposalStatus = "awaiting_confirmation" | "expired" | "cancelled";
@@ -60,14 +60,25 @@ export async function conversationSelection(user: SessionUser, conversationId: s
   return null;
 }
 /**
- * Textos do PRÓPRIO usuário nesta conversa (perguntas não vencidas que ele ainda pode ver) + a pergunta atual — a
- * EVIDÊNCIA contra a qual os argumentos do modelo são conferidos (datas, quantidade, SKU, percentual, margem, motivo).
+ * EVIDÊNCIA contra a qual os argumentos do modelo são conferidos (ver `Evidence` em proposal-model.ts):
+ *  - `current`: a pergunta atual;
+ *  - `chain`: a CONTINUAÇÃO da mesma operação pendente — perguntas imediatamente anteriores desta conversa cujo resultado
+ *    foi um ESCLARECIMENTO da MESMA ferramenta (mais recente primeiro), que o usuário ainda pode ver. Para no primeiro
+ *    turno que não é isso (proposta já preparada = operação ENCERRADA; outra ferramenta; consulta; recusa).
+ * Sem conversa (Nova conversa) ⇒ só a pergunta atual.
  */
-export async function conversationTexts(user: SessionUser, conversationId: string | null, now: Date, current: string): Promise<string[]> {
-  if (!conversationId) return [current];
-  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId: user.id, permsFingerprint: permsFingerprint(user), expiresAt: { gt: now } },
-    orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true } });
-  return [current, ...rows.map((r) => r.question)];
+type PlanItem = { tool?: string; kind?: string };
+export async function conversationEvidence(user: SessionUser, conversationId: string | null, now: Date, current: string, toolName: string, excludeId?: string): Promise<Evidence> {
+  if (!conversationId) return { current, chain: [] };
+  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId: user.id, permsFingerprint: permsFingerprint(user), status: { in: ["answered", "refused", "failed", "cancelled"] }, expiresAt: { gt: now }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true, plan: true, result: true } });
+  const chain: string[] = [];
+  for (const r of rows) {
+    const prop = Array.isArray(r.plan) ? (r.plan as PlanItem[]).find((p) => p.kind === "proposta") : undefined;
+    if (!prop || prop.tool !== toolName || (r.result as { kind?: string } | null)?.kind !== "clarify") break;
+    chain.push(r.question);
+  }
+  return { current, chain };
 }
 
 // ------------------------------------------------------------------ autorização ATUAL (revisão do PR #19)
@@ -182,8 +193,8 @@ export async function prepareFromChat(user: SessionUser, p: { tool: string; args
   if (!tool || !proposalToolAllowed(user, tool)) return { kind: "refuse", message: "Essa proposta não está disponível para o seu acesso." };
   const args = tool.input.safeParse(p.args ?? {});
   if (!args.success) return { kind: "clarify", missing: [], message: "Não consegui montar a proposta com o que foi pedido. Reformule dizendo exatamente o produto, a quantidade ou o desconto e o período." };
-  const [texts, selection] = await Promise.all([conversationTexts(user, p.conversationId, p.now, p.question), conversationSelection(user, p.conversationId, p.now)]);
-  const out = await tool.prepare({ user, now: p.now, texts, selection }, args.data);
+  const [evidence, selection] = await Promise.all([conversationEvidence(user, p.conversationId, p.now, p.question, tool.name, p.chatRequestId), conversationSelection(user, p.conversationId, p.now)]);
+  const out = await tool.prepare({ user, now: p.now, evidence, selection }, args.data);
   if (out.kind !== "ready") return out;
   return persistChecked(user, tool, out, { requestKey: p.requestKey, conversationId: p.conversationId, chatRequestId: p.chatRequestId }, p.now);
 }
@@ -284,7 +295,7 @@ export async function reprepareProposal(user: SessionUser, raw: unknown, now = n
   const params = Object.fromEntries(Object.entries((r.params ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
   const args = tool.input.safeParse(params);
   if (!args.success) return { kind: "refuse", message: "Não foi possível preparar de novo esta proposta. Peça de novo na conversa." };
-  const out = await tool.prepare({ user, now, texts: [], selection: null, reprepare: true }, args.data);
+  const out = await tool.prepare({ user, now, evidence: { current: "", chain: [] }, selection: null, reprepare: true }, args.data);
   if (out.kind !== "ready") return out;
   return persistChecked(user, tool, out, { requestKey, conversationId: r.conversationId, chatRequestId: null, supersedes: r.id }, now);
 }

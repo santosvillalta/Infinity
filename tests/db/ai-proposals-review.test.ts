@@ -188,6 +188,122 @@ describe("2 — argumentos do modelo precisam de evidência no pedido do usuári
   });
 });
 
+// ==================================================================================================== 2b. OPERAÇÃO ATUAL
+/**
+ * Segunda revisão do PR #19 (HEAD 3a1a815): um valor PRESENTE no texto não é um valor AUTORIZADO para esta operação.
+ * A pergunta atual manda; o histórico só completa campos que faltam numa continuação da MESMA operação pendente
+ * (esclarecimentos imediatamente anteriores da mesma ferramenta) — nunca vem de operação encerrada ou diferente.
+ */
+describe("2b — parâmetros vinculados à operação ATUAL", () => {
+  let admin: SessionUser;
+  beforeAll(async () => { admin = (await loadSessionUser((await db.user.findUniqueOrThrow({ where: { email: env.SEED_ADMIN_EMAIL } })).id))!; });
+  const noNewProposal = async (r: ChatResult, before: number) => { expect(r.status, JSON.stringify(r).slice(0, 300)).toBe("clarify"); expect(await db.aiProposal.count()).toBe(before); };
+  const entry = (sku: string, quantidade: unknown, motivo: string) => plan("entrada_estoque", { sku, quantidade, motivo });
+  const fact = (r: ChatResult, label: string) => { const p = r as Prop; expect(p.status, JSON.stringify(r).slice(0, 300)).toBe("proposal"); return p.proposal && p.proposal.visible ? p.proposal.preview.facts.find((f) => f.label === label)?.value : undefined; };
+
+  it("dois números na mesma pergunta: vale a quantidade pedida na frase da operação, não a contextual", async () => {
+    const q = "O fornecedor enviou 100 unidades. Adicione somente 10 unidades do SKU RCV-DH7508 ao estoque, motivo: compra.";
+    entry("RCV-DH7508", 100, "compra");
+    await noNewProposal(await ask(admin, q), 0);
+    entry("RCV-DH7508", 10, "compra");
+    expect(fact(await ask(admin, q), "Entrada proposta")).toBe("+10 unidade(s)");
+  });
+
+  it("número NEGADO ou citado como EXEMPLO não autoriza a entrada", async () => {
+    entry("RCV-DH7508", 100, "compra");
+    await noNewProposal(await ask(admin, "Adicione 10 unidades, não 100, do SKU RCV-DH7508 ao estoque, motivo: compra"), 0);
+    entry("RCV-DH7508", 100, "compra");
+    await noNewProposal(await ask(admin, "Quero dar entrada no estoque do SKU RCV-DH7508 (por exemplo 100 unidades), motivo: compra"), 0);
+  });
+
+  it("quantidade de uma operação ANTERIOR (já encerrada) não valida a atual", async () => {
+    const first = await ask(admin, "Adicione 100 unidades do SKU RCV-DH7508 ao estoque, motivo: compra");
+    expect(fact(first, "Entrada proposta")).toBe("+100 unidade(s)");
+    entry("RCV-DH7508", 100, "compra");
+    await noNewProposal(await ask(admin, "Adicione 10 unidades do SKU RCV-DH7508 ao estoque, motivo: compra", first.conversationId!), 1);
+  });
+
+  it("SKU anterior não substitui o SKU atual", async () => {
+    const first = await ask(admin, "Adicione 5 unidades do SKU RCV-MRV412 ao estoque, motivo: compra");
+    expect(first.status).toBe("proposal");
+    entry("RCV-MRV412", 3, "compra");
+    await noNewProposal(await ask(admin, "Adicione 3 unidades do SKU RCV-DH7508 ao estoque, motivo: compra", first.conversationId!), 1);
+  });
+
+  it("motivo anterior não substitui o motivo atual", async () => {
+    const first = await ask(admin, "Adicione 5 unidades do SKU RCV-DH7508 ao estoque, motivo: devolução de cliente");
+    expect(first.status).toBe("proposal");
+    entry("RCV-DH7508", 3, "devolução de cliente");
+    await noNewProposal(await ask(admin, "Adicione 3 unidades do SKU RCV-DH7508 ao estoque, motivo: compra", first.conversationId!), 1);
+  });
+
+  it("margem anterior de 15% não passa quando o pedido atual exige 25%", async () => {
+    const s = inDays(2); const e = inDays(4, 23, 59);
+    const first = await ask(admin, `Crie uma promoção de 8% no SKU PCB-P39 de ${local(s)} até ${local(e)}, com margem mínima de 15%`);
+    expect(first.status).toBe("proposal");
+    plan("promocao", { percentual: 8, skus: ["PCB-P39"], inicio: dateToLocal(s), fim: dateToLocal(e), margem_minima: 15 });
+    await noNewProposal(await ask(admin, `Crie uma promoção de 8% no SKU PCB-P39 de ${local(s)} até ${local(e)}, com margem mínima de 25%`, first.conversationId!), 1);
+  });
+
+  it("desconto e período de uma operação anterior não substituem os atuais", async () => {
+    const s = inDays(2); const e = inDays(4, 23, 59); const s2 = inDays(6); const e2 = inDays(8, 23, 59);
+    const first = await ask(admin, `Crie uma promoção de 8% no SKU PCB-P39 de ${local(s)} até ${local(e)}`);
+    expect(first.status).toBe("proposal");
+    plan("promocao", { percentual: 8, skus: ["PCB-P39"], inicio: dateToLocal(s2), fim: dateToLocal(e2) });
+    await noNewProposal(await ask(admin, `Crie uma promoção de 12% no SKU PCB-P39 de ${local(s2)} até ${local(e2)}`, first.conversationId!), 1);
+    plan("promocao", { percentual: 12, skus: ["PCB-P39"], inicio: dateToLocal(s), fim: dateToLocal(e) });
+    await noNewProposal(await ask(admin, `Crie uma promoção de 12% no SKU PCB-P39 de ${local(s2)} até ${local(e2)}`, first.conversationId!), 1);
+  });
+
+  // ---- o que precisa CONTINUAR funcionando
+  it("follow-up legítimo que completa SÓ o motivo", async () => {
+    const c = await ask(admin, "Adicione 4 unidades do SKU RCV-DH7508 ao estoque");
+    expect(c.status).toBe("clarify");
+    expect(fact(await ask(admin, "motivo: compra do fornecedor", c.conversationId!), "Entrada proposta")).toBe("+4 unidade(s)");
+  });
+
+  it("alteração EXPLÍCITA pelo usuário no follow-up vale; o número antigo, não", async () => {
+    const c = await ask(admin, "Adicione 4 unidades do SKU RCV-DH7508 ao estoque");
+    expect(c.status).toBe("clarify");
+    entry("RCV-DH7508", 4, "compra");
+    await noNewProposal(await ask(admin, "na verdade são 6 unidades, motivo: compra", c.conversationId!), 0);
+    entry("RCV-DH7508", 6, "compra");
+    expect(fact(await ask(admin, "na verdade são 6 unidades, motivo: compra", c.conversationId!), "Entrada proposta")).toBe("+6 unidade(s)");
+  });
+
+  it("nova operação na mesma conversa usa os próprios dados", async () => {
+    const first = await ask(admin, "Adicione 5 unidades do SKU RCV-DH7508 ao estoque, motivo: compra");
+    expect(first.status).toBe("proposal");
+    const r = await ask(admin, "Adicione 7 unidades do SKU RCV-MRV412 ao estoque, motivo: devolução ao estoque", first.conversationId!);
+    expect(fact(r, "Entrada proposta")).toBe("+7 unidade(s)");
+    expect(fact(r, "SKU")).toBe("RCV-MRV412");
+    expect(fact(r, "Motivo")).toBe("devolução ao estoque");
+  });
+
+  it('"Nova conversa" não herda parâmetros da anterior', async () => {
+    const c = await ask(admin, "Adicione 4 unidades do SKU RCV-DH7508 ao estoque");
+    expect(c.status).toBe("clarify");
+    entry("RCV-DH7508", 4, "compra");
+    await noNewProposal(await ask(admin, "motivo: compra", null), 0);
+  });
+
+  it("parâmetros gravados e prévia mostrada são coerentes entre si", async () => {
+    const r = await ask(admin, "Adicione 12 unidades do SKU RCV-DH7508 ao estoque, motivo: compra") as Prop;
+    const row = await db.aiProposal.findUniqueOrThrow({ where: { id: r.proposalId } });
+    const params = row.params as { sku: string; quantidade: number; motivo: string };
+    const v = r.proposal!; expect(v.visible).toBe(true);
+    if (!v.visible) return;
+    expect(params).toMatchObject({ sku: "RCV-DH7508", quantidade: 12, motivo: "compra" });
+    expect(v.preview.facts.find((f) => f.label === "Entrada proposta")?.value).toBe(`+${params.quantidade} unidade(s)`);
+    const row0 = v.preview.table!.rows[0]; expect(Number(row0[2]) - Number(row0[1])).toBe(params.quantidade);
+    const s = inDays(2); const e = inDays(4, 23, 59);
+    const p = await ask(admin, `Crie uma promoção de 9% no SKU PCB-P39 de ${local(s)} até ${local(e)}`) as Prop;
+    const prow = await db.aiProposal.findUniqueOrThrow({ where: { id: p.proposalId } });
+    expect(prow.params).toMatchObject({ percentual: 9, skus: ["PCB-P39"], inicio: dateToLocal(s), fim: dateToLocal(e) });
+    expect(p.proposal && p.proposal.visible && p.proposal.preview.summary).toBe(`Promoção de 9% em 1 produto(s), de ${local(s)} até ${local(e)} (horário de Brasília).`);
+  });
+});
+
 // ==================================================================================================== 3. CANCELAMENTO
 describe("3 — cancelamento concorrente e repetido", () => {
   it("duas chamadas simultâneas ⇒ UMA transição e UM evento; repetir devolve o estado atual sem duplicar", async () => {

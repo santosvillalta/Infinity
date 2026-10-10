@@ -95,7 +95,7 @@ meio (permissão revogada, `costs.read` retirado, usuário desativado) ⇒ nada 
 | Retenção | terminais apagadas 30 dias após expirar/cancelar; ledger e auditoria seguem as próprias políticas; apagar a conversa não apaga a proposta |
 | Datas de promoção | só datas e horas EXPLÍCITAS escritas pelo usuário (`dd/mm/aaaa hh:mm`), em `America/Sao_Paulo`; "cinco dias", "até o fim de semana" etc. ⇒ pergunta |
 | Margem mínima pedida | item abaixo ⇒ bloqueio; margem não calculável (sem custo ou sem `costs.read`) ⇒ bloqueio; nada removido em silêncio |
-| Fidelidade ao pedido | argumentos do modelo NÃO são confiáveis: quantidade, motivo, SKU, percentual de desconto, margem mínima e campos do rascunho precisam aparecer no que o próprio usuário escreveu (pergunta atual + perguntas da conversa que ele ainda pode ver). Sem evidência ou divergente ⇒ pergunta; margem mínima pedida omitida ou reduzida ⇒ pergunta. Interações ocultadas por mudança de permissão não servem de evidência nem de contexto |
+| Fidelidade ao pedido | argumentos do modelo NÃO são confiáveis e precisam estar VINCULADOS à operação ATUAL (quantidade, motivo, SKU/lista de SKUs, desconto, margem mínima, período e campos do rascunho). A pergunta atual manda: se ela traz um valor para o campo, o do modelo tem de ser esse (mais de um candidato ⇒ pergunta). Quantidade e desconto vêm da frase com o verbo da operação; números negados ("não 100") ou citados como exemplo não contam. O histórico só COMPLETA o que falta numa continuação da MESMA operação pendente (esclarecimentos imediatamente anteriores da mesma ferramenta, visíveis ao usuário) — operação encerrada, outra ferramenta ou "Nova conversa" não fornecem valores. Margem mínima pedida omitida, reduzida ou trocada ⇒ pergunta; margem não pedida ⇒ não é inventada. Não é um parser de linguagem natural: o servidor só confere o valor proposto |
 | Cancelamento | transição condicional + evento de auditoria na MESMA transação: falha de um desfaz o outro; cliques concorrentes ⇒ uma transição e um evento |
 A retenção acima vale só para propostas que NÃO produzem efeito. A retenção de evidências de execução (Bloco 2) precisa de decisão própria.
 
@@ -120,8 +120,9 @@ A retenção acima vale só para propostas que NÃO produzem efeito. A retençã
 - Provider real NÃO homologado (R-41): a qualidade do plano para propostas só está provada com o simulador.
 - A prévia não reserva nada: preço, custo, estoque e promoções podem mudar depois (o Bloco 2 terá de reconferir — §7.1 da arquitetura).
 - A minimização do motivo é por regex (R-43).
-- A conferência de evidência é LITERAL: um pedido escrito de forma incomum (ex.: quantidade por extenso, "dez unidades")
-  vira pergunta em vez de proposta. É o lado seguro; a experiência com o provider real precisa ser avaliada na homologação.
+- A conferência de evidência é LITERAL e conservadora: quantidade por extenso ("dez unidades"), dois números na frase da
+  operação ("10 ou 20 unidades") ou uma correção sem o verbo da operação podem virar pergunta em vez de proposta. É o lado
+  seguro (nunca uma proposta divergente); a experiência com o provider real precisa ser avaliada na homologação.
 - Entre a última reconferência da autorização e a entrega há uma janela mínima; uma revogação nesse intervalo é pega na
   próxima leitura (toda leitura compara a impressão de permissões gravada com a atual).
 
@@ -134,8 +135,9 @@ A retenção acima vale só para propostas que NÃO produzem efeito. A retençã
 | `tests/db/ai-proposals-route.test.ts` | origem, formato, tamanho, sem sessão, usuário desativado, outro usuário (404), campos extras (400), leitura sem renovar, `no-store` |
 | `tests/e2e/infinity-ai-proposals.spec.ts` | cartão real no build de produção (1280/390/320), nenhum controle de execução, saldo igual entre duas preparações, recarregar sem nova chamada, cancelar/preparar de novo com foco no título, esclarecimento, rascunho com ausências, sem erro de hidratação |
 | `tests/db/ai-proposals-review.test.ts` | revisão do PR #19 (cada caso falhava no `4478eae`): revogação de permissão de proposta, de `costs.read` ou desativação do usuário DURANTE o preparo (barreira real: LOCK em `products`) — no chat e ao preparar de novo; modelo que troca quantidade, SKU ou percentual, inventa motivo/rascunho, omite ou reduz a margem; follow-up legítimo; interação oculta não serve de evidência; cancelamento concorrente |
+| `tests/db/ai-proposals-review.test.ts` (bloco 2b, revisão 2) | cada caso falhava no `3a1a815`: dois números na mesma pergunta; número negado/de exemplo; quantidade, SKU, motivo, margem (15% × 25%), desconto e período de operação ANTERIOR; correção explícita no follow-up. Preservados: follow-up que completa só o motivo, nova operação na mesma conversa, "Nova conversa" sem herança, parâmetros gravados = prévia mostrada |
 | `tests/db/ai-proposals-atomic.test.ts` | falha da auditoria desfaz o cancelamento; falha do update não gera evento |
-| `tests/db/ai-proposals-rollback.test.ts` | banco descartável: recusa com interruptor ligado e com proposta válida (sem alteração parcial); corrida preparo × rollback; rollback permitido preservando auditoria, consumo e chat; reaplicação |
+| `tests/db/ai-proposals-rollback.test.ts` | banco descartável: recusa com interruptor ligado e com proposta válida (sem alteração parcial); corrida preparo × rollback; rollback permitido preservando auditoria, consumo e chat; reaplicação; rollback ISOLADO de `20261013120000_ai_proposals_revoked` (recusa com linha `revoked` sem alteração; sem dados incompatíveis volta ao CHECK antigo; reaplicação) |
 | `src/modules/ai/agent/__tests__/ia-page-session.test.ts` | usuário desativado com sessão válida em `/admin/ia` ⇒ `/admin/login`, nada consultado (mesmo caminho do teste do PR #14) |
 
 ## 9. Decisões do dono aplicadas neste bloco

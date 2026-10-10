@@ -23,7 +23,7 @@ import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { safeData } from "./read-tools";
 import { PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { fmtInt, fmtMoney } from "./periods";
-import { explicitDateTimes, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, requestedMinMargins, saidCode, saidDiscountPercent, saidInteger, saidText, STORE_TZ } from "./proposal-model";
+import { bindDiscount, bindMargin, bindPeriod, bindQuantity, bindSku, bindSkuList, bindText, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ, type Binding, type Evidence } from "./proposal-model";
 
 // ------------------------------------------------------------------ tipos
 export type Issue = { code: string; message: string };
@@ -45,8 +45,11 @@ export type PrepareOutcome =
 export type ConversationSelection = { skus: string[]; total: number; source: string } | null;
 export type PrepareCtx = {
   user: SessionUser; now: Date;
-  /** textos do PRÓPRIO usuário nesta conversa (pergunta atual + anteriores não vencidas) — fonte das datas explícitas */
-  texts: string[];
+  /**
+   * O que o PRÓPRIO usuário escreveu para ESTA operação: a pergunta atual e, só como complemento, a continuação da mesma
+   * operação pendente (esclarecimentos imediatamente anteriores da mesma ferramenta, visíveis para ele) — ver Evidence.
+   */
+  evidence: Evidence;
   selection: ConversationSelection;
   /** preparar de novo: os parâmetros já foram normalizados e validados pelo servidor no preparo original */
   reprepare?: boolean;
@@ -66,11 +69,16 @@ export type ProposalTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
 const clarify = (missing: string[], lead = "Para preparar a proposta, preciso de:"): PrepareOutcome =>
   ({ kind: "clarify", missing, message: `${lead} ${missing.join("; ")}.` });
 /**
- * Valor do modelo SEM evidência no que o usuário escreveu (conversa autorizada) ⇒ pergunta; nunca uma proposta
- * divergente apresentada como validada. `items` = o que não foi encontrado.
+ * Valor do modelo NÃO vinculado ao pedido atual ⇒ pergunta; nunca uma proposta divergente apresentada como validada.
+ * Cada item: [o que é, resultado da vinculação]. Itens `ok` são ignorados; nenhum problema ⇒ null.
  */
-const unverified = (items: string[]): PrepareOutcome => ({ kind: "clarify", missing: items,
-  message: `Não encontrei no seu pedido ${items.join("; ")}. Para não preparar nada diferente do que você pediu, escreva de novo informando isso exatamente.` });
+function unbound(items: [string, Binding][]): PrepareOutcome | null {
+  const bad = items.filter(([, b]) => b !== "ok");
+  if (!bad.length) return null;
+  const say = ([what, b]: [string, Binding]) => (b === "ambiguous" ? `seu pedido traz mais de um valor possível para ${what}` : b === "conflict" ? `${what} não corresponde ao que você pediu agora` : `não encontrei ${what} no seu pedido`);
+  return { kind: "clarify", missing: bad.map(([w]) => w),
+    message: `${bad.map(say).join("; ")}. Para não preparar nada diferente do que você pediu, escreva de novo dizendo isso exatamente.`.replace(/^./, (c) => c.toUpperCase()) };
+}
 const STATUS_LABEL: Record<string, string> = { active: "à venda", draft: "rascunho (não publicado)", inactive: "inativo", archived: "arquivado" };
 const intLike = z.union([z.number(), z.string().max(20)]).optional();
 /** número inteiro escrito pelo usuário ("100", "1.000", 100) → inteiro; qualquer outra coisa → null */
@@ -110,7 +118,7 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
   argsHelp: "sku: código do produto como o usuário escreveu; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
   permission: { all: ["ai.query", "ai.propose.inventory", "products.read"] },
   input: entradaInput,
-  async prepare({ now, texts, reprepare }, a) {
+  async prepare({ now, evidence, reprepare }, a) {
     const missing: string[] = [];
     if (!a.sku?.trim()) missing.push("o SKU do produto");
     const qty = a.quantidade === undefined ? undefined : toInt(a.quantidade);
@@ -124,9 +132,10 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
     if (pii.length) return { kind: "clarify", missing: ["o motivo"], message: `O motivo parece conter dado pessoal (${pii.map((f) => PRIVACY_LABEL[f]).join(", ")}). Escreva o motivo sem identificar pessoas.` };
 
     if (!reprepare) {
-      const bad = [!saidCode(texts, a.sku!) && `o SKU "${safeData(a.sku!, 40)}"`, !saidInteger(texts, qty) && `a quantidade ${fmtInt(qty)}`, !saidText(texts, motivo) && "o motivo da entrada"]
-        .filter((x): x is string => !!x);
-      if (bad.length) return unverified(bad);
+      // cada valor do modelo VINCULADO ao pedido atual (ou à continuação da mesma operação pendente)
+      const issue = unbound([[`o SKU "${safeData(a.sku!, 40)}"`, bindSku(evidence, a.sku!)], [`a quantidade ${fmtInt(qty)}`, bindQuantity(evidence, qty)],
+        ["o motivo da entrada", bindText(evidence, motivo, /\bmotivo\b/i)]]);
+      if (issue) return issue;
     }
     const r = await resolveSku(a.sku!);
     if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(a.sku!, 40)}". Confira o SKU exato.` };
@@ -178,15 +187,18 @@ const rascunhoProduto: ProposalTool<typeof rascunhoInput> = {
   argsHelp: "nome; sku (código); categoria; marca; descricao_curta — SÓ o que o usuário escreveu. NÃO preencha preço, custo, peso, medidas, especificações ou classificação fiscal.",
   permission: { all: ["ai.query", "ai.propose.products", "products.read"] },
   input: rascunhoInput,
-  async prepare({ now, texts, reprepare }, a) {
+  async prepare({ now, evidence, reprepare }, a) {
     const nome = cleanText(a.nome, 201);
     if (!nome) return clarify(["o nome do produto"]);
     if (nome.length < 3 || nome.length > 200) return { kind: "clarify", missing: ["o nome"], message: "O nome do produto precisa ter de 3 a 200 caracteres." };
     if (!reprepare) {
-      const bad = [!saidText(texts, nome) && `o nome "${nome}"`, a.sku?.trim() && !saidCode(texts, a.sku) && `o SKU "${safeData(a.sku, 40)}"`,
-        a.categoria?.trim() && !saidText(texts, a.categoria) && "a categoria", a.marca?.trim() && !saidText(texts, a.marca) && "a marca",
-        a.descricao_curta?.trim() && !saidText(texts, a.descricao_curta) && "a descrição"].filter((x): x is string => !!x);
-      if (bad.length) return unverified(bad);
+      const items: [string, Binding][] = [[`o nome "${nome}"`, bindText(evidence, nome)]];
+      if (a.sku?.trim()) items.push([`o SKU "${safeData(a.sku, 40)}"`, bindSku(evidence, a.sku)]);
+      if (a.categoria?.trim()) items.push(["a categoria", bindText(evidence, a.categoria, /\bcategoria\b/i)]);
+      if (a.marca?.trim()) items.push(["a marca", bindText(evidence, a.marca, /\bmarca\b/i)]);
+      if (a.descricao_curta?.trim()) items.push(["a descrição", bindText(evidence, a.descricao_curta, /\bdescri[cç][aã]o\b/i)]);
+      const issue = unbound(items);
+      if (issue) return issue;
     }
     const blockers: Issue[] = []; const warnings: Issue[] = []; const missing: string[] = [];
     let sku: string | null = null;
@@ -242,7 +254,7 @@ const promocao: ProposalTool<typeof promocaoInput> = {
   argsHelp: "percentual: inteiro 1–90; skus: lista de SKUs escritos pelo usuário OU usar_produtos_da_conversa: true quando ele disser \"estes produtos\"; inicio e fim: \"AAAA-MM-DDTHH:mm\" SOMENTE se o usuário escreveu data com ano e hora (nunca calcule a partir de \"por N dias\", \"até o fim de semana\" ou \"amanhã\" — deixe vazio); margem_minima: percentual inteiro, se pedido.",
   permission: { all: ["ai.query", "ai.propose.promotions", "products.write"] },
   input: promocaoInput,
-  async prepare({ user, now, texts, selection, reprepare }, a) {
+  async prepare({ user, now, evidence, selection, reprepare }, a) {
     const missing: string[] = [];
     const pct = a.percentual === undefined ? undefined : toInt(a.percentual);
     if (a.percentual === undefined) missing.push("o percentual de desconto");
@@ -258,15 +270,17 @@ const promocao: ProposalTool<typeof promocaoInput> = {
     const period = "o início e o término com data, ano e hora (ex.: de 12/10/2026 00:00 até 16/10/2026 23:59, horário de Brasília)";
     if (!a.inicio || !a.fim) missing.push(period);
     if (missing.length) {
-      const relative = texts.some(hasRelativePeriod);
+      const relative = [evidence.current, ...evidence.chain].some(hasRelativePeriod);
       return clarify(missing, relative ? "Prazos como \"por N dias\" ou \"até o fim de semana\" não são interpretados automaticamente. Para preparar a proposta, preciso de:" : undefined);
     }
     if (pct == null || pct < promotionLimits.percentMin || pct > promotionLimits.percentMax) return { kind: "clarify", missing: ["o percentual"], message: `O desconto precisa ser um percentual inteiro de ${promotionLimits.percentMin} a ${promotionLimits.percentMax}.` };
     if (!isValidLocal(a.inicio!) || !isValidLocal(a.fim!)) return clarify([period], "Não consegui ler as datas.");
     if (!reprepare) {
-      const said = explicitDateTimes(texts);
-      if (!said.has(a.inicio!) || !said.has(a.fim!))
-        return clarify([period], "As datas da promoção precisam estar escritas por você, com dia, mês, ano e hora — não calculo prazos a partir de expressões como \"por cinco dias\".");
+      // período do PEDIDO ATUAL (ou da continuação pendente) — nunca o de uma operação anterior
+      const per = bindPeriod(evidence, a.inicio!, a.fim!);
+      if (per === "absent") return clarify([period], "As datas da promoção precisam estar escritas por você, com dia, mês, ano e hora — não calculo prazos a partir de expressões como \"por cinco dias\".");
+      const issue = unbound([["o período (início e término)", per]]);
+      if (issue) return issue;
     }
     let minMargin: number | null = null;
     if (a.margem_minima !== undefined) {
@@ -274,13 +288,14 @@ const promocao: ProposalTool<typeof promocaoInput> = {
       if (minMargin == null || minMargin < 0 || minMargin > 90) return { kind: "clarify", missing: ["a margem mínima"], message: "A margem mínima precisa ser um percentual inteiro de 0 a 90." };
     }
     if (!reprepare) {
-      // margem mínima pedida por extenso NUNCA se perde nem diminui; margem que o usuário não pediu não é inventada
-      const asked = requestedMinMargins(texts);
-      if (asked.size && (minMargin == null || !asked.has(minMargin)))
-        return { kind: "clarify", missing: ["a margem mínima"], message: `Você pediu margem mínima de ${[...asked].map((x) => `${x}%`).join(" / ")}, mas ela não foi mantida na interpretação do pedido. Repita o pedido com a margem mínima desejada.` };
-      const bad = [asked.size === 0 && minMargin != null && `a margem mínima de ${minMargin}%`, !saidDiscountPercent(texts, pct) && `o desconto de ${pct}%`,
-        ...(a.skus?.length ? skus.filter((s) => !saidCode(texts, s)).map((s) => `o SKU "${safeData(s, 40)}"`) : [])].filter((x): x is string => !!x);
-      if (bad.length) return unverified(bad);
+      // margem mínima pedida AGORA nunca se perde, diminui ou é trocada pela de outra operação; não pedida não é inventada
+      const margin = bindMargin(evidence, minMargin);
+      if (margin === "conflict" || margin === "ambiguous")
+        return { kind: "clarify", missing: ["a margem mínima"], message: "A margem mínima que você pediu não foi mantida na interpretação do pedido. Repita o pedido com a margem mínima desejada." };
+      const items: [string, Binding][] = [[`a margem mínima de ${minMargin}%`, margin], [`o desconto de ${pct}%`, bindDiscount(evidence, pct)]];
+      if (a.skus?.length) items.push([`os SKUs ${skus.map((s) => safeData(s, 40)).join(", ")}`, bindSkuList(evidence, skus)]);
+      const issue = unbound(items);
+      if (issue) return issue;
     }
     if (new Set(skus.map((s) => s.toUpperCase())).size > AI_PROPOSALS.maxPromotionSkus) return { kind: "clarify", missing: ["menos produtos"], message: `Uma proposta de promoção aceita até ${AI_PROPOSALS.maxPromotionSkus} produtos. Divida em mais de uma.` };
     // ---- alvos: cada SKU resolvido sem ambiguidade; nenhum descartado em silêncio

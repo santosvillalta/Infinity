@@ -76,15 +76,87 @@ export const hasRelativePeriod = (text: string) => RELATIVE.test(text);
 // ------------------------------------------------------------------ evidência no texto do usuário (revisão do PR #19)
 /**
  * Os argumentos que o MODELO devolve não são confiáveis: cada valor que muda a proposta (quantidade, motivo, SKU,
- * percentual, margem mínima, nome…) precisa aparecer no que o PRÓPRIO usuário escreveu (pergunta atual + perguntas
- * anteriores da conversa que ele ainda pode ver). Não é um parser de linguagem natural: só CONFERE um valor proposto.
+ * desconto, margem mínima, período, nome…) precisa estar VINCULADO à operação ATUAL do usuário. Não é um parser de
+ * linguagem natural: o servidor só CONFERE o valor proposto contra os candidatos que o próprio usuário escreveu.
+ *  - `current`: a pergunta atual. Se ela traz um valor para o campo, o do modelo TEM de ser esse (vários ⇒ pergunta).
+ *  - `chain`: perguntas anteriores que são CONTINUAÇÃO da mesma operação pendente (esclarecimentos imediatamente
+ *    anteriores, da mesma ferramenta, que o usuário ainda pode ver; mais recente primeiro). Só completam o que a
+ *    pergunta atual não traz — nunca substituem uma instrução atual. Operação encerrada ou diferente não entra.
  */
+export type Evidence = { current: string; chain: string[] };
+/** ok · conflict (o pedido traz outro valor) · ambiguous (mais de um candidato) · absent (nenhum valor escrito) */
+export type Binding = "ok" | "conflict" | "ambiguous" | "absent";
+/** Confere um valor contra os candidatos da pergunta atual; só sem candidatos ali recorre à continuação pendente. */
+function bindWith<T>(ev: Evidence, cands: (t: string) => Set<T>, accept: (c: Set<T>) => Binding): Binding {
+  for (const t of [ev.current, ...ev.chain]) { const c = cands(t); if (c.size) return accept(c); }
+  return "absent";
+}
+const one = <T,>(v: T) => (c: Set<T>): Binding => (c.has(v) ? (c.size === 1 ? "ok" : "ambiguous") : "conflict");
+/** frases com o verbo da operação ("Adicione…", "Crie uma promoção…"); nenhuma ⇒ o texto inteiro */
+function opSentences(text: string, verb: RegExp): string[] {
+  const parts = text.split(/(?<=[.!?;])\s+|\n+/).filter((p) => p.trim());
+  const hit = parts.filter((p) => verb.test(fold(p)));
+  return hit.length ? hit : [text];
+}
+/** número NEGADO ("não 100") ou dado como EXEMPLO ("por exemplo 100") não é instrução */
+const negated = (s: string, at: number) => /(?:\bnao\b|\bnem\b|\bexemplo\b|\bex\.|\bem vez de\b|\bao inves de\b)[^\d]{0,20}$/.test(fold(s.slice(Math.max(0, at - 40), at)));
+const ENTRY_VERB = /\b(adicion|acrescent|entrada|repor|repoe|inclu|lanc|soma|some)/;
+const PROMO_VERB = /\b(promoc|desconto)/;
+/**
+ * quantidades pedidas: TODO número solto da frase da operação (SKU, data, hora e percentual não contam), sem negados
+ * nem exemplos — "10 ou 20 unidades" dá dois candidatos (ambíguo ⇒ pergunta), nunca escolhe um deles.
+ */
+export function quantityCandidates(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const s of opSentences(text, ENTRY_VERB)) for (const m of s.matchAll(NUM)) if (!negated(s, m.index!)) out.add(Number(m[1].replace(/\./g, "")));
+  return out;
+}
+export const bindQuantity = (ev: Evidence, n: number) => bindWith(ev, quantityCandidates, one(n));
+/** códigos (SKU) escritos: depois de "SKU"/"SKUs" ou em MAIÚSCULAS com hífen (RCV-DH7508), sem negados/exemplos */
+export function skuCandidates(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\bskus?\s*:?\s*((?:[A-Za-z0-9][A-Za-z0-9-]*)(?:\s*(?:,|\be\b)\s*[A-Za-z0-9][A-Za-z0-9-]*)*)/gi))
+    if (!negated(text, m.index!)) for (const c of m[1].split(/\s*(?:,|\be\b)\s*/)) if (/[0-9-]/.test(c) && c.length >= 2) out.add(c.toUpperCase());
+  for (const m of text.matchAll(/(?<![A-Za-z0-9-])([A-Z0-9]{2,}(?:-[A-Z0-9]+)+)(?![A-Za-z0-9-])/g)) if (!negated(text, m.index!)) out.add(m[1]);
+  return out;
+}
+export const bindSku = (ev: Evidence, sku: string) => bindWith(ev, skuCandidates, one(sku.trim().toUpperCase()));
+/** lista de SKUs de uma promoção: tem de ser EXATAMENTE a lista escrita (nada acrescentado nem retirado) */
+export const bindSkuList = (ev: Evidence, skus: string[]) => bindWith(ev, skuCandidates, (c) => {
+  const want = new Set(skus.map((s) => s.trim().toUpperCase()));
+  return want.size === c.size && [...want].every((s) => c.has(s)) ? "ok" : "conflict";
+});
+const MARGIN = /margem\s+(?:de\s+contribui\S*\s+)?(?:m[ií]nima|de\s+no\s+m[ií]nimo|no\s+m[ií]nimo|m[ií]n\.?)\s*(?:de\s*)?(\d{1,2})\s*(?:%|por cento)/gi;
+/** margens mínimas pedidas por extenso ("margem mínima de 25%"), sem negadas/exemplos */
+export function marginCandidates(text: string): Set<number> {
+  return new Set([...text.matchAll(MARGIN)].filter((m) => !negated(text, m.index!)).map((m) => Number(m[1])));
+}
+/** margem: pedida ⇒ o modelo tem de trazer exatamente ela; não pedida ⇒ o modelo não pode inventar uma */
+export function bindMargin(ev: Evidence, n: number | null): Binding {
+  const b = bindWith(ev, marginCandidates, n == null ? () => "conflict" : one(n));
+  return b === "absent" ? (n == null ? "ok" : "absent") : b;
+}
+/** percentuais de DESCONTO na frase da promoção (o percentual de uma margem pedida não conta), sem negados/exemplos */
+export function discountCandidates(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const s of opSentences(text, PROMO_VERB))
+    for (const m of s.matchAll(/(?<![\w.,])(\d{1,2})\s*(?:%|por cento)/gi))
+      if (!/margem/i.test(s.slice(Math.max(0, m.index! - 45), m.index!)) && !negated(s, m.index!)) out.add(Number(m[1]));
+  return out;
+}
+export const bindDiscount = (ev: Evidence, n: number) => bindWith(ev, discountCandidates, one(n));
+/** período: início e fim têm de estar entre as datas/horas escritas no MESMO texto que define o período */
+export const bindPeriod = (ev: Evidence, inicio: LocalDateTime, fim: LocalDateTime) =>
+  bindWith(ev, (t) => explicitDateTimes([t]), (c) => (c.has(inicio) && c.has(fim) ? "ok" : "conflict"));
+/** texto livre (motivo, nome…): a pergunta atual que fala do campo manda; sem ela, a continuação pendente */
+export function bindText(ev: Evidence, value: string, field?: RegExp): Binding {
+  for (const t of [ev.current, ...ev.chain]) {
+    if (field ? field.test(t) : saidText([t], value)) return saidText([t], value) ? "ok" : "conflict";
+  }
+  return "absent";
+}
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 const NUM = /(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+|\d+)(?![\w%/:-]|[.,]\d)(?!\s*(?:%|por cento))/gi;
-/** inteiro escrito como NÚMERO solto (não parte de SKU, data, hora ou percentual): "10", "1.000" */
-export function saidInteger(texts: string[], n: number): boolean {
-  return texts.some((t) => [...t.matchAll(NUM)].some((m) => Number(m[1].replace(/\./g, "")) === n));
-}
 /** trecho escrito pelo usuário (sem diferenciar maiúsculas, acentos e espaços) */
 export function saidText(texts: string[], s: string): boolean {
   const v = fold(s); return v.length >= 2 && texts.some((t) => fold(t).includes(v));
@@ -93,16 +165,6 @@ export function saidText(texts: string[], s: string): boolean {
 export function saidCode(texts: string[], code: string): boolean {
   const c = code.trim().toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return !!c && texts.some((t) => new RegExp(`(?<![A-Z0-9-])${c}(?![A-Z0-9-])`, "i").test(t));
-}
-const MARGIN = /margem\s+(?:de\s+contribui\S*\s+)?(?:m[ií]nima|de\s+no\s+m[ií]nimo|no\s+m[ií]nimo|m[ií]n\.?)\s*(?:de\s*)?(\d{1,2})\s*(?:%|por cento)/gi;
-/** margens mínimas pedidas por extenso ("margem mínima de 25%") */
-export function requestedMinMargins(texts: string[]): Set<number> {
-  return new Set(texts.flatMap((t) => [...t.matchAll(MARGIN)].map((m) => Number(m[1]))));
-}
-/** percentual de DESCONTO escrito ("8%", "8 por cento") — o percentual de uma margem pedida não conta */
-export function saidDiscountPercent(texts: string[], n: number): boolean {
-  return texts.some((t) => [...t.matchAll(/(?<![\w.,])(\d{1,2})\s*(?:%|por cento)/gi)]
-    .some((m) => Number(m[1]) === n && !/margem/i.test(t.slice(Math.max(0, m.index! - 45), m.index!))));
 }
 
 /** Duração legível entre duas datas ("4 dias, 23 h e 59 min"). */
