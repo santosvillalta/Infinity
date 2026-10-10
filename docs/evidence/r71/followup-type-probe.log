@@ -1,0 +1,13 @@
+# R-71 acompanhamento — o tipo de `OrderAccess.ownedOrderIds` recusa UUID cru
+# Sonda TEMPORÁRIA (apagada depois, não está no repositório) em src/modules/orders/zz-probe-r71-type.ts:
+#   void canAccessOrder("00000000-0000-4000-8000-000000000000", { ownedOrderIds: ["00000000-0000-4000-8000-000000000000"] });
+# Comando: pnpm typecheck   (Windows, Node 22, TypeScript do lockfile)
+
+## ANTES — main afb71df (ownedOrderIds: string[])
+(nenhum erro: o UUID cru compila como "prova de posse")
+
+## DEPOIS — ownedOrderIds: readonly VerifiedOrderId[] (só parseOwnedOrders produz um)
+src/modules/orders/zz-probe-r71-type.ts(3,79): error TS2322: Type 'string' is not assignable to type 'VerifiedOrderId'.
+  Type 'string' is not assignable to type '{ readonly [verifiedGrant]: true; }'.
+
+## Sem a sonda (estado do commit): pnpm typecheck sem erros.

@@ -19,7 +19,7 @@ import { placeOrder, getOrderConfirmation, checkoutInputFromForm } from "@/modul
 import * as Pay from "@/modules/payments/payments.service";
 import * as Orders from "@/modules/orders/orders.service";
 import * as Fin from "@/modules/finance/finance.service";
-import { canAccessOrder } from "@/modules/orders/order-access";
+import { addOwnedOrder, canAccessOrder, parseOwnedOrders } from "@/modules/orders/order-access";
 import type { PaymentGateway, PaymentResult, PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 
@@ -136,17 +136,20 @@ describe("Etapa 21 — pagamento aprovado depois da reserva expirar", () => {
   });
 });
 
+/** ids com permissão conferida, como as rotas os obtêm do cookie (R-71: o tipo não aceita UUID cru) */
+const owned = (orderId: string) => parseOwnedOrders(addOwnedOrder(undefined, orderId));
+
 describe("Etapa 21 — acesso a pedido público (IDOR)", () => {
   it("só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2)", async () => {
     const o = await pedido("dono@exemplo.com");
     const dono = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).customerId;
-    expect(await canAccessOrder(o.orderId, { ownedOrderIds: [o.orderId] })).toBe(true);
+    expect(await canAccessOrder(o.orderId, { ownedOrderIds: owned(o.orderId) })).toBe(true);
     expect(await canAccessOrder(o.orderId, { customerId: dono })).toBe(true);
     expect(await canAccessOrder(o.orderId, { customerId: crypto.randomUUID() })).toBe(false);  // outra conta
     // 24B.2: saber o e-mail da compra deixou de abrir o pedido (antes `?email=` mostrava nome/endereço/pagamento)
     expect(await canAccessOrder(o.orderId, { email: "dono@exemplo.com" } as never)).toBe(false);
     expect(await canAccessOrder(o.orderId, {})).toBe(false);                               // só o UUID não basta
-    expect(await canAccessOrder(o.orderId, { ownedOrderIds: [crypto.randomUUID()] })).toBe(false);
+    expect(await canAccessOrder(o.orderId, { ownedOrderIds: owned(crypto.randomUUID()) })).toBe(false);   // permissão de outro pedido
   });
 
   it("pagar um pedido alheio exige o mesmo acesso", async () => {
@@ -154,7 +157,7 @@ describe("Etapa 21 — acesso a pedido público (IDOR)", () => {
     const o = await pedido("alheio@exemplo.com");
     await expect(Pay.payOrderAs({ ownedOrderIds: [] }, { orderId: o.orderId, method: "pix" })).rejects.toThrow(/não encontrado|acesso/i);
     expect(await db.payment.count({ where: { orderId: o.orderId } })).toBe(0);
-    const ok = await Pay.payOrderAs({ ownedOrderIds: [o.orderId] }, { orderId: o.orderId, method: "pix" });
+    const ok = await Pay.payOrderAs({ ownedOrderIds: owned(o.orderId) }, { orderId: o.orderId, method: "pix" });
     expect(ok.paymentId).toBeTruthy();
   });
 });
