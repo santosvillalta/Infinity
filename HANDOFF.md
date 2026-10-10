@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 17:00 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 16:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -70,7 +70,7 @@ orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do p
 
 ## 2. Feito e validado
 
-**17:00 UTC — PR de documentação aberto: #28** (branch `claude/epic-hypatia-s4336i`, head `45913d5`). Revisão independente
+**16:30 UTC — PR de documentação aberto: #28** (branch `claude/epic-hypatia-s4336i`, head `45913d5`). Revisão independente
 rodando; CI. **`docs/` reorganizado por categoria** — PARA A SESSÃO DA IA (`claude/infinity-ai-integration`): depois do merge do
 #28, ao trazer a `main`, o git segue as renomeações; referências NOVAS da branch da IA a `docs/<arquivo>.md` precisam do caminho
 novo (tabela abaixo). Conferir com `python3 scripts/dev/check-doc-links.py`. Migrations aplicadas e `docs/evidence/` mantêm os
