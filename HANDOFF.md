@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 07:40 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 13:20 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. SESSÃO LOCAL ASSUMIU (2026-10-10 09:55 UTC)
 
@@ -35,19 +35,18 @@ RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto** (na escala da skill `inf
 CORREÇÃO OBRIGATÓRIA impede; BLOCKER DE PRODUÇÃO só com o bloqueio aplicado e registrado), e aprovação visual do dono
 registrada no PR quando houver mudança visual. Fora disso, merge é decisão do dono.
 
-**Agora (07:40 UTC):** `main` = `103fa65`. Revisões das últimas rodadas (relatórios só nesta sessão — uma sessão local
-NÃO os recebe; refaça a revisão se precisar):
+**Agora (13:20 UTC):** `main` = **`2e85f6c`** — integrados hoje: #20 (`a373155`), #21/R-71 (`afb71df`), #9/Checkout Pro
+(`2e85f6c`; aprovação visual do dono no PR às ~12:50 UTC). O dono passou pelo limite de uso entre ~09:30 e ~12:50 UTC (o
+contêiner reiniciou; worktrees e bancos sobreviveram; `service postgresql start` foi preciso).
 
 | PR | Head | Revisão | CI | Próximo |
 |---|---|---|---|---|
-| [#20](https://github.com/santosvillalta/Infinity/pull/20) docs + regras | `039e76a` | **APROVADO** (3ª conferência, sem ressalva aberta) | rodando (run 38034175338) | merge assim que o CI ficar verde |
-| [#21](https://github.com/santosvillalta/Infinity/pull/21) R-71 | `dc0286f` (= #21 + #20 `039e76a`) | APROVADO COM RESSALVAS (5 baixos → PR de acompanhamento, §3 5c) | rodando | depois do #20: base → `main`, CI, merge |
-| [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro | `eab562e` | **APROVADO** (3ª conferência; só baixos) | rodando (run 38033851298). O CI do `30dbafb` falhou no Vitest (teste desconhecido: o log não baixa daqui) → suíte completa rodando localmente no `eab562e` | depois do #21: `git merge origin/main` + ajuste do teste do adapter (baixo), CI, conferência curta do revisor, merge |
-| #10 → #12 → #13 orçamento | `99e58a4` → `e3800f5` → `f2d9caa` | re-revisão de `f2d9caa`: APROVADO COM RESSALVAS (1 MÉDIA: custo de validação sem teto) | `f2d9caa` verde | MÉDIA sendo corrigida no worktree `wt-quote` (balde de TENTATIVAS, ver §2); depois do #9: integrar |
+| [#10](https://github.com/santosvillalta/Infinity/pull/10) SEC-01 | `a9be917` (= #10 + main `2e85f6c`; `import { env }`, `accessGrantMac` de `@/lib/access-grant`, R-50→R-71) | trilho revisado (45da8f7…48c378f); conferência da integração pedida ao revisor `ae32e23a0de7c3144` | rodando | merge com CI verde + conferência |
+| [#12](https://github.com/santosvillalta/Infinity/pull/12) SEC-01B (rascunho) | `9d8f7d0` (= #12 + #10 integrado) | idem; visual aprovado pelo dono | rodando | depois do #10: base → `main`, `draft: false`, merge |
+| [#13](https://github.com/santosvillalta/Infinity/pull/13) pedido guiado + correções | `90f0062` (= #13 + #12 integrado + teste orçamento→Checkout Pro + auditoria das recusas) | `48c378f`: APROVADO COM RESSALVAS (baixos; a baixa 1 tratada em `90f0062`) | rodando | depois do #12: base → `main`, merge |
 
-Baixos novos da revisão do #9 (registrar no PR de docs, §3 7): pedido **sob encomenda** (`allowBackorder`) perde o
-caminho de pagamento quando a reserva vence (`allocateOrderStock(reserve)` ignora `allow_backorder`; preexistente, também
-em `payOrder`); calibrar `minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min).
+Locais: Vitest completo do #10 integrado **1496/1496**; suítes do #13 integrado 138/138; Vitest completo do #13 rodando.
+O #9 integrado passou: Vitest 1441/1441 e E2E `main` 108 (+3) · `endereco` 6/6 · `checkout-pro` 11/11.
 
 ## 2. Feito e validado
 
@@ -143,63 +142,35 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 
 ## 3. Próximos passos (em ordem)
 
-1. Orçamento: terminar o balde de TENTATIVAS (rodar `quote-review-fixes` contra o código de `f2d9caa` para o log "antes",
-   depois as suítes de orçamento/manutenção/SEC-01/ações), commit, push e pedir conferência ao revisor.
-2. Merge do #20 (merge commit) com CI verde. No #21: base → `main` (`update_pull_request base=main`), CI verde, merge.
-3. **#9:** na branch do #9, `git merge origin/main`. Conflitos esperados: `docs/RISK_REGISTER.md`, `docs/CURRENT_STATE.md`, `NEXT_STEPS`. A rota `retorno-mp` usa `parseOwnedOrders` e é compatível com o R-71. Depois:
-   - rodar typecheck, lint, Vitest completo (**sozinho**, sem build em paralelo), build, `pnpm test:e2e` (`main` + `endereco`) e a suíte `checkout-pro` (`E2E_SUITE=checkout-pro`; confira `scripts/e2e/run.sh` do #9);
-   - push, CI verde, merge.
-**Correções de integração descobertas no ensaio (aplicar nos merges reais; o `git rerere` deste clone já guarda as
-resoluções de docs):**
-- **#9 × R-71:** `tests/db/checkout-pro-actions.test.ts` monta o cookie com UUID cru (`jar.set(ORDERS_COOKIE, orderId)`) →
-  12 testes falham com o R-71. Corrigir no merge da `main` no #9: importar `addOwnedOrder` e usar
-  `addOwnedOrder(undefined, orderId)` em `asBrowserOf`. O CÓDIGO do #9 já é compatível (todos leem por `parseOwnedOrders`).
-- **Orçamento × R-71:** em `customer-auth.service.ts` manter `import { env } from "@config/env"` (o R-71 o remove; o
-  orçamento usa em `quotePublicAccessOpen`), APAGAR o `accessGrantMac` do trilho e trocar o import em
-  `src/modules/quotes/quote-access.ts` para `@/lib/access-grant` (mesma chave e rótulo `grant|`).
-- **Orçamento × #9:** acrescentar `tests/db/quote-checkout-pro.test.ts` (está no commit `f4dd360` da branch local `rehearsal`).
-
-4. **Trilho do orçamento** — correções da revisão FEITAS em `b92ff10` (ver §2). Falta integrar (depois do #9). Na integração:
-   - conflito SEMÂNTICO com o R-71: o merge "limpo" de `customer-auth.service.ts` remove `import { env }` que o trilho usa
-     (`quotePublicAccessOpen`) → manter o import;
-   - `RISK_REGISTER`: juntar o R-72 do trilho à tabela "R-71 em diante" da `main` e trocar "próximo livre" para **R-73**;
-   - **provar a hipótese (c)7 da revisão:** pedido nascido de orçamento (`source: "quote"`, frete `provider: "quote"`) é
-     pagável pelo Checkout Pro — teste de banco: converter → criar sessão do Checkout Pro → itens/valor da preferência;
-   - conversão a partir de tela antiga: a revisão sugeriu `expectedFrom` no `convertAction`; com a trava + releitura o
-     pedido sempre sai igual ao orçamento ATUAL, então não foi feito (registrar se um revisor insistir).
-
-   - na branch do #10, `git merge origin/main`;
-   - resolver conflitos: o único previsto é `RISK_REGISTER` (o R-50 do trilho vira **R-71**, já na main: remover a linha duplicada do trilho e trocar as referências; manter R-51–R-57);
-   - `quote-access.ts`: trocar o import de `accessGrantMac` para `@/lib/access-grant` e apagar a cópia em `customer-auth.service.ts`;
-   - migrations `20261020`–`22` já são posteriores às do #9 (ok);
-   - testes completos, push, CI, merge;
-   - depois #12 (base → `main`, `merge main`), e então #13. Visual do #12/#13 **aprovado pelo dono**.
-5. ~~Merge do #11~~ — feito (`103fa65`).
-5b. **R-33/R-57 — limites por IP só pela origem confiável** (rascunho pronto na branch LOCAL `ip-trusted`, worktree `wt-ip`,
-   sobre o ensaio): troca `requestIp()` (1º X-Forwarded-For, forjável — REMOVIDO) por `trustedRequestIp`/`rateLimitIpKey` em
-   entrar, meus-pedidos, checkout, endereço, frete do produto, busca e analytics; login do painel passa `limitKey`
-   (`rateLimitIpKey`) separado do IP auditado (R-57). Teste `tests/db/r33-r57-trusted-ip.test.ts` (ainda NÃO rodado — rodar
-   sozinho). Docs: RISK_REGISTER (R-33/R-57 corrigidos), CURRENT_STATE, SECURITY_HARDENING_PLAN, SEC-01, NEXT_STEPS.
-   Abrir PR depois que o trilho do orçamento entrar (a linha R-57 vem dele); revisão Fable; CI; merge.
-5c. **PR de acompanhamento do R-71** (achados baixos da revisão): tipo verificado em `OrderAccess.ownedOrderIds`, testes de
-   borda (dedup, maiúsculas, `exp == agora`, espaços), nota de `ttlDays` em `R-71_ACESSO_PEDIDO.md`, comando no log de evidência.
-6. Demo: rebase de `claude/local-demo-docker` sobre a `main` (descartando o `Dockerfile`, que vem do #22), abrir PR, CI, merge.
-7. **Documentação:**
-   - rodar `python3 handoff/reorganize_docs.py .` na `main` atualizada;
-   - copiar `handoff/docs-README.md` para `docs/README.md` e `handoff/check-doc-links.py` para `scripts/dev/`;
-   - corrigir os 2 links quebrados preexistentes (`docs/deploy.md` e `docs/operacao.md` em `04-PLANO-IMPLEMENTACAO.md`: nunca foram criados; apontar para `PROJECT_CONTEXT.md` §11m e `PRODUCTION_ROLLOUT_PLAN.md`);
-   - `check-doc-links.py` sem erros; atualizar `CURRENT_STATE`/`NEXT_STEPS`/`LAUNCH_READINESS` com o estado final; PR, CI, merge.
-8. **Regressão final na `main`:** banco do zero (`prisma migrate deploy`), typecheck, lint, Vitest, build, E2E nas 3 suítes, demo Docker com build e fumaça.
-9. Atualizar o painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`) e o relatório final ao dono, separando o que foi provado com o Mercado Pago **simulado** do que só a homologação real prova.
+1. **Trilho do orçamento:** quando o CI do #10 ficar verde e a conferência da integração voltar sem BLOQUEANTE/ALTA → merge
+   do #10; #12: base → `main`, `draft: false`, merge (o head já contém `main` + #10); #13: base → `main`, merge. Antes do
+   merge do #13: rodar localmente as 3 suítes E2E no head do #13 (o CI só roda `main` + `endereco`).
+2. **R-72 "aguardando análise"** (decisão do dono, 10/10 ~12:50 UTC: FAZER): na consulta por e-mail, pedido ainda não
+   analisado (`new_`) aparece só como "aguardando análise", sem os textos (mensagem/itens descritos pelo visitante), até a
+   equipe abrir (`in_progress`). PR próprio a partir da `main` com o trilho: teste antes/depois, análise de impacto, revisão,
+   capturas para **aprovação visual do dono** antes do merge.
+3. **R-33/R-57** (branch local `ip-trusted`, `wt-ip`): refazer sobre a `main` final (cherry-pick do diff), testes, PR, revisão, CI, merge.
+4. **PR de acompanhamento do R-71** (baixos): tipo verificado em `OrderAccess.ownedOrderIds`, testes de borda, nota do
+   `ttlDays`, comando no log de evidência.
+5. **Demo Docker:** `claude/local-demo-docker` (`f9c977f`, só arquivos novos) sobre a `main` final; `RODAR_LOCAL.md`: usar
+   `http://localhost:3000` (não `127.0.0.1`: Origin), linhas novas no roteiro (reserva vencida → nova separação de 30 min;
+   orçamento → pedido → pagamento). PR, CI, merge; validar com Docker (subir `dockerd` de novo).
+6. **PR de documentação:** reorganização (`docs-reorg/`), recontagem do resumo do `RISK_REGISTER` (inclui R-51…R-59, R-72),
+   riscos novos R-73+ (rascunho em `scratchpad/docs-reorg/riscos-novos.md`: MO indisponível, cobrança direta viva com CP ligado,
+   sob encomenda, HKDF/rotação, Docker ×2, busca de idempotência no `audit_logs`), as 3 inexatidões da revisão do #9
+   (linha R-71 "na branch" já corrigida no #10; fila sem a trava visual; "revisão visual pendente" no `CHECKOUT_PRO.md`),
+   calibração do `minTermSeconds` na homologação.
+7. **Regressão final na `main`** + **revisão do sistema inteiro** (2–3 revisores: pagamento ponta a ponta; acesso e dados
+   pessoais; prontidão/produção).
+8. Painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`) e relatório final ao dono (simulado × só a homologação real prova).
 
 ## 4. Decisões pendentes do dono
 - **Fiscal (STAGE 27):** conversar com o contador sobre MEI (nota por tipo de cliente, limite de faturamento ML + site) antes da 27A.
 - **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS (webhooks reais). O teste local cobre só as contas de teste, com confirmação por consulta a cada ~2 min.
 - **Estorno `unknown` preso:** definir o procedimento de liberação com prova positiva do Mercado Pago na homologação. Hoje fica reservado, que é o lado seguro.
 - **Prazo do cookie de pedido** (90 dias, igual ao anterior): decisão de produto se quiser encurtar.
-- **R-72 (resíduo):** o limite reduz volume, mas 1 pedido com o e-mail de outra pessoa ainda aparece na consulta dela (texto
-  plantado). Recomendação: pedido ainda não analisado aparece na consulta só como "aguardando análise", sem os textos, até a
-  equipe abrir. É mudança visível → precisa de aprovação do dono.
+- ~~R-72 (resíduo)~~ — **decidido pelo dono em 10/10 (~12:50 UTC): fazer** o "aguardando análise" (§3 item 2).
+- ~~Visual do #9~~ — **aprovado pelo dono em 10/10 (~12:50 UTC)**, registrado no PR #9.
 - **IA:** estacionada (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63, restaurar o R-41 da main e renomear as migrations `ai_*` para datas depois de `20261022`.
 
 ## 5. Regras e limites seguidos
