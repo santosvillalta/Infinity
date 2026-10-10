@@ -16,6 +16,6 @@ export async function truncateAll() {
     TRUNCATE TABLE price_history, price_tiers, channel_prices, stock_reservations, inventory_movements,
       product_costs, bundle_items, product_aliases, product_offers, product_images, product_attribute_values,
       channel_order_items, channel_orders, order_items, payments, payment_transactions, shipments, orders,
-      quote_items, quotes, quote_viewer_sessions, access_code_verify_marks, cart_items, carts, analytics_events, ai_interpretations, attention_events, attention_items, marketplace_listings, channel_fee_rules, products, brands,
+      quote_items, quotes, quote_viewer_sessions, access_code_verify_marks, access_code_failures, cart_items, carts, analytics_events, ai_interpretations, attention_events, attention_items, marketplace_listings, channel_fee_rules, products, brands,
       categories, sales_channels, support_attachments, support_messages, support_cases, notification_deliveries, customers, users, imports, import_rows, audit_logs, integrations, payments, payment_transactions, webhook_inbox, shipping_methods, shipping_rules, shipments, addresses, coupons, coupon_redemptions, promotions, promotion_items, settings, roles, permissions, role_permissions, user_roles, attributes, jobs, webhook_inbox RESTART IDENTITY CASCADE`);
 }

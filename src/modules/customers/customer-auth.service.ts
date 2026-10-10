@@ -9,6 +9,9 @@
  *  - recuperação: e-mail → código de uso único (resposta neutra) → nova senha. Revoga TODAS as sessões.
  *  - troca logado: exige a senha atual; mantém a sessão atual e revoga as demais.
  *  - códigos: 6 dígitos (`randomInt`), HMAC no banco, validade curta, tentativas limitadas, só o último vale, uso único.
+ *    R-88: além das 5 tentativas por código, teto de tentativas ERRADAS por e-mail e finalidade numa janela de 24 h, somado
+ *    no banco e contado igual para qualquer e-mail digitado (sem oráculo); no teto, nenhum código vale (`locked`). Teto de
+ *    códigos emitidos por endereço na mesma janela. Ver docs/05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md.
  *  - sessão: token aleatório (256 bits) só no cookie; no banco só o SHA-256; revogável; novo token a cada login.
  *  - vínculo: pedidos já ficam no `Customer` do e-mail (checkout); a conta só os mostra DEPOIS que o e-mail é comprovado
  *    (confirmação ou redefinição por código). A 1ª comprovação é auditada (`customer.email_verified` + nº de pedidos).
@@ -96,27 +99,93 @@ async function lockCodeScope(tx: Prisma.TransactionClient, email: string, purpos
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`customer_access_code|${purpose}|${email}`}, 0))`;
 }
 
-/** Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. */
-async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}) {
+/** R-88: trava das EMISSÕES de um endereço (todas as finalidades) — o teto por endereço não estoura com pedidos simultâneos.
+ *  Ordem fixa: esta trava antes da do escopo (só a emissão pega as duas; a validação só a do escopo). */
+async function lockIssueScope(tx: Prisma.TransactionClient, email: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`customer_access_code_issue|${email}`}, 0))`;
+}
+
+// ---------------------------------------------------------------- R-88: teto de tentativas erradas por e-mail e finalidade
+/** Chave da contagem: HMAC do e-mail com o segredo do servidor — o e-mail digitado (de cliente ou não) nunca é gravado. */
+const failureSubject = (email: string) => createHmac("sha256", secret()).update(`access_code_failure|${email}`).digest("hex");
+/** Já são `maxWrongPerWindow` erradas na janela para (e-mail, finalidade)? Chamar sob a trava do escopo. */
+async function wrongCapReached(tx: Prisma.TransactionClient | typeof db, email: string, purpose: Purpose) {
+  const [r] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM access_code_failures
+    WHERE subject_hash = ${failureSubject(email)} AND purpose = ${purpose} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
+  return r!.n >= C.code.maxWrongPerWindow;
+}
+/** Grava uma tentativa errada — exista ou não código, conta, pedido ou orçamento para o e-mail. Sob a trava do escopo. */
+async function recordWrongAttempt(tx: Prisma.TransactionClient, email: string, purpose: Purpose) {
+  await tx.$executeRaw`INSERT INTO access_code_failures (subject_hash, purpose) VALUES (${failureSubject(email)}, ${purpose})`;
+}
+/** Tentativa que nem chega a um código (ex.: pedido inexistente): conta igual — senão o aviso de teto revelaria o caso. */
+async function wrongWithoutCode(email: string, purpose: Purpose): Promise<"invalid" | "locked"> {
+  return db.$transaction(async (tx) => {
+    await lockCodeScope(tx, email, purpose);
+    if (await wrongCapReached(tx, email, purpose)) return "locked" as const;
+    await recordWrongAttempt(tx, email, purpose);
+    return "invalid" as const;
+  });
+}
+/**
+ * Desbloqueio ANTECIPADO (operação, `pnpm ops:unlock-codes`): só com pedido do próprio cliente (WhatsApp) e conferência de
+ * identidade. Apaga as tentativas erradas do e-mail (de uma finalidade ou de todas). Auditado sem o e-mail.
+ */
+export async function clearAccessCodeFailures(rawEmail: string, purpose?: Purpose) {
+  const email = emailSchema.parse(rawEmail);
+  const subject = failureSubject(email);
+  return db.$transaction(async (tx) => {
+    const deleted = purpose
+      ? await tx.$executeRaw`DELETE FROM access_code_failures WHERE subject_hash = ${subject} AND purpose = ${purpose}`
+      : await tx.$executeRaw`DELETE FROM access_code_failures WHERE subject_hash = ${subject}`;
+    await audit({ actorType: "system", action: "customer.access_codes_unlocked", entityType: "access_code_failure", after: { purpose: purpose ?? "all", deleted } }, tx);
+    return deleted;
+  });
+}
+/** Limpeza diária (worker): a janela é de 24 h; linhas com mais de 2 dias não servem para nada. */
+export async function purgeAccessCodeFailures() {
+  return { deleted: await db.$executeRaw`DELETE FROM access_code_failures WHERE created_at < now() - interval '2 days'` };
+}
+
+/**
+ * Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. R-88: não emite (nem envia) se o
+ * (e-mail, finalidade) está no teto de erradas (`locked`) ou se o endereço já recebeu `maxIssuedPerWindow` códigos na janela
+ * (`capped`). As telas de resposta neutra ignoram o resultado (dizer "limitado" só para quem tem conta/pedido/orçamento
+ * criaria um oráculo); só o login com a senha certa o mostra.
+ */
+async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
   const code = newCode();
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null;
-  await db.$transaction(async (tx) => {
+  const outcome = await db.$transaction(async (tx) => {
+    await lockIssueScope(tx, email);
     await lockCodeScope(tx, email, purpose);
+    if (await wrongCapReached(tx, email, purpose)) return "locked" as const;
+    const [issued] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
+      WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
+    if (issued!.n >= C.code.maxIssuedPerWindow) return "capped" as const;
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
     await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
+    return "issued" as const;
   });
+  if (outcome !== "issued") return outcome;
   // envio fora da resposta: o tempo não denuncia nada e falha de e-mail não vira mensagem diferente
   if (purpose === "order_lookup") void sendAccessCodeEmail(email, code, "order_lookup", C.code.ttlMinutes, o.orderNumber);
   else if (purpose === "quote_access") void sendAccessCodeEmail(email, code, "quote_access", C.code.ttlMinutes, o.quoteNumber);
   else if (purpose === "quote_list") void sendAccessCodeEmail(email, code, "quote_list", C.code.ttlMinutes);
   else void sendAccountSecurityEmail(email, { kind: purpose, code, minutes: C.code.ttlMinutes });
+  return "issued";
 }
 
-/** Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. */
-async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}) {
+type Consumed = { ok: true; pendingPasswordHash: string | null } | { ok: false; locked: boolean };
+/**
+ * Consome UM código válido (o mais recente, não usado, no prazo, abaixo do limite de tentativas). Atômico. R-88: no teto de
+ * erradas, recusa ANTES de conferir (nem o certo vale; nada é gravado); errar grava a tentativa, exista ou não código.
+ */
+async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose: Purpose, code: string, o: { orderId?: string; quoteId?: string; binding?: string } = {}): Promise<Consumed> {
   const orderId = o.orderId ?? null; const quoteId = o.quoteId ?? null; const binding = o.binding ?? null;
   await lockCodeScope(tx, email, purpose);
+  if (await wrongCapReached(tx, email, purpose)) return { ok: false, locked: true };
   const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number; pending_password_hash: string | null }[]>`
     SELECT id, code_hash, attempts, pending_password_hash FROM customer_access_codes
     WHERE email = ${email} AND purpose = ${purpose} AND consumed_at IS NULL AND expires_at > now()
@@ -124,13 +193,14 @@ async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose:
       AND binding_hash IS NOT DISTINCT FROM ${binding}::char(64)
     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
   const row = rows[0];
-  if (!row || row.attempts >= C.code.maxAttempts) return null;
+  if (!row || row.attempts >= C.code.maxAttempts) { await recordWrongAttempt(tx, email, purpose); return { ok: false, locked: false }; }
   if (!sameHash(row.code_hash, codeHash(purpose, email, code, orderId ?? quoteId))) {
     await tx.customerAccessCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 }, ...(row.attempts + 1 >= C.code.maxAttempts ? { consumedAt: new Date() } : {}) } });
-    return null;
+    await recordWrongAttempt(tx, email, purpose);
+    return { ok: false, locked: false };
   }
   await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });   // uso único
-  return { pendingPasswordHash: row.pending_password_hash };
+  return { ok: true, pendingPasswordHash: row.pending_password_hash };
 }
 
 /** 1ª comprovação do e-mail: conta ativa, pedidos que já estavam no cadastro deste e-mail passam a aparecer (auditado). */
@@ -177,9 +247,10 @@ export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<
 }
 
 // ---------------------------------------------------------------- login
-export type LoginResult = { status: "ok"; customerId: string; session: Session } | { status: "unverified"; ticket: ConfirmationTicket } | { status: "invalid" } | { status: "limited" };
+export type LoginResult = { status: "ok"; customerId: string; session: Session } | { status: "unverified"; ticket: ConfirmationTicket } | { status: "invalid" } | { status: "limited" } | { status: "locked" };
 
-export async function logInWithPassword(raw: unknown, ctx: { ip: string | null }): Promise<LoginResult> {
+/** `ctx.ticket`: a confirmação pendente que ESTE navegador já tem (cookie), para reaproveitar o código (R-88). */
+export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; ticket?: { token?: unknown; email?: unknown } | null }): Promise<LoginResult> {
   const r = raw as { email?: unknown; password?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const password = rawPassword(r?.password);
   if (!email.success || !password) return { status: "invalid" };
@@ -193,9 +264,20 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null }
   if (!ok || !c?.passwordHash) return { status: "invalid" };
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
   if (!c.emailVerifiedAt) {
-    // só quem acertou a senha chega aqui: novo código preso a este navegador
+    // só quem acertou a senha chega aqui. R-88: no teto de erradas, nenhum código vale — avisa em vez de emitir
+    if (await wrongCapReached(db, email.data, "verify_email")) return { status: "locked" };
+    // mesmo navegador com o código ainda válido: reaproveita (nenhum e-mail novo a cada login)
+    const t = ctx.ticket;
+    if (t && validToken(t.token) && t.email === email.data) {
+      const live = await db.customerAccessCode.findFirst({ where: { email: email.data, purpose: "verify_email", bindingHash: sessionTokenHash(t.token),
+        consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
+      if (live) return { status: "unverified", ticket: { token: t.token, email: email.data, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } };
+    }
+    // outro navegador (o código anterior está preso ao que o pediu): novo código, com o limite de reenvio por e-mail
+    if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
     const ticket = newTicket(email.data);
-    await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });
+    const issued = await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });
+    if (issued !== "issued") return { status: issued === "locked" ? "locked" : "limited" };
     return { status: "unverified", ticket };
   }
   const session = await createSession(db, c.id);
@@ -216,7 +298,7 @@ export async function resendConfirmation(ticket: { token?: unknown; email?: unkn
   return { status: "sent" };
 }
 
-export type ConfirmResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" };
+export type ConfirmResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" | "locked" };
 
 /** Código + navegador certo → e-mail comprovado, senha escolhida aplicada, sessão aberta. */
 export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown } | null, ctx: { ip: string | null }): Promise<ConfirmResult> {
@@ -225,7 +307,8 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
   if (!code.success || !email.success || !validToken(ticket?.token)) return { ok: false, reason: "invalid" };
   // tentativa errada precisa PERSISTIR (contador) — por isso a validação tem transação própria
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "verify_email", code.data, { binding: sessionTokenHash(ticket.token as string) }));
-  if (!used?.pendingPasswordHash) return { ok: false, reason: "invalid" };
+  if (!used.ok) return { ok: false, reason: used.locked ? "locked" : "invalid" };
+  if (!used.pendingPasswordHash) return { ok: false, reason: "invalid" };
   const pending = used.pendingPasswordHash;
   return db.$transaction(async (tx) => {
     const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
@@ -250,7 +333,7 @@ export async function requestPasswordReset(raw: unknown, ctx: { ip: string | nul
   return { status: "sent" };
 }
 
-export type ResetResult = { ok: true } | { ok: false; reason: "invalid" | "limited" } | { ok: false; reason: "password"; field: "password" | "confirm"; message: string };
+export type ResetResult = { ok: true } | { ok: false; reason: "invalid" | "limited" | "locked" } | { ok: false; reason: "password"; field: "password" | "confirm"; message: string };
 
 /** Código + nova senha. Senha trocada, código consumido (sem replay), TODAS as sessões revogadas, e-mail comprovado. */
 export async function resetPassword(raw: unknown, ctx: { ip: string | null }): Promise<ResetResult> {
@@ -266,7 +349,7 @@ export async function resetPassword(raw: unknown, ctx: { ip: string | null }): P
   const newHash = await hashPassword(password);
 
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "password_reset", code.data));
-  if (!used) return { ok: false, reason: "invalid" };
+  if (!used.ok) return { ok: false, reason: used.locked ? "locked" : "invalid" };
   const done = await db.$transaction(async (tx) => {
     const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
     if (!c || c.deletedAt) return false;
@@ -335,15 +418,15 @@ export async function requestOrderLookupCode(raw: unknown, ctx: { ip: string | n
   return { status: "sent" };
 }
 
-export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; orderId: string } | { ok: false; reason: "invalid" | "limited" }> {
+export async function verifyOrderLookupCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; orderId: string } | { ok: false; reason: "invalid" | "limited" | "locked" }> {
   const r = raw as { email?: unknown; orderNumber?: unknown; code?: unknown } | null;
   if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const email = emailSchema.safeParse(r?.email); const num = orderNumberSchema.safeParse(r?.orderNumber); const code = codeSchema.safeParse(r?.code);
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
   const order = await db.order.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
-  if (!order) return { ok: false, reason: "invalid" };
-  const valid = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
-  return valid ? { ok: true, orderId: order.id } : { ok: false, reason: "invalid" };
+  if (!order) return { ok: false, reason: await wrongWithoutCode(email.data, "order_lookup") };   // R-88: conta igual
+  const used = await db.$transaction((tx) => consumeCode(tx, email.data, "order_lookup", code.data, { orderId: order.id }));
+  return used.ok ? { ok: true, orderId: order.id } : { ok: false, reason: used.locked ? "locked" : "invalid" };
 }
 
 // ---------------------------------------------------------------- consulta de orçamento sem conta (SEC-01)
@@ -388,23 +471,26 @@ export async function requestQuoteAccessCode(raw: unknown, ctx: { ip: string | n
  * ativo). Consumo e tentativas são DURÁVEIS antes da resposta (e do cookie). Regras mantidas:
  * só o destinatário ATUAL (R2), 5 tentativas (a 5ª derruba o código), uso único (acerto consome todos do escopo).
  */
-async function consumeQuoteCodeUniform(tx: Prisma.TransactionClient, email: string, code: string, quoteId: string, recipientOk: boolean) {
+async function consumeQuoteCodeUniform(tx: Prisma.TransactionClient, email: string, code: string, quoteId: string, recipientOk: boolean): Promise<"ok" | "invalid" | "locked"> {
   await lockCodeScope(tx, email, "quote_access");
+  const locked = await wrongCapReached(tx, email, "quote_access");   // R-88: em todo caminho, destinatário ou não
   const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`
     SELECT id, code_hash, attempts FROM customer_access_codes
     WHERE email = ${email} AND purpose = 'quote_access' AND consumed_at IS NULL AND expires_at > now() AND quote_id = ${quoteId}::uuid
     ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
   const row = rows[0];
   const expected = codeHash("quote_access", email, code, quoteId);              // calculado em todo caminho
+  if (locked) return "locked";   // nem o código certo vale; nada é gravado
   const match = sameHash(row?.code_hash ?? "0".repeat(64), expected) && !!row && row.attempts < C.code.maxAttempts && recipientOk;
   if (match) {
     await tx.$executeRaw`UPDATE customer_access_codes SET consumed_at = now() WHERE email = ${email} AND purpose = 'quote_access' AND consumed_at IS NULL`;   // uso único
-    return true;
+    return "ok";
   }
   await tx.$executeRaw`UPDATE customer_access_codes SET attempts = attempts + 1,
       consumed_at = CASE WHEN attempts + 1 >= ${C.code.maxAttempts} THEN now() ELSE consumed_at END
     WHERE id = ${row?.id ?? NIL_UUID}::uuid AND consumed_at IS NULL AND attempts < ${C.code.maxAttempts}`;
-  return false;
+  await recordWrongAttempt(tx, email, "quote_access");
+  return "invalid";
 }
 
 /**
@@ -414,7 +500,7 @@ async function consumeQuoteCodeUniform(tx: Prisma.TransactionClient, email: stri
  * (`grantMatches`) — numa troca de e-mail concorrente, o pior caso é uma permissão presa ao e-mail antigo, que não abre
  * nada. Código de quem deixou de ser destinatário nunca gera acesso (e a tentativa conta contra ele).
  */
-export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; quoteId: string; recipient: string } | { ok: false; reason: "invalid" | "limited" | "closed" }> {
+export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; quoteId: string; recipient: string } | { ok: false; reason: "invalid" | "limited" | "closed" | "locked" }> {
   const r = raw as { email?: unknown; quoteNumber?: unknown; code?: unknown } | null;
   if (!quotePublicAccessOpen()) return { ok: false, reason: "closed" };
   if (ctx.ip && !L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
@@ -422,7 +508,7 @@ export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | nu
   if (!email.success || !num.success || !code.success) return { ok: false, reason: "invalid" };
   const quote = await db.quote.findUnique({ where: { number: BigInt(num.data) }, select: { id: true } });
   const quoteId = quote?.id ?? NIL_UUID;
-  const valid = await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     // Só o caminho que ESCREVE (tentativa errada com código ativo, acerto) esperava o flush do WAL no commit: ~1 ms de
     // diferença medida pela action HTTP. Em vez de afrouxar a durabilidade (revisão 7d191cc: consumo e tentativas se
     // perdiam numa queda), TODO caminho grava e espera o flush: uma marca transitória inserida e apagada aqui mesmo.
@@ -432,7 +518,8 @@ export async function verifyQuoteAccessCode(raw: unknown, ctx: { ip: string | nu
     const cur = await tx.$queryRaw<{ email: string }[]>`SELECT email FROM quotes WHERE id = ${quoteId}::uuid`;
     return consumeQuoteCodeUniform(tx, email.data, code.data, quoteId, cur[0]?.email.trim().toLowerCase() === email.data);
   });
-  return valid && quote ? { ok: true, quoteId: quote.id, recipient: email.data } : { ok: false, reason: "invalid" };
+  if (result === "ok" && quote) return { ok: true, quoteId: quote.id, recipient: email.data };
+  return { ok: false, reason: result === "locked" ? "locked" : "invalid" };
 }
 
 // ---------------------------------------------------------------- consulta de orçamentos SÓ pelo e-mail (SEC-01B)
@@ -463,7 +550,7 @@ const viewerTokenHash = (token: string) => createHash("sha256").update(`quote_vi
  * UPDATE de tentativa (0 linhas sem código). 5 tentativas; uso único. O acerto consome o código E cria a sessão de
  * consulta na MESMA transação — durável antes do cookie. Erro sempre "inválido".
  */
-export async function verifyQuoteListCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; token: string; expiresAt: Date } | { ok: false; reason: "invalid" | "limited" | "closed" }> {
+export async function verifyQuoteListCode(raw: unknown, ctx: { ip: string | null }): Promise<{ ok: true; token: string; expiresAt: Date } | { ok: false; reason: "invalid" | "limited" | "closed" | "locked" }> {
   const r = raw as { email?: unknown; code?: unknown } | null;
   if (!quotePublicAccessOpen()) return { ok: false, reason: "closed" };
   if (ctx.ip && !L.verIp.hit(K.verIp(ctx.ip)).allowed) return { ok: false, reason: "limited" };
@@ -471,10 +558,11 @@ export async function verifyQuoteListCode(raw: unknown, ctx: { ip: string | null
   if (!email.success || !code.success) return { ok: false, reason: "invalid" };
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + C.quoteViewer.ttlHours * 3_600_000);
-  const ok = await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const [mark] = await tx.$queryRaw<{ id: bigint }[]>`INSERT INTO access_code_verify_marks DEFAULT VALUES RETURNING id`;
     await tx.$executeRaw`DELETE FROM access_code_verify_marks WHERE id = ${mark!.id}`;
     await lockCodeScope(tx, email.data, "quote_list");
+    const locked = await wrongCapReached(tx, email.data, "quote_list");   // R-88: em todo caminho
     const rows = await tx.$queryRaw<{ id: string; code_hash: string; attempts: number }[]>`
       SELECT id, code_hash, attempts FROM customer_access_codes
       WHERE email = ${email.data} AND purpose = 'quote_list' AND consumed_at IS NULL AND expires_at > now()
@@ -482,17 +570,20 @@ export async function verifyQuoteListCode(raw: unknown, ctx: { ip: string | null
       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
     const row = rows[0];
     const expected = codeHash("quote_list", email.data, code.data, null);
+    if (locked) return "locked" as const;   // nem o código certo vale; nada é gravado
     if (sameHash(row?.code_hash ?? "0".repeat(64), expected) && !!row && row.attempts < C.code.maxAttempts) {
       await tx.$executeRaw`UPDATE customer_access_codes SET consumed_at = now() WHERE email = ${email.data} AND purpose = 'quote_list' AND consumed_at IS NULL`;
       await tx.quoteViewerSession.create({ data: { email: email.data, tokenHash: viewerTokenHash(token), expiresAt } });
-      return true;
+      return "ok" as const;
     }
     await tx.$executeRaw`UPDATE customer_access_codes SET attempts = attempts + 1,
         consumed_at = CASE WHEN attempts + 1 >= ${C.code.maxAttempts} THEN now() ELSE consumed_at END
       WHERE id = ${row?.id ?? NIL_UUID}::uuid AND consumed_at IS NULL AND attempts < ${C.code.maxAttempts}`;
-    return false;
+    await recordWrongAttempt(tx, email.data, "quote_list");
+    return "invalid" as const;
   });
-  return ok ? { ok: true, token, expiresAt } : { ok: false, reason: "invalid" };
+  if (result === "ok") return { ok: true, token, expiresAt };
+  return { ok: false, reason: result === "locked" ? "locked" : "invalid" };
 }
 
 /** Token do cookie → e-mail da sessão de consulta (ou null): inválido, revogado, expirado ou consulta fechada → null. */

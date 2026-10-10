@@ -203,8 +203,23 @@ describe("R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois
     expect(await failures("order_lookup")).toBe(falhas);   // recusar no teto não grava mais nada
   });
 
+  it("desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado sem o e-mail", async () => {
+    const email = "r88-desbloqueio@exemplo.com"; const numero = await guestOrder(email);
+    const f = lookupFlow(email, numero);
+    await wrong(f, 10);
+    const r = resetFlow(email);
+    await wrong(r, 10);
+    expect(await Auth.clearAccessCodeFailures(email, "order_lookup")).toBe(10);
+    await f.request(); await flush();
+    expect(await f.verify(f.last()!)).toMatchObject({ ok: true });
+    expect(await r.verify("123456")).toEqual({ ok: false, reason: "locked" });   // a outra finalidade continua travada
+    const log = await db.auditLog.findFirstOrThrow({ where: { action: "customer.access_codes_unlocked" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(log)).not.toMatch(/@|exemplo/);
+    expect(log.after).toMatchObject({ purpose: "order_lookup", deleted: 10 });
+  });
+
   it("o e-mail não é gravado na contagem (só um HMAC de 64 caracteres)", async () => {
-    const rows = await db.$queryRaw<Record<string, unknown>[]>`SELECT * FROM access_code_failures`;
+    const rows = await db.$queryRaw<Record<string, unknown>[]>`SELECT subject_hash, purpose, created_at::text AS created_at FROM access_code_failures`;
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
       expect(JSON.stringify(r)).not.toMatch(/@|exemplo/);
@@ -231,17 +246,17 @@ describe("R-88 — teto diário de códigos por endereço", () => {
       expect(await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP })).toEqual({ status: "sent" });
     }
     await flush();
-    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerDay);
-    expect(mails(email, /código/i).length).toBe(customerAccount.code.maxIssuedPerDay);
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow);
+    expect(mails(email, /código/i).length).toBe(customerAccount.code.maxIssuedPerWindow);
   });
 
   it("login de conta não confirmada (quem sabe a senha) recebe `limited` quando o teto do dia acabou", async () => {
     const email = "r88-diario-login@exemplo.com"; reset(email);
     const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
     expect(s.status).toBe("sent");
-    for (let i = 1; i < customerAccount.code.maxIssuedPerDay; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+    for (let i = 1; i < customerAccount.code.maxIssuedPerWindow; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
     await flush();
-    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerDay);
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow);
     reset(email);
     expect(await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP })).toEqual({ status: "limited" });
   });

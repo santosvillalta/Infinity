@@ -118,3 +118,25 @@ alterado.
 - teto diário: 20 códigos por endereço, a 21ª emissão não grava código nem envia e-mail; no login não confirmado devolve
   `limited`;
 - login não confirmado no MESMO navegador com código ainda válido → nenhum código novo.
+
+## Resultado (implementação, 10/10/2026)
+| Verificação | Resultado |
+|---|---|
+| `tests/db/r88-code-attempt-cap.test.ts` na `main` `f7c6f5a` | **13/13 falham** (`docs/evidence/r88/before.log`): o código certo ainda vale depois de 10 erradas; e-mail que não é o dono nunca chega ao teto; 25 códigos por dia para um endereço; o login emite código a cada vez |
+| idem, depois | **14/14** (`after.log`; o 14º é o desbloqueio antecipado, acrescentado com a implementação) |
+| `customer-account`, `sec01-quote-access`, `sec01-review`, `quote-email-lookup`, `stage26a-auth`, `ops` | 125/127 no Windows: só as 2 falhas conhecidas e alheias do `ops.test.ts` (CRLF; `export.sh` sem zip). O CI Linux é a referência |
+| typecheck / eslint | limpos |
+| Telas (computador e celular) | mensagem nova em "Meus pedidos" e "Esqueci minha senha" depois de 10 erradas — capturas para o dono |
+
+**Como ficou no código** (`src/modules/customers/customer-auth.service.ts`):
+- `wrongCapReached`/`recordWrongAttempt` sob a trava do escopo (e-mail, finalidade); `consumeCode` e os dois caminhos
+  uniformes de orçamento contam e recusam em todo caminho; pedido inexistente conta pelo `wrongWithoutCode`;
+- `issueCode` devolve `issued`/`locked`/`capped` (trava por endereço `lockIssueScope` antes da do escopo); as telas neutras
+  ignoram o resultado; o login mostra `locked` ou `limited`;
+- login de conta não confirmada recebe a confirmação pendente do navegador (`ctx.ticket`) e reaproveita o código vivo;
+- `clearAccessCodeFailures` + `pnpm ops:unlock-codes <e-mail> [finalidade]` (desbloqueio antecipado, auditado sem o e-mail);
+- job `purge-access-code-failures` (diário); tabela na lista do `truncateAll` dos testes;
+- texto único em `src/lib/customer-messages.ts` (`CODE_LOCKED_MESSAGE`).
+
+**Ajuste em relação ao plano:** os tetos ficaram em `customerAccount.code` como `maxWrongPerWindow` (10), `maxIssuedPerWindow`
+(20) e `capWindowHours` (24), uma janela só para os dois.
