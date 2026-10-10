@@ -1,6 +1,6 @@
 -- REMOÇÃO do SEC-01 no banco (migrations 20261020120000_quote_access_codes e 20261021120000_access_code_verify_marks).
 -- Desfaz SÓ o que elas criaram.
--- NÃO é o rollback normal. O rollback seguro é QUOTE_PUBLIC_ACCESS=closed (sem banco) — ver docs/SEC-01_ORCAMENTO_PUBLICO.md §2.
+-- NÃO é o rollback normal. O rollback seguro é QUOTE_PUBLIC_ACCESS=closed (sem banco) — ver docs/05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md §2.
 -- NUNCA use isto para voltar a uma imagem anterior ao SEC-01: ela reabre ver/aceitar/recusar orçamento por número + e-mail
 -- (e roda sobre o schema novo sem precisar deste script). Use só ao SUBSTITUIR o SEC-01 por correção equivalente sem quote_id.
 -- Ordem obrigatória: (1) QUOTE_PUBLIC_ACCESS=closed em todas as instâncias; (2) deploy da imagem substituta e DRENAGEM —

@@ -1,5 +1,5 @@
 /**
- * Catálogo canônico inicial — proposta do docs/01-ANALISE-DADOS.md §3, validada em docs/00-RECONCILIACAO.md (R1).
+ * Catálogo canônico inicial — proposta do docs/01-negocio-e-dados/01-ANALISE-DADOS.md §3, validada em docs/01-negocio-e-dados/00-RECONCILIACAO.md (R1).
  * TUDO entra como `draft`. Nada aqui é inventado: campos desconhecidos ficam NULL ou com placeholder [CONFIRMAR_*].
  * Preços/estoques dos anúncios são DADOS EXTERNOS (marketplace_listings) e nunca viram preço/estoque interno.
  */

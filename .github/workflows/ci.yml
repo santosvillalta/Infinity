@@ -2,7 +2,7 @@
 # efêmero do job → migrations (mesmo comando da produção) → typecheck → lint → Vitest → build → E2E hermético (cada
 # suíte recria o banco e as fixtures e sobe o build de produção) → artefatos se o E2E falhar.
 # Nenhum serviço externo real: sem credenciais de integração (a config do Playwright recusa rodar se houver uma).
-# Arquitetura e troubleshooting: docs/HANDOFF_26C.md §26C.2.
+# Arquitetura e troubleshooting: docs/08-historico/HANDOFF_26C.md §26C.2.
 name: ci
 on:
   push: { branches: [main] }

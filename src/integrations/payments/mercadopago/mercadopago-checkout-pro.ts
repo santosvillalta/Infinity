@@ -1,6 +1,6 @@
 /**
  * Mercado Pago — Checkout Pro (Preferences API, fluxo "clássico" ainda suportado; a Orders API é a recomendada para novas
- * integrações — decisão registrada em docs/CHECKOUT_PRO.md §1). Endpoints e campos conferidos no SDK oficial
+ * integrações — decisão registrada em docs/04-pagamentos/CHECKOUT_PRO.md §1). Endpoints e campos conferidos no SDK oficial
  * `mercadopago@3.6.1` (commit 59a1f91e, 09/09/2026): `POST/GET/PUT /checkout/preferences[/id]`, `GET /checkout/preferences/search`,
  * `GET /v1/payments/{id}`, `GET /v1/payments/search`, `GET /merchant_orders/{id}`, `GET /merchant_orders/search`, `GET /users/me`.
  *
