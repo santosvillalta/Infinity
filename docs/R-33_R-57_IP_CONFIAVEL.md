@@ -1,7 +1,8 @@
 # R-33 / R-57 — limites por IP só com a origem confiável
 
-> Branch `claude/r33-r57-trusted-ip`, empilhada no trilho do orçamento (PR #13, `48c378f`): `rateLimitIpKey` e
-> `trustedRequestIp` nascem no SEC-01 e só existem nesse trilho. Merge **depois** do trilho do orçamento.
+> PR #25, branch `claude/r33-r57-trusted-ip`. Nasceu empilhada no trilho do orçamento (PR #13, `48c378f`), porque
+> `rateLimitIpKey` e `trustedRequestIp` vêm do SEC-01. O trilho entrou na `main` em 10/10 (`0be6e18`) e foi integrado
+> aqui (`a4e77a2`).
 
 ## Problema
 **R-33 (MEDIUM):** os limitadores da LOJA liam o **1º valor do `X-Forwarded-For`**, que é escrito pelo visitante. Valia para:
