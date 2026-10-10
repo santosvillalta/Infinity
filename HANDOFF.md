@@ -70,6 +70,10 @@ orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do p
 
 ## 2. Feito e validado
 
+**15:55 UTC — revisão do #25:** a revisão independente iniciada às 14:33 foi **interrompida às 14:35** e não voltou; os
+relatos de "revisão rodando" depois disso estavam errados. Reiniciada às 15:55 sobre `90b0e8f` (mesmo pedido, atualizado
+para a `main` `5defaf1`). Checagem de segurança armada para 16:52 UTC.
+
 **15:45 UTC — #27 integrado (`5defaf1`)**: re-revisão APROVADO COM RISCO RESIDUAL DOCUMENTADO (R-81, registrado no
 próprio PR em `1c96bd2`), CI verde. **Fora da ordem da fila:** entrou antes do #25 (ainda em revisão), o que a autorização do
 `START_HERE.md` §10 não cobre. Conferido: #25 continua sem conflito com a nova `main`, e o guia do #27 não depende dos limites
