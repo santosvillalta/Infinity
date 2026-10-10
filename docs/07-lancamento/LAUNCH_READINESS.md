@@ -6,10 +6,20 @@
 > configuração de produção e monitoramento. Riscos: `RISK_REGISTER.md` · bugs: `BUG_TRIAGE.md`.
 
 ## Veredito atual: **NÃO PRONTO PARA PRODUÇÃO**
+**Atualização 10/10/2026 (revisão do sistema inteiro, `main` `a401ea6`):** veredito mantido e ampliado. Além de R-39, R-06,
+R-04 e R-01 (abaixo): **R-83** — a própria `pnpm ops:readiness` pode responder PRONTO sem fiscal, backup e alertas (não use
+só ela como portão até a correção); **R-84** — identidade do runtime não conferida e Checkout Pro aceita `homologation` em
+produção; **R-85** — o app sobe com segredo público; **R-86** — religar a cobrança direta é só aviso; **R-87/R-88** — acesso
+(checkout sem login altera conta; sem teto de tentativas de código); **R-89/R-90** — pagamento (convite a pagar de novo;
+pedido sem saída com sessão vencida/desconhecida); **R-52** (produção sem política de IP: o servidor passa a recusar
+subir — PR #30); **R-07** (e-mail real), **R-08** (LGPD), **R-23** (alertas) e os contratos **K1/K6** do Checkout Pro.
+As contagens desta página (Vitest, bloqueantes, jobs) são da auditoria de 28/09; as atuais estão no CI (run 136, `a401ea6`:
+typecheck, lint, Vitest, build e E2E verdes). Antes do lançamento, a bateria final é refeita depois do PR #29 e da IA.
+
 O núcleo transacional está bem construído e testado (Vitest 988/988; CI Linux do GitHub Actions verde de ponta a ponta
 desde 26C.2, incluindo E2E autocontido — último: run 36517492741). O que impede: **não existe emissão fiscal — NF-e é obrigatória
 para qualquer venda real (R-39, STAGE 27)**; configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
-`ops:readiness` BLOCKED com 9 bloqueantes), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), backup sem
+`ops:readiness` BLOCKED), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
 ## Evidência de base (28/09)
@@ -37,7 +47,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | COMPRA | Carrinho, endereço, CEP | PRONTO | E2E `checkout`, `checkout-endereco` (fixture) |
 | | Frete | RESSALVA | Tabela própria + retirada provados; Melhor Envio não configurado |
 | | Checkout / total / promoções | PRONTO | valor sempre recalculado no servidor (`payments.test`, `checkout.test`) |
-| | Pagamento | BLOQUEADO | R-06 (sem credenciais/homologação); cartão desligado |
+| | Pagamento | BLOQUEADO | R-06 (sem credenciais/homologação); só Checkout Pro, que não vende online até K1/K6; R-89, R-90 |
 | | Confirmação | RESSALVA | R-07 (sem e-mail real) |
 | CLIENTE | Cadastro, confirmação, login, recuperação, sessão | RESSALVA | E2E `conta` A–J; depende de e-mail real (R-07) |
 | | Minha Conta, pedidos, documentos | PRONTO | IDOR testado; #418 intermitente (R-21) |
@@ -63,7 +73,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | INFRA | PostgreSQL, migrations | PRONTO | 37 na `main` (10/10); drift conhecido documentado |
 | | Backups | BLOQUEADO | R-04 (arquivos, criptografia, offsite) |
 | | Restore | PRONTO (banco) | provado 28/09 |
-| | Jobs | PRONTO | runner com advisory locks; 7 jobs |
+| | Jobs | RESSALVA | runner com advisory locks; 9 jobs; R-94 (trava pode soltar com o MP lento) |
 | | Cache | PRONTO | sem cache compartilhado de área privada (`Cache-Control: private, no-store`) |
 | | Logs | RESSALVA | R-16 |
 | | Monitoring | BLOQUEADO | R-23 |
@@ -105,7 +115,7 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 - **Prova de restore (gate)**: backup → banco NOVO → `restore.sh` → `prisma migrate status` = up to date → app sobe (`/api/health`) → contagens de pedidos/itens/pagamentos/estornos/documentos iguais → abrir um documento e um anexo restaurados. Executada para o BANCO em 28/09 (formato produção). Repetir antes da Fase 2 incluindo ARQUIVOS, e trimestralmente.
 
 ## Test strategy
-1. Vitest (unit + banco `_test`) — portão de todo commit (hoje 865).
+1. Vitest (unit + banco `_test`) — portão de todo commit (contagem atual no CI).
 2. E2E autocontido no CI (B-03, 26C.2: `pnpm test:e2e` = suítes `main` + `endereco`, banco e fixtures recriados por suíte; `pnpm test:e2e:smoke` para iteração) — portão de merge.
 3. Regressão direcionada repetida (≥3×) para bugs intermitentes; nunca aceitar "passou uma vez".
 4. Captura persistente de falhas raras (B-04).
