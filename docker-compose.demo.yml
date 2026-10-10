@@ -23,9 +23,14 @@ x-demo-env: &demo-env
   AI_PROVIDER: none
   UPLOAD_DIR: /data/uploads
   PRIVATE_UPLOAD_DIR: /data/private
-  # pagamento: só Checkout Pro (página do Mercado Pago), com as contas de TESTE do .env.demo
+  # pagamento: só Checkout Pro (página do Mercado Pago), com as contas de TESTE do .env.demo. Fixados aqui (o `environment`
+  # vence o `.env.demo`): a cobrança direta fica DESLIGADA mesmo que alguém a ligue no .env.demo.
+  # ATENÇÃO: a loja NÃO distingue token de teste de token real (o `live_mode` não separa — R-44/A-4). A única proteção contra
+  # cobrança real é usar o token da conta VENDEDORA DE TESTE no .env.demo (docs/RODAR_LOCAL.md §3 e §7).
   CHECKOUT_PRO_GATEWAY_MODE: real
   MP_EXPECTED_ENVIRONMENT: homologation
+  PAYMENT_DIRECT_CHARGE_ENABLED: "false"
+  MP_PUBLIC_KEY: ""
 
 services:
   db:
@@ -43,8 +48,9 @@ services:
       <<: *demo-env
       SEED_ADMIN_EMAIL: admin@infinity.local
       SEED_ADMIN_PASSWORD: dev-only-change-me
-    command: ["bash", "scripts/local/demo-setup.sh"]
-    volumes: ["demo-secrets:/demo-secrets", "demo-outbox:/demo-outbox"]
+    # tira o "\r" de um clone Windows com core.autocrlf=true (o .gitattributes já força LF em *.sh nos clones novos)
+    command: ["bash", "-c", "sed -i 's/\\r$$//' scripts/local/demo-setup.sh scripts/e2e/db-guard.sh && exec bash scripts/local/demo-setup.sh"]
+    volumes: ["demo-secrets:/demo-secrets", "demo-outbox:/demo-outbox", "demo-uploads:/data/uploads", "demo-private:/data/private"]
     depends_on: { db: { condition: service_healthy } }
     restart: "no"
 
