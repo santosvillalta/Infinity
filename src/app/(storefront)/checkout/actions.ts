@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { ORDERS_COOKIE, addOwnedOrder } from "@/modules/orders/order-access";
+import { ORDERS_COOKIE, addOwnedOrder, ordersCookieOptions } from "@/modules/orders/order-access";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -113,6 +113,6 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
   await recordOrderEvents(await analyticsContext(), "order_placed", orderId);   // idempotente por pedido+item
   // o navegador que criou o pedido pode abrir a página dele; um link vazado sozinho não abre (Etapa 21)
   const jar = await cookies();
-  jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, orderId), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 90, secure: process.env.NODE_ENV === "production" });
+  jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, orderId), ordersCookieOptions());
   redirect(`/pedido/${orderId}${parsed.data.paymentMethod ? `?pagamento=${parsed.data.paymentMethod}` : ""}`);
 }

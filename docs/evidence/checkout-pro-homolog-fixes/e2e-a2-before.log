@@ -1,0 +1,84 @@
+◇ injected env (35) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+Running 2 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+  ✘  1 tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › desktop: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago (8.2s)
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+  ✘  2 tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › celular: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago (7.7s)
+
+
+  1) tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › desktop: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago 
+
+    Error: Timed out 5000ms waiting for expect(locator).toContainText(expected)
+
+    Locator: locator('[data-payment-mode=\'checkout-pro\']')
+    Expected pattern: /Cartão de crédito .* ou Pix/
+    Received: <element(s) not found>
+    Call log:
+      - expect.toContainText with timeout 5000ms
+      - waiting for locator('[data-payment-mode=\'checkout-pro\']')
+
+
+      167 |       await expect(page.getByRole("radiogroup", { name: "Forma de pagamento" })).toHaveCount(0);
+      168 |       await expect(page.getByText(/boleto/i)).toHaveCount(0);
+    > 169 |       await expect(page.locator("[data-payment-mode='checkout-pro']")).toContainText(/Cartão de crédito .* ou Pix/);
+          |                                                                        ^
+      170 |       await noOverflow(page);
+      171 |       await page.getByRole("button", { name: "Revisar pedido" }).click();
+      172 |       await expect(page.getByRole("heading", { name: "Revise seu pedido" })).toBeVisible();
+        at <scratch>/wt-before-a2/tests/e2e/checkout-pro.spec.ts:169:72
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../e2e-before/results/checkout-pro-A-2-—-etapa-d-cadc1-edido-levam-ao-Mercado-Pago/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../e2e-before/results/checkout-pro-A-2-—-etapa-d-cadc1-edido-levam-ao-Mercado-Pago/trace.zip
+    Usage:
+
+        npx playwright show-trace ../e2e-before/results/checkout-pro-A-2-—-etapa-d-cadc1-edido-levam-ao-Mercado-Pago/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › celular: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago 
+
+    Error: Timed out 5000ms waiting for expect(locator).toContainText(expected)
+
+    Locator: locator('[data-payment-mode=\'checkout-pro\']')
+    Expected pattern: /Cartão de crédito .* ou Pix/
+    Received: <element(s) not found>
+    Call log:
+      - expect.toContainText with timeout 5000ms
+      - waiting for locator('[data-payment-mode=\'checkout-pro\']')
+
+
+      167 |       await expect(page.getByRole("radiogroup", { name: "Forma de pagamento" })).toHaveCount(0);
+      168 |       await expect(page.getByText(/boleto/i)).toHaveCount(0);
+    > 169 |       await expect(page.locator("[data-payment-mode='checkout-pro']")).toContainText(/Cartão de crédito .* ou Pix/);
+          |                                                                        ^
+      170 |       await noOverflow(page);
+      171 |       await page.getByRole("button", { name: "Revisar pedido" }).click();
+      172 |       await expect(page.getByRole("heading", { name: "Revise seu pedido" })).toBeVisible();
+        at <scratch>/wt-before-a2/tests/e2e/checkout-pro.spec.ts:169:72
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../e2e-before/results/checkout-pro-A-2-—-etapa-d-febc7-edido-levam-ao-Mercado-Pago/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../e2e-before/results/checkout-pro-A-2-—-etapa-d-febc7-edido-levam-ao-Mercado-Pago/trace.zip
+    Usage:
+
+        npx playwright show-trace ../e2e-before/results/checkout-pro-A-2-—-etapa-d-febc7-edido-levam-ao-Mercado-Pago/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › desktop: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago 
+    tests/e2e/checkout-pro.spec.ts:150:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › celular: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago 
+
+To open last HTML report run:
+
+  npx playwright show-report ../e2e-before/report
+

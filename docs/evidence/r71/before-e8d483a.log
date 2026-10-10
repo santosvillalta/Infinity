@@ -1,0 +1,67 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r71-order-access.test.ts
+◇ injected env (4) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 2 recebido
+
+ ❯ tests/db/r71-order-access.test.ts (8 tests | 2 failed | 6 skipped) 1503ms
+   × R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido 242ms
+     → expected [ Array(1) ] to deeply equal []
+   × R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio 104ms
+     → expected [Function] to throw error matching /não encontrado/i but got 'Pagamento online indisponível no mome…'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "a141e4e8-d3c4-4a62-85d5-9069e3638608",
++ ]
+
+ ❯ tests/db/r71-order-access.test.ts:58:41
+     56|   it("UUID puro no cookie (o que qualquer um com o link monta) não abr…
+     57|     const o = await pedido();
+     58|     expect(parseOwnedOrders(o.orderId)).toEqual([]);
+       |                                         ^
+     59|     expect(await viaCookie(o.orderId, o.orderId)).toBe(false);
+     60|     expect(await viaCookie(o.orderId, `${crypto.randomUUID()},${o.orde…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio
+AssertionError: expected [Function] to throw error matching /não encontrado/i but got 'Pagamento online indisponível no mome…'
+
+- Expected: 
+/não encontrado/i
+
++ Received: 
+"Pagamento online indisponível no momento. Fale conosco para concluir o pedido."
+
+ ❯ tests/db/r71-order-access.test.ts:65:5
+     63|   it("UUID puro no cookie não permite iniciar cobrança no pedido alhei…
+     64|     const o = await pedido();
+     65|     await expect(Pay.payOrderAs({ ownedOrderIds: parseOwnedOrders(o.or…
+       |     ^
+     66|       .rejects.toThrow(/não encontrado/i);
+     67|     expect(await db.payment.count({ where: { orderId: o.orderId } })).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 skipped (8)
+   Start at  05:05:00
+   Duration  4.24s (transform 1.15s, setup 33ms, collect 2.23s, tests 1.50s, environment 0ms, prepare 288ms)
+

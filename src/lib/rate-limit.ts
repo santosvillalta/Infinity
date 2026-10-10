@@ -23,10 +23,12 @@ export function createRateLimiter(opts: { max: number; windowMs: number; now?: (
       return { allowed, remaining: Math.max(0, opts.max - b.count), retryAfterSeconds: allowed ? 0 : Math.ceil((b.resetAt - t) / 1000), count: b.count };
     },
     /** 26A.7: consulta SEM contar (ex.: limite que só soma falhas). `allowed` = ainda cabe mais uma. */
-    peek(key: string): { allowed: boolean; count: number } {
+    peek(key: string): { allowed: boolean; count: number; retryAfterSeconds: number } {
+      const t = now();
       const b = buckets.get(key);
-      if (!b || b.resetAt <= now()) return { allowed: true, count: 0 };
-      return { allowed: b.count < opts.max, count: b.count };
+      if (!b || b.resetAt <= t) return { allowed: true, count: 0, retryAfterSeconds: 0 };
+      const allowed = b.count < opts.max;
+      return { allowed, count: b.count, retryAfterSeconds: allowed ? 0 : Math.ceil((b.resetAt - t) / 1000) };
     },
     reset(key: string) { buckets.delete(key); },
   };

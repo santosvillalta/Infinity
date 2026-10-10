@@ -913,6 +913,8 @@ model Order {
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
   paymentExceptions PaymentException[]
+  checkoutSessions  CheckoutSession[]
+  checkoutChargeObservations CheckoutChargeObservation[]
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -991,6 +993,10 @@ model Payment {
   /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
   refundEffectsHold     String?   @map("refund_effects_hold")
   providerConfirmations PaymentProviderConfirmation[]
+  /// Checkout Pro: cobrança descoberta de uma sessão (preferência). Nulo = cobrança direta (R-37). Ver migration 20261017.
+  checkoutSessionId String?  @map("checkout_session_id") @db.Uuid
+  checkoutSession   CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  checkoutChargeObservation CheckoutChargeObservation?
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
   order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
@@ -1001,7 +1007,102 @@ model Payment {
   providerRefunds ProviderRefundObservation[]
 
   @@index([orderId])
+  @@index([checkoutSessionId])
   @@map("payments")
+}
+
+/// Checkout Pro (1ª entrega): sessão de checkout HOSPEDADO pelo Mercado Pago — uma preferência por sessão. DESLIGADO por
+/// padrão. Estados, travas e exclusão mútua com `payments`: migration 20261016120000_checkout_pro_sessions (triggers e índice
+/// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/CHECKOUT_PRO.md.
+model CheckoutSession {
+  id                  String    @id @db.Uuid
+  orderId             String    @map("order_id") @db.Uuid
+  gateway             String
+  /// creating · open · term_elapsed · unknown · env_mismatch · failed · closed_proven
+  state               String    @default("creating")
+  amountCents         Int       @map("amount_cents")
+  /// credit_card · pix (boleto excluído)
+  methods             String[]
+  idempotencyKey      String    @unique @map("idempotency_key")
+  externalReference   String    @unique @map("external_reference")
+  preferenceId        String?   @unique @map("preference_id")
+  checkoutUrl         String?   @map("checkout_url")
+  /// homologation · production — configuração do dono, nunca inferida do que o gateway devolve
+  expectedEnvironment String    @map("expected_environment")
+  expectedAccountId   String    @map("expected_account_id")
+  observedCollectorId String?   @map("observed_collector_id")
+  observedLiveMode    Boolean?  @map("observed_live_mode")
+  /// match · mismatch · unverified
+  envCheck            String?   @map("env_check")
+  envCheckDetail      String?   @map("env_check_detail")
+  termEndsAt          DateTime  @map("term_ends_at") @db.Timestamptz
+  failureCode         String?   @map("failure_code")
+  closedEvidence      Json?     @map("closed_evidence")
+  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
+  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode   String?   @map("last_reconcile_code")
+  /// 20261017: descoberta periódica de cobranças (backoff por idade) e pedido de expiração no cancelamento (efeito = K2)
+  nextDiscoveryAt     DateTime? @map("next_discovery_at") @db.Timestamptz
+  lastDiscoveredAt    DateTime? @map("last_discovered_at") @db.Timestamptz
+  discoveryAttempts   Int       @default(0) @map("discovery_attempts")
+  lastDiscoveryCode   String?   @map("last_discovery_code")
+  expireRequestedAt   DateTime? @map("expire_requested_at") @db.Timestamptz
+  expireRequestCode   String?   @map("expire_request_code")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  order               Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  charges             Payment[]
+  chargeObservations  CheckoutChargeObservation[]
+
+  @@index([orderId])
+  @@map("checkout_sessions")
+}
+
+/// Checkout Pro: observação de cada cobrança do gateway ligada (ou candidata) a uma sessão — uma linha por id externo.
+/// `linked` = virou pagamento (máquina existente); `held_*` = não passou na validação: pendência visível, SEM efeito financeiro.
+model CheckoutChargeObservation {
+  id                String    @id @default(uuid()) @db.Uuid
+  externalId        String    @unique @map("external_id")
+  sessionId         String?   @map("session_id") @db.Uuid
+  orderId           String?   @map("order_id") @db.Uuid
+  paymentId         String?   @unique @map("payment_id") @db.Uuid
+  /// linked · held_identity · held_account · held_environment · held_currency · held_amount · held_method · held_conflict
+  verdict           String
+  verdictDetail     String?   @map("verdict_detail")
+  providerStatus    String?   @map("provider_status")
+  statusDetail      String?   @map("status_detail")
+  externalReference String?   @map("external_reference")
+  merchantOrderId   String?   @map("merchant_order_id")
+  collectorId       String?   @map("collector_id")
+  currencyId        String?   @map("currency_id")
+  amountCents       Int?      @map("amount_cents")
+  liveMode          Boolean?  @map("live_mode")
+  isTest            Boolean?  @map("is_test")
+  paymentTypeId     String?   @map("payment_type_id")
+  paymentMethodId   String?   @map("payment_method_id")
+  installments      Int?
+  disputeOpen       Boolean   @default(false) @map("dispute_open")
+  /// 20261018: in_mediation · charged_back (disputa persistente; encerramento só com evidência válida e atual)
+  disputeKind       String?   @map("dispute_kind")
+  disputeOpenedAt   DateTime? @map("dispute_opened_at") @db.Timestamptz
+  disputeProviderUpdatedAt DateTime? @map("dispute_provider_updated_at") @db.Timestamptz
+  /// 20261018: atualidade — início da consulta e `date_last_updated` do provedor; versão (cada gravação incrementa, trigger)
+  queriedAt         DateTime? @map("queried_at") @db.Timestamptz
+  providerUpdatedAt DateTime? @map("provider_updated_at") @db.Timestamptz
+  version           Int       @default(1)
+  firstSource       String    @map("first_source")
+  lastSource        String    @map("last_source")
+  observations      Int       @default(1)
+  firstObservedAt   DateTime  @default(now()) @map("first_observed_at") @db.Timestamptz
+  lastObservedAt    DateTime  @default(now()) @map("last_observed_at") @db.Timestamptz
+  session           CheckoutSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment           Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@index([orderId])
+  @@map("checkout_charge_observations")
 }
 
 /// R-37: exceção financeiro-operacional — dinheiro recebido que não pode seguir o fluxo normal (sem estoque, pedido
@@ -1132,8 +1233,10 @@ model Quote {
   issues         QuoteIssue[]
   maintenance    QuoteMaintenance?
   attachments    QuoteAttachment[]
+  accessCodes    CustomerAccessCode[]
   supportCases   SupportCase[]
 
+  @@index([email])
   @@map("quotes")
 }
 
@@ -1522,12 +1625,14 @@ model CustomerSession {
   @@map("customer_sessions")
 }
 
-/// Código de uso único (confirmação de e-mail, redefinição de senha, consulta de pedido sem conta). Só o HMAC do código.
+/// Código de uso único (confirmação de e-mail, redefinição de senha, consulta de pedido ou de orçamento sem conta). Só o HMAC do código.
 model CustomerAccessCode {
   id          String    @id @default(uuid()) @db.Uuid
   email       String
   purpose     String
   orderId     String?   @map("order_id") @db.Uuid
+  /// quote_access (SEC-01): o código só vale para este orçamento
+  quoteId     String?   @map("quote_id") @db.Uuid
   codeHash    String    @map("code_hash") @db.Char(64)
   /// verify_email: SHA-256 do token do navegador que provou a senha (cookie httpOnly)
   bindingHash String?   @map("binding_hash") @db.Char(64)
@@ -1538,9 +1643,34 @@ model CustomerAccessCode {
   consumedAt  DateTime? @map("consumed_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   order       Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quote       Quote?    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([email, purpose, createdAt])
+  @@index([quoteId])
   @@map("customer_access_codes")
+}
+
+/// SEC-01B: sessão de consulta de orçamentos por e-mail (código `quote_list`). Token aleatório só no cookie httpOnly;
+/// aqui só o SHA-256. Libera os orçamentos cujo e-mail ATUAL é `email`. Revogável e com prazo.
+model QuoteViewerSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  email     String
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+
+  @@index([email])
+  @@map("quote_viewer_sessions")
+}
+
+/// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo
+/// caminho grava no WAL e espera o flush: tempo uniforme sem reduzir durabilidade). Sempre vazia; não guarda dados.
+model AccessCodeVerifyMark {
+  id BigInt   @id @default(autoincrement())
+  at DateTime @default(now()) @db.Timestamptz
+
+  @@map("access_code_verify_marks")
 }
 
 /// Solicitação de pós-venda do cliente (24B.3): cancelamento ou devolução. Solicitação ≠ decisão ≠ efeito — nada aqui

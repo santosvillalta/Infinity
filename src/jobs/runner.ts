@@ -11,6 +11,7 @@ import { run as expireReservations } from "./expire-reservations";
 import { run as pollPayments } from "./poll-payments";
 import { run as expireQuotes } from "./expire-quotes";
 import { run as reconcileRefunds } from "./reconcile-refunds";
+import { run as checkoutPro } from "./checkout-pro";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -32,12 +33,16 @@ export const JOBS: JobDef[] = [
   { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
   // 26C.3: estornos com resultado desconhecido/processando antigo — só CONSULTA o gateway (backoff por estorno; lote limitado)
   { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
-  // Infinity AI: APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias; Bloco 1: expira propostas
-  // vencidas e apaga as terminais com mais de 30 dias (lotes limitados, SKIP LOCKED). Não toca ledger nem auditoria.
-  { name: "purge-ai-history", lockKey: 22_009, everySeconds: 3600, run: () => purgeAiHistory() },
-  // Infinity AI (AI-05): execução interrompida (lease vencido) — acha o efeito pela marca da proposta ou, sem efeito,
-  // revoga o epoch e marca falha (ações só-banco). Nunca repete a ação. Roda mesmo com a execução desligada.
-  { name: "reconcile-ai-proposals", lockKey: 22_010, everySeconds: 60, run: () => reconcileAiProposals() },
+  // Checkout Pro: prazo das sessões, preferências desconhecidas e descoberta de cobranças (só consulta; sem sessões = nada)
+  { name: "checkout-pro", lockKey: 22_009, everySeconds: 120, run: checkoutPro },
+  // Infinity AI — faixa própria de travas (22_1xx), para não colidir com os jobs da loja numerados em sequência (22_0xx).
+  // A trava de cada job é ÚNICA (tests/db/ops.test.ts falha se repetir).
+  // APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias; Bloco 1: expira propostas vencidas e
+  // apaga as terminais com mais de 30 dias (lotes limitados, SKIP LOCKED). Não toca ledger nem auditoria.
+  { name: "purge-ai-history", lockKey: 22_101, everySeconds: 3600, run: () => purgeAiHistory() },
+  // AI-05: execução interrompida (lease vencido) — acha o efeito pela marca da proposta ou, sem efeito, revoga o epoch e
+  // marca falha (ações só-banco). Nunca repete a ação. Roda mesmo com a execução desligada.
+  { name: "reconcile-ai-proposals", lockKey: 22_102, everySeconds: 60, run: () => reconcileAiProposals() },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

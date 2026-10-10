@@ -20,6 +20,7 @@ import { costAt } from "@/modules/costs/costs.service";
 import { getStock, recordMovementTx } from "@/modules/inventory/inventory.service";
 import { changeOrderStatusTx, sendStatusEmails } from "@/modules/orders/orders.service";
 import { changeQuoteStatusTx } from "@/modules/quotes/quotes.service";
+import type { QuoteStatus } from "@/generated/prisma/enums";
 import { fmtStore, localToDate, toCents } from "@/modules/ai/agent/proposal-model";
 
 type Tx = Prisma.TransactionClient | Db;
@@ -222,7 +223,8 @@ const etapaOrcamento: Handler = {
   async execute(tx, user, p) {
     const id = str(p.observed.quoteId)!; const next = ETAPA_NEXT[str(p.params.etapa) ?? ""];
     if (!next) throw new ConflictError("Etapa da proposta inválida.", "status");
-    const r = await changeQuoteStatusTx(tx as Prisma.TransactionClient, user, id, next, `Infinity AI — proposta ${p.id.slice(0, 8)}`, { proposalId: p.id });
+    const r = await changeQuoteStatusTx(tx as Prisma.TransactionClient, user, id, next, `Infinity AI — proposta ${p.id.slice(0, 8)}`,
+      { proposalId: p.id, expectedFrom: str(p.observed.status) as QuoteStatus });
     if (!r.changed) throw new ConflictError("O orçamento já estava nessa etapa.", "status");
     return { type: "quote", id, href: `/admin/orcamentos/${id}`, summary: `${p.targets[0]?.label ?? "Orçamento"}: agora "${next === "in_progress" ? "em análise" : "recusado"}".` };
   },

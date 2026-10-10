@@ -1,0 +1,33 @@
+# Revisão de 48c378f (baixa 1): recusa por limite do pedido público era SILENCIOSA
+# ANTES: serviços de 48c378f (+ main integrada) com os testes novos — nenhum registro de auditoria
+# comando: pnpm vitest run tests/db/quote-review-fixes.test.ts
+
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número 126ms
+     → expected [] to have a length of 1 but got +0
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 489ms
+     → expected [] to have a length of 1 but got +0
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado passa; a recusa fica registrada uma vez 69ms
+     → expected [] to have a length of 1 but got +0
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+
+# DEPOIS: 1 registro por janela e limite (sem e-mail em claro); suítes de orçamento, R-71 e Checkout Pro
+# comando: pnpm vitest run tests/db/quote-review-fixes.test.ts tests/db/quote-checkout-pro.test.ts tests/db/quote-actions.test.ts \
+#   tests/db/maintenance.test.ts tests/db/quote-admin-flow.test.ts tests/db/quote-email-lookup.test.ts tests/db/quotes.test.ts \
+#   tests/db/sec01-quote-access.test.ts tests/db/sec01-review.test.ts tests/db/r71-order-access.test.ts tests/db/checkout-pro-actions.test.ts \
+#   src/lib/__tests__/rate-limit.test.ts
+
+ ✓ tests/db/sec01-review.test.ts (30 tests) 9452ms
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 5231ms
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 3941ms
+ ✓ tests/db/quotes.test.ts (9 tests) 3084ms
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 3233ms
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 4074ms
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 4846ms
+ ✓ tests/db/maintenance.test.ts (17 tests) 2020ms
+ ✓ tests/db/r71-order-access.test.ts (8 tests) 2580ms
+ ✓ tests/db/quote-checkout-pro.test.ts (1 test) 1933ms
+ ✓ tests/db/quote-actions.test.ts (2 tests) 1462ms
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 3ms
+ Test Files  12 passed (12)
+      Tests  138 passed (138)

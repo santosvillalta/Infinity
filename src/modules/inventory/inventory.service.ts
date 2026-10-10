@@ -217,14 +217,25 @@ export type StockShortfall = { productId: string; sku: string; name: string; qua
  * reservas ativas — pagamento aprovado. Idempotente: consumida não baixa de novo; nunca deixa saldo negativo (produto
  * travado + recálculo + trigger `stock_reservations_within_available`). Com falta, NADA é inventado: devolve a lista.
  */
-export async function allocateOrderStock(tx: Tx, orderId: string, mode: "reserve" | "consume", opts: { customerId?: string | null } = {}) {
+export async function allocateOrderStock(tx: Tx, orderId: string, mode: "reserve" | "consume", opts: { customerId?: string | null; releaseExpiredAt?: Date } = {}) {
   const lines = await tx.stockReservation.findMany({ where: { orderId }, select: { productId: true }, distinct: ["productId"] });
   const shortfall: StockShortfall[] = []; const reacquired: { productId: string; quantity: number }[] = [];
   if (!lines.length) return { shortfall, reacquired, consumed: 0 };
   const ids = lines.map((l) => l.productId).sort();
   await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(ids.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
-  const rs = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; status: ReservationStatus; customer_id: string | null; created_at: Date }[]>`
-    SELECT id, product_id, quantity, status, customer_id, created_at FROM stock_reservations WHERE order_id = ${orderId}::uuid ORDER BY id FOR UPDATE`;
+  const rs = await tx.$queryRaw<{ id: string; product_id: string; quantity: number; status: ReservationStatus; customer_id: string | null; created_at: Date; expires_at: Date }[]>`
+    SELECT id, product_id, quantity, status, customer_id, created_at, expires_at FROM stock_reservations WHERE order_id = ${orderId}::uuid ORDER BY id FOR UPDATE`;
+  // `releaseExpiredAt` (só "reserve", ex.: abrir o Checkout Pro): reserva VENCIDA que o job ainda não liberou é liberada AQUI,
+  // como o job faria (quem chama já garantiu que não há cobrança viva — o "hold" do R-37 não se aplica), e o pedido realoca
+  // abaixo se houver saldo. Reserva ainda no prazo nunca é estendida. No modo "consume" (aprovação) nada disso acontece.
+  if (mode === "reserve" && opts.releaseExpiredAt) {
+    for (const r of rs) {
+      if (r.status !== ReservationStatus.active || r.expires_at >= opts.releaseExpiredAt) continue;
+      await tx.stockReservation.update({ where: { id: r.id }, data: { status: ReservationStatus.released } });
+      await audit({ actorType: "system", action: "inventory.reservation.released.expired", entityType: "stock_reservation", entityId: r.id, after: { orderId, via: "payment_start" } }, tx);
+      r.status = ReservationStatus.released;
+    }
+  }
   const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
   for (const productId of ids) {
     const mine = rs.filter((r) => r.product_id === productId);

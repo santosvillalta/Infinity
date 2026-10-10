@@ -60,3 +60,28 @@ export function resolveClientIp(headers: HeaderBag, policy: ClientIpPolicy = cli
   if (!ip) warnMisconfig("malformed");
   return ip ? { ip, source: policy.source } : { ip: null, source: policy.source, reason: "malformed" };
 }
+
+/**
+ * CHAVE DE LIMITE por IP (SEC-01). Diferente de `resolveClientIp` (que serve à auditoria/identidade e devolve null para
+ * qualquer header recusado), aqui entrada abusiva NUNCA pode retirar a proteção:
+ *  - política `none` (ausência DELIBERADA de proxy confiável) → null: quem chama pula só o limite por IP, porque uma chave
+ *    comum trancaria todos os clientes; ficam os limites por e-mail/código/orçamento;
+ *  - `x-forwarded-for`: o proxy confiável ACRESCENTA à direita — só as `hops` últimas entradas importam. O que o visitante
+ *    pôs à esquerda (lista longa, header gigante, lixo) é ignorado em vez de invalidar tudo: lê-se só a cauda;
+ *  - política configurada mas sem IP utilizável na posição confiável (header ausente, cadeia curta, valor inválido —
+ *    típico de acesso direto ao origin ou proxy mal configurado) → chave `ip-indisponivel:<origem>`: um balde só para
+ *    essas requisições. Tráfego legítimo atrás do proxy sempre resolve um IP e nunca cai nele.
+ */
+const TAIL = 512;   // hops ≤ 5 entradas de até 45 caracteres cabem com folga; o resto à esquerda é do visitante
+export function rateLimitIpKey(headers: HeaderBag, policy: ClientIpPolicy = clientIpPolicy()): string | null {
+  if (policy.source === "none") return null;
+  const unresolved = `ip-indisponivel:${policy.source}`;
+  const raw = headers.get(policy.source);
+  if (!raw) { warnMisconfig("missing"); return unresolved; }
+  if (policy.source === "x-real-ip") return normalizeIp(raw.length > 64 ? "" : raw) ?? (warnMisconfig("malformed"), unresolved);
+  const cut = raw.length > TAIL;
+  const parts = (cut ? raw.slice(-TAIL) : raw).split(",");
+  if (cut) parts.shift();                                   // o 1º pedaço da cauda pode ter sido cortado no meio
+  if (parts.length < policy.hops) { warnMisconfig("short-chain"); return unresolved; }
+  return normalizeIp(parts[parts.length - policy.hops]) ?? (warnMisconfig("malformed"), unresolved);
+}

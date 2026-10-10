@@ -36,7 +36,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: "asc" } }, take: 200 });
   const editable = !["converted", "rejected"].includes(q.status);
-  const H = () => <input type="hidden" name="quoteId" value={q.id} />;
+  const H = () => <><input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="from" value={q.status} /></>;
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
   const ended = q.status === "rejected" || q.status === "expired";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
@@ -69,7 +69,10 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             <dt className="text-ad-muted">Telefone</dt><dd>{q.phone}</dd>
             {q.zip && <><dt className="text-ad-muted">CEP</dt><dd>{q.zip}</dd></>}
           </dl>
-          {q.message && <div className="mt-3 rounded-lg bg-ad-subtle p-3 text-sm"><p className="mb-1 text-xs font-medium text-ad-muted">{q.kind === "maintenance" ? "Relato do cliente" : "Mensagem"}</p><p className="whitespace-pre-line break-words">{q.message}</p></div>}
+          {q.message && <div className="mt-3 rounded-lg bg-ad-subtle p-3 text-sm"><p className="mb-1 text-xs font-medium text-ad-muted">{q.kind === "maintenance" ? "Relato do cliente" : "Mensagem original do cliente"} · enviada em {q.createdAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p>
+            <p className="whitespace-pre-line break-words">{q.message}</p>
+            {/* relatos por item citam descrição e quantidade DO PEDIDO; não acompanham edições da equipe nos itens abaixo */}
+            {q.kind !== "maintenance" && /\n• Item \d+ — /.test(q.message) && <p className="mt-2 border-t border-ad-line pt-2 text-xs text-ad-muted">Texto do cliente, como enviado: cada relato identifica o item pela descrição e quantidade do pedido. Não muda quando a equipe edita, remove ou inclui itens — confira os itens atuais abaixo. Relato não é diagnóstico.</p>}</div>}
         </Section>
 
         {/* 24A.4: solicitação de manutenção — sintomas OBSERVADOS pelo cliente (não é diagnóstico), painel e fotos */}

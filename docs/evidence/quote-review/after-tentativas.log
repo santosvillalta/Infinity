@@ -1,0 +1,35 @@
+# DEPOIS — teto de TENTATIVAS aplicado (revisão de f2d9caa)
+# comando: pnpm vitest run tests/db/quote-review-fixes.test.ts tests/db/quote-actions.test.ts tests/db/maintenance.test.ts \
+#   tests/db/quote-admin-flow.test.ts tests/db/quote-email-lookup.test.ts tests/db/quotes.test.ts tests/db/sec01-quote-access.test.ts \
+#   tests/db/sec01-review.test.ts tests/db/checkout.test.ts tests/db/checkout-ux.test.ts src/lib/__tests__/rate-limit.test.ts
+
+ ✓ tests/db/sec01-review.test.ts (30 tests) 7629ms
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 4143ms
+ ✓ tests/db/quotes.test.ts (9 tests) 2925ms
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 2601ms
+ ✓ tests/db/checkout.test.ts (13 tests) 3852ms
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 2969ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 383ms
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 3154ms
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 3722ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 350ms
+ ✓ tests/db/maintenance.test.ts (17 tests) 1249ms
+ ✓ tests/db/quote-actions.test.ts (2 tests) 1399ms
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 3ms
+ Test Files  11 passed (11)
+      Tests  141 passed (141)
+
+# detalhe (reporter verbose): pnpm vitest run tests/db/quote-review-fixes.test.ts --reporter=verbose
+ ✓ tests/db/quote-review-fixes.test.ts > A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 977ms
+ ✓ tests/db/quote-review-fixes.test.ts > A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > por e-mail: passa até o limite, depois recusa; outro e-mail segue livre
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > por IP: muitos e-mails diferentes do mesmo IP param no limite do IP
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 397ms
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado é consultado
+ ✓ tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > manutenção pela loja conta na MESMA cota (é um orçamento)
+ ✓ tests/db/quote-review-fixes.test.ts > A4 — permissão de orçamento em cookie: entrada forjada não esconde a válida > válida continua valendo ao lado de uma forjada com prazo maior; forjada sozinha não vale
+ ✓ tests/db/quote-review-fixes.test.ts > A5 — ação do painel sem o estado visto falha fechada > sem `from` → conflito (recarregar); com `from` → repassa o estado visto
+ Test Files  1 passed (1)
+      Tests  11 passed (11)

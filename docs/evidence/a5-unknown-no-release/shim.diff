@@ -1,0 +1,9 @@
+diff --git a/src/modules/payments/refunds.service.ts b/src/modules/payments/refunds.service.ts
+index 30a749e..3d3936e 100644
+--- a/src/modules/payments/refunds.service.ts
++++ b/src/modules/payments/refunds.service.ts
+@@ -910,3 +910,4 @@ export async function refundAttentionCounts(now = new Date()) {
+   const paymentEffectsHeld = Object.fromEntries(held.map((h) => [h.refundEffectsHold as string, h._count._all])) as Record<string, number>;
+   return { review, effectsPending, paymentEffectsPending, convergePending: cv.n, refundedUnconfirmed: ru.n, paymentEffectsHeld };
+ }
++export const recordUnknownRefundReview = closeUnknownRefund;   // SHIM TEMPORÁRIO (reprodução no SHA b9a8cf9)

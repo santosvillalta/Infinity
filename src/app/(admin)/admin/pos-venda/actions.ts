@@ -5,9 +5,10 @@ import { fromDecimal, formatBRL } from "@/lib/money";
 import { changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { authorizeReturn, cancelReturn, createReturnShipment, inspectReturnItem, receiveReturn, resolveQuarantine } from "@/modules/returns/returns.service";
-import { cancelManualRefund, confirmManualRefund, requestRefund, verifyRefundWithGateway } from "@/modules/payments/refunds.service";
+import { cancelManualRefund, confirmManualRefund, recordUnknownRefundReview, requestRefund, setObservedRefundNote, verifyRefundWithGateway } from "@/modules/payments/refunds.service";
 import { refreshTrackingAsAdmin } from "@/modules/shipping/tracking.service";
 import { STATUS_PUBLIC } from "@config/after-sales";
+import { ValidationError } from "@/lib/errors";
 
 /*
  * Ações do pós-venda operacional. Cada uma: sessão + permissão no SERVIÇO, revalidação sob lock, chave de idempotência
@@ -130,6 +131,28 @@ export async function verifyRefundAction(fd: FormData) {
   });
   const to = s(fd, "back");
   backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg, warning);
+}
+
+/** A-5: registra a análise humana de um estorno `unknown` — só auditoria; o valor continua reservado (serviço). */
+export async function recordUnknownRefundReviewAction(fd: FormData) {
+  let msg = "";
+  const r = await runAdminAction(async (u) => {
+    const out = await recordUnknownRefundReview(u, String(fd.get("refundId") ?? ""), { justification: s(fd, "justification") ?? "", externalEvidence: s(fd, "externalEvidence") ?? "" });
+    msg = `Análise registrada na auditoria. O estorno continua com resultado desconhecido e o valor continua reservado — não faça outro estorno deste valor.${out.consulted ? "" : " O Mercado Pago não respondeu agora; a verificação automática continua."}`;
+  });
+  const to = s(fd, "back");
+  backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg);
+}
+
+/** A-10: motivo (opcional) de um estorno feito no painel do Mercado Pago — só auditoria, sem efeito em valores. */
+export async function observedRefundNoteAction(fd: FormData) {
+  let msg = "";
+  const r = await runAdminAction(async (u) => {
+    const out = await setObservedRefundNote(u, String(fd.get("observationId") ?? ""), { note: String(fd.get("note") ?? "") });
+    msg = out.changed ? "Motivo do estorno registrado." : "Nada mudou no motivo.";
+  });
+  const to = s(fd, "back");
+  backWith(to && /^\/admin\/[\w/-]+$/.test(to) ? to : "/admin/pos-venda", r, msg);
 }
 
 export async function refreshTrackingAction(fd: FormData) {

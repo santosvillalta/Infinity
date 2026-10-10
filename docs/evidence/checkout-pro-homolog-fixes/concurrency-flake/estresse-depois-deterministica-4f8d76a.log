@@ -1,0 +1,23 @@
+sha: 4f8d76a evidência: estresse do teste de CONCORRÊNCIA antes (2/60 travaram) e depois (0/60)
+carga: 4 processos de CPU; nproc=4; filtro: CONCORRÊNCIA \(determinística\); rodadas: 20
+rodada 1: passou
+rodada 2: passou
+rodada 3: passou
+rodada 4: passou
+rodada 5: passou
+rodada 6: passou
+rodada 7: passou
+rodada 8: passou
+rodada 9: passou
+rodada 10: passou
+rodada 11: passou
+rodada 12: passou
+rodada 13: passou
+rodada 14: passou
+rodada 15: passou
+rodada 16: passou
+rodada 17: passou
+rodada 18: passou
+rodada 19: passou
+rodada 20: passou
+RESUMO: 20 passaram, 0 falharam (de 20)

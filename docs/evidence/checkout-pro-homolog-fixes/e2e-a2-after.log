@@ -1,0 +1,20 @@
+◇ injected env (35) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+
+Running 8 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+  ✓  1 tests/e2e/checkout-pro.spec.ts:52:9 › Checkout Pro ligado — jornada do cliente e painel › desktop: pagar → Mercado Pago (destino controlado) → retorno 'approved' com cobrança PENDENTE não confirma → aprovação real confirma UMA vez (7.9s)
+  ✓  2 tests/e2e/checkout-pro.spec.ts:52:9 › Checkout Pro ligado — jornada do cliente e painel › celular: pagar → Mercado Pago (destino controlado) → retorno 'approved' com cobrança PENDENTE não confirma → aprovação real confirma UMA vez (6.6s)
+  ✓  3 tests/e2e/checkout-pro.spec.ts:99:7 › Checkout Pro ligado — jornada do cliente e painel › sessão INCERTA (criação com resposta perdida): sem nova tentativa, sem POST novo — desktop e celular (6.4s)
+  ✓  4 tests/e2e/checkout-pro.spec.ts:129:7 › Checkout Pro ligado — jornada do cliente e painel › painel: sessão do Checkout Pro e cobrança ligada visíveis no pedido (com 'Verificar no Mercado Pago') (2.1s)
+  ✓  5 tests/e2e/checkout-pro.spec.ts:143:9 › Checkout Pro ligado — jornada do cliente e painel › A-5 painel (desktop): estorno 'unknown' sem id do gateway mostra o encerramento com justificativa, prova e confirmação (2.9s)
+  ✓  6 tests/e2e/checkout-pro.spec.ts:143:9 › Checkout Pro ligado — jornada do cliente e painel › A-5 painel (celular): estorno 'unknown' sem id do gateway mostra o encerramento com justificativa, prova e confirmação (2.2s)
+  ✓  7 tests/e2e/checkout-pro.spec.ts:171:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › desktop: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago (4.0s)
+  ✓  8 tests/e2e/checkout-pro.spec.ts:171:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › celular: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago (3.4s)
+
+  8 passed (1.2m)
+
+To open last HTML report run:
+
+  npx playwright show-report ../../..<scratch>/e2e-after2/report
+

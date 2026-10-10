@@ -1,0 +1,226 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /home/user/Infinity-pr9
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único)
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único)
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita)
+prisma:error 
+Invalid `db.webhookInbox.create()` invocation in
+/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+
+  606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
+  607 let duplicated = false;
+  608 try {
+→ 609   await db.webhookInbox.create(
+Unique constraint failed on the fields: (`provider`,`external_id`)
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita)
+prisma:error 
+Invalid `db.webhookInbox.create()` invocation in
+/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+
+  606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
+  607 let duplicated = false;
+  608 try {
+→ 609   await db.webhookInbox.create(
+Unique constraint failed on the fields: (`provider`,`external_id`)
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
+prisma:error 
+Invalid `db.webhookInbox.create()` invocation in
+/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+
+  606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
+  607 let duplicated = false;
+  608 try {
+→ 609   await db.webhookInbox.create(
+Unique constraint failed on the fields: (`provider`,`external_id`)
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
+prisma:error 
+Invalid `db.webhookInbox.create()` invocation in
+/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+
+  606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
+  607 let duplicated = false;
+  608 try {
+→ 609   await db.webhookInbox.create(
+Unique constraint failed on the fields: (`provider`,`external_id`)
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 5: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > entrada inválida e sem permissão são recusadas; consulta indisponível não impede o registro — e nada muda no estorno
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > entrada inválida e sem permissão são recusadas; consulta indisponível não impede o registro — e nada muda no estorno
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > entrada inválida e sem permissão são recusadas; consulta indisponível não impede o registro — e nada muda no estorno
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 6: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 7: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 8: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 10: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 11: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e o registro → a lista NÃO vira evidência; nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e o registro → a lista NÃO vira evidência; nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e o registro → a lista NÃO vira evidência; nada muda
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 12: reembolso iniciado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha
+[e-mail:dev] para=dora.cphf@exemplo.com assunto=Pedido 13: reembolso iniciado
+
+ ✓ tests/db/checkout-pro-homolog-fixes.test.ts (19 tests) 7121ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 394ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 650ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 461ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno 411ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto 374ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada 334ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado 654ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda 641ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha 334ms
+stdout | tests/db/a5-unknown-refund-no-release.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 2: reembolso concluído
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > análise registrada mesmo com a consulta indisponível — nada muda no estorno; recusas de entrada e permissão continuam
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/a5-unknown-refund-no-release.test.ts > A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto
+[e-mail:dev] para=a5.unknown@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+ ✓ tests/db/a5-unknown-refund-no-release.test.ts (4 tests) 2591ms
+   ✓ A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > executado + oculto + 61 min + análise do operador ⇒ continua `unknown`, reservado; nenhum estorno novo (gateway ou manual) usa o valor 419ms
+   ✓ A-5 — cobrança DIRETA, Checkout Pro DESLIGADO > conciliação posterior: o estorno aparece na lista ⇒ continua `unknown` (sem atribuição por valor), exposição ≥ dinheiro que saiu, sem efeitos 361ms
+   ✓ A-5 — cobrança do Checkout Pro (linha antiga, canal "infinity") > executado + oculto + análise ⇒ reservado; estorno de PAINEL visto na consulta fica gravado como observação e conta no teto 353ms
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  04:35:19
+   Duration  11.77s (transform 921ms, setup 46ms, collect 1.48s, tests 9.71s, environment 0ms, prepare 112ms)
+
