@@ -3,36 +3,41 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
-import { requestQuote, respondToQuote } from "@/modules/quotes/quotes.service";
+import { requestPublicQuote, respondToQuote } from "@/modules/quotes/quotes.service";
 import { QUOTE_VIEWER_COOKIE, quoteViewerCookieOptions } from "@/modules/quotes/quote-access";
 import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
 import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } from "@/modules/customers/customer-auth.service";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
 
-export type QuoteState = { error?: string; quoteNumber?: string };
+export type QuoteState = { error?: string; field?: string; quoteNumber?: string };
+const BAD_ORIGIN = "Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.";
 
-/** Pedido de orçamento da loja: contato, itens e quantidades. Nenhum valor monetário. */
+/**
+ * Pedido de orçamento da loja: itens (produto do catálogo ou descrição livre), quantidades e contato. Nenhum valor
+ * monetário vem do navegador. O fluxo guiado manda tudo em `payload` (JSON); o schema do service valida de novo.
+ * A mesma `idempotencyKey` é reenviada numa nova tentativa — o service devolve o orçamento já criado.
+ * Revisão do trilho (A2): Origin obrigatório (CSRF) e limite por IP confiável e por e-mail (`requestPublicQuote`).
+ */
 export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promise<QuoteState> {
+  if (!(await requestHasAllowedOrigin())) return { error: BAD_ORIGIN };
   try {
-    const offerId = String(fd.get("offerId") || "") || null;
-    const r = await requestQuote({
-      name: fd.get("name"), email: fd.get("email"), phone: fd.get("phone"), company: fd.get("company") || null,
-      zip: fd.get("zip") || undefined, message: fd.get("message") || null, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined,
-      items: [{ offerId, description: offerId ? null : String(fd.get("description") || ""), quantity: Number(fd.get("quantity") || 1) }],
-    });
+    const raw = String(fd.get("payload") ?? "");
+    let payload: Record<string, unknown> = {};
+    try { payload = raw.length <= 200_000 ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = {};
+    const r = await requestPublicQuote({ ...payload, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined }, { ip: await trustedRequestIp() });
     return { quoteNumber: r.quoteNumber };
   } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
-    if (e instanceof ZodError) return { error: e.issues[0]?.message ?? "Confira os dados informados." };
-    console.error(e); return { error: "Não foi possível enviar o pedido de orçamento." };
+    if (e instanceof DomainError) return { error: e.message, field: e.field };
+    if (e instanceof ZodError) { const i = e.issues[0]; return { error: i?.message && !/^(Required|Invalid|Expected)/i.test(i.message) ? i.message : "Confira os dados informados.", field: i ? String(i.path[0] ?? "") : undefined }; }
+    console.error(`[orcamento] falha ao registrar: ${(e as Error)?.name ?? "erro"}`); return { error: "Não foi possível enviar o pedido de orçamento." };
   }
 }
 
 // ------------------------------------------------------------------ acompanhamento SÓ pelo e-mail (SEC-01B)
 export type QuoteLookupState = { ok: true } | { ok: false; error: string };
 const CLOSED = "A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail.";
-const BAD_ORIGIN = "Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.";
 
 /** Passo 1: resposta NEUTRA (não revela se há orçamentos para o e-mail). */
 export async function requestQuoteListCodeAction(email: string): Promise<QuoteLookupState> {
@@ -61,7 +66,7 @@ export async function leaveQuoteViewerAction(): Promise<void> {
   revalidatePath("/orcamento");
 }
 
-export type RespondState = { ok?: string; error?: string };
+export type RespondState = { ok?: string; error?: string; conflict?: boolean };
 
 /**
  * Aceitar/recusar: o formulário só manda o id e a escolha. A autorização é do servidor (sessão de consulta por e-mail,
@@ -74,11 +79,11 @@ export async function respondQuoteAction(_prev: RespondState, fd: FormData): Pro
   try {
     const r = await respondToQuote({ quoteId: String(fd.get("quoteId") ?? "").slice(0, 40), accept }, await quoteAccessFromRequest(), { ip: await trustedRequestIp() });
     revalidatePath("/orcamento"); revalidatePath("/minha-conta/orcamentos");
-    return { ok: r.status === "accepted" ? "Orçamento aceito. Vamos gerar seu pedido e entrar em contato." : "Orçamento recusado. Se mudar de ideia, fale conosco." };
+    return { ok: r.status === "accepted" ? "Orçamento aprovado. A equipe da Infinity vai entrar em contato para combinar os próximos passos." : "Orçamento recusado. Se quiser outra proposta, fale com a equipe." };
   } catch (e) {
     // sem revalidar: a mensagem precisa continuar visível (ex.: outra aba já respondeu); o cliente recarrega para ver o estado
     if (e instanceof DomainError) return { error: e.code === "not_found" ? "Sua consulta expirou. Peça um novo código para continuar."
-      : e.code === "conflict" ? `${e.message} Recarregue a página para ver a situação atual.` : e.message };
+      : e.code === "conflict" ? `${e.message} Veja a situação atual do orçamento.` : e.message, conflict: e.code === "conflict" || undefined };
     console.error(`[orcamento] falha ao responder: ${(e as Error)?.name ?? "erro"}`);
     return { error: "Não foi possível registrar sua resposta. Tente de novo." };
   }

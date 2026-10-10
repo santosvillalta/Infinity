@@ -35,20 +35,23 @@ function sameMac(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** Estrutura e prazo (sem assinatura: ela depende do destinatário, conferido em `grantMatches`). Duplicado → o de maior prazo. */
+/**
+ * Estrutura e prazo (sem assinatura: ela depende do destinatário, conferido em `grantMatches`). Revisão do trilho (A4):
+ * NÃO desduplica antes da assinatura — uma entrada forjada para o mesmo orçamento nunca esconde a válida; quem decide é a
+ * assinatura de cada uma. `addQuoteGrant` mantém uma entrada por orçamento.
+ */
 function parse(raw: string | undefined | null, nowMs: number): Grant[] {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_COOKIE) return [];
-  const byQuote = new Map<string, Grant>();
+  const out: Grant[] = [];
   for (const part of raw.split(",").slice(0, C.maxQuotes * 2)) {
     const m = GRANT.exec(part.trim());
     if (!m) continue;
     const exp = Number(m[2]);
     if (exp * 1000 <= nowMs) continue;                                   // vencida
     if (exp * 1000 > nowMs + C.ttlHours * 3_600_000 + 60_000) continue; // prazo maior que o emitido → forjada
-    const prev = byQuote.get(m[1]);
-    if (!prev || prev.exp < exp) byQuote.set(m[1], { quoteId: m[1], exp, mac: m[3] });
+    out.push({ quoteId: m[1], exp, mac: m[3] });
   }
-  return [...byQuote.values()];
+  return out;
 }
 
 /** Este navegador tem permissão válida para ESTE orçamento, emitida para o destinatário ATUAL? */

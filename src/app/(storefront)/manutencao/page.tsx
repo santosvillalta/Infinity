@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, MessageCircle, Wrench } from "lucide-react";
+import { ArrowRight, MessageCircle, Search, Wrench } from "lucide-react";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { LedPanelArt } from "@/components/store/led-panel-art";
@@ -37,8 +37,10 @@ export default async function MaintenancePage() {
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-st-muted">Conte o que está acontecendo com o seu painel, envie fotos e a Infinity avalia. Você não precisa saber o nome do defeito nem da peça.</p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <a href="#solicitar" className="st-btn st-btn-primary w-full sm:w-auto">Descrever o problema<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
-            {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+            {contact.whatsappUrl ? <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
+              : <Link href="/institucional/contato" className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
           </div>
+          <Link href="/orcamento?acompanhar=1" className="mt-5 inline-flex min-h-10 items-center gap-1.5 text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Search className="h-4 w-4" aria-hidden />Já enviou uma solicitação? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link>
         </div>
         <LedPanelArt id="arte-manutencao-hero" diagnostic className="mx-auto hidden w-full max-w-lg sm:block lg:max-w-none" />
       </div>
@@ -73,11 +75,11 @@ export default async function MaintenancePage() {
     <section aria-labelledby="contato-titulo" className={`${CONTAINER} pb-16`}>
       <div className="flex flex-col gap-4 rounded-[1.25rem] border border-st-line bg-st-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div><h2 id="contato-titulo" className="text-xl font-semibold tracking-tight">Prefere falar com alguém?</h2>
-          <p className="mt-1 text-st-muted">Você também pode acompanhar uma solicitação já enviada pelo número e e-mail.</p></div>
+          <p className="mt-1 text-st-muted">Já enviou uma solicitação? Acompanhe com o e-mail usado no pedido — enviamos um código para confirmar.</p></div>
         <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
           {contact.whatsappUrl ? <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</a>
             : <Link href="/institucional/contato" className="st-btn st-btn-secondary">Contato</Link>}
-          <Link href="/orcamento" className="st-btn text-st-ink hover:bg-st-soft">Acompanhar solicitação</Link>
+          <Link href="/orcamento?acompanhar=1" className="st-btn text-st-ink hover:bg-st-soft">Acompanhar solicitação</Link>
         </div>
       </div>
     </section>
