@@ -84,6 +84,8 @@ forjada a que vencer depois de "agora + `ttlDays` + 60 s".
   Provas: `evidence/r71/followup-type-probe.log` e `evidence/r71/followup-guard-variants.log` (19 desvios, todos pegos).
   Resíduos:
   - um `any` passado em `ownedOrderIds` não é pego (só uma regra de lint com tipos o pegaria);
+  - um HMAC montado à mão com `env.AUTH_SECRET` (sem passar por `serverSecret`) não é contado; hoje o segredo só é lido em
+    `access-grant.ts` (a prontidão só confere o tamanho). Derivação por finalidade e rotação: R-77;
   - mudar o CORPO de uma action já liberada (por exemplo, emitir a permissão para outro id) não muda contagem nem lista: isso
     fica com a revisão humana do arquivo, que o teste aponta como sensível.
 

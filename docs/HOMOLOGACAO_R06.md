@@ -510,7 +510,8 @@ documentação consultada em 02/10/2026 — se a tela estiver diferente, siga o 
 
 ## 11. Checkout Pro (hospedado) — roteiro por meio de pagamento
 
-> Vale para a branch `claude/checkout-pro-sessions` (SHA no PR), **não** para o `043c302`. Arquitetura, estados, contratos K1–K8 e
+> Vale para a `main` desde 10/10/2026 (PR #9, `2e85f6c`: o Checkout Pro é a ÚNICA forma de pagamento; a cobrança direta
+> fica desligada). Para um teste no computador do dono, com as contas de TESTE e sem webhooks, veja `RODAR_LOCAL.md`. Arquitetura, estados, contratos K1–K8 e
 > procedimentos de atendimento: [`CHECKOUT_PRO.md`](CHECKOUT_PRO.md). Mesmas regras deste roteiro: ambiente isolado, banco próprio,
 > credenciais só no cofre, nenhuma credencial em repositório/chat/print/log. **R-06 continua PENDENTE** até cada meio ter a
 > comprovação da coluna "operação real" da §11.4.
@@ -568,6 +569,7 @@ SELECT id, external_id, checkout_session_id, method, status, amount_cents FROM p
 | CP-16 | Conta errada (token de OUTRA conta de teste) | `/users/me` diverge → nenhum POST; sessão `failed` (`account_mismatch`) | — |
 | CP-17 | Contestação | se simulável; senão limitação registrada | **K4** |
 | CP-18 | Relatórios "Dinheiro em conta"/"Liberações" da conta de teste | anotar colunas (id do pagamento? `external_reference`?), atraso e cobertura | **K5** |
+| CP-20 | **Tempo real de pagamento**: cronometrar 5 compras (login no MP + cartão + 3DS, e Pix) do clique em "Pagar" até a aprovação | anotar o maior tempo. Se passar de ~4 min, subir `minTermSeconds` (hoje 5 min, `config/checkout-pro.ts`) para 10 min por mudança revisada: abaixo desse prazo a sessão nem abre | calibração (não é contrato) |
 
 ### 11.4 Liberação por meio de pagamento
 | Meio | Trilha A (teste) prova | Exige operação REAL (Trilha B, autorização separada do dono) |

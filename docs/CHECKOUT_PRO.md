@@ -295,7 +295,8 @@ readiness o acusa como adapter de teste. O link usa o host real do Mercado Pago;
 da máquina. Não substitui a homologação.
 
 **Lacunas conhecidas:** testes simulados não comprovam K1–K8 (homologação/R-06 pendentes); não há ambiente de prévia (as
-capturas da suíte E2E são a evidência visual, fora do git); revisão visual do dono pendente (CLAUDE.md).
+capturas da suíte E2E são a evidência visual, fora do git). O visual foi aprovado pelo dono em 10/10/2026, por volta das
+12:50 UTC, com registro no PR #9.
 
 ## 13. Pré-requisitos externos (agrupados)
 
@@ -472,8 +473,8 @@ por consulta por id com valor, moeda e conta conferidos; a cobrança direta desl
 | 2 (baixa) | Sessão `creating` antiga (processo caiu no POST) virava `unknown` sem entrar na descoberta de cobranças | o job agenda a descoberta ao sair de `creating` |
 | 3 (baixa, K3) | Notificação assinada no formato LEGADO (`{resource, topic}`) de merchant order era consultada como pagamento | `topic` faz o papel de `type` no parser |
 | 7 (baixa) | Ganchos de teste sem trava de produção | recusam em produção, como os demais |
-| 4 (baixa) | Merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | a registrar no `RISK_REGISTER` (PR de documentação); tratar na homologação (K1/K3) |
-| 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | a registrar no `RISK_REGISTER` (PR de documentação); só acontece se a cobrança direta for religada |
+| 4 (baixa) | Merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | registrado como **R-74** no `RISK_REGISTER`; tratar na homologação (K1/K3) |
+| 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | registrado como **R-75** no `RISK_REGISTER`; só acontece se a cobrança direta for religada |
 | 6 (doc) | Cabeçalhos desatualizados; R-42 latente com a cobrança direta desligada; R-46 vale para qualquer falha | este documento, `config/checkout-pro.ts`, R-42 e R-46 atualizados |
 
 **3ª conferência (`eab562e`, 10/10/2026): APROVADO** — liberação da reserva vencida na abertura sem dupla liberação, dupla
@@ -481,6 +482,7 @@ baixa nem deadlock (mesma ordem de travas: pedido → produtos → reservas); nu
 Baixos: o teste do adapter não distinguia `opensAt` da fórmula antiga (prazo − 30 min) → o fixture usa prazo de 10 min
 (a fórmula antiga daria 11:40; `docs/evidence/checkout-pro-review/adapter-opensAt.log`); pedido **sob encomenda**
 (`allowBackorder`) perde o caminho de pagamento quando a reserva vence (`allocateOrderStock(reserve)` ignora
-`allow_backorder`; preexistente, também em `payOrder`) → registrar no `RISK_REGISTER` (PR de documentação); calibrar
-`minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min).
+`allow_backorder`; preexistente, também em `payOrder`) → registrado como **R-76** no `RISK_REGISTER`. Calibrar
+`minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min): item da lista da
+homologação (`HOMOLOGACAO_R06.md`).
 

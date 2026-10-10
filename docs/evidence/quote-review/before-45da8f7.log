@@ -53,10 +53,10 @@ Invalid `prisma.order.create()` invocation:
 
 
 Unique constraint failed on the fields: (`quote_id`)
- ❯ Wn.handleRequestError ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
- ❯ Wn.handleAndLogRequestError ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
- ❯ Wn.request ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
- ❯ a ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ Wn.handleRequestError <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
  ❯ db.$transaction.isolationLevel src/modules/checkout/checkout.service.ts:366:19
     364|     const shippingStatus = quote.shippingCents == null ? "not_quoted" …
     365|     const customer = await upsertCustomer(tx, input as CheckoutInput, …
@@ -64,7 +64,7 @@ Unique constraint failed on the fields: (`quote_id`)
        |                   ^
     367|       channelId: site.id, customerId: customer.id, status: "awaiting_p…
     368|       subtotalCents, discountCents, shippingCents, taxCents: 0, totalC…
- ❯ Proxy._transactionWithCallback ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Proxy._transactionWithCallback <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
  ❯ Module.placeOrderFromQuote src/modules/checkout/checkout.service.ts:341:15
  ❯ tests/db/quote-review-fixes.test.ts:91:20
 

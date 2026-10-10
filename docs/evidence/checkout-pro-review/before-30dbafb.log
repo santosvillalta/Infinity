@@ -37,7 +37,7 @@ AssertionError: expected { …(5) } to be an instance of ReservationEndingError
 ReservationEndingError: A separação dos itens deste pedido está terminando. Aguarde um minuto e clique em pagar de novo. Nada foi cobrado.
  ❯ src/modules/payments/checkout-sessions.service.ts:236:95
 
- ❯ Proxy._transactionWithCallback ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Proxy._transactionWithCallback <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
  ❯ Module.openCheckoutSession src/modules/payments/checkout-sessions.service.ts:223:19
  ❯ tests/db/checkout-pro-sessions.test.ts:352:13
 

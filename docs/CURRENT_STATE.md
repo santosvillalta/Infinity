@@ -1,4 +1,4 @@
-# CURRENT STATE — 10/10/2026
+# CURRENT STATE — 10/10/2026 (tarde)
 
 > Estado REAL do repositório. Fonte de cada item: os documentos citados (não repetidos aqui).
 > Atualize este arquivo ao fim de cada bloco; se divergir do código ou dos documentos oficiais, o código e os documentos
@@ -6,7 +6,12 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **10/10/2026 (tarde): `main` = `2e85f6c`** — PR #9 (Checkout Pro, a ÚNICA forma de pagamento; migrations
+- **10/10/2026 (tarde, 15h UTC): `main` = `3210e49`**. Entraram:
+  - o trilho do orçamento: #10 SEC-01, código no e-mail (`52038af`); #12 SEC-01B, consulta só pelo e-mail (`ec6b5df`); #13
+    pedido guiado e correções da revisão, inclusive R-73, frete obrigatório para virar pedido (`0be6e18`). Migrations
+    `20261020`–`20261022`, **37 no total**;
+  - #24, acompanhamento do R-71: id de pedido conferido pelo tipo e teste estático de quem emite permissão (`3210e49`).
+- 10/10/2026 (tarde): `main` = `2e85f6c` — PR #9 (Checkout Pro, a ÚNICA forma de pagamento; migrations
   `20261016`–`20261019`, 34 no total) sobre `afb71df`. R-71 corrigido (PR #21).
 - 10/10/2026 (manhã): `main` = `afb71df` — PR #20 (estado, regras de coordenação, regra de segurança do dono;
   `a373155`) + PR #21 (R-71: permissão assinada no cookie de pedido; `afb71df`), sobre `103fa65`. Migrations na `main`:
@@ -42,6 +47,9 @@
 | R-37 — cobrança com resultado ambíguo | tentativa + conciliação + liquidação atômica + exceções de pagamento | PR #4 (`3f41054`) |
 | R-38 — conciliação de estorno | identidade financeira, conclusão recuperável, legado; 6 revisões do Codex tratadas; migrations `20261010`–`20261015` | PR #8 (`e8d483a`, 10/10) — `HANDOFF_26C.md` §R-38 |
 | #418 (R-21/B-04), B-08, CI | backport do React (PR #16), `requireCurrentUser` no painel (PR #14), `postgres:16` do ECR Public no CI (PR #18) | `main` `4026a89` |
+| Pagamento só pelo Checkout Pro (decisão do dono) | sessão ≠ cobrança, conta/ambiente conferidos, estorno só no painel do MP (A-10), cobrança direta desligada no servidor | PR #9 (`2e85f6c`) — `CHECKOUT_PRO.md` |
+| R-71 — cookie de pedido | permissão ASSINADA e com prazo; id conferido pelo tipo; teste estático de quem emite | PR #21 (`afb71df`), PR #24 (`3210e49`) — `R-71_ACESSO_PEDIDO.md` |
+| Orçamento público (SEC-01/01B) | código no e-mail, consulta só pelo e-mail, pedido guiado, cota e teto de tentativas (R-72), conversão travada (A1), frete obrigatório para virar pedido (R-73) | PRs #10, #12, #13 — `SEC-01_ORCAMENTO_PUBLICO.md`, `SEC-01B_ORCAMENTOS_POR_EMAIL.md`, `ORCAMENTO_MANUTENCAO_UX.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
@@ -51,28 +59,30 @@
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
+| R-33, R-57 | limites por IP da LOJA e do login do painel pela origem confiável | PR #25 (fila) |
+| R-72 (resíduo) | texto plantado com o e-mail de outra pessoa na consulta de orçamento | PR #26 (fila; visual aprovado pelo dono) |
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
 | R-02, R-04, R-07, R-08, R-09 | MFA do admin; backup de arquivos; e-mail real; LGPD; configuração de produção | ver RISK_REGISTER / rollout |
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 
-## Fila de PRs abertos (10/10/2026)
-Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Trava do merge: a autorização vigente do `START_HERE.md` §10
-(fonte única; em resumo: fila aprovada, na ordem, CI verde no último commit, revisão independente sem achado BLOQUEANTE
-ou ALTA aberto, aprovação visual do dono registrada no PR quando houver mudança visual). Situação detalhada, SHA e CI:
-página de cada PR.
+## Fila de PRs abertos (10/10/2026, tarde)
+Ordem aprovada pelo dono em 10/10 (sequência do arquiteto; "continue a fila", ~14:40 UTC). Trava do merge: a autorização
+vigente do `START_HERE.md` §10 (fonte única; em resumo: fila aprovada, na ordem, CI verde no último commit, revisão
+independente sem achado BLOQUEANTE ou ALTA aberto, aprovação visual do dono registrada no PR quando houver mudança visual).
+Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21 | estado e regras de coordenação; R-71 (permissão ASSINADA e com prazo no cookie de pedido) | integrados em 10/10 (`a373155`, `afb71df`) |
-| feito | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada | integrado em 10/10 (`2e85f6c`); aprovação visual do dono registrada no PR |
-| 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
-| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` (`20261010`–`20261013`) para depois da última da `main` |
-| feito | #22, #11 | Dockerfile de produção; skill de revisão visual | integrados em 10/10 |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71 | integrados em 10/10 |
+| 1 | #26 | R-72: na consulta do cliente, o texto de quem pediu só aparece depois do envio do orçamento | revisão APROVADA (com risco residual documentado); visual aprovado pelo dono (registrado no PR); CI |
+| 2 | #25 | R-33/R-57: limites por IP só pela origem confiável (loja e login do painel) | revisão independente; CI |
+| 3 | #27 | demonstração local no Docker para o dono (dados fictícios, Checkout Pro com contas de teste) | revisão independente; CI |
+| 4 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
+| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` para datas depois de `20261022` |
 
-Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#8, #11, #14, #16, #18, #22.
+Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22 e #24.
 
 ## Decisões do dono do projeto
 Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
@@ -80,13 +90,18 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 - **Pagamento: só Checkout Pro** (#9; também no `CHECKOUT_PRO.md` do PR #9). Até a homologação real provar os
   contratos K1/K6 (`CHECKOUT_PRO.md`, PR #9), a loja não vende online (sem fallback).
 - **R-71**: corrigir (PR #21). **Sequência** do arquiteto aprovada (segurança antes da homologação). **IA**: estacionada.
-- **Visual do orçamento** (#12/#13): aprovado pelo dono (registro no PR #12).
+- **Visual do orçamento** (#12/#13): aprovado pelo dono (registro no PR #12). **Visual do #9**: aprovado (~12:50 UTC).
+- **R-72 (resíduo)**: fazer "texto só depois do envio" (PR #26); visual aprovado pelo dono (~14:55 UTC, registro no PR #26).
 - **Merge autônomo com travas**: a autorização vigente do `START_HERE.md` §10.
 
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
-2. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
+2. **R-73 — frete antes do envio:** exigir o frete definido antes de ENVIAR o orçamento? (hoje só a conversão exige).
+3. **B-10 — e-mail de "orçamento pronto":** criar o e-mail automático no envio, ou mudar o texto da tela que o promete.
+4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de
+   teste (`RODAR_LOCAL.md`, PR #27).
+5. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
    confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
