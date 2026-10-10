@@ -4,13 +4,13 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 14:15 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 14:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
-## 0. QUEM CONDUZ AGORA (atualizado 14:15 UTC)
+## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
 **A sessão da NUVEM conduz a fila desde 12:50 UTC**, a pedido do dono ("continue de onde parou"). **Sessão local: sem push
-na `main` e nas branches da fila** (#24 `claude/r71-followup`, #25 `claude/r33-r57-trusted-ip`, #26
-`claude/r72-quote-pending-view`, `claude/r73-followup`). Se a nuvem parar (créditos), siga a seção 3 a partir do estado real
+na `main` e nas branches da fila** (#25 `claude/r33-r57-trusted-ip`, #26 `claude/r72-quote-pending-view`,
+#27 `claude/local-demo-docker`). Se a nuvem parar (créditos), siga a seção 3 a partir do estado real
 no GitHub.
 
 ### Histórico: sessão local assumiu (2026-10-10 09:55 UTC)
@@ -42,24 +42,38 @@ RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto** (na escala da skill `inf
 CORREÇÃO OBRIGATÓRIA impede; BLOCKER DE PRODUÇÃO só com o bloqueio aplicado e registrado), e aprovação visual do dono
 registrada no PR quando houver mudança visual. Fora disso, merge é decisão do dono.
 
-**Agora (14:15 UTC):** `main` = **`0be6e18`**. Integrados hoje:
+**Agora (14:50 UTC):** `main` = **`3210e49`**. Integrados hoje:
 - #20 (`a373155`);
 - #21/R-71 (`afb71df`);
 - #9/Checkout Pro (`2e85f6c`);
-- #10/SEC-01 (`52038af`);
-- #12/SEC-01B (`ec6b5df`);
-- **#13/pedido guiado + R-73 (`0be6e18`)**.
-
-O trilho do orçamento está completo. A árvore da `main` é igual à de `76ac833`, o head do #13.
+- #10 (`52038af`);
+- #12 (`ec6b5df`);
+- #13 (`0be6e18`);
+- **#24/acompanhamento R-71 (`3210e49`)**.
 
 | PR | Head | Revisão | CI | Próximo |
 |---|---|---|---|---|
-| [#24](https://github.com/santosvillalta/Infinity/pull/24) acompanhamento R-71 | `1f52921` (`c8a9185` = main; `1f52921` = teste estático reforçado: conta toda menção de `addOwnedOrder`, 15 desvios pegos) | `ac07717`: APROVADO COM RESSALVAS (baixa 1 tratada no `1f52921`); conferência curta pedida ao revisor `a7351926e000a7eac` | rodando | merge com CI verde + conferência |
-| [#25](https://github.com/santosvillalta/Infinity/pull/25) R-33/R-57 IP confiável | `1cfedf7` (`a4e77a2` = merge da main, conflito só de imports no `checkout/actions.ts`; Vitest completo 1549/1549 na árvore integrada) | **revisão independente rodando** (revisor `a466c600e1f243aff`); a do PR é autoavaliação, não conta | rodando | ponto MÉDIO de desenho (sem política de IP = sem limite por IP na loja) a julgar; merge pela trava |
-| [#26](https://github.com/santosvillalta/Infinity/pull/26) R-72 texto só depois do envio | `9daf913` (fix `8023d38` + main) | **revisão independente rodando** (revisor `a1c622fce313e441c`) | rodando | **aprovação visual do dono** (4 capturas enviadas às ~13:58 UTC) + revisão + CI |
-| `claude/local-demo-docker` (sem PR ainda) | `6753999` (`aec9844` = merge da main; `RODAR_LOCAL`: só `localhost`, roteiros 8 e 9) | — | — | validar no Docker (rodando), abrir PR, revisão, CI, merge |
+| [#25](https://github.com/santosvillalta/Infinity/pull/25) R-33/R-57 | `31ab4e5` (main `3210e49` integrada; 43/43 IP + R-71) | **revisão independente rodando** (2ª tentativa; a 1ª caiu no limite de uso do revisor) | rodando | veredito + CI → merge |
+| [#26](https://github.com/santosvillalta/Infinity/pull/26) R-72 | `c6b25bd` (`151cf33` = achados 1–6 da revisão) | `9daf913`: APROVADO COM RISCO RESIDUAL DOCUMENTADO; conferência curta de `151cf33` pedida | rodando | **aprovação visual do dono** (8 capturas novas ~14:45 UTC) + conferência + CI |
+| [#27](https://github.com/santosvillalta/Infinity/pull/27) demo Docker | `ca0e76e` | **revisão independente rodando** | rodando | veredito + CI → merge |
+
+Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; fumaça no navegador (painel, pedido nº 7,
+orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**Desde 14:15 UTC:**
+- O processo da sessão reiniciou ~14:25 UTC (Postgres e `dockerd` caíram: `service postgresql start`; `nohup dockerd &`).
+  O dono pediu para continuar e autorizou commit/push sem nova pergunta (~14:40 UTC).
+- **#24 integrado** (`3210e49`): conferência de `89b6879` confirmou a condição; CI verde.
+- **#26 `151cf33`:** item fixo da manutenção visível (`kind`), "Item do pedido", nota por estado, testes (4/4; o da
+  manutenção falha em `8023d38`), `PROJECT_CONTEXT` §11g. Capturas: `scratchpad/r72-captura.spec.ts` +
+  `scratchpad/r72-extra.ts` (copiar para `tests/e2e/zz-…` e `scripts/e2e/zz-…`, rodar e APAGAR); build com
+  `NEXT_PUBLIC_SITE_URL=http://localhost:3200`, banco `infinity_r72_e2e_test`, e exportar `AUTH_SECRET`/`APP_ENCRYPTION_KEY`
+  (sem eles o servidor do E2E não sobe).
+- **Atenção (honestidade):** um comando que o dono recusou já tinha feito commit+merge locais na demo (`e9bc9d6`,
+  `ca0e76e`); só o push não aconteceu. Foi enviado depois da autorização.
+- **Demo:** cópia de validação `scratchpad/demo-validate2` (CA do proxy + `!.sandbox-ca.crt` no `.dockerignore`, só lá).
 
 **Desde 13:20 UTC:**
 - **#13 integrado** (`0be6e18`, merge commit; trava: fila #10 → #12 → #13, CI verde em `76ac833` com as 3 suítes E2E,
@@ -180,8 +194,7 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 
 ## 3. Próximos passos (em ordem)
 
-1. **#24:** quando o CI do `1f52921` ficar verde e a conferência curta do revisor voltar sem BLOQUEANTE/ALTA → merge (merge
-   commit, `expectedHeadSha`). Não tem mudança visual.
+1. ~~#24~~ integrado (`3210e49`).
 2. **#25:** revisão independente (rodando). Se vier sem BLOQUEANTE/ALTA e o CI do `1cfedf7` estiver verde → merge. O ponto
    MÉDIO de desenho (sem política de IP) entra como risco documentado ou acompanhamento, conforme o veredito. Antes do merge,
    conferir se o #24 entrou (os dois mexem em `meus-pedidos/actions.ts`: o #25 troca `requestIp` por `trustedRequestIp`);
