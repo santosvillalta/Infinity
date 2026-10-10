@@ -12,7 +12,7 @@
 | CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
 | HIGH | 7 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3). R-37 resolvido no código em 29/09 — fechamento definitivo com o CI real do PR |
 | MEDIUM | 16 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-40 (R-38 corrigido no código + revisão do Codex tratada — validado localmente, CI pendente) |
-| LOW | 10 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36 |
+| LOW | 11 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-41 |
 
 ## HIGH
 
@@ -43,7 +43,7 @@
 | R-18 | `next-auth@5.0.0-beta.32` (beta) em produção | Dependências | `package.json` | Uso restrito ao painel; sessão revalidada no banco | Pós-lançamento | Acompanhar versão estável; não subir major automaticamente |
 | R-19 | Listas possivelmente sem limite (95 `findMany` sem `take` na mesma linha) | Performance | Heurística; não auditado item a item | Paginação nas telas principais (pedidos do cliente, painel) | Fase 4 | Auditoria item a item + teste de carga (`PRODUCTION_ROLLOUT_PLAN.md`) |
 | R-20 | Pedidos do cliente ordenados só por `placedAt` (sem desempate) | Dados / paginação | `customer-account.service.ts:35` | Empates raros | Pós-lançamento | `orderBy: [{ placedAt: "desc" }, { number: "desc" }]` |
-| R-21 | Hydration #418 intermitente (pedido do cliente e painel) — **CAUSA IDENTIFICADA; correção IMPLEMENTADA (backport), aguardando revisão/merge** | Frontend | Bug do React embutido no `next@15.5.25` (replay de HostComponent durante a hidratação sem restaurar o cursor; facebook/react#35494). A/B sob carga: 17/264 → 0/264 (`BUG_TRIAGE.md` §B-04) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | `patches/next@15.5.25.patch` + teste de regressão; ver R-41 |
+| R-21 | Hydration #418 intermitente (pedido do cliente e painel) — **CAUSA IDENTIFICADA; correção IMPLEMENTADA (backport) e integrada à `main` (PR #16, `c44ec63`)** | Frontend | Bug do React embutido no `next@15.5.25` (replay de HostComponent durante a hidratação sem restaurar o cursor; facebook/react#35494). A/B sob carga: 17/264 → 0/264 (`BUG_TRIAGE.md` §B-04) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | `patches/next@15.5.25.patch` + teste de regressão; ver R-41 |
 | R-22 | PDF de anexo sem antivírus (conteúdo ativo em streams comprimidos passa pelo filtro) | Upload | `attachment-validate.ts` (declarado no próprio arquivo) | Privado, download como anexo, `nosniff`, CSP `sandbox` | Pós-lançamento | Scanner (ClamAV) no pipeline de upload |
 | R-23 | Observabilidade limitada a logs stdout + auditoria; sem métricas/alertas | Ops | Sem Sentry/OTel/alertas no código; jobs logam JSON | `ops:readiness`, `/api/health`, auditoria de falhas (`email.failed`, `refund.failed`, `payment.webhook.amount_mismatch`) | Fase 2 | Alertas mínimos listados em `LAUNCH_READINESS.md` G-OBSERVABILITY |
 
