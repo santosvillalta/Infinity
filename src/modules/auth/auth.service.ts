@@ -44,13 +44,18 @@ export function resetAdminLoginLimitsForTests(ip: string | null, email: string) 
 
 export type LoginResult = { ok: true; user: SessionUser } | { ok: false; reason: "invalid" | "inactive" | "rate_limited" };
 
-/** `ctx.ip` = IP de origem CONFIÁVEL (`resolveClientIp`) ou null. Nunca passe aqui um header cru. */
-export async function loginWithCredentials(raw: unknown, ctx: { ip?: string | null; userAgent?: string | null } = {}): Promise<LoginResult> {
+/**
+ * `ctx.ip` = IP de origem CONFIÁVEL (`resolveClientIp`) ou null — o que vai para a AUDITORIA. Nunca passe aqui um header cru.
+ * `ctx.limitKey` (R-57) = chave das camadas de IP (`rateLimitIpKey`): com política configurada e header recusado, cai no
+ * balde `ip-indisponivel` em vez de pular o limite. Sem `limitKey`, as camadas usam `ip` (compatível com quem já chamava).
+ */
+export async function loginWithCredentials(raw: unknown, ctx: { ip?: string | null; limitKey?: string | null; userAgent?: string | null } = {}): Promise<LoginResult> {
   const parsed = credentialsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { password } = parsed.data;
   const email = accountKey(parsed.data.email);
   const ip = ctx.ip ?? null;
+  const lk = ctx.limitKey !== undefined ? ctx.limitKey : ip;
   const limited = async (which: string) => {
     if (auditThrottle.hit(`rl:${which}`).allowed)
       await audit({ actorType: "system", action: "auth.login.rate_limited", entityType: "user", entityId: null, after: { email, limit: which.split(":")[0] }, ip, userAgent: ctx.userAgent });
@@ -59,18 +64,18 @@ export async function loginWithCredentials(raw: unknown, ctx: { ip?: string | nu
   // conta: sempre (antes do hash caro). IP+conta conta TODA tentativa; IP conta só FALHAS (um IP compartilhado —
   // escritório/NAT — não é bloqueado por logins CERTOS de várias pessoas). Sem IP confiável, as camadas de IP são puladas.
   if (!accountLimiter.peek(KEY.account(email)).allowed) return limited(KEY.account(email));
-  if (ip && !loginLimiter.hit(KEY.ipEmail(ip, email)).allowed) return limited(KEY.ipEmail(ip, email));
-  if (ip && !ipLimiter.peek(KEY.ip(ip)).allowed) return limited(KEY.ip(ip));
+  if (lk && !loginLimiter.hit(KEY.ipEmail(lk, email)).allowed) return limited(KEY.ipEmail(lk, email));
+  if (lk && !ipLimiter.peek(KEY.ip(lk)).allowed) return limited(KEY.ip(lk));
   const user = await findUserWithPermissionsByEmail(email);
   // Mesmo custo de tempo para usuário inexistente (evita enumeração): verifica contra hash dummy.
   const valid = user ? await verify(user.passwordHash, password) : await spendPasswordTime(password);
   if (!user || !valid) {
-    accountLimiter.hit(KEY.account(email)); if (ip) ipLimiter.hit(KEY.ip(ip));
+    accountLimiter.hit(KEY.account(email)); if (lk) ipLimiter.hit(KEY.ip(lk));
     await audit({ actorType: "system", action: "auth.login.failed", entityType: "user", entityId: user?.id ?? null, after: { email }, ip, userAgent: ctx.userAgent });
     return { ok: false, reason: "invalid" };
   }
   if (!user.isActive) return { ok: false, reason: "inactive" };
-  if (ip) loginLimiter.reset(KEY.ipEmail(ip, email));
+  if (lk) loginLimiter.reset(KEY.ipEmail(lk, email));
   await touchLastLogin(user.id);
   const roles = user.roles.map((r) => r.role.code);
   const permissions = [...new Set(user.roles.flatMap((r) => r.role.permissions.map((p) => p.permission.code)))] as Permission[];

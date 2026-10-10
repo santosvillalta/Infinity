@@ -1,0 +1,100 @@
+# comando: pnpm vitest run tests/db/r33-r57-trusted-ip.test.ts
+# código: ANTES — 48c378f (head do PR #13, trilho do orçamento) + só o arquivo de teste novo
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN  v2.1.9 <repo>
+ ❯ tests/db/r33-r57-trusted-ip.test.ts (6 tests | 5 failed) 4173ms
+   × R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > esqueci minha senha: com política (1 salto), o limite por IP vale para o par real, não para o valor forjado 53ms
+     → expected null to be 21 // Object.is equality
+   × R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > consulta de pedido sem conta: idem (cota de pedir código por IP) 41ms
+     → expected null to be 21 // Object.is equality
+   × R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > sem política (`none`): visitantes diferentes NÃO dividem um balde comum (antes: tudo caía em "local") 38ms
+     → expected 21 to be null
+   × R-57 — login do painel: header recusado não desliga o limite por IP; a auditoria guarda o IP resolvido > chave de limite (`limitKey`) separada do IP auditado: 30 falhas de contas diferentes → a 31ª é barrada pelo IP 870ms
+     → expected null to be 31 // Object.is equality
+   × R-33 — nenhum código da aplicação lê o IP do header fora de `src/lib/client-ip.ts` > sem `x-forwarded-for`/`x-real-ip` lidos à mão e sem o antigo `requestIp()` 112ms
+     → expected [ …(9) ] to deeply equal []
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r33-r57-trusted-ip.test.ts > R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > esqueci minha senha: com política (1 salto), o limite por IP vale para o par real, não para o valor forjado
+AssertionError: expected null to be 21 // Object.is equality
+- Expected: 
+21
++ Received: 
+null
+ ❯ tests/db/r33-r57-trusted-ip.test.ts:52:16
+     50|     withPolicy("x-forwarded-for");
+     51|     const at = await firstLimited(max + 1, () => { req.h = { "x-forwar…
+     52|     expect(at).toBe(max + 1);
+       |                ^
+     53|   });
+     54| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+ FAIL  tests/db/r33-r57-trusted-ip.test.ts > R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > consulta de pedido sem conta: idem (cota de pedir código por IP)
+AssertionError: expected null to be 21 // Object.is equality
+- Expected: 
+21
++ Received: 
+null
+ ❯ tests/db/r33-r57-trusted-ip.test.ts:60:16
+     58|     const reqMax = customerAccount.rate.requestPerIp.max;
+     59|     const at = await firstLimited(reqMax + 1, () => { req.h = { "x-for…
+     60|     expect(at).toBe(reqMax + 1);
+       |                ^
+     61|   });
+     62| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+ FAIL  tests/db/r33-r57-trusted-ip.test.ts > R-33 — trocar o 1º valor do X-Forwarded-For não renova a cota por IP > sem política (`none`): visitantes diferentes NÃO dividem um balde comum (antes: tudo caía em "local")
+AssertionError: expected 21 to be null
+- Expected: 
+null
++ Received: 
+21
+ ❯ tests/db/r33-r57-trusted-ip.test.ts:66:78
+     64|     withPolicy("none");
+     65|     req.h = {};
+     66|     expect(await firstLimited(max + 5, () => forgotPasswordAction(emai…
+       |                                                                              ^
+     67|   });
+     68| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+ FAIL  tests/db/r33-r57-trusted-ip.test.ts > R-57 — login do painel: header recusado não desliga o limite por IP; a auditoria guarda o IP resolvido > chave de limite (`limitKey`) separada do IP auditado: 30 falhas de contas diferentes → a 31ª é barrada pelo IP
+AssertionError: expected null to be 31 // Object.is equality
+- Expected: 
+31
++ Received: 
+null
+ ❯ tests/db/r33-r57-trusted-ip.test.ts:85:21
+     83|       if (!r.ok && r.reason === "rate_limited") { barrada = i; break; }
+     84|     }
+     85|     expect(barrada).toBe(ADMIN_LOGIN_RATE.ip.max + 1);
+       |                     ^
+     86|     const falhas = await db.auditLog.findMany({ where: { action: "auth…
+     87|     expect(falhas).toHaveLength(ADMIN_LOGIN_RATE.ip.max);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+ FAIL  tests/db/r33-r57-trusted-ip.test.ts > R-33 — nenhum código da aplicação lê o IP do header fora de `src/lib/client-ip.ts` > sem `x-forwarded-for`/`x-real-ip` lidos à mão e sem o antigo `requestIp()`
+AssertionError: expected [ …(9) ] to deeply equal []
+- Expected
++ Received
+- Array []
++ Array [
++   "src\\app\\(storefront)\\buscar\\page.tsx",
++   "src\\app\\(storefront)\\checkout\\actions.ts",
++   "src\\app\\(storefront)\\checkout\\address-actions.ts",
++   "src\\app\\(storefront)\\entrar\\actions.ts",
++   "src\\app\\(storefront)\\meus-pedidos\\actions.ts",
++   "src\\app\\(storefront)\\p\\[slug]\\actions.ts",
++   "src\\app\\api\\busca\\sugestoes\\route.ts",
++   "src\\lib\\request-ip.ts",
++   "src\\modules\\analytics\\session.ts",
++ ]
+ ❯ tests/db/r33-r57-trusted-ip.test.ts:103:23
+    101|       .filter((f) => { const s = readFileSync(f, "utf8"); return /\.ge…
+    102|       .map((f) => path.relative(process.cwd(), f));
+    103|     expect(offenders).toEqual([]);
+       |                       ^
+    104|   });
+    105| });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  07:06:09
+   Duration  8.13s (transform 886ms, setup 76ms, collect 3.37s, tests 4.17s, environment 0ms, prepare 213ms)
