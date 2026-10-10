@@ -17,7 +17,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canTransition } from "@config/order-status";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.service";
-import { unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
+import { orderRefundTargetId, unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionWhere, openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
@@ -120,6 +120,17 @@ export async function lockOrder(tx: Tx, orderId: string) {
  * enquanto a solicitação não for resolvida. NÃO muda o status do pedido e não aceita o cancelamento.
  * Chamar SEMPRE com o pedido já travado (`lockOrder`) — a solicitação também trava o pedido ao nascer.
  */
+/**
+ * R-38 — barreira de cumprimento financeiro (mesma função do banco, `order_refund_fulfillment_block`): pagamento LIQUIDANTE
+ * estornado/contestado, com estorno concluído e efeitos pendentes, ou com exposição de estorno ≥ valor pago. Cobrança
+ * adicional não liquidante não conta. Chamar com o pedido travado.
+ */
+export async function refundFulfillmentBlock(tx: Tx, orderId: string) {
+  const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${orderId}::uuid) AS v`;
+  return r?.v ?? null;
+}
+export const REFUND_FULFILLMENT_BLOCK = "Há estorno do pagamento deste pedido que ainda não foi concluído no sistema (ou pode ter devolvido o valor inteiro). A preparação e o envio ficam bloqueados até a conciliação do estorno.";
+
 export async function shippingHold(tx: Tx, orderId: string) {
   return tx.afterSalesRequest.findFirst({ where: { orderId, type: "cancel", status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, status: true } });
 }
@@ -137,6 +148,8 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
     if (!canTransition(order.status, next)) throw new ConflictError(`Não é possível ir de “${orderStatusLabels[order.status]?.label ?? order.status}” para “${orderStatusLabels[next]?.label ?? next}”.`, "status");
     // R-37: pagamento recebido SEM estoque alocado — não prepara nem envia até a resolução (trigger no banco = 2ª barreira)
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "status");
+    // R-38: estorno do pagamento LIQUIDANTE ainda não convergiu (efeitos pendentes / possivelmente total) — não prepara nem envia
+    if ((next === "preparing" || next === "shipped") && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "status");
     if (next === "shipped") {
       const shipment = await tx.shipment.findFirst({ where: { orderId } });
       if (!shipment) throw new ValidationError("Registre a expedição (transportadora e rastreio) antes de marcar como enviado.", "shipment");
@@ -190,6 +203,9 @@ export async function registerShipment(user: SessionUser, orderId: string, raw: 
     if (!order) throw new NotFoundError("Pedido");
     if (!["paid", "preparing", "shipped"].includes(order.status)) throw new ConflictError("Só é possível expedir pedidos pagos.", "status");
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "shipment");
+    // R-38: com ou sem rastreio — expedição de pedido cujo estorno ainda não convergiu fica bloqueada (o banco repete a regra
+    // para a postagem). Correção de dado de envio JÁ expedido continua permitida (a mercadoria já saiu).
+    if (order.status !== "shipped" && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "shipment");
     // HOLD: enquanto a mercadoria não saiu, cancelamento em andamento impede a expedição (correção de dado de
     // envio já expedido continua permitida — ali não há mais o que segurar)
     if (order.status !== "shipped" && (await shippingHold(tx, orderId))) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");
@@ -221,9 +237,10 @@ export async function cancelOrder(user: SessionUser, orderId: string, reason: st
 
 /** Estorno administrativo — delega para o fluxo de pagamento e avisa o cliente. */
 export async function refundOrder(user: SessionUser, orderId: string, amountCents?: number, idempotencyKey?: string) {
-  const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["approved", "partially_refunded"] } } });
-  if (!payment) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
-  const r = await refundPayment(user, payment.id, amountCents, idempotencyKey);
+  // R-38: o pagamento que LIQUIDOU o pedido (identidade), nunca "algum aprovado" do pedido
+  const paymentId = await orderRefundTargetId(orderId);
+  if (!paymentId) throw new ConflictError("Não há pagamento aprovado para estornar.", "payment");
+  const r = await refundPayment(user, paymentId, amountCents, idempotencyKey);
   // o aviso "pedido estornado" só sai quando o dinheiro de fato voltou (pendente manual/falha não avisam isso)
   if (r.status === "succeeded") await sendOrderEmail(orderId, "order_refunded");
   return r;

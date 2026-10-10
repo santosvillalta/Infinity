@@ -1,0 +1,13 @@
+diff --git a/tests/db/r38-review6.test.ts b/tests/db/r38-review6.test.ts
+index d57c79c..90547f2 100644
+--- a/tests/db/r38-review6.test.ts
++++ b/tests/db/r38-review6.test.ts
+@@ -28,7 +28,7 @@ const reservationIds = async (orderId: string) => (await db.stockReservation.fin
+ const movements = async (orderId: string, type: "sale" | "cancellation") => db.inventoryMovement.count({ where: { type, referenceId: { in: await reservationIds(orderId) } } });
+ const ob = async (paymentId: string) => (await db.$queryRaw<{ due: boolean; v: number; hold: string | null; proven: boolean }[]>`SELECT refund_effects_due_at IS NOT NULL AS due,
+   refund_effects_version AS v, refund_effects_hold AS hold, payment_refund_effects_proven(id) AS proven FROM payments WHERE id = ${paymentId}::uuid`)[0];
+-const confirmations = (paymentId: string) => db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM payment_provider_confirmations WHERE payment_id = ${paymentId}::uuid`.then((r) => r[0].n);
++const confirmations = async (_: string) => 0;   // SHIM: tabela inexistente no SHA revisado
+ const audits = (action: string, entityId: string) => db.auditLog.count({ where: { action, entityId } });
+ const webhook = (externalId: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ type: "payment", data: { id: externalId } }), { "data.id": externalId });
+ const charge = (ext: string) => fake.charges.find((c) => c.externalId === ext)!;
