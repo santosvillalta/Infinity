@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 16:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 17:10 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,15 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**17:08 UTC — #28 integrado (`a401ea6`). FILA APROVADA CONCLUÍDA** (#26, #27, #25, #28). Revisão de `45913d5`: CORREÇÃO
+OBRIGATÓRIA (verificador de links com OK falso — só olhava algumas extensões; menções velhas em `.env*.example` e
+`schema.prisma`; referências curtas `docs/0N` ambíguas; números sem base no R-73) → corrigido em `44e8cd0`; re-revisão
+APROVADO PARA AVANÇAR; nota não bloqueante em `bf692b7`; CI verde. `docs/` agora é por categoria: índice `docs/README.md`
+(tabela de movimentos), verificador `python3 scripts/dev/check-doc-links.py` (não roda no CI). O `CURRENT_STATE` da `main`
+ainda diz "fila: só este PR" — atualizar no próximo PR.
+**Próximos (ordem aprovada):** bateria final na `main` (regressão + revisão do sistema inteiro), painel e relatório. **Fora da
+fila aprovada (merge só com o dono):** PR do R-82. **Decisões do dono pendentes:** #27 fora da ordem (manter/reverter); R-52.
 
 **16:30 UTC — PR de documentação aberto: #28** (branch `claude/epic-hypatia-s4336i`, head `45913d5`). Revisão independente
 rodando; CI. **`docs/` reorganizado por categoria** — PARA A SESSÃO DA IA (`claude/infinity-ai-integration`): depois do merge do
