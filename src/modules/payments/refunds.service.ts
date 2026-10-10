@@ -537,66 +537,49 @@ export async function cancelManualRefund(user: SessionUser, refundId: string) {
 }
 
 /**
- * A-5 (homologação local): ENCERRAR um estorno `unknown` como NÃO EXECUTADO — ação humana, auditada, com justificativa e prova
- * externa. Existe porque um POST recusado com status HTTP (ex.: 401 "credencial") vira `unknown` (R-38: status HTTP não prova
- * nada) e, sem id do gateway, a conciliação nunca o resolve: o valor ficava reservado para sempre.
- * Por que é seguro: o teto (`payment_refund_exposure`) SEMPRE soma os estornos que o gateway lista sem vínculo com o ledger.
- * Se o POST "perdido" tiver sido executado, ele aparece na lista e continua reservado pela observação — encerrar a linha
- * libera só o que o gateway NÃO mostra. Exige, além da justificativa e da referência da prova:
- *   - linha `unknown`, modo gateway, SEM id do gateway (com id = o gateway aceitou: só a conciliação decide), sem revisão
- *     (legado/conflito seguem o procedimento de reparo) e mais velha que `closeUnknownMinAgeMinutes`;
- *   - consulta NOVA e bem-sucedida da lista de estornos do pagamento, gravada como evidência (falhou = nada muda);
- *   - nenhum estorno do gateway SEM vínculo e de MESMO valor (pode ser este — aí não se encerra: conferir no painel).
- * Nunca cria, repete ou cancela estorno no gateway.
+ * A-5: ANÁLISE HUMANA de um estorno `unknown` — só registro na auditoria; NUNCA libera saldo nem muda a linha.
+ * Antes (revisão do PR #9) esta ação ENCERRAVA a linha como `failed` após 60 min + consulta sem estorno de mesmo valor +
+ * declaração do operador. Nada disso prova que o POST não foi executado: a listagem do gateway pode ainda não mostrar um
+ * estorno executado (indexação atrasada) e o painel mostra o mesmo que a listagem. Encerrar liberava o valor para um 2º
+ * estorno do mesmo dinheiro (provado em `tests/db/a5-unknown-refund-no-release.test.ts`, evidência em
+ * docs/evidence/a5-unknown-no-release/). R-38: sem prova POSITIVA e correlacionada de não execução, a linha continua
+ * `unknown`, reservada no teto e conciliável. Não há, hoje, contrato do Mercado Pago que forneça essa prova.
+ * O que esta ação faz:
+ *   - grava justificativa e referência da conferência externa (`refund.unknown_review_noted`), com o resultado da consulta;
+ *   - se o gateway responde, grava os estornos listados como observações (`provider_refund_observations`, origem
+ *     `unknown_review`) — estornos do painel vistos aqui passam a contar no teto mesmo que nada mais mude;
+ *   - consulta indisponível não impede o registro (fica `consulted: false` na auditoria).
+ * Nunca cria, repete ou cancela estorno no gateway; nunca muda status, teto, agenda da conciliação ou efeitos.
  */
-/**
- * Recusa por estorno sem vínculo de MESMO valor (pode ser este). Não existe liberação no sistema para esse caso (R-38: sem id
- * do gateway não há prova de identidade; limite registrado em docs/HANDOFF_26C.md). O procedimento é MANUAL e conservador —
- * mesmo texto em docs/CHECKOUT_PRO.md ("Estorno `unknown`: encerramento").
- */
-export const UNKNOWN_SAME_AMOUNT_MESSAGE = "O Mercado Pago tem um estorno sem vínculo de MESMO valor — pode ser este, e não há como provar que não é. "
-  + "Não encerre. Procedimento manual: 1) no painel do Mercado Pago, abra o pagamento e confira o estorno de mesmo valor (data, hora e origem); "
-  + "2) registre o que conferiu na observação interna do pedido; 3) não faça outro estorno — o valor continua reservado (o lado seguro); "
-  + "4) leve o caso ao responsável técnico: a liberação depende de decisão do dono do projeto (sem fluxo no sistema).";
-const closeUnknownSchema = z.object({
-  justification: z.string().trim().min(20, "Explique em pelo menos 20 caracteres por que o estorno não foi executado.").max(500),
-  externalEvidence: z.string().trim().min(8, "Informe a prova externa (ex.: consulta no painel do Mercado Pago, data e quem conferiu).").max(300),
+const unknownReviewSchema = z.object({
+  justification: z.string().trim().min(20, "Descreva a análise em pelo menos 20 caracteres.").max(500),
+  externalEvidence: z.string().trim().min(8, "Informe o que foi conferido (ex.: painel do Mercado Pago, data e quem conferiu).").max(300),
 });
-export async function closeUnknownRefund(user: SessionUser, refundId: string, raw: unknown, now = new Date()) {
+export async function recordUnknownRefundReview(user: SessionUser, refundId: string, raw: unknown, now = new Date()) {
   requirePermission(user, "refunds.execute");
   if (!z.string().uuid().safeParse(refundId).success) throw new NotFoundError("Estorno");
-  const i = closeUnknownSchema.parse(raw);
-  const row = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { orderId: true, paymentId: true, createdAt: true, payment: { select: { gateway: true, externalId: true } } } });
+  const i = unknownReviewSchema.parse(raw);
+  const row = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { orderId: true, paymentId: true, status: true, payment: { select: { gateway: true, externalId: true } } } });
   if (!row) throw new NotFoundError("Estorno");
-  if (now.getTime() - row.createdAt.getTime() < paymentsConfig.refundReconcile.closeUnknownMinAgeMinutes * 60_000)
-    throw new ConflictError(`Aguarde ${paymentsConfig.refundReconcile.closeUnknownMinAgeMinutes} minutos desde a solicitação: o Mercado Pago pode demorar a listar um estorno executado.`, "refund");
+  if (row.status !== "unknown") throw new ConflictError("Só um estorno com resultado desconhecido recebe esta análise.", "status");
+  // consulta FORA de transação (sem lock durante rede); falhou = a análise é registrada sem ela
   const gw = getGateway(row.payment.gateway);
-  if (!gw.isConfigured() || !row.payment.externalId) throw new ConflictError("Sem consulta ao Mercado Pago não há como provar que o estorno não foi executado. Nada foi alterado.", "gateway");
-  let list: ProviderRefund[];
-  try { list = await gw.listRefunds(row.payment.externalId); }
-  catch { throw new ConflictError("Não foi possível consultar os estornos no Mercado Pago agora. Nada foi alterado — tente de novo.", "gateway"); }
+  let list: ProviderRefund[] | null = null;
+  if (gw.isConfigured() && row.payment.externalId) { try { list = await gw.listRefunds(row.payment.externalId); } catch { list = null; } }
 
   return db.$transaction(async (tx) => {
     await lockOrderPaymentAny(tx, row.orderId);
-    const [cur] = await tx.$queryRaw<{ status: string; mode: string; amount_cents: number; provider_refund_id: string | null; legacy_provider_refund_id: string | null; review_reason: string | null }[]>`
-      SELECT status, mode, amount_cents, provider_refund_id, legacy_provider_refund_id, review_reason FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
-    if (cur.status !== "unknown" || cur.mode !== "gateway") throw new ConflictError("Só um estorno com resultado desconhecido pode ser encerrado assim.", "status");
-    if (cur.provider_refund_id || cur.legacy_provider_refund_id) throw new ConflictError("O Mercado Pago identificou este estorno: use “Verificar situação no Mercado Pago” — só a consulta decide.", "status");
-    if (cur.review_reason) throw new ConflictError("Este estorno está em revisão (registro antigo ou conflito): siga o procedimento de reparo.", "status");
-    // a lista é do id externo CONSULTADO (mesma correlação da conciliação)
+    const [cur] = await tx.$queryRaw<{ status: string; amount_cents: number; provider_refund_id: string | null }[]>`
+      SELECT status, amount_cents, provider_refund_id FROM payment_refunds WHERE id = ${refundId}::uuid FOR UPDATE`;
+    if (cur.status !== "unknown") throw new ConflictError("Só um estorno com resultado desconhecido recebe esta análise.", "status");
+    // a lista só vira evidência se for do id externo CONSULTADO (mesma correlação da conciliação)
     const [pc] = await tx.$queryRaw<{ external_id: string | null }[]>`SELECT external_id FROM payments WHERE id = ${row.paymentId}::uuid`;
-    if (pc?.external_id !== row.payment.externalId) throw new ConflictError("A identificação deste pagamento no Mercado Pago mudou durante a conferência. Nada foi alterado.", "payment");
-    await recordProviderRefunds(tx, row.paymentId, list, "close_unknown");
-    const taken = new Set((await tx.paymentRefund.findMany({ where: { paymentId: row.paymentId, OR: [{ providerRefundId: { not: null } }, { legacyProviderRefundId: { not: null } }] },
-      select: { providerRefundId: true, legacyProviderRefundId: true } })).flatMap((x) => [x.providerRefundId, x.legacyProviderRefundId]));
-    const unlinked = list.filter((x) => !taken.has(x.providerRefundId) && x.status !== "rejected" && x.status !== "cancelled");
-    if (unlinked.some((x) => x.amountCents === cur.amount_cents))
-      throw new ConflictError(UNKNOWN_SAME_AMOUNT_MESSAGE, "refund");
-    await tx.paymentRefund.update({ where: { id: refundId }, data: { status: "failed", failureCode: "operator_closed_not_executed", lastReconcileCode: "operator_closed_not_executed", nextReconcileAt: null, lastReconciledAt: now, updatedAt: now } });
-    await audit({ actorType: "user", actorId: user.id, action: "refund.unknown_closed", entityType: "order", entityId: row.orderId, before: { status: "unknown" },
-      after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: "failed", justification: i.justification, externalEvidence: i.externalEvidence,
-        providerRefunds: list.map((x) => ({ id: x.providerRefundId, amountCents: x.amountCents, status: x.status })), unlinkedCents: unlinked.reduce((a, x) => a + x.amountCents, 0) } }, tx);
-    return { changed: true as const, releasedCents: cur.amount_cents };
+    const correlated = list != null && pc?.external_id === row.payment.externalId;
+    if (correlated) await recordProviderRefunds(tx, row.paymentId, list!, "unknown_review");
+    await audit({ actorType: "user", actorId: user.id, action: "refund.unknown_review_noted", entityType: "order", entityId: row.orderId, before: { status: "unknown" },
+      after: { refundId, paymentId: row.paymentId, amountCents: cur.amount_cents, status: "unknown", releasedCents: 0, justification: i.justification, externalEvidence: i.externalEvidence,
+        consulted: correlated, providerRefunds: correlated ? list!.map((x) => ({ id: x.providerRefundId, amountCents: x.amountCents, status: x.status })) : null, reviewedAt: now.toISOString() } }, tx);
+    return { changed: false as const, releasedCents: 0 as const, consulted: correlated };
   });
 }
 

@@ -19,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { listObservedProviderRefunds, listRefunds, refundSummary } from "@/modules/payments/refunds.service";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
-import { closeUnknownRefundAction, observedRefundNoteAction, refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
+import { recordUnknownRefundReviewAction, observedRefundNoteAction, refreshTrackingAction, verifyRefundAction } from "../../pos-venda/actions";
 import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { RefundEntry } from "@/components/admin/refund-entry";
 import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
@@ -146,7 +146,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
         {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
-      {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} closeAction={closeUnknownRefundAction} back={`/admin/pedidos/${o.id}`}>
+      {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pedidos/${o.id}`}>
         {x.status === "manual_pending" ? <span className="text-slate-500">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}
       <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>

@@ -4,8 +4,9 @@
  * docs/evidence/checkout-pro-homolog-fixes/) e passa com a correção:
  *  A-8. webhook de id que o gateway não conhece (404) → 200 sem efeito (antes: 500 e retentativas sem fim); credencial/queda
  *       continuam 500 e o evento continua reprocessável; consultas a id inexistente têm limite (2 por evento, 5 por id/janela).
- *  A-5. estorno `unknown` sem id do gateway (POST recusado com 401) pode ser ENCERRADO como não executado por ação humana
- *       auditada, com justificativa, prova e consulta nova ao gateway; estorno externo continua contando no teto.
+ *  A-5. estorno `unknown` sem id do gateway (POST recusado com 401): a análise humana é REGISTRADA (auditoria, consulta nova
+ *       vira observação), mas NUNCA encerra a linha nem libera o valor — ausência na lista/painel e tempo não provam não
+ *       execução (revisão do PR #9; reprodução em tests/db/a5-unknown-refund-no-release.test.ts).
  *  A-7. readiness: credencial `APP_USR-` de conta de TESTE (homologação declarada) nunca aparece como READY.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -178,7 +179,7 @@ describe("A-7 — readiness e credencial de conta de teste", () => {
   });
 });
 
-describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
+describe("A-5 — estorno `unknown`: análise humana registrada, nunca liberação", () => {
   // A-10: `unknown` só nasce de estorno pela Infinity — com o padrão (painel) isso não acontece mais; estes casos são as linhas
   // ANTIGAS (como a da homologação, criada antes da decisão). Criadas aqui pela reversão deliberada (`refundChannel = "infinity"`).
   beforeEach(() => { Refunds.setCheckoutProRefundChannelForTests("infinity"); });
@@ -199,54 +200,57 @@ describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
   }
   const exposure = (paymentId: string) => Refunds.paymentExposure(db, paymentId).then((x) => x.exposure);
   const row = (id: string) => db.paymentRefund.findUniqueOrThrow({ where: { id } });
+  const UNCHANGED = { status: "unknown", failureCode: "http_401" };
 
-  it("cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → encerrar libera só os R$ 10; os R$ 5 externos seguem no teto", async () => {
+  it("cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto", async () => {
     const o = await stuck();
     mp.panel(o.ext, 500);
     await Refunds.reconcileRefund(o.refundId, { trigger: "manual", actor: admin, now: later(1) });
     expect((await row(o.refundId)).status).toBe("unknown");                              // a conciliação nunca resolve sem id
     expect(await exposure(o.paymentId)).toBe(1_500);
-    const r = await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61));
-    expect(r).toMatchObject({ changed: true, releasedCents: 1_000 });
-    expect(await row(o.refundId)).toMatchObject({ status: "failed", failureCode: "operator_closed_not_executed", nextReconcileAt: null });
-    expect(await exposure(o.paymentId)).toBe(500);                                       // o estorno externo continua contando
-    const a = await db.auditLog.findFirstOrThrow({ where: { action: "refund.unknown_closed", entityId: o.orderId } });
-    expect(a).toMatchObject({ actorId: admin.id, after: expect.objectContaining({ refundId: o.refundId, justification: PROVA.justification, externalEvidence: PROVA.externalEvidence, unlinkedCents: 500 }) });
+    const r = await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(61));
+    expect(r).toMatchObject({ changed: false, releasedCents: 0, consulted: true });
+    expect(await row(o.refundId)).toMatchObject(UNCHANGED);
+    expect(await exposure(o.paymentId)).toBe(1_500);                                     // nada liberado
+    const a = await db.auditLog.findFirstOrThrow({ where: { action: "refund.unknown_review_noted", entityId: o.orderId } });
+    expect(a).toMatchObject({ actorId: admin.id, after: expect.objectContaining({ refundId: o.refundId, status: "unknown", releasedCents: 0, justification: PROVA.justification, externalEvidence: PROVA.externalEvidence,
+      providerRefunds: [expect.objectContaining({ amountCents: 500 })] }) });
     expect(mp.posts).toBe(1);                                                            // nada foi enviado ao gateway
   });
-  it("recusas: sem justificativa/prova, cedo demais, consulta falhou, sem permissão — nada muda", async () => {
+  it("entrada inválida e sem permissão são recusadas; consulta indisponível não impede o registro — e nada muda no estorno", async () => {
     const o = await stuck();
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, { justification: "curta", externalEvidence: "x" }, later(61))).rejects.toThrow();
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(5))).rejects.toThrow(/Aguarde/);
-    mp.listFails = new GatewayCallError("unknown", "timeout");
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/consultar/);
-    mp.listFails = null;
+    await expect(Refunds.recordUnknownRefundReview(admin, o.refundId, { justification: "curta", externalEvidence: "x" }, later(61))).rejects.toThrow();
     const semPermissao: SessionUser = { ...admin, permissions: admin.permissions.filter((x) => x !== "refunds.execute") };
-    await expect(Refunds.closeUnknownRefund(semPermissao, o.refundId, PROVA, later(61))).rejects.toThrow();
-    expect((await row(o.refundId)).status).toBe("unknown");
+    await expect(Refunds.recordUnknownRefundReview(semPermissao, o.refundId, PROVA, later(61))).rejects.toThrow();
+    mp.listFails = new GatewayCallError("unknown", "timeout");
+    expect(await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(5))).toMatchObject({ changed: false, releasedCents: 0, consulted: false });
+    mp.listFails = null;
+    expect(await row(o.refundId)).toMatchObject(UNCHANGED);
     expect(await exposure(o.paymentId)).toBe(1_000);
   });
-  it("estorno sem vínculo de MESMO valor no gateway (pode ser este) → recusa; continua reservado", async () => {
+  it("estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada", async () => {
     const o = await stuck();
     mp.panel(o.ext, 1_000);
-    const e = await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61)).then(() => null, (x: Error) => x);
-    expect(e?.message).toBe(Refunds.UNKNOWN_SAME_AMOUNT_MESSAGE);
-    expect(e?.message).toMatch(/Procedimento manual: 1\) no painel do Mercado Pago.*observação interna do pedido.*não faça outro estorno.*decisão do dono/);
-    expect((await row(o.refundId)).status).toBe("unknown");
+    await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(61));
+    expect(await row(o.refundId)).toMatchObject(UNCHANGED);
+    expect(await exposure(o.paymentId)).toBe(2_000);                                     // os dois contam: sem id, nada prova que é o mesmo
   });
-  it("estorno em revisão, ou executado com a resposta perdida (o gateway o lista), nunca é encerrado por esta ação", async () => {
+  it("estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado", async () => {
     const o = await stuck();
     await db.paymentRefund.update({ where: { id: o.refundId }, data: { reviewReason: "provider_id_conflict" } });
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/revisão/);
+    await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(61));
+    expect(await row(o.refundId)).toMatchObject({ ...UNCHANGED, reviewReason: "provider_id_conflict" });
     const ok = await opened();
     const ext = fake.pay(ok.pref); mp.paidOf.set(ext, ok.total); await webhook(ext);
     const [p] = await charges(ok.orderId);
     mp.refundModes = ["exec_timeout"];                                                   // executou, resposta perdida → unknown
     const r = await Refunds.requestRefund(admin, { orderId: ok.orderId, paymentId: p.id, reason: "adjustment", amountCents: 700, idempotencyKey: `a5b-${p.id}` });
     expect(r.status).toBe("unknown");
-    await expect(Refunds.closeUnknownRefund(admin, r.refundId, PROVA, later(61))).rejects.toThrow(/MESMO valor/);   // o gateway lista: protegido
+    await Refunds.recordUnknownRefundReview(admin, r.refundId, PROVA, later(61));
+    expect((await row(r.refundId)).status).toBe("unknown");
+    expect(await exposure(p.id)).toBeGreaterThanOrEqual(mp.moneyOut(ext));
   });
-  it("revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) nunca é encerrado — a exposição não muda", async () => {
+  it("revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda", async () => {
     for (const col of ["providerRefundId", "legacyProviderRefundId"] as const) {
       const ok = await opened();
       const ext = fake.pay(ok.pref); mp.paidOf.set(ext, ok.total); await webhook(ext);
@@ -258,29 +262,33 @@ describe("A-5 — encerrar estorno `unknown` sem fluxo de saída", () => {
       await db.paymentRefund.update({ where: { id: r.refundId }, data: col === "providerRefundId" ? { providerRefundId: prov.providerRefundId, providerRefundIdSource: "post_response" } : { legacyProviderRefundId: prov.providerRefundId } });
       const before = await exposure(p.id);
       expect(before).toBe(700);
-      await expect(Refunds.closeUnknownRefund(admin, r.refundId, PROVA, later(61))).rejects.toThrow(/identificou este estorno/);
+      await Refunds.recordUnknownRefundReview(admin, r.refundId, PROVA, later(61));
       expect((await row(r.refundId)).status).toBe("unknown");
-      expect(await exposure(p.id)).toBe(before);                                         // os R$ 7,00 que saíram continuam reservados
+      // id do gateway = identidade: a observação é a MESMA operação (R$ 7,00). Id ANTIGO (`legacy`) é só evidência — a regra
+      // conservadora da 20261012 soma a observação à parte (R$ 14,00): reserva a mais, nunca a menos
+      expect(await exposure(p.id)).toBe(col === "providerRefundId" ? before : before * 2);
     }
   });
-  it("revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e a decisão → nada é encerrado", async () => {
+  it("revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e o registro → a lista NÃO vira evidência; nada muda", async () => {
     const o = await stuck();
+    const panel = mp.panel(o.ext, 300);
     const list = mp.listRefunds.bind(mp);
     mp.listRefunds = async (ext: string) => {                                            // escritor direto/reparo troca o id externo
       const out = await list(ext);
       await db.$executeRaw`UPDATE payments SET external_id = ${`${ext}9`} WHERE id = ${o.paymentId}::uuid`;
       return out;
     };
-    await expect(Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).rejects.toThrow(/identificação deste pagamento/);
-    expect((await row(o.refundId)).status).toBe("unknown");
+    expect(await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(61))).toMatchObject({ consulted: false, releasedCents: 0 });
+    expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toBe(0);
+    expect(await row(o.refundId)).toMatchObject(UNCHANGED);
     expect(await exposure(o.paymentId)).toBe(1_000);
   });
-  it("revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela continua contando no teto depois do encerramento", async () => {
+  it("revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha", async () => {
     const o = await stuck();
     const panel = mp.panel(o.ext, 400);                                                  // feito no painel; a Infinity ainda não o viu
     expect(await db.providerRefundObservation.count({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toBe(0);
-    expect(await Refunds.closeUnknownRefund(admin, o.refundId, PROVA, later(61))).toMatchObject({ changed: true, releasedCents: 1_000 });
-    expect(await db.providerRefundObservation.findFirstOrThrow({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toMatchObject({ amountCents: 400, source: "close_unknown" });
-    expect(await exposure(o.paymentId)).toBe(400);                                       // sem a evidência o teto ficaria em 0
+    expect(await Refunds.recordUnknownRefundReview(admin, o.refundId, PROVA, later(61))).toMatchObject({ changed: false, releasedCents: 0, consulted: true });
+    expect(await db.providerRefundObservation.findFirstOrThrow({ where: { paymentId: o.paymentId, providerRefundId: panel.providerRefundId } })).toMatchObject({ amountCents: 400, source: "unknown_review" });
+    expect(await exposure(o.paymentId)).toBe(1_400);                                     // R$ 10 reservados + R$ 4 observados
   });
 });

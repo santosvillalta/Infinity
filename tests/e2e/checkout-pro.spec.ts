@@ -140,7 +140,7 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
   });
 
   for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
-    test(`A-5 painel (${label}): estorno 'unknown' sem id do gateway mostra o encerramento com justificativa, prova e confirmação`, async ({ browser }) => {
+    test(`A-5 painel (${label}): estorno 'unknown' sem id do gateway continua reservado; só a análise é registrada, sem liberar o valor`, async ({ browser }) => {
       expect(paidOrders.length).toBeGreaterThan(0);
       if (label === "desktop") fx("--stuck-refund", paidOrders[0]);
       const { ctx, page } = await admin(browser);
@@ -148,14 +148,24 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await page.goto(`/admin/pedidos/${paidOrders[0]}`);
       const entry = page.locator("li[data-refund-status='unknown']");
       await expect(entry).toHaveCount(1);
+      await expect(entry.getByText("Não faça outro estorno.")).toBeVisible();
       await expect(entry.getByRole("button", { name: "Verificar situação no Mercado Pago" })).toBeVisible();
-      await entry.getByText("Encerrar como não executado (com prova)").click();             // abre por clique/toque (sem hover)
-      await expect(entry.getByLabel(/Por que não foi executado/)).toHaveAttribute("required", "");
-      await expect(entry.getByLabel(/Prova externa/)).toHaveAttribute("required", "");
-      await expect(entry.getByLabel(/Conferi no painel do Mercado Pago/)).toHaveAttribute("required", "");
+      await expect(entry.getByText(/Encerrar como não executado/)).toHaveCount(0);        // a liberação por ausência não existe mais
+      await entry.getByText("Registrar análise (não libera o valor)").click();             // abre por clique/toque (sem hover)
+      await expect(entry.getByText(/o valor continua reservado: não aparecer na lista ou no painel do Mercado Pago/)).toBeVisible();
+      await expect(entry.getByLabel(/Análise/)).toHaveAttribute("required", "");
+      await expect(entry.getByLabel(/O que foi conferido/)).toHaveAttribute("required", "");
       await noOverflow(page);
       await entry.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `${SHOTS}/a5-painel-encerrar-unknown-${label}.png`, fullPage: true });
+      await page.screenshot({ path: `${SHOTS}/a5-painel-analise-unknown-${label}.png`, fullPage: true });
+      if (label === "celular") {                                                         // registra: a linha continua `unknown`
+        await entry.getByLabel(/Análise/).fill("Conferido no painel do Mercado Pago: a devolução não aparece na lista.");
+        await entry.getByLabel(/O que foi conferido/).fill("Painel MP (TESTE), E2E");
+        await entry.getByRole("button", { name: "Registrar análise" }).click();
+        await expect(page.getByText(/Análise registrada na auditoria\. O estorno continua com resultado desconhecido e o valor continua reservado/)).toBeVisible();
+        await expect(page.locator("li[data-refund-status='unknown']")).toHaveCount(1);
+        await expect(page.locator("li[data-refund-status='failed']")).toHaveCount(0);
+      }
       await ctx.close();
     });
   }

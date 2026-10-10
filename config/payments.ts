@@ -29,11 +29,6 @@ export const paymentsConfig = {
     batch: 20,
     /** Ação manual: intervalo mínimo entre verificações do MESMO estorno. */
     manualCooldownSeconds: 30,
-    /**
-     * A-5 (homologação local): ENCERRAR um estorno `unknown` como não executado (ação humana, com justificativa e prova) só
-     * depois desta idade — a lista de estornos do gateway pode demorar a mostrar uma operação recém-executada.
-     */
-    closeUnknownMinAgeMinutes: 60,
     /** R-38: estorno concluído com efeitos ainda pendentes há mais que isto = processo caiu entre a conclusão e os efeitos → o job completa. */
     effectsGraceSeconds: 60,
   },
