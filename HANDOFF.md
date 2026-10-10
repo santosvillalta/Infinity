@@ -4,17 +4,14 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 13:20 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 14:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
-## 0. QUEM CONDUZ AGORA (atualizado 13:25 UTC)
+## 0. QUEM CONDUZ AGORA (atualizado 14:35 UTC)
 
-**12:50 UTC — a sessão da NUVEM voltou, a pedido do dono** ("continue de onde parou"), e conduz a fila. O dono, na
-nuvem: **aprovou o visual do #9** (registrado no PR #9) e **decidiu fazer o R-72 "aguardando análise"**. Pela trava do §1
-(autorização do dono de 10/10), a nuvem fez o merge do **#9 → `main` = `2e85f6c`** e integrou o trilho do orçamento
-(pushes em `claude/sec-01-quote-access` `a9be917`, `claude/quote-email-lookup` `9d8f7d0`,
-`claude/quote-request-experience` `90f0062`). **Sessão local: fique sem push nessas branches e na `main`.** As branches
-da sessão local (#24 `claude/r71-followup`, #25 `claude/r33-r57-trusted-ip`) a nuvem trata como próximas da fila, com
-revisão independente; não faça push nelas enquanto a nuvem estiver ativa (veja a tabela "Retomada" no fim).
+**A sessão da NUVEM conduz a fila desde 12:50 UTC**, a pedido do dono ("continue de onde parou"). **Sessão local: sem push
+na `main` e nas branches da fila** (#24 `claude/r71-followup`, #25 `claude/r33-r57-trusted-ip`, #26
+`claude/r72-quote-pending-view`, `claude/r73-followup`). Se a nuvem parar (créditos), siga a seção 3 a partir do estado real
+no GitHub.
 
 ### Histórico: sessão local assumiu (2026-10-10 09:55 UTC)
 
@@ -45,20 +42,39 @@ RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto** (na escala da skill `inf
 CORREÇÃO OBRIGATÓRIA impede; BLOCKER DE PRODUÇÃO só com o bloqueio aplicado e registrado), e aprovação visual do dono
 registrada no PR quando houver mudança visual. Fora disso, merge é decisão do dono.
 
-**Agora (13:20 UTC):** `main` = **`2e85f6c`** — integrados hoje: #20 (`a373155`), #21/R-71 (`afb71df`), #9/Checkout Pro
-(`2e85f6c`; aprovação visual do dono no PR às ~12:50 UTC). O dono passou pelo limite de uso entre ~09:30 e ~12:50 UTC (o
-contêiner reiniciou; worktrees e bancos sobreviveram; `service postgresql start` foi preciso).
+**Agora (14:35 UTC):** `main` = **`0be6e18`**. Integrados hoje:
+- #20 (`a373155`);
+- #21/R-71 (`afb71df`);
+- #9/Checkout Pro (`2e85f6c`);
+- #10/SEC-01 (`52038af`);
+- #12/SEC-01B (`ec6b5df`);
+- **#13/pedido guiado + R-73 (`0be6e18`)**.
+
+O trilho do orçamento está completo. A árvore da `main` é igual à de `76ac833`, o head do #13.
 
 | PR | Head | Revisão | CI | Próximo |
 |---|---|---|---|---|
-| [#10](https://github.com/santosvillalta/Infinity/pull/10) SEC-01 | `a9be917` (= #10 + main `2e85f6c`; `import { env }`, `accessGrantMac` de `@/lib/access-grant`, R-50→R-71) | trilho revisado (45da8f7…48c378f); conferência da integração pedida ao revisor `ae32e23a0de7c3144` | rodando | merge com CI verde + conferência |
-| [#12](https://github.com/santosvillalta/Infinity/pull/12) SEC-01B (rascunho) | `9d8f7d0` (= #12 + #10 integrado) | idem; visual aprovado pelo dono | rodando | depois do #10: base → `main`, `draft: false`, merge |
-| [#13](https://github.com/santosvillalta/Infinity/pull/13) pedido guiado + correções | `90f0062` (= #13 + #12 integrado + teste orçamento→Checkout Pro + auditoria das recusas) | `48c378f`: APROVADO COM RESSALVAS (baixos; a baixa 1 tratada em `90f0062`) | rodando | depois do #12: base → `main`, merge |
-
-Locais: Vitest completo do #10 integrado **1496/1496**; suítes do #13 integrado 138/138; Vitest completo do #13 rodando.
-O #9 integrado passou: Vitest 1441/1441 e E2E `main` 108 (+3) · `endereco` 6/6 · `checkout-pro` 11/11.
+| [#24](https://github.com/santosvillalta/Infinity/pull/24) acompanhamento R-71 | `1f52921` (`c8a9185` = main; `1f52921` = teste estático reforçado: conta toda menção de `addOwnedOrder`, 15 desvios pegos) | `ac07717`: APROVADO COM RESSALVAS (baixa 1 tratada no `1f52921`); conferência curta pedida ao revisor `a7351926e000a7eac` | rodando | merge com CI verde + conferência |
+| [#25](https://github.com/santosvillalta/Infinity/pull/25) R-33/R-57 IP confiável | `1cfedf7` (`a4e77a2` = merge da main, conflito só de imports no `checkout/actions.ts`; Vitest completo 1549/1549 na árvore integrada) | **revisão independente rodando** (revisor `a466c600e1f243aff`); a do PR é autoavaliação, não conta | rodando | ponto MÉDIO de desenho (sem política de IP = sem limite por IP na loja) a julgar; merge pela trava |
+| [#26](https://github.com/santosvillalta/Infinity/pull/26) R-72 texto só depois do envio | `9daf913` (fix `8023d38` + main) | **revisão independente rodando** (revisor `a1c622fce313e441c`) | rodando | **aprovação visual do dono** (4 capturas enviadas às ~14:15 UTC) + revisão + CI |
+| `claude/r73-followup` (sem PR ainda) | worktree `wt-r73`, branch local `r73f` | — | — | trava do frete na cobrança direta (`payOrder`): teste ANTES já falha (`scratchpad/r73f-before.log`); falta a correção |
 
 ## 2. Feito e validado
+
+**Desde 13:20 UTC:**
+- **#13 integrado** (`0be6e18`, merge commit; trava: fila #10 → #12 → #13, CI verde em `76ac833` com as 3 suítes E2E,
+  revisão de `76ac833` APROVADO COM RESSALVAS só com baixas, visual aprovado no PR #12). Corpo do PR atualizado antes.
+- **R-72 (#26):** `8023d38` — `publicQuoteView` em `quotes.service.ts` (o que o visitante escreveu só aparece com `sentAt`);
+  `quote-card.tsx` ("Item descrito no seu pedido" + nota); teste `tests/db/r72-quote-pending-view.test.ts` (3 falhas antes,
+  3/3 depois, `docs/evidence/r72/`); docs `R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`, `RISK_REGISTER` R-72, UX. Suítes de
+  orçamento 120/120. Capturas em `scratchpad/r72-shots/` (spec temporária fora do repo: `scratchpad/r72-captura.spec.ts`).
+- **#24:** `c8a9185` (merge da main, limpo) + `1f52921` (teste estático: conta toda menção, exato por arquivo; prova
+  `docs/evidence/r71/followup-guard-variants.log` — antes 10 de 15 desvios passavam, depois 0). Local 25/25.
+- **#25:** `a4e77a2` (merge da main) + `1cfedf7` (docs: não está mais empilhado). Base trocada para `main`.
+- **Armadilha nova:** o `git rerere` NÃO reaplicou a resolução quando refiz o merge com outro rótulo (`origin/main` ×
+  `76ac833`); conferir sempre `grep -c '<<<<<<<'` antes do `git add` e comparar `git write-tree` com a árvore validada.
+- **Armadilha nova 2:** worktree que recebe a `main` precisa de `pnpm prisma generate` + `prisma migrate deploy` no banco
+  `_test` dele (as migrations do SEC-01B criam `quote_viewer_sessions`); sem isso o typecheck e os testes quebram.
 
 **Desde 07:05 UTC:**
 - **#20:** `9c2ec7c` (3 médias de texto da re-revisão: toda migration é alto risco; teste ANTES da correção; impacto e
@@ -152,31 +168,40 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 
 ## 3. Próximos passos (em ordem)
 
-1. **Trilho do orçamento:** quando o CI do #10 ficar verde e a conferência da integração voltar sem BLOQUEANTE/ALTA → merge
-   do #10; #12: base → `main`, `draft: false`, merge (o head já contém `main` + #10); #13: base → `main`, merge. Antes do
-   merge do #13: rodar localmente as 3 suítes E2E no head do #13 (o CI só roda `main` + `endereco`).
-2. **R-72 "aguardando análise"** (decisão do dono, 10/10 ~12:50 UTC: FAZER): na consulta por e-mail, pedido ainda não
-   analisado (`new_`) aparece só como "aguardando análise", sem os textos (mensagem/itens descritos pelo visitante), até a
-   equipe abrir (`in_progress`). PR próprio a partir da `main` com o trilho: teste antes/depois, análise de impacto, revisão,
-   capturas para **aprovação visual do dono** antes do merge.
-3. **#25 R-33/R-57** (aberto pela sessão local; base = branch do #13): depois do trilho, base → `main`, `git merge
-   origin/main` (conflito provável com a auditoria de recusas do `90f0062` em `quotes.service.ts`/`maintenance.service.ts`
-   e com `api/manutencao`), comparar com o rascunho da nuvem (`wt-ip`, `f4dd360`+diff não commitado: analytics,
-   `limitKey` do login), revisão independente, CI, merge.
-4. **#24 acompanhamento do R-71** (aberto pela sessão local, base `main`): revisão independente, CI, merge.
-5. **Demo Docker:** `claude/local-demo-docker` (`f9c977f`, só arquivos novos) sobre a `main` final; `RODAR_LOCAL.md`: usar
-   `http://localhost:3000` (não `127.0.0.1`: Origin), linhas novas no roteiro (reserva vencida → nova separação de 30 min;
+1. **#24:** quando o CI do `1f52921` ficar verde e a conferência curta do revisor voltar sem BLOQUEANTE/ALTA → merge (merge
+   commit, `expectedHeadSha`). Não tem mudança visual.
+2. **#25:** revisão independente (rodando). Se vier sem BLOQUEANTE/ALTA e o CI do `1cfedf7` estiver verde → merge. O ponto
+   MÉDIO de desenho (sem política de IP) entra como risco documentado ou acompanhamento, conforme o veredito. Antes do merge,
+   conferir se o #24 entrou (os dois mexem em `meus-pedidos/actions.ts`: o #25 troca `requestIp` por `trustedRequestIp`);
+   se entrou, `git merge origin/main` no #25 e rodar de novo.
+3. **#26 (R-72):** revisão independente (rodando) + CI + **aprovação visual do dono registrada no PR** → merge.
+4. **Acompanhamento do R-73** (`wt-r73`, branch local `r73f` a partir de `0be6e18`):
+   - (a) `assertShippingDefined` exportada de `payments.service.ts` e usada no `openCheckoutSession` (hoje inline) e no
+     `payOrder`, logo depois da checagem de status. Teste ANTES já escrito no `tests/db/quote-checkout-pro.test.ts` (3º
+     teste, falha no código atual: o `payOrder` cobrava sem o frete);
+   - (b) pedido de orçamento com frete 0: `priceStatus "quoted"` em vez de `"free"` (a tela mostra "R$ 0,00", não
+     "Grátis"); **visual**;
+   - (c) painel: dica do frete ("vazio = a combinar; defina antes de virar pedido") e aviso na seção "Converter em pedido"
+     quando o frete está vazio; **visual**;
+   - (d) nota no `RISK_REGISTER` R-73 sobre sessões do Checkout Pro abertas antes da versão (na prática não existem: a
+     produção nunca rodou);
+   - (e) decisão do dono: exigir frete definido antes de ENVIAR o orçamento?
+   Visual de (b)/(c): capturas para o dono antes do merge.
+5. **Demo Docker:** `claude/local-demo-docker` (`f9c977f`) sobre a `main` final; `RODAR_LOCAL.md` com
+   `http://localhost:3000` (não `127.0.0.1`: Origin) e linhas novas no roteiro (reserva vencida → nova separação de 30 min;
    orçamento → pedido → pagamento). PR, CI, merge; validar com Docker (subir `dockerd` de novo).
-6. **PR de documentação:** reorganização (`docs-reorg/`), recontagem do resumo do `RISK_REGISTER` (inclui R-51…R-59, R-72),
-   riscos novos R-73+ (rascunho em `scratchpad/docs-reorg/riscos-novos.md`: MO indisponível, cobrança direta viva com CP ligado,
-   sob encomenda, HKDF/rotação, Docker ×2, busca de idempotência no `audit_logs`), as 3 inexatidões da revisão do #9
-   (linha R-71 "na branch" já corrigida no #10; fila sem a trava visual; "revisão visual pendente" no `CHECKOUT_PRO.md`),
-   calibração do `minTermSeconds` na homologação.
+6. **PR de documentação:** reorganização (`docs-reorg/`); recontagem do resumo do `RISK_REGISTER` (R-51…R-59, R-72, R-73);
+   riscos novos **a partir do R-74** (rascunho `scratchpad/docs-reorg/riscos-novos.md` usa R-73…R-79: RENUMERAR para
+   R-74…R-80); inexatidões da revisão do #9 (fila sem a trava visual; "revisão visual pendente" no `CHECKOUT_PRO.md`);
+   linhas velhas do `CURRENT_STATE`; caminhos `/home/user` em outras pastas de evidência; calibração do `minTermSeconds`.
 7. **Regressão final na `main`** + **revisão do sistema inteiro** (2–3 revisores: pagamento ponta a ponta; acesso e dados
    pessoais; prontidão/produção).
-8. Painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`) e relatório final ao dono (simulado × só a homologação real prova).
+8. Painel (`https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq`) e relatório final ao dono (simulado × só a homologação real
+   prova).
 
 ## 4. Decisões pendentes do dono
+- **Visual do R-72 (#26):** 4 capturas enviadas ~14:15 UTC (pedido recebido × enviado, computador × celular). Merge só com a aprovação registrada no PR.
+- **R-73 (e):** exigir o frete definido antes de ENVIAR o orçamento? Hoje a conversão exige; o cliente pode aprovar sem saber o frete e vê o total no Mercado Pago antes de pagar.
 - **Fiscal (STAGE 27):** conversar com o contador sobre MEI (nota por tipo de cliente, limite de faturamento ML + site) antes da 27A.
 - **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS (webhooks reais). O teste local cobre só as contas de teste, com confirmação por consulta a cada ~2 min.
 - **Estorno `unknown` preso:** definir o procedimento de liberação com prova positiva do Mercado Pago na homologação. Hoje fica reservado, que é o lado seguro.
