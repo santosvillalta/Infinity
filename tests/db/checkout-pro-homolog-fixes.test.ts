@@ -1,5 +1,5 @@
 /**
- * Checkout Pro — correções dos achados da HOMOLOGAÇÃO LOCAL (docs/HOMOLOGACAO_LOCAL_RESULTADOS.md §6), sobre o SHA revisado
+ * Checkout Pro — correções dos achados da HOMOLOGAÇÃO LOCAL (docs/04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md §6), sobre o SHA revisado
  * `0aa479d`. Banco `_test`, Mercado Pago SIMULADO. Cada bloco falha no SHA revisado (evidência em
  * docs/evidence/checkout-pro-homolog-fixes/) e passa com a correção:
  *  A-8. webhook de id que o gateway não conhece (404) → 200 sem efeito (antes: 500 e retentativas sem fim); credencial/queda

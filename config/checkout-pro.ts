@@ -3,7 +3,7 @@
  * 10/10/2026; cobrança direta desligada por `PAYMENT_DIRECT_CHARGE_ENABLED`). Desligado até ser configurado
  * (`CHECKOUT_PRO_ENABLED`) e bloqueado em produção até K1/K6 serem provados na homologação.
  * Decisões fixadas: cartão + Pix; boleto excluído; reserva de estoque de 30 min SEM extensão automática; `binary_mode=false`;
- * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/CHECKOUT_PRO.md.
+ * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/04-pagamentos/CHECKOUT_PRO.md.
  */
 import { checkoutConfig } from "./checkout";
 
@@ -22,7 +22,7 @@ export type ExpectedEnvironment = "homologation" | "production";
 
 /**
  * Contratos EXTERNOS ainda não comprovados. `proven` só muda por mudança de código revisada, com a evidência registrada em
- * docs/CHECKOUT_PRO.md — nunca por configuração de ambiente nem por observação automática.
+ * docs/04-pagamentos/CHECKOUT_PRO.md — nunca por configuração de ambiente nem por observação automática.
  */
 export const EXTERNAL_CONTRACTS = {
   K1: { proven: false, what: "pagamento herda exatamente o external_reference da preferência; busca por referência (pagamentos e preferências) consistente", blocks: "adapter real; descoberta pela referência; adoção de sessão unknown fora do simulado" },
@@ -37,7 +37,7 @@ export const EXTERNAL_CONTRACTS = {
 export type ExternalContractId = keyof typeof EXTERNAL_CONTRACTS;
 /**
  * Contratos que a HOMOLOGAÇÃO precisa exercitar para serem comprovados: com ambiente esperado `homologation` (credenciais de
- * conta de TESTE, banco isolado — docs/HOMOLOGACAO_R06.md) a funcionalidade roda para PRODUZIR a evidência; em `production`
+ * conta de TESTE, banco isolado — docs/04-pagamentos/HOMOLOGACAO_R06.md) a funcionalidade roda para PRODUZIR a evidência; em `production`
  * continua bloqueada até `proven`. K2–K5 bloqueiam suas funcionalidades nos dois ambientes.
  */
 export const HOMOLOGATION_PROBE_CONTRACTS: readonly ExternalContractId[] = ["K1", "K6"];

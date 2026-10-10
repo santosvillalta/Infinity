@@ -4,7 +4,7 @@ import { shippingConfig } from "@config/shipping";
 
 /**
  * Melhor Envio — cotação real (`POST /api/v2/me/shipment/calculate`, docs oficiais consultadas na Etapa 2).
- * Sem credenciais (docs/05 A4) `isConfigured()` é false e o serviço nem chama: cai no fallback.
+ * Sem credenciais (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A4) `isConfigured()` é false e o serviço nem chama: cai no fallback.
  * Nunca inventa preço/prazo: usa só o que a API devolve; erro, timeout ou resposta inválida → [].
  */
 type ApiService = { id?: number; name?: string; company?: { name?: string }; price?: string | number; custom_price?: string | number; delivery_time?: number; custom_delivery_time?: number; error?: string };

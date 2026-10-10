@@ -12,7 +12,7 @@ export type CheckoutProSession = { state: string; checkoutUrl: string | null; te
  *  - sem sessão → "Pagar com Mercado Pago" (abre a sessão no servidor e NAVEGA para o link devolvido);
  *  - sessão aberta com link válido → "Continuar no Mercado Pago" (mesmo link; nunca outra sessão);
  *  - qualquer outra sessão (criação não confirmada, prazo vencido, conferência pendente) → "estamos confirmando", sem botão de
- *    pagar de novo: substituição automática de sessão incerta não existe (a equipe atende — docs/CHECKOUT_PRO.md §8);
+ *    pagar de novo: substituição automática de sessão incerta não existe (a equipe atende — docs/04-pagamentos/CHECKOUT_PRO.md §8);
  *  - voltar do Mercado Pago (`?retorno=mp`) nunca confirma nada: só a consulta do servidor muda a situação.
  */
 export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCents, returned, lastAttemptFailed }: { orderId: string; session: CheckoutProSession; enabled: boolean; whatsappUrl: string | null; totalCents: number; returned: boolean; lastAttemptFailed: boolean }) {

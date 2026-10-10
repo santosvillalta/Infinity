@@ -31,7 +31,7 @@ beforeAll(async () => {
   await updateProduct(admin, pix, { weightGrams: 200, heightMm: 50, widthMm: 100, lengthMm: 150 });
   await recordMovement(admin, { productId: pix, type: "in_", quantity: 100_000 });
   await setProductStatus(admin, pix, "active");
-  // produto ativo por orçamento, sem medidas (docs/05 A2)
+  // produto ativo por orçamento, sem medidas (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A2)
   const p = await db.product.findUniqueOrThrow({ where: { sku: "PCB-P29" } });
   semMedidas = p.id; offSemMedidas = (await db.productOffer.findFirstOrThrow({ where: { productId: p.id } })).id;
 });

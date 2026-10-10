@@ -2,7 +2,7 @@
  * Porta do Checkout Pro (Preferences API + consulta de pagamentos e merchant orders). Adapter real:
  * `src/integrations/payments/mercadopago/mercadopago-checkout-pro.ts`; simulado nos testes. Dados de cartão nunca passam por
  * aqui: o pagamento acontece na página do Mercado Pago. Falhas usam `GatewayCallError` (mesma classificação da cobrança
- * direta): só `not_executed` prova que nada foi feito. Contratos ainda não comprovados: docs/CHECKOUT_PRO.md §5.
+ * direta): só `not_executed` prova que nada foi feito. Contratos ainda não comprovados: docs/04-pagamentos/CHECKOUT_PRO.md §5.
  */
 import type { CheckoutProMethod } from "@config/checkout-pro";
 
