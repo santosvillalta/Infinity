@@ -278,7 +278,13 @@ docker compose -f docker-compose.demo.yml up --build -d && curl -s http://127.0.
 | 10:00 | Conferência do #9 desde `eab562e` (só testes, docs e merges da `main`; conflitos só em docs, via `--remerge-diff`) | **APROVADO** — comentário no #9. CI do `2085604` já roda as 3 suítes E2E (`checkout-pro` 11/11): a suíte local não foi necessária |
 | 10:02 | Conferência do teto de TENTATIVAS do orçamento (`48c378f`) | **APROVADO** — comentário no #13 (sem IP confiável fica só o balde por e-mail: é o R-52, já registrado) |
 | 10:07 | PR de acompanhamento do R-71 (§3 5c) | **#24** (`claude/r71-followup`, base `main`): `VerifiedOrderId`, 5 testes de borda, nota do `ttlDays`, README da evidência. Local 24/24, typecheck/lint limpos. Falta revisão independente |
-| 10:13 | R-33/R-57 refeito (a branch `ip-trusted` da nuvem se perdeu) | branch `claude/r33-r57-trusted-ip` empilhada no #13: antes 5 falhas, depois 6/6; suítes de IP 170/171 → 171/171 após ajuste; Vitest completo rodando |
+| 10:13 | R-33/R-57 refeito (a branch `ip-trusted` da nuvem se perdeu) | **#25** (`claude/r33-r57-trusted-ip`, base = branch do #13): antes 5 falhas, depois 6/6; suítes de IP 171/171; typecheck/lint limpos. Revisão de código da própria sessão (não independente): 2 correções em `b79010f`, 4 pontos para o revisor/dono no comentário do PR |
+| 10:25 | Painel do dono atualizado (versão 3) | https://claude.ai/artifact/DWpK8rxJzrbK8pVNmKqfAq |
+
+**Armadilhas locais (Windows):** não rodar duas suítes de banco ao mesmo tempo no MESMO banco (`truncateAll` de uma apaga a outra; usar um banco por rodada). `ops.test` tem 2 falhas só no Windows (regex com `
+` × CRLF; `export.sh` com caminho do Windows) — o CI Linux é a referência. Postgres local da retomada: container `infinity-arq-pg`, porta 5440, bancos `infinity_store_test` e `infinity_quote_test`.
+
+**Próximo (depende do dono):** autorizar merge do #9 → integrar o trilho do orçamento (§3 item 4) → #25 (base → `main`) → #24 → demo (§3 item 6) → documentação (§3 item 7) → regressão final (§3 item 8).
 
 Plano desta retomada (sem merge):
 1. Conferência curta do #9 desde `eab562e` (só testes + docs + merges da `main`) e suíte E2E `checkout-pro` local no
