@@ -13,13 +13,13 @@
 |---|---|---|
 | CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
 | HIGH | 7 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3). R-37 resolvido no código e integrado (PR #4, `3f41054`, CI pós-merge verde). R-71 (cookie de pedido não assinado, registrado em 10/10) **corrigido** em 10/10 (PR #21, `afb71df`) |
-| MEDIUM | 31 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-34, R-40, R-42 – R-46, R-50 (Checkout Pro — PR #9); R-51, R-52, R-53 (trilho do orçamento); R-72 (resíduo: pedido sem texto na lista da vítima), R-81 (demonstração local), R-84 (mitigado; resíduo do worker), R-87 – R-90 (revisão do sistema) (R-33/R-57 corrigidos em 10/10 — PR #25; R-38 integrado à `main` em 10/10 — PR #8, `e8d483a`; homologação real segue em R-06) |
+| MEDIUM | 30 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-34, R-40, R-42 – R-46, R-50 (Checkout Pro — PR #9); R-51, R-52, R-53 (trilho do orçamento); R-72 (resíduo: pedido sem texto na lista da vítima), R-81 (demonstração local), R-84 (mitigado; resíduo do worker), R-87, R-89, R-90 (revisão do sistema) (R-33/R-57 corrigidos em 10/10 — PR #25; R-38 integrado à `main` em 10/10 — PR #8, `e8d483a`; homologação real segue em R-06) |
 | LOW | 34 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-41, R-47, R-48, R-49; R-54, R-55, R-58, R-59 (trilho do orçamento; R-56 fechado); R-74 – R-80, R-82; R-91 – R-98 (revisão do sistema) |
 
 > Contagem acima: **todas as faixas** (original, trilho do orçamento R-51 – R-59, 71–90 e 91–110), recontada em 10/10 no PR de
 > documentação. Não entram os corrigidos ou fechados: R-03, R-05, R-12 (resolvido para o MP; o timeout do Resend fica com o
 > e-mail real, R-07 — convenção mantida desde 26C.3), R-27, R-33, R-37 (no código), R-38, R-56,
-> R-57, R-71, R-73 e R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção). Risco novo: some 1 na linha da severidade.
+> R-57, R-71, R-73, R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção) e R-88 (corrigido no PR do R-88; resíduo de bloqueio por terceiros aceito pelo dono). Risco novo: some 1 na linha da severidade.
 
 ## Numeração de IDs — regra de coordenação (10/10/2026)
 
