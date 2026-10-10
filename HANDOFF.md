@@ -275,10 +275,10 @@ docker compose -f docker-compose.demo.yml up --build -d && curl -s http://127.0.
 | Hora (UTC) | Etapa | Resultado |
 |---|---|---|
 | 09:55 | Assumiu; conferiu `main`, #9 e #13 no GitHub | ver §0 |
-| 10:10 | Conferência do #9 desde `eab562e` (só testes, docs e merges da `main`; conflitos só em docs, via `--remerge-diff`) | **APROVADO** — comentário no #9. CI do `2085604` já roda as 3 suítes E2E (`checkout-pro` 11/11): a suíte local não foi necessária |
-| 10:15 | Conferência do teto de TENTATIVAS do orçamento (`48c378f`) | **APROVADO** — comentário no #13 (sem IP confiável fica só o balde por e-mail: é o R-52, já registrado) |
-| 10:45 | PR de acompanhamento do R-71 (§3 5c) | **#24** (`claude/r71-followup`, base `main`): `VerifiedOrderId`, 5 testes de borda, nota do `ttlDays`, README da evidência. Local 24/24, typecheck/lint limpos. Falta revisão independente |
-| 11:30 | R-33/R-57 refeito (a branch `ip-trusted` da nuvem se perdeu) | branch `claude/r33-r57-trusted-ip` empilhada no #13: antes 5 falhas, depois 6/6; suítes de IP 170/171 → 171/171 após ajuste; Vitest completo rodando |
+| 10:00 | Conferência do #9 desde `eab562e` (só testes, docs e merges da `main`; conflitos só em docs, via `--remerge-diff`) | **APROVADO** — comentário no #9. CI do `2085604` já roda as 3 suítes E2E (`checkout-pro` 11/11): a suíte local não foi necessária |
+| 10:02 | Conferência do teto de TENTATIVAS do orçamento (`48c378f`) | **APROVADO** — comentário no #13 (sem IP confiável fica só o balde por e-mail: é o R-52, já registrado) |
+| 10:07 | PR de acompanhamento do R-71 (§3 5c) | **#24** (`claude/r71-followup`, base `main`): `VerifiedOrderId`, 5 testes de borda, nota do `ttlDays`, README da evidência. Local 24/24, typecheck/lint limpos. Falta revisão independente |
+| 10:13 | R-33/R-57 refeito (a branch `ip-trusted` da nuvem se perdeu) | branch `claude/r33-r57-trusted-ip` empilhada no #13: antes 5 falhas, depois 6/6; suítes de IP 170/171 → 171/171 após ajuste; Vitest completo rodando |
 
 Plano desta retomada (sem merge):
 1. Conferência curta do #9 desde `eab562e` (só testes + docs + merges da `main`) e suíte E2E `checkout-pro` local no
