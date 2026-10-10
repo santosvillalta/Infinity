@@ -108,7 +108,8 @@ export async function searchAddresses(raw: unknown): Promise<SearchResult> {
 // ---------------------------------------------------------------- rate limit (usado pelas actions)
 const zipLimiter = createRateLimiter(addressLookup.rate.postalCode);
 const searchLimiter = createRateLimiter(addressLookup.rate.search);
-export function allowAddressRequest(kind: "cep" | "rua", ip: string): boolean {
-  return (kind === "cep" ? zipLimiter : searchLimiter).hit(`endereco-${kind}:${ip}`).allowed;
+/** `ip` = chave de origem CONFIÁVEL (`trustedRequestIp`); null (sem política) pula o limite — nunca uma chave comum (R-33). */
+export function allowAddressRequest(kind: "cep" | "rua", ip: string | null): boolean {
+  return !ip || (kind === "cep" ? zipLimiter : searchLimiter).hit(`endereco-${kind}:${ip}`).allowed;
 }
 export function resetAddressRateForTests(ip: string) { zipLimiter.reset(`endereco-cep:${ip}`); searchLimiter.reset(`endereco-rua:${ip}`); }

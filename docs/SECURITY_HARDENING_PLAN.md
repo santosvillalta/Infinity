@@ -24,7 +24,7 @@
 | Step-up auth (papéis, estorno alto, config de pagamento) | Não existe | POST-LAUNCH |
 
 ## 2. Rede / cabeçalhos
-- IP de cliente (painel): `lib/client-ip.ts` com política explícita `CLIENT_IP_SOURCE`/`TRUSTED_PROXY_HOPS` — **feito em 26C.1**; falta configurar no deploy e fechar o origin (Fase 1). Loja (`lib/request-ip.ts` + 5 cópias): migrar para o mesmo resolvedor com política própria para IP desconhecido (R-33).
+- IP de cliente (painel): `lib/client-ip.ts` com política explícita `CLIENT_IP_SOURCE`/`TRUSTED_PROXY_HOPS` — **feito em 26C.1**; falta configurar no deploy e fechar o origin (Fase 1). Loja: **feito no PR #25** (R-33/R-57) — todos os limitadores da loja e o login do painel usam `rateLimitIpKey`, com o balde `ip-indisponivel` para IP desconhecido; sem política, ver R-52.
 - CSP com nonce (remover `'unsafe-inline'` de `script-src`) — POST-LAUNCH (R-17).
 - HSTS já ativo com domínio HTTPS (`config/security-headers.ts:35`).
 

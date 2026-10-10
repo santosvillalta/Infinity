@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { confirmEmail, logInWithPassword, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
 import { clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
-import { requestIp } from "@/lib/request-ip";
+import { trustedRequestIp } from "@/lib/request-ip";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 
@@ -19,7 +19,7 @@ const track = async (type: "account_login_completed" | "account_created") => {
 };
 
 export async function loginAction(email: string, password: string, back: string): Promise<ActionState> {
-  const r = await logInWithPassword({ email: str(email, 254), password: str(password, 600) }, { ip: await requestIp() });
+  const r = await logInWithPassword({ email: str(email, 254), password: str(password, 600) }, { ip: await trustedRequestIp() });
   if (r.status === "limited") return { ok: false, error: LIMITED };
   if (r.status === "invalid") return { ok: false, error: "E-mail ou senha inválidos." };
   if (r.status === "unverified") { await setConfirmationCookie(r.ticket); return { ok: false, unverified: true, error: "Falta confirmar seu e-mail. Enviamos um novo código." }; }
@@ -30,7 +30,7 @@ export async function loginAction(email: string, password: string, back: string)
 }
 
 export async function signupAction(input: { name: string; email: string; password: string; confirm: string }): Promise<ActionState> {
-  const r = await signUp({ name: str(input?.name, 120), email: str(input?.email, 254), password: str(input?.password, 600), confirm: str(input?.confirm, 600) }, { ip: await requestIp() });
+  const r = await signUp({ name: str(input?.name, 120), email: str(input?.email, 254), password: str(input?.password, 600), confirm: str(input?.confirm, 600) }, { ip: await trustedRequestIp() });
   if (r.status === "limited") return { ok: false, error: LIMITED };
   if (r.status === "invalid") return { ok: false, field: r.field, error: r.message };
   await setConfirmationCookie(r.ticket);
@@ -38,7 +38,7 @@ export async function signupAction(input: { name: string; email: string; passwor
 }
 
 export async function confirmEmailAction(code: string, back: string): Promise<ActionState> {
-  const r = await confirmEmail({ code: str(code, 12) }, await readConfirmationCookie(), { ip: await requestIp() });
+  const r = await confirmEmail({ code: str(code, 12) }, await readConfirmationCookie(), { ip: await trustedRequestIp() });
   if (!r.ok) return { ok: false, error: r.reason === "limited" ? LIMITED : "Código inválido ou expirado." };
   await clearConfirmationCookie();
   await setCustomerSessionCookie(r.session.token, r.session.expiresAt);
@@ -52,14 +52,14 @@ export async function resendConfirmationAction(): Promise<ActionState> {
 }
 
 export async function forgotPasswordAction(email: string): Promise<ActionState> {
-  const r = await requestPasswordReset({ email: str(email, 254) }, { ip: await requestIp() });
+  const r = await requestPasswordReset({ email: str(email, 254) }, { ip: await trustedRequestIp() });
   if (r.status === "invalid") return { ok: false, field: "email", error: "Informe um e-mail válido." };
   if (r.status === "limited") return { ok: false, error: LIMITED };
   return { ok: true };
 }
 
 export async function resetPasswordAction(input: { email: string; code: string; password: string; confirm: string }): Promise<ActionState> {
-  const r = await resetPassword({ email: str(input?.email, 254), code: str(input?.code, 12), password: str(input?.password, 600), confirm: str(input?.confirm, 600) }, { ip: await requestIp() });
+  const r = await resetPassword({ email: str(input?.email, 254), code: str(input?.code, 12), password: str(input?.password, 600), confirm: str(input?.confirm, 600) }, { ip: await trustedRequestIp() });
   if (r.ok) return { ok: true };
   if (r.reason === "limited") return { ok: false, error: LIMITED };
   if (r.reason === "password") return { ok: false, field: r.field, error: r.message };
