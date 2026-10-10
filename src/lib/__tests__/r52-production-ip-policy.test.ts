@@ -37,10 +37,21 @@ describe("clientIpPolicyBootError", () => {
     ]) expect(clientIpPolicyBootError({ ...env, CLIENT_IP_SOURCE: "none" }), JSON.stringify(env)).toBeNull();
   });
 
-  it("valor recebido aparece cortado e sem quebra de linha (nada de log gigante ou forjado)", () => {
-    const msg = clientIpPolicyBootError({ ...PROD, CLIENT_IP_SOURCE: `x${"y".repeat(500)}\nFALSO` })!;
-    expect(msg).not.toContain("\nFALSO");
-    expect(msg.length).toBeLessThan(1200);
+  it("valor recebido aparece cortado em 40 caracteres e em uma linha (nada de log gigante ou forjado)", () => {
+    const cortado = /valor atual: "([^"]*)"/.exec(clientIpPolicyBootError({ ...PROD, CLIENT_IP_SOURCE: `x${"y".repeat(500)}` })!)?.[1];
+    expect(cortado).toBe(`x${"y".repeat(39)}`);
+    const quebra = /valor atual: "([^"]*)"/.exec(clientIpPolicyBootError({ ...PROD, CLIENT_IP_SOURCE: "a\nFALSO\r\tb" })!)?.[1];
+    expect(quebra).toBe("a FALSO b");                                     // espaço no lugar da quebra (nem escapada)
+  });
+
+  it("TRUSTED_PROXY_HOPS: vazio ou 1 a 5 sobe; inválido não sobe (subiria respondendo 500 a tudo)", () => {
+    for (const hops of [undefined, "", "1", "2", "5"]) expect(clientIpPolicyBootError({ ...PROD, CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: hops }), String(hops)).toBeNull();
+    for (const hops of ["0", "6", "abc", "1.5", "-1"]) {
+      const msg = clientIpPolicyBootError({ ...PROD, CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: hops });
+      expect(msg, hops).toContain("TRUSTED_PROXY_HOPS");
+      expect(msg).toContain("1 a 5");
+    }
+    expect(clientIpPolicyBootError({ NODE_ENV: "development", CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: "abc" })).toBeNull();
   });
 });
 

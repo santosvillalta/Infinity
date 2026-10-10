@@ -2,6 +2,8 @@
 
 - `before.log`: `src/lib/__tests__/r52-production-ip-policy.test.ts` no código da `main` `a401ea6` → falha (a regra e o gancho não existem).
 - `after.log`: o mesmo teste depois da correção → 10/10.
+- `boot-proof-hops.log`: depois da revisão do #30 — `TRUSTED_PROXY_HOPS` `abc` ou `0` com `x-forwarded-for` → encerra com código 1 e a
+  mensagem própria; `2` → sobe (200); sem política → encerra; `staging-demo` → sobe (standalone).
 - `boot-proof.log`: prova real com `next build`, depois `next start` e `node .next/standalone/server.js` (o comando da imagem
   Docker), com `NODE_ENV=production`:
   - **antes** (`main` `a401ea6`), sem `APP_ENV` e sem `CLIENT_IP_SOURCE` → sobe, `/api/health` 200;

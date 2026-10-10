@@ -23,15 +23,18 @@ roda sem nenhum limite por IP sem que ninguém perceba.
     importador muda. O motivo da mudança de lugar: o gancho de inicialização não deve carregar a prontidão (que o
     `runtime-guard` importa) só para saber se está em produção.
   - `clientIpPolicyBootError(env)`: em produção, devolve a mensagem de recusa quando `CLIENT_IP_SOURCE` não é
-    `x-forwarded-for` nem `x-real-ip` (ausente, vazia, `none` ou outro valor); fora de produção, ou com política válida,
-    devolve `null`.
+    `x-forwarded-for` nem `x-real-ip` (ausente, vazia, `none` ou outro valor), ou quando `TRUSTED_PROXY_HOPS` é inválido
+    (o mesmo critério de `config/env.ts`: vazio = padrão 1; senão inteiro de 1 a 5 — inválido faria o app subir respondendo
+    500, achado da revisão do #30); fora de produção, ou com política válida, devolve `null`.
 - **Gancho de inicialização:** `src/instrumentation.ts` (`register()`, convenção do Next). No runtime Node, se a regra
   devolver mensagem, escreve a mensagem no log de erro e encerra o processo com código 1, antes de atender qualquer
   requisição.
-  - Por que encerrar o processo e não só lançar erro: no Next 15.5, o `register()` roda na inicialização pela pré-carga
-    das rotas (`preloadEntriesOnStart`, padrão ligado), mas essa chamada não é aguardada e o Next instala tratadores de
-    erro do processo. Um erro lançado deixaria o servidor de pé respondendo 500 a tudo. Encerrar com código 1 faz o
-    `next start` e o `server.js` standalone da imagem Docker pararem na hora, e o orquestrador mostra a mensagem no log.
+  - Por que encerrar o processo e não só lançar erro: no Next 15.5, o `register()` roda na inicialização porque o construtor
+    do servidor de produção chama `prepare()` (fora do modo dev, independente da pré-carga `preloadEntriesOnStart` e também
+    no modo mínimo — conferido na revisão do PR #30). Esse `prepare()` não é aguardado: o Next só registra o erro ("Failed
+    to prepare server") e toda requisição espera o mesmo `prepare()` rejeitado. Um erro lançado deixaria o servidor de pé
+    respondendo 500 a tudo. Encerrar com código 1 faz o `next start` e o `server.js` standalone da imagem Docker pararem na
+    hora, e o orquestrador mostra a mensagem no log.
 - **Mensagem:** diz que o servidor não vai subir, o nome exato da variável (`CLIENT_IP_SOURCE`), os dois valores aceitos e
   quando usar cada um (`x-forwarded-for` com `TRUSTED_PROXY_HOPS` de 1 a 5, padrão 1; `x-real-ip`), o valor atual (ausente,
   `none` ou o texto recebido, cortado em 40 caracteres) e este documento. Nenhum segredo é escrito.

@@ -11,6 +11,8 @@ export function isProductionRuntime(env: RawEnv = process.env) {
 }
 
 const IP_POLICIES = ["x-forwarded-for", "x-real-ip"];
+/** Valor recebido para a mensagem: uma linha só, no máximo 40 caracteres, entre aspas (não é segredo, mas é texto livre). */
+const shown = (v: string) => JSON.stringify(v.replace(/\s+/g, " ").slice(0, 40));
 
 /**
  * R-52 (decisão do dono, 10/10/2026): em produção o servidor não sobe sem a política de IP — sem ela nenhum limite por IP da
@@ -20,8 +22,13 @@ const IP_POLICIES = ["x-forwarded-for", "x-real-ip"];
 export function clientIpPolicyBootError(env: RawEnv = process.env): string | null {
   if (!isProductionRuntime(env)) return null;
   const raw = env.CLIENT_IP_SOURCE;
-  if (raw && IP_POLICIES.includes(raw)) return null;
-  const current = !raw ? "ausente" : raw === "none" ? "none" : JSON.stringify(raw.replace(/\s+/g, " ").slice(0, 40));
+  if (raw && IP_POLICIES.includes(raw)) {
+    // mesmo critério de `config/env.ts` (vazio = padrão 1; senão inteiro de 1 a 5): inválido não sobe — subiria respondendo 500
+    const hops = env.TRUSTED_PROXY_HOPS;
+    if (hops === undefined || hops === "" || [1, 2, 3, 4, 5].includes(Number(hops))) return null;
+    return `[R-52] Produção com TRUSTED_PROXY_HOPS inválido: o servidor NÃO vai subir. Use um inteiro de 1 a 5 (padrão 1, se vazio) com o número de proxies confiáveis à frente do app (valor atual: ${shown(hops)}). Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md`;
+  }
+  const current = !raw ? "ausente" : raw === "none" ? "none" : shown(raw);
   return [
     `[R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: ${current}):`,
     "  - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;",
