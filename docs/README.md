@@ -37,6 +37,7 @@
 | | [`REVERSIBILITY_POLICY.md`](05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel | vivo |
 | | [`R-71_ACESSO_PEDIDO.md`](05-seguranca/R-71_ACESSO_PEDIDO.md) · [`SEC-01_ORCAMENTO_PUBLICO.md`](05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md) · [`SEC-01B_ORCAMENTOS_POR_EMAIL.md`](05-seguranca/SEC-01B_ORCAMENTOS_POR_EMAIL.md) | correções de acesso público (pedido e orçamento) | referência |
 | | [`R-33_R-57_IP_CONFIAVEL.md`](05-seguranca/R-33_R-57_IP_CONFIAVEL.md) | limites por IP só pela origem confiável (loja e login do painel) | referência |
+| | [`R-52_PRODUCAO_SEM_POLITICA_IP.md`](05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md) | produção não sobe sem a política de IP (`CLIENT_IP_SOURCE`) | referência |
 | | [`R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`](05-seguranca/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md) | texto de quem pediu o orçamento só depois do envio | referência |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
