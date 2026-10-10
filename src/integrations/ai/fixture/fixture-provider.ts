@@ -41,6 +41,15 @@ function proposalFrom(raw: string, q: string, allowed: Set<string>, last?: Propo
     const mm = /margem m[ií]nima de (\d+)\s*%/i.exec(raw); if (mm) a.margem_minima = Number(mm[1]);
     return { ferramenta: "promocao", argumentos: a };
   }
+  // AI-07: pedido / orçamento (número escrito ou "este pedido/orçamento" — o servidor confere a tela)
+  const pedidoN = /pedido\s*#?\s*(\d{1,12})/.exec(q); const orcN = /orcamento\s*#?\s*(\d{1,12})/.exec(q);
+  const deic = /\b(d?es[st][ea]|aqui|deste|desse|neste|nesse)\b/.test(q);
+  if (allowed.has("cancelar_pedido") && /\bcancel/.test(q) && /pedido/.test(q))
+    return { ferramenta: "cancelar_pedido", argumentos: pedidoN ? { numero: Number(pedidoN[1]) } : deic ? { usar_pedido_da_tela: true } : {} };
+  if (allowed.has("status_pedido") && /pedido/.test(q) && /(prepar|envi|expedi|despach)/.test(q) && /(marqu|coloqu|mud|pass|atualiz)/.test(q))
+    return { ferramenta: "status_pedido", argumentos: { ...(pedidoN ? { numero: Number(pedidoN[1]) } : deic ? { usar_pedido_da_tela: true } : {}), ...(/prepar/.test(q) ? { situacao: "em_preparacao" } : /(envi|expedi|despach)/.test(q) ? { situacao: "enviado" } : {}) } };
+  if (allowed.has("etapa_orcamento") && /orcamento/.test(q) && /(analis|recus)/.test(q) && /(marqu|coloqu|mud|pass|atualiz)/.test(q))
+    return { ferramenta: "etapa_orcamento", argumentos: { ...(orcN ? { numero: Number(orcN[1]) } : deic ? { usar_orcamento_da_tela: true } : {}), ...(/recus/.test(q) ? { etapa: "recusado" } : { etapa: "em_analise" }) } };
   // AI-06: troca de PREÇO — copia o valor escrito ("R$ 49,90"); nunca calcula
   if (allowed.has("preco_canal") && /(troqu|mud|alter|atualiz|pass)/.test(q) && /\bpreco\b/.test(q) && /R\$\s*\d/.test(raw)) {
     const a: Record<string, unknown> = {}; const sku = skuList(raw)[0]; if (sku) a.sku = sku;
@@ -136,6 +145,8 @@ export class FixtureAiProvider implements AiInsightProvider {
       : /margem (piorou|caiu|diminuiu|baixou|mudou)|onde a margem|margem por produto|piorou a margem/.test(q) ? "variacao_de_margem"
       : /\bbusca|pesquis|termos? (mais )?buscad/.test(q) ? "demanda_de_busca"
       : /insight|merece atencao|sinais|o que esta acontecendo/.test(q) ? "insights_do_periodo"
+      : /saude|integrac|pronta para vender|pronto para vender|status da loja/.test(q) ? "saude_integracoes"
+      : /sem estoque|ruptura|esgotad/.test(q) && /vend/.test(q) ? "ruptura_x_vendas"
       : /mais vend|campe/.test(q) ? "produtos_mais_vendidos"
       : /manuten/.test(q) ? "fila_de_manutencao"
       : /orcament/.test(q) ? "orcamentos_aguardando"
@@ -177,11 +188,14 @@ export class FixtureAiProvider implements AiInsightProvider {
     if (/margem/.test(q)) { want("variacao_margem"); want("maior_piora"); want("produtos_com_piora"); }
     if (/\bbusca|pesquis/.test(q)) { want("buscas"); want("taxa_sem_resultado"); want("termo_sem_resultado_mais_frequente"); }
     if (/insight|merece atencao|sinais/.test(q)) { want("total"); want("importantes"); }
+    if (/saude|integrac|pronta para vender|pronto para vender|status da loja/.test(q)) { want("situacao_geral"); want("faltando"); want("provedor_ia"); }
     if (/pedido/.test(q)) { want("pedidos"); want("pedidos_pagos_site"); want("atrasados"); want("a_preparar"); }
+    if (/mais vend|campe/.test(q)) { want("produto_1"); want("produtos_com_venda"); }
     if (/vend|fatur|quanto/.test(q) && !pick.length) want("faturamento");
     if (/manuten|orcament/.test(q)) { want("em_aberto"); want("aguardando_loja"); want("aguardando_cliente"); want("aceitos"); }
     if (!pick.length) pick.push(src.metricas[0].id.split(".")[1]);
-    const label = (k: string) => has(k)!.rotulo.toLowerCase();
+    // rótulo com número (ex.: "1º: Placa P3.9") não vai ao texto — a resposta só cita número por referência
+    const label = (k: string) => { const l = has(k)!.rotulo.toLowerCase(); return /\d/.test(l) ? "destaque" : l; };
     const parts = pick.slice(0, 4).map((k) => `${label(k)}: {${src.fonte}.${k}}`);
     const resposta = `${parts[0].charAt(0).toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? `; ${parts.slice(1).join("; ")}` : ""}.`;
     return { situacao: "respondida", resposta, avisos: [], faltou: [], fontes: [src.fonte] };

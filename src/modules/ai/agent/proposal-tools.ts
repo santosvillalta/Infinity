@@ -13,6 +13,9 @@ import { z } from "zod";
 import type { Permission } from "@config/roles";
 import { AI_ACTIONS, AI_PROPOSALS } from "@config/ai";
 import { promotionLimits } from "@config/promotions";
+import { ACTIVE_AFTER_SALES } from "@config/after-sales";
+import { canTransition } from "@config/order-status";
+import { canQuoteTransition } from "@config/quote-status";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
@@ -38,8 +41,10 @@ export type ProposalPreview = {
   table: { caption: string; columns: string[]; rows: string[][] } | null;
   missing: string[];
   conditions: string[];
+  /** AI-07: onde a pessoa conclui/confere no painel (montado pelo servidor; sempre /admin/...) */
+  link?: { label: string; href: string } | null;
 };
-export type Target = { type: "product" | "new_product"; id?: string; sku: string; label: string };
+export type Target = { type: "product" | "new_product" | "order" | "quote"; id?: string; sku: string; label: string };
 export type PrepareOutcome =
   | { kind: "clarify"; message: string; missing: string[] }
   | { kind: "refuse"; message: string }
@@ -526,7 +531,178 @@ const precoCanal: ProposalTool<typeof precoInput> = {
 };
 const fmtPctSigned = (ratio: number) => `${ratio > 0 ? "+" : ratio < 0 ? "−" : ""}${pct2(Math.abs(ratio))}`;
 
-const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao, editarTextoProduto, precoCanal] as unknown as AnyTool[];
+// ================================================================== 6–8. PEDIDO E ORÇAMENTO (AI-07)
+const numberArgP = z.union([z.number().int().positive().max(1e12), z.string().regex(/^#?\d{1,12}$/)]).optional();
+const asNumber = (v: number | string) => Number(String(v).replace("#", ""));
+/** números de pedido/orçamento ESCRITOS ("pedido 123", "#123", "orçamento 45"), sem negados */
+export function docNumberCandidates(text: string, kind: "pedido" | "orcamento"): Set<number> {
+  const re = kind === "pedido" ? /(?:pedido|#)\s*(?:n[ºo°.]?\s*)?#?\s*(\d{1,12})\b/gi : /(?:or[cç]amento|#)\s*(?:n[ºo°.]?\s*)?#?\s*(\d{1,12})\b/gi;
+  const out = new Set<number>();
+  for (const m of text.matchAll(re)) out.add(Number(m[1]));
+  return out;
+}
+const bindDocNumber = (ev: Evidence, n: number, kind: "pedido" | "orcamento"): Binding => {
+  for (const t of [ev.current, ...ev.chain]) { const c = docNumberCandidates(t, kind); if (c.size) return c.has(n) ? (c.size === 1 ? "ok" : "ambiguous") : "conflict"; }
+  return "absent";
+};
+const foldTxt = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const saidWord = (ev: Evidence, re: RegExp) => [ev.current, ...ev.chain].some((t) => re.test(foldTxt(t)));
+/** pedido/orçamento ALVO: número escrito, ou o item da TELA quando a pergunta aponta para ele */
+async function docTarget<T>(ctx: PrepareCtx, numero: number | string | undefined, fromScreen: boolean | undefined, kind: "pedido" | "orcamento",
+  byNumber: (n: number) => Promise<T | null>, byId: (id: string) => Promise<T | null>): Promise<{ doc: T; viaScreen: string | null } | PrepareOutcome> {
+  const noun = kind === "pedido" ? "pedido" : "orçamento";
+  if (numero !== undefined) {
+    const n = asNumber(numero);
+    if (!ctx.reprepare) { const b = bindDocNumber(ctx.evidence, n, kind); if (b !== "ok") return unbound([[`o número do ${noun} (#${n})`, b]])!; }
+    const doc = await byNumber(n);
+    return doc ? { doc, viaScreen: null } : { kind: "clarify", missing: [`o número do ${noun}`], message: `Não encontrei o ${noun} #${n}. Confira o número.` };
+  }
+  if (fromScreen && !ctx.reprepare) {
+    const want = kind === "pedido" ? "pedido" : "orcamento";
+    if (ctx.screen?.tipo !== want) return { kind: "clarify", missing: [`o número do ${noun}`], message: `Não há ${noun} aberto na tela. Informe o número.` };
+    if (!refersToScreen([ctx.evidence.current, ...ctx.evidence.chain])) return { kind: "clarify", missing: [`o número do ${noun}`], message: `Não ficou claro qual ${noun}. Informe o número ou diga "este ${noun}" com a página dele aberta.` };
+    const doc = await byId(ctx.screen.id);
+    return doc ? { doc, viaScreen: ctx.screen.label } : { kind: "clarify", missing: [`o número do ${noun}`], message: `O ${noun} da tela não existe mais. Informe o número.` };
+  }
+  return clarify([`o número do ${noun}`]);
+}
+const orderSelect = { id: true, number: true, status: true, paidAt: true, totalCents: true, createdAt: true } as const;
+const orderByNumber = (n: number) => db.order.findUnique({ where: { number: BigInt(n) }, select: orderSelect });
+const orderById = (id: string) => db.order.findUnique({ where: { id }, select: orderSelect });
+const ORDER_LABEL = (s: string) => ({ awaiting_payment: "Aguardando pagamento", paid: "Pago", preparing: "Em preparação", shipped: "Enviado", delivered: "Entregue", cancelled: "Cancelado", refunded: "Estornado" } as Record<string, string>)[s] ?? s;
+const viaScreenDoc = (label: string): Issue => ({ code: "via_screen", message: `Alvo identificado pelo contexto da tela: ${label}. Confira se é o certo antes de qualquer execução.` });
+
+const STATUS_NEXT = { em_preparacao: "preparing", enviado: "shipped" } as const;
+const statusInput = z.object({ numero: numberArgP, usar_pedido_da_tela: z.boolean().optional(), situacao: z.enum(["em_preparacao", "enviado"]).optional() }).strict();
+const statusPedido: ProposalTool<typeof statusInput> = {
+  name: "status_pedido", version: 1, label: "Situação do pedido",
+  purpose: "PREPARAR (sem executar) a mudança OPERACIONAL de UM pedido: marcar \"em preparação\" (pago → em preparação) ou \"enviado\" (com a expedição já registrada). Não cancela, não estorna, não registra transportadora.",
+  argsHelp: "numero: número do pedido escrito OU usar_pedido_da_tela: true (\"este pedido\" com o pedido aberto); situacao: em_preparacao | enviado — só a que o usuário pediu.",
+  permission: { all: ["ai.query", "ai.propose.orders", "orders.read"] },
+  input: statusInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_pedido_da_tela, "pedido", orderByNumber, orderById);
+    if (isOutcome(t)) return t;
+    if (!a.situacao) return clarify(["a nova situação (em preparação ou enviado)"]);
+    if (!ctx.reprepare && !saidWord(ctx.evidence, a.situacao === "enviado" ? /\b(envi|expedi|despach|postad)/ : /\bprepar/))
+      return unbound([[`a situação "${a.situacao === "enviado" ? "enviado" : "em preparação"}"`, "absent"]])!;
+    const o = t.doc; const next = STATUS_NEXT[a.situacao];
+    if (o.status === next) return { kind: "refuse", message: `O pedido #${o.number} já está "${ORDER_LABEL(next)}".` };
+    const [shipments, exceptions, hold, [rb]] = await Promise.all([
+      db.shipment.count({ where: { orderId: o.id } }), db.paymentException.count({ where: { orderId: o.id, status: "open" } }),
+      db.afterSalesRequest.count({ where: { orderId: o.id, type: "cancel", status: { in: [...ACTIVE_AFTER_SALES] } } }),
+      db.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${o.id}::uuid) AS v`,
+    ]);
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (!canTransition(o.status, next)) blockers.push({ code: "transition", message: `Não é possível ir de "${ORDER_LABEL(o.status)}" para "${ORDER_LABEL(next)}" (máquina de estados do pedido).` });
+    if (exceptions) blockers.push({ code: "payment_exception", message: "Há exceção de pagamento aberta neste pedido: resolva na tela do pedido antes de preparar ou enviar." });
+    if (rb?.v) blockers.push({ code: "refund_block", message: "Há estorno deste pedido ainda não concluído: preparação e envio ficam bloqueados até a conciliação." });
+    if (next === "shipped" && !shipments) blockers.push({ code: "no_shipment", message: "Registre a expedição (transportadora e rastreio) na tela do pedido antes de marcar como enviado." });
+    if (next === "shipped" && hold) blockers.push({ code: "cancel_request", message: "O cliente pediu cancelamento e a solicitação está em andamento: a mercadoria não pode sair." });
+    if (next === "shipped") warnings.push({ code: "ack:customer_email", message: "o cliente recebe o e-mail de \"pedido enviado\" logo após a execução (o e-mail não pode ser desfeito)." });
+    warnings.push({ code: "no_way_back", message: "A máquina de estados do pedido não permite voltar para a etapa anterior." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "order", id: o.id, sku: "", label: `Pedido #${o.number}` }],
+      params: { numero: Number(o.number), situacao: a.situacao },
+      observed: { orderId: o.id, number: Number(o.number), status: o.status, shipments, exceptions, refundBlock: !!rb?.v, cancelHold: hold > 0 },
+      preview: {
+        action: "Situação do pedido",
+        summary: `Mudar o pedido #${o.number} de "${ORDER_LABEL(o.status)}" para "${ORDER_LABEL(next)}".`,
+        facts: [{ label: "Pedido", value: `#${o.number}` }, { label: "Total", value: fmtMoney(o.totalCents) }, { label: "Feito em", value: fmtStore(o.createdAt) }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Situação", ORDER_LABEL(o.status), ORDER_LABEL(next)]] },
+        missing: [], link: { label: `Abrir o pedido #${o.number}`, href: `/admin/pedidos/${o.id}` },
+        conditions: ["Sem dados do cliente nesta prévia. Na execução o servidor revalida tudo com o pedido travado (exceções, estorno pendente, expedição, cancelamento solicitado)."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const cancelInput = z.object({ numero: numberArgP, usar_pedido_da_tela: z.boolean().optional() }).strict();
+const cancelarPedido: ProposalTool<typeof cancelInput> = {
+  name: "cancelar_pedido", version: 1, label: "Cancelar pedido",
+  purpose: "PREPARAR a PRÉVIA do cancelamento de UM pedido (o que aconteceria: reserva liberada, cobrança encerrada, e-mail ao cliente). O assistente NUNCA executa cancelamento (decisão do dono): a pessoa cancela na tela do pedido.",
+  argsHelp: "numero: número do pedido escrito OU usar_pedido_da_tela: true (\"este pedido\").",
+  permission: { all: ["ai.query", "ai.propose.orders", "orders.read"] },
+  input: cancelInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_pedido_da_tela, "pedido", orderByNumber, orderById);
+    if (isOutcome(t)) return t;
+    const o = t.doc;
+    const [reservations, pay] = await Promise.all([
+      db.stockReservation.count({ where: { orderId: o.id, status: "active" } }),
+      db.payment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { method: true, status: true, creationStatus: true } }),
+    ]);
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (o.status === "paid" || o.status === "preparing") blockers.push({ code: "paid", message: "Pedido PAGO: cancelar exige estorno do pagamento, que o assistente não executa. Use a tela do pedido." });
+    else if (o.status !== "awaiting_payment") blockers.push({ code: "status", message: `Pedido "${ORDER_LABEL(o.status)}" não pode ser cancelado por aqui (máquina de estados).` });
+    if (pay && (pay.creationStatus === "unknown" || pay.creationStatus === "requesting")) blockers.push({ code: "unknown_charge", message: "A cobrança deste pedido tem resultado ainda não confirmado: a tela do pedido recusa o cancelamento até a conciliação." });
+    warnings.push({ code: "customer_email", message: "O cliente recebe e-mail de pedido cancelado." },
+      { code: "best_effort", message: "A cobrança pendente é encerrada no provedor por melhor esforço: se o cliente pagar mesmo assim, o sistema registra como exceção (pagamento em pedido cancelado)." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "order", id: o.id, sku: "", label: `Pedido #${o.number}` }],
+      params: { numero: Number(o.number) },
+      observed: { orderId: o.id, status: o.status, reservations, payment: pay ? `${pay.method}:${pay.status}:${pay.creationStatus}` : null },
+      preview: {
+        action: "Cancelar pedido (prévia — feito na tela do pedido)",
+        summary: `Prévia do cancelamento do pedido #${o.number} (${ORDER_LABEL(o.status)}).`,
+        facts: [{ label: "Pedido", value: `#${o.number}` }, { label: "Total", value: fmtMoney(o.totalCents) }],
+        table: { caption: "O que aconteceria ao cancelar", columns: ["Efeito", "Detalhe"], rows: [["Situação", `${ORDER_LABEL(o.status)} → Cancelado`], ["Reservas de estoque liberadas", fmtInt(reservations)],
+          ["Cobrança", pay ? `${pay.method === "pix" ? "PIX" : pay.method} — encerrada no provedor (melhor esforço)` : "nenhuma registrada"], ["Cliente", "recebe e-mail de cancelamento"]] },
+        missing: [], link: { label: `Abrir o pedido #${o.number} para cancelar`, href: `/admin/pedidos/${o.id}` },
+        conditions: ["Esta é só uma prévia: o cancelamento é irreversível e feito pela pessoa na tela do pedido, que revalida tudo com o pedido travado."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const ETAPA_NEXT = { em_analise: "in_progress", recusado: "rejected" } as const;
+const QUOTE_LABEL = (s: string) => ({ new_: "Novo", in_progress: "Em análise", sent: "Enviado ao cliente", accepted: "Aceito", rejected: "Recusado", expired: "Expirado", converted: "Virou pedido" } as Record<string, string>)[s] ?? s;
+const quoteSelect = { id: true, number: true, status: true, kind: true, updatedAt: true, createdAt: true } as const;
+const etapaInput = z.object({ numero: numberArgP, usar_orcamento_da_tela: z.boolean().optional(), etapa: z.enum(["em_analise", "recusado"]).optional() }).strict();
+const etapaOrcamento: ProposalTool<typeof etapaInput> = {
+  name: "etapa_orcamento", version: 1, label: "Etapa do orçamento",
+  purpose: "PREPARAR (sem executar) a mudança INTERNA da etapa de UM orçamento ou pedido de manutenção: colocar \"em análise\" ou marcar \"recusado\" (decisões sem efeito externo). Não envia ao cliente, não aceita, não converte em pedido.",
+  argsHelp: "numero: número do orçamento escrito OU usar_orcamento_da_tela: true (\"este orçamento\"); etapa: em_analise | recusado — só a que o usuário pediu.",
+  permission: { all: ["ai.query", "ai.propose.quotes", "quotes.write"] },
+  input: etapaInput,
+  async prepare(ctx, a) {
+    const t = await docTarget(ctx, a.numero, a.usar_orcamento_da_tela, "orcamento",
+      (n) => db.quote.findUnique({ where: { number: BigInt(n) }, select: quoteSelect }), (id) => db.quote.findUnique({ where: { id }, select: quoteSelect }));
+    if (isOutcome(t)) return t;
+    if (!a.etapa) return clarify(["a nova etapa (em análise ou recusado)"]);
+    if (!ctx.reprepare && !saidWord(ctx.evidence, a.etapa === "recusado" ? /\brecus/ : /\banalis/)) return unbound([[`a etapa "${a.etapa === "recusado" ? "recusado" : "em análise"}"`, "absent"]])!;
+    const q = t.doc; const next = ETAPA_NEXT[a.etapa];
+    if (q.status === next) return { kind: "refuse", message: `O orçamento #${q.number} já está "${QUOTE_LABEL(next)}".` };
+    const blockers: Issue[] = []; const warnings: Issue[] = [];
+    if (!canQuoteTransition(q.status, next)) blockers.push({ code: "transition", message: `Não é possível ir de "${QUOTE_LABEL(q.status)}" para "${QUOTE_LABEL(next)}".` });
+    if (next === "rejected") warnings.push({ code: "reversible", message: "Recusar é uma decisão interna (sem e-mail ao cliente) e pode ser reconsiderada: o orçamento volta para análise." });
+    if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
+    return {
+      kind: "ready",
+      targets: [{ type: "quote", id: q.id, sku: "", label: `Orçamento #${q.number}` }],
+      params: { numero: Number(q.number), etapa: a.etapa },
+      observed: { quoteId: q.id, number: Number(q.number), status: q.status, updatedAt: q.updatedAt.toISOString() },
+      preview: {
+        action: "Etapa do orçamento",
+        summary: `Mudar o orçamento #${q.number} (${q.kind === "maintenance" ? "manutenção" : "produtos"}) de "${QUOTE_LABEL(q.status)}" para "${QUOTE_LABEL(next)}".`,
+        facts: [{ label: "Orçamento", value: `#${q.number}` }, { label: "Tipo", value: q.kind === "maintenance" ? "manutenção" : "produtos" }, { label: "Criado em", value: fmtStore(q.createdAt) }],
+        table: { caption: "Antes → depois", columns: ["", "Agora", "Depois"], rows: [["Etapa", QUOTE_LABEL(q.status), QUOTE_LABEL(next)]] },
+        missing: [], link: { label: `Abrir o orçamento #${q.number}`, href: `/admin/orcamentos/${q.id}` },
+        conditions: ["Sem dados do cliente nesta prévia. Se a etapa mudar por outra pessoa antes da execução, a proposta é cancelada."],
+      },
+      blockers, warnings,
+    };
+  },
+};
+
+const ALL: AnyTool[] = [rascunhoProduto, entradaEstoque, promocao, editarTextoProduto, precoCanal, statusPedido, cancelarPedido, etapaOrcamento] as unknown as AnyTool[];
+
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const PROPOSAL_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

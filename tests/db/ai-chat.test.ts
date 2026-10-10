@@ -191,7 +191,7 @@ describe("AI-01 — ferramentas: allowlist, permissões e escrita isolada", () =
     const src = readdirSync(dir).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(path.join(dir, f), "utf8")).join("\n");
     expect(src).not.toMatch(/from ["']\.\.\/tools["']|executeConfirmedTool|AI_TOOLS/);
     expect(src).not.toMatch(/\b(addSearchAlias|deactivateSearchAlias|adjustStock|recordMovement|setChannelPrice|changeOrderStatus|cancelOrder|refundOrder|requestRefund|changeQuoteStatus|convertQuoteToOrder|getQuote|listQuotes|verifyRefundWithGateway|verifyPaymentCreation|verifyExceptionAtGateway|reconcile\w+|allocateStockForException|acknowledgeException|getAttentionItems|observeAttention|\$executeRawUnsafe|\$queryRawUnsafe)\b/);
-    expect(READ_TOOL_NAMES.length).toBe(19);                          // 11 da R1 + 5 de análise cruzada (AI-02) + 3 com alvo (AI-03)
+    expect(READ_TOOL_NAMES.length).toBe(20);                          // 11 da R1 + 5 de análise cruzada (AI-02) + 3 com alvo (AI-03) + saúde das integrações (AI-08)
   });
 });
 

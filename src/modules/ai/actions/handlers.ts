@@ -17,6 +17,9 @@ import { productInputSchema, productUpdateSchema } from "@/modules/products/prod
 import { preparedPublication, previewPromotion, savePromotionTx } from "@/modules/promotions/promotions.service";
 import { channelPriceInputSchema, setChannelPriceTx } from "@/modules/pricing/pricing.service";
 import { costAt } from "@/modules/costs/costs.service";
+import { getStock, recordMovementTx } from "@/modules/inventory/inventory.service";
+import { changeOrderStatusTx, sendStatusEmails } from "@/modules/orders/orders.service";
+import { changeQuoteStatusTx } from "@/modules/quotes/quotes.service";
 import { fmtStore, localToDate, toCents } from "@/modules/ai/agent/proposal-model";
 
 type Tx = Prisma.TransactionClient | Db;
@@ -24,9 +27,11 @@ export type ProposalRow = { id: string; tool: string; toolVersion: number; param
 export type Effect = { type: string; id: string; href: string; summary: string };
 /** `acks`: ciências marcadas pela pessoa na confirmação (códigos `ack:*` da prévia) */
 export type ExecCtx = { user: SessionUser; acks: string[]; now: Date };
+/** `afterCommit`: efeito externo do DOMÍNIO que o painel também faz só depois do commit (ex.: e-mail de pedido enviado) */
+export type ExecResult = Effect & { afterCommit?: () => Promise<void> };
 export type Handler = {
   recheck: (tx: Tx, p: ProposalRow, ctx: ExecCtx) => Promise<string | null>;
-  execute: (tx: Tx, user: SessionUser, p: ProposalRow, ctx: ExecCtx) => Promise<Effect>;
+  execute: (tx: Tx, user: SessionUser, p: ProposalRow, ctx: ExecCtx) => Promise<ExecResult>;
   findEffect: (tx: Tx, proposalId: string) => Promise<Effect | null>;
 };
 
@@ -156,6 +161,75 @@ const precoCanal: Handler = {
   findEffect: (tx, id) => auditedEffect(tx, "price.updated", "channel_price", id, () => "/admin/precos", "Preço atualizado no site.").then(async (e) => e ?? auditedEffect(tx, "price.created", "channel_price", id, () => "/admin/precos", "Preço criado no site.")),
 };
 
+// ------------------------------------------------------------------ entrada de estoque (M) — AI-07
+const entradaEstoque: Handler = {
+  async recheck(tx, p) {
+    const id = str(p.observed.productId);
+    if (!id) return "Produto da proposta não identificado.";
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${id}::uuid FOR UPDATE`;
+    const [cur] = await tx.$queryRaw<{ kind: string; bundle_stock_mode: string; status: string; deleted_at: Date | null }[]>`SELECT kind::text, bundle_stock_mode::text, status::text, deleted_at FROM products WHERE id = ${id}::uuid`;
+    if (!cur || cur.deleted_at) return "O produto foi removido depois da prévia.";
+    if (cur.kind !== p.observed.kind || cur.bundle_stock_mode !== p.observed.bundleStockMode || cur.status !== p.observed.status) return "O tipo ou a situação do produto mudou depois da prévia.";
+    const s = await getStock(id, tx as Prisma.TransactionClient);
+    if (s.onHand !== p.observed.onHand || s.reserved !== p.observed.reserved) return `O estoque mudou depois da prévia (agora: ${s.onHand} em estoque, ${s.reserved} reservado). Prepare de novo para ver a projeção atual.`;
+    return null;
+  },
+  async execute(tx, user, p) {
+    const id = str(p.observed.productId)!; const qty = Number(p.params.quantidade);
+    const m = await recordMovementTx(tx as Prisma.TransactionClient, user, { productId: id, type: "in_", quantity: qty, note: `Infinity AI: ${str(p.params.motivo) ?? "entrada"}`.slice(0, 500), referenceType: "ai_proposal", referenceId: p.id });
+    return { type: "inventory_movement", id: m.id, href: `/admin/produtos/${id}?aba=estoque`, summary: `Entrada registrada: +${qty} unidade(s) em ${p.targets[0]?.label ?? "produto"} (movimento de estoque; o saldo não foi editado direto).` };
+  },
+  async findEffect(tx, id) {
+    const [row] = await tx.$queryRaw<{ id: string; product_id: string; quantity: number }[]>`SELECT id, product_id, quantity FROM inventory_movements WHERE reference_type = 'ai_proposal' AND reference_id = ${id}::uuid`;
+    return row ? { type: "inventory_movement", id: row.id, href: `/admin/produtos/${row.product_id}?aba=estoque`, summary: `Entrada registrada: +${row.quantity} unidade(s).` } : null;
+  },
+};
+
+// ------------------------------------------------------------------ situação operacional do pedido (M) — AI-07
+const STATUS_NEXT: Record<string, "preparing" | "shipped"> = { em_preparacao: "preparing", enviado: "shipped" };
+const statusPedido: Handler = {
+  async recheck(tx, p) {
+    const id = str(p.observed.orderId);
+    if (!id) return "Pedido da proposta não identificado.";
+    const [cur] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!cur) return "O pedido não existe mais.";
+    if (cur.status !== p.observed.status) return `O pedido mudou de situação depois da prévia (agora: ${cur.status}).`;
+    return null;
+  },
+  async execute(tx, user, p) {
+    const id = str(p.observed.orderId)!; const next = STATUS_NEXT[str(p.params.situacao) ?? ""];
+    if (!next) throw new ConflictError("Situação da proposta inválida.", "status");
+    // o service de domínio revalida tudo com o pedido travado (exceções, estorno pendente, expedição, cancelamento pedido)
+    const r = await changeOrderStatusTx(tx as Prisma.TransactionClient, user, id, next, `Infinity AI — proposta ${p.id.slice(0, 8)}`, { proposalId: p.id });
+    if (!r.changed) throw new ConflictError("O pedido já estava nessa situação.", "status");
+    return { type: "order", id, href: `/admin/pedidos/${id}`, summary: `${p.targets[0]?.label ?? "Pedido"}: agora "${next === "preparing" ? "em preparação" : "enviado"}".`,
+      afterCommit: () => sendStatusEmails(id, next) };
+  },
+  findEffect: (tx, id) => auditedEffect(tx, "order.status.preparing", "order", id, (x) => `/admin/pedidos/${x}`, "Pedido em preparação.").then(async (e) => e ?? auditedEffect(tx, "order.status.shipped", "order", id, (x) => `/admin/pedidos/${x}`, "Pedido enviado.")),
+};
+
+// ------------------------------------------------------------------ etapa do orçamento (B) — AI-07
+const ETAPA_NEXT: Record<string, "in_progress" | "rejected"> = { em_analise: "in_progress", recusado: "rejected" };
+const etapaOrcamento: Handler = {
+  async recheck(tx, p) {
+    const id = str(p.observed.quoteId);
+    if (!id) return "Orçamento da proposta não identificado.";
+    const [cur] = await tx.$queryRaw<{ status: string; updated_at: Date }[]>`SELECT status::text AS status, updated_at FROM quotes WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!cur) return "O orçamento não existe mais.";
+    if (cur.status !== p.observed.status || cur.updated_at.toISOString() !== p.observed.updatedAt) return "O orçamento foi alterado depois da prévia (etapa ou itens).";
+    return null;
+  },
+  async execute(tx, user, p) {
+    const id = str(p.observed.quoteId)!; const next = ETAPA_NEXT[str(p.params.etapa) ?? ""];
+    if (!next) throw new ConflictError("Etapa da proposta inválida.", "status");
+    const r = await changeQuoteStatusTx(tx as Prisma.TransactionClient, user, id, next, `Infinity AI — proposta ${p.id.slice(0, 8)}`, { proposalId: p.id });
+    if (!r.changed) throw new ConflictError("O orçamento já estava nessa etapa.", "status");
+    return { type: "quote", id, href: `/admin/orcamentos/${id}`, summary: `${p.targets[0]?.label ?? "Orçamento"}: agora "${next === "in_progress" ? "em análise" : "recusado"}".` };
+  },
+  findEffect: (tx, id) => auditedEffect(tx, "quote.status.in_progress", "quote", id, (x) => `/admin/orcamentos/${x}`, "Orçamento em análise.").then(async (e) => e ?? auditedEffect(tx, "quote.status.rejected", "quote", id, (x) => `/admin/orcamentos/${x}`, "Orçamento recusado.")),
+};
+
 /** Handlers por ação. Uma ação só é executável com política `executable` E handler aqui. */
-export const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({ rascunho_produto: rascunhoProduto, editar_texto_produto: editarTextoProduto, promocao, preco_canal: precoCanal });
+export const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({ rascunho_produto: rascunhoProduto, editar_texto_produto: editarTextoProduto, promocao, preco_canal: precoCanal,
+  entrada_estoque: entradaEstoque, status_pedido: statusPedido, etapa_orcamento: etapaOrcamento });
 export const handlerOf = (tool: string): Handler | null => (Object.prototype.hasOwnProperty.call(HANDLERS, tool) ? HANDLERS[tool] : null);

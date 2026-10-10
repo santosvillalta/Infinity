@@ -21,18 +21,9 @@ import { placeOrderFromQuote } from "@/modules/checkout/checkout.service";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 
 /** Transições permitidas do orçamento (espelha o padrão da máquina de estados dos pedidos). */
-export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
-  new_: ["in_progress", "rejected", "expired"],
-  in_progress: ["sent", "rejected", "expired"],
-  sent: ["accepted", "rejected", "expired"],
-  accepted: ["converted", "rejected", "expired"],
-  // 26A: recusar é uma DECISÃO sem efeito externo (nem dinheiro, nem estoque, nem e-mail) → pode ser reconsiderada:
-  // volta para análise, e a recusa antiga continua no histórico (auditoria). `converted` segue terminal (virou pedido).
-  rejected: ["in_progress"],
-  expired: ["in_progress"],
-  converted: [],
-};
-export const canQuoteTransition = (from: QuoteStatus, to: QuoteStatus) => quoteTransitions[from].includes(to);
+// máquina de estados movida para config/quote-status.ts (fonte única, legível também pelo Infinity AI sem importar este service)
+import { canQuoteTransition, quoteTransitions } from "@config/quote-status";
+export { canQuoteTransition, quoteTransitions };
 
 /** Limite do tipo integer (centavos) no banco: acima disso o valor não cabe e o orçamento precisa ser tratado à parte. */
 export const MAX_MONEY_CENTS = 2_147_483_647;
@@ -286,11 +277,25 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
     if (totals.pendingItems > 0) throw new ValidationError("Há itens sem preço definido.", "items");
     if (!quote.validUntil || quote.validUntil <= new Date()) throw new ValidationError("Defina uma validade futura antes de enviar.", "validUntil");
   }
-  await db.$transaction(async (tx) => {
-    await tx.quote.update({ where: { id: quoteId }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}) } });
-    await audit({ actorType: "user", actorId: user.id, action: `quote.status.${next}`, entityType: "quote", entityId: quoteId, before: { status: quote.status }, after: { status: next, note: note ?? null } }, tx);
-  });
-  return { changed: true, status: next };
+  const r = await db.$transaction((tx) => changeQuoteStatusTx(tx, user, quoteId, next, note));
+  return { changed: r.changed, status: next };
+}
+
+/**
+ * Corpo transacional da mudança de etapa (painel e execução confirmada do Infinity AI — AI-07): orçamento TRAVADO e
+ * transição revalidada dentro da transação (outra aba que mudou a etapa no meio é pega aqui).
+ */
+export async function changeQuoteStatusTx(tx: Prisma.TransactionClient, user: SessionUser, quoteId: string, next: QuoteStatus, note?: string, extra: { proposalId?: string } = {}) {
+  requirePermission(user, "quotes.write");
+  if (next === "converted") throw new ValidationError("Use a conversão em pedido para chegar a este estado.", "status");
+  const [cur] = await tx.$queryRaw<{ status: QuoteStatus }[]>`SELECT status::text AS status FROM quotes WHERE id = ${quoteId}::uuid FOR UPDATE`;
+  if (!cur) throw new NotFoundError("Orçamento");
+  if (cur.status === next) return { changed: false as const };
+  if (!canQuoteTransition(cur.status, next)) throw new ConflictError(`Não é possível ir de "${cur.status}" para "${next}".`, "status");
+  await tx.quote.update({ where: { id: quoteId }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}) } });
+  await audit({ actorType: "user", actorId: user.id, action: `quote.status.${next}`, entityType: "quote", entityId: quoteId, before: { status: cur.status },
+    after: { status: next, note: note ?? null, ...(extra.proposalId ? { via: "infinity_ai", proposalId: extra.proposalId } : {}) } }, tx);
+  return { changed: true as const };
 }
 
 /** Job/administrativo: marca como expirados os orçamentos enviados cuja validade passou. Idempotente. */

@@ -13,7 +13,9 @@ import { cn } from "./ui/cn";
  * Ciências exigidas pela prévia do domínio e a 2ª confirmação de ação irreversível são caixas de marcação explícitas.
  */
 type Issue = { code: string; message: string };
-type Preview = { action: string; summary: string; facts: { label: string; value: string }[]; table: { caption: string; columns: string[]; rows: string[][] } | null; missing: string[]; conditions: string[] };
+type Preview = { action: string; summary: string; facts: { label: string; value: string }[]; table: { caption: string; columns: string[]; rows: string[][] } | null; missing: string[]; conditions: string[];
+  link?: { label: string; href: string } | null };
+const adminHref = (h: string | undefined) => (h && /^\/admin\/[\w\-/?=&.%]*$/.test(h) ? h : null);
 type Status = "awaiting_confirmation" | "expired" | "cancelled" | "executing" | "succeeded" | "failed" | "needs_review";
 type Execution = { executable: boolean; canExecute: boolean; requiredAcks: Issue[]; irreversible: boolean; undo: string | null; unavailable: string | null;
   effect: { summary: string; href: string | null } | null; error: string | null; executedLabel: string | null };
@@ -136,6 +138,7 @@ export function ProposalCard({ initial }: { initial: ProposalViewProps }) {
       <dt className="text-ad-muted">Alvos</dt><dd className="min-w-0 break-words">{view.targets.map((t) => (t.sku ? `${t.label} (SKU ${t.sku})` : t.label)).join("; ") || "—"}</dd>
       {p.facts.map((f) => <div key={f.label} className="contents"><dt className="text-ad-muted">{f.label}</dt><dd className="min-w-0 break-words">{f.value}</dd></div>)}
     </dl>
+    {adminHref(p.link?.href) && <p className="mt-2"><Link href={adminHref(p.link!.href)!} className="inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-2 sm:min-h-0">{p.link!.label}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></Link></p>}
 
     {p.table && p.table.rows.length > 0 && <div className="mt-3 min-w-0"><DataTable caption={p.table.caption}>
       <THead>{p.table.columns.map((c, i) => <TH key={i}>{c || <span className="sr-only">Item</span>}</TH>)}</THead>

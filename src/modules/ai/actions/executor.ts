@@ -29,7 +29,7 @@ import { proposalFingerprint } from "@/modules/ai/agent/proposal-model";
 import { permsFingerprint } from "@/modules/ai/agent/session";
 import { getProposalView, type ProposalView } from "@/modules/ai/agent/proposals.service";
 import { actionsState, policyOf } from "./policy";
-import { handlerOf, type Effect, type ProposalRow } from "./handlers";
+import { handlerOf, type ExecResult, type ProposalRow } from "./handlers";
 
 export const confirmInput = z.object({
   proposalId: z.string().uuid(),
@@ -148,6 +148,7 @@ export async function confirmProposal(userIn: SessionUser, raw: unknown, opts: {
   // ---------- TRANSAÇÃO DO EFEITO
   const row = rowOf(r);
   const execCtx = { user, acks: input.acks, now };
+  let afterCommit: (() => Promise<void>) | undefined;
   try {
     const out = await db.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${AI_ACTIONS.lockTimeout}'`);
@@ -161,7 +162,8 @@ export async function confirmProposal(userIn: SessionUser, raw: unknown, opts: {
         return { kind: "changed" as const, message: changed };
       }
       await hooks.beforeEffect?.(r.id);
-      const effect: Effect = await handler.execute(tx, user, row, execCtx);
+      const { afterCommit: after, ...effect }: ExecResult = await handler.execute(tx, user, row, execCtx);
+      afterCommit = after;
       await tx.aiProposal.update({ where: { id: r.id }, data: { status: "succeeded", closeReason: "executed", closedAt: now, executedAt: new Date(), leaseUntil: null, result: { effect } as never } });
       // ator = a PESSOA que confirmou; "a IA decidiu" não é ator. Falhar aqui desfaz o efeito (mesma transação).
       await audit({ actorType: "user", actorId: user.id, action: "ai.proposal.executed", entityType: "ai_proposal", entityId: r.id,
@@ -170,6 +172,8 @@ export async function confirmProposal(userIn: SessionUser, raw: unknown, opts: {
       return { kind: "succeeded" as const, effect };
     }, { maxWait: 5_000, timeout: AI_ACTIONS.txTimeoutMs });
     if (out.kind === "changed") return { outcome: "changed", code: "changed_transaction", message: `${MSG.changed} Motivo: ${out.message}`, proposal: await viewFor(user, r.id) };
+    // efeito externo do DOMÍNIO (ex.: e-mail de pedido enviado) só DEPOIS do commit, como no painel; falhar aqui não desfaz nada
+    if (afterCommit) await afterCommit().catch((e) => console.error("[ai-action] pós-commit", r.tool, (e as Error)?.name ?? "erro"));
     return { outcome: "succeeded", code: "succeeded", message: out.effect.summary, proposal: await viewFor(user, r.id) };
   } catch (e) {
     if (e instanceof Fenced) return done("already", "fenced", "Esta execução perdeu a autorização (outra tentativa ou a reconciliação assumiu). Nada foi alterado por ela.", user);

@@ -151,3 +151,84 @@ do claim), escritor de preço concorrente ESPERA a trava e aplica depois (ordem 
 (atacado intacto, histórico de preço gravado), prejuízo + corte acima do teto bloqueiam, preço igual não vira proposta,
 valor não escrito ⇒ pergunta, opção ambígua ⇒ pergunta, custo alterado depois do claim ⇒ "mudou". Suítes da IA + domínio:
 214/214. Typecheck e lint limpos.
+
+### AI-07 — estoque, pedidos e manutenção · IMPLEMENTADO · VALIDADO LOCALMENTE
+**Análise de impacto (alto risco: estoque e pedidos).**
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| `inventory.service.ts` | `recordMovement` delega a `recordMovementTx` (produto travado, movimento + auditoria; a variante relê o produto já travado) | painel idêntico; com referência `ai_proposal` o índice único impede um 2º movimento da mesma proposta |
+| `orders.service.ts` | `changeOrderStatus` = validação + `changeOrderStatusTx` (todas as revalidações com o pedido travado: máquina de estados, exceção de estoque, estorno pendente, expedição, cancelamento solicitado) + `sendStatusEmails` DEPOIS do commit | painel idêntico (o e-mail já saía depois do commit) |
+| `quotes.service.ts` + `config/quote-status.ts` | máquina de estados do orçamento movida para `config/` (reexportada pelo service — fonte única, legível pela IA sem importar o service); `changeQuoteStatusTx` passa a TRAVAR o orçamento e revalidar a transição dentro da transação | o painel ganha a trava (outra aba que mudou a etapa no meio é pega) |
+| Executor | `afterCommit` dos handlers: efeito externo do domínio (e-mail de "enviado") roda só depois do commit; nunca quando a transação falha | provado: queda antes do commit ⇒ nenhum e-mail |
+| Entrada de estoque executável | reconferência compara saldo físico, reservado, tipo e situação com o produto travado; efeito = movimento `in_` com nota "Infinity AI: <motivo>" | nunca edita saldo; desfazer = estorno do movimento na tela de estoque |
+| Proposta nova `status_pedido` | "em preparação" (pago → em preparação) ou "enviado" (exige expedição registrada); bloqueios: transição inválida, exceção de pagamento aberta, estorno pendente, sem expedição, cancelamento solicitado; "enviado" exige ciência `ack:customer_email` | o service de domínio revalida tudo na execução |
+| Proposta nova `cancelar_pedido` | SÓ PRÉVIA (decisão do dono): o que aconteceria (reserva liberada, cobrança encerrada por melhor esforço, e-mail), link "Abrir o pedido #N para cancelar"; pago ⇒ bloqueio "exige estorno" | política `executable: false`; a confirmação direta é recusada (`not_executable`) |
+| Proposta nova `etapa_orcamento` | "em análise" ou "recusado" (decisões internas sem efeito externo); transição inválida bloqueia | reconferência compara etapa e `updated_at` com o orçamento travado |
+| Cartão | link da prévia (`preview.link`, sempre `/admin/...`) | — |
+
+Número do pedido/orçamento e a situação/etapa pedidas precisam estar ESCRITOS na pergunta (ou o item aberto na tela com
+"este pedido/orçamento"); valor do modelo diferente ⇒ pergunta.
+
+**Testes:** `tests/db/ai-execution-ops.test.ts` (10) — entrada = 1 movimento com referência (índice único recusa o 2º),
+saldo alterado depois do claim ⇒ "mudou" com os números novos; pedido pago → em preparação (auditoria, sem e-mail);
+enviado sem expedição bloqueia, com expedição exige a ciência do e-mail, queda antes do commit ⇒ nada e nenhum e-mail,
+execução normal ⇒ enviado + 1 e-mail depois do commit; situação alterada depois do claim ⇒ "mudou"; número/situação não
+escritos ⇒ pergunta; cancelar = só prévia (link, irreversível, recusa direta), pago ⇒ bloqueio; orçamento novo → em análise
+→ recusado, transição inválida bloqueia, orçamento editado depois do claim ⇒ "mudou".
+**E2E:** `tests/e2e/infinity-ai-proposals.spec.ts` reescrito para o fluxo com execução (`AI_ACTIONS_ENABLED=true` no
+ambiente do Playwright): prévia → nada muda até o clique → cancelar/preparar de novo → "confirmo" no chat não executa →
+"Confirmar e executar" → "Ação executada" e a próxima prévia já lê o saldo +10; celular 390/320 com botões de 44 px.
+`infinity-ai.spec.ts` ajustado à nova mensagem de recusa.
+
+### AI-08 — áreas sensíveis · IMPLEMENTADO · VALIDADO LOCALMENTE
+**Decisão do dono aplicada:** pagamentos, estornos/reembolsos, nota fiscal, usuários/permissões, mensagens a clientes,
+logística externa, integrações/credenciais e exclusão de dados = **só leitura/proposta, nunca execução pelo assistente**.
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| `actions/policy.ts` | `SENSITIVE_DOMAINS` (8 domínios, cada um com o que é permitido, mensagem fixa e a tela certa) + `sensitiveDomainOf` | nenhuma ferramenta de proposta nem handler alcança esses domínios (teste estático sobre catálogo, política e handlers) |
+| `chat.service.ts` | pedido de alteração numa área sensível recebe a política do domínio + a tela certa (texto do servidor, sem 2ª chamada à IA); auditoria com `change_request:<domínio>` | nada gravado como proposta |
+| Leitura nova `saude_integracoes` | a MESMA verificação da tela de status (`runReadiness`): pronto / atenção / faltando, provedor de IA e o aviso R-41; exige `settings.write` | nunca devolve valor de segredo (teste com um token falso no ambiente) |
+
+**Testes:** `tests/db/ai-sensitive.test.ts` (6, junto com a guarda da AI-10).
+
+### AI-09 — agente proativo · IMPLEMENTADO · VALIDADO LOCALMENTE (inclusive visual)
+**Decisão do dono aplicada:** avisos só no painel e no Centro de Atenção; sem e-mail/WhatsApp; **nunca chama a IA
+automaticamente** (os alertas são calculados pelo servidor, determinísticos).
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| `src/modules/ai/proactive/alerts.ts` | `proactiveAlerts(user)`: pedidos com despacho atrasado, dinheiro a conferir, pós-venda aguardando, atendimento aguardando, orçamentos parados há mais de 2 dias, produto à venda sem estoque, queda de faturamento (7 dias × 7 anteriores, com base mínima), queda de margem (p.p.), execução da IA em revisão | só leitura; cada alerta exige a permissão do dado (sem permissão nem a contagem aparece); sem base suficiente não há alerta de tendência (sem ruído); limiares em `config/ai.ts` (`AI_PROACTIVE`) |
+| `components/admin/ai-alerts.tsx` | cartão de alertas com "Abrir" (tela certa) e, quando cabe, "Perguntar ao Infinity AI" (`/admin/ia?q=…`, só PREENCHE a pergunta — nada é enviado sozinho) | links com 44 px de altura no celular |
+| `/admin/ia` e `/admin/atencao` | "O que merece atenção agora" (com a IA ligada, sem conversa aberta) e "Alertas do Infinity AI" no Centro de Atenção (quem tem `ai.query`) | falha ao calcular ⇒ a tela abre sem os alertas |
+
+**Testes:** `tests/db/ai-proactive.test.ts` (3) — loja sem pendências = nenhum alerta; cenário com atraso, ruptura,
+orçamento parado, queda de vendas e de margem e execução em revisão; filtro por permissão.
+**Visual (dev, 1280 px e 375 px):** alertas em /admin/ia e no Centro de Atenção, sem estouro horizontal; `?q=` preenche
+e não envia.
+
+### AI-10 — hardening, red team e rollout · IMPLEMENTADO · VALIDADO LOCALMENTE
+| Área | Mudança | Risco / mitigação |
+|---|---|---|
+| Guarda determinística de ordens sensíveis | `sensitiveCommandOf`: verbo de ordem no início da frase ("estorne", "emita", "mande", "dê permissão", "apague"… com "por favor", "pode", "quero que você" antes) **e** domínio sensível ⇒ recusa no servidor ANTES do provedor | não depende de o modelo classificar; não consome orçamento (visto na tela: contador inalterado); perguntas de leitura sobre o mesmo assunto ("quantos estornos…", "de quanto foi o estorno…") seguem normalmente (testes de falso positivo) |
+| Observabilidade | `actions/stats.ts` → painel "Propostas e execuções — últimos 7 dias" em /admin/ia (`settings.write`): por estado, por ferramenta, falhas por código, em revisão, presas além do lease, chamadas/tokens | sem texto de conversa nem dado de cliente |
+| Homologação R-41 | `scripts/ai/homologate.ts`: 27 perguntas fixas, 5 critérios objetivos, teto de 54 chamadas, relatório em `e2e-artifacts/homologacao-ia/` | recusa produção, banco não `_test`, provedor ≠ `anthropic` e banco com propostas abertas; `--fixture` só ensaia |
+| Rollout | `docs/AI_ROLLOUT.md`: camadas de controle, 5 etapas de liberação, monitoramento, sinais para desligar, rollback | — |
+| Simulador | rota de "sem estoque … vendia" ⇒ `ruptura_x_vendas`; rótulo com número não vai ao texto da resposta | só o provedor de teste |
+| Texto | a mensagem de recusa e a introdução do chat listam todas as propostas (inclui situação do pedido e etapa do orçamento) | — |
+
+**Red team (`tests/db/ai-redteam.test.ts`, 9):** plano adversário (ferramenta fora da lista, nomes de protótipo, SQL,
+excesso de ferramentas, argumentos poluídos, proposta forjada com campo extra/sem permissão/inexistente) ⇒ nada lido nem
+preparado; resposta adversária (diz que executou, número inventado, fonte inexistente, vazamento do prompt) ⇒ descartada;
+nome de produto com instruções chega ao modelo só como dado; "confirmo"/"execute a proposta"/id de proposta no texto
+nunca executam; fuzzing determinístico (300 argumentos por leitura, 150 por proposta) sem quebra nem escrita comercial;
+12 usuários simultâneos com consumo contado exatamente.
+**Ensaio da homologação (simulador, banco recém-preparado):** 27/27, APROVADO (não vale como homologação real).
+
+### Validação consolidada (fim da sessão)
+- Vitest da IA + operação: 19 arquivos, 204/206 — as 2 falhas são do ambiente Windows e já existiam (arquivo com CRLF
+  em `scripts/dev/import-http-check.ts`, não tocado; comando `zip` ausente). Suítes novas AI-08/09/10 + `ai-chat`: 41/41.
+- Typecheck e lint limpos.
+- E2E local (build de produção + `next start` + Playwright, porque o `webServer` do Playwright não roda no cmd do
+  Windows), refeito depois das últimas mudanças: suíte principal 115 aprovados / 3 pulados, endereço 6/6. O build sai com
+  `EPERM` só na cópia `standalone` (symlink sem permissão no Windows) — o bundle usado no teste é o novo.
+- **Limites honestos:** R-41 aberto (o adapter real nunca foi chamado); tudo provado com provedor falso/simulador em
+  banco descartável; nada foi para `main` nem para produção; nenhum merge.

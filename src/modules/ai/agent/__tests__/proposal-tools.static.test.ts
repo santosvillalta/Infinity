@@ -21,7 +21,7 @@ const AGENT = readdirSync(path.resolve("src/modules/ai/agent")).filter((f) => f.
 /** caminho de PROPOSTAS: nem módulos de pedido/pagamento/orçamento/notificação (as leituras de read-tools têm teste próprio) */
 const PREP = ["proposal-tools", "proposals.service", "proposal-model", "targets", "screen-context"].map((f) => `src/modules/ai/agent/${f}.ts`).concat(ROUTES);
 /** funções que GRAVAM dado comercial, mexem em pedido/pagamento ou falam com cliente — nenhuma pode ser importada aqui */
-const WRITERS = /\b(createProduct\w*|updateProduct\w*|setProductStatus|archiveProduct|addImage|createOffer|updateOffer|recordMovement\w*|recordInventoryCount|adjustStock|reverseMovement|reserve|consume|release|savePromotion\w*|createPromotion|updatePromotion|pausePromotion|endPromotion|resumePromotion|discardDraft|setChannelPrice\w*|setPriceTiers|setProductCost|changeOrderStatus\w*|cancelOrder|registerShipment|refundOrder|requestRefund|cancelOrderPayment|convertQuoteToOrder|changeQuoteStatus\w*|sendEmail|notify\w*|executeConfirmedTool|addSearchAlias|deactivateSearchAlias|updateSetting|confirmProposal|reconcileAiProposals)\b/;
+const WRITERS = /\b(createProduct\w*|updateProduct\w*|setProductStatus|archiveProduct|addImage|createOffer|updateOffer|recordMovement\w*|recordInventoryCount|adjustStock|reverseMovement|reserve|consume|release|savePromotion\w*|createPromotion|updatePromotion|pausePromotion|endPromotion|resumePromotion|discardDraft|setChannelPrice\w*|setPriceTiers|setProductCost|changeOrderStatus\w*|cancelOrder|registerShipment|refundOrder|requestRefund|cancelOrderPayment|convertQuoteToOrder|changeQuoteStatus\w*|sendEmail|send\w*Emails?|notify\w*|executeConfirmedTool|addSearchAlias|deactivateSearchAlias|updateSetting|confirmProposal|reconcileAiProposals)\b/;
 
 describe("Preparação de propostas — sem caminho de escrita comercial (análise estática)", () => {
   it("nenhum arquivo do caminho de preparação importa módulo de pedido/pagamento/orçamento/notificação, o executor ou os handlers", () => {
@@ -66,7 +66,8 @@ describe("AI-05 — execução isolada no módulo actions, alcançada só pela c
 
   it("a política não importa escrita; os handlers só usam variantes TRANSACIONAIS de uma lista fechada", () => {
     for (const { names } of importsOf(read("src/modules/ai/actions/policy.ts"))) for (const n of names) expect(n).not.toMatch(WRITERS);
-    const allowed = new Set(["createProductTx", "updateProductTx", "recordMovementTx", "savePromotionTx", "setChannelPriceTx", "changeOrderStatusTx", "changeQuoteStatusTx"]);
+    // + sendStatusEmails: e-mail do DOMÍNIO que o painel também envia só depois do commit (rodado pelo executor pós-commit)
+    const allowed = new Set(["createProductTx", "updateProductTx", "recordMovementTx", "savePromotionTx", "setChannelPriceTx", "changeOrderStatusTx", "changeQuoteStatusTx", "sendStatusEmails"]);
     for (const { names } of importsOf(read("src/modules/ai/actions/handlers.ts"))) for (const n of names.filter((x) => WRITERS.test(x))) expect(allowed.has(n), `handler importa ${n}`).toBe(true);
     const h = code(read("src/modules/ai/actions/handlers.ts"));
     expect(h).not.toMatch(/fetch\(|getAiProvider|interpret\(|\$executeRawUnsafe|\$queryRawUnsafe/);       // sem IA, sem rede, sem SQL livre

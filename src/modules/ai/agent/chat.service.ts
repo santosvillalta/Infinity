@@ -26,6 +26,7 @@ import { aiTimeoutMs } from "../ai-insights.service";
 import { AiBudgetExceeded, reserveAiCall, settleAiCall, type AiFeature } from "../budget";
 import { getReadTool, NeedsInfo, toolAllowed, toolsFor, type ToolOutput } from "./read-tools";
 import { contextForPlan, publicContext, resolveScreenContext, screenContextInput, type PublicScreenContext, type ScreenContext } from "./screen-context";
+import { sensitiveCommandOf, sensitiveDomainOf } from "../actions/policy";
 import { normalizeQuestion, PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { ANSWER_OUTPUT, ANSWER_SYSTEM, answerJsonSchema, PLAN_OUTPUT, PLAN_SYSTEM, PLAN_SYSTEM_PROPOSALS, planJsonSchema, planSchema, PROMPT_VERSION_CHAT, validateAnswer, type RenderedAnswer } from "./contract";
 import { fmtDate, fmtDateTime, monthKey } from "./periods";
@@ -63,7 +64,7 @@ const MSG = {
   paused: "A consulta por IA está pausada temporariamente após falhas seguidas do provedor. Tente mais tarde.",
   budget_check_failed: "Não foi possível verificar o limite de uso da IA agora, então nenhuma consulta foi feita. Tente de novo em instantes.",
   change: "Esta versão do Infinity AI apenas CONSULTA e ANALISA os dados. Ela não altera produtos, preços, estoque, pedidos, orçamentos ou pagamentos — faça a mudança na tela própria do painel.",
-  changeProposals: "O Infinity AI CONSULTA, ANALISA e PREPARA propostas (rascunho de produto, texto do produto, preço no site, entrada de estoque e promoção). Uma proposta só é executada pelo botão \"Confirmar e executar\" do cartão, quando a ação está liberada — uma confirmação escrita no chat não executa nada. Outras mudanças (saída ou correção de estoque, pagamentos, estornos, mensagens) são feitas na tela própria do painel.",
+  changeProposals: "O Infinity AI CONSULTA, ANALISA e PREPARA propostas (rascunho de produto, texto do produto, preço no site, entrada de estoque, promoção, situação do pedido e etapa do orçamento). Uma proposta só é executada pelo botão \"Confirmar e executar\" do cartão, quando a ação está liberada — uma confirmação escrita no chat não executa nada. Outras mudanças (saída ou correção de estoque, pagamentos, estornos, mensagens) são feitas na tela própria do painel.",
   scope: "Não encontrei uma consulta permitida para essa pergunta. Posso responder sobre vendas (inclusive bruto e estornos), comparação de períodos, produtos mais vendidos, estoque, pedidos que precisam de atenção, orçamentos, fila de manutenção, lacunas de custo, ruptura × vendas, exceções financeiras, funil de conversão do site, produtos com muita procura e pouca venda, onde a margem piorou, demanda na busca e leituras do motor de insights.",
   busy: "Você já tem uma consulta em andamento. Aguarde a resposta ou cancele antes de perguntar de novo.",
   in_progress: "Esta pergunta ainda está sendo respondida.",
@@ -261,6 +262,11 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     const allowedNames = available.map((t) => t.name);
     // Bloco 1: ferramentas de PROPOSTA só entram no plano com flag + interruptor ligados E permissões do usuário
     const proposalTools = (await proposalsEnabled()) ? proposalToolsFor(user) : [];
+    const changeMsg = proposalTools.length ? MSG.changeProposals : MSG.change;
+    // AI-10: ORDEM explícita em área sensível (estorne, emita a nota, mande WhatsApp, dê permissão…) é recusada AQUI, antes
+    // de chamar o provedor — não depende de o modelo classificar a pergunta e não consome orçamento.
+    const ordered = sensitiveCommandOf(question);
+    if (ordered) throw new Stop({ ...ids, status: "refused", reason: "change_request", message: `${ordered.message} ${changeMsg}` }, `change_request:${ordered.code}`);
     const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now, fp) : [];
     // ---------- 1. plano (com contexto LIMITADO da mesma conversa)
     const planRaw = await callProvider(provider!, "chat_plan", {
@@ -274,8 +280,11 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     });
     const plan = planSchema.safeParse(planRaw);
     if (!plan.success) throw new Stop({ ...ids, status: "error", reason: "invalid_output", message: MSG.invalid }, "invalid_plan");
-    const changeMsg = proposalTools.length ? MSG.changeProposals : MSG.change;
-    if (plan.data.intencao === "pedido_de_alteracao") throw new Stop({ ...ids, status: "refused", reason: "change_request", message: changeMsg }, "change_request");
+    if (plan.data.intencao === "pedido_de_alteracao") {
+      // AI-08: área sensível (estorno, pagamento, fiscal, permissões, mensagens…) ⇒ a política do domínio e a tela certa (texto fixo)
+      const sensitive = sensitiveDomainOf(question);
+      throw new Stop({ ...ids, status: "refused", reason: "change_request", message: sensitive ? `${sensitive.message} ${changeMsg}` : changeMsg }, sensitive ? `change_request:${sensitive.code}` : "change_request");
+    }
     if (plan.data.intencao === "propor_acao") return runProposal(plan.data.proposta ?? null, changeMsg);
 
     // ---------- 2. validação do plano no SERVIDOR (o modelo não é autoridade)

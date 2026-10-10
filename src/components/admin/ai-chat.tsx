@@ -44,8 +44,10 @@ const pageUrl = (conv: string | null, ctx: ActiveCtx | null) => {
   return qs ? `/admin/ia?${qs}` : "/admin/ia";
 };
 
-export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays, proposalsOn = false, actionsOn = false, screen = null }: {
+export function AiChat({ examples, maxChars, conversations: initialConversations, conversation, retentionDays, proposalsOn = false, actionsOn = false, screen = null, initialQuestion = "" }: {
   examples: string[]; maxChars: number; retentionDays: number; proposalsOn?: boolean; actionsOn?: boolean; screen?: ActiveCtx | null;
+  /** AI-09: pergunta sugerida por um alerta (só pré-preenche; nada é enviado sem o clique) */
+  initialQuestion?: string;
   conversations: Conv[]; conversation: { id: string; title: string; messages: { id: string; question: string; askedLabel: string; result: Res }[] } | null;
 }) {
   const router = useRouter();
@@ -53,7 +55,7 @@ export function AiChat({ examples, maxChars, conversations: initialConversations
   const [convId, setConvId] = useState<string | null>(conversation?.id ?? null);
   const [conversations, setConversations] = useState<Conv[]>(initialConversations);
   const [messages, setMessages] = useState<Msg[]>(() => (conversation?.messages ?? []).map((m) => ({ id: m.id, question: m.question, askedLabel: m.askedLabel, result: m.result })));
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const ctrl = useRef<AbortController | null>(null);
@@ -151,7 +153,7 @@ export function AiChat({ examples, maxChars, conversations: initialConversations
           <p className="mb-2">Pergunte sobre vendas, estoque, pedidos, orçamentos ou manutenção. {proposalsOn && actionsOn
             ? <>O assistente <b>consulta, analisa e prepara propostas</b>. Nada muda até você conferir a prévia e clicar em <b>“Confirmar e executar”</b> no cartão — escrever “sim” no chat não executa nada.</>
             : proposalsOn
-            ? <>O assistente <b>consulta, analisa e prepara propostas</b> de rascunho de produto, texto do produto, entrada de estoque e promoção — <b>a execução pelo assistente não está disponível</b>: nada é alterado.</>
+            ? <>O assistente <b>consulta, analisa e prepara propostas</b> de rascunho de produto, texto do produto, preço no site, entrada de estoque, promoção, situação do pedido e etapa do orçamento —<b>a execução pelo assistente não está disponível</b>: nada é alterado.</>
             : <>Esta versão <b>apenas consulta e analisa</b> — não altera nada.</>}</p>
           <ul className="flex flex-wrap gap-2" aria-label="Perguntas de exemplo">{examples.map((x) => <li key={x}><button type="button" disabled={busy} onClick={() => { setQuestion(x); focusInput(); }}
             className="min-h-11 rounded-full border border-ad-line px-3 text-left text-sm text-ad-ink-2 hover:border-ad-line-strong hover:text-ad-ink disabled:opacity-60 sm:min-h-9">{x}</button></li>)}</ul></li>}

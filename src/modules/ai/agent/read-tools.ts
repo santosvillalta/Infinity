@@ -27,7 +27,9 @@ import { openPaymentExceptionSummary } from "@/modules/payments/payment-exceptio
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { pendingAfterSalesCount, activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
-import { orderStatusLabels, paymentMethodLabels, paymentStatusLabels, productStatusLabels, quoteStatusLabels, shipmentStatusLabels } from "@config/labels";
+import { orderStatusLabels, paymentMethodLabels, paymentStatusLabels, productStatusLabels, quoteStatusLabels, readinessStatusLabels, shipmentStatusLabels } from "@config/labels";
+import { runReadiness } from "@/modules/ops/readiness";
+import { getAiProvider } from "../provider";
 import { INSIGHT_THRESHOLDS as INSIGHT_T } from "@config/insights";
 import { analyticsInput, funnelFor, productStats, moneyByProduct, untrackedPurchases, getProductAnalytics, MIN_SAMPLE, DEVICE_LABEL } from "@/modules/analytics/analytics.service";
 import { searchFunnel, topQueries } from "@/modules/search/search-analytics.service";
@@ -754,11 +756,41 @@ const situacaoOrcamento: ReadTool<typeof orcamentoInput> = {
   },
 };
 
+// ================================================================== AI-08 — saúde das integrações (só leitura, sem segredo)
+const PROVIDER_LABEL: Record<string, string> = { fixture: "simulador de TESTE (não é o modelo real)", anthropic: "Anthropic (modelo real)" };
+const saudeIntegracoes: ReadTool<typeof noArgs> = {
+  name: "saude_integracoes",
+  purpose: "Saúde da operação e das integrações — a MESMA verificação da tela de status: o que está pronto, com atenção ou faltando configurar (banco, segurança, Mercado Pago, e-mail, imagens, frete, Mercado Livre, catálogo, dados legais, exceções financeiras) e o provedor de IA. Nunca mostra segredo.",
+  argsHelp: "sem argumentos",
+  permission: { all: ["settings.write"] }, sources: ["verificação de prontidão (ops/readiness)"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: noArgs,
+  async run({ now }) {
+    const r = await runReadiness();
+    const by = (s: string) => r.checks.filter((c) => c.status === s);
+    const provider = getAiProvider();
+    const per = `situação em ${fmtDate(now)}`;
+    const m: ToolMetric[] = [
+      { key: "situacao_geral", label: "Situação geral", value: lbl(readinessStatusLabels, r.status), kind: "text", family: "outro", period: per },
+      { key: "faltando", label: "Itens que faltam configurar (bloqueiam vender)", value: fmtInt(by("BLOCKED").length), kind: "count", family: "outro", period: per },
+      { key: "atencao", label: "Itens com atenção", value: fmtInt(by("WARNING").length), kind: "count", family: "outro", period: per },
+      { key: "prontos", label: "Itens prontos", value: fmtInt(by("READY").length), kind: "count", family: "outro", period: per },
+      { key: "provedor_ia", label: "Provedor de IA", value: provider ? PROVIDER_LABEL[provider.id] ?? provider.id : "nenhum configurado", kind: "text", family: "outro" },
+      { key: "ia_homologada", label: "Provedor real de IA homologado", value: "não (risco R-41: validado só com o simulador)", kind: "text", family: "outro" },
+    ];
+    const rows = [...by("BLOCKED"), ...by("WARNING")].map((c) => [lbl(readinessStatusLabels, c.status), c.area, c.label, c.detail, c.scope === "comercial" ? `pelo painel${c.action ? ` — ${c.action.label}` : ""}` : "técnico (infraestrutura)"]);
+    return { title: "Saúde da operação e das integrações", period: { label: per }, metrics: m,
+      table: table(["Situação", "Área", "Item", "Detalhe", "Onde resolver"], rows, rows.length),
+      notes: ["Mesma verificação da tela de status. Nunca mostra valor de segredo: só presente/ausente/formato.",
+        "O assistente só CONSULTA integrações: conectar, trocar credencial ou verificar no provedor é feito nas telas próprias."],
+      caveats: [], href: "/admin/status" };
+  },
+};
+
 // ------------------------------------------------------------------ allowlist (Map: nome → definição)
 type AnyTool = ReadTool<z.ZodTypeAny>;
 const ALL: AnyTool[] = [vendasPeriodo, brutoEstornos, produtosMaisVendidos, estoqueBaixo, riscoDeRuptura, rupturaXVendas, pedidosAtencao, quoteTool("products"), quoteTool("maintenance"), lacunasDeCusto, excecoesFinanceiras,
   funilDeConversao, procuraSemVenda, variacaoDeMargem, demandaDeBusca, insightsDoPeriodo,
-  analiseProduto, situacaoPedido, situacaoOrcamento] as unknown as AnyTool[];
+  analiseProduto, situacaoPedido, situacaoOrcamento, saudeIntegracoes] as unknown as AnyTool[];
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const READ_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

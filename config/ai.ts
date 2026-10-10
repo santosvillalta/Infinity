@@ -102,3 +102,20 @@ export const AI_ACTIONS = {
   /** promoção/preço pelo assistente: desconto máximo por proposta (%) — abaixo do teto da central (90%) */
   maxDiscountPercent: 30,
 };
+
+/**
+ * INFINITY AI — AGENTE PROATIVO (AI-09). Alertas DETERMINÍSTICOS (sem chamar a IA), só no painel. Limites explícitos
+ * para que "queda" e "espera" não sejam ruído: com pouca base (menos pedidos que o mínimo), não há alerta de tendência.
+ */
+export const AI_PROACTIVE = {
+  /** janela das comparações de tendência (dias): últimos N × N anteriores */
+  compareDays: 7,
+  /** queda de faturamento que vira alerta (fração: 0,5 = metade do período anterior) */
+  salesDropRatio: 0.5,
+  /** queda de margem de contribuição que vira alerta (pontos percentuais) */
+  marginDropPp: 5,
+  /** base mínima no período anterior para falar de tendência */
+  minOrdersForTrend: 5,
+  /** orçamento novo/em análise há mais que isto (dias) é "cliente esperando" */
+  quoteWaitingDays: 2,
+};
