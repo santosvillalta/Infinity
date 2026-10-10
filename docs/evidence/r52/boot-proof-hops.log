@@ -1,0 +1,19 @@
+# R-52 — prova real depois da revisão do #30 (validação de TRUSTED_PROXY_HOPS), 2026-10-10T20:17Z
+[C1-standalone-sem-politica] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: (nenhuma) · modo: standalone
+  | [R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: ausente):
+  |   - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;
+  |   - CLIENT_IP_SOURCE=x-real-ip — o proxy confiável SOBRESCREVE o X-Real-IP com o IP do visitante.
+  | Sem isso, nenhum limite por IP da loja e do login do painel funciona. Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md
+[C2-standalone-hops-abc] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: CLIENT_IP_SOURCE=x-forwarded-for TRUSTED_PROXY_HOPS=abc · modo: standalone
+  | [R-52] Produção com TRUSTED_PROXY_HOPS inválido: o servidor NÃO vai subir. Use um inteiro de 1 a 5 (padrão 1, se vazio) com o número de proxies confiáveis à frente do app (valor atual: "abc"). Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md
+[C3-standalone-hops-0] processo ENCERROU em ~1s, código 1; /api/health nunca respondeu
+  env extra: CLIENT_IP_SOURCE=x-forwarded-for TRUSTED_PROXY_HOPS=0 · modo: standalone
+  | [R-52] Produção com TRUSTED_PROXY_HOPS inválido: o servidor NÃO vai subir. Use um inteiro de 1 a 5 (padrão 1, se vazio) com o número de proxies confiáveis à frente do app (valor atual: "0"). Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md
+[C4-standalone-hops-2] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: CLIENT_IP_SOURCE=x-forwarded-for TRUSTED_PROXY_HOPS=2 · modo: standalone
+  |  ✓ Ready in 252ms
+[C5-standalone-demo] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: APP_ENV=staging-demo · modo: standalone
+  |  ✓ Ready in 216ms

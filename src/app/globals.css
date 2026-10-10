@@ -88,6 +88,37 @@ body { background: var(--background); color: var(--foreground); }
 }
 .adm :focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
 .adm .ad-rgb-line { height: 2px; background: var(--ad-rgb); }
+
+/* Prévia UI/UX — tabela do painel no celular (< md): cartão compacto.
+   Linha 1: título (+ situação à direita) · depois linhas discretas (`meta`) · depois os valores em grade de 2 colunas
+   com o rótulo EM CIMA do valor · ações na largura toda. Papéis via `<TD m=…>`; sem papel, a 1ª célula é o título.
+   Nada depende de hover. */
+@media (max-width: 767.98px) {
+  .adm .ad-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .adm .ad-table tbody { display: block; }
+  .adm .ad-table tr {
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.55rem 1rem;
+    margin-bottom: 0.6rem; padding: 0.8rem 0.9rem; border: 1px solid var(--ad-line); border-radius: 0.85rem;
+    background: var(--ad-raised); box-shadow: var(--ad-shadow);
+  }
+  .adm .ad-table td { display: block; order: 1; flex: 1 1 calc(50% - 0.5rem); min-width: 0; padding: 0; overflow-wrap: anywhere; }
+  .adm .ad-table td::before {
+    content: attr(data-label); display: block; margin-bottom: 0.1rem;
+    font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ad-muted);
+  }
+  /* título: papel explícito ou, sem ele, a 1ª célula */
+  .adm .ad-table td[data-m="title"], .adm .ad-table tr:not(:has(> [data-m="title"])) > td:first-child {
+    order: -3; flex: 1 1 0; font-size: 0.95rem; font-weight: 600; }
+  .adm .ad-table td[data-m="title"]::before, .adm .ad-table tr:not(:has(> [data-m="title"])) > td:first-child::before,
+  .adm .ad-table td[data-m="badge"]::before, .adm .ad-table td[data-m="meta"]::before { display: none; }
+  .adm .ad-table td[data-m="badge"] { order: -2; flex: 0 1 auto; max-width: 60%; text-align: right; }
+  .adm .ad-table td[data-m="meta"] { order: -1; flex: 1 1 100%; margin-top: -0.3rem; font-size: 0.8rem; color: var(--ad-ink-2); }
+  .adm .ad-table td[data-m="meta"] + td[data-m="meta"] { margin-top: -0.45rem; }
+  .adm .ad-table td[data-m="wide"], .adm .ad-table td[data-label="Ações"], .adm .ad-table td[data-label="Ação"] { flex-basis: 100%; }
+  .adm .ad-table td[data-m="hide"], .adm .ad-table td:empty, .adm .ad-table td:has(> .ad-td-value:empty) { display: none; }
+  /* separador fino entre o cabeçalho do cartão e os valores */
+  .adm .ad-table tr::after { content: ""; order: 0; flex: 1 1 100%; height: 0; margin: -0.1rem 0 -0.2rem; border-top: 1px solid var(--ad-line); }
+}
 @media (prefers-reduced-motion: reduce) { .adm *, .adm *::before, .adm *::after { animation: none !important; transition-duration: 0.01ms !important; } }
 
 /* Em `@layer components`: utilitários do Tailwind (ex.: `lg:hidden`, `w-full`) continuam tendo prioridade. */
@@ -268,3 +299,8 @@ body { background: var(--background); color: var(--foreground); }
   .store .st-tile:hover, .store .st-product:hover, .store .st-product:focus-visible, .store .st-zoom, .store .st-tile-icon { transform: none !important; }
 }
 }
+
+/* Prévia UI/UX (fora do @layer: precisa vencer o utilitário `bottom-5`): com uma barra fixa de compra no celular
+   (produto: `purchase-panel`; carrinho: `sticky-total-bar`), o botão flutuante do WhatsApp (`whatsapp-fab`) sobe
+   para não ficar escondido atrás dela. */
+@media (max-width: 1023.98px) { .store:has(.st-buybar) .st-wa { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
