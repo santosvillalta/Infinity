@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 05:56 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 06:02 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -34,7 +34,7 @@ revisão se precisar):
 |---|---|---|---|---|
 | [#20](https://github.com/santosvillalta/Infinity/pull/20) docs + regras de coordenação + regra de segurança no CLAUDE.md | `claude/epic-hypatia-s4336i` | `3464d4c` | verde (run 38026692339) | aguardando revisão → merge |
 | [#21](https://github.com/santosvillalta/Infinity/pull/21) R-71 cookie de pedido assinado | `claude/r71-signed-order-access` (base = branch do #20) | `6c322bf` | verde (run 38027502206) | aguardando revisão → merge depois do #20 (mudar base para `main`) |
-| [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção | `claude/fix-docker-build` | `15f37b0` | verde (run 38028540755) | aguardando revisão → merge |
+| [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção + `.dockerignore` completo | `claude/fix-docker-build` | `74bdb8f` | rodando (15f37b0 verde) | revisão: APROVADO COM RESSALVAS → ressalvas aplicadas em `74bdb8f` (validado no Docker) → merge quando o CI ficar verde |
 | [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro + "só Checkout Pro" | `claude/checkout-pro-sessions` | `51246ca` | rodando | aguardando revisão; falta incorporar a `main` depois de #20/#21/#22 |
 | (sem PR ainda) demonstração local em Docker | `claude/local-demo-docker` | `f9c977f` (sobre `5afe3d4`) | — | abrir PR depois do merge do #9 (rebase sobre a `main`) |
 | #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` → `claude/quote-email-lookup` → `claude/quote-request-experience` | — | — | integrar depois do #9 |
@@ -67,12 +67,19 @@ Validação local (Linux):
 | E2E `main` | 108 + 3 pulados |
 | E2E `endereco` | 6/6 |
 
-**PR #22 Dockerfile** (`15f37b0`), validado num daemon Docker real. Antes, nenhuma imagem montava e o worker não rodava. Correções:
+**PR #22 Dockerfile** (`15f37b0` + `74bdb8f`), validado num daemon Docker real. Antes, nenhuma imagem montava e o worker não rodava. Correções:
 - `corepack@0.31.0`, versão fixa;
 - `COPY patches`;
 - `DATABASE_URL` fictícia só no build;
 - `mkdir -p public`;
-- `COREPACK_HOME=/opt/corepack` legível.
+- `COREPACK_HOME=/opt/corepack` legível;
+- em `74bdb8f`: `.dockerignore` espelhando o `.gitignore` com `**/` (chaves, dumps, `.env` em subpastas, `.claude`, artefatos e `src/generated` fora do contexto) e `COREPACK_ENABLE_NETWORK=0`.
+
+Revisão: APROVADO COM RESSALVAS. Ficaram para registrar como risco BAIXO (R-72+), no PR final de documentação:
+- CI sem `docker build`;
+- corepack instalado pelo registry (alternativa: Node 22.14+ fixado por digest);
+- código da imagem gravável pelo usuário `app` (`--chown`);
+- `.nvmrc` = 22 flutuante × imagem 22.12.0.
 
 **PR #9** (meus commits sobre `5afe3d4`):
 - `8160adb` — `PAYMENT_DIRECT_CHARGE_ENABLED` (padrão false): `payOrder` recusa no servidor; com o Checkout Pro mal configurado, falha fechada; telas usam `directChargeReady()`; prontidão `PAYMENT_PATH`; `MP_PUBLIC_KEY` só exigida com cobrança direta; `back_urls`/`auto_return` só com HTTPS (o Mercado Pago recusa `localhost`); testes `tests/db/payment-direct-off.test.ts` (6) e caso sem HTTPS em `mp-checkout-pro.test.ts`; suítes antigas ligam a cobrança direta via `tests/db/env-setup.ts` e Playwright `main`/`endereco`, e a suíte `checkout-pro` roda com ela desligada;
