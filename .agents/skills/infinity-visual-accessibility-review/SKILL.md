@@ -13,7 +13,7 @@ Preserve Claude implementa → Codex revisa → usuário aprova o visual → Cla
 ## Contexto e evidência
 
 Leia os componentes e estilos alterados, seus consumidores e as decisões visuais pertinentes em
-[06-PRINCIPIOS-UX.md](../../../docs/06-PRINCIPIOS-UX.md). Preserve os tokens e padrões existentes;
+[06-PRINCIPIOS-UX.md](../../../docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md). Preserve os tokens e padrões existentes;
 não transforme preferência estética em bug nem proponha redesign fora do pedido.
 
 Registre base/HEAD exatos, rotas, estado da tela, origem da evidência e dimensões em CSS pixels.

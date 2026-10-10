@@ -22,7 +22,7 @@ const planilha = fixture.rows.map((r) => ({ date: r.date, line: r.line, sku: r.s
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed();
-  // aliases do pixel vêm do seed como `pending_confirmation` (docs/05 B15): confirmamos aqui, como faria o administrador
+  // aliases do pixel vêm do seed como `pending_confirmation` (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B15): confirmamos aqui, como faria o administrador
   await db.productAlias.updateMany({ where: { status: "pending_confirmation" }, data: { status: "resolved" } });
 });
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });

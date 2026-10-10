@@ -1,6 +1,6 @@
 [33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
 
- RUN  v2.1.9 /home/user/Infinity-pr9
+ RUN  v2.1.9 <repo>
 
 stdout | tests/db/checkout-pro-homolog-fixes.test.ts
 ◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
@@ -15,7 +15,7 @@ stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagame
 stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita)
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+<repo>/src/modules/payments/payments.service.ts:609:27
 
   606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   607 let duplicated = false;
@@ -26,7 +26,7 @@ Unique constraint failed on the fields: (`provider`,`external_id`)
 stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita)
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+<repo>/src/modules/payments/payments.service.ts:609:27
 
   606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   607 let duplicated = false;
@@ -55,7 +55,7 @@ stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagame
 stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+<repo>/src/modules/payments/payments.service.ts:609:27
 
   606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   607 let duplicated = false;
@@ -66,7 +66,7 @@ Unique constraint failed on the fields: (`provider`,`external_id`)
 stdout | tests/db/checkout-pro-homolog-fixes.test.ts > A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-/home/user/Infinity-pr9/src/modules/payments/payments.service.ts:609:27
+<repo>/src/modules/payments/payments.service.ts:609:27
 
   606 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   607 let duplicated = false;

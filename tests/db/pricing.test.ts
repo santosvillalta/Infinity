@@ -185,7 +185,7 @@ describe("Etapa 9 — preços (dado financeiro crítico)", () => {
   });
 });
 
-describe("Regressão financeira — semana de 07/09/2026 (docs/01 §1.1, fórmula da planilha)", () => {
+describe("Regressão financeira — semana de 07/09/2026 (docs/01-negocio-e-dados/01-ANALISE-DADOS.md §1.1, fórmula da planilha)", () => {
   it("reproduz receita, custo, tarifa, frete, lucro, margem, 6 pedidos e 8 itens a partir das 11 linhas do fixture", async () => {
     const ml = await db.salesChannel.findUniqueOrThrow({ where: { code: "mercado_livre" } });
     // agrupa -A/-B em um pedido; resolve SKU por alias (inclui aliases pending_confirmation, como o importador fará com confirmação)

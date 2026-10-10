@@ -2,7 +2,7 @@
 """Gera prisma/migrations/<init>/migration.sql a partir do schema.prisma.
 Usado só porque o sandbox não baixa o schema-engine do Prisma. Na máquina do desenvolvedor,
 `pnpm prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url $SHADOW_URL`
-deve retornar "No difference detected" (ver docs/banco.md)."""
+deve retornar "No difference detected" (ver docs/02-arquitetura/banco.md)."""
 import re, sys
 s=open('prisma/schema.prisma').read()
 enums={m.group(1):[v.strip() for v in m.group(2).split()] for m in re.finditer(r'enum (\w+)\s*\{([^}]*)\}', s)}

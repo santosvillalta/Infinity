@@ -1,6 +1,6 @@
 /**
  * Infinity AI — AI-05: EXECUÇÃO CONFIRMADA (banco `_test`, provedor falso, nenhuma rede). Cada caso tenta quebrar uma
- * garantia de docs/AI_AGENT_ARCHITECTURE.md §4–§7:
+ * garantia de docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md §4–§7:
  *  - só o clique com a impressão digital da prévia executa; permissões de execução relidas do banco; flags/interruptores;
  *  - efeito + conclusão no MESMO commit (falha depois do efeito desfaz o efeito);
  *  - prévia desatualizada nunca executa: filtro antes do claim E reconferência com o alvo travado dentro da transação;

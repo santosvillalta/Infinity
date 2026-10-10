@@ -14,4 +14,4 @@ Constantes de negócio **não persistidas** e o mapeamento das variáveis de amb
 | `roles.ts` | Papéis × permissões (seed da Etapa 5) |
 | `channels.ts` | Canais habilitados |
 
-Regra: se um valor precisa ser alterado pelo administrador sem deploy, ele **não** fica aqui — vai para a tabela `settings` (chave documentada em `docs/03-MODELO-DADOS.md` §10).
+Regra: se um valor precisa ser alterado pelo administrador sem deploy, ele **não** fica aqui — vai para a tabela `settings` (chave documentada em `docs/02-arquitetura/03-MODELO-DADOS.md` §10).

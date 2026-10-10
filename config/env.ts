@@ -76,7 +76,7 @@ export const envSchema = z.object({
   /**
    * Checkout Pro (hospedado pelo Mercado Pago) — DESLIGADO por padrão. Ligar exige também o ambiente e a conta ESPERADOS
    * abaixo, definidos pelo dono a partir do painel ANTES da operação; o que o gateway devolve (live_mode, collector_id,
-   * /users/me) só CONFERE essa configuração, nunca a define. Ver docs/CHECKOUT_PRO.md.
+   * /users/me) só CONFERE essa configuração, nunca a define. Ver docs/04-pagamentos/CHECKOUT_PRO.md.
    */
   CHECKOUT_PRO_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   /**
@@ -98,14 +98,14 @@ export const envSchema = z.object({
    * escreveu. `none` (padrão seguro): nenhum header é confiável → IP indisponível (a proteção por conta continua).
    * `x-real-ip`: o proxy confiável SOBRESCREVE X-Real-IP com o endereço do par. `x-forwarded-for`: o proxy confiável
    * ACRESCENTA ao X-Forwarded-For e o IP é o valor a `TRUSTED_PROXY_HOPS` posições da DIREITA (nunca o primeiro).
-   * Só é seguro se o processo Next não for acessível sem passar pelo proxy. Ver docs/HANDOFF_26C.md.
+   * Só é seguro se o processo Next não for acessível sem passar pelo proxy. Ver docs/08-historico/HANDOFF_26C.md.
    */
   CLIENT_IP_SOURCE: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["none", "x-real-ip", "x-forwarded-for"]).default("none")),
   TRUSTED_PROXY_HOPS: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(1).max(5).default(1)),
   /**
    * SEC-01 — interruptor da consulta PÚBLICA de orçamento (código por e-mail, ver/aceitar/recusar). `closed` fecha tudo
    * (inclusive pela conta) sem mexer no banco nem no painel: é o ROLLBACK seguro — nunca voltar para uma imagem anterior
-   * ao SEC-01, que reabriria a consulta por número + e-mail. Ver docs/SEC-01_ORCAMENTO_PUBLICO.md.
+   * ao SEC-01, que reabriria a consulta por número + e-mail. Ver docs/05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md.
    */
   QUOTE_PUBLIC_ACCESS: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["open", "closed"]).default("open")),
   /** URL pública usada pelo Auth.js em produção (A6). */

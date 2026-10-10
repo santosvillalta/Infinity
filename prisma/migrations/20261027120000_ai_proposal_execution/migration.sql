@@ -1,4 +1,4 @@
--- Infinity AI — AI-05..AI-07: EXECUÇÃO CONFIRMADA de propostas (docs/AI_AGENT_ARCHITECTURE.md §4–§7). Aditiva.
+-- Infinity AI — AI-05..AI-07: EXECUÇÃO CONFIRMADA de propostas (docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md §4–§7). Aditiva.
 --  1. permissões de EXECUTAR por domínio (`ai.execute.*`, separadas de `ai.propose.*` — decisão do dono) e de PREPARAR os
 --     domínios novos (preços, pedidos, orçamentos). Só o papel admin recebe. Executar exige TAMBÉM a permissão do domínio;
 --  2. interruptores OPERACIONAIS: `ai.actions.enabled` (todas as execuções; a flag de deploy AI_ACTIONS_ENABLED também é

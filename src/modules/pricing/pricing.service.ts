@@ -1,5 +1,5 @@
 /**
- * PREÇOS — dado financeiro crítico. Regras: docs/03 §4, 00-RECONCILIACAO R2/R11/R12.
+ * PREÇOS — dado financeiro crítico. Regras: docs/02-arquitetura/03-MODELO-DADOS.md §4, 00-RECONCILIACAO R2/R11/R12.
  *  - Preço unitário é resolvido AQUI, no servidor, para (oferta, canal, quantidade, data). O cliente nunca envia preço.
  *  - Precedência estrita configurável (config/pricing.ts): promotion > tier > wholesale > promo_price > regular.
  *  - Promoção/promo nunca alteram regular_price_cents. Toda escrita gera price_history (trigger) com autor/motivo via set_config.
@@ -135,7 +135,7 @@ export async function setChannelPrice(user: SessionUser, raw: unknown) {
 
 /**
  * Corpo transacional do preço (painel e execução confirmada do Infinity AI — AI-06). TRAVA a linha do PRODUTO antes de
- * gravar (docs/AI_AGENT_ARCHITECTURE.md §7.1): todo escritor de preço/custo/promoção serializa na MESMA trava, então a
+ * gravar (docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md §7.1): todo escritor de preço/custo/promoção serializa na MESMA trava, então a
  * reconferência da IA (feita com o produto travado) nunca é ultrapassada por uma mudança concorrente.
  */
 export async function setChannelPriceTx(tx: Tx, user: SessionUser, input: z.infer<typeof channelPriceInputSchema>, offer: { id: string; productId: string; minQty: number; qtyStep: number }, extra: { proposalId?: string } = {}) {

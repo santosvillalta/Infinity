@@ -5,7 +5,7 @@
 -- pagamento+tipo. Se o banco depender disso, reverter faria o código antigo agir errado → o script ABORTA sem alterar nada.
 -- Concorrência: as tabelas envolvidas ficam travadas contra ESCRITA durante toda a verificação e a alteração (um escritor
 -- concorrente espera o fim do script ou o script espera ele terminar — nunca há verificação velha nem alteração parcial).
--- Faça backup antes. Restore de backup NÃO desfaz operações feitas no Mercado Pago depois do backup: ver docs/HANDOFF_26C.md
+-- Faça backup antes. Restore de backup NÃO desfaz operações feitas no Mercado Pago depois do backup: ver docs/08-historico/HANDOFF_26C.md
 -- §R-38 "Rollback e recuperação" antes de retomar a operação.
 BEGIN;
 -- DRENAGEM (R-38, 2ª revisão): o rollback só roda com a aplicação, os webhooks e os jobs PARADOS. Qualquer outra sessão

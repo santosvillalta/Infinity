@@ -6,7 +6,7 @@ import { config as loadEnv } from "dotenv";
  * E2E contra o BUILD DE PRODUÇÃO (`next start`) com banco recriado do zero por `scripts/e2e/reset.sh` (fixture runner
  * único: guarda `_test` → prisma migrate deploy → seed → todas as fixtures). Herméticos: só adapters de TESTE
  * (logística/pagamento/endereço fictícios, e-mail em arquivo) e NENHUMA credencial de integração real — a config
- * recusa rodar se houver uma. Detalhes (arquitetura, suítes, artefatos): docs/HANDOFF_26C.md §26C.2.
+ * recusa rodar se houver uma. Detalhes (arquitetura, suítes, artefatos): docs/08-historico/HANDOFF_26C.md §26C.2.
  *
  * Suítes (`E2E_SUITE`): `main` (tudo menos endereço) · `endereco` (checkout-endereco, servidor PRÓPRIO — o limite de
  * busca de CEP é por IP e, sem proxy, todos os navegadores de teste caem na mesma chave "local" (R-33): no mesmo

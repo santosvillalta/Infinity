@@ -4,7 +4,7 @@
  * auditoria). Texto aqui é explicação — nunca autorização.
  *
  * Classes: segura e reversível · segura mas irreversível · sensível · financeira · estrutural.
- * Reversibilidade (docs/REVERSIBILITY_POLICY.md): reversível · reversível até um evento · irreversível · compensável.
+ * Reversibilidade (docs/05-seguranca/REVERSIBILITY_POLICY.md): reversível · reversível até um evento · irreversível · compensável.
  * Regra: ação irreversível NUNCA ganha botão "desfazer"; o texto diz qual é o caminho (duplicar, compensar, devolução…).
  */
 import type { Permission } from "./roles";

@@ -277,7 +277,7 @@ async function prepareSave(user: SessionUser, raw: unknown, now: Date): Promise<
 
 /**
  * Trava as linhas dos PRODUTOS que a promoção afeta, em ordem de id (mesma ordem do resto do sistema ⇒ sem deadlock).
- * Todo escritor de preço/custo/promoção serializa nesta trava (docs/AI_AGENT_ARCHITECTURE.md §7.1): a reconferência da
+ * Todo escritor de preço/custo/promoção serializa nesta trava (docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md §7.1): a reconferência da
  * execução confirmada do Infinity AI, feita com os produtos travados, não é ultrapassada por uma publicação concorrente.
  */
 type TargetSet = Pick<PromotionDraft, "scope" | "categoryId" | "productIds">;

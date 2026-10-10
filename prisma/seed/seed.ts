@@ -15,7 +15,7 @@ import { channelsConfig } from "@config/channels";
 import { storeDefaults } from "@config/store";
 import { attributes, brands, categories, listings, products, PLACEHOLDER } from "./catalog";
 
-/** Vigência mínima evidenciada: a planilha aplicou estes custos desde a 1ª venda (30/08/2026). Data real pendente (docs/05 C8, R13). */
+/** Vigência mínima evidenciada: a planilha aplicou estes custos desde a 1ª venda (30/08/2026). Data real pendente (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md C8, R13). */
 const COST_VALID_FROM = new Date("2026-08-30T00:00:00-03:00");
 
 async function seedRoles() {

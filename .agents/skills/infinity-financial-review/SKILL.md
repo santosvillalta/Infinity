@@ -16,7 +16,7 @@ Invariantes: [`references/financial-invariants.md`](references/financial-invaria
 
 ## 1. Contexto
 
-- `docs/HANDOFF_26C.md` (pós-venda, estornos, R-37/R-38), o HANDOFF da etapa revisada e `docs/RISK_REGISTER.md`.
+- `docs/08-historico/HANDOFF_26C.md` (pós-venda, estornos, R-37/R-38), o HANDOFF da etapa revisada e `docs/06-riscos-e-bugs/RISK_REGISTER.md`.
 - Services: `src/modules/payments/`, `src/modules/orders/`, `src/modules/returns/`, `src/modules/inventory/`,
   `src/modules/checkout/`; adapters em `src/integrations/payments/`; jobs em `src/jobs/`.
 - Migrations recentes que criem/alterem CHECK, índice único parcial ou trigger — várias regras vivem no banco.

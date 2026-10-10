@@ -1,5 +1,5 @@
 /**
- * ESTOQUE — área crítica. Regras (docs/03 §5, 00-RECONCILIACAO R5, briefing da Etapa 8):
+ * ESTOQUE — área crítica. Regras (docs/02-arquitetura/03-MODELO-DADOS.md §5, 00-RECONCILIACAO R5, briefing da Etapa 8):
  *  - `inventory_movements` é a fonte da verdade e é IMUTÁVEL (trigger). Correção = novo movimento.
  *  - available = on_hand − reserved. Reserva só sob `SELECT … FOR UPDATE` do produto, recalculando na transação.
  *  - reserve/consume/release são idempotentes: repetir a mesma operação não duplica nem falha.
@@ -66,7 +66,7 @@ async function physicalLines(tx: Tx, productId: string, quantity: number): Promi
   const p = await tx.product.findUnique({ where: { id: productId }, select: { kind: true, bundleStockMode: true, status: true, deletedAt: true, bundleItems: { select: { componentProductId: true, quantity: true } } } });
   if (!p || p.deletedAt) throw new NotFoundError("Produto");
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") {
-    if (p.bundleItems.length === 0) throw new ValidationError("Kit sem composição confirmada — não é possível reservar estoque (ver docs/05 B5–B7)", "bundle");
+    if (p.bundleItems.length === 0) throw new ValidationError("Kit sem composição confirmada — não é possível reservar estoque (ver docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7)", "bundle");
     return p.bundleItems.map((b) => ({ productId: b.componentProductId, quantity: b.quantity * quantity }));
   }
   return [{ productId, quantity }];

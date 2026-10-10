@@ -15,16 +15,16 @@ Leia só o que for relevante para a mudança (tarefa trivial não exige tudo):
 
 | Documento | Quando |
 |---|---|
-| `docs/START_HERE.md` | sempre que não conhecer o repositório |
-| `docs/CURRENT_STATE.md` | estado de `main`, etapas concluídas, PRs abertos |
-| `docs/NEXT_STEPS.md` | o que foi planejado e o que está fora de escopo |
-| `docs/HANDOFF_26C.md` | pós-venda, estornos, pagamentos (e o HANDOFF da etapa revisada) |
-| `docs/RISK_REGISTER.md` | riscos conhecidos (R-xx) e seu status real |
-| `docs/BUG_TRIAGE.md` | bugs já triados — evitar reportar duplicata como novidade |
-| `docs/LAUNCH_READINESS.md` | revisões de prontidão de release |
-| `docs/SECURITY_HARDENING_PLAN.md` | mudanças de segurança |
-| `docs/CORE_PLATFORM_MAP.md` | acoplamentos entre módulos (superfícies indiretas) |
-| `docs/PRODUCTION_ROLLOUT_PLAN.md` | deploy, migrations em produção, rollback |
+| `docs/00-comece-aqui/START_HERE.md` | sempre que não conhecer o repositório |
+| `docs/00-comece-aqui/CURRENT_STATE.md` | estado de `main`, etapas concluídas, PRs abertos |
+| `docs/00-comece-aqui/NEXT_STEPS.md` | o que foi planejado e o que está fora de escopo |
+| `docs/08-historico/HANDOFF_26C.md` | pós-venda, estornos, pagamentos (e o HANDOFF da etapa revisada) |
+| `docs/06-riscos-e-bugs/RISK_REGISTER.md` | riscos conhecidos (R-xx) e seu status real |
+| `docs/06-riscos-e-bugs/BUG_TRIAGE.md` | bugs já triados — evitar reportar duplicata como novidade |
+| `docs/07-lancamento/LAUNCH_READINESS.md` | revisões de prontidão de release |
+| `docs/05-seguranca/SECURITY_HARDENING_PLAN.md` | mudanças de segurança |
+| `docs/02-arquitetura/CORE_PLATFORM_MAP.md` | acoplamentos entre módulos (superfícies indiretas) |
+| `docs/07-lancamento/PRODUCTION_ROLLOUT_PLAN.md` | deploy, migrations em produção, rollback |
 | `PROJECT_CONTEXT.md` | regras de negócio e decisões permanentes |
 
 Invariantes do projeto: [`references/project-invariants.md`](references/project-invariants.md).
@@ -102,7 +102,7 @@ Exatamente uma:
 
 - **APROVADO PARA AVANÇAR** — nenhum achado bloqueante; riscos residuais irrelevantes.
 - **APROVADO COM RISCO RESIDUAL DOCUMENTADO** — pode avançar, desde que os riscos listados estejam registrados
-  (`docs/RISK_REGISTER.md` ou HANDOFF) com dono e condição de fechamento.
+  (`docs/06-riscos-e-bugs/RISK_REGISTER.md` ou HANDOFF) com dono e condição de fechamento.
 - **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** — há bug confirmado ou risco plausível grave no escopo do PR.
 - **BLOCKER DE PRODUÇÃO** — pode ir para `main`, mas impede lançamento real até ser resolvido (ex.: NF-e,
   homologação do provedor).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # FIXTURE RUNNER DO E2E (26C.2 — único; usado pelo Playwright local e pelo CI). Recria o banco de E2E do ZERO:
 #   guarda `_test` → schema limpo → migrations pelo MESMO caminho da produção (`prisma migrate deploy`) → seed →
-#   TODAS as fixtures que os specs exigem (mapa em docs/HANDOFF_26C.md §26C.2). Nenhum spec depende de preparo manual.
+#   TODAS as fixtures que os specs exigem (mapa em docs/08-historico/HANDOFF_26C.md §26C.2). Nenhum spec depende de preparo manual.
 # SEGURANÇA: o único banco tocado é o de DATABASE_URL, e só se o nome terminar em `_test` (scripts/e2e/db-guard.sh).
 # A checagem acontece ANTES de qualquer comando destrutivo. Não existe banco alternativo nem fallback.
 # (Socket local em vez de TCP: use uma URL sem host, ex. postgresql:///infinity_store_test, com PGHOST definido.)

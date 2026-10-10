@@ -91,7 +91,7 @@ function envChecks(env: Env): Check[] {
     status: ipPolicyOk ? "WARNING" : "BLOCKED",
     detail: ipPolicyOk
       ? `${ipSource}${ipSource === "x-forwarded-for" ? ` (${hops} salto(s) confiável(is))` : ""} — confirme que o app só recebe conexões do proxy (origin sem acesso direto) e que o proxy sobrescreve/acrescenta o header`
-      : ipSource === "none" ? "não configurada — o IP é tratado como desconhecido e os limites por IP do painel e da loja ficam desligados; defina CLIENT_IP_SOURCE conforme o proxy do deploy (docs/HANDOFF_26C.md)" : "valor inválido em CLIENT_IP_SOURCE/TRUSTED_PROXY_HOPS" });
+      : ipSource === "none" ? "não configurada — o IP é tratado como desconhecido e os limites por IP do painel e da loja ficam desligados; defina CLIENT_IP_SOURCE conforme o proxy do deploy (docs/08-historico/HANDOFF_26C.md)" : "valor inválido em CLIENT_IP_SOURCE/TRUSTED_PROXY_HOPS" });
   add({ id: "TRACKING", area: "frete", label: "Rastreio automático e etiqueta reversa", status: "WARNING", detail: "integração real pendente: nenhum provider real rastreia/emite etiqueta (Melhor Envio exige etiqueta comprada pela plataforma) — rastreio segue como código informado" });
   if (present(env.SEED_ADMIN_PASSWORD)) add({ id: "SEED_PASSWORD_ENV", area: "segurança", label: "SEED_ADMIN_PASSWORD fora do ambiente de produção", status: "WARNING", detail: "remova a senha do ambiente depois do bootstrap do administrador" });
   return c;
@@ -167,7 +167,7 @@ export function checkoutProConfigCheck(env: Env): Check {
   if (!account || !/^\d{1,20}$/.test(account)) return { ...base, status: "BLOCKED", detail: "ligado sem MP_EXPECTED_ACCOUNT_ID (id numérico da conta vendedora) — nenhuma sessão é aberta" };
   if (expected === "homologation" && isProdRuntime(env)) return { ...base, status: "BLOCKED", detail: "ambiente esperado = homologation em runtime de PRODUÇÃO (contas de teste com clientes reais)" };
   const blockers = productionBlockers(expected);
-  if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/CHECKOUT_PRO.md §5)` };
+  if (blockers.length) return { ...base, status: "BLOCKED", detail: `produção bloqueada até comprovar: ${blockers.join(", ")} (docs/04-pagamentos/CHECKOUT_PRO.md §5)` };
   return { ...base, status: expected === "homologation" ? "WARNING" : "READY", detail: `ligado em ${expected} (conta ${account}) — contratos pendentes: ${pending}` };
 }
 /** Checkout Pro — sessões e cobranças que exigem atenção humana (sem efeito automático). */

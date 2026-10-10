@@ -1,5 +1,5 @@
 -- ROLLBACK de 20261025120000_ai_proposals (+ 20261026120000_ai_proposals_revoked) — Infinity AI, Bloco 1, propostas
--- SEM execução. Manual, junto com o rollback do CÓDIGO. Sequência (docs/AI_BLOCK1_PROPOSALS.md §6):
+-- SEM execução. Manual, junto com o rollback do CÓDIGO. Sequência (docs/02-arquitetura/AI_BLOCK1_PROPOSALS.md §6):
 --   1. desligue a preparação: interruptor `ai.proposals.enabled = false` (vale na hora para todas as instâncias) e,
 --      no próximo deploy, AI_PROPOSALS_ENABLED=false;
 --   2. espere as propostas abertas expirarem (validade de 15 min) — ou cancele-as;

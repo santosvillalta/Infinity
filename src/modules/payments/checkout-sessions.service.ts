@@ -3,7 +3,7 @@
  * DESLIGADO por padrão (`CHECKOUT_PRO_ENABLED`): abrir sessão exige a flag + ambiente/conta esperados + gateway disponível.
  * Observar sessões e cobranças JÁ existentes não depende da flag (dinheiro possivelmente recebido nunca deixa de ser seguido).
  *
- * Invariantes (docs/CHECKOUT_PRO.md):
+ * Invariantes (docs/04-pagamentos/CHECKOUT_PRO.md):
  *  - no máximo UMA sessão que bloqueia por pedido, e nunca junto com uma cobrança direta viva (serviço sob FOR UPDATE do pedido
  *    + índice parcial + triggers de exclusão mútua);
  *  - a sessão é gravada ANTES do POST; o POST é ÚNICO (sem reenvio — a idempotência de `POST /checkout/preferences` não é

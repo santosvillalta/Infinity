@@ -117,7 +117,7 @@ describe("Etapa 10 — catálogo público", () => {
     const byAlias = await browseCatalog({ q: "PIX-P39-100" }); // SKU antigo, alias resolvido
     expect(byAlias.items.map((i) => i.sku)).toEqual(["PIX-P39-OUT"]);
     expect(JSON.stringify(byAlias)).not.toContain("PIX-P39-100"); // alias resolve, mas não é exibido
-    // alias pendente de confirmação (GTIN, docs/05 B15) NÃO resolve busca pública
+    // alias pendente de confirmação (GTIN, docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B15) NÃO resolve busca pública
     expect((await browseCatalog({ q: "8806096037775" })).items).toEqual([]);
     expect((await browseCatalog({ q: "'; DROP TABLE products; --" })).items).toEqual([]);
     expect(await db.product.count()).toBeGreaterThan(0);

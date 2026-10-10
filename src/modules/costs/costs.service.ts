@@ -35,7 +35,7 @@ export async function setProductCost(user: SessionUser, raw: unknown) {
   if (p.kind === "bundle") throw new ValidationError("Custo de kit é derivado dos componentes (bundle_calc) — informe o custo das peças", "productId");
   const validFrom = input.validFrom ?? new Date();
   return db.$transaction(async (tx) => {
-    // mesma trava de produto de todo escritor de preço/custo/promoção (docs/AI_AGENT_ARCHITECTURE.md §7.1): a margem que a
+    // mesma trava de produto de todo escritor de preço/custo/promoção (docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md §7.1): a margem que a
     // IA reconfere com o produto travado não muda no meio da execução
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
     const current = await tx.productCost.findFirst({ where: { productId: input.productId, validTo: null }, orderBy: { validFrom: "desc" } });

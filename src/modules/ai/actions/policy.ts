@@ -1,6 +1,6 @@
 /**
  * POLÍTICA DE AÇÕES — Infinity AI (AI-05..AI-08). Fonte ÚNICA de quais propostas podem ser EXECUTADAS pelo assistente,
- * com que permissão, risco e forma de desfazer (matriz §8 de docs/AI_AGENT_ARCHITECTURE.md). Não importa nenhuma função
+ * com que permissão, risco e forma de desfazer (matriz §8 de docs/02-arquitetura/AI_AGENT_ARCHITECTURE.md). Não importa nenhuma função
  * de escrita: a tela e o catálogo de propostas podem ler a política sem alcançar o executor.
  * Risco: B baixo (reversível, sem dinheiro/cliente) · M médio (reversível por compensação, afeta venda) · A alto
  * (dinheiro, cliente, fiscal, acesso) · X proibido ao agente.
