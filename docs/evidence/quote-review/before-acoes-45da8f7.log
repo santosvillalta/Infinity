@@ -1,6 +1,6 @@
 # ANTES — ações de 45da8f7 (sem 'from' obrigatório; pedido público sem Origin); comando: vitest run tests/db/quote-actions.test.ts
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+ RUN  v2.1.9 <worktree>
 
 
  ❯ tests/db/quote-actions.test.ts (2 tests | 2 failed) 1161ms

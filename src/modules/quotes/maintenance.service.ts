@@ -16,7 +16,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
-import { hitPublicQuoteRequest, peekPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
+import { hitPublicQuoteAttempt, hitPublicQuoteRequest, peekPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
 import { InvalidImageError, sanitizeImage } from "./image-sanitize";
 
 /** Remove caracteres de controle (mantém quebra de linha) e excesso de linhas em branco. */
@@ -58,15 +58,18 @@ async function findRequestedMaintenance(idempotencyKey: string) {
 
 /**
  * Envio pelo formulário PÚBLICO (revisão do trilho, A2): conta na MESMA cota do pedido de orçamento — é um orçamento —
- * por IP confiável e por e-mail. Ordem: formulário → cota já esgotada? (sem banco) → reenvio do mesmo pedido (não conta) →
- * fotos validadas e limpas (foto recusada não conta) → CONTA a tentativa → grava.
+ * por IP confiável e por e-mail. Ordem: formulário → CONTA a tentativa (teto do custo, antes do banco e da leitura das fotos)
+ * → reenvio do mesmo pedido (devolve o número mesmo com a cota de criação esgotada) → cota de criação já esgotada? → fotos
+ * validadas e limpas (foto recusada não gasta a criação) → CONTA a criação → grava.
  */
 export async function requestPublicMaintenance(raw: unknown, photos: IncomingPhoto[], ctx: { ip: string | null }) {
   const input = maintenanceRequestSchema.parse(raw);
-  const wait = peekPublicQuoteRequest(input.contact.email, ctx.ip);
-  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
+  const attempt = hitPublicQuoteAttempt(input.contact.email, ctx.ip);
+  if (!attempt.allowed) throw new QuoteRateLimitedError(attempt.retryAfterSeconds);
   const again = input.idempotencyKey ? await findRequestedMaintenance(input.idempotencyKey) : null;
   if (again) return again;
+  const wait = peekPublicQuoteRequest(input.contact.email, ctx.ip);
+  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
   const clean = cleanPhotos(photos);
   const hit = hitPublicQuoteRequest(input.contact.email, ctx.ip);
   if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);

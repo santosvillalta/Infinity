@@ -133,13 +133,13 @@ const requestEmail = createRateLimiter(quoteRequestRate.perEmail);
 const requestKey = { ip: (ip: string) => `orcamento-pedir-ip:${ip}`, email: (e: string) => `orcamento-pedir-email:${e}` };
 const requestEmailKey = (email: unknown) => String(email ?? "").trim().toLowerCase().slice(0, 254);
 export type PublicQuoteLimit = { allowed: boolean; retryAfterSeconds: number };
-/** Consulta SEM contar: a cota JÁ está esgotada? Recusa barata, antes de qualquer acesso ao banco. */
+/** Consulta SEM contar: a cota de CRIAÇÃO já está esgotada? Recusa antes de validar itens/fotos. */
 export function peekPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
   for (const p of [ip ? requestIp.peek(requestKey.ip(ip)) : null, requestEmail.peek(requestKey.email(requestEmailKey(email)))])
     if (p && !p.allowed) return { allowed: false, retryAfterSeconds: p.retryAfterSeconds };
   return { allowed: true, retryAfterSeconds: 0 };
 }
-/** Conta UMA tentativa (autoritativo, inclusive sob concorrência). IP primeiro: barrado pelo IP não gasta a cota do e-mail. */
+/** Conta UMA criação (autoritativo, inclusive sob concorrência). IP primeiro: barrado pelo IP não gasta a cota do e-mail. */
 export function hitPublicQuoteRequest(email: unknown, ip: string | null): PublicQuoteLimit {
   const byIp = ip ? requestIp.hit(requestKey.ip(ip)) : null;
   if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds };
@@ -147,21 +147,38 @@ export function hitPublicQuoteRequest(email: unknown, ip: string | null): Public
   return { allowed: byEmail.allowed, retryAfterSeconds: byEmail.retryAfterSeconds };
 }
 export const allowPublicQuoteRequest = (email: unknown, ip: string | null) => hitPublicQuoteRequest(email, ip).allowed;
+// Revisão de f2d9caa: TENTATIVAS têm balde próprio (contadas logo depois do schema) — sem ele, envio inválido nunca contava e
+// o custo de validar (consultas por item, leitura de fotos) ficava sem teto.
+const attemptIp = createRateLimiter(quoteRequestRate.attemptsPerIp);
+const attemptEmail = createRateLimiter(quoteRequestRate.attemptsPerEmail);
+const attemptKey = { ip: (ip: string) => `orcamento-tentar-ip:${ip}`, email: (e: string) => `orcamento-tentar-email:${e}` };
+/** Conta UMA tentativa com formulário válido, antes de qualquer acesso ao banco. IP primeiro (só de origem confiável). */
+export function hitPublicQuoteAttempt(email: unknown, ip: string | null): PublicQuoteLimit {
+  const byIp = ip ? attemptIp.hit(attemptKey.ip(ip)) : null;
+  if (byIp && !byIp.allowed) return { allowed: false, retryAfterSeconds: byIp.retryAfterSeconds };
+  const byEmail = attemptEmail.hit(attemptKey.email(requestEmailKey(email)));
+  return { allowed: byEmail.allowed, retryAfterSeconds: byEmail.retryAfterSeconds };
+}
 export function resetPublicQuoteRequestLimitsForTests(ip: string | null, email?: string) {
-  if (ip) requestIp.reset(requestKey.ip(ip)); if (email) requestEmail.reset(requestKey.email(requestEmailKey(email)));
+  if (ip) { requestIp.reset(requestKey.ip(ip)); attemptIp.reset(attemptKey.ip(ip)); }
+  if (email) { requestEmail.reset(requestKey.email(requestEmailKey(email))); attemptEmail.reset(attemptKey.email(requestEmailKey(email))); }
 }
 
 /**
- * Pedido de orçamento pelo formulário PÚBLICO da loja, nesta ordem: formulário (schema) → cota já esgotada? (sem banco) →
- * reenvio do MESMO pedido (mesma `idempotencyKey`: rede caiu, clique duplo — devolve o orçamento sem contar) → itens
- * (produto indisponível, item sem descrição) → CONTA a tentativa → grava. Nada inválido gasta a cota: o cliente corrige e reenvia.
+ * Pedido de orçamento pelo formulário PÚBLICO da loja, nesta ordem: formulário (schema) → CONTA a tentativa (teto do custo,
+ * antes de qualquer acesso ao banco) → reenvio do MESMO pedido (mesma `idempotencyKey`: rede caiu, clique duplo — devolve o
+ * número mesmo com a cota de criação esgotada) → cota de criação já esgotada? (recusa antes de validar) → itens (produto
+ * indisponível, item sem descrição) → CONTA a criação → grava. Nada inválido gasta a cota de CRIAÇÃO; todo envio com
+ * formulário válido gasta uma TENTATIVA (cota folgada, `quoteRequestRate`).
  */
 export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null }) {
   const input = quoteRequestSchema.parse(raw);
-  const wait = peekPublicQuoteRequest(input.email, ctx.ip);
-  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
+  const attempt = hitPublicQuoteAttempt(input.email, ctx.ip);
+  if (!attempt.allowed) throw new QuoteRateLimitedError(attempt.retryAfterSeconds);
   const again = input.idempotencyKey ? await findRequestedQuote(input.idempotencyKey) : null;
   if (again) return again;
+  const wait = peekPublicQuoteRequest(input.email, ctx.ip);
+  if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSeconds);
   const lines = await quoteRequestLines(input);
   const hit = hitPublicQuoteRequest(input.email, ctx.ip);
   if (!hit.allowed) throw new QuoteRateLimitedError(hit.retryAfterSeconds);

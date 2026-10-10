@@ -1,6 +1,6 @@
 # ANTES — rota /api/manutencao de 45da8f7 (chave = 1º X-Forwarded-For); teste novo do IP confiável
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+ RUN  v2.1.9 <worktree>
 
 stdout | tests/db/maintenance.test.ts
 

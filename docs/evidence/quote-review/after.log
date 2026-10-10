@@ -1,7 +1,7 @@
 # DEPOIS — correções A1, A2, A4, A5 aplicadas sobre 45da8f7
 # 2026-10-10T06:19:47Z
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+ RUN  v2.1.9 <worktree>
 
 stdout | tests/db/quote-review-fixes.test.ts
 

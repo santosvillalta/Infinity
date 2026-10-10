@@ -58,16 +58,18 @@ teste que falha no código antigo (`tests/db/quote-review-fixes.test.ts`, `tests
 | Achado | O que acontecia | Correção |
 |---|---|---|
 | A1 (média) — R-56 | A conversão em pedido lia itens/preços **fora** da transação: uma edição de preço ao mesmo tempo gerava pedido com valor diferente do orçamento (pedido R$ 49,75 × orçamento R$ 0,01); duas conversões simultâneas quebravam no índice único | `placeOrderFromQuote` trava a linha do orçamento e relê tudo dentro da transação; conversão repetida devolve o mesmo pedido e o e-mail sai uma vez |
-| A2 (média) — R-72 | Pedido de orçamento pela loja sem nenhum limite (inundação do painel; texto plantado na lista de orçamentos de outro e-mail); a rota de manutenção limitava pelo 1º X-Forwarded-For, que o visitante troca a cada envio | Origin obrigatório; cota por IP confiável (20/h) e por e-mail (5/h), a mesma para orçamento e manutenção (`config/quotes.ts`); a rota usa o IP confiável. Reenvio do mesmo pedido e formulário inválido não gastam a cota |
+| A2 (média) — R-72 | Pedido de orçamento pela loja sem nenhum limite (inundação do painel; texto plantado na lista de orçamentos de outro e-mail); a rota de manutenção limitava pelo 1º X-Forwarded-For, que o visitante troca a cada envio | Origin obrigatório; cota por IP confiável (20/h) e por e-mail (5/h), a mesma para orçamento e manutenção (`config/quotes.ts`); a rota usa o IP confiável. Reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; teto de tentativas (30/h por IP, 15/h por e-mail) para o custo de validar |
 | A4 (baixa) | Cookie de permissão: uma entrada forjada com prazo maior escondia a permissão válida do mesmo orçamento | Cada entrada é conferida pela assinatura; nenhuma esconde outra |
 | A5 (baixa) | Ação do painel sem o campo `from` (estado visto) pulava a proteção de tela antiga | `seenQuoteStatus`: sem `from` válido → conflito "recarregue" |
 | A3 (média, deploy) — R-52 | Sem política de IP (`CLIENT_IP_SOURCE=none`), terceiros podem trancar o dono (cota de códigos por e-mail) | Pré-condição de lançamento (a prontidão já bloqueia produção sem política) |
 | A6/A7 (baixa) | Documentação desatualizada e dívidas antigas | R-50 → R-71; R-56 fechado; R-58/R-59 registrados; `.env.example` documenta `QUOTE_PUBLIC_ACCESS`; ordem dos rollbacks SEC-01B → SEC-01 escrita no script; consulta do produto de partida saiu da página para o service (UI não acessa Prisma) |
 
 **Acompanhamento (revisão independente de `b92ff10`, aprovada com ressalvas baixas):** validação de itens e de fotos saiu
-da gravação — foto recusada, produto indisponível e item sem descrição também NÃO gastam a cota; cota já esgotada é recusada
-ANTES de qualquer consulta ao banco (inclusive o reenvio de um pedido já registrado); a mensagem diz o tempo real de espera e
-oferece o WhatsApp; o teste da trava (A1) espera pela sessão bloqueada pela própria transação (`pg_blocking_pids`), não por
+da gravação — foto recusada, produto indisponível e item sem descrição também NÃO gastam a cota de criação; a mensagem diz o
+tempo real de espera e oferece o WhatsApp. **Revisão de `f2d9caa`:** como envio inválido deixou de contar, o custo de validar
+ficou sem teto — agora há um balde de **tentativas** (todo envio com formulário válido conta, antes de qualquer acesso ao
+banco; 30/h por IP confiável, 15/h por e-mail), separado da cota de **criação**; com esse teto, o reenvio do mesmo pedido é
+consultado antes da cota de criação e devolve o número mesmo com ela esgotada (resposta perdida no 5º pedido da hora); o teste da trava (A1) espera pela sessão bloqueada pela própria transação (`pg_blocking_pids`), não por
 qualquer espera do banco; testes da camada de ações (`tests/db/quote-actions.test.ts`) provam a ligação do A5 e do Origin.
 
 **Decisão pendente do dono (R-72):** o limite reduz volume, mas um único pedido com o e-mail de outra pessoa ainda aparece

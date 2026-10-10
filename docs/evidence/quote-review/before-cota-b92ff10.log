@@ -1,6 +1,6 @@
 # ANTES — cota pública de b92ff10 (foto recusada/produto indisponível contavam; mensagem 'alguns minutos'); comando: vitest run tests/db/quote-review-fixes.test.ts -t "NÃO gastam"
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+ RUN  v2.1.9 <worktree>
 
 
  ❯ tests/db/quote-review-fixes.test.ts (9 tests | 1 failed | 8 skipped) 1229ms

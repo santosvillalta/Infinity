@@ -20,8 +20,15 @@ export const quoteRequestLimits = {
  * Por IP só quando a origem do IP é confiável (`trustedRequestIp`); sem ela, vale o limite por e-mail. Em memória (por processo).
  */
 export const quoteRequestRate = {
+  /** pedidos CRIADOS (contados depois da validação: formulário/itens/fotos inválidos não gastam esta cota) */
   perEmail: { max: 5, windowMs: 60 * 60_000 },
   perIp: { max: 20, windowMs: 60 * 60_000 },
+  /**
+   * TENTATIVAS com formulário válido (contadas antes de qualquer acesso ao banco): limitam o CUSTO de validar — inclusive de
+   * pedidos que depois se mostram inválidos. Folgadas para o cliente que corrige e reenvia.
+   */
+  attemptsPerEmail: { max: 15, windowMs: 60 * 60_000 },
+  attemptsPerIp: { max: 30, windowMs: 60 * 60_000 },
 } as const;
 
 /**

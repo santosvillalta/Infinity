@@ -1,7 +1,8 @@
 /**
  * Revisão independente do trilho do orçamento (10/10/2026) — correções com prova:
  *  A1 conversão em pedido lia itens/preços FORA da transação e sem trava: edição concorrente gerava pedido ≠ orçamento;
- *  A2 pedido de orçamento PÚBLICO sem limite (inundação do painel e texto plantado na lista do e-mail de outra pessoa);
+ *  A2 pedido de orçamento PÚBLICO sem limite (inundação do painel e texto plantado na lista do e-mail de outra pessoa) —
+ *     cota de CRIAÇÃO (só pedido válido conta) + teto de TENTATIVAS (custo de validar; revisão de f2d9caa);
  *  A4 permissão em cookie: entrada forjada com prazo maior escondia a permissão válida (deduplicava antes da assinatura);
  *  A5 ações do painel aceitavam requisição sem o estado visto (`from`) — agora falham fechadas.
  */
@@ -111,7 +112,7 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     expect(Q.allowPublicQuoteRequest("mais.um@exemplo.com", "203.0.113.9")).toBe(false);
     expect(Q.allowPublicQuoteRequest("mais.um@exemplo.com", "203.0.113.10")).toBe(true);
   });
-  it("pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota; acima do limite nada é gravado", async () => {
+  it("pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado", async () => {
     const email = "cota@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
     const pedido = (idempotencyKey: string = crypto.randomUUID()) => ({ name: "Cliente Cota", email, phone: "(11) 98888-7777", items: [{ offerId: off100, quantity: 1 }], idempotencyKey });
     const key = crypto.randomUUID();
@@ -123,24 +124,51 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     await expect(Q.requestPublicQuote(pedido(), { ip: null })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     expect(await db.quote.count({ where: { email } })).toBe(quoteRequestRate.perEmail.max);
   });
-  it("foto recusada e produto indisponível NÃO gastam a cota; esgotada, a recusa diz o tempo real e vem antes do banco", async () => {
+  it("foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número", async () => {
     const email = "cota.validacao@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
     const max = quoteRequestRate.perEmail.max;
+    const invalidos = max + 1;                         // mais recusas que a cota: se contassem na criação, as gravações abaixo parariam
+    expect(invalidos + max + 2, "o roteiro cabe no teto de TENTATIVAS por e-mail").toBeLessThanOrEqual(quoteRequestRate.attemptsPerEmail.max);
     const manutencao = (photos: { bytes: Buffer }[], idempotencyKey: string = crypto.randomUUID()) =>
       requestPublicMaintenance({ issues: [ISSUE_CODES[0]], contact: { name: "Cliente Cota", phone: "11988887777", email }, idempotencyKey }, photos, { ip: null });
-    for (let i = 0; i < max + 2; i++) await expect(manutencao([{ bytes: Buffer.from("<svg onload=alert(1)>") }])).rejects.toThrow(/não é uma imagem válida/);
-    for (let i = 0; i < max + 2; i++)
+    for (let i = 0; i < Math.ceil(invalidos / 2); i++) await expect(manutencao([{ bytes: Buffer.from("<svg onload=alert(1)>") }])).rejects.toThrow(/não é uma imagem válida/);
+    for (let i = 0; i < Math.floor(invalidos / 2); i++)
       await expect(Q.requestPublicQuote({ name: "Cliente Cota", email, phone: "(11) 98888-7777", items: [{ offerId: crypto.randomUUID(), quantity: 1 }], idempotencyKey: crypto.randomUUID() }, { ip: null }))
         .rejects.toThrow(/não está mais disponível/);
     const first = crypto.randomUUID();
-    expect((await manutencao([], first)).reused).toBe(false);                       // a cota continua inteira
+    const criado = await manutencao([], first);
+    expect(criado.reused).toBe(false);                                                // a cota de criação continua inteira
     for (let i = 1; i < max; i++) expect((await manutencao([])).reused).toBe(false);
     const err = await manutencao([]).catch((e: Error) => e);
     expect(err).toBeInstanceOf(Q.QuoteRateLimitedError);
     expect((err as Error).message).toMatch(/Tente de novo em \d+ min/);              // janela de 1 h: nunca "alguns minutos"
-    // esgotada: nem a consulta de reenvio vai ao banco (recusa barata) — o cliente já tem o número do pedido anterior
-    await expect(manutencao([], first)).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    // resposta perdida com a cota cheia: o reenvio do MESMO pedido devolve o número, sem gravar de novo
+    expect(await manutencao([], first)).toMatchObject({ reused: true, quoteNumber: criado.quoteNumber });
     expect(await db.quote.count({ where: { email } })).toBe(max);
+  });
+  it("TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação", async () => {
+    const ip = "203.0.113.77"; Q.resetPublicQuoteRequestLimitsForTests(ip); Q.resetPublicQuoteRequestLimitsForTests("203.0.113.78");
+    const max = quoteRequestRate.attemptsPerIp.max;
+    // item sem descrição no FIM: o servidor consulta o produto válido e só então recusa — é esse custo que o teto limita
+    const invalido = (i: number) => ({ name: "Cliente Custo", email: `custo.ip${i}@exemplo.com`, phone: "(11) 98888-7777",
+      items: [{ offerId: off100, quantity: 1 }, { description: "x", quantity: 1 }], idempotencyKey: crypto.randomUUID() });
+    for (let i = 0; i < max; i++) await expect(Q.requestPublicQuote(invalido(i), { ip })).rejects.toThrow(/Descreva o item desejado/);
+    const err = await Q.requestPublicQuote(invalido(max), { ip }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Q.QuoteRateLimitedError);                            // a mensagem do limite, não a do item: nem validou
+    expect((err as Error).message).toMatch(/Tente de novo em \d+ min/);
+    await expect(Q.requestPublicQuote(invalido(max + 1), { ip: "203.0.113.78" })).rejects.toThrow(/Descreva o item desejado/);  // outra origem segue livre
+    expect(await db.quote.count({ where: { email: { startsWith: "custo.ip" } } })).toBe(0);
+  });
+  it("TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado é consultado", async () => {
+    const email = "custo.email@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
+    const max = quoteRequestRate.attemptsPerEmail.max;
+    const pedido = (items: object[], idempotencyKey: string = crypto.randomUUID()) => ({ name: "Cliente Custo", email, phone: "(11) 98888-7777", items, idempotencyKey });
+    const key = crypto.randomUUID();
+    expect((await Q.requestPublicQuote(pedido([{ offerId: off100, quantity: 1 }], key), { ip: null })).reused).toBe(false);   // tentativa 1
+    for (let i = 1; i < max; i++) await expect(Q.requestPublicQuote(pedido([{ description: "x", quantity: 1 }]), { ip: null })).rejects.toThrow(/Descreva o item desejado/);
+    // esgotadas: o reenvio (que devolveria o número) é recusado — a recusa vem antes da consulta de reenvio ao banco
+    await expect(Q.requestPublicQuote(pedido([{ offerId: off100, quantity: 1 }], key), { ip: null })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    expect(await db.quote.count({ where: { email } })).toBe(1);
   });
   it("manutenção pela loja conta na MESMA cota (é um orçamento)", async () => {
     const email = "cota.manutencao@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
