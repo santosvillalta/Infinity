@@ -1,3 +1,7 @@
 # Patches do pnpm (`pnpm.patchedDependencies`): o hash gravado no lockfile e a aplicação dependem do conteúdo exato.
 # Sem esta regra, um checkout Windows com core.autocrlf=true converteria para CRLF.
 patches/*.patch text eol=lf
+# Scripts executados por bash dentro do Docker (demonstração local, E2E): um "\r" quebra o `set -euo pipefail`.
+*.sh text eol=lf
+.env.demo.example text eol=lf
+docker-compose*.yml text eol=lf

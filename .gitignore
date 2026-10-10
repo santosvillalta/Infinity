@@ -58,3 +58,5 @@ secrets.json
 *.tsbuildinfo
 # Template seguro de vari�veis de ambiente
 !.env.example
+# Template da demonstração local (docker-compose.demo.yml); o .env.demo preenchido continua ignorado
+!.env.demo.example
