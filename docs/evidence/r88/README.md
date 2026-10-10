@@ -10,3 +10,9 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Revisão independente do PR #34 (achado 1, ALTA, e testes pedidos)
+- `review-before.log`: o arquivo de teste atualizado rodando no código revisado (`c8b077b`) → **4 falhas**: os dois testes
+  "sem oráculo pelo login" (A1/A2 da sonda do revisor: `limited` × `unverified`) e os dois do desbloqueio (operador/cliente
+  na auditoria; liberar o teto de envio). Os outros 5 testes novos já passavam (comportamento correto, sem prova antes).
+- `review-after.log`: depois da correção → **21/21**.

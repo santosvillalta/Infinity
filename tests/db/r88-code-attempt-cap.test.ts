@@ -203,19 +203,71 @@ describe("R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois
     expect(await failures("order_lookup")).toBe(falhas);   // recusar no teto não grava mais nada
   });
 
-  it("desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado sem o e-mail", async () => {
+  it("desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado com operador e cliente, sem o e-mail", async () => {
     const email = "r88-desbloqueio@exemplo.com"; const numero = await guestOrder(email);
     const f = lookupFlow(email, numero);
     await wrong(f, 10);
     const r = resetFlow(email);
     await wrong(r, 10);
-    expect(await Auth.clearAccessCodeFailures(email, "order_lookup")).toBe(10);
+    const out = await Auth.clearAccessCodeFailures(email, { purpose: "order_lookup", operator: "Eduardo (WhatsApp)" });
+    expect(out.deletedFailures).toBe(10);
     await f.request(); await flush();
     expect(await f.verify(f.last()!)).toMatchObject({ ok: true });
     expect(await r.verify("123456")).toEqual({ ok: false, reason: "locked" });   // a outra finalidade continua travada
     const log = await db.auditLog.findFirstOrThrow({ where: { action: "customer.access_codes_unlocked" }, orderBy: { createdAt: "desc" } });
     expect(JSON.stringify(log)).not.toMatch(/@|exemplo/);
-    expect(log.after).toMatchObject({ purpose: "order_lookup", deleted: 10 });
+    expect(log.after).toMatchObject({ purpose: "order_lookup", operator: "Eduardo (WhatsApp)", deletedFailures: 10 });
+    const cliente = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    expect(log.entityId).toBe(cliente.id);   // quem foi desbloqueado, pelo id (nunca o e-mail)
+    await expect(Auth.clearAccessCodeFailures(email, { operator: "" })).rejects.toThrow();   // sem operador, nada
+  });
+
+  it("desbloqueio também libera o teto diário de envio (revisão do PR #34)", async () => {
+    const email = "r88-desbloqueio-envio@exemplo.com"; const numero = await guestOrder(email);
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow + 2; i++) { reset(email); await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }); }
+    await flush();
+    const antes = mails(email, /código/i).length;
+    expect(antes).toBe(customerAccount.code.maxIssuedPerWindow);
+    await Auth.clearAccessCodeFailures(email, { operator: "teste" });
+    const f = lookupFlow(email, numero);
+    await f.request(); await flush();
+    expect(mails(email, /código/i).length).toBe(antes + 1);
+    expect(await f.verify(f.last()!)).toMatchObject({ ok: true });
+  });
+
+  it("consulta de orçamentos por e-mail (a tela real): `locked` depois de 10 erradas", async () => {
+    const email = "r88-lista@exemplo.com"; await quoteSent(email);
+    const f: Flow = {
+      request: () => { reset(email); return Auth.requestQuoteListCode({ email }, { ip: IP }); },
+      verify: (code) => { reset(email); return Auth.verifyQuoteListCode({ email, code }, { ip: IP }); },
+      last: () => lastCode(email, /código/i),
+    };
+    const live = await lockWithLiveCode(f);
+    expect(await f.verify(live)).toEqual({ ok: false, reason: "locked" });
+    expect(await db.quoteViewerSession.count({ where: { email } })).toBe(0);
+  });
+
+  it("login de conta não confirmada com a confirmação travada → `locked` (nenhum código emitido)", async () => {
+    const email = "r88-login-travado@exemplo.com"; reset(email);
+    const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
+    if (s.status !== "sent") throw new Error("cadastro falhou");
+    await flush();
+    for (let i = 0; i < 10; i++) {
+      if (i > 0 && i % MAX === 0) { reset(email); await Auth.resendConfirmation(s.ticket); await flush(); }
+      reset(email); await Auth.confirmEmail({ code: other(lastCode(email, /Confirme/)) }, s.ticket, { ip: IP });
+    }
+    const antes = await db.customerAccessCode.count({ where: { email } });
+    reset(email);
+    expect(await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP })).toEqual({ status: "locked" });
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(antes);
+  });
+
+  it("limpeza diária: apaga só as tentativas com mais de 2 dias", async () => {
+    await db.$executeRaw`INSERT INTO access_code_failures (subject_hash, purpose, created_at) VALUES (${"a".repeat(64)}, 'order_lookup', now() - interval '3 days'), (${"b".repeat(64)}, 'order_lookup', now() - interval '1 day')`;
+    const r = await Auth.purgeAccessCodeFailures();
+    expect(r.deleted).toBeGreaterThanOrEqual(1);
+    const left = await db.$queryRaw<{ s: string }[]>`SELECT subject_hash AS s FROM access_code_failures WHERE subject_hash IN (${"a".repeat(64)}, ${"b".repeat(64)})`;
+    expect(left.map((x) => x.s)).toEqual(["b".repeat(64)]);
   });
 
   it("o e-mail não é gravado na contagem (só um HMAC de 64 caracteres)", async () => {
@@ -250,15 +302,64 @@ describe("R-88 — teto diário de códigos por endereço", () => {
     expect(mails(email, /código/i).length).toBe(customerAccount.code.maxIssuedPerWindow);
   });
 
-  it("login de conta não confirmada (quem sabe a senha) recebe `limited` quando o teto do dia acabou", async () => {
-    const email = "r88-diario-login@exemplo.com"; reset(email);
-    const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
-    expect(s.status).toBe("sent");
-    for (let i = 1; i < customerAccount.code.maxIssuedPerWindow; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+  /**
+   * Revisão do PR #34 (achado 1, ALTA): o teto diário soma TODAS as finalidades, inclusive os códigos de orçamento, que só
+   * existem quando há orçamento. Quem cria uma conta não confirmada com o e-mail da vítima (sabe a senha) enchia o teto até
+   * 19, pedia o código de orçamento (resposta neutra) e via no login `limited` (tem orçamento) × `unverified` (não tem).
+   * Agora o login responde IGUAL com e sem teto — e não emite nada além do teto.
+   */
+  async function attackerPrefill(email: string) {
+    reset(email);
+    expect((await Auth.signUp({ name: "Atacante", email, password: SENHA, confirm: SENHA }, { ip: IP })).status).toBe("sent");   // 1
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 2; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }   // +18
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow - 1);
+  }
+  const loginShape = async (email: string) => {
+    reset(email);
+    const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP });   // navegador novo (sem bilhete)
+    return r.status === "unverified" ? { status: r.status, ticketEmail: r.ticket.email } : { status: r.status };
+  };
+
+  it("sem oráculo de orçamento pelo login: \"este e-mail tem orçamento?\" dá a mesma resposta", async () => {
+    const alvo = "r88-oraculo-alvo@exemplo.com"; const controle = "r88-oraculo-controle@exemplo.com";
+    await quoteSent(alvo);
+    const out: Record<string, unknown> = {};
+    for (const e of [alvo, controle]) {
+      await attackerPrefill(e);
+      reset(e); expect(await Auth.requestQuoteListCode({ email: e }, { ip: IP })).toEqual({ status: "sent" }); await flush();
+      out[e] = await loginShape(e);
+    }
+    expect(out[alvo]).toEqual({ status: "unverified", ticketEmail: alvo });
+    expect(out[controle]).toEqual({ status: "unverified", ticketEmail: controle });
+    // e nada passa do teto: o alvo tinha 20 (19 + o do orçamento) e o login não emitiu o 21º
+    expect(await db.customerAccessCode.count({ where: { email: alvo } })).toBe(customerAccount.code.maxIssuedPerWindow);
+  });
+
+  it("sem oráculo de destinatário pelo login: \"este e-mail é o do orçamento N?\" dá a mesma resposta", async () => {
+    const dono = "r88-oraculo-dest@exemplo.com"; const chute = "r88-oraculo-chute@exemplo.com";
+    const n = await quoteSent(dono);
+    const out: Record<string, unknown> = {};
+    for (const e of [dono, chute]) {
+      await attackerPrefill(e);
+      reset(e); expect(await Auth.requestQuoteAccessCode({ quoteNumber: n, email: e }, { ip: IP })).toEqual({ status: "sent" }); await flush();
+      out[e] = await loginShape(e);
+    }
+    expect(out[dono]).toEqual({ status: "unverified", ticketEmail: dono });
+    expect(out[chute]).toEqual({ status: "unverified", ticketEmail: chute });
+  });
+
+  it("emissões simultâneas na fronteira do teto não passam de 20", async () => {
+    const email = "r88-fronteira@exemplo.com"; await register(email);
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 3; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+    await flush();
+    reset(email);
+    await Promise.all(Array.from({ length: 6 }, () => Auth.requestPasswordReset({ email }, { ip: IP })));
+    // o limite em memória de "pedir" é de 3 a cada 15 min; zera e dispara de novo para forçar a corrida no banco
+    reset(email);
+    await Promise.all(Array.from({ length: 6 }, () => { reset(email); return Auth.requestPasswordReset({ email }, { ip: IP }); }));
     await flush();
     expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow);
-    reset(email);
-    expect(await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP })).toEqual({ status: "limited" });
   });
 });
 
@@ -278,6 +379,26 @@ describe("R-88 — login de conta não confirmada não emite código a cada vez"
     expect(mails(email, /Confirme/).length).toBe(antes);
     // o código do e-mail original continua confirmando
     expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, s.ticket, { ip: IP })).toMatchObject({ ok: true });
+  });
+
+  it("bilhete de outro e-mail, token inválido ou código já vencido/usado: não reaproveita (emite novo)", async () => {
+    const email = "r88-bilhete@exemplo.com"; reset(email);
+    const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
+    if (s.status !== "sent") throw new Error("cadastro falhou");
+    const outro = await Auth.signUp({ name: "Outro", email: "r88-bilhete-outro@exemplo.com", password: SENHA, confirm: SENHA }, { ip: IP });
+    if (outro.status !== "sent") throw new Error("cadastro falhou");
+    await flush();
+    for (const ticket of [outro.ticket, { token: "curto", email }, { token: s.ticket.token, email: "r88-bilhete-outro@exemplo.com" }]) {
+      Auth.resetCustomerAuthLimitsForTests(IP, email);
+      const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket });
+      expect(r.status).toBe("unverified");
+      if (r.status === "unverified") expect(r.ticket.token).not.toBe(s.ticket.token);
+    }
+    // o código preso ao bilhete original vence: o login no mesmo navegador emite outro
+    await db.customerAccessCode.updateMany({ where: { email, purpose: "verify_email" }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    Auth.resetCustomerAuthLimitsForTests(IP, email);
+    const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: s.ticket });
+    expect(r.status === "unverified" && r.ticket.token !== s.ticket.token).toBe(true);
   });
 
   it("outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio)", async () => {

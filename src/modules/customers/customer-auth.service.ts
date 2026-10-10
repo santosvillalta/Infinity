@@ -129,17 +129,24 @@ async function wrongWithoutCode(email: string, purpose: Purpose): Promise<"inval
 }
 /**
  * Desbloqueio ANTECIPADO (operação, `pnpm ops:unlock-codes`): só com pedido do próprio cliente (WhatsApp) e conferência de
- * identidade. Apaga as tentativas erradas do e-mail (de uma finalidade ou de todas). Auditado sem o e-mail.
+ * identidade. Apaga as tentativas erradas E os códigos já emitidos do e-mail (de uma finalidade ou de todas) — assim libera
+ * também o teto diário de envio, e nenhum código antigo continua valendo. Auditado com o operador e o id do cliente (se
+ * houver conta), nunca com o e-mail.
  */
-export async function clearAccessCodeFailures(rawEmail: string, purpose?: Purpose) {
+export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: Purpose; operator: string }) {
   const email = emailSchema.parse(rawEmail);
-  const subject = failureSubject(email);
+  const operator = z.string().trim().min(1).max(80).parse(o.operator);
+  const subject = failureSubject(email); const purpose = o.purpose;
   return db.$transaction(async (tx) => {
-    const deleted = purpose
+    await lockIssueScope(tx, email);
+    const deletedFailures = purpose
       ? await tx.$executeRaw`DELETE FROM access_code_failures WHERE subject_hash = ${subject} AND purpose = ${purpose}`
       : await tx.$executeRaw`DELETE FROM access_code_failures WHERE subject_hash = ${subject}`;
-    await audit({ actorType: "system", action: "customer.access_codes_unlocked", entityType: "access_code_failure", after: { purpose: purpose ?? "all", deleted } }, tx);
-    return deleted;
+    const deletedCodes = (await tx.customerAccessCode.deleteMany({ where: { email, ...(purpose ? { purpose } : {}) } })).count;
+    const customer = await tx.customer.findUnique({ where: { email }, select: { id: true } });
+    await audit({ actorType: "system", action: "customer.access_codes_unlocked", entityType: "customer", entityId: customer?.id ?? null,
+      after: { operator, purpose: purpose ?? "all", deletedFailures, deletedCodes } }, tx);
+    return { deletedFailures, deletedCodes };
   });
 }
 /** Limpeza diária (worker): a janela é de 24 h; linhas com mais de 2 dias não servem para nada. */
@@ -150,8 +157,9 @@ export async function purgeAccessCodeFailures() {
 /**
  * Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. R-88: não emite (nem envia) se o
  * (e-mail, finalidade) está no teto de erradas (`locked`) ou se o endereço já recebeu `maxIssuedPerWindow` códigos na janela
- * (`capped`). As telas de resposta neutra ignoram o resultado (dizer "limitado" só para quem tem conta/pedido/orçamento
- * criaria um oráculo); só o login com a senha certa o mostra.
+ * (`capped`). NINGUÉM mostra `capped`: o teto soma todas as finalidades, inclusive códigos de orçamento e pedido, que só
+ * existem quando há orçamento/pedido — mostrar "limitado" revelaria isso (revisão do PR #34, achado 1). Sem emitir, a
+ * transação ainda grava e apaga uma marca (como a validação uniforme do SEC-01): o commit espera o flush do WAL do mesmo jeito.
  */
 async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
   const code = newCode();
@@ -159,10 +167,14 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
   const outcome = await db.$transaction(async (tx) => {
     await lockIssueScope(tx, email);
     await lockCodeScope(tx, email, purpose);
-    if (await wrongCapReached(tx, email, purpose)) return "locked" as const;
+    const locked = await wrongCapReached(tx, email, purpose);
     const [issued] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
       WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
-    if (issued!.n >= C.code.maxIssuedPerWindow) return "capped" as const;
+    if (locked || issued!.n >= C.code.maxIssuedPerWindow) {
+      const [mark] = await tx.$queryRaw<{ id: bigint }[]>`INSERT INTO access_code_verify_marks DEFAULT VALUES RETURNING id`;
+      await tx.$executeRaw`DELETE FROM access_code_verify_marks WHERE id = ${mark!.id}`;
+      return locked ? "locked" as const : "capped" as const;
+    }
     await tx.customerAccessCode.updateMany({ where: { email, purpose, consumedAt: null }, data: { consumedAt: new Date() } });
     await tx.customerAccessCode.create({ data: { email, purpose, orderId, quoteId, codeHash: codeHash(purpose, email, code, orderId ?? quoteId), bindingHash: o.binding ?? null,
       pendingPasswordHash: o.pendingPasswordHash ?? null, expiresAt: new Date(Date.now() + C.code.ttlMinutes * 60_000) } });
@@ -277,7 +289,8 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
     if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
     const ticket = newTicket(email.data);
     const issued = await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });
-    if (issued !== "issued") return { status: issued === "locked" ? "locked" : "limited" };
+    // `locked` já foi visto acima (a soma não depende de existir código); `capped` responde IGUAL a `issued` — sem oráculo
+    if (issued === "locked") return { status: "locked" };
     return { status: "unverified", ticket };
   }
   const session = await createSession(db, c.id);

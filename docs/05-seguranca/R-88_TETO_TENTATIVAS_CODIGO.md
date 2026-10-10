@@ -54,7 +54,10 @@ de `customer_access_codes` (já existe o índice por e-mail e data).
 - Nas telas de resposta **neutra** (cadastro, reenvio da confirmação, "esqueci minha senha", consulta de pedido, consulta e
   lista de orçamentos), passar do teto **não emite e não muda a resposta**: dizer "limitado" só para quem tem conta, pedido ou
   orçamento criaria o mesmo oráculo.
-- No login com a senha certa numa conta não confirmada (só quem sabe a senha chega lá), passar do teto devolve `limited`.
+- ~~No login com a senha certa numa conta não confirmada, passar do teto devolve `limited`.~~ **Corrigido na revisão (achado 1,
+  ALTA):** o teto soma códigos de orçamento e pedido, que só existem quando há orçamento/pedido; quem cria uma conta não
+  confirmada com o e-mail de outra pessoa sabe a senha e veria `limited` × `unverified`. Agora o login responde IGUAL com e
+  sem teto, e a transação sem emissão grava e apaga uma marca (tempo uniforme, como no SEC-01).
 - Trava de transação por endereço na emissão, para o teto não estourar com pedidos simultâneos.
 
 ### 3. Login de conta não confirmada não emite código a cada vez
@@ -81,10 +84,15 @@ alterado.
 ## Análise de impacto
 - **Cliente legítimo:** só é afetado depois de errar o código 10 vezes no mesmo dia na mesma finalidade, ou de receber 20
   códigos no dia. Saída: esperar a janela ou falar pelo WhatsApp.
-- **Bloqueio de propósito por terceiros (DoS):** quem conhece o e-mail de alguém pode errar 10 vezes e travar os códigos dessa
-  pessoa naquela finalidade por 24 h (e pedir 20 códigos para travar o envio). **Aceito pelo dono** no lugar do risco de
-  tomada de conta. A senha continua funcionando para quem já tem conta confirmada: o bloqueio é só de código. Registrar como
-  risco residual.
+- **Bloqueio de propósito por terceiros (DoS) — descrição completa (revisão do PR #34, achado 2):**
+  - quem conhece o e-mail de alguém pode errar 10 vezes e travar os códigos dessa pessoa numa finalidade por 24 h; como a
+    janela é MÓVEL, repetir isso todo dia mantém o bloqueio indefinidamente;
+  - pedindo 20 códigos no dia (3 a cada 15 min), trava o ENVIO de códigos para esse endereço em TODAS as finalidades
+    (confirmar e-mail, trocar senha, ver pedido, ver orçamento) — e isso não aparece nas telas de pedir código (a resposta
+    continua neutra, para não virar oráculo), nem no login;
+  - quem tem conta confirmada continua entrando com a senha; quem comprou como visitante (sem senha) depende só de código;
+  - saída: WhatsApp ou página de Atendimento → desbloqueio antecipado (`pnpm ops:unlock-codes`, que libera os dois tetos);
+  - **aceito pelo dono (10/10 ~20:05) no lugar do risco de tomada de conta; reconfirmação pedida com esta descrição completa.**
 - **Probabilidade de acerto depois:** 10 palpites por dia em 10⁶ códigos → ≈ 0,03% em 30 dias por finalidade (antes: ≈35%).
 - **Dados pessoais:** a tabela nova guarda só o HMAC do e-mail. Trocar o `AUTH_SECRET` zera os contadores (aceito: mesma
   regra das permissões assinadas, R-77).
@@ -140,3 +148,17 @@ alterado.
 
 **Ajuste em relação ao plano:** os tetos ficaram em `customerAccount.code` como `maxWrongPerWindow` (10), `maxIssuedPerWindow`
 (20) e `capWindowHours` (24), uma janela só para os dois.
+
+## Revisão independente (10/10/2026, Opus 5.5, SHA `c8b077b`)
+Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (1 ALTA). Comentário no PR #34. Destino de cada achado:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| 1 | ALTA | oráculo pelo login: o teto diário soma códigos de orçamento → `limited` × `unverified` revelava se o e-mail tem orçamento ou é o destinatário do orçamento N (sonda A1/A2 do revisor) | **corrigido**: login responde igual com e sem teto; marca transitória na emissão sem código; testes "sem oráculo" (A1/A2) falham antes e passam depois (`docs/evidence/r88/review-before.log`, `review-after.log`) |
+| 2 | MÉDIA | descrição do DoS aceito incompleta (janela móvel renovável, teto de envio silencioso e de todas as finalidades, desbloqueio não liberava o envio, visitante depende de código) | **corrigido**: descrição completa (acima e no RISK_REGISTER); desbloqueio passa a apagar também os códigos emitidos (libera o teto de envio); **reconfirmação do dono pedida** |
+| 3 | BAIXA | bloqueado não vê aviso nas telas de pedir código | **PR dos baixos**: e-mail informativo sem código (não é oráculo: vai ao dono do e-mail) — texto novo, aprovação do dono |
+| 4 | BAIXA | tabela cresce com tentativas anônimas (sem `CLIENT_IP_SOURCE`, sem limite por IP) | **resíduo registrado**: em produção a política de IP é obrigatória (R-52) e limita por IP; linhas por e-mail param no teto; limpeza diária |
+| 5 | BAIXA | comentário do SEC-01 preso ao modelo novo no `schema.prisma` | **corrigido** |
+| 6 | BAIXA | "Enviamos um novo código" aparece também quando o login reaproveita o código | **PR dos baixos** (texto da tela: aprovação do dono) |
+| 7 | BAIXA | auditoria do desbloqueio sem quem rodou nem qual cliente | **corrigido**: operador obrigatório e id do cliente (nunca o e-mail) |
+| 8 | BAIXA | faltavam testes (lista de orçamentos travada, login `locked`, emissões simultâneas na fronteira, limpeza, bilhete inválido) | **corrigido**: 7 testes novos (21/21) |
