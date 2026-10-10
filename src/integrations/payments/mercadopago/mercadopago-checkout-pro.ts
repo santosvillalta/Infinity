@@ -69,6 +69,8 @@ export function isAllowedCheckoutUrl(u: string | null | undefined, hosts: readon
   try { const x = new URL(u); return x.protocol === "https:" && hosts.includes(x.hostname) && !x.port && !x.username && !x.password; } catch { return false; }
 }
 
+const isHttpsUrl = (u: string) => { try { return new URL(u).protocol === "https:"; } catch { return false; } };
+
 /** Corpo da preferência — só o necessário (um item com o total do pedido, e-mail do comprador). */
 export function preferenceBody(i: CreatePreferenceInput) {
   return {
@@ -79,8 +81,10 @@ export function preferenceBody(i: CreatePreferenceInput) {
     binary_mode: false,
     expires: true, expiration_date_from: new Date(i.termEndsAt.getTime() - checkoutProConfig.termMinutes * 60_000).toISOString(), expiration_date_to: i.termEndsAt.toISOString(),
     date_of_expiration: i.pixExpiresAt.toISOString(),
-    back_urls: { success: i.returnUrl, pending: i.returnUrl, failure: i.returnUrl },
-    auto_return: "approved",
+    // retorno do navegador só com HTTPS: o Mercado Pago não aceita domínio local (`localhost`) em `back_urls` e mostra erro ao
+    // comprador no fim do pagamento. Sem retorno nada se perde — a página de retorno só dispara consulta; a confirmação vem da
+    // consulta periódica (job `checkout-pro`) e das notificações assinadas
+    ...(isHttpsUrl(i.returnUrl) ? { back_urls: { success: i.returnUrl, pending: i.returnUrl, failure: i.returnUrl }, auto_return: "approved" } : {}),
     // sem `notification_url`: as notificações vêm da configuração de Webhooks da aplicação (assinadas); ver K3
   };
 }

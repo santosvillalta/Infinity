@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Info, ShoppingBag } from "lucide-react";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { getCheckoutSummary } from "@/modules/checkout/checkout.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { getGateway } from "@/modules/payments/payments.service";
+import { directChargeReady } from "@/modules/payments/payments.service";
 import { checkoutProOffered } from "@/modules/payments/checkout-sessions.service";
 import { checkoutProConfig } from "@config/checkout-pro";
 import { checkoutConfig } from "@config/checkout";
@@ -37,7 +37,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     <Link href="/carrinho" className="st-btn st-btn-primary mt-6 min-h-12"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar ao carrinho</Link></div>);
 
   const [contact, me] = await Promise.all([storeContact(), currentCustomer()]);
-  const gatewayReady = (() => { try { return getGateway().isConfigured(); } catch { return false; } })();
+  const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   // A-2: com o Checkout Pro oferecido a etapa de pagamento reflete o fluxo real (pagamento no Mercado Pago após finalizar)
   const checkoutPro = checkoutProOffered() ? { maxInstallments: checkoutProConfig.maxInstallments } : null;
   // conta logada (24B.2): só dados PERMITIDOS da própria conta, para preencher — tudo continua editável e revalidado no servidor

@@ -33,6 +33,13 @@ describe("criação da preferência", () => {
     expect(b).not.toHaveProperty("notification_url");
     expect(JSON.stringify(b)).not.toMatch(/card_number|security_code|cvv/i);
   });
+  it("sem HTTPS (ex.: demonstração em http://localhost): sem back_urls nem auto_return — o Mercado Pago recusa domínio local; nada mais muda", () => {
+    const b = preferenceBody({ ...INPUT, returnUrl: "http://localhost:3000/pedido/x/retorno-mp" });
+    expect(b).not.toHaveProperty("back_urls");
+    expect(b).not.toHaveProperty("auto_return");
+    expect(b).toMatchObject({ external_reference: REF, binary_mode: false, items: [{ quantity: 1, unit_price: 123.45 }] });
+    expect(preferenceBody({ ...INPUT, returnUrl: "não é url" })).not.toHaveProperty("back_urls");
+  });
   it("sucesso: POST /checkout/preferences com X-Idempotency-Key da sessão; live_mode ausente no recurso = null", async () => {
     const { g, calls } = gw(async () => json(201, PREF));
     expect(await g.createPreference(INPUT)).toEqual({ preferenceId: PREF.id, externalReference: REF, checkoutUrl: PREF.init_point, liveMode: null, collectorId: "123456", siteId: "MLB" });

@@ -60,6 +60,13 @@ export const envSchema = z.object({
    * /users/me) só CONFERE essa configuração, nunca a define. Ver docs/CHECKOUT_PRO.md.
    */
   CHECKOUT_PRO_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  /**
+   * Cobrança DIRETA pela API (Pix/boleto/cartão gerados no próprio site — R-37). DESLIGADA por padrão: decisão do dono
+   * (10/10/2026) — todo pagamento é feito na página do Mercado Pago (Checkout Pro). Desligada, `payOrder` recusa NO SERVIDOR
+   * e as telas não a oferecem; se o Checkout Pro também não estiver pronto, o pedido fica com pagamento indisponível — nunca
+   * com um caminho alternativo de cobrança. Ligar só por decisão explícita (as suítes antigas da R-37 a ligam nos testes).
+   */
+  PAYMENT_DIRECT_CHARGE_ENABLED: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   /** Ambiente em que esta instalação opera: homologation (contas de teste) ou production. Não é o `live_mode` do gateway. */
   MP_EXPECTED_ENVIRONMENT: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["homologation", "production"]).optional()),
   /** Gateway do Checkout Pro: "real" (Mercado Pago) ou "fixture" (TESTE de E2E/prévia — recusado em produção; readiness acusa). */

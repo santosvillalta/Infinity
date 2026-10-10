@@ -38,10 +38,14 @@ if (!EXTERNAL && process.env.NEXT_PUBLIC_SITE_URL && new URL(process.env.NEXT_PU
 
 // adapters de TESTE — valem para o servidor (webServer) e para os specs que chamam fixtures (execFileSync herda o env)
 const E2E_ENV: Record<string, string> = { APP_ENV: "e2e", LOGISTICS_PROVIDER_MODE: "fixture", PAYMENT_GATEWAY_MODE: "fixture", EMAIL_TRANSPORT: "outbox",
-  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "none" };
+  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "none",
+  // as suítes `main`/`endereco` cobrem a cobrança DIRETA da R-37 (desligada por padrão — decisão do dono): ligada só aqui
+  PAYMENT_DIRECT_CHARGE_ENABLED: "true" };
 // suíte `checkout-pro`: servidor PRÓPRIO com o Checkout Pro LIGADO em homologação e o gateway de TESTE (arquivos por execução).
 // As demais suítes rodam com ele DESLIGADO (padrão) — o checkout atual continua coberto como está.
+// Configuração de PRODUÇÃO decidida pelo dono: só Checkout Pro — a cobrança direta fica DESLIGADA nesta suíte.
 if (SUITE === "checkout-pro") Object.assign(E2E_ENV, { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "100200300",
+  PAYMENT_DIRECT_CHARGE_ENABLED: "false",
   // o MESMO diretório no processo principal, nos workers (herdam o env) e no servidor: o 1º a carregar a config decide
   CHECKOUT_PRO_GATEWAY_MODE: "fixture", FIXTURE_CHECKOUT_PRO_DIR: process.env.FIXTURE_CHECKOUT_PRO_DIR ?? path.resolve(`${ARTIFACTS}/cp-fixture-${Date.now()}`) });
 Object.assign(process.env, E2E_ENV);

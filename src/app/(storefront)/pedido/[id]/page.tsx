@@ -6,7 +6,7 @@ import { currentCustomer } from "@/lib/customer-session";
 import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { getPublicPaymentState, getGateway } from "@/modules/payments/payments.service";
+import { getPublicPaymentState, directChargeReady } from "@/modules/payments/payments.service";
 import { PaymentBox } from "@/components/store/payment-box";
 import { CheckoutProBox } from "@/components/store/checkout-pro-box";
 import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.service";
@@ -28,7 +28,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
   const [order, contact, payment, checkoutPro] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id)]);
-  const gatewayReady = (() => { try { return getGateway().isConfigured(); } catch { return false; } })();
+  const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
   const shipping = order.shippingSelected as { displayName?: string; costCents?: number; priceStatus?: "quoted" | "free" | "not_quoted" } | null;
