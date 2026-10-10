@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 15:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 16:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,13 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**16:30 UTC — #25 integrado (`13a6eee`)**: revisão independente (reiniciada às 15:55) APROVADO COM RISCO RESIDUAL
+DOCUMENTADO; condição D (R-52 reescrito: sem `CLIENT_IP_SOURCE`, nenhum limite por IP funciona, loja e painel) em `c3f7da2`;
+CI verde. Acompanhamento **R-82** (ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria,
+testes de pedido/frete do checkout) → PR próprio com revisão (toca autenticação). Decisão do dono registrada no R-52 e no
+`CURRENT_STATE`: recusar subir em produção sem política, ou avisar no boot. Documentação recebeu a `main` (`51ec193`).
+**Fila agora: só o PR de documentação** (reorganização de `docs/` + lista de movimentos aqui), depois R-82, bateria final.
 
 **15:55 UTC — revisão do #25:** a revisão independente iniciada às 14:33 foi **interrompida às 14:35** e não voltou; os
 relatos de "revisão rodando" depois disso estavam errados. Reiniciada às 15:55 sobre `90b0e8f` (mesmo pedido, atualizado
