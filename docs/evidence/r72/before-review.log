@@ -1,0 +1,10 @@
+# R-72 — achado da revisão independente do #26: o item FIXO da manutenção ficava escondido antes do envio
+# comando: pnpm vitest run tests/db/r72-quote-pending-view.test.ts --hookTimeout=180000
+
+## ANTES (service de 8023d38 com os testes novos): só o teste da manutenção falha
+ ❯ tests/db/r72-quote-pending-view.test.ts (4 tests | 1 failed) 2659ms
+   × R-72 — texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento > manutenção (revisão do #26): o item é FIXO da loja e continua visível; o relato do visitante segue a regra 70ms
+     → expected [ { description: null, …(4) } ] to deeply equal [ ObjectContaining{…} ]
+ ❯ tests/db/r72-quote-pending-view.test.ts:107:21
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
