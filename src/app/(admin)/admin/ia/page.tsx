@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { env } from "@config/env";
 import { AI_CHAT } from "@config/ai";
 import { NotFoundError } from "@/lib/errors";
@@ -34,7 +34,7 @@ const EXAMPLES: { q: string; tool: string }[] = [
  * chamada à IA ao abrir/recarregar); datas são formatadas no servidor e passadas como texto (sem divergência de hidratação).
  */
 export default async function InfinityAiPage({ searchParams }: { searchParams: Promise<{ c?: string; msg?: string; erro?: string; ok?: string; aviso?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   requirePermission(user, "ai.query");
   const sp = await searchParams;
   const switchOn = (await getSetting<unknown>("ai.chat.enabled", false)) === true;

@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { hasPermission } from "@/modules/auth/rbac";
@@ -29,7 +29,7 @@ const GROUPS: { type: InsightType; title: string; description: string; id?: stri
 const DEVICES = [{ v: "all", l: "Todos" }, { v: "mobile", l: "Celular" }, { v: "desktop", l: "Computador" }, { v: "tablet", l: "Tablet" }];
 
 export default async function SearchIntelligencePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   let f = insightsInput.parse({ periodo: sp.periodo, de: sp.de, ate: sp.ate }); let erro: string | null = null;
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erro = e.message; f = insightsInput.parse({}); }

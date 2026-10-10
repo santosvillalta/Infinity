@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getStock, listMovements } from "@/modules/inventory/inventory.service";
 import { Section, Alert, btnGhost, input } from "@/components/admin/ui";
@@ -7,7 +7,7 @@ import { movementAction, countAction, reverseAction } from "../actions";
 import { PageHeader } from "@/components/admin/ui";
 
 export default async function StockDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string }> }) {
-  const user = (await currentUser())!; const { id } = await params; const { erro } = await searchParams;
+  const user = await requireCurrentUser(); const { id } = await params; const { erro } = await searchParams;
   const p = await db.product.findFirst({ where: { id, deletedAt: null }, select: { id: true, sku: true, name: true, kind: true, bundleStockMode: true, stockMin: true } });
   if (!p) notFound();
   const [stock, movements] = await Promise.all([getStock(id), listMovements(user, id)]);

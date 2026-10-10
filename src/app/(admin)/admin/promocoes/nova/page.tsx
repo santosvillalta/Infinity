@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getSuggestions, SUGGESTION_LABEL } from "@/modules/promotions/suggestions";
@@ -16,7 +16,7 @@ export const metadata = { title: "Nova promoção" };
  * (a sugestão é recalculada pela chave; nada da URL vira valor sem passar pela prévia e pela validação ao salvar).
  */
 export default async function NewPromotion({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!; requirePermission(user, "products.write");
+  const user = await requireCurrentUser(); requirePermission(user, "products.write");
   const sp = await searchParams;
   const now = new Date();
   const tomorrow = new Date(now.getTime() + 86_400_000);

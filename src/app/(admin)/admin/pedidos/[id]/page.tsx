@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { NotFoundError } from "@/lib/errors";
@@ -25,7 +25,7 @@ import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type
 const LABEL: Record<string, string> = { preparing: "Marcar em preparação", shipped: "Marcar como enviado", delivered: "Confirmar entrega (manual)" };
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; msg?: string; aviso?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
