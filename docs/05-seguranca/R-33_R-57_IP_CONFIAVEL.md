@@ -70,3 +70,37 @@ bloqueia produção nesse estado. Os limitadores seguem em memória, por instân
   - login do painel com `limitKey` barra na 31ª falha, e a auditoria fica com `ip = null`;
   - guarda estática.
 - Antes/depois: [`../evidence/r33-r57`](../evidence/r33-r57).
+
+## Acompanhamento R-82 (10/10/2026; autorizado pelo dono)
+Achados da revisão independente do #25, escritos ANTES da implementação (regra do `CLAUDE.md`). Branch `claude/r82-ip-followup`.
+
+### O que muda
+1. **Ligação do R-57 testável.** O login do painel (`src/lib/auth.ts`) passa a montar o contexto com uma função pura,
+   `adminLoginContext(headers)` em `src/lib/client-ip.ts`: `{ ip: resolveClientIp(...).ip, limitKey: rateLimitIpKey(...),
+   userAgent }`. Hoje, apagar o `limitKey` do `auth.ts` deixa typecheck e suítes verdes (o R-57 reabriria em silêncio).
+   Testes: a função (com política, header recusado → `ip: null` e `limitKey` no balde `ip-indisponivel`; sem política →
+   ambos `null`) e um teste estático de que o `authorize` passa exatamente esse contexto ao `loginWithCredentials`.
+2. **Guarda estático por nome literal.** Nenhum arquivo de `src/` (fora `lib/client-ip.ts`, `modules/ops/readiness.ts` e
+   `lib/runtime-env.ts`, que usam os nomes como VALORES da política) pode ter `x-forwarded-for`, `x-real-ip`, `forwarded`,
+   `cf-connecting-ip`, `true-client-ip` ou `x-client-ip` como texto literal (aspas ou crase). Hoje o guarda só pega
+   `.get("x-forwarded-for")`: uma constante, um template ou outro nome de header passam.
+3. **Rótulo fixo na auditoria de login barrado.** `auth.login.rate_limited` grava `after.limit` como `conta`, `ip-conta` ou
+   `ip` (a camada que barrou), nunca um pedaço da chave. Hoje grava `which.split(":")[0]`, que com header recusado é o IP da
+   cauda (com `ip: null` na mesma linha — contradiz "IP resolvido ou null" e a minimização da LGPD) e com IPv6 sai cortado.
+4. **Testes de comportamento dos limites do checkout** (`placeOrderAction`, `checkoutShippingAction`): com política, trocar
+   o valor da esquerda do X-Forwarded-For não renova a cota; header ausente cai no balde `ip-indisponivel`; o limite responde
+   antes de ler o carrinho; sem política não há teto por IP. Hoje nenhum teste chama essas actions.
+5. *(Limpeza, fica para depois:* helper único para a regra "pula se null", repetida em vários pontos. Não muda
+   comportamento e mexeria em muitos arquivos de tela em paralelo ao PR #29.)*
+
+### Análise de impacto
+- **Comportamento:** só o item 3 muda o que é gravado (o rótulo de `after.limit` na auditoria). Login, limites, mensagens e
+  telas não mudam. Os itens 1, 2 e 4 são teste e refatoração sem mudança de comportamento.
+- **Dados:** registros de auditoria antigos ficam como estão (podem ter IP em `after.limit`); os novos não. Nenhum leitor
+  depende do formato antigo (conferir no PR).
+- **Cenários de falha da regra do dono:** resposta perdida, duplicidade, clique duplo, concorrência, atraso e provedor fora
+  não mudam (nenhuma escrita nova, nenhuma chamada externa); acesso de outra pessoa é o que os testes novos protegem.
+
+### Rollback
+`git revert` do PR. Sem migration, schema nem configuração. Efeito: volta o rótulo antigo da auditoria e somem as guardas e
+os testes — o comportamento dos limites continua o mesmo.
