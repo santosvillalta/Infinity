@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 06:46 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 07:05 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -23,15 +23,14 @@
 (mensagens do dono no meio do turno matam subagentes) e foram relançadas às 06:3x, junto com a revisão das correções do
 orçamento. Uma sessão local NÃO recebe esses relatórios — refaça a revisão se precisar.
 
-| Revisão | Alvo | Situação |
-|---|---|---|
-| R-71 (Fable) | PR #21 `6c322bf` | **APROVADO COM RESSALVAS** — 5 achados BAIXOS (tipo verificado em `canAccessOrder`, HKDF/rotação de chave, testes de borda a–f, comando no log de evidência, nota "reduzir ttlDays invalida tudo") → PR de acompanhamento depois da integração |
-| Checkout Pro (Fable) | PR #9 `51246ca` | rodando |
-| Documentação (Opus) | PR #20 `3464d4c` | rodando |
-| Correções do orçamento (Fable) | `b92ff10` | rodando |
-| Docker (Opus) | PR #22 | feita → ressalvas aplicadas → **merged** (`1b4b2f2`) |
-| Trilho do orçamento (Fable) | PRs #10/#12/#13 | feita (aprovado com ressalvas) → A1/A2/A4/A5 corrigidos em `b92ff10` |
-| Skill visual (Arquiteto) | PR #11 | sem achados → **merged** (`103fa65`) |
+| Revisão | Alvo | Resultado | Depois |
+|---|---|---|---|
+| R-71 (Fable) | #21 `6c322bf` | **APROVADO COM RESSALVAS** (5 baixos) | baixos → PR de acompanhamento (§3 5c). `9cfcec6` = merge do #20 corrigido, só docs |
+| Checkout Pro (Fable) | #9 `51246ca` | **APROVADO COM RESSALVAS** — 1 médio: link do MP valia até 30 min além da reserva de estoque | médio + 2 baixos + docs corrigidos em **`30dbafb`** (156/156 testes de pagamento; antes/depois em `docs/evidence/checkout-pro-review/`) → **re-conferência rodando** |
+| Docs (Opus) | #20 `3464d4c` | **REPROVADO** (texto) — 1 alto: regra do `CLAUDE.md` proibia a expiração da reserva de estoque (desenho aprovado) | tudo corrigido em **`8ca68f3`** + descrição do PR atualizada → **re-conferência rodando** |
+| Correções do orçamento (Fable) | #13 `b92ff10` | **APROVADO COM RESSALVAS** (7 baixos) | tratados em **`f2d9caa`** (126/126; antes/depois em `docs/evidence/quote-review/`) → **re-conferência rodando** |
+| Docker (Opus) | #22 | feita | **merged** (`1b4b2f2`) |
+| Skill visual (Arquiteto) | #11 | sem achados | **merged** (`103fa65`) |
 
 **Ensaio da integração final** (branch LOCAL `rehearsal`, worktree `wt-rehearsal`, banco `infinity_rehearsal_test`):
 `main` + #21 (inclui #20) + #9 + trilho do orçamento (`b92ff10`). Resultado:
@@ -41,7 +40,7 @@ orçamento. Uma sessão local NÃO recebe esses relatórios — refaça a revis�
 - Vitest completo **1530/1530** depois de 2 correções de integração (abaixo);
 - teste novo `tests/db/quote-checkout-pro.test.ts`: orçamento aceito → pedido → Checkout Pro → pago (valor negociado + frete,
   reserva reaproveitada, estoque baixado 1×, webhook repetido sem efeito) — **hipótese (c)7 da revisão PROVADA**;
-- E2E (build de produção + main/endereco/checkout-pro): rodando.
+- E2E (build de produção) **132/132**: main 115 (+3 pulados por desenho), endereco 6, checkout-pro 11.
 
 | PR | Branch | Head | CI | Estado |
 |---|---|---|---|---|
