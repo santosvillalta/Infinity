@@ -101,4 +101,9 @@ Um PR só entra com o CI VERDE no último commit.
   (merge commit, sem rebase/force-push em branch compartilhada).
 - Push, PR e merge só com autorização explícita do dono do projeto. Merge só com CI verde no último commit.
 - Depois do merge, a próxima etapa começa numa branch NOVA a partir do `origin/main` atualizado.
+- IDs de risco/bug (`R-xx`, `B-xx`): cada trilho de PRs usa a faixa reservada na tabela "Numeração de IDs" do
+  [`RISK_REGISTER.md`](RISK_REGISTER.md); um PR nunca renumera IDs da `main` nem de outro trilho.
+- Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (lista em
+  [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
+  existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback.
 - Respostas ao dono do projeto em português do Brasil; código, arquivos e identificadores podem ficar em inglês.

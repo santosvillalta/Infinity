@@ -6,9 +6,8 @@
 
 ## ORDEM ATUAL APROVADA
 1. ~~**R-37 — cobrança com resultado ambíguo.**~~ Incorporado à `main` (PR #4, `3f41054`).
-2. **R-38 — conciliação de estorno sem atribuição por valor.** Corrigido no código (PR #5) e revisão do Codex sobre `3f41054`
-   tratada em 01/10/2026, mais 2ª–6ª revisões do PR #8 (última em 02/10, migration `20261015`) (branch `claude/affectionate-tesla-k1omga`, que incorpora o PR #5); falta a nova revisão do Codex, o CI
-   real e o merge autorizado.
+2. ~~**R-38 — conciliação de estorno sem atribuição por valor.**~~ Incorporado à `main` (PR #8, `e8d483a`, 10/10/2026;
+   CI pós-merge verde).
 3. **Homologação real do Mercado Pago (R-06):** Pix, boleto, webhook no domínio real, estorno parcial/total e conciliação;
    só então registrar `MP_HOMOLOGATED_AT`.
 4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).
@@ -21,6 +20,11 @@
 10. **Produção interna** (Fase 1 do [`PRODUCTION_ROLLOUT_PLAN.md`](PRODUCTION_ROLLOUT_PLAN.md)).
 11. **Beta controlado** (Fase 2).
 12. **Lançamento** (Fase 3).
+
+### PROPOSTA DO ARQUITETO (10/10/2026) — AINDA NÃO APROVADA
+Antes do item 3, fechar a fila de PRs que são segurança e corrigir o R-71 (cookie de pedido não assinado, HIGH, existe na
+`main`). Ordem sugerida da fila e pendências de cada PR: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos".
+Só passa a valer com aprovação explícita do dono do projeto.
 
 ## IMPORTANTE — NF-e É CORE OBRIGATÓRIO
 O site **NÃO deve ser considerado operacional para lançamento real sem fluxo fiscal funcional.** Nenhuma venda real
