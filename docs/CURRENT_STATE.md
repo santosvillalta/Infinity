@@ -5,6 +5,9 @@
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 
 ## Referência
+- 09/10/2026: `main` = `4026a89` (PR #16 backport do #418 via `patches/next@15.5.25.patch`; PR #18 `postgres:16` do
+  ECR Public no CI; PR #14 `requireCurrentUser` nas páginas do painel). A branch `claude/affectionate-tesla-k1omga`
+  (PR #8, R-38) incorporou essa `main` por merge commit; migrations: 30 (nenhuma nova na `main`). PR #8 segue em revisão.
 - 01/10/2026: `main` = `66800c9` (PR #6 skills do Codex, PR #7 Graphify no CLAUDE.md — só documentação). Trabalho em curso:
   branch `claude/affectionate-tesla-k1omga` (R-38 + 6 revisões do Codex; migrations novas 20261010–20261015: 30 no total).
 - 02/10/2026: branch `claude/checkout-pro-sessions` a partir de `f83fc48` (head do PR #8, não mergeado): Checkout Pro
@@ -48,7 +51,7 @@
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | B-08 | admin desativado com sessão viva gera `TypeError` no log (acesso corretamente negado) | hardening |
-| #418 (R-21/B-04) | hydration intermitente — **REQUER REVISÃO**; captura persistente ativa | investigar na próxima ocorrência |
+| #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
 | R-02, R-04, R-07, R-08, R-09 | MFA do admin; backup de arquivos; e-mail real; LGPD; configuração de produção | ver RISK_REGISTER / rollout |
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 

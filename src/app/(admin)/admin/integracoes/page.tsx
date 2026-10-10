@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketplace/marketplace.service";
 import { Section, Alert, btn, btnGhost, input } from "@/components/admin/ui";
 import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
@@ -20,7 +20,7 @@ const ESTADO: Record<string, { label: string; tone: "ok" | "warn" | "error" }> =
 };
 
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; vazio?: string }> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { erro, ok, vazio } = await searchParams;
   const [status, outras] = await Promise.all([getIntegrationStatus(user), getIntegrationsOverview(user)]);
   const estado = ESTADO[status.state] ?? { label: status.state, tone: "warn" as const };

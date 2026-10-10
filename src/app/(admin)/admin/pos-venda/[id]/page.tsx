@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getAfterSales } from "@/modules/after-sales/after-sales.service";
@@ -52,7 +52,7 @@ function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, 
 }
 
 export default async function AfterSalesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const r = await getAfterSales(user, id);
   const o = r.order; const c = o.customerSnapshot as { name?: string; email?: string; phone?: string };

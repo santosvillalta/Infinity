@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { getStepBreakdown, analyticsInput, FUNNEL_STEPS } from "@/modules/analytics/analytics.service";
 import { PageHeader, Section, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PeriodFilter, qs } from "@/components/admin/insights-ui";
@@ -8,7 +8,7 @@ import { PeriodFilter, qs } from "@/components/admin/insights-ui";
 export const dynamic = "force-dynamic";
 
 export default async function StepPage({ params, searchParams }: { params: Promise<{ etapa: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const { etapa } = await params;
   if (!FUNNEL_STEPS.some((s) => s.key === etapa)) notFound();
   const f = analyticsInput.parse(await searchParams);

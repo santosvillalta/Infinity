@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+import { requireCurrentUser } from "@/lib/auth";
 import { listOrders, orderCounters } from "@/modules/orders/orders.service";
 import { formatBRL } from "@/lib/money";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
@@ -11,7 +11,7 @@ import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor }
 
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = (await currentUser())!;
+  const user = await requireCurrentUser();
   const sp = await searchParams;
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
     listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),

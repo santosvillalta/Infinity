@@ -11,8 +11,8 @@
 |---|---|---|
 | CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
 | HIGH | 7 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3). R-37 resolvido no código em 29/09 — fechamento definitivo com o CI real do PR |
-| MEDIUM | 22 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-40, R-41, R-42, R-43, R-44, R-45, R-46 (Checkout Pro, desligado) (R-38 corrigido no código + revisão do Codex tratada — validado localmente, CI pendente) |
-| LOW | 13 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-47, R-48, R-49 |
+| MEDIUM | 22 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-40, R-41 (Preferences API), R-42, R-43, R-44, R-45, R-46 (Checkout Pro, desligado) (R-38 corrigido no código + revisão do Codex tratada — validado localmente, CI pendente) |
+| LOW | 14 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-41 (patch do Next), R-47, R-48, R-49 |
 
 ## HIGH
 
@@ -43,7 +43,7 @@
 | R-18 | `next-auth@5.0.0-beta.32` (beta) em produção | Dependências | `package.json` | Uso restrito ao painel; sessão revalidada no banco | Pós-lançamento | Acompanhar versão estável; não subir major automaticamente |
 | R-19 | Listas possivelmente sem limite (95 `findMany` sem `take` na mesma linha) | Performance | Heurística; não auditado item a item | Paginação nas telas principais (pedidos do cliente, painel) | Fase 4 | Auditoria item a item + teste de carga (`PRODUCTION_ROLLOUT_PLAN.md`) |
 | R-20 | Pedidos do cliente ordenados só por `placedAt` (sem desempate) | Dados / paginação | `customer-account.service.ts:35` | Empates raros | Pós-lançamento | `orderBy: [{ placedAt: "desc" }, { number: "desc" }]` |
-| R-21 | Hydration #418 intermitente em `/minha-conta/pedidos` — **REQUER REVISÃO** (causa desconhecida) | Frontend | 1/9 rodadas completas; 0/125 direcionadas (`HANDOFF_26A.md`); 0 nas 6 rodadas E2E locais de 26C.2 e 0 no run 36508494768 — ausência de ocorrência não é prova de correção | Página funcional (React regenera no cliente) | Não bloqueia sozinho | Captura persistente automática desde 26C.2 (`BUG_TRIAGE.md` B-04) |
+| R-21 | Hydration #418 intermitente (pedido do cliente e painel) — **CAUSA IDENTIFICADA; correção IMPLEMENTADA (backport) e integrada à `main` (PR #16, `c44ec63`)** | Frontend | Bug do React embutido no `next@15.5.25` (replay de HostComponent durante a hidratação sem restaurar o cursor; facebook/react#35494). A/B sob carga: 17/264 → 0/264 (`BUG_TRIAGE.md` §B-04) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | `patches/next@15.5.25.patch` + teste de regressão; ver R-41 |
 | R-22 | PDF de anexo sem antivírus (conteúdo ativo em streams comprimidos passa pelo filtro) | Upload | `attachment-validate.ts` (declarado no próprio arquivo) | Privado, download como anexo, `nosniff`, CSP `sandbox` | Pós-lançamento | Scanner (ClamAV) no pipeline de upload |
 | R-23 | Observabilidade limitada a logs stdout + auditoria; sem métricas/alertas | Ops | Sem Sentry/OTel/alertas no código; jobs logam JSON | `ops:readiness`, `/api/health`, auditoria de falhas (`email.failed`, `refund.failed`, `payment.webhook.amount_mismatch`) | Fase 2 | Alertas mínimos listados em `LAUNCH_READINESS.md` G-OBSERVABILITY |
 
@@ -104,6 +104,12 @@
 | R-47 | LOW | **Limite do webhook (A-8) conta sem índice e a `webhook_inbox` não tem retenção** — a contagem filtra `body->dataId`, `error` e `received_at` linha a linha entre as do provedor, a cada notificação de id ainda desconhecido; o custo cresce com a inbox | revisão independente de `a89c0e1` (EXPLAIN: só `provider` usa índice) | volume baixo hoje; só id desconhecido paga a contagem | índice parcial/coluna própria e retenção exigem migration — decisão futura |
 | R-48 | LOW | **`options=-c TimeZone=UTC` (A-6) pode ser recusado por poolers** (PgBouncer e similares: "unsupported startup parameter"), derrubando a conexão inteira; o readiness só mostraria `DATABASE_CONNECTION` | revisão independente de `a89c0e1`; não testado | banco direto aceita (testado); readiness `DATABASE_TIMEZONE` confere o fuso efetivo | conferir no provedor escolhido (Neon/Supabase/VPS) antes de produção |
 | R-49 | LOW | **A-7 só bloqueia com a homologação declarada** — credencial `APP_USR-` de conta de TESTE sem `MP_EXPECTED_ENVIRONMENT=homologation` aparece READY em produção (o prefixo não distingue teste de produção) | revisão independente de `a89c0e1`; `tests/db/checkout-pro-homolog-fixes.test.ts` (A-7) | detalhe do item avisa que a conta é conferida pelo id (`MP_EXPECTED_ACCOUNT_ID`) | conferir a conta pelo id na ativação de produção |
+
+## Adicionados em 09/10
+
+| ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
+|---|---|---|---|---|---|
+| R-41 | LOW | **Patch em código compilado de terceiro** (`patches/next@15.5.25.patch`: backport de facebook/react#35494 no React embutido no Next) — atualizar o Next sem rever o patch o perde (pnpm recusa aplicar em versão diferente) ou o aplica a uma base que já mudou | `package.json` `pnpm.patchedDependencies`; lockfile `patchedDependencies` com hash | Patch mínimo (+9 linhas × 10 arquivos, idêntico ao commit oficial); teste `tests/regression/react-hydration-replay.test.ts` falha se o React embutido não restaurar o cursor | Ao migrar para Next com React ≥ 19.3 embutido (ex.: Next 16.4, versão principal — só por proposta), remover `patches/` e `patchedDependencies` e manter o teste |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.
