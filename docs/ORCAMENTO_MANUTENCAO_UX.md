@@ -72,8 +72,8 @@ banco; 30/h por IP confiável, 15/h por e-mail), separado da cota de **criação
 consultado antes da cota de criação e devolve o número mesmo com ela esgotada (resposta perdida no 5º pedido da hora); o teste da trava (A1) espera pela sessão bloqueada pela própria transação (`pg_blocking_pids`), não por
 qualquer espera do banco; testes da camada de ações (`tests/db/quote-actions.test.ts`) provam a ligação do A5 e do Origin.
 
-**Decisão pendente do dono (R-72):** o limite reduz volume, mas um único pedido com o e-mail de outra pessoa ainda aparece
-na consulta dela. Recomendação: pedido ainda não analisado aparece na consulta só como "aguardando análise", sem os textos,
-até a equipe abrir o orçamento.
+**R-72 — decisão do dono (10/10), feita em PR próprio:** o limite reduz volume, mas um único pedido com o e-mail de outra
+pessoa aparecia na consulta dela. Agora o que o visitante escreveu (observações, itens descritos à mão, nome e empresa) só
+aparece na consulta depois que a equipe ENVIA o orçamento (`docs/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`).
 
 Rollback: reverter os commits da revisão (sem migration; os limites são em memória).
