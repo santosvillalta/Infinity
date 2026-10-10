@@ -75,7 +75,7 @@ function Filters({ f, categories, products }: { f: PeriodInput; categories: { id
     <nav aria-label="Período" className="flex flex-wrap gap-1">{PRESETS.filter((p) => p !== "personalizado").map((p) => (
       <Link key={p} href={`/admin${qs(f, { periodo: p })}`} aria-current={f.periodo === p ? "page" : undefined}
         className={cn("inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8", f.periodo === p ? "bg-ad-accent font-medium text-ad-on-accent" : "text-ad-muted hover:bg-ad-subtle hover:text-ad-ink")}>{PRESET_LABEL[p]}</Link>))}</nav>
-    {/* prévia UI/UX: o avançado fica atrás de "Mais filtros" (docs/06 §2); abre sozinho quando há filtro em uso */}
+    {/* prévia UI/UX: o avançado fica atrás de "Mais filtros" (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §2); abre sozinho quando há filtro em uso */}
     <details open={Boolean(f.de || f.ate || (f.canal && f.canal !== "all") || f.categoria || f.produto)} className="group">
     <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-sm text-ad-ink-2 hover:bg-ad-subtle sm:min-h-8 [&::-webkit-details-marker]:hidden">
       <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />Mais filtros<span className="text-xs text-ad-muted">(datas, canal, categoria, produto)</span></summary>

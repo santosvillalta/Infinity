@@ -1,5 +1,7 @@
 # Prévia UI/UX integrada à `main` — impacto, falhas e rollback
 
+> [Índice da documentação](../README.md) › **Funcionalidades**
+
 > Branch `claude/uiux-preview-integration`, base `main` `da25036` (10/10/2026). Origem: patch local da sessão
 > "Revisão UI/UX" (commits `fff8ecb` e `0106b63`, feitos sobre a `main` antiga `e8d483a`), nunca publicado antes.
 > Mudança **só de apresentação**. Escrito antes do merge, como pede a regra de segurança do `CLAUDE.md`
@@ -18,7 +20,7 @@
 | 7 | Mesma marca na loja e no painel | `components/store/brand.tsx`, `shell.tsx` |
 | 8 | Página "não encontrada" em português (dentro da loja e na raiz) | `(storefront)/not-found.tsx`, `app/not-found.tsx` |
 | 9 | Barra de compra do celular desde o início da página de produto; WhatsApp acima das barras fixas | `product/purchase-panel.tsx`, `whatsapp-fab.tsx`, `cart/sticky-total-bar.tsx`, `globals.css` |
-| 10 | Checkout em modo foco (cabeçalho e rodapé mínimos; convite de conta compacto) | `site-header.tsx`, `focus-aware.tsx`, `(storefront)/layout.tsx`, `checkout/checkout-flow.tsx` (só o convite da etapa 1) |
+| 10 | Checkout em modo foco (cabeçalho e rodapé mínimos); convite de conta mantido, com a explicação de como o cliente sem conta acompanha o pedido | `site-header.tsx`, `focus-aware.tsx`, `(storefront)/layout.tsx`, `checkout/checkout-flow.tsx` (só o convite da etapa 1) |
 | 11 | Foto que falha vira a ilustração da peça | `safe-img.tsx`, `product-tile.tsx`, `product-gallery.tsx`, `carrinho/page.tsx` |
 
 Não muda: nenhum service, server action, schema, migration, `config/`, job, webhook, integração, cálculo de preço,
@@ -34,10 +36,15 @@ frete, estoque, reserva, cobrança ou estorno; nenhuma regra de permissão (o se
 5. **"Para fazer agora"**: na prévia, falha ao ler as contagens virava `{}` e a faixa dizia "Tudo em dia". Agora a
    falha mostra um aviso neutro e "Tudo em dia" vale só para as filas que a pessoa acompanha (teste em
    `components/admin/__tests__/todo-model.test.ts`, vermelho na lógica da prévia, verde agora).
+6. **Convite do checkout** (decisão do dono, 10/10): a prévia encolhia o convite para uma linha com botão secundário.
+   Ficou o convite original (vantagens + botão principal "Entrar ou criar conta") e, abaixo de "Ou continue sem
+   cadastro.", o que existe para quem não entra: e-mails do pedido (recebido, pagamento aprovado, envio, entrega,
+   cancelamento, estorno), consulta em "Meus pedidos" com número + código por e-mail, e conta com o mesmo e-mail
+   para pedir cancelamento ou devolução.
 
 ## 3. Análise de impacto
 
-- **Checkout**: `checkout-flow.tsx` muda só o JSX do convite "Entre na sua conta" (mesmos textos que o
+- **Checkout**: `checkout-flow.tsx` só acrescenta texto ao convite "Entre na sua conta" (mantém os textos que o
   `conta.spec` procura). Estado, validação, ações, envio, Checkout Pro e criação do pedido não mudam.
   O cabeçalho em modo foco é escolhido pela rota (`usePathname`, também no HTML do servidor). Saídas mantidas:
   marca → início, "Voltar ao carrinho" e o rodapé curto (trocas, privacidade, envio, atendimento em nova aba).

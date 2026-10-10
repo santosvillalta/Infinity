@@ -7,7 +7,7 @@ import { FieldLabel, inputClass, Button, Alert } from "./ui";
 type Opt = { id: string; name: string };
 type Values = Partial<Record<string, string | number | boolean | null>>;
 
-/** Grupo recolhível (prévia UI/UX): o avançado fica atrás de um título claro (docs/06 §2 — "mais opções"). */
+/** Grupo recolhível (prévia UI/UX): o avançado fica atrás de um título claro (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §2 — "mais opções"). */
 function Group({ title, hint, children, open = false }: { title: string; hint: string; children: React.ReactNode; open?: boolean }) {
   return (
     <details open={open} className="group rounded-xl border border-ad-line bg-ad-raised md:col-span-2">
