@@ -26,6 +26,8 @@ import { quoteQueue } from "@/modules/quotes/quotes.service";
 import { openPaymentExceptionSummary } from "@/modules/payments/payment-exceptions.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
+import { checkoutSessionAttentionCounts } from "@/modules/payments/checkout-sessions.service";
+import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
 import { pendingAfterSalesCount, activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { orderStatusLabels, paymentMethodLabels, paymentStatusLabels, productStatusLabels, quoteStatusLabels, readinessStatusLabels, shipmentStatusLabels } from "@config/labels";
 import { runReadiness } from "@/modules/ops/readiness";
@@ -354,18 +356,23 @@ const lacunasDeCusto: ReadTool<typeof lacunasInput> = {
 
 const excecoesFinanceiras: ReadTool<typeof noArgs> = {
   name: "excecoes_financeiras",
-  purpose: "Exceções financeiras JÁ registradas que precisam de atenção: pagamentos recebidos fora do fluxo normal, cobranças e estornos com resultado não confirmado.",
+  purpose: "Exceções financeiras JÁ registradas que precisam de atenção: pagamentos recebidos fora do fluxo normal, cobranças e estornos com resultado não confirmado, e pendências do Checkout Pro (Mercado Pago): pagamento sem confirmação, cobrança retida e disputa.",
   argsHelp: "sem argumentos",
-  permission: { all: ["orders.read"] }, sources: ["payment_exceptions", "payments", "payment_refunds"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  permission: { all: ["orders.read"] }, sources: ["payment_exceptions", "payments", "payment_refunds", "checkout_sessions", "checkout_charge_observations"], timeoutMs: AI_CHAT.toolTimeoutMs,
   input: noArgs,
   async run({ user, now }) {
-    const [ex, cobr, est] = await Promise.all([openPaymentExceptionSummary(MAX_ROWS), unconfirmedPaymentCount(), hasPermission(user, "refunds.execute") ? unconfirmedRefundCount() : Promise.resolve(null)]);
+    const [ex, cobr, est, cs, cc] = await Promise.all([openPaymentExceptionSummary(MAX_ROWS), unconfirmedPaymentCount(), hasPermission(user, "refunds.execute") ? unconfirmedRefundCount() : Promise.resolve(null),
+      checkoutSessionAttentionCounts(), checkoutChargeAttentionCounts()]);
     const label = (k: string) => PAYMENT_EXCEPTION_LABEL[k as PaymentExceptionKind]?.title ?? k;
     const per = `situação em ${fmtDate(now)}`;
     const m: ToolMetric[] = [{ key: "excecoes_abertas", label: "Exceções de pagamento abertas", value: fmtInt(ex.total), kind: "count", family: "excecoes", period: per }];
     for (const k of ex.byKind) m.push({ key: `excecao_${k.kind}`, label: label(k.kind), value: fmtInt(k.count), kind: "count", family: "excecoes", period: per });
     m.push({ key: "cobrancas_nao_confirmadas", label: "Cobranças com resultado não confirmado", value: fmtInt(cobr), kind: "count", family: "excecoes", period: per });
     if (est !== null) m.push({ key: "estornos_nao_confirmados", label: "Estornos com resultado não confirmado", value: fmtInt(est), kind: "count", family: "estorno", period: per });
+    // Checkout Pro — as mesmas contagens do item CHECKOUT_PRO_PENDING da tela de status (sem efeito automático)
+    m.push({ key: "checkout_pro_sem_confirmacao", label: "Checkout Pro: pagamento sem confirmação ou conta/ambiente divergente", value: fmtInt(cs.unknown + cs.envMismatch), kind: "count", family: "excecoes", period: per },
+      { key: "checkout_pro_retidas", label: "Checkout Pro: cobranças retidas sem efeito", value: fmtInt(cc.held), kind: "count", family: "excecoes", period: per },
+      { key: "checkout_pro_disputas", label: "Checkout Pro: cobranças em disputa no Mercado Pago", value: fmtInt(cc.disputes), kind: "count", family: "excecoes", period: per });
     const rows = ex.items.map((i) => [`#${i.orderNumber}`, label(i.kind), fmtDate(i.openedAt)]);
     return { title: "Exceções financeiras registradas", period: { label: per }, metrics: m,
       table: table(["Pedido", "Exceção", "Aberta em"], rows, ex.total),

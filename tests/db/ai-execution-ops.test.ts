@@ -22,6 +22,7 @@ import type { AiInsightProvider, AiInterpretRequest } from "@/modules/ai/ports/a
 import { askAi, type ChatResult } from "@/modules/ai/agent/chat.service";
 import { getProposalView, type ProposalView } from "@/modules/ai/agent/proposals.service";
 import { confirmProposal, setExecutorHooksForTests } from "@/modules/ai/actions/executor";
+import { changeQuoteStatus, changeQuoteStatusTx } from "@/modules/quotes/quotes.service";
 
 type Plan = { ferramenta: string; argumentos: Record<string, unknown> };
 class Scripted implements AiInsightProvider {
@@ -162,6 +163,22 @@ describe("AI-07 — cancelar pedido é SÓ prévia (decisão do dono)", () => {
     const v = await propose(`Cancele o pedido ${o.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: o.number } });
     expect(v.blockers.map((b) => b.code)).toContain("paid");
   });
+
+  it("Checkout Pro (integração com a main): link aberto ⇒ prévia diz fim da vigência + consulta; criação não confirmada ⇒ bloqueio como na tela do pedido", async () => {
+    // toda sessão nasce `creating` (trigger da main); depois avança como o serviço faria
+    const session = async (orderId: string, state: "creating" | "open") => { const id = randomUUID();
+      await db.checkoutSession.create({ data: { id, orderId, gateway: "fixture", state: "creating", amountCents: 20000, methods: ["credit_card", "pix"], idempotencyKey: `cps-${id}`,
+        externalReference: `INFS-AI-${id}`, expectedEnvironment: "homologation", expectedAccountId: "100200300", termEndsAt: new Date(Date.now() + 1_800_000) } });
+      if (state === "open") await db.checkoutSession.update({ where: { id }, data: { state, preferenceId: `pref-${id}`, checkoutUrl: "https://checkout.example.test/p", envCheck: "match" } }); };
+    const open = await order("awaiting_payment"); await session(open.id, "open");
+    const v = await propose(`Cancele o pedido ${open.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: open.number } });
+    expect(v.blockers).toEqual([]);
+    expect(v.warnings.find((w) => w.code === "best_effort")?.message).toMatch(/link de pagamento do Mercado Pago.*consulta de volta/);
+    expect(JSON.stringify(v.preview.table)).toMatch(/Mercado Pago \(Checkout Pro\) — fim da vigência do link pedido e consulta de volta/);
+    const unknown = await order("awaiting_payment"); await session(unknown.id, "creating");   // criação ainda não confirmada
+    const u = await propose(`Cancele o pedido ${unknown.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: unknown.number } });
+    expect(u.blockers.map((b) => b.code)).toContain("unknown_checkout");
+  });
 });
 
 describe("AI-07 — etapa do orçamento", () => {
@@ -187,5 +204,35 @@ describe("AI-07 — etapa do orçamento", () => {
     setExecutorHooksForTests({ afterClaim: async () => { await db.quote.update({ where: { id: q.id }, data: { adminNotes: "editado no painel" } }); } });
     expect(await confirm(v)).toMatchObject({ outcome: "changed", code: "changed_transaction" });
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("new_");
+  });
+});
+
+describe("Integração com a main — mudança de etapa junta a trava (AI-07) e o estado visto (SEC-01/F4)", () => {
+  it("cliente aceita enquanto o painel recusa: o painel ESPERA a trava, vê 'aceito' ≠ 'enviado' (visto) e recebe conflito — o aceite nunca é sobrescrito", async () => {
+    const q = await db.quote.create({ data: { name: "Cliente Corrida", email: "corrida@exemplo.com", phone: "11999990002", kind: "products", status: "sent" } });
+    let locked!: () => void; const holding = new Promise<void>((ok) => { locked = ok; });
+    // "aceite do cliente" em curso: trava o orçamento, demora e grava `accepted`
+    const accept = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM quotes WHERE id = ${q.id}::uuid FOR UPDATE`; locked();
+      await new Promise((ok) => setTimeout(ok, 400));
+      await tx.quote.update({ where: { id: q.id }, data: { status: "accepted" } });
+    }, { timeout: 10_000 });
+    await holding;
+    // o painel leu "enviado" (expectedFrom) e decide recusar — sent → rejected e accepted → rejected são transições válidas
+    const reject = changeQuoteStatus(admin, q.id, "rejected", undefined, { expectedFrom: "sent" });
+    await accept;
+    await expect(reject).rejects.toThrow(/O orçamento mudou enquanto a decisão era gravada/);
+    expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("accepted");
+    expect(await db.auditLog.count({ where: { action: "quote.status.rejected", entityId: q.id } })).toBe(0);
+  });
+
+  it("tela antiga (estado visto diferente) é recusada antes; a transação também recusa estado visto divergente (caminho da IA)", async () => {
+    const q = await db.quote.create({ data: { name: "Cliente Visto", email: "visto@exemplo.com", phone: "11999990003", kind: "products", status: "in_progress" } });
+    await expect(changeQuoteStatus(admin, q.id, "rejected", undefined, { expectedFrom: "new_" })).rejects.toThrow(/mudou desde que você abriu a página/);
+    await expect(db.$transaction((tx) => changeQuoteStatusTx(tx, admin, q.id, "rejected", "teste", { expectedFrom: "new_" }))).rejects.toThrow(/mudou enquanto a decisão era gravada/);
+    expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("in_progress");
+    // estado visto certo: grava e audita uma vez
+    expect(await db.$transaction((tx) => changeQuoteStatusTx(tx, admin, q.id, "rejected", "teste", { expectedFrom: "in_progress" }))).toEqual({ changed: true });
+    expect(await db.auditLog.count({ where: { action: "quote.status.rejected", entityId: q.id } })).toBe(1);
   });
 });

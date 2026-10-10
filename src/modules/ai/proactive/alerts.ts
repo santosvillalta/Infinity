@@ -16,6 +16,8 @@ import { lateToShipOrders, periodTotals } from "@/modules/insights/insights.serv
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
+import { checkoutSessionAttentionCounts } from "@/modules/payments/checkout-sessions.service";
+import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
 import { pendingAfterSalesCount } from "@/modules/after-sales/after-sales.service";
 import { supportQueueSummary } from "@/modules/support/support.service";
 import { fmtInt, fmtMoney, fmtPct } from "@/modules/ai/agent/periods";
@@ -52,12 +54,19 @@ export async function proactiveAlerts(user: SessionUser, now = new Date()): Prom
       return r.total ? { code: "late_orders", severity: "importante", title: `${fmtInt(r.total)} pedido(s) com despacho atrasado`, detail: "O prazo de despacho configurado venceu e ainda não houve postagem.", href: "/admin/operacao?filtro=atrasados", ask: "Quais pedidos precisam de atenção?" } : null;
     });
     await tryAlert("money_unconfirmed", async () => {
-      const [pay, exc] = await Promise.all([unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+      // Checkout Pro (a forma de pagamento da loja): as MESMAS contagens do item CHECKOUT_PRO_PENDING da tela de status —
+      // criação não confirmada, conta/ambiente divergente, cobrança retida sem efeito e disputa aberta. "Prazo vencido" fica
+      // de fora (é o fim normal de link não pago; a tela de status continua mostrando).
+      const [pay, exc, cs, cc] = await Promise.all([unconfirmedPaymentCount(), openPaymentExceptionCount(), checkoutSessionAttentionCounts(), checkoutChargeAttentionCounts()]);
       const ref = can("refunds.execute") ? await unconfirmedRefundCount() : 0;
-      const n = pay + exc + ref;
+      const cpSessions = cs.unknown + cs.envMismatch;
+      const n = pay + exc + ref + cpSessions + cc.held + cc.disputes;
       return n ? { code: "money_unconfirmed", severity: "importante", title: `${fmtInt(n)} situação(ões) de dinheiro exigem conferência`,
-        detail: [pay ? `${fmtInt(pay)} cobrança(s) com resultado não confirmado` : "", exc ? `${fmtInt(exc)} pagamento(s) recebido(s) fora do fluxo normal` : "", ref ? `${fmtInt(ref)} estorno(s) não confirmado(s)` : ""].filter(Boolean).join("; ") + ". O assistente só consulta: resolva na tela de pedidos.",
-        href: "/admin/pedidos?pagamento=excecao", ask: "Quais exceções financeiras estão abertas?" } : null;
+        detail: [pay ? `${fmtInt(pay)} cobrança(s) com resultado não confirmado` : "", exc ? `${fmtInt(exc)} pagamento(s) recebido(s) fora do fluxo normal` : "",
+          ref ? `${fmtInt(ref)} estorno(s) não confirmado(s)` : "", cpSessions ? `${fmtInt(cpSessions)} pagamento(s) pelo Mercado Pago (Checkout Pro) sem confirmação ou com conta/ambiente divergente` : "",
+          cc.held ? `${fmtInt(cc.held)} cobrança(s) do Checkout Pro retida(s) sem efeito` : "", cc.disputes ? `${fmtInt(cc.disputes)} cobrança(s) em disputa no Mercado Pago (expedição bloqueada)` : ""]
+          .filter(Boolean).join("; ") + ". O assistente só consulta: resolva na tela do pedido (e, no Checkout Pro, no painel do Mercado Pago).",
+        href: exc || pay || ref || !can("settings.write") ? "/admin/pedidos?pagamento=excecao" : "/admin/status", ask: "Quais exceções financeiras estão abertas?" } : null;
     });
     await tryAlert("after_sales", async () => {
       const n = await pendingAfterSalesCount();

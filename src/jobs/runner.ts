@@ -16,8 +16,10 @@ import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
-import { purgeAiHistory } from "@/modules/ai/agent/chat.service";
-import { reconcileAiProposals } from "@/modules/ai/actions/executor";
+// Infinity AI: carregada só quando o job da IA roda (import sob demanda, cacheado pelo Node depois da 1ª vez) — o worker
+// e quem importa a lista de jobs não pagam o grafo inteiro do agente (a IA vem desligada por padrão).
+const purgeAiHistory = async () => (await import("@/modules/ai/agent/chat.service")).purgeAiHistory();
+const reconcileAiProposals = async () => (await import("@/modules/ai/actions/executor")).reconcileAiProposals();
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
 

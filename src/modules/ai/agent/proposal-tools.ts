@@ -16,6 +16,7 @@ import { promotionLimits } from "@config/promotions";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { canTransition } from "@config/order-status";
 import { canQuoteTransition } from "@config/quote-status";
+import { BLOCKING_SESSION_STATES } from "@config/checkout-pro";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
@@ -631,28 +632,36 @@ const cancelarPedido: ProposalTool<typeof cancelInput> = {
     const t = await docTarget(ctx, a.numero, a.usar_pedido_da_tela, "pedido", orderByNumber, orderById);
     if (isOutcome(t)) return t;
     const o = t.doc;
-    const [reservations, pay] = await Promise.all([
+    // Checkout Pro (a forma de pagamento da loja): mesmas sessões que o cancelamento do painel acompanha (`cancelOrderPayment`)
+    const [reservations, pay, sessions] = await Promise.all([
       db.stockReservation.count({ where: { orderId: o.id, status: "active" } }),
       db.payment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { method: true, status: true, creationStatus: true } }),
+      db.checkoutSession.findMany({ where: { orderId: o.id, state: { in: [...BLOCKING_SESSION_STATES] } }, orderBy: { createdAt: "asc" }, select: { state: true } }),
     ]);
     const blockers: Issue[] = []; const warnings: Issue[] = [];
     if (o.status === "paid" || o.status === "preparing") blockers.push({ code: "paid", message: "Pedido PAGO: cancelar exige estorno do pagamento, que o assistente não executa. Use a tela do pedido." });
     else if (o.status !== "awaiting_payment") blockers.push({ code: "status", message: `Pedido "${ORDER_LABEL(o.status)}" não pode ser cancelado por aqui (máquina de estados).` });
     if (pay && (pay.creationStatus === "unknown" || pay.creationStatus === "requesting")) blockers.push({ code: "unknown_charge", message: "A cobrança deste pedido tem resultado ainda não confirmado: a tela do pedido recusa o cancelamento até a conciliação." });
+    if (sessions.some((x) => x.state === "creating" || x.state === "unknown"))
+      blockers.push({ code: "unknown_checkout", message: "O pagamento pelo Mercado Pago (Checkout Pro) deste pedido ainda não foi confirmado: a tela do pedido recusa o cancelamento até “Verificar no Mercado Pago”." });
     warnings.push({ code: "customer_email", message: "O cliente recebe e-mail de pedido cancelado." },
-      { code: "best_effort", message: "A cobrança pendente é encerrada no provedor por melhor esforço: se o cliente pagar mesmo assim, o sistema registra como exceção (pagamento em pedido cancelado)." });
+      sessions.length
+        ? { code: "best_effort", message: "O link de pagamento do Mercado Pago recebe pedido de fim de vigência e as cobranças pendentes, de cancelamento — por melhor esforço, com consulta de volta (nada é dado como encerrado sem a consulta). Se o cliente pagar mesmo assim, o sistema registra como exceção (pagamento em pedido cancelado)." }
+        : { code: "best_effort", message: "A cobrança pendente é encerrada no provedor por melhor esforço: se o cliente pagar mesmo assim, o sistema registra como exceção (pagamento em pedido cancelado)." });
+    const chargeRow = sessions.length ? `Mercado Pago (Checkout Pro) — fim da vigência do link pedido e consulta de volta (melhor esforço)`
+      : pay ? `${pay.method === "pix" ? "PIX" : pay.method} — encerrada no provedor (melhor esforço)` : "nenhuma registrada";
     if (t.viaScreen) warnings.unshift(viaScreenDoc(t.viaScreen));
     return {
       kind: "ready",
       targets: [{ type: "order", id: o.id, sku: "", label: `Pedido #${o.number}` }],
       params: { numero: Number(o.number) },
-      observed: { orderId: o.id, status: o.status, reservations, payment: pay ? `${pay.method}:${pay.status}:${pay.creationStatus}` : null },
+      observed: { orderId: o.id, status: o.status, reservations, payment: pay ? `${pay.method}:${pay.status}:${pay.creationStatus}` : null, checkoutSessions: sessions.map((x) => x.state) },
       preview: {
         action: "Cancelar pedido (prévia — feito na tela do pedido)",
         summary: `Prévia do cancelamento do pedido #${o.number} (${ORDER_LABEL(o.status)}).`,
         facts: [{ label: "Pedido", value: `#${o.number}` }, { label: "Total", value: fmtMoney(o.totalCents) }],
         table: { caption: "O que aconteceria ao cancelar", columns: ["Efeito", "Detalhe"], rows: [["Situação", `${ORDER_LABEL(o.status)} → Cancelado`], ["Reservas de estoque liberadas", fmtInt(reservations)],
-          ["Cobrança", pay ? `${pay.method === "pix" ? "PIX" : pay.method} — encerrada no provedor (melhor esforço)` : "nenhuma registrada"], ["Cliente", "recebe e-mail de cancelamento"]] },
+          ["Cobrança", chargeRow], ["Cliente", "recebe e-mail de cancelamento"]] },
         missing: [], link: { label: `Abrir o pedido #${o.number} para cancelar`, href: `/admin/pedidos/${o.id}` },
         conditions: ["Esta é só uma prévia: o cancelamento é irreversível e feito pela pessoa na tela do pedido, que revalida tudo com o pedido travado."],
       },

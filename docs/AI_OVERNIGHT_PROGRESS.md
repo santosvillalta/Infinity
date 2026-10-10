@@ -232,3 +232,25 @@ nunca executam; fuzzing determinístico (300 argumentos por leitura, 150 por pro
   `EPERM` só na cópia `standalone` (symlink sem permissão no Windows) — o bundle usado no teste é o novo.
 - **Limites honestos:** R-61 aberto (o adapter real nunca foi chamado); tudo provado com provedor falso/simulador em
   banco descartável; nada foi para `main` nem para produção; nenhum merge.
+
+## 5. Integração com a `main` (10/10/2026, branch `claude/infinity-ai-integration`, sem merge)
+
+Pedido do dono, coordenado pela sessão "Arquiteto chat continuidade": deixar a IA pronta para entrar na `main` sem
+quebrar nada. A branch nasce de `claude/infinity-ai-complete` (`851481b`) e incorpora a `main` por merge (sem rebase).
+
+**Análise de impacto e rollback.** Com a IA desligada (padrão), o que muda para a loja são as travas que a execução
+precisa (§7.1) nos services de preço, custo, promoção, estoque, pedidos e orçamentos — já cobertas pelas suítes da loja
+e da IA — e dois jobs novos que só leem/expiram dados da IA. Rollback: reverter o merge; schema pelos down scripts
+fail-closed em `docs/rollback/2026102[3-7]*` (ordem inversa; cada um recusa se a seguinte estiver aplicada ou se houver
+evidência de execução).
+
+| Ponto | O que foi feito |
+|---|---|
+| Trava repetida dos jobs | `checkout-pro` mantém 22_009 (main); `purge-ai-history` 22_101 e `reconcile-ai-proposals` 22_102 (faixa própria da IA); teste falha com lockKey ou nome repetido |
+| Migrations | `ai_*` de 20261010–20261016 (datas iguais às do R-38 e do Checkout Pro) para **20261023–20261027**, mesma ordem, depois de `20261022120000_quote_viewer_sessions`; down scripts, verificações cruzadas, testes e docs renomeados; `migrate deploy` do zero num banco novo: 42/42 |
+| Orçamento | `changeQuoteStatusTx` junta a trava `FOR UPDATE` (AI-07) com o estado visto (`expectedFrom`, SEC-01/F4) e o `updateMany` condicional da main; a ação da IA passa o estado observado. Teste: aceite do cliente segurando a trava × recusa no painel ⇒ conflito, aceite preservado |
+| Riscos | R-41/R-42/R-43 do trilho ⇒ **R-61/R-62/R-63**; R-41 volta a ser o patch do Next |
+| E2E | ambiente da main intacto (cobrança direta, suíte `checkout-pro`); a IA (simulador) liga só nas suítes `main`/`all` |
+| Checkout Pro | prévia de `cancelar_pedido`: sessão com criação não confirmada bloqueia (como a tela do pedido); link aberto ⇒ "fim da vigência pedido + consulta de volta (melhor esforço)". Alerta "dinheiro a conferir" e leitura `excecoes_financeiras` incluem as contagens do item `CHECKOUT_PRO_PENDING` da tela de status (sessão sem confirmação/ambiente divergente, cobrança retida, disputa) — mesmas funções, sem regra nova |
+| Orçamento por código/e-mail, R-72 | a IA não toca o acesso público; a leitura de orçamento envia só número/etapa/datas/contagens (nunca texto escrito pelo visitante); trocar etapa pela IA tem o mesmo efeito do painel (sem e-mail) |
+| R-71 | a IA é só do painel (RBAC); nenhum código da IA monta `ownedOrderIds` nem acesso a pedido |

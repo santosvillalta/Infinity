@@ -92,4 +92,18 @@ describe("AI-09 — alertas proativos", () => {
     expect(f).toContain("sales_drop"); expect(f).not.toContain("margin_drop");      // margem exige também costs.read
     expect(f).not.toContain("ai_review");                                            // sem ai.query
   });
+
+  it("Checkout Pro (integração com a main): cobrança retida e disputa entram em 'dinheiro a conferir', com as contagens da tela de status", async () => {
+    const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
+    const customer = await db.customer.create({ data: { name: "Cliente CP", email: `cp-${randomUUID()}@teste.local` } });
+    const o = await db.order.create({ data: { channelId: site.id, customerId: customer.id, status: "awaiting_payment", subtotalCents: 100, totalCents: 100, customerSnapshot: {}, shippingAddress: {} } });
+    const id = randomUUID();
+    await db.checkoutSession.create({ data: { id, orderId: o.id, gateway: "fixture", state: "creating", amountCents: 100, methods: ["credit_card", "pix"], idempotencyKey: `cps-${id}`,
+      externalReference: `INFS-AI-${id}`, expectedEnvironment: "homologation", expectedAccountId: "100200300", termEndsAt: new Date(Date.now() + 1_800_000) } });
+    await db.checkoutChargeObservation.create({ data: { externalId: "9100000001", sessionId: id, orderId: o.id, verdict: "held_amount", verdictDetail: "teste", firstSource: "job", lastSource: "job" } });
+    await db.checkoutChargeObservation.create({ data: { externalId: "9100000002", sessionId: id, orderId: o.id, verdict: "held_amount", verdictDetail: "teste", firstSource: "job", lastSource: "job", disputeOpen: true, disputeKind: "in_mediation" } });
+    const money = (await proactiveAlerts(admin)).find((x) => x.code === "money_unconfirmed");
+    expect(money?.detail).toMatch(/2 cobrança\(s\) do Checkout Pro retida\(s\) sem efeito/);
+    expect(money?.detail).toMatch(/1 cobrança\(s\) em disputa no Mercado Pago/);
+  });
 });
