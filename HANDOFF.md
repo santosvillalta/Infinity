@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 17:10 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 19:50 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 0. QUEM CONDUZ AGORA (atualizado 14:50 UTC)
 
@@ -69,6 +69,20 @@ Demo validada no Docker real (nuvem): setup idempotente, app saudável, worker; 
 orçamento nº 1, health). `127.0.0.1` recusa orçamento (Origin) e o login do painel FUNCIONA (guia corrigido).
 
 ## 2. Feito e validado
+
+**DECISÕES DO DONO (~19:45 UTC):**
+1. **#27: manter** (integrado fora da ordem; não reverter).
+2. **R-52: em PRODUÇÃO, recusar subir sem política de IP**, com mensagem que diga exatamente qual variável preencher; em
+   desenvolvimento, testes e demonstração local nada muda. Implementação: guarda na inicialização do servidor web
+   (`src/instrumentation.ts`), não no `parseEnv` (a readiness e os scripts precisam continuar rodando para relatar).
+   Merge com o mesmo critério do R-82 (dito ao dono; ele pode reservar o merge para si).
+3. **R-82: autorizado** com o critério de sempre (revisão independente sem BLOQUEANTE/ALTA + CI verde no último commit).
+**Coordenação:** em paralelo, PR **#29** (melhorias visuais de UI/UX; aguarda aprovação visual do dono; mexe só em
+telas/componentes, `tests/e2e/checkout.spec.ts` e cria `docs/UIUX_PREVIEW_INTEGRATION.md` NO TOPO de `docs/` — depois da
+reorganização, deveria ir para `docs/03-funcionalidades/` com linha no índice `docs/README.md`; `check-doc-links.py` não
+reclama, o padrão do índice sim) e a integração da **Infinity AI** (PR em rascunho, sem merge). A bateria final e a revisão do
+sistema inteiro valem para a `main` atual (`a401ea6`); **antes do lançamento, refazer a bateria final depois que #29 e IA
+entrarem.** Revisão do sistema: 3 revisores rodando desde ~19:40 (pagamento; acesso e dados pessoais; prontidão).
 
 **17:08 UTC — #28 integrado (`a401ea6`). FILA APROVADA CONCLUÍDA** (#26, #27, #25, #28). Revisão de `45913d5`: CORREÇÃO
 OBRIGATÓRIA (verificador de links com OK falso — só olhava algumas extensões; menções velhas em `.env*.example` e
