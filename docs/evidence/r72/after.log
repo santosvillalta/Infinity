@@ -1,0 +1,7 @@
+# R-72 (resíduo) — depois: o texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento
+# comando: pnpm vitest run tests/db/r72-quote-pending-view.test.ts
+
+## DEPOIS
+ ✓ tests/db/r72-quote-pending-view.test.ts (3 tests) 1838ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
