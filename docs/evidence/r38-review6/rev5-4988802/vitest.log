@@ -1,0 +1,728 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/r38-review4.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo APROVADO 100, nova solicitação de 40 recusada: evidência gravada; pagamento/pedido estornados, estoque 1×, expedição recusada — inclusive depois do job; zero POST
+[e-mail:dev] para=ev-100.2a8706@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo APROVADO 100, nova solicitação de 40 recusada: evidência gravada; pagamento/pedido estornados, estoque 1×, expedição recusada — inclusive depois do job; zero POST
+[e-mail:dev] para=ev-100.2a8706@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo APROVADO 100, nova solicitação de 40 recusada: evidência gravada; pagamento/pedido estornados, estoque 1×, expedição recusada — inclusive depois do job; zero POST
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:91:27
+
+  88 expect(await order(o.orderId)).toMatchObject({ status: "refunded" });
+  89 expect(await movements(o.orderId, "cancellation")).toBe(sales);
+  90 await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow();
+→ 91 await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 1: expedição bloqueada — estorno do pagamento ainda não convergiu (payment_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+[e-mail:dev] para=ev-proc.2cee20@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+[e-mail:dev] para=ev-proc.2cee20@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 2: expedição bloqueada — estorno do pagamento ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 2: expedição bloqueada — estorno do pagamento ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido)
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > local 40 concluído + externo 60, nova solicitação de 10 recusada: evidência gravada; pagamento estornado por inteiro e pedido estornado sem POST novo
+[e-mail:dev] para=ev-40-60.9959c3@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > local 40 concluído + externo 60, nova solicitação de 10 recusada: evidência gravada; pagamento estornado por inteiro e pedido estornado sem POST novo
+[e-mail:dev] para=ev-40-60.9959c3@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > local 40 concluído + externo 60, nova solicitação de 10 recusada: evidência gravada; pagamento estornado por inteiro e pedido estornado sem POST novo
+[e-mail:dev] para=ev-40-60.9959c3@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > local 40 concluído + externo 60, nova solicitação de 10 recusada: evidência gravada; pagamento estornado por inteiro e pedido estornado sem POST novo
+[e-mail:dev] para=ev-40-60.9959c3@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > divergência de valor descoberta DURANTE a solicitação recusada: revisão, valor informado e auditoria persistem; a próxima é recusada pelo bloqueio; reserva pelo maior
+[e-mail:dev] para=ev-div.2d022e@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > divergência de valor descoberta DURANTE a solicitação recusada: revisão, valor informado e auditoria persistem; a próxima é recusada pelo bloqueio; reserva pelo maior
+[e-mail:dev] para=ev-div.2d022e@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > divergência de valor descoberta DURANTE a solicitação recusada: revisão, valor informado e auditoria persistem; a próxima é recusada pelo bloqueio; reserva pelo maior
+[e-mail:dev] para=ev-div.2d022e@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação consulta ↔ pagamento: o pagamento-alvo muda DURANTE a consulta — a evidência fica no pagamento CONSULTADO, nunca no outro; a solicitação é recusada
+[e-mail:dev] para=ev-corr.cc6764@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação consulta ↔ pagamento: o pagamento-alvo muda DURANTE a consulta — a evidência fica no pagamento CONSULTADO, nunca no outro; a solicitação é recusada
+[e-mail:dev] para=ev-corr.cc6764@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST
+[e-mail:dev] para=ev-ext.296479@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST
+[e-mail:dev] para=ev-ext.296479@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST
+[e-mail:dev] para=ev-ext.296479@exemplo.com assunto=Pedido 6: reembolso iniciado
+
+stdout | tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST
+[e-mail:dev] para=ev-ext.296479@exemplo.com assunto=Pedido 6: reembolso concluído
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno gateway histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+[e-mail:dev] para=out-gateway.fd185d@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno gateway histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+[e-mail:dev] para=out-gateway.fd185d@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno gateway histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 7: expedição bloqueada — estorno do pagamento ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno gateway histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno manual histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+[e-mail:dev] para=out-manual.e7a46d@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno manual histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+[e-mail:dev] para=out-manual.e7a46d@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno manual histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 8: expedição bloqueada — estorno do pagamento ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > pago 100, estorno manual histórico concluído de 50 SEM id + a mesma operação aparece como id X aprovado 50: pagamento PARCIAL; pedido, cancelamento e estoque intactos; exposição 100 bloqueia
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+[e-mail:dev] para=out-maior.7cf67c@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+[e-mail:dev] para=out-maior.7cf67c@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+[e-mail:dev] para=out-maior.7cf67c@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+[e-mail:dev] para=out-maior.7cf67c@exemplo.com assunto=Pedido 9: reembolso concluído
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 9: expedição bloqueada — estorno do pagamento ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (possibly_fully_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > não regressão: estorno local com id COMPROVADO 40 + painel 60 = estornado por inteiro (operações distintas por identidade)
+[e-mail:dev] para=out-prov.a56ef2@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > não regressão: estorno local com id COMPROVADO 40 + painel 60 = estornado por inteiro (operações distintas por identidade)
+[e-mail:dev] para=out-prov.a56ef2@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > não regressão: estorno local com id COMPROVADO 40 + painel 60 = estornado por inteiro (operações distintas por identidade)
+[e-mail:dev] para=out-prov.a56ef2@exemplo.com assunto=Pedido 10: reembolso iniciado
+
+stdout | tests/db/r38-review4.test.ts > 2 — exposição conservadora NÃO é saída confirmada > não regressão: estorno local com id COMPROVADO 40 + painel 60 = estornado por inteiro (operações distintas por identidade)
+[e-mail:dev] para=out-prov.a56ef2@exemplo.com assunto=Pedido 10: reembolso concluído
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada
+[e-mail:dev] para=dur-pedido.dedd8c@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada
+[e-mail:dev] para=dur-pedido.dedd8c@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada
+prisma:error 
+Invalid `tx.order.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:236:20
+
+  233 if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
+  234 if (row.status === target) return { moved: false, responsible: true };
+  235 if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+→ 236 await tx.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t_crash_order)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:56:25
+
+  53 async function expectFulfillmentBlocked(orderId: string) {
+  54   await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55   await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+→ 56   await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 11: expedição bloqueada — estorno do pagamento ainda não convergiu (payment_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada
+prisma:error 
+Invalid `expect(db.shipment.create()` invocation in
+<worktree>/tests/db/r38-review4.test.ts:57:28
+
+  54 await expect(changeOrderStatus(admin, orderId, "preparing")).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  55 await expect(registerShipment(admin, orderId, { provider: "Transportadora", serviceName: "Envio" })).rejects.toThrow(REFUND_FULFILLMENT_BLOCK);
+  56 await expect(db.order.update({ where: { id: orderId }, data: { status: "preparing" } })).rejects.toThrow(/expedição bloqueada/);
+→ 57 await expect(db.shipment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "expedição bloqueada — estorno do pagamento do pedido ainda não convergiu (payment_refunded)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS da transição do pedido e ANTES do estoque: só o job devolve o estoque (1×)
+[e-mail:dev] para=dur-estoque.d2bd6e@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS da transição do pedido e ANTES do estoque: só o job devolve o estoque (1×)
+[e-mail:dev] para=dur-estoque.d2bd6e@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS da transição do pedido e ANTES do estoque: só o job devolve o estoque (1×)
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<worktree>/src/modules/inventory/inventory.service.ts:172:34
+
+  169 await tx.$queryRaw`SELECT id FROM stock_reservations WHERE id = ${r.id}::uuid FOR UPDATE`;
+  170 const already = await tx.inventoryMovement.findFirst({ where: { referenceType: "stock_reservation", referenceId: r.id, type: MovementType.cancellation } });
+  171 if (already) return;
+→ 172 await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t_crash_stock)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > mercadoria JÁ expedida + queda antes do pedido: o job estorna o pedido e NÃO devolve nada ao estoque
+[e-mail:dev] para=dur-exp.d8d5a5@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > mercadoria JÁ expedida + queda antes do pedido: o job estorna o pedido e NÃO devolve nada ao estoque
+[e-mail:dev] para=dur-exp.d8d5a5@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > mercadoria JÁ expedida + queda antes do pedido: o job estorna o pedido e NÃO devolve nada ao estoque
+[e-mail:dev] para=dur-exp.d8d5a5@exemplo.com assunto=Pedido 13 enviado
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > mercadoria JÁ expedida + queda antes do pedido: o job estorna o pedido e NÃO devolve nada ao estoque
+prisma:error 
+Invalid `tx.order.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:236:20
+
+  233 if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
+  234 if (row.status === target) return { moved: false, responsible: true };
+  235 if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+→ 236 await tx.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t_crash_ship)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > escritor DIRETO (SQL) que estorna o pagamento deixa a obrigação; sem prova ela fica RETIDA (pedido/estoque intactos, bloqueio mantido); quando a prova chega, o job converge
+[e-mail:dev] para=dur-sql.986e61@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > escritor DIRETO (SQL) que estorna o pagamento deixa a obrigação; sem prova ela fica RETIDA (pedido/estoque intactos, bloqueio mantido); quando a prova chega, o job converge
+[e-mail:dev] para=dur-sql.986e61@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > 2 já aplicados (parciais) antes de 2 pendentes, lote = 1: cada rodada converge um pendente; o trabalho feito não monopoliza
+[e-mail:dev] para=cv1.a82722@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > 2 já aplicados (parciais) antes de 2 pendentes, lote = 1: cada rodada converge um pendente; o trabalho feito não monopoliza
+[e-mail:dev] para=cv2.2a3c95@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > 2 já aplicados (parciais) antes de 2 pendentes, lote = 1: cada rodada converge um pendente; o trabalho feito não monopoliza
+[e-mail:dev] para=cv3.bd1992@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > 2 já aplicados (parciais) antes de 2 pendentes, lote = 1: cada rodada converge um pendente; o trabalho feito não monopoliza
+[e-mail:dev] para=cv4.c24f8c@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > falha recuperável no primeiro: fica visível (erros + contagem) e vai para o fim da fila; o seguinte converge; resolvida a falha, converge também
+[e-mail:dev] para=cv5.8268c5@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > falha recuperável no primeiro: fica visível (erros + contagem) e vai para o fim da fila; o seguinte converge; resolvida a falha, converge também
+[e-mail:dev] para=cv6.c6d2e1@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/r38-review4.test.ts > 4 — o job de convergência avança além do primeiro lote > falha recuperável no primeiro: fica visível (erros + contagem) e vai para o fim da fila; o seguinte converge; resolvida a falha, converge também
+prisma:error 
+Invalid `tx.payment.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:152:24
+
+  149 // desfazer aqui um estorno já confirmado pelo ledger (partially_refunded/refunded → approved seria regressão)
+  150 const regression = (ctx.source === "webhook" || ctx.source === "poll") && next === "approved" && (p.status === "partially_refunded" || p.status === "refunded");
+  151 if (p.status !== next && !regression) {
+→ 152   await tx.payment.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "falha recuperável simulada", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review4.test.ts > 5 — instrumento ENCERRADO não sai do servidor para o cliente > pix: estorno chega ANTES da aprovação local (pedido aguardando): sem QR/boleto na projeção; nova tentativa legítima mostra o NOVO instrumento
+[e-mail:dev] para=instr-pix.bcbd6c@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/r38-review4.test.ts > 5 — instrumento ENCERRADO não sai do servidor para o cliente > boleto: estorno chega ANTES da aprovação local (pedido aguardando): sem QR/boleto na projeção; nova tentativa legítima mostra o NOVO instrumento
+[e-mail:dev] para=instr-boleto.7058b2@exemplo.com assunto=Pedido 22 recebido
+
+ ❯ tests/db/r38-review4.test.ts (18 tests | 2 failed) 5770ms
+   ✓ 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo APROVADO 100, nova solicitação de 40 recusada: evidência gravada; pagamento/pedido estornados, estoque 1×, expedição recusada — inclusive depois do job; zero POST 349ms
+   ✓ 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > pago 100 + externo EM PROCESSAMENTO 100, solicitação recusada: a exposição persiste e a barreira bloqueia antes e depois do job (estado conservador, sem estornar o pedido) 311ms
+   ✓ 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > local 40 concluído + externo 60, nova solicitação de 10 recusada: evidência gravada; pagamento estornado por inteiro e pedido estornado sem POST novo 331ms
+   × 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST 201ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   ✓ 2 — exposição conservadora NÃO é saída confirmada > valor MAIOR informado para o mesmo id (inconclusivo): eleva a reserva (100), não o dinheiro confirmado (40) — pagamento parcial, pedido pago, expedição bloqueada 332ms
+   ✓ 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > queda DEPOIS do commit de Payment.refunded e ANTES do pedido: só o job completa pedido e estoque (1×), sem POST e sem auditoria duplicada 305ms
+   ✓ 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > mercadoria JÁ expedida + queda antes do pedido: o job estorna o pedido e NÃO devolve nada ao estoque 306ms
+   × 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > escritor DIRETO (SQL) que estorna o pagamento deixa a obrigação; sem prova ela fica RETIDA (pedido/estoque intactos, bloqueio mantido); quando a prova chega, o job converge 181ms
+     → expected { …(27) } to match object { status: 'paid' }
+(46 matching properties omitted from actual)
+   ✓ 4 — o job de convergência avança além do primeiro lote > 2 já aplicados (parciais) antes de 2 pendentes, lote = 1: cada rodada converge um pendente; o trabalho feito não monopoliza 401ms
+stdout | tests/db/r38-review5.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)
+[e-mail:dev] para=cc-chg.c9d7dd@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)
+[e-mail:dev] para=cc-chg.c9d7dd@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)
+prisma:error 
+Invalid `tx.order.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:236:20
+
+  233 if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
+  234 if (row.status === target) return { moved: false, responsible: true };
+  235 if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+→ 236 await tx.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t5_a)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)
+prisma:error 
+Invalid `tx.order.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:236:20
+
+  233 if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
+  234 if (row.status === target) return { moved: false, responsible: true };
+  235 if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+→ 236 await tx.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t5_b)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria
+[e-mail:dev] para=cc-reopen.06e968@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria
+[e-mail:dev] para=cc-reopen.06e968@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria
+prisma:error 
+Invalid `tx.order.update()` invocation in
+<worktree>/src/modules/payments/payments.service.ts:236:20
+
+  233 if (!resp || (paymentId && resp.id !== paymentId) || resp.status !== paymentStatus) return { moved: false, responsible: false };
+  234 if (row.status === target) return { moved: false, responsible: true };
+  235 if (!canTransition(row.status, target)) return { moved: false, responsible: false };
+→ 236 await tx.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "queda simulada (r38t5_c)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > DESCARTE legítimo: cobrança ADICIONAL (`order_already_paid`) estornada — encerra a obrigação e a exceção; o pedido do pagamento que liquidou não muda
+[e-mail:dev] para=cc-adic.1b9ad8@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > DESCARTE legítimo: cobrança ADICIONAL (`order_already_paid`) estornada — encerra a obrigação e a exceção; o pedido do pagamento que liquidou não muda
+[e-mail:dev] para=cc-adic.1b9ad8@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > PENDÊNCIA por identidade ambígua (legado: dois aprovados, nenhum gravado como o que liquidou): obrigação RETIDA e visível, pedido intacto
+[e-mail:dev] para=cc-amb.76c67f@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > PENDÊNCIA por identidade ambígua (legado: dois aprovados, nenhum gravado como o que liquidou): obrigação RETIDA e visível, pedido intacto
+[e-mail:dev] para=cc-amb.76c67f@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 1 — quarentena em execução: estornado SEM prova não aplica efeitos (revisão, reserva e bloqueio mantidos) > legado 50 sem id + mesma operação observada como aprovada 50 + status 'refunded' do agregado antigo: retido; cancelamento NÃO concluído; com prova do total, converge
+[e-mail:dev] para=q-run.c1591e@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r38-review5.test.ts > 1 — quarentena em execução: estornado SEM prova não aplica efeitos (revisão, reserva e bloqueio mantidos) > legado 50 sem id + mesma operação observada como aprovada 50 + status 'refunded' do agregado antigo: retido; cancelamento NÃO concluído; com prova do total, converge
+[e-mail:dev] para=q-run.c1591e@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > webhook/consulta (`observeProviderRefunds`): id externo trocado durante a consulta — nada atribuído, estado intacto
+[e-mail:dev] para=corr-obs.6e9d9a@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > webhook/consulta (`observeProviderRefunds`): id externo trocado durante a consulta — nada atribuído, estado intacto
+[e-mail:dev] para=corr-obs.6e9d9a@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > conciliação (`reconcileRefund`): id externo trocado durante a consulta — continua reservado, nada atribuído nem decidido
+[e-mail:dev] para=corr-rec.f4e2b9@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > conciliação (`reconcileRefund`): id externo trocado durante a consulta — continua reservado, nada atribuído nem decidido
+[e-mail:dev] para=corr-rec.f4e2b9@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > conciliação (`reconcileRefund`): id externo trocado durante a consulta — continua reservado, nada atribuído nem decidido
+[e-mail:dev] para=corr-rec.f4e2b9@exemplo.com assunto=Pedido 7: reembolso iniciado
+
+ ❯ tests/db/r38-review5.test.ts (7 tests | 7 failed) 2660ms
+   × 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×) 358ms
+     → expected false to be true // Object.is equality
+   × 3 — confirmação da obrigação sob concorrência > obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria 247ms
+     → expected { done: false } to match object { outcome: 'done', done: false }
+   × 3 — confirmação da obrigação sob concorrência > DESCARTE legítimo: cobrança ADICIONAL (`order_already_paid`) estornada — encerra a obrigação e a exceção; o pedido do pagamento que liquidou não muda 172ms
+     → expected +0 to be 1 // Object.is equality
+   × 3 — confirmação da obrigação sob concorrência > PENDÊNCIA por identidade ambígua (legado: dois aprovados, nenhum gravado como o que liquidou): obrigação RETIDA e visível, pedido intacto 194ms
+     → expected false to be true // Object.is equality
+   × 1 — quarentena em execução: estornado SEM prova não aplica efeitos (revisão, reserva e bloqueio mantidos) > legado 50 sem id + mesma operação observada como aprovada 50 + status 'refunded' do agregado antigo: retido; cancelamento NÃO concluído; com prova do total, converge 195ms
+     → expected 1 to be +0 // Object.is equality
+   × 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > webhook/consulta (`observeProviderRefunds`): id externo trocado durante a consulta — nada atribuído, estado intacto 209ms
+     → expected 1 to be +0 // Object.is equality
+   × 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > conciliação (`reconcileRefund`): id externo trocado durante a consulta — continua reservado, nada atribuído nem decidido 225ms
+     → expected 2 to be +0 // Object.is equality
+stdout | tests/db/r38-review5-upgrade.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r38-review5-upgrade.test.ts
+[e-mail:dev] para=historico.r38@exemplo.com assunto=Pedido 5 enviado
+
+ ❯ tests/db/r38-review5-upgrade.test.ts (2 tests | 2 failed) 4397ms
+   × upgrade real (20261013 + 20261014 + 20261015) sobre dado histórico > backfill: obrigação reaberta para H1, H1P (pedido pago) e H2 (pedido estornado com estoque pendente — além do status do pedido); controles intocados; H1 classificado como sem saída confirmada 13ms
+     → expected { due: false, hold: null } to match object { due: true }
+(1 matching property omitted from actual)
+   × upgrade real (20261013 + 20261014 + 20261015) sobre dado histórico > job (2 rodadas): H1 RETIDO sem prova — pedido pago, cancelamento aprovado, estoque intacto, pagamento não regride, reserva/bloqueio/prontidão; H1P converge; H2 devolve o estoque 1×; H2OK e H2S intactos; nenhum POST 117ms
+     → expected 'refunded' to be 'paid' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r38-review4.test.ts > 1 — a evidência consultada NÃO desaparece quando a solicitação é recusada > correlação: o id externo do pagamento consultado muda antes da gravação (escritor direto/reparo) — operação RECUSADA: nada gravado, nada reservado, zero POST
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "amountCents": 1000,
++   "refundId": "e9b4ebdc-65a6-48d4-99dc-d1255cf2c03a",
++   "reused": false,
++   "status": "succeeded",
++ }
+
+ ❯ tests/db/r38-review4.test.ts:160:44
+    158|     const list = fake.listRefunds.bind(fake);
+    159|     fake.listRefunds = async (ext) => { const r = await list(ext); awa…
+    160|     await expect(refundBy(o.orderId, 1_000)).rejects.toThrow(/identifi…
+       |                                            ^
+    161|     expect(await db.providerRefundObservation.count({ where: { payment…
+    162|     expect(await db.paymentRefund.count({ where: { orderId: o.orderId …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tests/db/r38-review4.test.ts > 3 — recuperação DURÁVEL dos efeitos de um estorno total só no gateway (sem ledger) > escritor DIRETO (SQL) que estorna o pagamento deixa a obrigação; sem prova ela fica RETIDA (pedido/estoque intactos, bloqueio mantido); quando a prova chega, o job converge
+AssertionError: expected { …(27) } to match object { status: 'paid' }
+(46 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "status": "paid",
++   "status": "refunded",
+  }
+
+ ❯ tests/db/r38-review4.test.ts:282:36
+    280|     await parkOthers([o.paymentId]);
+    281|     await reconcilePendingRefunds(later(2));
+    282|     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
+       |                                    ^
+    283|     expect(await movements(o.orderId, "cancellation")).toBe(0);
+    284|     expect(await due(o.paymentId)).not.toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tests/db/r38-review5-upgrade.test.ts > upgrade real (20261013 + 20261014 + 20261015) sobre dado histórico > backfill: obrigação reaberta para H1, H1P (pedido pago) e H2 (pedido estornado com estoque pendente — além do status do pedido); controles intocados; H1 classificado como sem saída confirmada
+AssertionError: expected { due: false, hold: null } to match object { due: true }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "due": true,
++   "due": false,
+  }
+
+ ❯ tests/db/r38-review5-upgrade.test.ts:127:84
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tests/db/r38-review5-upgrade.test.ts > upgrade real (20261013 + 20261014 + 20261015) sobre dado histórico > job (2 rodadas): H1 RETIDO sem prova — pedido pago, cancelamento aprovado, estoque intacto, pagamento não regride, reserva/bloqueio/prontidão; H1P converge; H2 devolve o estoque 1×; H2OK e H2S intactos; nenhum POST
+AssertionError: expected 'refunded' to be 'paid' // Object.is equality
+
+Expected: "paid"
+Received: "refunded"
+
+ ❯ tests/db/r38-review5-upgrade.test.ts:138:40
+    136|     await M.R.reconcilePendingRefunds(later(3));
+    137|     // H1 — quarentena
+    138|     expect(await status(H.H1.orderId)).toBe("paid");
+       |                                        ^
+    139|     expect((await q<{ s: string }>(`SELECT status::text AS s FROM afte…
+    140|     expect(await movements(H.H1.orderId, "cancellation")).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > trabalhador lê refunded/v1 e pausa; outro fluxo confirma CHARGEBACK e cai antes dos efeitos; o trabalhador antigo retoma: NÃO apaga a obrigação atual; após reinício o job converge (1×)
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/r38-review5.test.ts:87:41
+     85|     const stale = await worker;
+     86|     // FINANCEIRO primeiro: a obrigação atual (chargeback) segue pende…
+     87|     expect((await ob(o.paymentId)).due).toBe(true);
+       |                                         ^
+     88|     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
+     89|     expect(await movements(o.orderId, "cancellation")).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > obrigação REABERTA enquanto um trabalhador antigo cumpria os efeitos: ele não a confirma (versão); o job a encerra depois, sem repetir estoque nem auditoria
+AssertionError: expected { done: false } to match object { outcome: 'done', done: false }
+
+- Expected
++ Received
+
+  Object {
+    "done": false,
+-   "outcome": "done",
+  }
+
+ ❯ tests/db/r38-review5.test.ts:114:26
+    112|     await db.$executeRaw`UPDATE payments SET refund_effects_due_at = n…
+    113|     w.release();
+    114|     expect(await worker).toMatchObject({ outcome: "done", done: false …
+       |                          ^
+    115|     expect(await ob(o.paymentId)).toMatchObject({ due: true });
+    116|     expect(await order(o.orderId)).toMatchObject({ status: "refunded" …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > DESCARTE legítimo: cobrança ADICIONAL (`order_already_paid`) estornada — encerra a obrigação e a exceção; o pedido do pagamento que liquidou não muda
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/r38-review5.test.ts:131:174
+    129|     await Pay.applyPaymentStatus(extra.id, "refunded", confirmed(extra…
+    130|     expect(await ob(extra.id)).toMatchObject({ due: false, hold: null …
+    131|     expect(await db.auditLog.count({ where: { action: "payment.refund_…
+       |                                                                                                                                                                              ^
+    132|     expect(await order(o.orderId)).toMatchObject({ status: "paid", set…
+    133|     expect(await db.paymentException.count({ where: { paymentId: extra…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 3 — confirmação da obrigação sob concorrência > PENDÊNCIA por identidade ambígua (legado: dois aprovados, nenhum gravado como o que liquidou): obrigação RETIDA e visível, pedido intacto
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/r38-review5.test.ts:142:34
+    140|     await db.paymentTransaction.create({ data: { paymentId: b.id, kind…
+    141|     await Pay.applyPaymentStatus(b.id, "refunded", confirmed(b.externa…
+    142|     expect((await ob(b.id)).due).toBe(true);                          …
+       |                                  ^
+    143|     expect(await ob(b.id)).toMatchObject({ due: true, hold: "ambiguous…
+    144|     expect(await order(o.orderId)).toMatchObject({ status: "paid" });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 1 — quarentena em execução: estornado SEM prova não aplica efeitos (revisão, reserva e bloqueio mantidos) > legado 50 sem id + mesma operação observada como aprovada 50 + status 'refunded' do agregado antigo: retido; cancelamento NÃO concluído; com prova do total, converge
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/db/r38-review5.test.ts:166:60
+    164|     await db.$executeRaw`UPDATE payments SET status = 'refunded' WHERE…
+    165|     await db.paymentTransaction.create({ data: { paymentId: o.paymentI…
+    166|     expect(await completeApprovedCancellations(o.orderId)).toBe(0);   …
+       |                                                            ^
+    167|     await parkOthers([o.paymentId]);
+    168|     await reconcilePendingRefunds(later(2));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > webhook/consulta (`observeProviderRefunds`): id externo trocado durante a consulta — nada atribuído, estado intacto
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/db/r38-review5.test.ts:197:93
+    195|     fake.listRefunds = async (ext) => { const r = await list(ext); awa…
+    196|     const r = await observeProviderRefunds(o.paymentId, "webhook");
+    197|     expect(await db.providerRefundObservation.count({ where: { payment…
+       |                                                                                             ^
+    198|     expect(r).toMatchObject({ observed: 0, correlation: "rejected" });
+    199|     expect(await payment(o.paymentId)).toMatchObject({ status: "approv…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  tests/db/r38-review5.test.ts > 4 — correlação externa recusada nos observadores (troca do id externo = escritor direto/reparo) > conciliação (`reconcileRefund`): id externo trocado durante a consulta — continua reservado, nada atribuído nem decidido
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/db/r38-review5.test.ts:212:93
+    210|     const obsBefore = await db.providerRefundObservation.count({ where…
+    211|     const rec = await reconcileRefund(out.refundId, { trigger: "manual…
+    212|     expect(await db.providerRefundObservation.count({ where: { payment…
+       |                                                                                             ^
+    213|     expect(rec).toMatchObject({ status: "unknown", code: "query_correl…
+    214|     expect(await db.paymentRefund.findUniqueOrThrow({ where: { id: out…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+ Test Files  3 failed (3)
+      Tests  11 failed | 16 passed (27)
+   Start at  03:47:53
+   Duration  14.93s (transform 850ms, setup 51ms, collect 1.34s, tests 12.83s, environment 0ms, prepare 165ms)
+

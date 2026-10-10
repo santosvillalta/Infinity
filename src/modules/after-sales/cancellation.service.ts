@@ -16,7 +16,7 @@ import { hasPermission, requirePermission, type SessionUser } from "@/modules/au
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { sendAfterSalesEmail, sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { cancelOrderPayment, orderHasLeftStock } from "@/modules/payments/payments.service";
-import { requestRefund, type RefundOutcome } from "@/modules/payments/refunds.service";
+import { completeApprovedCancellations, requestRefund, type RefundOutcome } from "@/modules/payments/refunds.service";
 
 const schema = z.object({ requestId: z.string().uuid(), idempotencyKey: z.string().min(8).max(80) }).strict();
 
@@ -43,7 +43,12 @@ export async function executeCancellation(user: SessionUser, raw: unknown): Prom
     if (left || o.status === "shipped" || o.status === "delivered") throw new ConflictError("A mercadoria já saiu: use o fluxo de devolução (retorno, recebimento e inspeção).", "requestId");
     return o.status === "awaiting_payment" ? "cancel" as const : "refund" as const;
   });
-  if (plan === "done") return { kind: "already_done" };
+  if (plan === "done") {
+    // R-38: pedido já estornado (ex.: parte no painel do gateway + parte pelo ledger, confirmado por webhook) — o retry converge
+    // a solicitação aprovada pelas mesmas regras da conclusão (sem POST novo, sem associação inventada)
+    await completeApprovedCancellations(r0.orderId, user);
+    return { kind: "already_done" };
+  }
   requirePermission(user, plan === "cancel" ? "orders.status" : "refunds.execute");
   if (await orderHasLeftStock(r0.orderId)) throw new ConflictError("A mercadoria já saiu: use o fluxo de devolução.", "requestId");
 
