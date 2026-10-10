@@ -1229,6 +1229,7 @@ model Quote {
   accessCodes    CustomerAccessCode[]
   supportCases   SupportCase[]
 
+  @@index([email])
   @@map("quotes")
 }
 
@@ -1640,6 +1641,20 @@ model CustomerAccessCode {
   @@index([email, purpose, createdAt])
   @@index([quoteId])
   @@map("customer_access_codes")
+}
+
+/// SEC-01B: sessão de consulta de orçamentos por e-mail (código `quote_list`). Token aleatório só no cookie httpOnly;
+/// aqui só o SHA-256. Libera os orçamentos cujo e-mail ATUAL é `email`. Revogável e com prazo.
+model QuoteViewerSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  email     String
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+
+  @@index([email])
+  @@map("quote_viewer_sessions")
 }
 
 /// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo

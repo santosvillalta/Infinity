@@ -104,9 +104,9 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
     <h2 id="man-ok" ref={headRef} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">Recebemos sua solicitação.</h2>
     <p className="mt-3 text-st-muted">Número da solicitação</p>
     <p className="text-3xl font-semibold tabular-nums">#{done}</p>
-    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A Infinity vai analisar as informações e entrar em contato pelo telefone/WhatsApp ou e-mail que você informou. Guarde o número para acompanhar.</p>
+    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A Infinity vai analisar as informações e entrar em contato pelo telefone/WhatsApp ou e-mail que você informou. Para acompanhar, use o mesmo e-mail em “Acompanhar orçamentos”.</p>
     <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-      <Link href={`/orcamento?numero=${done}`} className="st-btn st-btn-primary">Acompanhar solicitação</Link>
+      <Link href={`/orcamento?numero=${done}#acompanhar`} className="st-btn st-btn-primary">Acompanhar solicitação</Link>
       {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent(whatsappText(done, issues))}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
       <Link href="/" className="st-btn text-st-ink hover:bg-st-soft">Voltar ao início</Link>
     </div>
