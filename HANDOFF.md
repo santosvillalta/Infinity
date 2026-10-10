@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 06:40 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 06:46 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -19,16 +19,29 @@
 **Merge autorizado sob travas:** CI verde no último commit **e** revisão independente (agente Fable/Opus seguindo
 `.agents/skills/infinity-reviewer` + `infinity-financial-review`) sem achado bloqueante.
 
-**Agora (06:40 UTC):** #22 já está na `main`; correções do orçamento no #13 (`b92ff10`, CI rodando). Aguardando as revisões
-independentes que faltam (agentes em segundo plano; uma sessão local NÃO as recebe — refaça a revisão se precisar):
+**Agora (06:46 UTC):** `main` = `103fa65` (#22 e #11 integrados). As 3 revisões lançadas às 05:2x foram INTERROMPIDAS
+(mensagens do dono no meio do turno matam subagentes) e foram relançadas às 06:3x, junto com a revisão das correções do
+orçamento. Uma sessão local NÃO recebe esses relatórios — refaça a revisão se precisar.
 
 | Revisão | Alvo | Situação |
 |---|---|---|
-| R-71 (Fable) | PR #21 | aguardando |
-| Checkout Pro (Fable) | PR #9 | aguardando |
-| Documentação (Opus) | PR #20 | aguardando |
-| Docker (Opus) | PR #22 | feita → ressalvas aplicadas → **merged** |
+| R-71 (Fable) | PR #21 `6c322bf` | **APROVADO COM RESSALVAS** — 5 achados BAIXOS (tipo verificado em `canAccessOrder`, HKDF/rotação de chave, testes de borda a–f, comando no log de evidência, nota "reduzir ttlDays invalida tudo") → PR de acompanhamento depois da integração |
+| Checkout Pro (Fable) | PR #9 `51246ca` | rodando |
+| Documentação (Opus) | PR #20 `3464d4c` | rodando |
+| Correções do orçamento (Fable) | `b92ff10` | rodando |
+| Docker (Opus) | PR #22 | feita → ressalvas aplicadas → **merged** (`1b4b2f2`) |
 | Trilho do orçamento (Fable) | PRs #10/#12/#13 | feita (aprovado com ressalvas) → A1/A2/A4/A5 corrigidos em `b92ff10` |
+| Skill visual (Arquiteto) | PR #11 | sem achados → **merged** (`103fa65`) |
+
+**Ensaio da integração final** (branch LOCAL `rehearsal`, worktree `wt-rehearsal`, banco `infinity_rehearsal_test`):
+`main` + #21 (inclui #20) + #9 + trilho do orçamento (`b92ff10`). Resultado:
+- 37 migrations do zero, na ordem; `prisma validate` ok; `migrate diff` só com o desvio JÁ conhecido da `main` (FKs/`DEFAULT`
+  recriados), nada novo;
+- typecheck limpo; lint 0 erros;
+- Vitest completo **1530/1530** depois de 2 correções de integração (abaixo);
+- teste novo `tests/db/quote-checkout-pro.test.ts`: orçamento aceito → pedido → Checkout Pro → pago (valor negociado + frete,
+  reserva reaproveitada, estoque baixado 1×, webhook repetido sem efeito) — **hipótese (c)7 da revisão PROVADA**;
+- E2E (build de produção + main/endereco/checkout-pro): rodando.
 
 | PR | Branch | Head | CI | Estado |
 |---|---|---|---|---|
@@ -118,6 +131,16 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 3. **#9:** na branch do #9, `git merge origin/main`. Conflitos esperados: `docs/RISK_REGISTER.md`, `docs/CURRENT_STATE.md`, `NEXT_STEPS`. A rota `retorno-mp` usa `parseOwnedOrders` e é compatível com o R-71. Depois:
    - rodar typecheck, lint, Vitest completo (**sozinho**, sem build em paralelo), build, `pnpm test:e2e` (`main` + `endereco`) e a suíte `checkout-pro` (`E2E_SUITE=checkout-pro`; confira `scripts/e2e/run.sh` do #9);
    - push, CI verde, merge.
+**Correções de integração descobertas no ensaio (aplicar nos merges reais; o `git rerere` deste clone já guarda as
+resoluções de docs):**
+- **#9 × R-71:** `tests/db/checkout-pro-actions.test.ts` monta o cookie com UUID cru (`jar.set(ORDERS_COOKIE, orderId)`) →
+  12 testes falham com o R-71. Corrigir no merge da `main` no #9: importar `addOwnedOrder` e usar
+  `addOwnedOrder(undefined, orderId)` em `asBrowserOf`. O CÓDIGO do #9 já é compatível (todos leem por `parseOwnedOrders`).
+- **Orçamento × R-71:** em `customer-auth.service.ts` manter `import { env } from "@config/env"` (o R-71 o remove; o
+  orçamento usa em `quotePublicAccessOpen`), APAGAR o `accessGrantMac` do trilho e trocar o import em
+  `src/modules/quotes/quote-access.ts` para `@/lib/access-grant` (mesma chave e rótulo `grant|`).
+- **Orçamento × #9:** acrescentar `tests/db/quote-checkout-pro.test.ts` (está no commit `f4dd360` da branch local `rehearsal`).
+
 4. **Trilho do orçamento** — correções da revisão FEITAS em `b92ff10` (ver §2). Falta integrar (depois do #9). Na integração:
    - conflito SEMÂNTICO com o R-71: o merge "limpo" de `customer-auth.service.ts` remove `import { env }` que o trilho usa
      (`quotePublicAccessOpen`) → manter o import;
@@ -133,7 +156,15 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
    - migrations `20261020`–`22` já são posteriores às do #9 (ok);
    - testes completos, push, CI, merge;
    - depois #12 (base → `main`, `merge main`), e então #13. Visual do #12/#13 **aprovado pelo dono**.
-5. Merge do #11 (`AGENTS.md` + skill; conferir conflitos).
+5. ~~Merge do #11~~ — feito (`103fa65`).
+5b. **R-33/R-57 — limites por IP só pela origem confiável** (rascunho pronto na branch LOCAL `ip-trusted`, worktree `wt-ip`,
+   sobre o ensaio): troca `requestIp()` (1º X-Forwarded-For, forjável — REMOVIDO) por `trustedRequestIp`/`rateLimitIpKey` em
+   entrar, meus-pedidos, checkout, endereço, frete do produto, busca e analytics; login do painel passa `limitKey`
+   (`rateLimitIpKey`) separado do IP auditado (R-57). Teste `tests/db/r33-r57-trusted-ip.test.ts` (ainda NÃO rodado — rodar
+   sozinho). Docs: RISK_REGISTER (R-33/R-57 corrigidos), CURRENT_STATE, SECURITY_HARDENING_PLAN, SEC-01, NEXT_STEPS.
+   Abrir PR depois que o trilho do orçamento entrar (a linha R-57 vem dele); revisão Fable; CI; merge.
+5c. **PR de acompanhamento do R-71** (achados baixos da revisão): tipo verificado em `OrderAccess.ownedOrderIds`, testes de
+   borda (dedup, maiúsculas, `exp == agora`, espaços), nota de `ttlDays` em `R-71_ACESSO_PEDIDO.md`, comando no log de evidência.
 6. Demo: rebase de `claude/local-demo-docker` sobre a `main` (descartando o `Dockerfile`, que vem do #22), abrir PR, CI, merge.
 7. **Documentação:**
    - rodar `python3 handoff/reorganize_docs.py .` na `main` atualizada;
