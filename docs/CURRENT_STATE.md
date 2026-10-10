@@ -45,7 +45,7 @@
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento e passa no controle de acesso de pagar/verificar pagamento. Existe na `main` (cookie como prova desde a Etapa 21) | correção aprovada pelo dono e pronta no PR #21 (permissão assinada e com prazo) |
+| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento e passa no controle de acesso de pagar/verificar pagamento. Existe na `main` (cookie como prova desde a Etapa 21) | **corrigido no código** no PR #21 (empilhado no #20; [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md)); revisão independente aprovada com ressalvas baixas — aguarda o merge do #20 |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |
