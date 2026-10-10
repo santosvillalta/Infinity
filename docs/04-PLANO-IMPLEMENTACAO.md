@@ -25,7 +25,7 @@
 | 19 | SEO | Metadata por produto/categoria, canonical, OG, JSON-LD `Product/Offer/BreadcrumbList`, `sitemap.xml`, `robots.txt`, `analytics.ts` centralizado, consentimento de cookies | Validação no Rich Results Test; `draft/inactive` fora do sitemap | 10 |
 | 20 | Integrações | `SalesChannel` + `MercadoLivreAdapter` **somente leitura** (OAuth, `fetchListings`, `fetchOrders`), tela de vínculo anúncio ↔ produto (sem duplicar produtos), importação de anúncios; `push` de preço/estoque fica atrás de confirmação explícita e flag | Testes: anúncio novo sem produto → sugestão por alias/título, nunca criação automática | 18 |
 | 21 | Testes | Cobertura das regras críticas do item 47, e2e compra completa (PIX sandbox), orçamento, admin; casos extremos (carrinho vazio, pagamento recusado, frete indisponível, CEP inválido, estoque zerado) | CI verde | 1–20 |
-| 22 | Deploy | Docker/Vercel, Postgres gerenciado, R2, domínio `[CONFIGURAR_DOMINIO]`, backups `pg_dump` diário, healthcheck, guia `docs/deploy.md`, `docs/operacao.md` | Checklist de produção; webhook em URL pública; credenciais de produção só em env | 21 |
+| 22 | Deploy | Docker/Vercel, Postgres gerenciado, R2, domínio `[CONFIGURAR_DOMINIO]`, backups `pg_dump` diário, healthcheck, guias de deploy e de operação (planejados como arquivos próprios; entregues em `PROJECT_CONTEXT.md` §11m e no [`PRODUCTION_ROLLOUT_PLAN.md`](PRODUCTION_ROLLOUT_PLAN.md)) | Checklist de produção; webhook em URL pública; credenciais de produção só em env | 21 |
 
 ## Ordem prática de trabalho
 

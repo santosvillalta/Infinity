@@ -20,20 +20,26 @@ Motivo: PRs abertos em paralelo criaram IDs iguais com significados diferentes (
 no trilho de IA = provedor de IA e renumeração do patch; R-42–R-50 no PR #9; R-50 também no trilho do orçamento).
 
 **Regra:**
-1. Todo trilho de trabalho (PR ou PRs empilhados) **reserva uma faixa** nesta tabela antes de criar IDs. A tabela vive na
-   `main`; um PR novo pede a próxima faixa livre.
+1. Todo trilho de trabalho (PR ou PRs empilhados) registra a **própria faixa** (o próximo bloco livre) nesta tabela, no
+   próprio diff, depois de conferir as tabelas dos PRs abertos (`git show origin/<branch>:docs/RISK_REGISTER.md`). Duas
+   reservas do mesmo bloco ⇒ quem fizer merge depois renumera.
 2. Um PR **nunca renumera** IDs da `main` nem de outro trilho. Colisão ⇒ quem renumera é o PR que está fora da sua faixa.
-3. Risco descoberto num PR mas que **existe na `main`** é registrado direto na `main`, na faixa da `main`, e o PR só o
-   referencia (não duplica a linha).
-4. A mesma lógica vale para `B-xx` (`BUG_TRIAGE.md`; próximo livre na `main`: B-10).
+3. Risco descoberto num PR mas que **existe na `main`** recebe o próximo número livre da faixa da `main` (bloco "71–90"
+   abaixo); a reserva (ID → PR) é anotada nesta tabela no próprio PR. Se o PR não for integrado, a linha vai para a `main`
+   num PR só de documentação. Vale para riscos registrados a partir de 10/10/2026 (não é retroativa: o R-42 do PR #9 e o
+   R-57 do trilho do orçamento ficam nas faixas dos trilhos).
+4. `B-xx` (`BUG_TRIAGE.md`) não tem faixas: usa o próximo livre da `main` (hoje B-10), com a reserva (ID → PR) anotada aqui.
 
-| Faixa | Dono | Situação / ação pendente |
+Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encontra só riscos, nunca faixas.
+
+| Bloco | Dono | Situação / reservas |
 |---|---|---|
-| R-01 – R-41 | `main` | usados; R-41 = patch do Next (definitivo) |
-| R-42 – R-50 | PR #9 (Checkout Pro) | já usados no PR como estão; nenhuma renumeração necessária |
-| R-51 – R-60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-57. **Ação:** o R-50 desse trilho (cookie de pedido) já está na `main` como **R-71** — remover a linha do PR e trocar as referências R-50 → R-71 |
-| R-61 – R-70 | trilho de IA (PR #15 → #17 → #19) | **Ação:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
-| R-71 em diante | riscos novos registrados direto na `main` | R-71 usado; **próximo livre: R-72** |
+| bloco 01–41 | `main` | usados; R-41 = patch do Next (definitivo) |
+| bloco 42–50 | PR #9 (Checkout Pro) | usados no PR como estão |
+| bloco 51–60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-59. O antigo R-50 desse trilho (cookie de pedido) é o **R-71** — a linha sai do trilho e as referências passam a R-71 |
+| bloco 61–70 | trilho de IA (PR #15 → #17 → #19 → #23) | **ao retomar:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
+| bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; correção no PR #21); **R-72 reservado pelo PR #13** (pedido de orçamento público sem limite); **próximo livre: R-73** |
+| bloco 91–100 | próximo trilho | livre |
 
 ## HIGH
 
@@ -122,7 +128,7 @@ no trilho de IA = provedor de IA e renumeração do patch; R-42–R-50 no PR #9;
 
 | ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
 |---|---|---|---|---|---|
-| R-71 | HIGH → **CORRIGIDO NO CÓDIGO (10/10, branch `claude/r71-signed-order-access`); fecha com CI verde, revisão e merge** | ~~**Página pública de pedido aceita cookie fabricado**: o cookie `infinity_orders` guarda os UUIDs dos pedidos **sem assinatura**, e `canAccessOrder` aceita qualquer UUID presente nele como prova de posse. O UUID está na própria URL (`/pedido/<uuid>`), então quem tem o link (encaminhado, print, histórico, log) monta o cookie e vê nome, endereço e pagamento~~ (também passava pela checagem de acesso de pagar/verificar) | leitura de código na `main` `e8d483a`: `src/modules/orders/order-access.ts` (`parseOwnedOrders` só valida o formato UUID), lido em `pedido/[id]/page.tsx` e gravado em `checkout/actions.ts` e `meus-pedidos/actions.ts`. Reprodução HTTP relatada no PR #10 em 08/10 (lá como R-50): sem cookie → 307; com `Cookie: infinity_orders=<uuid>` → 200 com o endereço. Preexistente (24B.2), não é regressão | UUID v4 aleatório (não enumerável); `httpOnly` impede leitura por script, mas não impede fabricação | **Correção:** cada entrada do cookie é permissão assinada (HMAC) e com prazo; sem assinatura válida é ignorada. Testes `tests/db/r71-order-access.test.ts` (2 reproduções falham em `e8d483a`) + E2E checkout "I". Análise de impacto e rollback: [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md). Residual: permissão portadora por 90 dias (inalterado) |
+| R-71 | HIGH → **CORRIGIDO NO CÓDIGO (10/10, PR #21); fecha com CI verde, revisão e merge** | ~~**Página pública de pedido aceita cookie fabricado**: o cookie `infinity_orders` guarda os UUIDs dos pedidos **sem assinatura**, e `canAccessOrder` aceita qualquer UUID presente nele como prova de posse. O UUID está na própria URL (`/pedido/<uuid>`), então quem tem o link (encaminhado, print, histórico, log) monta o cookie e vê nome, endereço e pagamento — e, com o mesmo cookie, passa no controle de acesso de **pagar** (`payOrderAction` → `payOrderAs`, que cria cobrança Pix/boleto no pedido alheio e fixa a forma de pagamento) e de **verificar pagamento** (`verifyPaymentAction` → `verifyPaymentAsCustomer`)~~ | leitura de código na `main` `e8d483a`: `src/modules/orders/order-access.ts` (`parseOwnedOrders` só valida o formato UUID), lido em `pedido/[id]/page.tsx` e `pedido/[id]/actions.ts` e gravado em `checkout/actions.ts` e `meus-pedidos/actions.ts`; `payments.service.ts` só confere `canAccessOrder`. Reprodução HTTP relatada no PR #10 em 08/10 (lá como R-50): sem cookie → 307; com `Cookie: infinity_orders=<uuid>` → 200 com o endereço. Preexistente (cookie como prova de posse desde a Etapa 21; mantido na 24B.2), não é regressão | UUID v4 aleatório (não enumerável); `httpOnly` impede leitura por script, mas não impede fabricação | **Correção:** cada entrada do cookie é permissão assinada (HMAC) e com prazo; sem assinatura válida é ignorada — vale para a página e para pagar/verificar. Testes `tests/db/r71-order-access.test.ts` (2 reproduções falham em `e8d483a`) + E2E checkout "I". Revisão independente (Fable, 10/10): aprovado com ressalvas, só achados baixos. Análise de impacto e rollback: [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md). Residual: permissão portadora por 90 dias (inalterado) |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.

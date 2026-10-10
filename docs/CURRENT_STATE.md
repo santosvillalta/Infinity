@@ -1,20 +1,21 @@
-# CURRENT STATE — 10/10/2026 (`main` = `e8d483a`)
+# CURRENT STATE — 10/10/2026
 
 > Estado REAL do repositório. Fonte de cada item: os documentos citados (não repetidos aqui).
 > Atualize este arquivo ao fim de cada bloco; se divergir do código ou dos documentos oficiais, o código e os documentos
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 
 ## Referência
-- **10/10/2026: `main` = `e8d483a`** (merge do PR #8 — R-38). CI pós-merge verde (run 38019711792). Migrations na `main`: **30**
-  (a última é `20261015120000_r38_provider_status_confirmation`). **8 PRs abertos**, todos fora da `main` — ver
-  § "Fila de PRs abertos" abaixo.
+> SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **10/10/2026 (madrugada): `main` = `103fa65`** — `e8d483a` (merge do PR #8 — R-38, CI pós-merge verde run 38019711792)
+  + PR #22 (Dockerfile de produção volta a montar) + PR #11 (skill de revisão visual). Migrations na `main`: **30** (a
+  última é `20261015120000_r38_provider_status_confirmation`). PRs abertos: ver § "Fila de PRs abertos".
 - 09/10/2026: `main` = `4026a89` (PR #16 backport do #418 via `patches/next@15.5.25.patch`; PR #18 `postgres:16` do
   ECR Public no CI; PR #14 `requireCurrentUser` nas páginas do painel). A branch `claude/affectionate-tesla-k1omga`
   (PR #8, R-38) incorporou essa `main` por merge commit; migrations: 30 (nenhuma nova na `main`). PR #8 segue em revisão.
 - 01/10/2026: `main` = `66800c9` (PR #6 skills do Codex, PR #7 Graphify no CLAUDE.md — só documentação). Trabalho em curso:
   branch `claude/affectionate-tesla-k1omga` (R-38 + 6 revisões do Codex; migrations novas 20261010–20261015: 30 no total).
-- `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
-- Migrations: 24 (a última é `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
+- Antes de 01/10/2026: `main` = `3f41054` (merge do PR #4 — R-37). Antes: `9055194` (PR #3), `a1992f7` (PR #2), `e85dfe9` (PR #1).
+- Na época do `3f41054`: migrations 24 (a última era `20261009120000_payment_exception_guards`). CI pós-merge do `main` verde (run 36648354392): Vitest 95
   arquivos / 1074 testes, build, E2E `main` 103 + 3 pulados por desenho, `endereco` 6/6.
 - Histórico abaixo (PR #2):
 - CI real verde no conteúdo do `main` (run 36517492741, commit `cf3bc21`, `ubuntu-latest`): migrations 21/21, typecheck,
@@ -44,7 +45,7 @@
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento. Existe na `main` (preexistente, 24B.2) | **corrigido no código** na branch `claude/r71-signed-order-access` (empilhada sobre o PR #20; [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md)) — aguarda CI, revisão e merge |
+| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento e passa no controle de acesso de pagar/verificar pagamento. Existe na `main` (cookie como prova desde a Etapa 21) | **corrigido no código** no PR #21 (empilhado no #20; [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md)); revisão independente aprovada com ressalvas baixas — aguarda o merge do #20 |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |
@@ -54,26 +55,30 @@
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 
 ## Fila de PRs abertos (10/10/2026)
-Ordem **sugerida** pelo arquiteto (não aprovada; merge é sempre decisão do dono, com CI verde no último commit).
-"Atrás" = commits da `main` que a branch ainda não incorporou.
+Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Merge só com CI verde no último commit **e** revisão
+independente sem achado bloqueante (`CLAUDE.md`). Situação detalhada, SHA e CI: página de cada PR.
 
-| Ordem | PR | O que é | Base / defasagem | CI | Falta antes do merge |
-|---|---|---|---|---|---|
-| 1 | #11 | skill de revisão visual e de acessibilidade do Codex (só documentação) | `main` `66800c9` | — | revisão humana; não toca a aplicação |
-| 2 | #10 → #12 → #13 (empilhados) | orçamento: acesso por código enviado ao e-mail (SEC-01), consulta só pelo e-mail (SEC-01B, **rascunho**, checkpoint 1 aguardando aprovação visual), pedido guiado e painel protegido contra tela antiga | #10 sobre `main` `66800c9`, **24 atrás** | verde no #10 (`99e58a4`, run 37821482065) | incorporar a `main`; R-50 do trilho → R-71 (regra de IDs); aprovação visual do #12/#13; revisão. Migrations `20261020`–`20261022` |
-| 2b | R-71 (empilhado sobre o #20) | permissão assinada no cookie de pedido (HIGH) | branch do #20 | ver o PR | revisão (Codex + financeira/segurança) e merge depois do #20 |
-| 3 | #9 | Checkout Pro (pagamento na página do Mercado Pago), **desligado por padrão** | `main` `e8d483a`, em dia | verde (`b9a8cf9`, run 38021922290) | decisão do dono sobre o fluxo de pagamento, junto com a homologação real (R-06). Migrations `20261016`–`20261019`. Composição com o trilho do orçamento testada localmente (relato do PR #10) |
-| — | #15 → #17 → #19 (empilhados) | Infinity AI: consulta só-leitura no painel (#15), arquitetura do agente (#17, só docs), propostas sem execução (#19); **desligado por padrão** | #15 sobre `main` `4026a89`, **14 atrás** | verde (#15 run 37999027634, #17 run 38018053373, #19 run 38021927086) | **decisão do dono pendente**: o `NEXT_STEPS.md` classifica IA como "fora da ordem" durante o feature freeze. Antes de qualquer merge: renumerar riscos R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; **renomear as migrations `20261010`–`20261013` (ai_*) para depois de `20261022`**, porque hoje se intercalam com as do R-38 já aplicadas (banco novo e banco existente aplicariam em ordens diferentes); provedor real nunca homologado e revisão LGPD |
+| Ordem | PR | O que é | Falta antes do merge |
+|---|---|---|---|
+| 1 | #20 | este: estado, regras de coordenação (IDs de risco, migrations), regra do dono no `CLAUDE.md` | conferência da revisão; CI |
+| 2 | #21 (empilhado no #20) | R-71: permissão ASSINADA e com prazo no cookie de pedido | base → `main` depois do #20; CI |
+| 3 | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada (`PAYMENT_DIRECT_CHARGE_ENABLED=false`) | incorporar a `main` (o teste das ações monta o cookie com `addOwnedOrder`, compatível com o R-71); CI. Migrations `20261016`–`20261019` |
+| 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
+| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` (`20261010`–`20261013`) para depois da última da `main` |
+| feito | #22, #11 | Dockerfile de produção; skill de revisão visual | integrados em 10/10 |
 
-Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#8, #14, #16, #18.
+Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#8, #11, #14, #16, #18, #22.
 
-## Decisões pendentes do dono do projeto
-1. **IA**: estacionar o trilho #15/#17/#19 até depois do lançamento, ou integrar só o #15 (desligado)?
-2. ~~**R-71**~~: aprovado pelo dono em 10/10; correção em PR próprio (empilhado sobre o #20).
-3. **Pagamento**: lançar com Pix/boleto direto, com o Checkout Pro (#9), ou os dois? Decidir na homologação (R-06).
-4. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
+## Decisões do dono do projeto
+Tomadas em 10/10/2026:
+- **Pagamento: só Checkout Pro** (#9). Até a homologação real provar K1/K6, a loja não vende online (sem fallback).
+- **R-71**: corrigir (PR #21). **Sequência** do arquiteto aprovada (segurança antes da homologação). **IA**: estacionada.
+- **Merge autônomo com travas**: CI verde + revisão independente sem bloqueante.
+
+Pendentes:
+1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
-5. **Proposta de ordem** em `NEXT_STEPS.md` (fila de PRs de segurança + R-71 antes da homologação).
+2. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono): confirmar.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.

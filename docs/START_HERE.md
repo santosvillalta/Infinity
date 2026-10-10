@@ -105,5 +105,7 @@ Um PR só entra com o CI VERDE no último commit.
   [`RISK_REGISTER.md`](RISK_REGISTER.md); um PR nunca renumera IDs da `main` nem de outro trilho.
 - Migration nova: timestamp **posterior** à última migration da `main` **e** de todo PR aberto (lista em
   [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos"). Datas intercaladas fazem um banco novo e um banco já
-  existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback.
+  existente aplicarem as migrations em ordens diferentes e embaralham a sequência de rollback. **No merge:** se a `main` já
+  tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge,
+  ou anexe prova de composição nos SHAs finais (banco novo × banco existente → schema idêntico; rollback seletivo).
 - Respostas ao dono do projeto em português do Brasil; código, arquivos e identificadores podem ficar em inglês.
