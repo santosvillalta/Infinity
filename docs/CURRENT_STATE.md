@@ -44,7 +44,7 @@
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
-| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento. Existe na `main` (preexistente, 24B.2) | correção (permissão assinada e com prazo) — aguarda aprovação do dono |
+| **R-71** (HIGH) | página pública de pedido aceita cookie fabricado: quem tem o link de um pedido vê nome, endereço e pagamento. Existe na `main` (preexistente, 24B.2) | **corrigido no código** na branch `claude/r71-signed-order-access` (empilhada sobre o PR #20; [`R-71_ACESSO_PEDIDO.md`](R-71_ACESSO_PEDIDO.md)) — aguarda CI, revisão e merge |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33 | IP/limites da LOJA ainda usam `X-Forwarded-For` e chave comum sem IP | hardening |
 | R-35 | actions do CI por tag, não por SHA | hardening |
@@ -61,6 +61,7 @@ Ordem **sugerida** pelo arquiteto (não aprovada; merge é sempre decisão do do
 |---|---|---|---|---|---|
 | 1 | #11 | skill de revisão visual e de acessibilidade do Codex (só documentação) | `main` `66800c9` | — | revisão humana; não toca a aplicação |
 | 2 | #10 → #12 → #13 (empilhados) | orçamento: acesso por código enviado ao e-mail (SEC-01), consulta só pelo e-mail (SEC-01B, **rascunho**, checkpoint 1 aguardando aprovação visual), pedido guiado e painel protegido contra tela antiga | #10 sobre `main` `66800c9`, **24 atrás** | verde no #10 (`99e58a4`, run 37821482065) | incorporar a `main`; R-50 do trilho → R-71 (regra de IDs); aprovação visual do #12/#13; revisão. Migrations `20261020`–`20261022` |
+| 2b | R-71 (empilhado sobre o #20) | permissão assinada no cookie de pedido (HIGH) | branch do #20 | ver o PR | revisão (Codex + financeira/segurança) e merge depois do #20 |
 | 3 | #9 | Checkout Pro (pagamento na página do Mercado Pago), **desligado por padrão** | `main` `e8d483a`, em dia | verde (`b9a8cf9`, run 38021922290) | decisão do dono sobre o fluxo de pagamento, junto com a homologação real (R-06). Migrations `20261016`–`20261019`. Composição com o trilho do orçamento testada localmente (relato do PR #10) |
 | — | #15 → #17 → #19 (empilhados) | Infinity AI: consulta só-leitura no painel (#15), arquitetura do agente (#17, só docs), propostas sem execução (#19); **desligado por padrão** | #15 sobre `main` `4026a89`, **14 atrás** | verde (#15 run 37999027634, #17 run 38018053373, #19 run 38021927086) | **decisão do dono pendente**: o `NEXT_STEPS.md` classifica IA como "fora da ordem" durante o feature freeze. Antes de qualquer merge: renumerar riscos R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; **renomear as migrations `20261010`–`20261013` (ai_*) para depois de `20261022`**, porque hoje se intercalam com as do R-38 já aplicadas (banco novo e banco existente aplicariam em ordens diferentes); provedor real nunca homologado e revisão LGPD |
 
@@ -68,7 +69,7 @@ Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o don
 
 ## Decisões pendentes do dono do projeto
 1. **IA**: estacionar o trilho #15/#17/#19 até depois do lançamento, ou integrar só o #15 (desligado)?
-2. **R-71**: corrigir como próximo bloco técnico (segurança, permitido no feature freeze)?
+2. ~~**R-71**~~: aprovado pelo dono em 10/10; correção em PR próprio (empilhado sobre o #20).
 3. **Pagamento**: lançar com Pix/boleto direto, com o Checkout Pro (#9), ou os dois? Decidir na homologação (R-06).
 4. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
