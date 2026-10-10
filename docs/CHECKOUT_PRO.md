@@ -18,6 +18,8 @@
 | Reserva de estoque de 30 min = vigência da preferência, SEM extensão automática | dono |
 | Aprovação tardia pelo tratamento existente (realoca estoque ou `paid_without_stock`; pedido cancelado → `paid_on_cancelled_order`) | dono |
 | Prazo vencido não prova "não pagável"; nenhuma substituição automática de sessão incerta | dono |
+| **Só Checkout Pro** (10/10/2026): todo pagamento na página do Mercado Pago; a cobrança direta pela API (R-37) fica DESLIGADA (`PAYMENT_DIRECT_CHARGE_ENABLED=false`, recusa no servidor). Checkout Pro mal configurado ⇒ pagamento indisponível, nunca caminho alternativo. Prontidão: `PAYMENT_PATH` | dono |
+| Retorno do navegador (`back_urls`/`auto_return`) só com HTTPS: o Mercado Pago não aceita `localhost`; a confirmação vem da consulta periódica e das notificações | arquiteto (10/10/2026) |
 
 **Atenção — suporte da Preferences API (confirmado nas fontes oficiais em 02/10/2026):** o Mercado Pago descreve duas formas
 de integrar o Checkout Pro: **Orders API** ("fluxo moderno", recomendada para integrações novas; novos recursos só nela) e
