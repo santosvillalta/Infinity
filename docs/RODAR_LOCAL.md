@@ -37,11 +37,12 @@ aparece lá.
 
 **Use sempre `http://localhost:3000`, nunca `http://127.0.0.1:3000`.** A loja confere de que endereço vêm os formulários
 (proteção contra envio forjado por outro site) e recusa um endereço diferente do configurado: com `127.0.0.1`, o pedido
-de orçamento é recusado, e o login do painel pode não se completar.
+e o acompanhamento de orçamento são recusados ("Não foi possível confirmar a origem do pedido").
 
 ## 3. Contas de teste do Mercado Pago (para testar o pagamento)
 
-Sem isto a loja funciona, mas o pagamento aparece como **indisponível**. Você faz uma vez, sem gastar nada.
+Sem isto a loja funciona, mas a página do pedido diz que o pagamento online **ainda não está ativo**. Você faz uma vez,
+sem gastar nada.
 
 1. Entre em [Mercado Pago Developers](https://www.mercadopago.com.br/developers/panel/app) com a sua conta do Mercado Pago e
    crie uma aplicação (tipo **Checkout Pro**).
@@ -103,11 +104,11 @@ homologação final, com o domínio público.
 
 | Sintoma | Causa provável e solução |
 |---|---|
-| "Pagamento indisponível" na página do pedido | `.env.demo` sem `MP_ACCESS_TOKEN` ou `MP_EXPECTED_ACCOUNT_ID`, ou com aspas. Corrija e rode `up -d` de novo |
+| "O pagamento online ainda não está ativo nesta loja" na página do pedido | `.env.demo` sem `MP_ACCESS_TOKEN` ou `MP_EXPECTED_ACCOUNT_ID`, ou com aspas. Corrija e rode `up -d` de novo |
 | "Ambiente ou conta divergente" no pagamento | O token não é da conta VENDEDORA de teste cujo User ID está em `MP_EXPECTED_ACCOUNT_ID` |
 | A página não abre | Docker Desktop fechado, ou o `setup` ainda não terminou: `docker compose -f docker-compose.demo.yml logs setup` |
 | Porta 3000 ocupada | Feche o outro programa que usa a porta 3000 (outro projeto rodando) |
-| Orçamento recusado com "Não foi possível confirmar a origem do pedido", ou o login do painel volta para a tela de entrada | O navegador está em `127.0.0.1`: use `http://localhost:3000` |
+| Orçamento recusado com "Não foi possível confirmar a origem do pedido" | O navegador está em `127.0.0.1`: use `http://localhost:3000` |
 | "Defina o frete do orçamento antes de converter" no painel | O orçamento está com frete "a combinar". Defina o valor (0 se for retirada ou por conta do cliente) e converta de novo |
 | Quero os dados de demonstração originais de volta | `down -v` e depois `up --build -d` |
 
