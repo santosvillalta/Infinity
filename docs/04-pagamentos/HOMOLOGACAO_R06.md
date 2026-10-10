@@ -105,6 +105,7 @@ documentação, simulação e homologação"):
 | `EMAIL_TRANSPORT` | `outbox` ou Resend com domínio de teste (nenhum e-mail para pessoa real) |
 | `PAYMENT_GATEWAY_MODE` | NÃO `fixture` (o gateway tem de ser o MP) |
 | `NODE_ENV` / `APP_ENV` | `production` / vazio (comportamento de produção) |
+| `CLIENT_IP_SOURCE` / `TRUSTED_PROXY_HOPS` | conforme o proxy (`x-real-ip`, ou `x-forwarded-for` com o número de proxies confiáveis); **sem isso o servidor não sobe** (R-52) |
 
 `pnpm ops:readiness` **esperado** neste ambiente: `MP_CREDENTIALS` **READY** com credencial de teste (o readiness só reconhece o
 prefixo antigo `TEST-` — achado §0.1 item 4; conferir MANUALMENTE que o token é o de teste da conta vendedora de teste),

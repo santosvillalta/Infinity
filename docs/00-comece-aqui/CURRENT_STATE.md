@@ -8,6 +8,9 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
+- **10/10/2026 (noite, ~20:40 UTC):** integrados #29 (UI/UX: 14 mudanças visuais da prévia; visual aprovado pelo dono;
+  revisão independente APROVADO COM RESSALVAS — 1 MÉDIA e 9 BAIXAS para o PR de acabamento) e #30 (R-52: produção não
+  sobe sem a política de IP).
 - **10/10/2026 (fim da tarde, ~17:10 UTC): `main` = `a401ea6`** — #28 (documentação: riscos R-74–R-80 e B-10, `docs/`
   por categoria, índice e verificador de links). CI pós-merge verde (run 136). **Fila aprovada de 10/10 concluída.**
   **Revisão do sistema inteiro** nessa `main` (3 revisores, ~19:40–20:00 UTC): pagamento APROVADO COM RISCO RESIDUAL
@@ -95,15 +98,13 @@ Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
-| 1 | #30 | R-52: produção não sobe sem a política de IP (decisão do dono) | revisão independente; CI |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28, #29, #30 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria; UI/UX; R-52 | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
 | 2 | este PR | registro dos achados da revisão do sistema (R-83 – R-98) e status corrigidos | revisão; CI |
 | 3 | #32 | R-82: testes e rótulo da auditoria do #25 (autorizado) | revisão independente; CI |
 | 4 | (a abrir) | bloqueios de produção: R-83, R-84, R-85, R-86 | — |
 | 5 | (a abrir) | R-87, R-88 (decididos), R-90 (procedimento), R-89 (aprovação visual) | — |
 | 6 | (a abrir) | "Entrar com o Google" para clientes (pedido do dono, ~20:15; depois de R-87 e R-88) | rito completo; aprovação visual do botão |
 | 7 | (a abrir) | baixos R-91 – R-98 | — |
-| paralelo | #29 | melhorias visuais de UI/UX (outra sessão) | **aprovação visual do dono** |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
 Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #25, #26, #27 e #28.

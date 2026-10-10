@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Star } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { listProducts } from "@/modules/products/products.service";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
@@ -33,19 +34,20 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <THead><TH>Produto</TH><TH>Código</TH><TH>Categoria</TH><TH>Opções de venda</TH><TH>Situação</TH><TH>Ações</TH></THead>
           <TBody>{items.map((p) => (
             <TR key={p.id}>
-              <TD label="Produto"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
+              <TD label="Produto" m="title"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
                 {p.needsReview && <Badge tone="warning">Revisar</Badge>}</TD>
-              <TD label="Código"><span className="font-mono text-xs">{p.sku}</span></TD>
+              <TD label="Código" m="meta"><span className="font-mono text-xs">{p.sku}</span></TD>
               <TD label="Categoria">{p.category?.name ?? "—"}</TD>
               <TD label="Opções de venda">{p.offers.map((o) => o.label).join(", ") || "—"}</TD>
-              <TD label="Situação"><StatusBadge value={p.status} dict={productStatusLabels} />{p.isFeatured && <span className="ml-1 text-xs text-slate-500">★ destaque</span>}</TD>
-              <TD label="Ações">{canWrite && <div className="flex flex-wrap gap-1">
-                {p.status !== "active" && p.status !== "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="publish" /><Button size="sm" variant="secondary" type="submit">Publicar</Button></form>}
-                {p.status === "active" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="unpublish" /><ConfirmButton variant="secondary" message={`Tirar “${p.name}” da loja?`}>Tirar da loja</ConfirmButton></form>}
-                <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="feature" /><input type="hidden" name="value" value={String(!p.isFeatured)} /><Button size="sm" variant="ghost" type="submit" aria-label={p.isFeatured ? `Remover destaque de ${p.name}` : `Destacar ${p.name}`}>{p.isFeatured ? "★" : "☆"}</Button></form>
+              <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
+              <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 xl:flex-nowrap">
+                {/* prévia UI/UX: ordem fixa em todas as linhas (consultas → destaque → publicação) e destaque com texto, não só ☆ */}
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=venda`}>Preço</ButtonLink>
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=estoque`}>Estoque</ButtonLink>
+                <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="feature" /><input type="hidden" name="value" value={String(!p.isFeatured)} /><Button size="sm" variant="ghost" type="submit" aria-label={p.isFeatured ? `Remover destaque de ${p.name}` : `Destacar ${p.name}`} title={p.isFeatured ? "Em destaque na Home — clique para remover" : "Mostrar na Home em destaque"}><Star aria-hidden="true" className={p.isFeatured ? "h-3.5 w-3.5 fill-current" : "h-3.5 w-3.5"} />{p.isFeatured ? "Destaque" : "Destacar"}</Button></form>
+                {p.status !== "active" && p.status !== "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="publish" /><Button size="sm" variant="secondary" type="submit">Publicar</Button></form>}
+                {p.status === "active" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="unpublish" /><ConfirmButton variant="secondary" message={`Tirar “${p.name}” da loja?`}>Tirar da loja</ConfirmButton></form>}
               </div>}</TD>
             </TR>))}</TBody>
         </DataTable>

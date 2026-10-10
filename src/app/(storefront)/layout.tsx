@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
 import { WhatsAppFab } from "@/components/store/whatsapp-fab";
 import { BrandMark, BrandName } from "@/components/store/brand";
+import { FocusAware } from "@/components/store/focus-aware";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
 
@@ -28,6 +29,13 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <JsonLd data={[organization, websiteJsonLd(contact.name)]} />
       <SiteHeader name={contact.name} cartCount={cart?.lines.length ?? 0 /* itens (linhas): não soma pacotes com unidades (24B.1) */} whatsappUrl={contact.whatsappUrl} categories={categories} account={account} />
       <main id="conteudo" tabIndex={-1} className="st-page flex-1 outline-none">{children}</main>
+      <FocusAware focus={<footer className="mt-12 border-t border-st-line text-xs text-st-muted">
+        {/* checkout: rodapé mínimo — políticas e atendimento continuam a um toque, sem o mapa do site inteiro */}
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 py-6">
+          {[{ href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/contato", label: "Atendimento" }]
+            .map((l) => <Link key={l.href} href={l.href} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline-offset-4 hover:text-st-ink hover:underline">{l.label}<span className="sr-only"> (abre em nova aba)</span></Link>)}
+        </div>
+      </footer>}>
       <footer className="mt-16 border-t border-st-line bg-st-surface text-sm">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-[1fr_3fr] lg:px-8">
           <div>
@@ -45,6 +53,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         </div>
         <div className="st-rgb-line opacity-60" aria-hidden />
       </footer>
+      </FocusAware>
       {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} />}
     </div>
   );

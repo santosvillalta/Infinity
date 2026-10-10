@@ -1,12 +1,11 @@
 /**
- * Guardas de ambiente (Etapa 22). "Produção" = NODE_ENV=production E APP_ENV diferente de "test"/"e2e"/"development".
- * O build/`next start` de E2E roda com NODE_ENV=production, por isso APP_ENV desambigua.
+ * Guardas de ambiente (Etapa 22). O critério de "produção" (`isProductionRuntime`) mora em `./runtime-env`, sem
+ * dependências, para o gancho de inicialização do servidor (R-52) usar a MESMA regra; é reexportado aqui.
  */
 import { KNOWN_WEAK_PASSWORDS } from "@/modules/ops/readiness";
+import { isProductionRuntime } from "./runtime-env";
 
-export function isProductionRuntime(env: Record<string, string | undefined> = process.env) {
-  return env.NODE_ENV === "production" && !["test", "e2e", "development", "staging-demo"].includes(env.APP_ENV ?? "");
-}
+export { isProductionRuntime };
 
 /** Scripts de demonstração/fixture nunca rodam em produção. */
 export function assertNotProduction(what: string, env: Record<string, string | undefined> = process.env) {
