@@ -886,13 +886,16 @@ model Order {
   shippedAt         DateTime?          @map("shipped_at") @db.Timestamptz
   deliveredAt       DateTime?          @map("delivered_at") @db.Timestamptz
   cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz
+  /// R-38: pagamento que LIQUIDOU o pedido (identidade; nunca "o mais recente"). Nulo = não liquidado, ou legado ambíguo.
+  settledPaymentId  String?            @map("settled_payment_id") @db.Uuid
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  settledPayment    Payment?           @relation("OrderSettledPayment", fields: [settledPaymentId], references: [id], onDelete: Restrict)
   channel           SalesChannel       @relation(fields: [channelId], references: [id], onDelete: Restrict)
   customer          Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
   quote             Quote?             @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   items             OrderItem[]
-  payments          Payment[]
+  payments          Payment[]          @relation("OrderPayments")
   shipments         Shipment[]
   reservations      StockReservation[]
   couponRedemptions CouponRedemption[]
@@ -903,6 +906,8 @@ model Order {
   refunds           PaymentRefund[]
   supportCases      SupportCase[]
   paymentExceptions PaymentException[]
+  checkoutSessions  CheckoutSession[]
+  checkoutChargeObservations CheckoutChargeObservation[]
 
   @@index([status, placedAt])
   @@index([customerId])
@@ -972,15 +977,125 @@ model Payment {
   lastReconciledAt  DateTime? @map("last_reconciled_at") @db.Timestamptz
   nextReconcileAt   DateTime? @map("next_reconcile_at") @db.Timestamptz
   lastReconcileCode String?   @map("last_reconcile_code")
+  /// R-38 (4ª revisão): obrigação DURÁVEL dos efeitos do estorno/contestação (gravada pelo trigger do banco; nula = cumprida)
+  refundEffectsDueAt    DateTime? @map("refund_effects_due_at") @db.Timestamptz
+  /// R-38 (4ª revisão): última tentativa do job de convergência (fila justa: tentado vai para o fim)
+  refundSyncAttemptedAt DateTime? @map("refund_sync_attempted_at") @db.Timestamptz
+  /// R-38 (5ª revisão): versão da obrigação (toda mudança para refunded/chargeback ou reabertura incrementa; trigger do banco)
+  refundEffectsVersion  Int       @default(0) @map("refund_effects_version")
+  /// R-38 (5ª revisão): retenção da obrigação (unproven_refund · ambiguous_identity · status_changed · order_blocked)
+  refundEffectsHold     String?   @map("refund_effects_hold")
+  providerConfirmations PaymentProviderConfirmation[]
+  /// Checkout Pro: cobrança descoberta de uma sessão (preferência). Nulo = cobrança direta (R-37). Ver migration 20261017.
+  checkoutSessionId String?  @map("checkout_session_id") @db.Uuid
+  checkoutSession   CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  checkoutChargeObservation CheckoutChargeObservation?
   createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz
-  order           Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order           Order                @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
+  settledOrders   Order[]              @relation("OrderSettledPayment")
   transactions    PaymentTransaction[]
   refunds         PaymentRefund[]
   exceptions      PaymentException[]
+  providerRefunds ProviderRefundObservation[]
 
   @@index([orderId])
+  @@index([checkoutSessionId])
   @@map("payments")
+}
+
+/// Checkout Pro (1ª entrega): sessão de checkout HOSPEDADO pelo Mercado Pago — uma preferência por sessão. DESLIGADO por
+/// padrão. Estados, travas e exclusão mútua com `payments`: migration 20261016120000_checkout_pro_sessions (triggers e índice
+/// parcial só no SQL). Ambiente ESPERADO (configuração) ≠ valores OBSERVADOS (live_mode/collector_id). Ver docs/CHECKOUT_PRO.md.
+model CheckoutSession {
+  id                  String    @id @db.Uuid
+  orderId             String    @map("order_id") @db.Uuid
+  gateway             String
+  /// creating · open · term_elapsed · unknown · env_mismatch · failed · closed_proven
+  state               String    @default("creating")
+  amountCents         Int       @map("amount_cents")
+  /// credit_card · pix (boleto excluído)
+  methods             String[]
+  idempotencyKey      String    @unique @map("idempotency_key")
+  externalReference   String    @unique @map("external_reference")
+  preferenceId        String?   @unique @map("preference_id")
+  checkoutUrl         String?   @map("checkout_url")
+  /// homologation · production — configuração do dono, nunca inferida do que o gateway devolve
+  expectedEnvironment String    @map("expected_environment")
+  expectedAccountId   String    @map("expected_account_id")
+  observedCollectorId String?   @map("observed_collector_id")
+  observedLiveMode    Boolean?  @map("observed_live_mode")
+  /// match · mismatch · unverified
+  envCheck            String?   @map("env_check")
+  envCheckDetail      String?   @map("env_check_detail")
+  termEndsAt          DateTime  @map("term_ends_at") @db.Timestamptz
+  failureCode         String?   @map("failure_code")
+  closedEvidence      Json?     @map("closed_evidence")
+  reconcileAttempts   Int       @default(0) @map("reconcile_attempts")
+  lastReconciledAt    DateTime? @map("last_reconciled_at") @db.Timestamptz
+  nextReconcileAt     DateTime? @map("next_reconcile_at") @db.Timestamptz
+  lastReconcileCode   String?   @map("last_reconcile_code")
+  /// 20261017: descoberta periódica de cobranças (backoff por idade) e pedido de expiração no cancelamento (efeito = K2)
+  nextDiscoveryAt     DateTime? @map("next_discovery_at") @db.Timestamptz
+  lastDiscoveredAt    DateTime? @map("last_discovered_at") @db.Timestamptz
+  discoveryAttempts   Int       @default(0) @map("discovery_attempts")
+  lastDiscoveryCode   String?   @map("last_discovery_code")
+  expireRequestedAt   DateTime? @map("expire_requested_at") @db.Timestamptz
+  expireRequestCode   String?   @map("expire_request_code")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  order               Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  charges             Payment[]
+  chargeObservations  CheckoutChargeObservation[]
+
+  @@index([orderId])
+  @@map("checkout_sessions")
+}
+
+/// Checkout Pro: observação de cada cobrança do gateway ligada (ou candidata) a uma sessão — uma linha por id externo.
+/// `linked` = virou pagamento (máquina existente); `held_*` = não passou na validação: pendência visível, SEM efeito financeiro.
+model CheckoutChargeObservation {
+  id                String    @id @default(uuid()) @db.Uuid
+  externalId        String    @unique @map("external_id")
+  sessionId         String?   @map("session_id") @db.Uuid
+  orderId           String?   @map("order_id") @db.Uuid
+  paymentId         String?   @unique @map("payment_id") @db.Uuid
+  /// linked · held_identity · held_account · held_environment · held_currency · held_amount · held_method · held_conflict
+  verdict           String
+  verdictDetail     String?   @map("verdict_detail")
+  providerStatus    String?   @map("provider_status")
+  statusDetail      String?   @map("status_detail")
+  externalReference String?   @map("external_reference")
+  merchantOrderId   String?   @map("merchant_order_id")
+  collectorId       String?   @map("collector_id")
+  currencyId        String?   @map("currency_id")
+  amountCents       Int?      @map("amount_cents")
+  liveMode          Boolean?  @map("live_mode")
+  isTest            Boolean?  @map("is_test")
+  paymentTypeId     String?   @map("payment_type_id")
+  paymentMethodId   String?   @map("payment_method_id")
+  installments      Int?
+  disputeOpen       Boolean   @default(false) @map("dispute_open")
+  /// 20261018: in_mediation · charged_back (disputa persistente; encerramento só com evidência válida e atual)
+  disputeKind       String?   @map("dispute_kind")
+  disputeOpenedAt   DateTime? @map("dispute_opened_at") @db.Timestamptz
+  disputeProviderUpdatedAt DateTime? @map("dispute_provider_updated_at") @db.Timestamptz
+  /// 20261018: atualidade — início da consulta e `date_last_updated` do provedor; versão (cada gravação incrementa, trigger)
+  queriedAt         DateTime? @map("queried_at") @db.Timestamptz
+  providerUpdatedAt DateTime? @map("provider_updated_at") @db.Timestamptz
+  version           Int       @default(1)
+  firstSource       String    @map("first_source")
+  lastSource        String    @map("last_source")
+  observations      Int       @default(1)
+  firstObservedAt   DateTime  @default(now()) @map("first_observed_at") @db.Timestamptz
+  lastObservedAt    DateTime  @default(now()) @map("last_observed_at") @db.Timestamptz
+  session           CheckoutSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment           Payment?  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@index([orderId])
+  @@map("checkout_charge_observations")
 }
 
 /// R-37: exceção financeiro-operacional — dinheiro recebido que não pode seguir o fluxo normal (sem estoque, pedido
@@ -1004,8 +1119,9 @@ model PaymentException {
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
   payment        Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
-  // índice parcial `payment_exceptions_open_idx` (order_id WHERE status='open') e trigger de bloqueio: só na migration SQL
-  @@unique([paymentId, kind], map: "payment_exceptions_payment_kind_uq")
+  // índice parcial `payment_exceptions_open_idx` (order_id WHERE status='open') e trigger de bloqueio: só na migration SQL.
+  // R-38: unicidade por (pagamento, tipo, COBRANÇA externa) — índice de EXPRESSÃO `payment_exceptions_payment_kind_charge_uq`
+  // (só na migration SQL): duas cobranças adicionais distintas da mesma tentativa = duas exceções; o mesmo evento repetido = uma.
   @@map("payment_exceptions")
 }
 
@@ -1705,6 +1821,18 @@ model PaymentRefund {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz
   completedAt         DateTime? @map("completed_at") @db.Timestamptz
+  /// R-38: efeitos do estorno CONCLUÍDO (pagamento/pedido/estoque/cancelamento) aplicados. `succeeded` + nulo = obrigação pendente
+  effectsAppliedAt    DateTime? @map("effects_applied_at") @db.Timestamptz
+  /// R-38: motivo de revisão operacional (legado ambíguo, associação antiga por valor, conflito de id do gateway)
+  reviewReason        String?   @map("review_reason")
+  /// R-38: status ORIGINAL de uma linha legada reclassificada (proveniência; nunca reescrito depois)
+  legacyStatus        String?   @map("legacy_status")
+  /// R-38 (2ª revisão): id do gateway atribuído pela conciliação ANTIGA (valor/data) — evidência histórica, NÃO identidade
+  legacyProviderRefundId String? @map("legacy_provider_refund_id")
+  /// R-38 (3ª revisão): valor que o GATEWAY informou para o id deste estorno (separado do solicitado; divergência = revisão)
+  providerAmountCents    Int?    @map("provider_amount_cents")
+  /// R-38 (3ª revisão): proveniência durável do `providerRefundId` — só 'post_response' (resposta ao NOSSO POST); CHECK no banco
+  providerRefundIdSource String? @map("provider_refund_id_source")
   payment             Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   order               Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   request             AfterSalesRequest? @relation(fields: [afterSalesRequestId], references: [id], onDelete: Restrict)
@@ -1875,3 +2003,39 @@ model NotificationDelivery {
   @@index([status, nextAttemptAt])
   @@map("notification_deliveries")
 }
+
+/// R-38 (3ª revisão): estorno que o GATEWAY listou para um pagamento — evidência persistente por IDENTIDADE (id do gateway),
+/// com histórico de situação/valor em `previous`. Teto, estado do pagamento e barreira de cumprimento usam esta evidência.
+model ProviderRefundObservation {
+  id               String   @id @default(uuid()) @db.Uuid
+  paymentId        String   @map("payment_id") @db.Uuid
+  providerRefundId String   @map("provider_refund_id")
+  amountCents      Int      @map("amount_cents")
+  /// approved · in_process · rejected · cancelled · unrecognized
+  status           String
+  source           String
+  previous         Json     @default("[]")
+  firstSeenAt      DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt       DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  payment          Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, providerRefundId], map: "provider_refund_observations_uq")
+  @@map("provider_refund_observations")
+}
+
+/// R-38 (6ª revisão): confirmação EFETIVAMENTE recebida do gateway (consulta real) para o status terminal de um pagamento —
+/// gravada sob lock (mesma cobrança, mesmo valor), mesmo sem mudança de status; prova para os efeitos do estorno/contestação.
+model PaymentProviderConfirmation {
+  id          String   @id @default(uuid()) @db.Uuid
+  paymentId   String   @map("payment_id") @db.Uuid
+  externalId  String   @map("external_id")
+  status      String
+  amountCents Int      @map("amount_cents")
+  via         String
+  confirmedAt DateTime @default(now()) @map("confirmed_at") @db.Timestamptz
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, externalId, status], map: "payment_provider_confirmations_uq")
+  @@map("payment_provider_confirmations")
+}
+

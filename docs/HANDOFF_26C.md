@@ -638,3 +638,358 @@ revisar localmente: `pnpm e2e:prepare` + `pnpm build` + `pnpm start -p 3200` (en
 `tsx scripts/e2e/prepare-stage25.ts --exception-probe` (imprime os ids) e `--payment-probe`. Rotas: `/admin/pedidos`,
 `/admin/pedidos?pagamento=excecao`, `/admin/pedidos/<id>` (admin), `/pedido/<id>` e `/minha-conta/pedidos/<nº>` (Fábio).
 Contas/senhas FICTÍCIAS: `scripts/e2e/accounts.ts`.
+
+---
+
+## R-38 — Segurança da conciliação de ESTORNOS (30/09/2026)
+
+**Objetivo:** estorno ambíguo nunca libera saldo para outro estorno; devolução externa nunca é atribuída à tentativa errada;
+em nenhum cenário sai mais dinheiro que o valor pago. Branch `claude/hardening-refund-reconciliation` a partir de `main` =
+`3f41054`. Sem migration (nenhuma mudança de schema). Garantias do 26C.3 preservadas: teto em centavos no servidor sob lock,
+chave `refund-<id do ledger>`, claim/lock/backoff da conciliação, `unknown` reservando o teto, trigger de 2ª barreira, e
+nenhum estorno automático a partir das exceções do R-37.
+
+### Matriz (gatilho → estado → saldo → evidência → antes / depois)
+| Gatilho | Evidência do gateway | Antes | Depois |
+|---|---|---|---|
+| POST 2xx com estorno (`approved`/`in_process`/`rejected`/`cancelled`) | objeto do estorno com id, resposta ao NOSSO POST | pelo status | igual (identidade provada) |
+| POST com HTTP 400/401/403/404/422 | só o status (corpo descartado) | `failed` — saldo LIBERADO | **`unknown`** — reservado (`mercadopago-gateway.ts` `refund`) |
+| requisição que nem saiu / id inválido local | transporte / nada enviado | `failed` | igual (única falha provada) |
+| timeout, 5xx, 429, ilegível, valor divergente | nenhuma | `unknown` | igual |
+| conciliação SEM id do estorno | lista do pagamento (valor/data) | casava o mais antigo de mesmo valor → `succeeded`/`failed` | **nunca casa**: `unknown`/`processing` reservado, `identity_unproven` (há estorno sem vínculo) ou `not_found_yet` |
+| conciliação SEM id, nada na lista por 30 min | ausência | `failed` — saldo LIBERADO | **continua reservado** (sem prazo) |
+| conciliação COM id | objeto pelo id | pelo id | igual; sumiço da lista = `not_listed_by_id` (reservado) |
+| estorno feito no PAINEL do MP (sem linha no ledger) | lista do pagamento | ignorado no teto | **consome o teto**: teto = pago − ledger ativo − estornos do MP `approved`/`in_process` sem linha com o mesmo id; a consulta é OBRIGATÓRIA antes de um estorno novo (falhou ⇒ nada criado nem enviado) |
+| alvo do estorno do pedido | — | pagamento aprovado mais recente (podia ser a cobrança adicional do R-37) | pagamento que FINANCIOU o pedido (exclui `order_already_paid`) — também no resumo das telas |
+
+### Ciclo de idempotência
+Mesma tentativa lógica = mesma linha do ledger = mesma chave `refund-<id>` (clique duplo, retry técnico, queda, webhook e
+conciliação nunca geram POST novo — a conciliação só CONSULTA). Nova tentativa = nova linha/chave, só se o teto (agora
+incluindo os estornos sem vínculo no gateway) permitir. Gateway executa e a resposta se perde ⇒ `unknown` reservado; a resposta
+tardia do MESMO POST (processo que "voltou") traz o id e conclui a linha ainda `processing` uma única vez.
+
+### Operação (casos que não convergem)
+`identity_unproven` / `not_found_yet` ficam visíveis no pedido ("Resultado ainda não confirmado", motivo humano, próxima
+verificação), na lista `/admin/pedidos?estorno=sem_confirmacao` e na readiness `REFUNDS_UNCONFIRMED`. "Verificar situação no
+Mercado Pago" (`refunds.execute`, intervalo mínimo de 30 s por estorno, auditada) só consulta e explica que há estorno no MP sem
+prova de identidade. **Não existe botão que libere o saldo**: o valor segue reservado até o gateway prover identidade (id do
+estorno). O operador confere no painel do MP; o dinheiro reservado já reflete a pior hipótese. Decisão pendente do dono / R-06:
+como encerrar esses casos com prova (ex.: confirmar na homologação a semântica de idempotência do `POST /refunds` com a mesma
+chave, ou vínculo manual a um id do MP que nunca libere saldo).
+
+### Efeitos em dinheiro, pedido e estoque
+- Dinheiro: nenhum cenário testado devolve mais que o pago (`moneyOut ≤ pago` em todos). O teto pode ficar MENOR que o real
+  (conservador): uma resposta perdida cujo estorno já aparece no MP conta como `unknown` E como "sem vínculo".
+- Pedido/estoque: só estorno CONCLUÍDO (com identidade) move o pagamento e, se total, o pedido/estoque (regra 23B inalterada);
+  `unknown` nunca muda pedido, estoque nem e-mail de "concluído". Estorno de pedido cancelado/cancelamento aprovado só conclui
+  com o id. A cobrança adicional do R-37 nunca é alvo do estorno do pedido.
+
+### Mercado Pago — fontes e limites
+Documentação oficial integral inacessível (domínio bloqueado na rede da sessão). Código-fonte do SDK oficial
+(`mercadopago/sdk-nodejs`): o corpo do `POST /refunds` só tem `amount`; a resposta traz `id`, `amount`, `status`, `source`,
+`metadata`, `date_created` — nada que a Infinity envie e que identifique a tentativa, exceto o `id` devolvido na resposta. Não
+confirmado (e não usado como garantia): semântica da `X-Idempotency-Key` com a mesma chave depois de uma resposta perdida,
+prazo de validade da chave, consistência/atraso da listagem de estornos, significado dos 4xx no POST, limite de estorno aplicado
+pelo MP. Tudo isso vai para a homologação (R-06).
+
+### Evidência
+- `tests/db/r38-refund-reconciliation.test.ts` (11): resposta perdida após executar; 4xx ambíguo pelo adapter REAL; busca
+  vazia > 30 min; dois estornos de mesmo valor + painel; estorno do painel consumindo o teto; consulta indisponível bloqueia
+  estorno novo; id divergente; teto sob 10 pedidos simultâneos; webhook + job + manual simultâneos com evento repetido e fora de
+  ordem; falha definitiva ⇒ nova tentativa com nova chave; cobrança adicional nunca é alvo. **8 falham no código anterior.**
+- Testes existentes ajustados à regra nova sem remover asserções (`stage26c3-refunds.test.ts`, `mp-refund.test.ts`,
+  `tests/e2e/stage26c3.spec.ts`): convergência automática agora demonstrada com o id do estorno (`in_process` → `approved`);
+  resposta perdida afirma `identity_unproven` e reserva.
+
+---
+
+## R-38 — Revisão do Codex sobre `3f41054`: identidade, conclusão recuperável e legado (01/10/2026)
+
+**Base:** `main` = `66800c9` + o commit `9ed89f4` do PR #5 (incorporado, preservado), branch `claude/affectionate-tesla-k1omga`.
+A revisão do Codex examinou `3f41054` (antes do PR #5). Cada achado foi revalidado no código atual antes de corrigir; a falha
+foi reproduzida rodando os testes novos contra o código anterior (worktree em `d45e070`, banco `_test` separado).
+Migration nova: `20261010120000_r38_financial_identity` (aditiva) + rollback `docs/rollback/20261010120000_r38_financial_identity.down.sql`.
+Esta seção SUBSTITUI, na regra de alvo do estorno, a linha "pagamento que FINANCIOU o pedido (exclui `order_already_paid`)"
+da seção anterior: o alvo agora é a IDENTIDADE gravada, nunca uma escolha por data.
+
+### Achados × situação
+| # | Achado | Já corrigido antes? | Correção nesta retomada |
+|---|---|---|---|
+| 1 | Webhook com a mesma `externalReference` e outro `externalId` DEPOIS da resposta de criação caía em "pagamento desconhecido" (cobrança sumia); a 2ª adicional da mesma tentativa era descartada (`ON CONFLICT (payment_id, kind)`) | não | webhook abre exceção `unmatched_provider_payment` (`attempt_has_other_charge`) por cobrança; unicidade por (pagamento, tipo, cobrança externa); replay = a mesma exceção; resolver uma não toca a outra nem o pedido legítimo |
+| 2 | Polling aplicava efeito por `orderId + status` (B estornada × C aprovada → pedido pago virava estornado e o estoque voltava) | não | `orders.settled_payment_id` (gravado na liquidação); `reconcileOrderForPayment` só move o pedido pelo pagamento RESPONSÁVEL, relido sob lock; legado sem identidade: só com 1 candidato |
+| 3 | `refundPayment(paymentId)` descartava o id e o estorno ia para o pagamento "mais recente" (PR #5 só excluía a adicional) | parcial (PR #5) | `paymentId` segue até gateway/ledger/conclusão; ações por pedido usam o pagamento que liquidou; legado com 2 aprovados = recusa (o operador escolhe o pagamento) |
+| 4 | 4xx no POST, busca vazia/prazo e associação por valor provavam "não executado" | **sim — PR #5 (`9ed89f4`)** | lista com item ilegível era tratada como completa → agora `incomplete_list` (inconclusiva: nada concluído, nenhum estorno novo) |
+| 5 | Legado: `failed` antigo por erro ambíguo, associação antiga por valor, `succeeded` sem id, efeitos incompletos | não | migration conservadora (abaixo) |
+| 6 | Teto local + externo | parcial (PR #5 somou estornos sem vínculo) | lista incompleta bloqueia; mesmo id conta 1×; incerteza NÃO é deduplicada por valor/data (decisão do dono, 01/10) |
+| 7 | `succeeded` durável sem os efeitos (queda entre a conclusão e pagamento/pedido/estoque/cancelamento) | não | obrigação durável `effects_applied_at`; job `reconcile-refunds` e webhook completam (idempotente, sem nova operação financeira) |
+| 8 | Agregado calculado fora do lock (total podia regredir a parcial); fallback do P2002 dentro da transação abortada (`25P02`) | não | agregado recalculado sob o lock que aplica o estado e monotônico; colisão tratada numa transação NOVA (`unknown` + `provider_id_conflict` + evidência auditada) |
+| 9 | Rollback | — | script fail-closed com `LOCK TABLE`, identidades preservadas, sequência 10 → 09 → 08 → 07 (guardas adicionadas em 09 e 06) |
+| 10 | Contrato HTTP do POST de estorno | **sim — PR #5** | falha na LEITURA do corpo de uma resposta de erro também é `unknown` (teste novo) |
+
+### Identidade
+- `orders.settled_payment_id`: gravado na MESMA transação da liquidação (`settleApprovedPayment`). Estorno por pedido,
+  cancelamento, `refundOrder`, resumo das telas e efeitos de estorno no pedido seguem essa identidade.
+- `requestRefund` aceita `paymentId` explícito (usado por `refundPayment`); a chave de idempotência não pode ser reaproveitada
+  em outro pagamento.
+- Pedido sem identidade gravada (legado com mais de um aprovado): ação por pedido é RECUSADA com mensagem; nada é escolhido por data.
+
+### Conclusão recuperável (obrigação durável)
+`succeeded` nasce com `effects_applied_at = NULL` na mesma transação que o conclui. `afterRefundCompleted` converge, de forma
+idempotente: (1) status do pagamento pelo agregado do ledger sob lock (monotônico); (2) pedido/estoque pelo pagamento
+responsável (transição sob lock e depois o estoque — idempotente; mercadoria expedida não volta); (3) cancelamento aprovado
+concluído. Só então marca a obrigação (compare-and-set) e quem marcou emite `payment.refunded`; e-mail/analytics são melhor
+esforço DEPOIS da marca (não bloqueiam a convergência). Reparo: `completePendingRefundEffects` no job (janela de graça 60 s) e
+no webhook do pagamento — nunca chama o gateway nem reenvia aviso ao cliente. Readiness `REFUNDS_UNCONFIRMED` passa a contar
+efeitos pendentes e linhas em revisão.
+
+### Teto (local + externo)
+`teto = pago − ledger ativo (processing/succeeded/manual_pending/unknown) − estornos do gateway approved/in_process cujo id não
+está no ledger`. Mesmo id = uma operação (conta 1×). Distintos somam. `unknown` sem id + estorno externo de mesmo valor: a
+identidade é incerta ⇒ AMBOS reservados (conservador; nunca deduplicar por valor/data). Lista incompleta/indisponível ⇒ nenhum
+estorno novo. **Limite que nenhum lock local resolve:** um estorno feito no painel do MP entre a consulta e o nosso POST não é
+visto. A garantia externa necessária é o próprio gateway recusar estorno acima do saldo DELE (comportamento a confirmar na
+homologação R-06); nesse caso a recusa chega como HTTP de erro ⇒ `unknown` reservado (teste "teto-corrida"). Mitigação
+operacional: política "estorno só pela Infinity".
+
+### Legado (migration `20261010120000`)
+- `failed` AMBÍGUO (status HTTP, erro genérico anterior à 26C.3, ausência na busca, recusa atribuída por valor) ⇒ `unknown`
+  (reserva) com `legacy_status = failed`, `review_reason = legacy_ambiguous_failed`, auditoria `refund.legacy_reclassified`
+  com o antes/depois — em ordem cronológica e só se couber no teto; se o teto já foi reutilizado ⇒ continua `failed` com
+  `legacy_ambiguous_failed_overcommitted` (revisão prioritária; nada forçado; trigger nunca violado).
+- `failed` COMPROVADO (`not_sent_*`, `invalid_payment_id`, recusa do PRÓPRIO estorno pelo id devolvido no POST — provado pela
+  auditoria `refund.<estado>`; estorno manual cancelado) ⇒ inalterado.
+- `succeeded`/`processing` com id atribuído pela conciliação ANTIGA por valor ⇒ status mantido + `legacy_value_association`.
+- `succeeded` sem id do gateway (contrato antigo) ⇒ mantido + `legacy_succeeded_without_provider_id`.
+- `succeeded` com efeitos coerentes ⇒ obrigação cumprida; incoerentes ⇒ pendente (o job completa).
+- `settled_payment_id` só quando inequívoco (1 aprovado aqui, fora adicionais/pedido cancelado).
+Nenhuma confirmação externa é inventada; nenhuma linha é apagada.
+
+### Rollback e recuperação
+- `20261010…down.sql`: `LOCK TABLE orders, payments, payment_refunds, payment_exceptions IN SHARE ROW EXCLUSIVE MODE` (escritor
+  concorrente espera ou é esperado; a verificação vê o dado final) e RECUSA, sem alteração parcial, se houver: estorno
+  `processing`/`unknown`; `succeeded` com efeitos pendentes; linha em revisão/reclassificada; mais de uma exceção por
+  pagamento+tipo; pedido com mais de um pagamento aprovado. Preserva as identidades em `r38_rollback_preserved_settlement`
+  (a reaplicação as restaura exatamente) e mantém `provider_refund_id`.
+- Sequência: 10 → 09 → 08 → 07 (→ 06). 09 e 06 agora recusam enquanto 10 estiver aplicada; 08 já exigia 09; 07 já exigia 08.
+- **Restore de backup NÃO desfaz operações feitas no Mercado Pago depois do backup.** Antes de retomar a operação após um
+  restore: (1) manter a loja sem estornos/cobranças novos; (2) para cada pagamento com atividade após o horário do backup,
+  consultar no MP cobranças (por referência) e estornos (por pagamento); (3) registrar no ledger o que existir no MP e não no
+  banco restaurado como revisão operacional (nunca como "falhou"); o teto já desconta estornos sem vínculo; (4) só então liberar.
+
+### Mercado Pago — o que é documentação, simulação e homologação
+- Documentação oficial: não acessível nesta sessão; nada nela foi usado como garantia.
+- Simulação (testes): gateway falso programável e o adapter REAL com `fetch` falso — provam a lógica da Infinity, não o MP.
+- Homologação (R-06, pendente): semântica da `X-Idempotency-Key` no `POST /refunds` após resposta perdida, consistência da
+  listagem, significado dos 4xx, recusa de estorno acima do saldo, cobrança adicional com a mesma `external_reference`.
+Sem evidência suficiente, todo resultado continua incerto (reservado).
+
+### Evidência (01/10/2026 — VALIDADO LOCALMENTE; CI = PR)
+- `tests/db/r38-identity-recovery.test.ts` (22): itens 1, 2, 3, 4, 6, 7, 8. Contra o código anterior: **13 falham**
+  (comportamento: adicional "desconhecida", segunda adicional descartada, polling estorna o pedido de C, estorno no pagamento
+  errado, legado escolhido por data, lista incompleta aceita, obrigação não reparada ×4, regressão total → parcial, `25P02` na
+  colisão); 9 já passavam (não regressão).
+- `tests/db/r38-legacy-rollback.test.ts` (11, banco descartável): upgrade do legado e rollback fail-closed com escritor
+  concorrente, preservação e sequência.
+- `mp-refund.test.ts`: lista incompleta (4) e falha na leitura do corpo (6). O teste antigo "ignora itens inválidos" foi
+  substituído pela regra mais estrita.
+- `r37-rollback.test.ts`: passa a reverter 10 antes de 09 (sequência obrigatória).
+
+---
+
+## R-38 — 2ª revisão independente do PR #8 (sobre `2d47634`, 01/10/2026)
+
+**Base:** branch `claude/affectionate-tesla-k1omga` (PR #8), sem reescrita de histórico. Migration CORRETIVA nova
+`20261011120000_r38_review_guards` (aditiva) + rollback `docs/rollback/20261011120000_r38_review_guards.down.sql`. A
+`20261010` NÃO foi editada: pode já estar aplicada em bancos de desenvolvimento/CI e o Prisma confere o checksum de migration
+aplicada — tudo que ela fez de forma insuficiente é corrigido pela `20261011` (estratégia de evolução: corrigir para frente).
+Cada achado tem teste em `tests/db/r38-review2.test.ts` (20) rodado também no SHA revisado: **17 falham lá** (comportamento;
+os 3 restantes são não-regressão). Upgrade/rollback em `tests/db/r38-legacy-rollback.test.ts`.
+
+| # | Achado (2ª revisão) | Correção |
+|---|---|---|
+| 1 | Webhook: duas buscas sem lock (dono com id → tentativa sem id); a resposta da criação ligando a tentativa ENTRE elas fazia o evento ser encerrado sem exceção | uma busca pela REFERÊNCIA (única) e decisão SOB LOCK da tentativa (`attachProviderPayment`): sem id → liga; outro id → exceção da cobrança adicional na mesma transação; o evento só é encerrado depois. Corrida provada com barreira determinística nos dois sentidos + replay + B/C |
+| 2 | Cumprimento antes da recuperação: estorno total `succeeded` com efeitos nulos (queda) deixava preparar/expedir/enviar | barreira `order_refund_fulfillment_block` (mesma função no serviço, sob lock do pedido, e em triggers de `orders` e `shipments` para escritores diretos): pagamento LIQUIDANTE estornado/contestado, estorno concluído com efeitos pendentes, ou exposição (processing/succeeded/manual/unknown) ≥ pago. Cobrança adicional não liquidante não bloqueia. Pedido cancelado mantém a regra própria (nunca reabre) |
+| 3 | `20261010` marcava a obrigação como cumprida olhando só o PAGAMENTO | `r38_reopen_incomplete_refund_effects()` reabre obrigações cujo pedido/estoque/cancelamento não convergiu (auditoria `refund.effects_reopened` com o motivo); o job converge sem POST, sem aviso e sem `payment.refunded` duplicado (auditoria idempotente por estorno); mercadoria expedida não volta ao vendável |
+| 4 | Id histórico atribuído por valor tratado como identidade (ex.: 702 alheio `rejected` liberaria a reserva) | id da conciliação antiga movido para `legacy_provider_refund_id` (evidência preservada + `refund.legacy_identity_demoted`); `provider_refund_id` só com identidade comprovada. Sem identidade ⇒ reservado (`identity_unproven`), e o estorno externo volta a contar no teto (exposição não deduplicada). Linha em revisão NUNCA é liberada automaticamente (`review_required_*`) |
+| 5 | Legado overcommitted (não reservado) com saldo restante permitia novo estorno | `BLOCKING_REVIEW`: nenhum estorno novo no pagamento (gateway ou manual), mesmo com listagem vazia, até resolução comprovada. Readiness WARNING não é barreira — a barreira é no serviço |
+| 6 | Estorno externo com status ausente/desconhecido ficava fora do teto | só `rejected`/`cancelled` provam não execução; qualquer outra situação conta (pago 100 + externo 40 desconhecido ⇒ máximo 60) |
+| 7 | `afterSalesRequestId` de OUTRO pedido aceito; conclusão concluía a solicitação alheia | `assertAfterSalesLink` sob lock (pedido → solicitação → pagamento), antes de qualquer POST: mesmo pedido, tipo coerente com a finalidade, cancelamento só APROVADO, devolução só da própria solicitação. Conclusão revalida (registro antigo inválido não toca B) |
+| 8 | Parte externa + parte local: webhook `refunded` não concluía o cancelamento; o retry respondia "já feito" sem concluir | `completeApprovedCancellations`: conclui solicitação aprovada DESTE pedido com estorno do ledger vinculado, sem nenhum estorno sem resultado, quando o pagamento liquidante está estornado (ledger OU evidência do gateway). Chamada na conclusão, no webhook/polling que estorna e no retry. Nunca cedo demais (local `unknown` mantém aprovada) |
+| 9 | Cliente via o pagamento MAIS RECENTE (cobrança adicional devolvida aparecia como o pagamento do pedido) | `customerFacingPayment`: o que liquidou; aguardando/cancelado sem liquidação → última tentativa; legado ambíguo → nenhum (projeção neutra). Página do pedido e Minha Conta |
+| 10 | Rollout/rollback: a `20261010` remove o alvo `ON CONFLICT (payment_id, kind)` da aplicação anterior | incompatibilidade PROVADA em teste (o código anterior falha contra o schema novo, e vice-versa); troca coordenada obrigatória; todos os scripts de rollback (11 → 10 → 09 → 08 → 07 → 06) recusam com outra sessão conectada (drenagem) e travam as tabelas; identidades preservadas |
+
+### Rollout e rollback coordenados (procedimento obrigatório — vale para TODAS as migrations R-37/R-38, 06–14)
+Não existe "voltar só a imagem": código e schema mudam juntos. **Sequência única de rollback (atualizada na 6ª revisão):
+15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — cada script recusa enquanto o seguinte estiver aplicado e com qualquer dado
+que a versão anterior não representa (as menções a sequências menores nas seções históricas abaixo/acima valiam no SHA daquela
+revisão).
+- **Rollout:** (1) manutenção na loja (sem checkout/estorno novos); (2) parar webhooks (o MP reenvia depois — o evento é
+  idempotente), jobs e a aplicação; confirmar zero sessões no banco; (3) backup; (4) `pnpm db:migrate`; (5) subir a versão
+  nova; (6) rodar `reconcile-refunds` até `REFUNDS_UNCONFIRMED` não listar efeitos pendentes NÃO retidos (a `20261011` e a
+  `20261013`/`20261014` reabrem obrigações; a `20261015` deixa de aceitar origem nominal como prova — obrigações que só tinham
+  essa "prova" ficam retidas até uma consulta real; a barreira de cumprimento segura a expedição desses pedidos até convergirem; efeitos
+  RETIDOS por falta de prova — `unproven_refund` — ficam para revisão humana e não impedem a saída da manutenção); (7) smoke e só
+  então sair da manutenção.
+- **Rollback:** mesma drenagem (os scripts RECUSAM com outra sessão conectada) → scripts na ordem 15 → 14 → 13 → 12 → 11 → 10 →
+  09 → 08 → 07 → 06, até a versão desejada (cada um recusa sem alteração parcial se houver dado que a versão anterior não representa)
+  → imagem anterior → smoke.
+- **Restore de backup** não desfaz cobranças/estornos feitos no Mercado Pago depois do backup: antes de reabrir, conciliar
+  esses pagamentos (§"Rollback e recuperação" acima).
+
+### Procedimento de reparo
+`SELECT r38_reopen_incomplete_refund_effects();` (devolve quantas obrigações reabriu, cada uma auditada) e em seguida o job
+`reconcile-refunds` (ou o webhook do pagamento). Nada chama o gateway nem reenvia aviso; pode ser repetido (idempotente).
+
+### Limites reais (não resolvidos aqui)
+- Legado overcommitted e linhas `identity_unproven` não têm fluxo de resolução comprovada no sistema: ficam bloqueadas/reservadas
+  até a homologação (R-06) e uma decisão do dono sobre como provar o encerramento.
+- Legado com dois pagamentos aprovados e sem identidade bloqueia expedição (`ambiguous_payment`) e estorno por pedido até
+  revisão humana.
+- Estorno feito no painel entre a consulta e o nosso POST continua dependendo do saldo do próprio gateway (R-06).
+
+### Evidência (01/10/2026 — VALIDADO LOCALMENTE; CI = PR #8)
+Vitest 99 arquivos / 1149 testes; typecheck; lint (só o aviso conhecido R-32); build; E2E (ver o PR).
+
+---
+
+## R-38 — 3ª revisão do PR #8 (sobre `b39a997`, 01/10/2026)
+
+Migration ADITIVA `20261012120000_r38_evidence_consistency` + rollback `docs/rollback/20261012120000_r38_evidence_consistency.down.sql`.
+`20261010` e `20261011` NÃO foram editadas (podem estar aplicadas; checksum do Prisma). Testes:
+`tests/db/r38-review3.test.ts` (15; no SHA revisado **15 falham**), `tests/db/r38-concurrency.test.ts` (3, banco descartável,
+duas conexões SQL), `tests/db/r38-legacy-rollback.test.ts` (+4: proveniência no upgrade direto e em linha que já passou por
+10/11; roles distintas na drenagem), `src/components/store/__tests__/payment-box.test.ts` (19; no componente revisado **11
+falham**), `tests/e2e/r38.spec.ts` (desktop 1280 px e celular 390 px).
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | Estorno total = R$ 60 no painel + R$ 40 pelo sistema: teto via evidência externa, mas estado do pagamento e barreira só pelo ledger ⇒ pedido seguia preparável | **Corrigido.** `provider_refund_observations`: todo estorno listado pelo gateway vira evidência persistente POR ID (histórico em `previous`). Funções do banco `payment_refund_exposure` (teto + barreira) e `payment_refunded_out` (estado do pagamento) — as MESMAS para todos. A consulta do pedido de estorno, a conciliação e o webhook gravam a evidência; o job `reconcile-refunds` converge pagamentos cuja evidência ainda não chegou ao estado. Nenhum estorno local inventado; nada associado por valor/data. Parte externa ainda `in_process`: estado conservador (não estorna o pedido), mas a exposição bloqueia a expedição |
+| 2 | Proveniência pelo marcador `found_%`, que pode ter sido sobrescrito (`query_*`, `not_listed_by_id`, `amount_mismatch`) | **Corrigido.** `provider_refund_id_source` (só `post_response`, provado pela auditoria `refund.<estado>` da resposta ao NOSSO POST) + CHECK `payment_refunds_provider_id_proven`: id no ledger ⇒ origem comprovada. `r38_demote_unproven_provider_ids()` rebaixa a evidência (`legacy_provider_refund_id`, auditoria `refund.legacy_identity_demoted`) todo id sem essa prova, qualquer que seja o código atual — no upgrade direto E em linhas que já passaram por 10/11. No SHA revisado o conciliador CONFIRMAVA a operação pelo id 808 sem proveniência |
+| 3 | Mesmo id com valor divergente (pedido R$ 40, gateway R$ 80): reservava R$ 40 e a deduplicação excluía os R$ 80 | **Corrigido.** `provider_amount_cents` guarda o valor informado, separado do solicitado (histórico não reescrito); exposição pelo MAIOR; `review_reason = provider_amount_divergence` BLOQUEIA estorno novo no pagamento até a revisão (justificativa: com a mesma identidade dizendo dois valores, nenhuma disponibilidade é segura). Coberto: approved, in_process, unrecognized e divergência descoberta só pela consulta (auditoria `refund.provider_amount_divergence`) |
+| 4 | `PaymentBox` mostrava formulário com `payment = null` e gateway pronto, mesmo em pedido pago; e QR/boleto antigos de pagamento estornado | **Corrigido.** Formulário, QR e boleto só com o pedido AGUARDANDO pagamento; pago/em preparação/enviado/entregue/estornado ⇒ estado neutro (`settled`, `settled-unidentified`, `refunded`) com orientação; retry legítimo preservado |
+| 5 | Drenagem ignorava sessão de outra role (backend_type NULO para quem não tem `pg_read_all_stats`) | **Corrigido.** Guarda conservadora em 06–12 (`backend_type = 'client backend' OR backend_type IS NULL`). Teste com operador (DDL, sem `pg_read_all_stats`) e aplicação (escrita): ociosa e com transação aberta ⇒ todos os scripts recusam antes de mudanças; a guarda antiga contava 0 sessões, a nova 1 |
+| A | Hipótese: deadlock `attachProviderPayment` × `applyPaymentStatus` | **CONFIRMADA** (`40P01 deadlock detected`, reproduzida com barreira determinística) e **corrigida**: o anexo trava pedido → pagamento, a mesma ordem da aprovação |
+| B | Hipótese: trigger de cumprimento × reserva concorrente (SQL direto) | **CONFIRMADA** na barreira do SHA revisado (expedição e reserva total confirmam juntas) e **corrigida**: a barreira trava o pagamento liquidante e é VOLÁTIL; a reserva (INSERT/ativação/aumento) trava o mesmo pagamento no trigger do ledger. Ordem: reserva antes ⇒ expedição espera e é recusada; expedição antes ⇒ o estorno pós-envio prossegue. Os fluxos pelos serviços já serializam pelo lock do PEDIDO — o teste prova a 2ª barreira (banco) |
+
+**Limitações da simulação:** gateway simulado e adapter real com `fetch` falso provam a lógica da Infinity, não o Mercado Pago
+(listagem completa, consistência, semântica de valores divergentes, saldo do gateway — R-06). Não há preview publicado: as
+telas do item 4 foram validadas no build de produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
+
+**Rollout/rollback:** sequência (no SHA desta revisão) 12 → 11 → 10 → 09 → 08 → 07 → 06 — hoje 14 → … → 06 (§"Rollout e rollback coordenados" — hoje 15 → … → 06); o procedimento coordenado (manutenção + drenagem + backup +
+migrate + job até convergir) não muda. O rollback da 12 recusa com qualquer evidência gravada, valor informado ou id rebaixado
+por ela. **Reparo:** `SELECT r38_demote_unproven_provider_ids();` (idempotente) + job `reconcile-refunds` (converge
+obrigações e pagamentos com evidência, sem POST).
+
+## R-38 — 4ª revisão do PR #8 (sobre `1cea344`, 02/10/2026)
+
+Migration ADITIVA `20261013120000_r38_refund_effects_obligation` + rollback
+`docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql`. `20261010`, `20261011` e `20261012` NÃO foram editadas.
+O rollback da 12 passou a recusar enquanto a 13 estiver aplicada (sequência **13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** naquele SHA; hoje 14 → … → 06).
+Testes: `tests/db/r38-review4.test.ts` (18; no SHA revisado **17 falham** — o 18º é a não regressão "id comprovado 40 + painel 60", que já passava), `payment-box.test.ts` (+11 casos; no componente
+revisado **9 falham**), `r38-legacy-rollback.test.ts` (+1: upgrade da 13 sobre dado histórico; recusas da 13),
+`stage26c3-refunds.test.ts` (caso UNKNOWN separado em "ainda não listado aprovado" × "listado aprovado"), `tests/e2e/r38.spec.ts`
+(+2: aguardando pagamento com Pix/boleto estornados, 1280 px e 390 px). Reprodução: worktree do `1cea344` + banco
+`infinity_store_r38rev4_test` (mesmos testes; só as linhas que leem colunas novas foram neutralizadas).
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | A evidência da consulta do pedido de estorno era gravada na MESMA transação que recusava (teto, divergência) ⇒ o rollback a apagava | **Corrigido.** `recordRequestEvidence`: transação PRÓPRIA, confirmada antes da decisão, sob pedido → pagamento; revalida que o pagamento consultado ainda é deste pedido e tem o MESMO id externo consultado (senão nada é gravado — nunca em outro pagamento); depois converge o estado pelo caminho de sempre (sem POST). A decisão relê a evidência já gravada; divergência revelada pela consulta recusa com a mensagem própria e fica em revisão. Reproduzido: externo aprovado 100 + pedido 40 recusado; local 40 + externo 60 + pedido 10 recusado; externo em processamento (barreira antes/depois do job); divergência descoberta na recusa; pagamento-alvo que muda durante a consulta; id externo que muda (o SHA revisado gravava a lista no pagamento mesmo assim) |
+| 2 | `payment_refunded_out` somava estorno concluído SEM id comprovado (legado do gateway, manual) + estorno observado que pode ser a mesma operação; e usava o MAIOR valor informado | **Corrigido.** Saída confirmada = concluídos com id COMPROVADO (menor entre solicitado e informado) + MAIOR entre {concluídos sem id comprovado} e {aprovados observados sem id no ledger/associação antiga} — limite inferior comprovado, sem associação por valor/data. Exposição (teto/barreira) inalterada: conservadora. Valor maior inconclusivo eleva a reserva, não o dinheiro confirmado. Pago 100 + legado 50 sem id + id X aprovado 50 ⇒ parcial; pedido, cancelamento e estoque intactos; expedição bloqueada |
+| 3 | Efeitos do pagamento estornado só pelo gateway (sem ledger) não eram duráveis: o conversor excluía `refunded` e o reparo exigia ledger concluído | **Corrigido.** `payments.refund_effects_due_at`, gravada pelo TRIGGER do banco na mesma transação que muda o pagamento para refunded/chargeback (qualquer caminho, inclusive SQL direto). `completePaymentRefundEffects` (pedido pelo pagamento que liquidou, estoque — expedido nunca volta —, exceções, cancelamento) só então cumpre a obrigação por compare-and-set do instante exato; o job `reconcile-refunds` (`completePendingPaymentRefundEffects`) retoma após a janela de graça. Quedas reais simuladas por trigger: depois do commit do pagamento/antes do pedido; depois do pedido/antes do estoque; mercadoria expedida. Idempotente: auditoria e estoque 1×, zero POST |
+| 4 | `convergePaymentsFromEvidence` mantinha elegíveis os parciais já aplicados, por id, limitado ao lote ⇒ pendentes posteriores nunca convergiam | **Corrigido.** Elegível só quem o estado ainda muda (aprovado com saída > 0, ou parcial com saída ≥ pago); fila justa por `payments.refund_sync_attempted_at` (tentado vai para o fim). Falha recuperável: contada em `convergeErrors`, continua elegível e visível na prontidão (`convergePending`), sem monopolizar |
+| 5 | `PaymentBox` mostrava QR/boleto antigos com o pedido aguardando pagamento e o pagamento estornado/contestado (evento fora de ordem) | **Corrigido** no servidor e no componente: `isPayableInstrument` (pendente/em análise e criação concluída). `getPublicPaymentState` não devolve QR/boleto de instrumento encerrado; o componente mostra "o pagamento anterior foi estornado/contestado e não vale mais" + nova tentativa (o servidor a permite: a tentativa estornada não é viva) ou, sem gateway, orientação de contato sem prometer separação/envio; parcialmente estornado aguardando ⇒ "em conferência", sem cobrança |
+
+**Prontidão (`REFUNDS_UNCONFIRMED`)** passa a contar também: efeitos de pagamento estornado pendentes, estado atrás da saída
+confirmada e `refundedUnconfirmed` (pagamento que o agregado ANTERIOR marcou como estornado sem saída confirmada que cubra o total
+— auditado pela migration como `payment.refunded_out_unconfirmed`; NÃO regride sozinho: efeitos podem ter sido aplicados — revisão
+humana).
+
+**Upgrade (dado histórico):** a 13 reabre a obrigação de todo pagamento refunded/chargeback cujo pedido não está estornado nem
+cancelado (auditoria `payment.refund_effects_reopened`); o job a cumpre revalidando a identidade (cobrança adicional e evento fora de
+ordem continuam sem efeito no pedido). **Rollback da 13 (fail-closed):** recusa com obrigação pendente ou com pagamento cuja
+saída seria contada em dobro pela regra anterior; requer drenagem. **Reparo:** job `reconcile-refunds` (sem POST).
+
+**Limites:** gateway simulado (a completude da listagem do MP segue em R-06); `refundedUnconfirmed` e as divergências exigem
+revisão humana sem fluxo de encerramento; a página do pedido continua mostrando "Itens separados até …" (reserva real do pedido,
+fora do bloco de pagamento) mesmo com o pagamento anterior estornado. Sem preview publicado: as telas foram validadas no build de
+produção LOCAL pelo E2E (capturas em `test-results/r38/`, fora do git).
+
+## R-38 — 5ª revisão do PR #8 (sobre `4988802`, 02/10/2026)
+
+Migration ADITIVA `20261014120000_r38_refund_effects_guard` + rollback `docs/rollback/20261014120000_r38_refund_effects_guard.down.sql`.
+`20261010`–`20261013` NÃO foram editadas; o rollback da 13 passou a recusar enquanto a 14 estiver aplicada. Sequência única naquele SHA:
+**14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06** — hoje 15 → … → 06 (unificada nos cabeçalhos dos scripts e em §"Rollout e rollback coordenados").
+Testes: `tests/db/r38-review5.test.ts` (7, concorrência com barreira determinística, quarentena em execução, observadores),
+`tests/db/r38-review5-upgrade.test.ts` (2, banco DESCARTÁVEL: estado histórico construído no SCHEMA ANTERIOR por rollback real
+de 14 e 13 + SQL no formato antigo, depois `prisma migrate deploy` e o job real), `r38-review4.test.ts` (2 casos endurecidos),
+`r38-legacy-rollback.test.ts`/`r38-concurrency.test.ts`/`r37-rollback.test.ts` (sequência com a 14 e recusas). No SHA revisado
+(worktree + banco `_test` próprio; shim mínimo: só o ponto de pausa de teste no helper antigo e as colunas novas lidas como
+nulas) **11 de 27** falham — ver a tabela. Honestidade da reprodução: 2 dessas falhas (reabertura durante o trabalho; descarte da
+cobrança adicional) só divergem na CLASSIFICAÇÃO/auditoria nova — o SHA revisado já protegia a reabertura pelo instante e já encerrava a
+obrigação da cobrança adicional; as demais são defeitos de comportamento.
+
+| # | Achado | Resultado |
+|---|---|---|
+| 1 | A 13 reabria a obrigação de pagamento estornado pelo agregado ANTIGO (`payment.refunded_out_unconfirmed`) e o helper aplicava os efeitos pelo status | **Corrigido.** `payment_refund_effects_proven`: só há efeito com saída confirmada por identidade ≥ pago, OU com o próprio gateway informando a situação terminal (transação de webhook/consulta). Sem prova ⇒ obrigação RETIDA (`refund_effects_hold = 'unproven_refund'`, auditada uma vez): pedido pago, cancelamento aprovado, estoque intacto; o pagamento NÃO regride e nada aplicado antes é desfeito; reserva (exposição), revisão (prontidão `refundedUnconfirmed` + retidos) e bloqueio de expedição mantidos. `completeApprovedCancellations` exige a mesma prova (o retry do cancelamento também não conclui). Reproduzido no schema anterior + upgrade real (H1: 50 sem id + mesma operação aprovada 50 + agregado antigo + queda): no SHA revisado o pedido era estornado. Controle positivo (H1P, total com id comprovado) converge; quando a prova chega depois (outro estorno aprovado cobrindo o total), o job converge. Escritor DIRETO de status sem prova passa a ficar retido (teste da 4ª revisão endurecido) |
+| 2 | O backfill da 13 excluía pedidos já estornados: estoque não devolvido depois do pedido não era recuperado | **Corrigido.** `order_refund_stock_pending` detecta além do status: pedido estornado, mercadoria que não saiu (sem envio, data de envio/entrega ou remessa postada) e reserva ativa ou consumida sem movimento de retorno. A 14 reabre a obrigação só do pagamento RESPONSÁVEL (o que liquidou; legado só com candidato único), auditada (`payment.refund_effects_reopened`, motivo `order_refunded_stock_pending`); só o job a cumpre, uma vez. Controles: estoque já devolvido e mercadoria expedida ficam intocados (a auditoria `stock_not_restored` não se repete); identidade e auditoria do pedido preservadas |
+| 3 | O trigger mantinha o mesmo instante em refunded → chargeback e o helper limpava a marca mesmo sem efeito | **Corrigido.** `refund_effects_version`: toda mudança para refunded/chargeback (e toda reabertura) gera obrigação NOVA (instante + versão; retenção zerada). O helper decide pelo que leu e só encerra/retém com a MESMA versão e status. `reconcileOrderForPayment` classifica o resultado: concluído (`moved`/`already`), DESCARTE legítimo auditado (`payment.refund_effects_discarded`: cobrança adicional, evento fora de ordem, pedido liquidado por outro pagamento, pedido cancelado) e PENDÊNCIA retida (`ambiguous_identity`, `status_changed`, `order_blocked`). Barreira determinística: trabalhador lê refunded/v1, outro fluxo confirma chargeback e cai antes dos efeitos, o antigo retoma ⇒ no SHA revisado devolvia `done: true` e apagava a obrigação do chargeback (pedido ficava pago para sempre); agora retém `status_changed`, a obrigação atual segue e o job converge (estoque e auditoria 1×). Reabertura durante o trabalho: o antigo não a confirma. O polling de órfãos passa pelo mesmo helper |
+| 4 | `recordRequestEvidence` descartava a lista quando o id externo mudava, mas `requestRefund` seguia (só o UUID local era revalidado) | **Corrigido.** Correlação recusada ⇒ `ConflictError` ao chamador; a transação decisória também revalida o id externo consultado. No SHA revisado a operação seguia, criava a reserva e fazia o POST para o NOVO id. Os observadores fazem o mesmo: `observeProviderRefunds` (webhook/consulta) não atribui nada (`correlation: rejected`) e `reconcileRefund` mantém a linha reservada com `query_correlation_changed`. **Classificação:** a troca do id externo de um pagamento aprovado só ocorre por ESCRITOR DIRETO/reparo — nenhum fluxo HTTP normal o faz (`attachProviderPayment` nunca sobrescreve um id existente); não é corrida HTTP |
+
+**Prontidão (`REFUNDS_UNCONFIRMED`):** efeitos retidos por motivo (sem prova de devolução total, identidade ambígua, status alterado,
+pedido incompatível), além dos contadores da 4ª revisão.
+
+**Upgrade:** a 14 adiciona versão/retenção, troca o trigger (obrigação nova a cada mudança), cria as funções de prova e de estoque
+pendente e reabre (com versão) os pedidos estornados com estoque pendente; obrigações reabertas pela 13 recebem versão e o serviço
+decide prova/retenção ao executá-las. **Rollback da 14 (fail-closed):** recusa com qualquer obrigação pendente ou retida (o código
+anterior aplicaria sem prova ou confirmaria por leitura antiga); requer drenagem.
+
+**Limites:** a prova pelo status terminal informado pelo gateway depende da semântica real do MP (R-06); efeitos retidos
+`unproven_refund`/`ambiguous_identity` exigem revisão humana sem fluxo de encerramento na interface; o legado sem identidade com
+mais de um candidato aprovado continua sem efeito automático. **Observação fora do escopo:** na 1ª execução local completa do E2E,
+`stage26a.spec.ts` (atendimento, "relógio recomeçou") falhou uma vez com erro de hidratação React #418 na fila do admin; o spec
+isolado passou (5/5) e a execução completa seguinte passou (107 + 3 pulados) — causa não identificada, código não tocado por este
+PR; registrado, não tratado como causa raiz. Sem mudança de interface do cliente nesta rodada (só texto da prontidão no painel).
+
+## R-38 — 6ª revisão do PR #8 (sobre `75e1dc1`, 02/10/2026): prova NOVA em pagamento JÁ terminal
+
+Migration ADITIVA `20261015120000_r38_provider_status_confirmation` + rollback
+`docs/rollback/20261015120000_r38_provider_status_confirmation.down.sql`; 10–14 NÃO editadas; o rollback da 14 passou a recusar
+enquanto a 15 estiver aplicada. **Sequência única: 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06.** A migration é necessária:
+a prova precisa de um registro DURÁVEL que não depende de mudança de status (a transação só existe quando o status muda) e a
+função de prova (da 14, já aplicável) precisa deixar de aceitar origem nominal — só uma migration nova troca a função sem editar a 14.
+
+**Achado:** `applyPaymentStatus` só gravava `payment_transactions` quando o status mudava, e a 14 aceitava transação de
+webhook/consulta como prova: uma confirmação REAL de `refunded` sobre pagamento já `refunded` sem prova não acrescentava nada.
+Caminho concreto: `verifyExceptionAtGateway` obtinha a lista aprovada cobrindo o total, calculava `refund_confirmed`, DESCARTAVA a
+lista e reaplicava o mesmo status — obrigação seguia `unproven_refund`, exceção aberta.
+
+**Correção:**
+- `payment_provider_confirmations` (pagamento, cobrança, status terminal, valor, via): a confirmação EFETIVAMENTE recebida numa
+  consulta real (webhook → GET do pagamento, polling, verificação de exceção, conciliação da criação) é gravada em
+  `applyPaymentStatus`, sob o lock pedido → pagamento, MESMO SEM mudança de status, só se a resposta for da MESMA cobrança (id
+  externo revalidado), do MESMO valor e com o status terminal que o pagamento tem agora; idempotente (replay não duplica prova
+  nem auditoria `payment.provider_confirmation.recorded`). Divergente (outra cobrança, outro valor, status não terminal) ⇒ nada.
+- `ProviderConfirmation` só é passada por quem consultou (`handleWebhook`, `pollPendingPayments`, `attachProviderPayment` em
+  webhook/conciliação, `verifyExceptionAtGateway`). Status local, `source` nominal e corpo de webhook nunca são prova — a função
+  `payment_refund_effects_proven` deixou de aceitar transação de origem nominal (saída confirmada ≥ pago OU confirmação registrada).
+- `incorporateProviderRefunds` = CAMINHO COMUM da evidência externa: revalida a cobrança sob lock, grava por id
+  (`recordProviderRefunds`; sem valor/data; nenhum estorno local; nenhum POST) e converge (aprovado/parcial → saída confirmada;
+  terminal → efeitos). Usado pelo webhook/consulta (`observeProviderRefunds`) e pela verificação de exceção (a lista real deixa de
+  ser descartada — inclusive a insuficiente, que fica como evidência por id sem efeito terminal).
+- Dado histórico: nenhuma confirmação é inventada a partir de transações antigas; obrigação pendente que só tinha essa "prova" fica
+  RETIDA até uma consulta real ou saída confirmada (revisão humana visível na prontidão).
+
+**Testes:** `tests/db/r38-review6.test.ts` (7). No SHA revisado **6 falham** (5 financeiras, 1 só de forma do retorno; nenhuma por
+schema) — classificação, comandos, logs sanitizados e diff completo dos shims em `docs/evidence/r38-review6/README.md` (inclui a
+reprodução RECLASSIFICADA da 5ª revisão em `4988802`: 11 de 27, 9 financeiras, 2 de classificação/auditoria, 0 de schema).
+Ajustes em testes existentes (sem asserção removida): `r38-review5.test.ts` passa a declarar a confirmação nos eventos que simulam
+uma consulta ao gateway e ordena as asserções financeiras antes das de forma/versão; o caso de conciliação ganhou um estorno com id
+inédito (antes o upsert idempotente mascarava a atribuição indevida); `r37-review-blockers.test.ts` (lista real parcial de R$ 30)
+passa a exigir o estado verdadeiro — cobrança PARCIALMENTE estornada, evidência gravada por id, exceção aberta, nenhuma obrigação
+terminal; a fixture E2E (`prepare-stage25 --paid-states-probe`) declara a confirmação simulada do gateway.
+
+**#418 (atendimento do painel):** causa INDETERMINADA — ver `docs/evidence/r38-review6/README.md` (ocorrência única, trace
+perdido por sobrescrita, 5 tentativas de reprodução sem falha, componentes examinados, procedimento de coleta na próxima vez).
+
+**Limites:** a confirmação depende da semântica real do status do MP (R-06); retenções seguem sem fluxo de encerramento na
+interface; o legado sem identidade com mais de um candidato continua sem efeito automático.

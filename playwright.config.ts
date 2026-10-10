@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "@playwright/test";
 import { config as loadEnv } from "dotenv";
 
@@ -15,7 +16,7 @@ import { config as loadEnv } from "dotenv";
  */
 loadEnv({ path: ".env.test" });                                  // não sobrescreve variáveis já definidas (CI)
 
-const SUITE = (process.env.E2E_SUITE ?? "all") as "main" | "endereco" | "smoke" | "all";
+const SUITE = (process.env.E2E_SUITE ?? "all") as "main" | "endereco" | "checkout-pro" | "smoke" | "all";
 const PORT = Number(process.env.E2E_PORT ?? 3200);
 const EXTERNAL = process.env.E2E_BASE_URL;                        // servidor já no ar (prévia manual): sem reset/start
 const ARTIFACTS = process.env.E2E_ARTIFACTS_DIR ?? `e2e-artifacts/${SUITE}`;
@@ -36,16 +37,27 @@ if (!EXTERNAL && process.env.NEXT_PUBLIC_SITE_URL && new URL(process.env.NEXT_PU
   throw new Error(`E2E recusado: NEXT_PUBLIC_SITE_URL deve ser ${BASE_URL} (host do navegador de teste) — hosts diferentes perdem o cookie de sessão.`);
 
 // adapters de TESTE — valem para o servidor (webServer) e para os specs que chamam fixtures (execFileSync herda o env)
-const E2E_ENV = { APP_ENV: "e2e", LOGISTICS_PROVIDER_MODE: "fixture", PAYMENT_GATEWAY_MODE: "fixture", EMAIL_TRANSPORT: "outbox",
-  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "none" };
+const E2E_ENV: Record<string, string> = { APP_ENV: "e2e", LOGISTICS_PROVIDER_MODE: "fixture", PAYMENT_GATEWAY_MODE: "fixture", EMAIL_TRANSPORT: "outbox",
+  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "none",
+  // as suítes `main`/`endereco` cobrem a cobrança DIRETA da R-37 (desligada por padrão — decisão do dono): ligada só aqui
+  PAYMENT_DIRECT_CHARGE_ENABLED: "true" };
+// suíte `checkout-pro`: servidor PRÓPRIO com o Checkout Pro LIGADO em homologação e o gateway de TESTE (arquivos por execução).
+// As demais suítes rodam com ele DESLIGADO (padrão) — o checkout atual continua coberto como está.
+// Configuração de PRODUÇÃO decidida pelo dono: só Checkout Pro — a cobrança direta fica DESLIGADA nesta suíte.
+if (SUITE === "checkout-pro") Object.assign(E2E_ENV, { CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "homologation", MP_EXPECTED_ACCOUNT_ID: "100200300",
+  PAYMENT_DIRECT_CHARGE_ENABLED: "false",
+  // o MESMO diretório no processo principal, nos workers (herdam o env) e no servidor: o 1º a carregar a config decide
+  CHECKOUT_PRO_GATEWAY_MODE: "fixture", FIXTURE_CHECKOUT_PRO_DIR: process.env.FIXTURE_CHECKOUT_PRO_DIR ?? path.resolve(`${ARTIFACTS}/cp-fixture-${Date.now()}`) });
 Object.assign(process.env, E2E_ENV);
 
 const ENDERECO = /checkout-endereco\.spec\.ts$/;
+const CHECKOUT_PRO = /checkout-pro\.spec\.ts$/;
 const SMOKE = [/fluxos-criticos\.spec\.ts$/, /conta\.spec\.ts$/, /produto\.spec\.ts$/, /catalogo\.spec\.ts$/];
 
 export default defineConfig({
   testDir: "tests/e2e",
-  ...(SUITE === "main" ? { testIgnore: ENDERECO } : SUITE === "endereco" ? { testMatch: ENDERECO } : SUITE === "smoke" ? { testMatch: SMOKE } : {}),
+  ...(SUITE === "main" ? { testIgnore: [ENDERECO, CHECKOUT_PRO] } : SUITE === "endereco" ? { testMatch: ENDERECO } : SUITE === "checkout-pro" ? { testMatch: CHECKOUT_PRO }
+    : SUITE === "smoke" ? { testMatch: SMOKE } : { testIgnore: CHECKOUT_PRO }),
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,                                                    // banco mutável compartilhado: sem paralelismo (determinismo antes de velocidade)

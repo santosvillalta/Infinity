@@ -13,6 +13,11 @@ export const customerAccount = {
   password: { minLength: 10, maxLength: 128 },
   /** confirmação de e-mail: o código só vale no navegador que provou a senha (cookie httpOnly com token aleatório) */
   confirmation: { cookie: "infinity_confirmacao", ttlMinutes: 60 },
+  /**
+   * R-71 — pedidos que ESTE navegador pode abrir sem conta (criados aqui ou comprovados pelo código da consulta). Cada
+   * entrada do cookie httpOnly é uma permissão assinada no servidor (HMAC) e com prazo; o UUID sozinho não vale nada.
+   */
+  orderAccess: { cookie: "infinity_orders", ttlDays: 90, maxOrders: 20 },
   code: {
     length: 6,
     ttlMinutes: 10,

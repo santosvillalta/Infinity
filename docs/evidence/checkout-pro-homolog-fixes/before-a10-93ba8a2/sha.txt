@@ -1,0 +1,1 @@
+93ba8a2 Checkout Pro (A-8): limite de 404 nunca alcança pagamento conhecido nem consulta bem-sucedida

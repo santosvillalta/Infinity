@@ -79,18 +79,24 @@ export const REFUND_CODE_LABEL: Record<string, string> = {
   network_error: "falha de rede durante o envio", invalid_response: "resposta ilegível do meio de pagamento", unexpected_error: "erro inesperado durante o envio",
   amount_mismatch: "valor informado pelo meio de pagamento difere do pedido", provider_status_unrecognized: "situação não reconhecida no meio de pagamento",
   provider_in_process: "o meio de pagamento aceitou e ainda está processando", provider_id_conflict: "identificador do meio de pagamento em conflito",
-  not_found_yet: "ainda não aparece na consulta", legacy_not_found: "cobrança antiga (sem referência própria) ainda não localizada — verifique no painel do meio de pagamento", not_listed_by_id: "aceito antes, mas não aparece na consulta", gateway_unavailable: "meio de pagamento indisponível para consulta",
+  not_found_yet: "ainda não aparece na consulta", identity_unproven: "há estorno no meio de pagamento, mas nada prova que é este (sem id na resposta) — valor segue reservado; confira no painel do meio de pagamento", legacy_not_found: "cobrança antiga (sem referência própria) ainda não localizada — verifique no painel do meio de pagamento", not_listed_by_id: "aceito antes, mas não aparece na consulta", gateway_unavailable: "meio de pagamento indisponível para consulta",
   query_failed: "a consulta falhou", found_approved: "confirmado no meio de pagamento", found_in_process: "em processamento no meio de pagamento",
   not_found_at_provider: "não existe no meio de pagamento após a janela de verificação", provider_rejected: "recusado pelo meio de pagamento",
   provider_cancelled: "cancelado no meio de pagamento", found_rejected: "recusado pelo meio de pagamento", found_cancelled: "cancelado no meio de pagamento",
   gateway_rejected: "recusado pelo meio de pagamento", cancelled_by_operator: "cancelado pela equipe",
+  operator_closed_not_executed: "encerrado pela equipe como não executado (justificativa e prova na auditoria)",
+  // R-38 (identidade, legado e lista incompleta)
+  query_incomplete_list: "a consulta voltou incompleta (estorno sem valor legível) — nada foi concluído", incomplete_list: "a consulta voltou incompleta (estorno sem valor legível)",
+  legacy_reclassified: "registro antigo sem prova de não execução — valor voltou a ficar reservado; revisar no painel do meio de pagamento",
+  review_required_rejected: "o meio de pagamento mostra recusa, mas o registro está em revisão (identidade antiga não comprovada) — valor segue reservado",
+  review_required_cancelled: "o meio de pagamento mostra cancelamento, mas o registro está em revisão (identidade antiga não comprovada) — valor segue reservado",
   // R-37 (criação de cobrança)
   multiple_found: "mais de uma cobrança com a mesma referência — revisar no Mercado Pago", attach_refused: "cobrança do meio de pagamento não confere com o pedido",
   legacy_no_external_id: "cobrança antiga sem identificador do meio de pagamento", found: "confirmado no meio de pagamento", amount_mismatch_payment: "valor divergente",
 };
 export function refundCodeLabel(code: string | null | undefined) {
   if (!code) return null;
-  const base = code.startsWith("query_") ? "query_failed" : code;
+  const base = REFUND_CODE_LABEL[code] ? code : code.startsWith("query_") ? "query_failed" : code;
   if (REFUND_CODE_LABEL[base]) return REFUND_CODE_LABEL[base];
   if (/^http_5\d\d$/.test(code)) return "erro no servidor do meio de pagamento";
   if (code === "http_429") return "limite de requisições do meio de pagamento";

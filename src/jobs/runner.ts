@@ -11,6 +11,7 @@ import { run as expireReservations } from "./expire-reservations";
 import { run as pollPayments } from "./poll-payments";
 import { run as expireQuotes } from "./expire-quotes";
 import { run as reconcileRefunds } from "./reconcile-refunds";
+import { run as checkoutPro } from "./checkout-pro";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -30,6 +31,8 @@ export const JOBS: JobDef[] = [
   { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
   // 26C.3: estornos com resultado desconhecido/processando antigo — só CONSULTA o gateway (backoff por estorno; lote limitado)
   { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
+  // Checkout Pro: prazo das sessões, preferências desconhecidas e descoberta de cobranças (só consulta; sem sessões = nada)
+  { name: "checkout-pro", lockKey: 22_009, everySeconds: 120, run: checkoutPro },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

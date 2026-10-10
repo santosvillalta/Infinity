@@ -1,0 +1,61 @@
+# R-71 — acesso à página pública de pedido (cookie assinado)
+
+> Branch `claude/r71-signed-order-access`, empilhada sobre o PR #20 (que registra o R-71). Sem migration e sem mudança de
+> schema. Risco: [`RISK_REGISTER.md`](RISK_REGISTER.md) R-71.
+
+## Problema (na `main` `e8d483a`)
+O cookie `infinity_orders` guardava os UUIDs dos pedidos **sem assinatura**. `canAccessOrder` aceitava qualquer UUID
+presente nele como prova de posse. Como o UUID está na própria URL (`/pedido/<uuid>`), quem tinha o link (encaminhado,
+print, histórico, log) montava o cookie e:
+- via nome, endereço e pagamento do cliente (página do pedido);
+- passava pela checagem de acesso de **pagar** e **verificar pagamento** (`payOrderAs`, `verifyPaymentAsCustomer`).
+
+Reprodução: `tests/db/r71-order-access.test.ts`, casos "UUID puro…". No código antigo os dois falham: o pedido abre e a
+cobrança passa da checagem de acesso, parando só porque o gateway não está configurado no teste. Log:
+[`evidence/r71/before-e8d483a.log`](evidence/r71/before-e8d483a.log).
+
+## Correção
+- Cada entrada do cookie é `<uuid>.<expiração em segundos>.<HMAC-SHA256 base64url>`. A assinatura usa o segredo do
+  servidor (`AUTH_SECRET`, obrigatório em produção) e o rótulo `grant|order|…`, que é distinto do dos códigos de acesso.
+- `parseOwnedOrders` só devolve entradas bem-formadas, no prazo, com prazo não maior que o emitido e com assinatura
+  válida (comparação em tempo constante). Entrada inválida é **ignorada**, nunca lança.
+- `addOwnedOrder` emite a permissão, renova o mesmo pedido sem duplicar e guarda no máximo 20.
+- Os nomes e assinaturas das funções foram mantidos. As rotas não mudaram, e a rota `retorno-mp` do PR #9 herda a checagem.
+- `src/lib/access-grant.ts`: segredo do servidor e assinatura num módulo sem dependências de domínio.
+  `customer-auth.service` passou a ler o segredo dele, com a mesma derivação de antes. Importar o serviço de autenticação
+  a partir do controle de acesso criava um ciclo de imports (pagamentos → readiness → política de senha).
+- `config/customer-account.ts` → `orderAccess { cookie, ttlDays: 90, maxOrders: 20 }`, no lugar dos números soltos.
+  A vida do cookie é a mesma de antes (90 dias).
+
+## Análise de impacto
+| Quem / o quê | Efeito |
+|---|---|
+| Cliente com conta | nenhum (o acesso pela conta não mudou) |
+| Visitante que comprou neste navegador | nenhum: o checkout emite a permissão assinada e a página abre |
+| Visitante que comprovou o e-mail em "Meus pedidos" | nenhum: o código certo emite a permissão assinada |
+| Cookie antigo (sem assinatura) | deixa de valer. O cliente usa "Meus pedidos" (código por e-mail) ou a conta. **Não há produção**, então nenhum cliente real é afetado |
+| Troca de `AUTH_SECRET` | invalida todas as permissões de pedido (como já invalidava os códigos pendentes); o cliente refaz pelo código |
+| Dev sem `AUTH_SECRET` | chave do processo (como antes): reiniciar o servidor invalida as permissões |
+| Tamanho do cookie | até 20 × ~90 bytes (< 4 KB) |
+| Banco / migrations | nenhum |
+| PR #9 (Checkout Pro) | `retorno-mp/route.ts` usa `parseOwnedOrders`: passa a exigir permissão válida sem mudar código |
+| Trilho do orçamento (PR #10 → #12 → #13) | ao incorporar a `main`: (1) `quote-access.ts` importa `accessGrantMac` de `@/lib/access-grant` e a cópia em `customer-auth.service` sai; (2) conflito esperado em `customer-auth.service` na região de `secret()`/`codeHash` — manter `secret()` → `serverSecret()` e o `codeHash` com `subjectId` do #10 |
+
+**Risco residual (inalterado):** a permissão funciona como portador. Quem roubar o cookie (httpOnly, SameSite=Lax,
+Secure em produção) abre o pedido por até 90 dias. Prazo menor é decisão de produto.
+
+## Rollback
+1. **Normal:** `git revert` do commit da correção. Não há dado nem migration a desfazer.
+2. **Efeito:** volta a aceitar o UUID puro, ou seja, **reabre o R-71**. As permissões assinadas já emitidas deixam de valer
+   no código antigo (o formato `uuid.exp.mac` não passa na regex de UUID): os visitantes perdem o atalho e usam
+   "Meus pedidos".
+3. Só faça rollback com o R-71 aceito de volta como risco aberto.
+
+## Testes
+- `tests/db/r71-order-access.test.ts` (8): UUID puro; formato antigo com vários ids; cobrança com cookie forjado (0
+  pagamentos criados); permissão emitida abre o pedido (inclusive com URL em maiúsculas); assinatura adulterada,
+  transplantada ou com prazo esticado; vencida; emitida "no futuro"; limite de 20 com renovação; lixo e cookie gigante;
+  atributos do cookie.
+- E2E `tests/e2e/checkout.spec.ts` "I": o navegador que comprou abre o pedido. Outro navegador sem cookie, com o UUID
+  puro ou com uma assinatura inventada é mandado para `/meus-pedidos` e não vê o nome do cliente.
+- Antes/depois: [`evidence/r71/`](evidence/r71/).

@@ -10,7 +10,11 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL não configurada (ver .env.example)");
-  const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
+  // A-6 (homologação local): as colunas são `timestamp` SEM fuso e o Prisma as lê como UTC; `now()`/`CURRENT_TIMESTAMP` do
+  // banco (padrões de coluna, triggers, SQL das migrations) usam o fuso da SESSÃO. Banco com outro `TimeZone` (ex.:
+  // America/Sao_Paulo) deslocava os horários. A sessão da aplicação é fixada em UTC; `options` na própria DATABASE_URL
+  // prevalece sobre este valor — o readiness (DATABASE_TIMEZONE) confere o fuso efetivo.
+  const adapter = new PrismaPg({ connectionString: env.DATABASE_URL, options: "-c TimeZone=UTC" });
   return new PrismaClient({ adapter, log: env.NODE_ENV === "development" ? ["warn", "error"] : ["error"] });
 }
 

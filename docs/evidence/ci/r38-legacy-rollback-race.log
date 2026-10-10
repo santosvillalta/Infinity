@@ -1,0 +1,27 @@
+# tests/db/r38-legacy-rollback.test.ts — corrida no CI (run 38032850375, PR #9 @ 30dbafb)
+# Sintoma no CI: "ROLES distintas" esperava { old: 0, now: 1 } e viu 2 sessões: o `end()` do cliente volta antes de o
+# servidor apagar a sessão do pg_stat_activity. A corrida não aparece nesta máquina (0/200 medições), então a prova é por
+# INJEÇÃO: uma sessão do dono fica aberta logo depois de `c.end()` (só no teste da prova; nunca commitada).
+# comando: pnpm vitest run tests/db/r38-legacy-rollback.test.ts -t "ROLES distintas"
+
+## ANTES (teste antigo + injeção): reproduz a falha do CI
+   × 9 — rollback fail-closed > (3ª revisão, item 5) ROLES distintas: operador com DDL e SEM pg_read_all_stats + conexão da APLICAÇÃO (ociosa e com transação aberta) ⇒ todos recusam antes de qualquer mudança 70ms
+     → expected { old: 1, now: 2 } to deeply equal { old: +0, now: 1 }
+AssertionError: expected { old: 1, now: 2 } to deeply equal { old: +0, now: 1 }
+-   "now": 1,
+-   "old": 0,
++   "now": 2,
++   "old": 1,
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 skipped (16)
+
+## DEPOIS (teste novo + injeção): mede a sessão da aplicação pelo pid; drenagem com prazo e falha explícita
+ ✓ tests/db/r38-legacy-rollback.test.ts (16 tests | 15 skipped) 5271ms
+   ✓ 9 — rollback fail-closed > (3ª revisão, item 5) ROLES distintas: operador com DDL e SEM pg_read_all_stats + conexão da APLICAÇÃO (ociosa e com transação aberta) ⇒ todos recusam antes de qualquer mudança 369ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
+
+## DEPOIS, sem injeção: pnpm vitest run tests/db/r38-legacy-rollback.test.ts (3 execuções seguidas)
+      Tests  16 passed (16)
+      Tests  16 passed (16)
+      Tests  16 passed (16)
