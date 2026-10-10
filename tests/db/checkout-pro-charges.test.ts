@@ -465,6 +465,16 @@ describe("8 — notificação de merchant order, prontidão e job", () => {
     // tipo desconhecido segue ignorado, sem consulta
     expect(await webhook("123", "topic_chargebacks_wh")).toMatchObject({ processed: false, reason: "tipo de evento ignorado" });
   });
+  it("revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix" });
+    const moId = fake.charges.get(id)!.merchantOrderId!;
+    const legacy = (topic: string, rid: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ resource: `https://api.mercadolibre.com/merchant_orders/${rid}`, topic }), { "data.id": rid, topic });
+    expect(await legacy("merchant_order", moId)).toMatchObject({ accepted: true, processed: true });   // antes: tratado como PAGAMENTO
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([id]);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    expect(await legacy("chargebacks", "123")).toMatchObject({ processed: false, reason: "tipo de evento ignorado" });
+  });
   it("prontidão: desligado = READY; ligado sem conta = BLOCKED; homologação em runtime de produção = BLOCKED; produção sem K1/K6 = BLOCKED", async () => {
     const { checkoutProConfigCheck } = await import("@/modules/ops/readiness");
     CS.setCheckoutProForTests({ observed: null });

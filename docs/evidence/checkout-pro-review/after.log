@@ -1,0 +1,28 @@
+# DEPOIS — correções da revisão do PR #9 aplicadas; mesmo comando
+# 2026-10-10T06:57:52Z
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+
+
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+ ✓ tests/db/checkout-pro-charges.test.ts (38 tests | 37 skipped) 1563ms
+   ✓ 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO 322ms
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (30 tests | 28 skipped) 1732ms
+
+ ✓ tests/db/stage26a-webhook.test.ts (16 tests | 15 skipped) 1540ms
+
+ Test Files  3 passed (3)
+      Tests  4 passed | 80 skipped (84)
+   Start at  06:57:53
+   Duration  7.33s (transform 879ms, setup 39ms, collect 1.71s, tests 4.83s, environment 1ms, prepare 183ms)
+

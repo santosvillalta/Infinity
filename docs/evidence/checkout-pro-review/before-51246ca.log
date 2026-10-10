@@ -1,0 +1,107 @@
+# ANTES — código de 51246ca (testes novos da revisão do PR #9); comando: vitest run <4 arquivos> -t "revisão do PR #9|formato LEGADO"
+# 2026-10-10T06:57:44Z
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+
+
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
+
+ ❯ tests/db/checkout-pro-charges.test.ts (38 tests | 1 failed | 37 skipped) 1728ms
+   × 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO 261ms
+     → expected { accepted: true, …(4) } to match object { accepted: true, processed: true }
+(3 matching properties omitted from actual)
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+ ❯ tests/db/checkout-pro-sessions.test.ts (30 tests | 2 failed | 28 skipped) 1754ms
+   × 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 191ms
+     → expected null not to be null
+   × 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 162ms
+     → expected 1791617270779 to be 1791616070775 // Object.is equality
+
+ ❯ tests/db/stage26a-webhook.test.ts (16 tests | 1 failed | 15 skipped) 1223ms
+   × 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: formato LEGADO (`{resource, topic}`) — `topic` vira o tipo; `topic` inválido é recusado (revisão do PR #9) 11ms
+     → expected { ok: true, type: null, …(2) } to deeply equal { ok: true, …(3) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO
+AssertionError: expected { accepted: true, …(4) } to match object { accepted: true, processed: true }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "accepted": true,
+-   "processed": true,
++   "processed": false,
+  }
+
+ ❯ tests/db/checkout-pro-charges.test.ts:473:50
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças
+AssertionError: expected null not to be null
+ ❯ tests/db/checkout-pro-sessions.test.ts:186:35
+    184|     const s = await db.checkoutSession.findUniqueOrThrow({ where: { id…
+    185|     expect(s).toMatchObject({ state: "unknown", failureCode: "stale_cr…
+    186|     expect(s.nextDiscoveryAt).not.toBeNull();                         …
+       |                                   ^
+    187|   });
+    188|   it("busca nunca encontra: continua unknown PARA SEMPRE (nunca failed…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+AssertionError: expected 1791617270779 to be 1791616070775 // Object.is equality
+
+- Expected
++ Received
+
+- 1791616070775
++ 1791617270779
+
+ ❯ tests/db/checkout-pro-sessions.test.ts:330:36
+    328|     expect((await CS.openCheckoutSession(o.orderId)).state).toBe("open…
+    329|     const [s] = await sessions(o.orderId);
+    330|     expect(s.termEndsAt.getTime()).toBe(soon.getTime());              …
+       |                                    ^
+    331|     const input = fake.prefs.at(-1)!.input;
+    332|     expect(input.termEndsAt.getTime()).toBe(soon.getTime());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/stage26a-webhook.test.ts > 26A.7 — rota HTTP: tamanho e content-type antes do serviço; resposta sem stack > parser: formato LEGADO (`{resource, topic}`) — `topic` vira o tipo; `topic` inválido é recusado (revisão do PR #9)
+AssertionError: expected { ok: true, type: null, …(2) } to deeply equal { ok: true, …(3) }
+
+- Expected
++ Received
+
+  Object {
+    "action": null,
+    "dataId": null,
+    "ok": true,
+-   "type": "merchant_order",
++   "type": null,
+  }
+
+ ❯ tests/db/stage26a-webhook.test.ts:212:8
+    210|   it("parser: formato LEGADO (`{resource, topic}`) — `topic` vira o ti…
+    211|     expect(parseWebhookBody(JSON.stringify({ resource: "https://api.me…
+    212|       .toEqual({ ok: true, type: "merchant_order", action: null, dataI…
+       |        ^
+    213|     expect(parseWebhookBody(JSON.stringify({ type: "payment", topic: "…
+    214|     expect(parseWebhookBody(JSON.stringify({ topic: { x: 1 } }))).toEq…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  3 failed (3)
+      Tests  4 failed | 80 skipped (84)
+   Start at  06:57:45
+   Duration  7.23s (transform 926ms, setup 40ms, collect 1.71s, tests 4.71s, environment 1ms, prepare 179ms)
+

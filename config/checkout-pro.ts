@@ -1,6 +1,7 @@
 /**
- * Checkout Pro (checkout HOSPEDADO pelo Mercado Pago, Preferences API) — 1ª entrega: só o modelo de sessões.
- * DESLIGADO por padrão (`CHECKOUT_PRO_ENABLED`) e SEM adapter real: o checkout atual (cobrança direta, R-37) não muda.
+ * Checkout Pro (checkout HOSPEDADO pelo Mercado Pago, Preferences API) — a ÚNICA forma de pagamento (decisão do dono,
+ * 10/10/2026; cobrança direta desligada por `PAYMENT_DIRECT_CHARGE_ENABLED`). Desligado até ser configurado
+ * (`CHECKOUT_PRO_ENABLED`) e bloqueado em produção até K1/K6 serem provados na homologação.
  * Decisões fixadas: cartão + Pix; boleto excluído; reserva de estoque de 30 min SEM extensão automática; `binary_mode=false`;
  * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/CHECKOUT_PRO.md.
  */
@@ -45,8 +46,13 @@ export const checkoutProConfig = {
   methods: CHECKOUT_PRO_METHODS,
   /** Site esperado da conta (Brasil). Decisão de negócio, não observação. */
   expectedSiteId: "MLB",
-  /** Prazo da preferência (`expiration_date_to`) = reserva de estoque. Sem extensão automática (nem para cartão em análise). */
+  /**
+   * Prazo da preferência (`expiration_date_to`) = reserva de estoque. Sem extensão automática (nem para cartão em análise).
+   * Se a reserva ATIVA do pedido termina antes, o prazo termina junto (revisão do PR #9); abaixo de `minTermSeconds` a sessão
+   * nem abre (link que venceria antes de o cliente pagar) — vencida a reserva, a próxima tentativa realoca 30 min inteiros.
+   */
   termMinutes: checkoutConfig.reservationTtlMinutes,
+  minTermSeconds: 60,
   /**
    * `date_of_expiration` proposto para o Pix gerado DENTRO do prazo (cliente que gera o QR no minuto 29 ainda paga). Pagamento
    * depois da reserva = aprovação tardia (realoca estoque ou `paid_without_stock`). Se isso de fato limita o Pix no Checkout Pro é K2.

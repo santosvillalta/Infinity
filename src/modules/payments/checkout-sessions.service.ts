@@ -41,6 +41,10 @@ export class ExternalContractNotProvenError extends ConflictError {
 export class LivePaymentAttemptError extends ConflictError {
   constructor() { super("Este pedido já tem uma cobrança em andamento.", "payment"); this.name = "LivePaymentAttemptError"; }
 }
+/** A reserva ainda ativa termina em menos de `minTermSeconds`: abrir agora daria um link que vence antes de o cliente pagar. */
+export class ReservationEndingError extends ConflictError {
+  constructor() { super("A separação dos itens deste pedido está terminando. Aguarde um minuto e clique em pagar de novo. Nada foi cobrado.", "stock"); this.name = "ReservationEndingError"; }
+}
 
 type Contracts = Record<ExternalContractId, { proven: boolean }>;
 /** Contrato externo exigido por uma funcionalidade. `proven` só muda por código revisado (config/checkout-pro.ts). */
@@ -62,7 +66,10 @@ type EnvOverride = Partial<Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPECTED_ENVIR
 type Overrides = { gateway: CheckoutProGateway | null; env: EnvOverride | null; observed: Observed | null; contracts: Contracts | null };
 const overrides: Overrides = { gateway: null, env: null, observed: null, contracts: null };
 /** Testes: gateway SIMULADO, configuração, valores observados homologados (K6 simulado) e contratos simulados. */
-export function setCheckoutProForTests(o: Partial<Overrides>) { Object.assign(overrides, o); }
+export function setCheckoutProForTests(o: Partial<Overrides>) {
+  if (Object.values(o).some((v) => v != null) && isProductionRuntime()) throw new Error("setCheckoutProForTests é só para testes");
+  Object.assign(overrides, o);
+}
 const currentEnv = () => ({ ...env, ...(overrides.env ?? {}) });
 /** Ambiente esperado configurado (ou nulo): para consultar recurso cujo vínculo ainda não se conhece. */
 export const configuredEnvironment = (): ExpectedEnvironment | null => currentEnv().MP_EXPECTED_ENVIRONMENT ?? null;
@@ -221,13 +228,19 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     if (await tx.payment.findFirst({ where: { orderId: order.id, ...LIVE_ATTEMPT }, select: { id: true } })) throw new LivePaymentAttemptError();
     const stock = await allocateOrderStock(tx, order.id, "reserve");
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
+    // revisão do PR #9 (achado 1): vigência da preferência = reserva de estoque (decisão do dono), SEM extensão — o link
+    // nunca vale além da reserva ATIVA mais curta do pedido (reserva realocada agora vale os 30 min inteiros)
+    const held = await tx.stockReservation.findFirst({ where: { orderId: order.id, status: "active" }, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } });
+    const fullTerm = new Date(now.getTime() + checkoutProConfig.termMinutes * 60_000);
+    const termEndsAt = held && held.expiresAt < fullTerm ? held.expiresAt : fullTerm;
+    if (termEndsAt.getTime() - now.getTime() < checkoutProConfig.minTermSeconds * 1000) throw new ReservationEndingError();
     if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired, via: "checkout_pro" } }, tx);
     const id = randomUUID();
     const session = await tx.checkoutSession.create({ data: {
       id, orderId: order.id, gateway: gateway.id, state: "creating", amountCents: order.totalCents, methods,
       idempotencyKey: `cps-${id}`, externalReference: `INFS-${order.number}-${id}`,
       expectedEnvironment: setup.expected.environment, expectedAccountId: setup.expected.accountId,
-      termEndsAt: new Date(now.getTime() + checkoutProConfig.termMinutes * 60_000),
+      termEndsAt,
     } });
     await audit({ actorType: "customer", action: "checkout_session.create.requested", entityType: "checkout_session", entityId: id,
       after: { orderId: order.id, amountCents: order.totalCents, methods, externalReference: session.externalReference, expectedEnvironment: setup.expected.environment } }, tx);
@@ -253,7 +266,8 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   try {
     pref = await gateway.createPreference({ idempotencyKey: s.idempotencyKey, externalReference: s.externalReference, amountCents: s.amountCents,
       title: `Pedido ${order.number}`, payerEmail: snap.email ?? null, methods, termEndsAt: s.termEndsAt,
-      pixExpiresAt: new Date(now.getTime() + checkoutProConfig.pixExpirationMinutes * 60_000), returnUrl: checkoutReturnUrl(order.id) });
+      // Pix gerado DENTRO do prazo ainda paga até 30 min depois dele (cauda aceita pelo dono — aprovação tardia, K2)
+      pixExpiresAt: new Date(s.termEndsAt.getTime() + (checkoutProConfig.pixExpirationMinutes - checkoutProConfig.termMinutes) * 60_000), returnUrl: checkoutReturnUrl(order.id) });
   } catch (e) { error = e; }
 
   if (pref) await attachPreference(s.id, pref, "create", now);
@@ -332,9 +346,13 @@ export async function reconcileCheckoutSession(id: string, o: { trigger: "job" |
   const c = checkoutProConfig.reconcile;
   const cooldown = new Date(now.getTime() - c.cooldownSeconds * 1000);
   const stale = new Date(now.getTime() - c.staleCreatingMinutes * 60_000);
+  // revisão do PR #9 (achado 2): sessão que sai de `creating` (o processo caiu durante o POST) também entra na descoberta
+  // periódica de COBRANÇAS — dinheiro possivelmente recebido nunca deixa de ser seguido, mesmo sem achar a preferência (K1)
+  const firstDiscovery = new Date(now.getTime() + checkoutProConfig.discovery.steps[0].everyMinutes * 60_000);
   const claimed = await db.$queryRaw<{ reconcile_attempts: number; external_reference: string; expected_environment: ExpectedEnvironment }[]>`
     UPDATE checkout_sessions SET state = 'unknown', failure_code = COALESCE(failure_code, 'stale_creating'),
-        last_reconciled_at = ${now}, reconcile_attempts = reconcile_attempts + 1
+        last_reconciled_at = ${now}, reconcile_attempts = reconcile_attempts + 1,
+        next_discovery_at = CASE WHEN state = 'creating' THEN COALESCE(next_discovery_at, ${firstDiscovery}) ELSE next_discovery_at END
      WHERE id = ${id}::uuid AND (state = 'unknown' OR (state = 'creating' AND created_at < ${stale}))
        AND (last_reconciled_at IS NULL OR last_reconciled_at < ${cooldown})
        AND (${o.trigger}::text <> 'job' OR state = 'creating' OR next_reconcile_at IS NULL OR next_reconcile_at <= ${now})

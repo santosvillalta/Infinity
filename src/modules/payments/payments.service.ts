@@ -37,7 +37,10 @@ import { CUSTOMER_PAYMENT_SELECT, customerFacingPayment, isPayableInstrument } f
 let gatewayOverride: PaymentGateway | null = null;
 let directChargeOverride: boolean | null = null;
 /** Testes: liga/desliga a cobrança direta sem depender do ambiente (null = volta ao `PAYMENT_DIRECT_CHARGE_ENABLED`). */
-export function setDirectChargeForTests(v: boolean | null) { directChargeOverride = v; }
+export function setDirectChargeForTests(v: boolean | null) {
+  if (v != null && isProductionRuntime()) throw new Error("setDirectChargeForTests é só para testes");
+  directChargeOverride = v;
+}
 /** Cobrança direta permitida? Decisão do dono: DESLIGADA por padrão — o pagamento é só pelo Checkout Pro. */
 export function directChargeEnabled(): boolean { return directChargeOverride ?? env.PAYMENT_DIRECT_CHARGE_ENABLED; }
 /** As telas podem OFERECER a cobrança direta agora? (interruptor ligado E gateway configurado) */
@@ -560,7 +563,10 @@ const MERCHANT_ORDER_TYPES = ["merchant_order", "topic_merchant_order_wh"];
 function checkoutProObservable() { return !!env.MP_EXPECTED_ENVIRONMENT || checkoutProTestHook; }
 let checkoutProTestHook = false;
 /** Testes: marca o Checkout Pro como observável sem configurar o ambiente. */
-export function setCheckoutProObservableForTests(v: boolean) { checkoutProTestHook = v; }
+export function setCheckoutProObservableForTests(v: boolean) {
+  if (v && isProductionRuntime()) throw new Error("setCheckoutProObservableForTests é só para testes");
+  checkoutProTestHook = v;
+}
 
 /** Webhook de cobrança do Checkout Pro: consulta por id e registra pela validação da sessão (`checkout-charges.service`). */
 async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { provider: string; externalId: string } }, duplicated: boolean, paymentId: string | null): Promise<WebhookOutcome>;
