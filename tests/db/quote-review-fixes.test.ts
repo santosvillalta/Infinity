@@ -6,6 +6,7 @@
  *  A4 permissão em cookie: entrada forjada com prazo maior escondia a permissão válida (deduplicava antes da assinatura);
  *  A5 ações do painel aceitavam requisição sem o estado visto (`from`) — agora falham fechadas.
  */
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
@@ -28,6 +29,11 @@ let pixId = ""; let off100 = "";
 const futuro = () => new Date(Date.now() + 5 * 86_400_000);
 const endereco = (email: string) => ({ name: "Cliente Revisão", email, phone: "11988887777",
   address: { zip: "01310-100", street: "Rua Exemplo", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
+/** registros de "recusado por limite" do pedido público para este e-mail (o registro guarda só o hash curto) */
+const recusas = async (email: string) => {
+  const fp = createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 16);
+  return (await db.auditLog.findMany({ where: { action: "quote.request.rate_limited" } })).filter((r) => (r.after as { emailSha256?: string } | null)?.emailSha256 === fp);
+};
 /** sessões esperando uma trava que ESTA sessão (pid) segura — não conta espera de nenhum outro processo no banco */
 const blockedBy = async (pid: number) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`)[0]!.n;
 
@@ -145,6 +151,11 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     // resposta perdida com a cota cheia: o reenvio do MESMO pedido devolve o número, sem gravar de novo
     expect(await manutencao([], first)).toMatchObject({ reused: true, quoteNumber: criado.quoteNumber });
     expect(await db.quote.count({ where: { email } })).toBe(max);
+    // a recusa por cota de criação ficou registrada uma vez (a equipe enxerga), sem o e-mail em claro
+    const r = await recusas(email);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.after).toMatchObject({ limit: "criacao", by: "email" });
+    expect(JSON.stringify(r[0])).not.toContain(email);
   });
   it("TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação", async () => {
     const ip = "203.0.113.77"; Q.resetPublicQuoteRequestLimitsForTests(ip); Q.resetPublicQuoteRequestLimitsForTests("203.0.113.78");
@@ -158,8 +169,13 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     expect((err as Error).message).toMatch(/Tente de novo em \d+ min/);
     await expect(Q.requestPublicQuote(invalido(max + 1), { ip: "203.0.113.78" })).rejects.toThrow(/Descreva o item desejado/);  // outra origem segue livre
     expect(await db.quote.count({ where: { email: { startsWith: "custo.ip" } } })).toBe(0);
+    // mais recusas do mesmo IP: o registro continua ÚNICO na janela (o atacante não enche a auditoria)
+    for (let i = 0; i < 3; i++) await expect(Q.requestPublicQuote(invalido(max + 2 + i), { ip })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    const porIp = await db.auditLog.findMany({ where: { action: "quote.request.rate_limited", ip } });
+    expect(porIp).toHaveLength(1);
+    expect(porIp[0]!.after).toMatchObject({ limit: "tentativas", by: "ip" });
   });
-  it("TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado é consultado", async () => {
+  it("TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado passa; a recusa fica registrada uma vez", async () => {
     const email = "custo.email@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
     const max = quoteRequestRate.attemptsPerEmail.max;
     const pedido = (items: object[], idempotencyKey: string = crypto.randomUUID()) => ({ name: "Cliente Custo", email, phone: "(11) 98888-7777", items, idempotencyKey });
@@ -169,6 +185,12 @@ describe("A2 — pedido de orçamento público tem limite por e-mail e por IP co
     // esgotadas: o reenvio (que devolveria o número) é recusado — a recusa vem antes da consulta de reenvio ao banco
     await expect(Q.requestPublicQuote(pedido([{ offerId: off100, quantity: 1 }], key), { ip: null })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     expect(await db.quote.count({ where: { email } })).toBe(1);
+    // quem tranca o e-mail de outra pessoa deixa rastro: 1 registro por janela, sem o e-mail em claro
+    await expect(Q.requestPublicQuote(pedido([{ description: "x", quantity: 1 }]), { ip: null })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    const r = await recusas(email);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.after).toMatchObject({ limit: "tentativas", by: "email" });
+    expect(JSON.stringify(r[0])).not.toContain(email);
   });
   it("manutenção pela loja conta na MESMA cota (é um orçamento)", async () => {
     const email = "cota.manutencao@exemplo.com"; Q.resetPublicQuoteRequestLimitsForTests(null, email);
