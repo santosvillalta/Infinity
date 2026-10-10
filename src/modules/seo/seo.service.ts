@@ -6,7 +6,7 @@
  */
 import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
-import { storeContact } from "@/modules/catalog/catalog.service";
+import { storeContact } from "@/modules/settings/store-contact";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
