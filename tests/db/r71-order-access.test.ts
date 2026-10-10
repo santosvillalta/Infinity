@@ -140,7 +140,7 @@ describe("R-71 — bordas da permissão", () => {
   });
 
   it("maiúsculas: o servidor emite em minúsculas; entrada com o id em maiúsculas é ignorada, não normalizada", () => {
-    const o = id();
+    const o = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";       // fixo e COM letras: um UUID aleatório só com dígitos não testaria nada
     const raw = addOwnedOrder(undefined, o.toUpperCase());
     expect(raw.startsWith(o.toLowerCase())).toBe(true);
     expect(parseOwnedOrders(raw)).toEqual([o.toLowerCase()]);

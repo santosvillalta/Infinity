@@ -8,4 +8,5 @@
 | `followup-after.log` | acompanhamento (branch `claude/r71-followup`) | `pnpm vitest run tests/db/r71-order-access.test.ts tests/db/hardening.test.ts` — 24/24 |
 
 Ambiente dos testes de banco: Postgres 16, banco `_test` descartável, `AUTH_SECRET`/`APP_ENCRYPTION_KEY` gerados na hora.
-Os caminhos locais foram trocados por `<repo>`.
+Os caminhos locais foram trocados por `<repo>`. Nos logs do acompanhamento (`followup-*.log`) ficaram só as linhas do
+resultado do Vitest e do typecheck: as linhas de console (`stdout |`, `[e-mail:dev]`) foram retiradas.

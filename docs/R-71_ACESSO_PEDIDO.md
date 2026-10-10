@@ -69,8 +69,10 @@ forjada a que vencer depois de "agora + `ttlDays` + 60 s".
 
 ## Acompanhamento da revisão do PR #21 (achados baixos, 10/10/2026)
 - **Tipo conferido:** `OrderAccess.ownedOrderIds` passou a ser `readonly VerifiedOrderId[]`, e só `parseOwnedOrders`
-  produz um `VerifiedOrderId`. Antes, qualquer `string[]` compilava como prova de posse. Agora um UUID cru (da URL, de um
-  formulário ou do cookie sem conferir) não compila. Prova: `evidence/r71/followup-type-probe.log`. Sem mudança de
+  produz um `VerifiedOrderId`. Antes, qualquer `string[]` compilava como prova de posse. Agora `string`/`string[]` cru (da
+  URL, de um formulário ou do cookie sem conferir) não compila. O tipo não barra `any` nem o id dado a `addOwnedOrder` (que
+  EMITE permissão): um teste estático (`src/modules/orders/__tests__/order-access-callers.test.ts`) limita `addOwnedOrder`
+  ao checkout e ao código de "Meus pedidos", onde a posse é provada no servidor. Prova: `evidence/r71/followup-type-probe.log`. Sem mudança de
   comportamento em execução.
 - `tests/db/hardening.test.ts` monta as permissões como as rotas, por `parseOwnedOrders(addOwnedOrder(…))`.
 - **Testes de borda** (`r71-order-access.test.ts`, bloco "bordas da permissão", 5 testes):

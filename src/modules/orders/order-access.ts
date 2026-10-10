@@ -18,7 +18,9 @@ const C = customerAccount.orderAccess;
 declare const verifiedGrant: unique symbol;
 /**
  * Id de pedido cuja permissão do cookie JÁ foi conferida (assinatura + prazo). Só `parseOwnedOrders` produz um: o tipo
- * impede passar um UUID cru (da URL, de um formulário ou do cookie sem conferir) como prova de posse.
+ * impede passar `string`/`string[]` cru (da URL, de um formulário ou do cookie sem conferir) como prova de posse. Não barra
+ * `any` nem o id dado a `addOwnedOrder` (que EMITE permissão) — por isso `addOwnedOrder` só é chamada onde a posse foi
+ * provada (teste `__tests__/order-access-callers.test.ts`).
  */
 export type VerifiedOrderId = string & { readonly [verifiedGrant]: true };
 export type OrderAccess = { ownedOrderIds?: readonly VerifiedOrderId[]; customerId?: string | null };
