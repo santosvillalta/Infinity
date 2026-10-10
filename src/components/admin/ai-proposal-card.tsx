@@ -18,7 +18,7 @@ export type ProposalViewProps =
   | { id: string; visible: false; reason: "permission" | "session"; message: string; canReprepare: boolean };
 
 const STATUS_TEXT = { awaiting_confirmation: "Preparada — aguardando (execução indisponível)", expired: "Expirada", cancelled: "Cancelada" } as const;
-const reasonText = (r: string | null) => (r === "superseded" ? " (substituída por uma nova preparação)" : r === "user" ? " por você" : "");
+const reasonText = (r: string | null) => (r === "superseded" ? " (substituída por uma nova preparação)" : r === "user" ? " por você" : r === "revoked" ? " (sua autorização mudou durante o preparo)" : "");
 
 async function post(path: string, body: unknown): Promise<{ ok: boolean; data: Record<string, unknown> | null }> {
   try {

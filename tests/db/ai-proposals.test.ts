@@ -22,6 +22,7 @@ import { resetBreakerForTests } from "@/modules/ai/circuit-breaker";
 import { askAi, deleteConversation, getConversation, purgeAiHistory, type ChatResult } from "@/modules/ai/agent/chat.service";
 import { cancelProposal, getProposalView, getProposalViews, prepareFromChat, reprepareProposal, type ProposalView } from "@/modules/ai/agent/proposals.service";
 import { dateToLocal, fmtLocal } from "@/modules/ai/agent/proposal-model";
+import { permsFingerprint } from "@/modules/ai/agent/session";
 
 // ------------------------------------------------------------------ provedores de teste
 class Recording extends FixtureAiProvider {
@@ -210,12 +211,12 @@ describe("Promoção — mesma prévia da central, datas explícitas, margem mí
   it('"estes produtos" usa SÓ uma lista já exibida pelo servidor nesta conversa; lista truncada ⇒ pergunta', async () => {
     const conv = await db.aiConversation.create({ data: { userId: admin.id, title: "lista" } });
     const shown = { results: [{ title: "Produtos mais vendidos", table: { columns: ["SKU", "Produto"], rows: [["PCB-P39", "a"], ["RCV-DH7508", "b"]], total: 2, shown: 2 } }] };
-    await db.aiChatRequest.create({ data: { userId: admin.id, requestKey: randomUUID(), conversationId: conv.id, status: "answered", question: "Quais os mais vendidos?", permsFingerprint: "x", result: shown as never, expiresAt: new Date(Date.now() + 86_400_000) } });
+    await db.aiChatRequest.create({ data: { userId: admin.id, requestKey: randomUUID(), conversationId: conv.id, status: "answered", question: "Quais os mais vendidos?", permsFingerprint: permsFingerprint(admin), result: shown as never, expiresAt: new Date(Date.now() + 86_400_000) } });
     const s = inDays(3); const e = inDays(5, 22, 0);
     const v = view(await ask(admin, `Crie uma promoção de 5% nestes produtos de ${local(s)} até ${local(e)}`, conv.id));
     expect(v.targets.map((t) => t.sku).sort()).toEqual(["PCB-P39", "RCV-DH7508"]);
     const conv2 = await db.aiConversation.create({ data: { userId: admin.id, title: "lista grande" } });
-    await db.aiChatRequest.create({ data: { userId: admin.id, requestKey: randomUUID(), conversationId: conv2.id, status: "answered", question: "Estoque baixo?", permsFingerprint: "x",
+    await db.aiChatRequest.create({ data: { userId: admin.id, requestKey: randomUUID(), conversationId: conv2.id, status: "answered", question: "Estoque baixo?", permsFingerprint: permsFingerprint(admin),
       result: { results: [{ title: "Estoque", table: { columns: ["SKU"], rows: [["PCB-P39"]], total: 40, shown: 1 } }] } as never, expiresAt: new Date(Date.now() + 86_400_000) } });
     const c = await ask(admin, `Crie uma promoção de 5% nestes produtos de ${local(s)} até ${local(e)}`, conv2.id) as Clar;
     expect(c.status).toBe("clarify"); expect(c.message).toMatch(/tinha 40 produtos, mas só 1 apareceram/);
@@ -364,7 +365,7 @@ describe("Validade, cancelamento, preparar de novo, idempotência e limites", ()
     const reqRow = async () => (await db.aiChatRequest.create({ data: { userId: admin.id, requestKey: randomUUID(), status: "answered", question: "x", permsFingerprint: "x", expiresAt: new Date(Date.now() + 86_400_000) } })).id;
     const n = AI_PROPOSALS.maxActivePerUser + 3;
     const reqs = await Promise.all(Array.from({ length: n }, reqRow));
-    const out = await Promise.all(reqs.map((id) => prepareFromChat(admin, { tool: "entrada_estoque", args: { sku: "RCV-DH7508", quantidade: 1, motivo: "compra" }, requestKey: randomUUID(), conversationId: null, chatRequestId: id, question: "x", now: new Date() })));
+    const out = await Promise.all(reqs.map((id) => prepareFromChat(admin, { tool: "entrada_estoque", args: { sku: "RCV-DH7508", quantidade: 1, motivo: "compra" }, requestKey: randomUUID(), conversationId: null, chatRequestId: id, question: "Adicione 1 unidades do SKU RCV-DH7508 ao estoque, motivo: compra", now: new Date() })));
     expect(out.filter((o) => o.kind === "proposal")).toHaveLength(AI_PROPOSALS.maxActivePerUser);
     expect(out.filter((o) => o.kind === "limit")).toHaveLength(3);
     expect(await db.aiProposal.count({ where: { status: "awaiting_confirmation" } })).toBe(AI_PROPOSALS.maxActivePerUser);

@@ -15,7 +15,8 @@ export async function POST(req: Request) {
   if (g instanceof Response) return g;
   try {
     const r = await reprepareProposal(g.user, g.body);
-    if (r.kind === "proposal") return json(200, { status: "proposal", proposalId: r.proposalId, proposal: await getProposalView(g.user, r.proposalId) });
+    // a prévia é montada com a sessão RELIDA depois de gravar (`r.user`), não com a do início da requisição
+    if (r.kind === "proposal") return json(200, { status: "proposal", proposalId: r.proposalId, proposal: await getProposalView(r.user, r.proposalId) });
     return json(200, { status: r.kind === "clarify" ? "clarify" : "refused", message: r.message });
   } catch (e) {
     if (e instanceof ForbiddenError) return json(403, { error: "Você não tem acesso ao Infinity AI." });

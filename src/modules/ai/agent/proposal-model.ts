@@ -73,6 +73,38 @@ export function explicitDateTimes(texts: string[]): Set<LocalDateTime> {
 const RELATIVE = /\b(?:\d+|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s+(?:dias?|semanas?|horas?|meses?)\b|\b(?:fim|final) de semana\b|\bsemana que vem\b|\bpr[oó]xim[oa]s?\s+(?:semana|m[eê]s|dias?)\b|\bamanh(?:a\b|ã)|\bat[eé] (?:segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)\b/i;
 export const hasRelativePeriod = (text: string) => RELATIVE.test(text);
 
+// ------------------------------------------------------------------ evidência no texto do usuário (revisão do PR #19)
+/**
+ * Os argumentos que o MODELO devolve não são confiáveis: cada valor que muda a proposta (quantidade, motivo, SKU,
+ * percentual, margem mínima, nome…) precisa aparecer no que o PRÓPRIO usuário escreveu (pergunta atual + perguntas
+ * anteriores da conversa que ele ainda pode ver). Não é um parser de linguagem natural: só CONFERE um valor proposto.
+ */
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+const NUM = /(?<![\w.,/:-])(\d{1,3}(?:\.\d{3})+|\d+)(?![\w%/:-]|[.,]\d)(?!\s*(?:%|por cento))/gi;
+/** inteiro escrito como NÚMERO solto (não parte de SKU, data, hora ou percentual): "10", "1.000" */
+export function saidInteger(texts: string[], n: number): boolean {
+  return texts.some((t) => [...t.matchAll(NUM)].some((m) => Number(m[1].replace(/\./g, "")) === n));
+}
+/** trecho escrito pelo usuário (sem diferenciar maiúsculas, acentos e espaços) */
+export function saidText(texts: string[], s: string): boolean {
+  const v = fold(s); return v.length >= 2 && texts.some((t) => fold(t).includes(v));
+}
+/** código (SKU) escrito como palavra inteira */
+export function saidCode(texts: string[], code: string): boolean {
+  const c = code.trim().toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return !!c && texts.some((t) => new RegExp(`(?<![A-Z0-9-])${c}(?![A-Z0-9-])`, "i").test(t));
+}
+const MARGIN = /margem\s+(?:de\s+contribui\S*\s+)?(?:m[ií]nima|de\s+no\s+m[ií]nimo|no\s+m[ií]nimo|m[ií]n\.?)\s*(?:de\s*)?(\d{1,2})\s*(?:%|por cento)/gi;
+/** margens mínimas pedidas por extenso ("margem mínima de 25%") */
+export function requestedMinMargins(texts: string[]): Set<number> {
+  return new Set(texts.flatMap((t) => [...t.matchAll(MARGIN)].map((m) => Number(m[1]))));
+}
+/** percentual de DESCONTO escrito ("8%", "8 por cento") — o percentual de uma margem pedida não conta */
+export function saidDiscountPercent(texts: string[], n: number): boolean {
+  return texts.some((t) => [...t.matchAll(/(?<![\w.,])(\d{1,2})\s*(?:%|por cento)/gi)]
+    .some((m) => Number(m[1]) === n && !/margem/i.test(t.slice(Math.max(0, m.index! - 45), m.index!))));
+}
+
 /** Duração legível entre duas datas ("4 dias, 23 h e 59 min"). */
 export function fmtDuration(from: Date, to: Date): string {
   let min = Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000));

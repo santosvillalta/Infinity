@@ -1956,7 +1956,7 @@ model AiProposal {
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
   expiresAt        DateTime        @map("expires_at") @db.Timestamptz
   closedAt         DateTime?       @map("closed_at") @db.Timestamptz
-  /// expired | user | superseded
+  /// expired | user | superseded | revoked (autorização mudou durante o preparo — 20261013120000)
   closeReason      String?         @map("close_reason")
   supersededBy     String?         @map("superseded_by") @db.Uuid
   user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)

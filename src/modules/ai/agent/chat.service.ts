@@ -99,8 +99,9 @@ type PlanRecord = { tool: string; args: unknown; kind?: "proposta" }[];
  * Contexto LIMITADO da conversa para o PLANO: perguntas + consultas executadas (sem números nem respostas), mais recentes.
  * Bloco 1: uma proposta pedida antes aparece como `proposta` (ferramenta + argumentos do plano), para completar o que faltou.
  */
-async function historyFor(conversationId: string, userId: string, now: Date) {
-  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, expiresAt: { gt: now }, status: { in: ["answered", "refused"] } },
+async function historyFor(conversationId: string, userId: string, now: Date, fp: string) {
+  // só interações que o usuário ainda pode ver (mesma impressão de permissões): o que a tela oculta não vira contexto
+  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, permsFingerprint: fp, expiresAt: { gt: now }, status: { in: ["answered", "refused"] } },
     orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true, createdAt: true, plan: true } });
   const items = rows.reverse().map((r) => {
     const plan = Array.isArray(r.plan) ? (r.plan as PlanRecord) : [];
@@ -251,7 +252,7 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     const allowedNames = available.map((t) => t.name);
     // Bloco 1: ferramentas de PROPOSTA só entram no plano com flag + interruptor ligados E permissões do usuário
     const proposalTools = (await proposalsEnabled()) ? proposalToolsFor(user) : [];
-    const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now) : [];
+    const history = input.conversationId ? await historyFor(input.conversationId, userIn.id, now, fp) : [];
     // ---------- 1. plano (com contexto LIMITADO da mesma conversa)
     const planRaw = await callProvider(provider!, "chat_plan", {
       system: proposalTools.length ? PLAN_SYSTEM_PROPOSALS : PLAN_SYSTEM, outputSchema: planJsonSchema(allowedNames, proposalTools.map((t) => t.name)), maxOutputTokens: AI_CHAT.maxOutputTokensPlan, outputName: PLAN_OUTPUT,
@@ -350,7 +351,12 @@ export async function askAi(userIn: SessionUser, raw: unknown, opts: { signal?: 
     if (out.kind === "clarify") res = { ...ids, status: "clarify", requestId: row.id, question, message: out.message, missing: out.missing };
     else if (out.kind === "refuse") res = { ...ids, status: "refused", reason: "proposal_unavailable", message: out.message };
     else if (out.kind === "limit") res = { ...ids, status: "refused", reason: "proposal_limit", message: out.message };
-    else res = { ...ids, status: "proposal", requestId: row.id, question, proposalId: out.proposalId, proposal: (await getProposalViews(user, [out.proposalId], now)).get(out.proposalId) ?? null };
+    else if (out.kind === "session") throw new Stop({ ...ids, status: "error", reason: "session", message: MSG.session }, "session_changed_during_prepare");
+    else {
+      // a prévia é montada com a sessão RELIDA depois de gravar (nunca com a autorização do início da pergunta)
+      user = out.user;
+      res = { ...ids, status: "proposal", requestId: row.id, question, proposalId: out.proposalId, proposal: (await getProposalViews(user, [out.proposalId], now)).get(out.proposalId) ?? null };
+    }
     await finish(res, res.status === "refused" ? res.reason : res.status);
     return res;
   }

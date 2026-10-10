@@ -15,6 +15,7 @@ import { db, Prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+import { loadSessionUser } from "@/modules/auth/session-user";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getProposalTool, proposalToolAllowed, type ConversationSelection, type Issue, type PrepareOutcome, type ProposalPreview, type Target } from "./proposal-tools";
 import { canonicalJson, fmtStore, proposalFingerprint } from "./proposal-model";
@@ -42,9 +43,11 @@ export async function proposalsEnabled(): Promise<boolean> {
 // ------------------------------------------------------------------ contexto da conversa (calculado pelo SERVIDOR)
 type StoredResult = { results?: { title?: string; table?: { columns?: string[]; rows?: string[][]; total?: number } | null }[] };
 /** Última lista de produtos EXIBIDA nesta conversa (tabela com coluna SKU de uma resposta do servidor). Sem lista ⇒ null. */
-export async function conversationSelection(userId: string, conversationId: string | null, now: Date): Promise<ConversationSelection> {
+export async function conversationSelection(user: SessionUser, conversationId: string | null, now: Date): Promise<ConversationSelection> {
   if (!conversationId) return null;
-  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, status: "answered", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { result: true } });
+  // só interações que o usuário AINDA pode ver (mesma impressão de permissões): o que foi ocultado não é reaproveitado
+  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId: user.id, permsFingerprint: permsFingerprint(user), status: "answered", expiresAt: { gt: now } },
+    orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { result: true } });
   for (const r of rows) {
     const res = (r.result ?? {}) as StoredResult;
     for (const t of res.results ?? []) {
@@ -56,23 +59,56 @@ export async function conversationSelection(userId: string, conversationId: stri
   }
   return null;
 }
-/** Textos do PRÓPRIO usuário nesta conversa (perguntas não vencidas) + a pergunta atual — fonte das datas explícitas. */
-export async function conversationTexts(userId: string, conversationId: string | null, now: Date, current: string): Promise<string[]> {
+/**
+ * Textos do PRÓPRIO usuário nesta conversa (perguntas não vencidas que ele ainda pode ver) + a pergunta atual — a
+ * EVIDÊNCIA contra a qual os argumentos do modelo são conferidos (datas, quantidade, SKU, percentual, margem, motivo).
+ */
+export async function conversationTexts(user: SessionUser, conversationId: string | null, now: Date, current: string): Promise<string[]> {
   if (!conversationId) return [current];
-  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true } });
+  const rows = await db.aiChatRequest.findMany({ where: { conversationId, userId: user.id, permsFingerprint: permsFingerprint(user), expiresAt: { gt: now } },
+    orderBy: { createdAt: "desc" }, take: AI_CHAT.maxHistoryTurns, select: { question: true } });
   return [current, ...rows.map((r) => r.question)];
+}
+
+// ------------------------------------------------------------------ autorização ATUAL (revisão do PR #19)
+type AnyProposalTool = NonNullable<ReturnType<typeof getProposalTool>>;
+/**
+ * Sessão e permissões RELIDAS DO BANCO (mesmo mecanismo do chat: `loadSessionUser` + impressão de permissões). O
+ * preparo pode demorar (leituras); o que vale é a autorização no momento de GRAVAR e de ENTREGAR, não a do início.
+ * null ⇒ usuário desativado/removido, sem `ai.query`, sem as permissões da ferramenta ou com permissões diferentes.
+ */
+async function currentAuth(user: SessionUser, tool: AnyProposalTool): Promise<SessionUser | null> {
+  const fresh = await loadSessionUser(user.id);
+  if (!fresh || !fresh.permissions.includes("ai.query") || !proposalToolAllowed(fresh, tool) || permsFingerprint(fresh) !== permsFingerprint(user)) return null;
+  return fresh;
+}
+const SESSION_MSG = "Sua sessão ou suas permissões mudaram enquanto a proposta era preparada; nada foi exibido. Peça de novo.";
+
+/**
+ * Encerra (CANCELADA, motivo `revoked`) uma proposta AGUARDANDO que foi gravada sob uma autorização que deixou de valer
+ * durante o preparo — ela nunca fica utilizável com a autorização antiga. Transição + auditoria na mesma transação.
+ */
+export async function revokeProposal(userId: string, proposalId: string, now = new Date()) {
+  await db.$transaction(async (tx) => {
+    const moved = await tx.aiProposal.updateMany({ where: { id: proposalId, userId, status: "awaiting_confirmation" }, data: { status: "cancelled", closedAt: now, closeReason: "revoked" } });
+    if (moved.count) await audit({ actorType: "system", action: "ai.proposal.revoked", entityType: "ai_proposal", entityId: proposalId, after: { reason: "authorization_changed_during_prepare", userId } }, tx);
+  });
 }
 
 // ------------------------------------------------------------------ gravação
 class LimitReached extends Error {}
+/** desligado (interruptor/flag) ou autorização mudou ANTES de gravar: nada é gravado */
+class NotPersisted extends Error { constructor(readonly why: "disabled" | "session") { super(why); } }
 type Ready = Extract<PrepareOutcome, { kind: "ready" }>;
 const sizeOk = (v: unknown, max: number) => Buffer.byteLength(canonicalJson(v)) <= max;
 
 /**
  * Grava a proposta (ou devolve a já gravada para a mesma requisição). Tudo numa transação curta SEM chamada à IA:
- * trava do usuário → vence as próprias propostas expiradas → limite de ativas → (opcional) encerra a substituída → insere.
+ * trava do usuário → interruptor ainda ligado? → autorização ainda igual? → vence as próprias expiradas → limite de
+ * ativas → (opcional) encerra a substituída → insere. Reconferir o interruptor AQUI fecha a corrida com o desligamento
+ * (o rollback desliga e trava a tabela — docs/rollback/20261012120000_ai_proposals.down.sql).
  */
-async function persist(user: SessionUser, tool: { name: string; version: number }, ready: Ready, link: { requestKey: string; conversationId: string | null; chatRequestId: string | null; supersedes?: string }, now: Date) {
+async function persist(user: SessionUser, tool: AnyProposalTool, ready: Ready, link: { requestKey: string; conversationId: string | null; chatRequestId: string | null; supersedes?: string }, now: Date) {
   const M = AI_PROPOSALS.maxBytes;
   if (!sizeOk(ready.preview, M.preview) || !sizeOk(ready.observed, M.observed) || !sizeOk(ready.targets, M.targets) || !sizeOk(ready.params, M.params) || !sizeOk(ready.blockers, M.issues) || !sizeOk(ready.warnings, M.issues))
     throw new ValidationError("A proposta ficou grande demais para ser preparada. Reduza a quantidade de itens.", "proposal");
@@ -83,6 +119,8 @@ async function persist(user: SessionUser, tool: { name: string; version: number 
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ai_proposals:${user.id}`}))`;
       const again = await tx.aiProposal.findUnique({ where: { userId_requestKey: { userId: user.id, requestKey: link.requestKey } }, select: { id: true } });
       if (again) return { id: again.id, created: false };
+      if (!(await proposalsEnabled())) throw new NotPersisted("disabled");
+      if (!(await currentAuth(user, tool))) throw new NotPersisted("session");
       await tx.$executeRaw`UPDATE ai_proposals SET status = 'expired', closed_at = expires_at, close_reason = 'expired'
         WHERE user_id = ${user.id}::uuid AND status = 'awaiting_confirmation' AND expires_at <= ${now}`;
       if (link.supersedes) {                       // uma proposta só é substituída UMA vez (duas abas ⇒ a 2ª recebe a mesma nova)
@@ -114,25 +152,40 @@ export type PrepareResult =
   | { kind: "clarify"; message: string; missing: string[] }
   | { kind: "refuse"; message: string }
   | { kind: "limit"; message: string }
-  | { kind: "proposal"; proposalId: string; created: boolean };
+  /** autorização mudou durante o preparo: nada entregue; se algo chegou a ser gravado, foi encerrado (`revoked`) */
+  | { kind: "session"; message: string }
+  /** `user` = sessão RELIDA depois de gravar: é com ela que a prévia pode ser montada e entregue */
+  | { kind: "proposal"; proposalId: string; created: boolean; user: SessionUser };
 const LIMIT_MSG = `Você já tem ${AI_PROPOSALS.maxActivePerUser} propostas aguardando. Cancele alguma ou espere expirarem (${AI_PROPOSALS.ttlMs / 60_000} min) antes de preparar outra.`;
+const DISABLED_MSG = "A preparação de propostas está desligada neste momento.";
+
+/** Grava e RECONFERE a autorização depois de gravar (o preparo e a gravação levam tempo). Falhou ⇒ encerra o que gravou. */
+async function persistChecked(user: SessionUser, tool: AnyProposalTool, ready: Ready, link: Parameters<typeof persist>[3], now: Date): Promise<PrepareResult> {
+  let r: { id: string; created: boolean };
+  try { r = await persist(user, tool, ready, link, now); }
+  catch (e) {
+    if (e instanceof LimitReached) return { kind: "limit", message: LIMIT_MSG };
+    if (e instanceof NotPersisted) return e.why === "disabled" ? { kind: "refuse", message: DISABLED_MSG } : { kind: "session", message: SESSION_MSG };
+    throw e;
+  }
+  const fresh = await currentAuth(user, tool);
+  if (!fresh) { if (r.created) await revokeProposal(user.id, r.id, now); return { kind: "session", message: SESSION_MSG }; }
+  return { kind: "proposal", proposalId: r.id, created: r.created, user: fresh };
+}
 
 /**
  * Prepara a proposta pedida no chat. `tool`/`args` vêm do PLANO (não confiáveis): nome na allowlist, permissões
- * cumulativas, argumentos estritos. Chamado SEM transação aberta e sem chamada à IA.
+ * cumulativas, argumentos estritos e com EVIDÊNCIA no que o usuário escreveu. Chamado SEM transação aberta e sem IA.
  */
 export async function prepareFromChat(user: SessionUser, p: { tool: string; args: unknown; requestKey: string; conversationId: string | null; chatRequestId: string; question: string; now: Date }): Promise<PrepareResult> {
   const tool = getProposalTool(p.tool);
   if (!tool || !proposalToolAllowed(user, tool)) return { kind: "refuse", message: "Essa proposta não está disponível para o seu acesso." };
   const args = tool.input.safeParse(p.args ?? {});
   if (!args.success) return { kind: "clarify", missing: [], message: "Não consegui montar a proposta com o que foi pedido. Reformule dizendo exatamente o produto, a quantidade ou o desconto e o período." };
-  const [texts, selection] = await Promise.all([conversationTexts(user.id, p.conversationId, p.now, p.question), conversationSelection(user.id, p.conversationId, p.now)]);
+  const [texts, selection] = await Promise.all([conversationTexts(user, p.conversationId, p.now, p.question), conversationSelection(user, p.conversationId, p.now)]);
   const out = await tool.prepare({ user, now: p.now, texts, selection }, args.data);
   if (out.kind !== "ready") return out;
-  try {
-    const r = await persist(user, tool, out, { requestKey: p.requestKey, conversationId: p.conversationId, chatRequestId: p.chatRequestId }, p.now);
-    return { kind: "proposal", proposalId: r.id, created: r.created };
-  } catch (e) { if (e instanceof LimitReached) return { kind: "limit", message: LIMIT_MSG }; throw e; }
+  return persistChecked(user, tool, out, { requestKey: p.requestKey, conversationId: p.conversationId, chatRequestId: p.chatRequestId }, p.now);
 }
 
 // ------------------------------------------------------------------ leitura
@@ -200,8 +253,11 @@ export async function cancelProposal(user: SessionUser, raw: unknown, now = new 
   if (!r) throw new NotFoundError("Proposta");
   const tool = getProposalTool(r.tool);
   if (!tool || !proposalToolAllowed(user, tool)) return toView(user, r, now);
-  const moved = await db.aiProposal.updateMany({ where: { id: r.id, userId: user.id, status: "awaiting_confirmation", expiresAt: { gt: now } }, data: { status: "cancelled", closedAt: now, closeReason: "user" } });
-  if (moved.count) await audit({ actorType: "user", actorId: user.id, action: "ai.proposal.cancelled", entityType: "ai_proposal", entityId: r.id, after: { tool: r.tool, fingerprint: r.fingerprint } }).catch(() => undefined);
+  // transição CONDICIONAL + evento na MESMA transação: falha de um desfaz o outro; duas abas ⇒ uma transição, um evento
+  await db.$transaction(async (tx) => {
+    const moved = await tx.aiProposal.updateMany({ where: { id: r.id, userId: user.id, status: "awaiting_confirmation", expiresAt: { gt: now } }, data: { status: "cancelled", closedAt: now, closeReason: "user" } });
+    if (moved.count) await audit({ actorType: "user", actorId: user.id, action: "ai.proposal.cancelled", entityType: "ai_proposal", entityId: r.id, after: { tool: r.tool, fingerprint: r.fingerprint } }, tx);
+  });
   return getProposalView(user, r.id, now);
 }
 
@@ -214,8 +270,12 @@ export async function reprepareProposal(user: SessionUser, raw: unknown, now = n
   requirePermission(user, "ai.query");
   const { proposalId, requestKey } = reprepareInput.parse(raw);
   const dup = await db.aiProposal.findUnique({ where: { userId_requestKey: { userId: user.id, requestKey } }, select: { id: true } });
-  if (dup) return { kind: "proposal", proposalId: dup.id, created: false };
-  if (!(await proposalsEnabled())) return { kind: "refuse", message: "A preparação de propostas está desligada neste momento." };
+  if (dup) {
+    const t = getProposalTool((await db.aiProposal.findUniqueOrThrow({ where: { id: dup.id }, select: { tool: true } })).tool);
+    const fresh = t ? await currentAuth(user, t) : null;
+    return fresh ? { kind: "proposal", proposalId: dup.id, created: false, user: fresh } : { kind: "session", message: SESSION_MSG };
+  }
+  if (!(await proposalsEnabled())) return { kind: "refuse", message: DISABLED_MSG };
   const r = await db.aiProposal.findFirst({ where: { id: proposalId, userId: user.id } });
   if (!r) throw new NotFoundError("Proposta");
   const tool = getProposalTool(r.tool);
@@ -226,10 +286,7 @@ export async function reprepareProposal(user: SessionUser, raw: unknown, now = n
   if (!args.success) return { kind: "refuse", message: "Não foi possível preparar de novo esta proposta. Peça de novo na conversa." };
   const out = await tool.prepare({ user, now, texts: [], selection: null, reprepare: true }, args.data);
   if (out.kind !== "ready") return out;
-  try {
-    const p = await persist(user, tool, out, { requestKey, conversationId: r.conversationId, chatRequestId: null, supersedes: r.id }, now);
-    return { kind: "proposal", proposalId: p.id, created: p.created };
-  } catch (e) { if (e instanceof LimitReached) return { kind: "limit", message: LIMIT_MSG }; throw e; }
+  return persistChecked(user, tool, out, { requestKey, conversationId: r.conversationId, chatRequestId: null, supersedes: r.id }, now);
 }
 
 // ------------------------------------------------------------------ job (purge-ai-history)

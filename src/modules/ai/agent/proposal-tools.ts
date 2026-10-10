@@ -23,7 +23,7 @@ import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { safeData } from "./read-tools";
 import { PRIVACY_LABEL, screenQuestion } from "./privacy";
 import { fmtInt, fmtMoney } from "./periods";
-import { explicitDateTimes, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, STORE_TZ } from "./proposal-model";
+import { explicitDateTimes, fmtDuration, fmtLocal, fmtStore, hasRelativePeriod, isValidLocal, localToDate, requestedMinMargins, saidCode, saidDiscountPercent, saidInteger, saidText, STORE_TZ } from "./proposal-model";
 
 // ------------------------------------------------------------------ tipos
 export type Issue = { code: string; message: string };
@@ -65,6 +65,12 @@ export type ProposalTool<S extends z.ZodTypeAny = z.ZodTypeAny> = {
 
 const clarify = (missing: string[], lead = "Para preparar a proposta, preciso de:"): PrepareOutcome =>
   ({ kind: "clarify", missing, message: `${lead} ${missing.join("; ")}.` });
+/**
+ * Valor do modelo SEM evidência no que o usuário escreveu (conversa autorizada) ⇒ pergunta; nunca uma proposta
+ * divergente apresentada como validada. `items` = o que não foi encontrado.
+ */
+const unverified = (items: string[]): PrepareOutcome => ({ kind: "clarify", missing: items,
+  message: `Não encontrei no seu pedido ${items.join("; ")}. Para não preparar nada diferente do que você pediu, escreva de novo informando isso exatamente.` });
 const STATUS_LABEL: Record<string, string> = { active: "à venda", draft: "rascunho (não publicado)", inactive: "inativo", archived: "arquivado" };
 const intLike = z.union([z.number(), z.string().max(20)]).optional();
 /** número inteiro escrito pelo usuário ("100", "1.000", 100) → inteiro; qualquer outra coisa → null */
@@ -104,7 +110,7 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
   argsHelp: "sku: código do produto como o usuário escreveu; quantidade: inteiro positivo; motivo: motivo curto da entrada (ex.: compra do fornecedor). Deixe vazio o que o usuário não informou.",
   permission: { all: ["ai.query", "ai.propose.inventory", "products.read"] },
   input: entradaInput,
-  async prepare({ now }, a) {
+  async prepare({ now, texts, reprepare }, a) {
     const missing: string[] = [];
     if (!a.sku?.trim()) missing.push("o SKU do produto");
     const qty = a.quantidade === undefined ? undefined : toInt(a.quantidade);
@@ -117,6 +123,11 @@ const entradaEstoque: ProposalTool<typeof entradaInput> = {
     const pii = screenQuestion(motivo);
     if (pii.length) return { kind: "clarify", missing: ["o motivo"], message: `O motivo parece conter dado pessoal (${pii.map((f) => PRIVACY_LABEL[f]).join(", ")}). Escreva o motivo sem identificar pessoas.` };
 
+    if (!reprepare) {
+      const bad = [!saidCode(texts, a.sku!) && `o SKU "${safeData(a.sku!, 40)}"`, !saidInteger(texts, qty) && `a quantidade ${fmtInt(qty)}`, !saidText(texts, motivo) && "o motivo da entrada"]
+        .filter((x): x is string => !!x);
+      if (bad.length) return unverified(bad);
+    }
     const r = await resolveSku(a.sku!);
     if (r.kind === "none") return { kind: "clarify", missing: ["o SKU"], message: `Não encontrei produto com o código "${safeData(a.sku!, 40)}". Confira o SKU exato.` };
     if (r.kind === "ambiguous") return { kind: "clarify", missing: ["o SKU exato"], message: `O código "${safeData(a.sku!, 40)}" corresponde a mais de um produto (${r.candidates.map((s) => safeData(s, 40)).join(", ") || "candidatos sem cadastro ativo"}). Informe o SKU exato.` };
@@ -167,10 +178,16 @@ const rascunhoProduto: ProposalTool<typeof rascunhoInput> = {
   argsHelp: "nome; sku (código); categoria; marca; descricao_curta — SÓ o que o usuário escreveu. NÃO preencha preço, custo, peso, medidas, especificações ou classificação fiscal.",
   permission: { all: ["ai.query", "ai.propose.products", "products.read"] },
   input: rascunhoInput,
-  async prepare({ now }, a) {
+  async prepare({ now, texts, reprepare }, a) {
     const nome = cleanText(a.nome, 201);
     if (!nome) return clarify(["o nome do produto"]);
     if (nome.length < 3 || nome.length > 200) return { kind: "clarify", missing: ["o nome"], message: "O nome do produto precisa ter de 3 a 200 caracteres." };
+    if (!reprepare) {
+      const bad = [!saidText(texts, nome) && `o nome "${nome}"`, a.sku?.trim() && !saidCode(texts, a.sku) && `o SKU "${safeData(a.sku, 40)}"`,
+        a.categoria?.trim() && !saidText(texts, a.categoria) && "a categoria", a.marca?.trim() && !saidText(texts, a.marca) && "a marca",
+        a.descricao_curta?.trim() && !saidText(texts, a.descricao_curta) && "a descrição"].filter((x): x is string => !!x);
+      if (bad.length) return unverified(bad);
+    }
     const blockers: Issue[] = []; const warnings: Issue[] = []; const missing: string[] = [];
     let sku: string | null = null;
     if (a.sku?.trim()) {
@@ -255,6 +272,15 @@ const promocao: ProposalTool<typeof promocaoInput> = {
     if (a.margem_minima !== undefined) {
       minMargin = toInt(a.margem_minima);
       if (minMargin == null || minMargin < 0 || minMargin > 90) return { kind: "clarify", missing: ["a margem mínima"], message: "A margem mínima precisa ser um percentual inteiro de 0 a 90." };
+    }
+    if (!reprepare) {
+      // margem mínima pedida por extenso NUNCA se perde nem diminui; margem que o usuário não pediu não é inventada
+      const asked = requestedMinMargins(texts);
+      if (asked.size && (minMargin == null || !asked.has(minMargin)))
+        return { kind: "clarify", missing: ["a margem mínima"], message: `Você pediu margem mínima de ${[...asked].map((x) => `${x}%`).join(" / ")}, mas ela não foi mantida na interpretação do pedido. Repita o pedido com a margem mínima desejada.` };
+      const bad = [asked.size === 0 && minMargin != null && `a margem mínima de ${minMargin}%`, !saidDiscountPercent(texts, pct) && `o desconto de ${pct}%`,
+        ...(a.skus?.length ? skus.filter((s) => !saidCode(texts, s)).map((s) => `o SKU "${safeData(s, 40)}"`) : [])].filter((x): x is string => !!x);
+      if (bad.length) return unverified(bad);
     }
     if (new Set(skus.map((s) => s.toUpperCase())).size > AI_PROPOSALS.maxPromotionSkus) return { kind: "clarify", missing: ["menos produtos"], message: `Uma proposta de promoção aceita até ${AI_PROPOSALS.maxPromotionSkus} produtos. Divida em mais de uma.` };
     // ---- alvos: cada SKU resolvido sem ambiguidade; nenhum descartado em silêncio

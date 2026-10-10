@@ -9,7 +9,8 @@
 | Item | Valor |
 |---|---|
 | Branch | `claude/infinity-ai-block1-proposals`, empilhada sobre `claude/infinity-ai-agent-architecture` (PR #17, `de3b77e`), que está sobre `claude/infinity-ai-r1` (PR #15, `96e0f9c`) |
-| Dependências não integradas | #15 e #17 abertos (sem merge). Nada copiado à mão de outras sessões |
+| Dependências não integradas | #15 e #17 abertos (sem merge no `main`). Nada copiado à mão de outras sessões |
+| Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `4026a89` (com #14, #16, #18) → #15 `e295c82`/`8b49e0d` (inclui `requireCurrentUser` em `/admin/ia`) → #17 `ec577ed` → #19 `22461c0` |
 
 ## 1. Análise de impacto (feita antes de editar)
 **Arquivos e módulos**
@@ -59,7 +60,7 @@ datas e condições vêm da prévia gravada). "Sim", "confirmo" ou "pode fazer" 
 |---|---|---|
 | `awaiting_confirmation` | preparo concluído | `expired` (relógio do servidor), `cancelled` (usuário ou "preparada de novo") |
 | `expired` | `expires_at` passou (job ou leitura) | — (terminal) |
-| `cancelled` | usuário, ou substituída por uma nova preparação | — (terminal) |
+| `cancelled` | usuário (`user`), substituída por nova preparação (`superseded`) ou autorização mudou durante o preparo (`revoked`) | — (terminal) |
 
 `EXECUTING`/`SUCCEEDED` não existem neste bloco: o `CHECK` do banco só aceita os três estados acima. `DRAFT` não é usado
 (o preparo acontece numa só etapa no servidor; se falhar, nada é gravado).
@@ -77,6 +78,10 @@ Identifica o conteúdo; não autoriza nada.
 | Entrada de estoque | `ai.query` + `ai.propose.inventory` + `products.read` |
 | Promoção | `ai.query` + `ai.propose.promotions` + `products.write` (gate de `previewPromotion`); margem só com `costs.read` |
 Toda leitura de proposta (cartão, histórico, rotas) reavalia essas permissões; perdeu ⇒ conteúdo não exibido.
+**Durante o preparo** (revisão do PR #19): a sessão e as permissões são RELIDAS do banco (`loadSessionUser` + impressão de
+permissões) dentro da transação de gravação e de novo depois de gravar; a prévia é montada com a sessão relida. Mudou no
+meio (permissão revogada, `costs.read` retirado, usuário desativado) ⇒ nada é gravado, ou o que foi gravado é encerrado como
+`cancelled`/`revoked` (com auditoria), e nada é entregue. Vale para o chat e para "preparar de novo".
 
 ## 5. Políticas e limites
 | Item | Valor |
@@ -90,20 +95,35 @@ Toda leitura de proposta (cartão, histórico, rotas) reavalia essas permissões
 | Retenção | terminais apagadas 30 dias após expirar/cancelar; ledger e auditoria seguem as próprias políticas; apagar a conversa não apaga a proposta |
 | Datas de promoção | só datas e horas EXPLÍCITAS escritas pelo usuário (`dd/mm/aaaa hh:mm`), em `America/Sao_Paulo`; "cinco dias", "até o fim de semana" etc. ⇒ pergunta |
 | Margem mínima pedida | item abaixo ⇒ bloqueio; margem não calculável (sem custo ou sem `costs.read`) ⇒ bloqueio; nada removido em silêncio |
+| Fidelidade ao pedido | argumentos do modelo NÃO são confiáveis: quantidade, motivo, SKU, percentual de desconto, margem mínima e campos do rascunho precisam aparecer no que o próprio usuário escreveu (pergunta atual + perguntas da conversa que ele ainda pode ver). Sem evidência ou divergente ⇒ pergunta; margem mínima pedida omitida ou reduzida ⇒ pergunta. Interações ocultadas por mudança de permissão não servem de evidência nem de contexto |
+| Cancelamento | transição condicional + evento de auditoria na MESMA transação: falha de um desfaz o outro; cliques concorrentes ⇒ uma transição e um evento |
 A retenção acima vale só para propostas que NÃO produzem efeito. A retenção de evidências de execução (Bloco 2) precisa de decisão própria.
 
 ## 6. Migration e rollback
 `20261012120000_ai_proposals` (aditiva, idempotente): permissões + `role_permissions` (admin), interruptor `ai.proposals.enabled`, tabela `ai_proposals`.
 - **Desligamento funcional** (sem tocar no schema): `AI_PROPOSALS_ENABLED=false` (deploy) ou interruptor `ai.proposals.enabled=false`
   (na hora). O planejador deixa de oferecer propostas; preparar de novo é recusado; cancelar e ver continuam funcionando.
-- **Rollback de schema**: `docs/rollback/20261012120000_ai_proposals.down.sql` — recusa se houver proposta aguardando dentro da
-  validade ou qualquer estado fora dos três permitidos; apaga a tabela, as permissões novas e o interruptor; preserva
-  `ai_usage_reservations` e `audit_logs`. Nenhum dado comercial ou financeiro é tocado (não há nenhum na tabela).
+`20261013120000_ai_proposals_revoked` (aditiva): acrescenta o motivo de encerramento `revoked` (rollback próprio, fail-closed).
+- **Rollback de schema** (`docs/rollback/20261012120000_ai_proposals.down.sql`, reverte as duas migrations). Sequência:
+  1. interruptor `ai.proposals.enabled = false` (na hora, todas as instâncias) e, no deploy seguinte, `AI_PROPOSALS_ENABLED=false`;
+  2. esperar as propostas abertas expirarem (15 min) ou cancelá-las;
+  3. backup; rodar o script.
+  O script **trava a tabela antes de conferir** — espera qualquer gravação em andamento e impede novas — e recusa sem
+  alterar nada se o interruptor estiver ligado, se houver proposta aguardando dentro da validade ou estado fora dos três do
+  Bloco 1. O código reconfere o interruptor dentro da transação de gravação. Desligar a flag NÃO interrompe uma requisição
+  já iniciada: por isso a trava + reconferência (corrida provada em `tests/db/ai-proposals-rollback.test.ts`: com o script
+  anterior, uma proposta gravada por um preparo em andamento era apagada pelo DROP).
+  Preserva `ai_usage_reservations`, `audit_logs` e o histórico do chat. Nenhum dado comercial ou financeiro é tocado.
+  Provado em banco DESCARTÁVEL: recusa sem alteração parcial, rollback permitido nas condições acima e reaplicação.
 
 ## 7. Riscos residuais
 - Provider real NÃO homologado (R-41): a qualidade do plano para propostas só está provada com o simulador.
 - A prévia não reserva nada: preço, custo, estoque e promoções podem mudar depois (o Bloco 2 terá de reconferir — §7.1 da arquitetura).
 - A minimização do motivo é por regex (R-43).
+- A conferência de evidência é LITERAL: um pedido escrito de forma incomum (ex.: quantidade por extenso, "dez unidades")
+  vira pergunta em vez de proposta. É o lado seguro; a experiência com o provider real precisa ser avaliada na homologação.
+- Entre a última reconferência da autorização e a entrega há uma janela mínima; uma revogação nesse intervalo é pega na
+  próxima leitura (toda leitura compara a impressão de permissões gravada com a atual).
 
 ## 8. Testes
 | Arquivo | Prova |
@@ -113,6 +133,10 @@ A retenção acima vale só para propostas que NÃO produzem efeito. A retençã
 | `tests/db/ai-proposals.test.ts` | as 3 propostas; esclarecimento em vez de valor inventado; quantidade inválida; SKU inexistente/ambíguo; kit derivado; datas ambíguas e datas inventadas pelo modelo; margem abaixo/desconhecida/sem permissão de custo; "estes produtos" só com lista exibida; follow-up; permissões cumulativas; flag e interruptor; ferramenta não oferecida; isolamento; revogação no histórico; parâmetros adulterados; expiração sem renovação; cancelar; preparar de novo (uma substituta só); idempotência (inclusive paralela); limite de ativas em paralelo; "confirmo" no chat; CHECK do banco contra estados de execução; retenção/job; apagar conversa preservando a proposta; **hash linha a linha de 22 tabelas comerciais idêntico antes e depois** |
 | `tests/db/ai-proposals-route.test.ts` | origem, formato, tamanho, sem sessão, usuário desativado, outro usuário (404), campos extras (400), leitura sem renovar, `no-store` |
 | `tests/e2e/infinity-ai-proposals.spec.ts` | cartão real no build de produção (1280/390/320), nenhum controle de execução, saldo igual entre duas preparações, recarregar sem nova chamada, cancelar/preparar de novo com foco no título, esclarecimento, rascunho com ausências, sem erro de hidratação |
+| `tests/db/ai-proposals-review.test.ts` | revisão do PR #19 (cada caso falhava no `4478eae`): revogação de permissão de proposta, de `costs.read` ou desativação do usuário DURANTE o preparo (barreira real: LOCK em `products`) — no chat e ao preparar de novo; modelo que troca quantidade, SKU ou percentual, inventa motivo/rascunho, omite ou reduz a margem; follow-up legítimo; interação oculta não serve de evidência; cancelamento concorrente |
+| `tests/db/ai-proposals-atomic.test.ts` | falha da auditoria desfaz o cancelamento; falha do update não gera evento |
+| `tests/db/ai-proposals-rollback.test.ts` | banco descartável: recusa com interruptor ligado e com proposta válida (sem alteração parcial); corrida preparo × rollback; rollback permitido preservando auditoria, consumo e chat; reaplicação |
+| `src/modules/ai/agent/__tests__/ia-page-session.test.ts` | usuário desativado com sessão válida em `/admin/ia` ⇒ `/admin/login`, nada consultado (mesmo caminho do teste do PR #14) |
 
 ## 9. Decisões do dono aplicadas neste bloco
 Permissão própria de preparo por domínio (só admin); validade de 15 min sem renovação; retenção de 30 dias para propostas
