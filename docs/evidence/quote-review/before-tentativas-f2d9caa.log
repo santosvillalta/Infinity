@@ -1,0 +1,59 @@
+# ANTES — serviços de f2d9caa (src/modules/quotes/{quotes,maintenance}.service.ts) com os testes novos e o config/quotes.ts novo
+# comando: pnpm vitest run tests/db/quote-review-fixes.test.ts   (banco _test; AUTH_SECRET/APP_ENCRYPTION_KEY efêmeros)
+# esperado: 3 falhas — teto de TENTATIVAS por IP e por e-mail não existe; reenvio com a cota de criação cheia é recusado
+
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 997ms
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número 99ms
+     → Muitos pedidos seguidos. Tente de novo em 60 min ou fale conosco pelo WhatsApp.
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 482ms
+     → expected DomainError: Descreva o item desejado. { …(2) } to be an instance of QuoteRateLimitedError
+   × A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado é consultado 56ms
+     → promise resolved "{ …(3) }" instead of rejecting
+ FAIL  tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número
+DomainError: Muitos pedidos seguidos. Tente de novo em 60 min ou fale conosco pelo WhatsApp.
+ ❯ Module.requestPublicMaintenance src/modules/quotes/maintenance.service.ts:67:28
+     65|   const input = maintenanceRequestSchema.parse(raw);
+     66|   const wait = peekPublicQuoteRequest(input.contact.email, ctx.ip);
+     67|   if (!wait.allowed) throw new QuoteRateLimitedError(wait.retryAfterSe…
+       |                            ^
+     68|   const again = input.idempotencyKey ? await findRequestedMaintenance(…
+     69|   if (again) return again;
+ ❯ manutencao tests/db/quote-review-fixes.test.ts:133:7
+ ❯ tests/db/quote-review-fixes.test.ts:146:18
+
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação
+AssertionError: expected DomainError: Descreva o item desejado. { …(2) } to be an instance of QuoteRateLimitedError
+ ❯ tests/db/quote-review-fixes.test.ts:157:17
+    155|     for (let i = 0; i < max; i++) await expect(Q.requestPublicQuote(in…
+    156|     const err = await Q.requestPublicQuote(invalido(max), { ip }).catc…
+    157|     expect(err).toBeInstanceOf(Q.QuoteRateLimitedError);              …
+       |                 ^
+    158|     expect((err as Error).message).toMatch(/Tente de novo em \d+ min/);
+    159|     await expect(Q.requestPublicQuote(invalido(max + 1), { ip: "203.0.…
+
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por e-mail: esgotadas, nem o reenvio de um pedido já gravado é consultado
+AssertionError: promise resolved "{ …(3) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "quoteId": "e2cb7ca7-be45-49cb-9898-db0d6cd1cfc3",
++   "quoteNumber": "13",
++   "reused": true,
++ }
+
+ ❯ tests/db/quote-review-fixes.test.ts:170:101
+    168|     for (let i = 1; i < max; i++) await expect(Q.requestPublicQuote(pe…
+    169|     // esgotadas: o reenvio (que devolveria o número) é recusado — a r…
+    170|     await expect(Q.requestPublicQuote(pedido([{ offerId: off100, quant…
+       |                                                                                                     ^
+    171|     expect(await db.quote.count({ where: { email } })).toBe(1);
+    172|   });
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)

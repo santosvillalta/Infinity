@@ -7,6 +7,7 @@
  * Valores de K6 aqui são SIMULADOS.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { db, truncateAll } from "./setup";
 import { admin, ctx, customer, orderFor, setupStore } from "./helpers/stage25";
 import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
@@ -464,6 +465,28 @@ describe("8 — notificação de merchant order, prontidão e job", () => {
     expect((await orderOf(o.orderId)).status).toBe("paid");
     // tipo desconhecido segue ignorado, sem consulta
     expect(await webhook("123", "topic_chargebacks_wh")).toMatchObject({ processed: false, reason: "tipo de evento ignorado" });
+  });
+  it("revisão do PR #9: sessão `creating` antiga (processo caiu no POST, mas a preferência saiu e foi paga) → o job a põe na descoberta e a cobrança é ligada", async () => {
+    const o = await order();
+    const total = (await orderOf(o.orderId)).totalCents;
+    const id = randomUUID(); const ref = `INFS-${o.orderNumber}-${id}`;
+    await db.checkoutSession.create({ data: { id, orderId: o.orderId, gateway: fake.id, state: "creating", amountCents: total, methods: ["credit_card", "pix"],
+      idempotencyKey: `cps-${id}`, externalReference: ref, expectedEnvironment: "homologation", expectedAccountId: ACCOUNT, termEndsAt: later(20), createdAt: later(-10) } });
+    const chargeId = fake.pay(ref, { method: "pix", amountCents: total });
+    expect(await CS.reconcileCheckoutSession(id, { trigger: "job" })).toMatchObject({ status: "unknown" });   // preferência não achada (K1)
+    await CC.discoverSessionCharges(id, { trigger: "job", now: later(6) });                                    // antes: nunca entrava na descoberta
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([chargeId]);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+  });
+  it("revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix" });
+    const moId = fake.charges.get(id)!.merchantOrderId!;
+    const legacy = (topic: string, rid: string) => Pay.handleWebhook("teste", {}, JSON.stringify({ resource: `https://api.mercadolibre.com/merchant_orders/${rid}`, topic }), { "data.id": rid, topic });
+    expect(await legacy("merchant_order", moId)).toMatchObject({ accepted: true, processed: true });   // antes: tratado como PAGAMENTO
+    expect((await charges(o.orderId)).map((p) => p.externalId)).toEqual([id]);
+    expect((await orderOf(o.orderId)).status).toBe("paid");
+    expect(await legacy("chargebacks", "123")).toMatchObject({ processed: false, reason: "tipo de evento ignorado" });
   });
   it("prontidão: desligado = READY; ligado sem conta = BLOCKED; homologação em runtime de produção = BLOCKED; produção sem K1/K6 = BLOCKED", async () => {
     const { checkoutProConfigCheck } = await import("@/modules/ops/readiness");

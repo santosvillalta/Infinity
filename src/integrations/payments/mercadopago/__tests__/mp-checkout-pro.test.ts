@@ -19,7 +19,8 @@ const netErr = (code: string) => Object.assign(new TypeError("fetch failed"), { 
 async function failure(p: Promise<unknown>) { try { await p; } catch (e) { return e as GatewayCallError; } throw new Error("esperava falha"); }
 const REF = "INFS-123-00000000-0000-4000-8000-000000000001";
 const INPUT = { idempotencyKey: "cps-1", externalReference: REF, amountCents: 12_345, title: "Pedido 123", payerEmail: "a@b.c", methods: ["credit_card", "pix"] as const,
-  termEndsAt: new Date("2026-10-02T12:30:00Z"), pixExpiresAt: new Date("2026-10-02T13:00:00Z"), returnUrl: "https://loja.exemplo/pedido/x/retorno-mp" };
+  // prazo CURTO (10 min, reserva terminando): `expiration_date_from` só sai 12:00 se vier de `opensAt` (prazo − 30 min daria 11:40)
+  opensAt: new Date("2026-10-02T12:00:00Z"), termEndsAt: new Date("2026-10-02T12:10:00Z"), pixExpiresAt: new Date("2026-10-02T12:40:00Z"), returnUrl: "https://loja.exemplo/pedido/x/retorno-mp" };
 const PREF = { id: "123456-0a1b2c3d-0000-4000-8000-000000000001", external_reference: REF, init_point: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", collector_id: 123456, site_id: "MLB" };
 
 describe("criação da preferência", () => {
@@ -28,10 +29,17 @@ describe("criação da preferência", () => {
     expect(b).toMatchObject({ external_reference: REF, binary_mode: false, expires: true, auto_return: "approved",
       items: [{ quantity: 1, currency_id: "BRL", unit_price: 123.45 }], payer: { email: "a@b.c" },
       payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "debit_card" }, { id: "prepaid_card" }, { id: "account_money" }], installments: checkoutProConfig.maxInstallments },
-      expiration_date_to: "2026-10-02T12:30:00.000Z", date_of_expiration: "2026-10-02T13:00:00.000Z",
+      expiration_date_from: "2026-10-02T12:00:00.000Z", expiration_date_to: "2026-10-02T12:10:00.000Z", date_of_expiration: "2026-10-02T12:40:00.000Z",
       back_urls: { success: INPUT.returnUrl, pending: INPUT.returnUrl, failure: INPUT.returnUrl } });
     expect(b).not.toHaveProperty("notification_url");
     expect(JSON.stringify(b)).not.toMatch(/card_number|security_code|cvv/i);
+  });
+  it("sem HTTPS (ex.: demonstração em http://localhost): sem back_urls nem auto_return — o Mercado Pago recusa domínio local; nada mais muda", () => {
+    const b = preferenceBody({ ...INPUT, returnUrl: "http://localhost:3000/pedido/x/retorno-mp" });
+    expect(b).not.toHaveProperty("back_urls");
+    expect(b).not.toHaveProperty("auto_return");
+    expect(b).toMatchObject({ external_reference: REF, binary_mode: false, items: [{ quantity: 1, unit_price: 123.45 }] });
+    expect(preferenceBody({ ...INPUT, returnUrl: "não é url" })).not.toHaveProperty("back_urls");
   });
   it("sucesso: POST /checkout/preferences com X-Idempotency-Key da sessão; live_mode ausente no recurso = null", async () => {
     const { g, calls } = gw(async () => json(201, PREF));

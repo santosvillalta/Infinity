@@ -13,6 +13,11 @@ export const customerAccount = {
   password: { minLength: 10, maxLength: 128 },
   /** confirmação de e-mail: o código só vale no navegador que provou a senha (cookie httpOnly com token aleatório) */
   confirmation: { cookie: "infinity_confirmacao", ttlMinutes: 60 },
+  /**
+   * R-71 — pedidos que ESTE navegador pode abrir sem conta (criados aqui ou comprovados pelo código da consulta). Cada
+   * entrada do cookie httpOnly é uma permissão assinada no servidor (HMAC) e com prazo; o UUID sozinho não vale nada.
+   */
+  orderAccess: { cookie: "infinity_orders", ttlDays: 90, maxOrders: 20 },
   code: {
     length: 6,
     ttlMinutes: 10,
@@ -42,11 +47,25 @@ export const customerAccount = {
     passwordChangePerCustomer: { max: 10, windowMs: 15 * 60_000 },
     /** alterar dados/endereços */
     profilePerCustomer: { max: 30, windowMs: 10 * 60_000 },
+    /** SEC-01: aceitar/recusar orçamento — por IP e por orçamento (folgado: o dono pode errar, recarregar, usar 2 abas) */
+    quoteRespondPerIp: { max: 30, windowMs: 15 * 60_000 },
+    quoteRespondPerQuote: { max: 10, windowMs: 15 * 60_000 },
   },
+  /**
+   * SEC-01 — consulta de orçamento sem conta. Pedir/validar o código usa os MESMOS limites e o mesmo código da consulta
+   * de pedido (`rate.request*`, `rate.verifyPerIp`, `code`). Depois do código certo, ESTE navegador recebe uma permissão
+   * assinada (HMAC no servidor) e com prazo, por orçamento, num cookie httpOnly. Nada de e-mail na URL nem no cookie.
+   */
+  quoteAccess: { cookie: "infinity_orcamentos", ttlHours: 24, maxQuotes: 10 },
+  /**
+   * SEC-01B — consulta SÓ pelo e-mail: código `quote_list` → sessão de consulta no banco (token aleatório só neste cookie
+   * httpOnly; no banco o SHA-256). Libera os orçamentos cujo e-mail atual é o da sessão. Revogável ("Sair") e com prazo.
+   */
+  quoteViewer: { cookie: "infinity_orcamentos_sessao", ttlHours: 24, listLimit: 50 },
   orders: { pageSize: 10 },
   paths: {
     login: "/entrar", signup: "/criar-conta", confirm: "/confirmar-email", forgot: "/esqueci-minha-senha", reset: "/redefinir-senha",
-    home: "/minha-conta", orders: "/minha-conta/pedidos", profile: "/minha-conta/dados", security: "/minha-conta/seguranca",
+    home: "/minha-conta", orders: "/minha-conta/pedidos", quotes: "/minha-conta/orcamentos", profile: "/minha-conta/dados", security: "/minha-conta/seguranca",
   },
 } as const;
 

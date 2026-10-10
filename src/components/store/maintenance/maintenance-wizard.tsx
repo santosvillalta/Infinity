@@ -2,9 +2,10 @@
 import { cloneElement, Fragment, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Activity, ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CircleQuestionMark, Cpu, Droplets, Hammer, ImagePlus, Info, Loader2, MessageCircle, MonitorOff, Palette, Pencil, Power, Rows3, ShieldAlert, Trash, Video, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CircleQuestionMark, Cpu, Droplets, Hammer, ImagePlus, Info, Loader2, MonitorOff, Palette, Pencil, Power, Rows3, ShieldAlert, Trash, Video, X } from "lucide-react";
 import { AFFECTED_MODULES, maintenanceLimits, PANEL_ENVIRONMENTS, UNKNOWN_ISSUE_CODE, type IssueGroup, type IssueIcon } from "@config/maintenance";
 import { sendAnalytics } from "../track-event";
+import { WhatsAppChoice } from "../whatsapp-choice";
 import { compressPhoto, PhotoError } from "./photo-compress";
 import { buildPayload, contactErrors, countByGroup, emptyPanel, primaryGroups, secondaryGroups, selectUnknown, stepForField, STEPS, summarize, toggleIssue, whatsappText, type Contact, type Panel } from "./wizard-model";
 
@@ -39,6 +40,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
   const ids = { details: useId(), photosHelp: useId() };
 
   useEffect(() => { sendAnalytics({ type: "maintenance_view" }); }, []);
+  useEffect(() => { if (done) headRef.current?.focus(); }, [done]);
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (n: Step) => {
@@ -90,7 +92,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
     try {
       const r = await fetch("/api/manutencao", { method: "POST", body: fd });
       const body = await r.json().catch(() => ({}));
-      if (r.ok && body.quoteNumber) { setDone(String(body.quoteNumber)); requestAnimationFrame(() => headRef.current?.focus()); return; }
+      if (r.ok && body.quoteNumber) { setDone(String(body.quoteNumber)); return; }   // foco: efeito abaixo, depois de renderizada
       const target = stepForField(body.field);
       if (target !== 4) go(target);
       setError(body.error ?? "Não foi possível enviar agora. Tente de novo em instantes.");
@@ -104,12 +106,14 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
     <h2 id="man-ok" ref={headRef} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">Recebemos sua solicitação.</h2>
     <p className="mt-3 text-st-muted">Número da solicitação</p>
     <p className="text-3xl font-semibold tabular-nums">#{done}</p>
-    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A Infinity vai analisar as informações e entrar em contato pelo telefone/WhatsApp ou e-mail que você informou. Guarde o número para acompanhar.</p>
+    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A Infinity vai analisar as informações e entrar em contato pelo telefone/WhatsApp ou e-mail que você informou. Para acompanhar, use “Acompanhar solicitação” com esse mesmo e-mail — enviamos um código para confirmar.</p>
     <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
       <Link href={`/orcamento?numero=${done}`} className="st-btn st-btn-primary">Acompanhar solicitação</Link>
-      {whatsappUrl && <a href={`${whatsappUrl}?text=${encodeURIComponent(whatsappText(done, issues))}`} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
       <Link href="/" className="st-btn text-st-ink hover:bg-st-soft">Voltar ao início</Link>
     </div>
+    {whatsappUrl && <div className="mx-auto mt-6 max-w-md border-t border-st-line pt-5">
+      <WhatsAppChoice url={whatsappUrl} generic="Olá! Enviei uma solicitação de manutenção pelo site." withContext={whatsappText(done, issues)} contextLabel={`Incluir o número da solicitação (#${done}) e os sintomas marcados`} className="st-btn st-btn-secondary w-full" />
+    </div>}
   </section>);
 
   const sum = summarize(state);

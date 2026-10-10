@@ -1,0 +1,30 @@
+# R-73 — pedido nascido de orçamento com frete "a combinar" era pagável SEM o frete (revisão da integração do trilho, 10/10)
+# comando: pnpm vitest run tests/db/quote-checkout-pro.test.ts
+
+## ANTES (código de 90f0062): a conversão sem frete definido criou o pedido (pagável só com a mercadoria)
+ ❯ tests/db/quote-checkout-pro.test.ts (2 tests | 1 failed) 1856ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 342ms
+   × orçamento aceito → pedido → Checkout Pro → pago > R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento 116ms
+     → promise resolved "{ …(4) }" instead of rejecting
+ ❯ tests/db/quote-checkout-pro.test.ts:100:74
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+
+## SÓ A 1ª CAMADA (conversão recusa): a 2ª falha — pedido antigo com frete a combinar ainda abria o Mercado Pago (linha 113)
+ ❯ tests/db/quote-checkout-pro.test.ts (2 tests | 1 failed) 2491ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 440ms
+   × orçamento aceito → pedido → Checkout Pro → pago > R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento 205ms
+     → promise resolved "{ …(5) }" instead of rejecting
+ ❯ tests/db/quote-checkout-pro.test.ts:113:54
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+
+## DEPOIS (as duas camadas)
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 2515ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 443ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+
+## Suíte completa: pnpm test
+ Test Files  132 passed (132)
+      Tests  1543 passed (1543)

@@ -4,9 +4,11 @@
 > `claude/affectionate-tesla-k1omga`, **não mergeado e não alterado**). 1ª entrega (modelo de sessões):
 > `2531b2d8d8c3238be86b3c37ce67a8bd6ea23561`. 2ª entrega (esta: cobranças, adapter, notificações, retorno, jobs, UI) no
 > commit seguinte da mesma branch — o SHA exato está no PR.
-> **Estado:** pronto para revisão. Checkout Pro **DESLIGADO** (`CHECKOUT_PRO_ENABLED=false`); com ele desligado e sem sessões,
-> o checkout atual (cobrança direta, R-37) não muda. Nenhuma infraestrutura configurada, nenhuma operação financeira real,
-> migrations aplicadas só em bancos `_test` descartáveis. **R-06 continua PENDENTE.**
+> **Estado (10/10/2026):** decisão do dono — o Checkout Pro é a **ÚNICA** forma de pagamento; a cobrança direta pela API
+> (R-37) fica DESLIGADA por padrão (`PAYMENT_DIRECT_CHARGE_ENABLED=false`, recusada no servidor). O Checkout Pro continua
+> desligado até ser configurado (`CHECKOUT_PRO_ENABLED`) e **bloqueado em produção** até K1/K6 serem provados na homologação:
+> até lá a loja **não vende online** (sem fallback). Nenhuma operação financeira real; migrations só em bancos `_test`.
+> **R-06 continua PENDENTE.** Revisão independente de `51246ca`: §17.
 
 ## 1. Decisões e fontes oficiais
 
@@ -18,6 +20,8 @@
 | Reserva de estoque de 30 min = vigência da preferência, SEM extensão automática | dono |
 | Aprovação tardia pelo tratamento existente (realoca estoque ou `paid_without_stock`; pedido cancelado → `paid_on_cancelled_order`) | dono |
 | Prazo vencido não prova "não pagável"; nenhuma substituição automática de sessão incerta | dono |
+| **Só Checkout Pro** (10/10/2026): todo pagamento na página do Mercado Pago; a cobrança direta pela API (R-37) fica DESLIGADA (`PAYMENT_DIRECT_CHARGE_ENABLED=false`, recusa no servidor). Checkout Pro mal configurado ⇒ pagamento indisponível, nunca caminho alternativo. Prontidão: `PAYMENT_PATH` | dono |
+| Retorno do navegador (`back_urls`/`auto_return`) só com HTTPS: o Mercado Pago não aceita `localhost`; a confirmação vem da consulta periódica e das notificações | arquiteto (10/10/2026) |
 
 **Atenção — suporte da Preferences API (confirmado nas fontes oficiais em 02/10/2026):** o Mercado Pago descreve duas formas
 de integrar o Checkout Pro: **Orders API** ("fluxo moderno", recomendada para integrações novas; novos recursos só nela) e
@@ -190,8 +194,13 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 
 ## 8. Estoque, pagamento tardio e cancelamento
 
-- Reserva de 30 min = vigência; nenhuma extensão (o job de reservas não conhece sessões). Pix gerado no fim do prazo pode ser
-  pago até `date_of_expiration` (T+60 min, K2) → aprovação tardia: realoca se houver saldo, senão `paid_without_stock`
+- Reserva de 30 min = vigência; nenhuma extensão de reserva no prazo (o job de reservas não conhece sessões). O prazo do link
+  é o MENOR entre abertura + 30 min e a reserva ATIVA do pedido (revisão do PR #9, §17): o link nunca vale além da reserva e
+  a tela mostra um só horário. Reserva terminando em menos de `minTermSeconds` (5 min) → a sessão nem abre e a mensagem diz o
+  horário (link curto demais viraria sessão vencida, que só o atendimento resolve — K2); reserva já VENCIDA é liberada na
+  hora da abertura (sem esperar o job) e o pedido realoca 30 min inteiros se houver saldo. A vigência começa na abertura
+  (`expiration_date_from` = abertura). Pix gerado no fim do prazo pode ser
+  pago até `date_of_expiration` (prazo + 30 min, K2) → aprovação tardia: realoca se houver saldo, senão `paid_without_stock`
   (expedição bloqueada). Mercadoria expedida nunca volta sozinha ao estoque (estorno ≠ devolução física — máquina do PR #8).
 - **Cancelamento** (painel ou solicitação aprovada): recusado com sessão `creating`/`unknown` ("verifique antes"). Com sessão
   com preferência: pede o fim da vigência (`PUT`), pede o cancelamento das cobranças pendentes (`PUT status=cancelled`) e
@@ -449,3 +458,29 @@ Riscos registrados SEM mudança de código (RISK_REGISTER):
   confirmar na Trilha B); 2) em produção, exigir merchant order com `is_test = false` antes de ligar cobrança; 3) `live_mode` passa a
   ser só registro; 4) homologação = `{ liveMode: true, isTest: true }` gravado só por mudança de código revisada com a evidência.
   Impacto: só o Checkout Pro (desligado); rollback = reverter o commit (valores voltam a `null`, produção volta a bloquear).
+
+## 17. Revisão independente de `51246ca` (10/10/2026) — "só Checkout Pro"
+
+Revisão financeira e de segurança do PR inteiro (Fable, skills `infinity-financial-review` + `infinity-reviewer`):
+**aprovado com ressalvas**, nenhum achado bloqueante ou alto. Nenhum caminho marca pedido como pago sem `approved` confirmado
+por consulta por id com valor, moeda e conta conferidos; a cobrança direta desligada é recusada no servidor. Tratado aqui
+(testes falham no código antigo — `docs/evidence/checkout-pro-review/`):
+
+| # | Achado | Tratamento |
+|---|---|---|
+| 1 (média) | O link valia 30 min a partir da ABERTURA da sessão, a reserva 30 min a partir do CHECKOUT: até 30 min de link válido sem estoque reservado (venda dupla tratada como exceção) e dois horários diferentes na tela | prazo = menor entre abertura + 30 min e a reserva ativa; Pix = prazo + 30 min. Re-conferência (`30dbafb`): link curto demais vira sessão vencida (só o atendimento resolve) e reserva vencida dependia do job → mínimo de 5 min com o horário na mensagem (`ReservationEndingError`, nada gravado, nada chamado); reserva vencida liberada e realocada na abertura; `expiration_date_from` = abertura; página do pedido mostra a reserva mais curta |
+| 2 (baixa) | Sessão `creating` antiga (processo caiu no POST) virava `unknown` sem entrar na descoberta de cobranças | o job agenda a descoberta ao sair de `creating` |
+| 3 (baixa, K3) | Notificação assinada no formato LEGADO (`{resource, topic}`) de merchant order era consultada como pagamento | `topic` faz o papel de `type` no parser |
+| 7 (baixa) | Ganchos de teste sem trava de produção | recusam em produção, como os demais |
+| 4 (baixa) | Merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | a registrar no `RISK_REGISTER` (PR de documentação); tratar na homologação (K1/K3) |
+| 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | a registrar no `RISK_REGISTER` (PR de documentação); só acontece se a cobrança direta for religada |
+| 6 (doc) | Cabeçalhos desatualizados; R-42 latente com a cobrança direta desligada; R-46 vale para qualquer falha | este documento, `config/checkout-pro.ts`, R-42 e R-46 atualizados |
+
+**3ª conferência (`eab562e`, 10/10/2026): APROVADO** — liberação da reserva vencida na abertura sem dupla liberação, dupla
+baixa nem deadlock (mesma ordem de travas: pedido → produtos → reservas); nunca com sessão incerta nem cobrança viva.
+Baixos: o teste do adapter não distinguia `opensAt` da fórmula antiga (prazo − 30 min) → o fixture usa prazo de 10 min
+(a fórmula antiga daria 11:40; `docs/evidence/checkout-pro-review/adapter-opensAt.log`); pedido **sob encomenda**
+(`allowBackorder`) perde o caminho de pagamento quando a reserva vence (`allocateOrderStock(reserve)` ignora
+`allow_backorder`; preexistente, também em `payOrder`) → registrar no `RISK_REGISTER` (PR de documentação); calibrar
+`minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min).
+

@@ -4,6 +4,7 @@ import { getCart } from "@/modules/cart/cart.service";
 import { organizationJsonLd, websiteJsonLd } from "@/modules/seo/seo.service";
 import { JsonLd } from "@/components/store/json-ld";
 import { SiteHeader } from "@/components/store/site-header";
+import { WhatsAppFab } from "@/components/store/whatsapp-fab";
 import { BrandMark, BrandName } from "@/components/store/brand";
 import { readCartToken } from "@/modules/cart/cart.session";
 import { currentCustomer } from "@/lib/customer-session";
@@ -12,7 +13,7 @@ import { currentCustomer } from "@/lib/customer-session";
 const FOOTER_GROUPS = [
   { title: "Comprar", links: [{ href: "/c", label: "Produtos" }, { href: "/#categorias", label: "Categorias" }, { href: "/carrinho", label: "Carrinho" }] },
   { title: "Serviços", links: [{ href: "/manutencao", label: "Manutenção" }, { href: "/orcamento", label: "Orçamento" }] },
-  { title: "Cliente", links: [{ href: "/minha-conta", label: "Minha conta" }, { href: "/meus-pedidos", label: "Meus pedidos" }, { href: "/orcamento", label: "Acompanhar orçamento" }, { href: "/institucional/contato", label: "Atendimento" }] },
+  { title: "Cliente", links: [{ href: "/minha-conta", label: "Minha conta" }, { href: "/meus-pedidos", label: "Meus pedidos" }, { href: "/orcamento?acompanhar=1", label: "Acompanhar orçamento" }, { href: "/institucional/contato", label: "Atendimento" }] },
   { title: "Infinity", links: [{ href: "/institucional/sobre", label: "Sobre" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/garantia", label: "Garantia" }] },
   { title: "Políticas", links: [{ href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/termos", label: "Termos de uso" }] },
 ];
@@ -44,8 +45,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         </div>
         <div className="st-rgb-line opacity-60" aria-hidden />
       </footer>
-      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp"
-        className="fixed bottom-5 right-5 z-30 rounded-full bg-green-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:-translate-y-0.5">WhatsApp</a>}
+      {contact.whatsappUrl && <WhatsAppFab href={contact.whatsappUrl} />}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import * as Pay from "@/modules/payments/payments.service";
 import * as CS from "@/modules/payments/checkout-sessions.service";
 import { BLOCKING_SESSION_STATES, CHECKOUT_SESSION_STATES, EXTERNAL_CONTRACTS, checkoutProConfig } from "@config/checkout-pro";
 import { parseEnv } from "@config/env";
+import { getOrderConfirmation } from "@/modules/checkout/checkout.service";
 
 const A = { id: "", email: "ana.cps@exemplo.com" };
 const ACCOUNT = "123456";
@@ -98,7 +99,9 @@ describe("2 — abertura normal e reaproveitamento", () => {
     expect(v).toMatchObject({ sessionId: s.id, state: "open", reused: false, checkoutUrl: fake.prefs[0].checkoutUrl });
     expect(s).toMatchObject({ state: "open", idempotencyKey: `cps-${s.id}`, externalReference: `INFS-${o.orderNumber}-${s.id}`, envCheck: "match",
       expectedEnvironment: "homologation", expectedAccountId: ACCOUNT, observedCollectorId: ACCOUNT, observedLiveMode: null, methods: ["credit_card", "pix"] });
-    expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
+    // prazo = reserva ATIVA do pedido (criada no checkout, instantes antes) — nunca além dela (revisão do PR #9)
+    const held = Math.min(...before.filter((r) => r.status === "active").map((r) => r.expiresAt.getTime()));
+    expect(s.termEndsAt.getTime()).toBe(Math.min(later(30, now).getTime(), held));
     expect(fake.calls).toBe(1);
     expect(fake.prefs[0].input).toMatchObject({ idempotencyKey: s.idempotencyKey, externalReference: s.externalReference, amountCents: s.amountCents, methods: ["credit_card", "pix"] });
     expect(fake.accountCalls).toBe(1);                                                   // conta conferida ANTES do POST
@@ -167,6 +170,20 @@ describe("3 — falhas da criação", () => {
     const [s] = await sessions(o.orderId);
     expect(s).toMatchObject({ state: "open", preferenceId: fake.prefs[0].preferenceId, lastReconcileCode: "found" });
     expect(fake.calls).toBe(1);                                                           // nunca uma 2ª preferência
+  });
+  it("revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças", async () => {
+    const o = await order();
+    const total = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).totalCents;
+    const id = randomUUID();
+    await db.checkoutSession.create({ data: { id, orderId: o.orderId, gateway: fake.id, state: "creating", amountCents: total, methods: ["credit_card", "pix"],
+      idempotencyKey: `cps-${id}`, externalReference: `INFS-${o.orderNumber}-${id}`, expectedEnvironment: "homologation", expectedAccountId: ACCOUNT,
+      termEndsAt: later(20), createdAt: later(-10) } });
+    expect((await db.checkoutSession.findUniqueOrThrow({ where: { id } })).nextDiscoveryAt).toBeNull();
+    await parkOthers(id);
+    expect(await CS.reconcileCheckoutSession(id, { trigger: "job" })).toMatchObject({ status: "unknown" });
+    const s = await db.checkoutSession.findUniqueOrThrow({ where: { id } });
+    expect(s).toMatchObject({ state: "unknown", failureCode: "stale_creating" });
+    expect(s.nextDiscoveryAt).not.toBeNull();                                             // antes: null → a descoberta nunca olhava
   });
   it("busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta", async () => {
     const o = await order();
@@ -304,6 +321,54 @@ describe("5 — prazo vencido continua bloqueando (K2); sem substituição", () 
 });
 
 describe("6 — exclusão mútua com a cobrança direta (R-37) e estoque", () => {
+  it("revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre", async () => {
+    const o = await order();
+    const soon = later(10);
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId, status: "active" }, data: { expiresAt: soon } });
+    expect((await CS.openCheckoutSession(o.orderId)).state).toBe("open");
+    const [s] = await sessions(o.orderId);
+    expect(s.termEndsAt.getTime()).toBe(soon.getTime());                                  // antes: abertura + 30 min (até 30 min além da reserva)
+    const input = fake.prefs.at(-1)!.input;
+    expect(input.termEndsAt.getTime()).toBe(soon.getTime());
+    expect(input.pixExpiresAt.getTime()).toBe(soon.getTime() + (checkoutProConfig.pixExpirationMinutes - checkoutProConfig.termMinutes) * 60_000);
+    const pub = await CS.getCheckoutProPublicState(o.orderId);
+    expect(pub.session!.termEndsAt.getTime()).toBe((await getOrderConfirmation(o.orderId))!.reservationExpiresAt!.getTime());
+    // terminando em 2 min (< minTermSeconds = 5 min): nenhuma sessão, nenhuma chamada ao Mercado Pago, mensagem com o horário
+    const o2 = await order();
+    const ending = later(2);
+    await db.stockReservation.updateMany({ where: { orderId: o2.orderId, status: "active" }, data: { expiresAt: ending } });
+    const calls = fake.calls + fake.accountCalls;
+    const err = await CS.openCheckoutSession(o2.orderId).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(CS.ReservationEndingError);
+    expect((err as Error).message).toContain(`termina às ${ending.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`);
+    expect(await sessions(o2.orderId)).toHaveLength(0);
+    expect(fake.calls + fake.accountCalls).toBe(calls);
+  });
+  it("revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros", async () => {
+    const o = await order();
+    const [old] = await reservations(o.orderId);
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId, status: "active" }, data: { expiresAt: new Date(Date.now() - 5_000) } });
+    const now = new Date();
+    expect((await CS.openCheckoutSession(o.orderId, { now })).state).toBe("open");     // antes: "aguarde" para sempre se o job parasse
+    const after = await reservations(o.orderId);
+    expect(after.find((r) => r.id === old.id)!.status).toBe("released");
+    const fresh = after.filter((r) => r.status === "active");
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].expiresAt.getTime()).toBeGreaterThanOrEqual(later(30, now).getTime());
+    const [s] = await sessions(o.orderId);
+    expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
+    expect(await db.auditLog.count({ where: { action: "inventory.reservation.released.expired", entityId: old.id } })).toBe(1);
+    expect(fake.prefs.at(-1)!.input.opensAt.getTime()).toBe(now.getTime());             // vigência começa na abertura
+  });
+  it("revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros", async () => {
+    const o = await order();
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId, status: "active" }, data: { status: "released" } });
+    const now = new Date();
+    expect((await CS.openCheckoutSession(o.orderId, { now })).state).toBe("open");
+    const [s] = await sessions(o.orderId);
+    expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
+    expect((await reservations(o.orderId)).filter((r) => r.status === "active")).toHaveLength(1);
+  });
   it("Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)", async () => {
     const o = await order();
     const mp = new FakeMP(); Pay.setGatewayForTests(mp);

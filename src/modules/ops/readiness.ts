@@ -133,11 +133,25 @@ const isProdRuntime = (env: Env) => env.NODE_ENV === "production" && !["test", "
  */
 export function mpCredentialsCheck(env: Env): Check {
   const base = { id: "MP_CREDENTIALS", area: "pagamento", label: "Credenciais do Mercado Pago", ref: "A3/D1" };
-  if (!(present(env.MP_ACCESS_TOKEN) && present(env.MP_PUBLIC_KEY))) return { ...base, status: "BLOCKED", detail: "ausentes — sem pagamento online" };
+  // a chave PÚBLICA só serve para o cartão digitado no próprio site (cobrança direta); no Checkout Pro só o Access Token
+  const needsPublicKey = env.PAYMENT_DIRECT_CHARGE_ENABLED === "true";
+  if (!present(env.MP_ACCESS_TOKEN) || (needsPublicKey && !present(env.MP_PUBLIC_KEY))) return { ...base, status: "BLOCKED", detail: "ausentes — sem pagamento online" };
   if ((env.MP_ACCESS_TOKEN ?? "").startsWith("TEST-")) return { ...base, status: "BLOCKED", detail: "credencial de TESTE em produção" };
   if (env.MP_EXPECTED_ENVIRONMENT === "homologation")
     return { ...base, status: isProdRuntime(env) ? "BLOCKED" : "WARNING", detail: "credencial de conta de TESTE (MP_EXPECTED_ENVIRONMENT=homologation) — não serve para produção; o prefixo APP_USR- não distingue teste de produção" };
   return { ...base, status: "READY", detail: "definidas — o prefixo (APP_USR-) não distingue conta de teste: a conta é conferida pelo id (MP_EXPECTED_ACCOUNT_ID)" };
+}
+/**
+ * Forma de pagamento (decisão do dono, 10/10/2026): só Checkout Pro. Cobrança direta ligada → aviso; nenhuma forma online
+ * ligada → bloqueado (o site não vende). Só configuração: nada consulta o gateway.
+ */
+export function paymentPathCheck(env: Env): Check {
+  const base = { id: "PAYMENT_PATH", area: "pagamento", label: "Forma de pagamento (só Checkout Pro)", ref: "R-06" };
+  const direct = env.PAYMENT_DIRECT_CHARGE_ENABLED === "true";
+  const checkoutPro = env.CHECKOUT_PRO_ENABLED === "true";
+  if (direct) return { ...base, status: "WARNING", detail: "cobrança DIRETA ligada (PAYMENT_DIRECT_CHARGE_ENABLED=true) — decisão do dono (10/10/2026): pagamento só pela página do Mercado Pago" };
+  if (!checkoutPro) return { ...base, status: "BLOCKED", detail: "nenhuma forma de pagamento online ligada — ligue o Checkout Pro (CHECKOUT_PRO_ENABLED + ambiente e conta esperados)" };
+  return { ...base, status: "READY", detail: "só Checkout Pro (Pix e cartão na página do Mercado Pago); cobrança direta desligada" };
 }
 /**
  * Checkout Pro — configuração (sem consultar o gateway). Desligado = READY (padrão). Ligado exige ambiente/conta ESPERADOS;
@@ -260,7 +274,7 @@ async function legalChecks(): Promise<Check[]> {
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */
 export async function runReadiness(env: Env = process.env): Promise<Readiness> {
-  const checks: Check[] = [...envChecks(env), checkoutProConfigCheck(env)];
+  const checks: Check[] = [...envChecks(env), paymentPathCheck(env), checkoutProConfigCheck(env)];
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });

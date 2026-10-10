@@ -119,6 +119,26 @@ test.describe("24B.1 — checkout (desktop)", () => {
     // 24B.2: a consulta avulsa passou a exigir código por e-mail; a unicidade do pedido é provada acima (mesmo número após
     // recarregar, carrinho consumido uma vez) e em tests/db/checkout-ux.test.ts (duplo clique/replay → um pedido)
   });
+
+  test("I) R-71: o link do pedido com cookie FABRICADO (só o UUID) não abre o pedido; o cookie emitido no checkout abre", async ({ page, browser, baseURL }) => {
+    await add(page, PIXEL, /^100 unidades/);
+    await toReview(page, { name: "Cliente Link R71", email: "r71.e2e@exemplo.com" });
+    await page.getByRole("button", { name: "Finalizar pedido" }).click();
+    await page.waitForURL(/\/pedido\/[0-9a-f-]{36}/, { timeout: 20_000 });
+    const id = /\/pedido\/([0-9a-f-]{36})/.exec(page.url())![1];
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Pedido nº");      // o navegador que comprou abre
+    // outra pessoa com o link: sem cookie, e com o cookie montado à mão (formato antigo: o UUID puro)
+    for (const forged of [null, id, `${id}.9999999999.${"A".repeat(43)}`]) {
+      const ctx = await browser.newContext({ baseURL, locale: "pt-BR" });
+      if (forged) await ctx.addCookies([{ name: "infinity_orders", value: forged, url: baseURL! }]);
+      const other = await ctx.newPage();
+      await other.goto(`/pedido/${id}`);
+      await expect(other).toHaveURL(/\/meus-pedidos$/);
+      await expect(other.getByText("Cliente Link R71")).toHaveCount(0);
+      await ctx.close();
+    }
+  });
 });
 
 test.describe("24B.1 — celular", () => {
