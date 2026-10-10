@@ -221,12 +221,17 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 - **Atendimento (procedimentos):**
   1. *Sessão "Criação não confirmada" / "Prazo vencido" com cliente querendo pagar:* "Verificar no Mercado Pago" no painel; se
      nada aparecer, conferir no painel do Mercado Pago pela referência `INFS-…`; NÃO gerar outro link (não existe botão para
-     isso); combinar com o cliente o pagamento manual fora da loja, registrando no pedido. Substituição automática só depois de
-     K2 + política aprovada para pagamentos tardios e cobranças adicionais.
+     isso). **Não existe registro de pagamento manual no pedido** (o único caminho para "pago" é a cobrança aprovada e
+     consultada por id; a expedição exige pedido pago). Procedimento real (decisão do dono, 10/10; R-90): *prazo vencido* →
+     cancelar o pedido e o cliente refaz; *criação não confirmada* (`unknown` sem preferência) → hoje o pedido NÃO pode ser
+     cancelado: o cliente refaz o pedido e o antigo fica parado e visível. Ação humana com prova e substituição automática
+     só depois da homologação (K2) e de política aprovada para pagamentos tardios e cobranças adicionais.
   2. *Cobrança RETIDA:* o painel do pedido diz o motivo (conta, ambiente, moeda, valor, meio, identidade, conflito). Conferir no
      Mercado Pago; devolver por lá se não for devida; registrar a decisão. Nada é aplicado automaticamente.
   3. *Disputa aberta:* não preparar/enviar (bloqueado); acompanhar no Mercado Pago; efeitos financeiros só com K4.
-  4. *Segunda aprovação:* exceção "Cobrança no Mercado Pago sem vínculo" já existente — estornar pelo painel do pedido.
+  4. *Segunda aprovação:* exceção "Cobrança no Mercado Pago sem vínculo" já existente — estornar **no painel do Mercado Pago**
+     (A-10: o servidor recusa estorno de Checkout Pro); no pedido, "Verificar devolução no Mercado Pago" consulta e reflete o
+     estorno. Estorno externo total e a notificação real ainda não foram provados (R-45).
 - **Readiness:** `CHECKOUT_PRO` (configuração) e `CHECKOUT_PRO_PENDING` (sessões incertas, cobranças retidas/sem sessão,
   disputas). Alerta ativo (e-mail/observabilidade) continua em R-23.
 
