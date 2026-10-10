@@ -17,3 +17,44 @@ export const AI_GUARDRAILS = {
   breakerFailureThreshold: 3,
   breakerCooldownMs: 10 * 60_000,
 };
+
+/**
+ * INFINITY AI R1 — consulta e análise (somente leitura). Valores FINITOS e conservadores; o orçamento diário/mensal e por
+ * usuário é o MESMO de `AI_GUARDRAILS` (compartilhado com a interpretação de insights — não há orçamento paralelo).
+ * Cada pergunta consome no máximo `maxProviderCallsPerQuestion` unidades desse orçamento (uma por chamada ao provedor).
+ */
+export const AI_CHAT = {
+  /** tamanho máximo da pergunta (caracteres) */
+  maxQuestionChars: 500,
+  /** chamadas ao provedor por pergunta: 1 plano (escolha das ferramentas) + 1 resposta. Sem laços. */
+  maxProviderCallsPerQuestion: 2,
+  /** ferramentas de leitura executadas por pergunta */
+  maxToolCallsPerQuestion: 4,
+  /** linhas por resultado de ferramenta (listas); o total real é sempre informado, nunca truncado em silêncio */
+  maxRowsPerTool: 20,
+  /** tamanho máximo do contexto enviado na chamada de resposta (bytes de JSON) */
+  maxContextBytes: 16_000,
+  /** tokens de saída: plano e resposta */
+  maxOutputTokensPlan: 600,
+  maxOutputTokensAnswer: 1200,
+  /** tempo total de uma pergunta (ms), somando plano, ferramentas e resposta */
+  totalTimeoutMs: 45_000,
+  /** tempo máximo de cada ferramenta de leitura (ms) */
+  toolTimeoutMs: 8_000,
+  /** perguntas por usuário por hora (contadas no banco — vale para várias instâncias) */
+  maxQuestionsPerUserPerHour: 12,
+  /**
+   * HISTÓRICO (decisão do dono do projeto): cada interação expira 7 DIAS após a criação (calculado no servidor, nunca
+   * renovado por abrir/recarregar). O job `purge-ai-history` apaga o vencido; as telas só mostram o não vencido.
+   */
+  resultTtlHours: 7 * 24,
+  /** contexto de follow-up enviado ao PLANO: últimas N interações da MESMA conversa, limitado em bytes (nunca os 7 dias) */
+  maxHistoryTurns: 4,
+  maxHistoryBytes: 3_000,
+  /** conversas listadas na tela */
+  maxConversationsListed: 30,
+  /** interações exibidas por conversa */
+  maxMessagesPerConversation: 60,
+  /** consulta "em andamento" mais velha que isto é considerada abandonada (processo caiu) */
+  staleInProgressMs: 2 * 60_000,
+};

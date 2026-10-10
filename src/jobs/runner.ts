@@ -15,6 +15,7 @@ import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
+import { purgeAiHistory } from "@/modules/ai/agent/chat.service";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
 
@@ -30,6 +31,8 @@ export const JOBS: JobDef[] = [
   { name: "retry-notifications", lockKey: 22_007, everySeconds: 300, run: () => retryDeliveries() },
   // 26C.3: estornos com resultado desconhecido/processando antigo — só CONSULTA o gateway (backoff por estorno; lote limitado)
   { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
+  // Infinity AI: APAGA o histórico vencido (cada interação vive 7 dias) e conversas vazias. Não toca ledger nem auditoria.
+  { name: "purge-ai-history", lockKey: 22_009, everySeconds: 3600, run: () => purgeAiHistory() },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

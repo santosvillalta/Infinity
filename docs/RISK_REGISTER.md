@@ -11,8 +11,8 @@
 |---|---|---|
 | CRITICAL | 1 (lacuna de conformidade, não vulnerabilidade) | R-39 — não existe emissão fiscal (NF-e); impede venda real. Nenhuma vulnerabilidade CRITICAL comprovada no código auditado. **Isso NÃO significa pronto**: há bloqueios de configuração e HIGHs abertos. |
 | HIGH | 7 (R-01 mitigado no código; aguarda configuração de produção) | R-01 … R-09 (R-05 resolvido em 26C.2; R-03 resolvido na arquitetura em 26C.3). R-37 resolvido no código em 29/09 — fechamento definitivo com o CI real do PR |
-| MEDIUM | 16 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-40 (R-38 corrigido no código + revisão do Codex tratada — validado localmente, CI pendente) |
-| LOW | 11 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-41 |
+| MEDIUM | 18 | R-10 … R-23 (R-12 resolvido para o MP em 26C.3), R-33, R-34, R-40, R-41 e R-43 (Infinity AI) (R-38 corrigido no código + revisão do Codex tratada — validado localmente, CI pendente) |
+| LOW | 12 | R-24 … R-32 (R-27 resolvido em 26C.2), R-35, R-36, R-42 (Infinity AI), R-44 (patch do Next; era R-41 no PR #16) |
 
 ## HIGH
 
@@ -43,7 +43,7 @@
 | R-18 | `next-auth@5.0.0-beta.32` (beta) em produção | Dependências | `package.json` | Uso restrito ao painel; sessão revalidada no banco | Pós-lançamento | Acompanhar versão estável; não subir major automaticamente |
 | R-19 | Listas possivelmente sem limite (95 `findMany` sem `take` na mesma linha) | Performance | Heurística; não auditado item a item | Paginação nas telas principais (pedidos do cliente, painel) | Fase 4 | Auditoria item a item + teste de carga (`PRODUCTION_ROLLOUT_PLAN.md`) |
 | R-20 | Pedidos do cliente ordenados só por `placedAt` (sem desempate) | Dados / paginação | `customer-account.service.ts:35` | Empates raros | Pós-lançamento | `orderBy: [{ placedAt: "desc" }, { number: "desc" }]` |
-| R-21 | Hydration #418 intermitente (pedido do cliente e painel) — **CAUSA IDENTIFICADA; correção IMPLEMENTADA (backport) e integrada à `main` (PR #16, `c44ec63`)** | Frontend | Bug do React embutido no `next@15.5.25` (replay de HostComponent durante a hidratação sem restaurar o cursor; facebook/react#35494). A/B sob carga: 17/264 → 0/264 (`BUG_TRIAGE.md` §B-04) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | `patches/next@15.5.25.patch` + teste de regressão; ver R-41 |
+| R-21 | Hydration #418 intermitente (pedido do cliente e painel) — **CAUSA IDENTIFICADA; correção IMPLEMENTADA (backport) e integrada à `main` (PR #16, `c44ec63`)** | Frontend | Bug do React embutido no `next@15.5.25` (replay de HostComponent durante a hidratação sem restaurar o cursor; facebook/react#35494). A/B sob carga: 17/264 → 0/264 (`BUG_TRIAGE.md` §B-04) | Página funcional (React regenera no cliente) | Não bloqueia sozinho | `patches/next@15.5.25.patch` + teste de regressão; ver R-44 |
 | R-22 | PDF de anexo sem antivírus (conteúdo ativo em streams comprimidos passa pelo filtro) | Upload | `attachment-validate.ts` (declarado no próprio arquivo) | Privado, download como anexo, `nosniff`, CSP `sandbox` | Pós-lançamento | Scanner (ClamAV) no pipeline de upload |
 | R-23 | Observabilidade limitada a logs stdout + auditoria; sem métricas/alertas | Ops | Sem Sentry/OTel/alertas no código; jobs logam JSON | `ops:readiness`, `/api/health`, auditoria de falhas (`email.failed`, `refund.failed`, `payment.webhook.amount_mismatch`) | Fase 2 | Alertas mínimos listados em `LAUNCH_READINESS.md` G-OBSERVABILITY |
 
@@ -91,11 +91,19 @@
 | R-39 | CRITICAL | **Não existe emissão fiscal (NF-e)**: sem nota, nenhuma venda real pode ser feita — o site não é operacional para lançamento | não há módulo fiscal; `order_documents` só guarda DANFE/XML de TESTE (`source = test_fixture`); requisito "Central Fiscal" em `PROJECT_CONTEXT.md` §11r | Nenhuma venda real acontece hoje (produção não publicada) | STAGE 27 (27A–27E) — diretrizes em `NEXT_STEPS.md`; gate `G-FISCAL` |
 | R-40 | MEDIUM | **Validade do Pix/boleto maior que a reserva (30 min)**: `pixExpirationMinutes` existe em `config/payments.ts` mas NÃO é enviado ao MP (vale a validade padrão do MP) → pagamento pode chegar depois de a reserva expirar e de o estoque ser vendido | leitura de código (`mercadopago-gateway.ts` sem `date_of_expiration`); cenários provados em `r37-stock-settlement.test.ts` | R-37: aprovação tardia realoca atomicamente se houver saldo; senão pedido pago com exceção `paid_without_stock` (expedição bloqueada, visível, sem estoque negativo) | Enviar `date_of_expiration` alinhado à reserva — só junto com a homologação real (R-06) |
 
+## Adicionados no Infinity AI R1 (09/10/2026)
+
+| ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
+|---|---|---|---|---|---|
+| R-41 | MEDIUM | **Adapter real de IA nunca exercitado contra a API** (Infinity AI e 23D.2): formato de `tool_use`/`usage`, códigos 401/429/5xx e cancelamento só foram provados com provedor FALSO e com o `fixture` | `tests/db/ai-chat.test.ts`, `tests/e2e/infinity-ai.spec.ts` (fixture) | IA desligada por padrão (`AI_PROVIDER=none`, `AI_CHAT_ENABLED=false`); falha do provedor ⇒ mensagem humana, nada gravado como resposta | Homologação real com chave de teste e limites baixos antes de ligar em qualquer ambiente |
+| R-42 | LOW | **Circuit breaker e cancelamento imediato por processo**: o breaker e o `AbortController` da consulta vivem na memória de cada instância | `circuit-breaker.ts`, `chat.service.ts` | Orçamento/limites por usuário são do BANCO (advisory lock; provado com 3 processos); cancelamento também grava `cancelled` no banco e a consulta para no próximo ponto de checagem | Mover o breaker para o banco se houver várias instâncias |
+| R-43 | MEDIUM | **Minimização da pergunta por padrão (regex)** não reconhece todo dado pessoal (ex.: nome próprio digitado pelo administrador) | `modules/ai/agent/privacy.ts` | Bloqueia e-mail/CPF/CNPJ/telefone/cartão/CEP antes do envio; o contexto montado pelo servidor não contém dado de cliente; ferramentas não buscam por pessoa | Revisão LGPD (R-08) do uso de provedor externo; considerar acordo de tratamento de dados com o provedor |
+
 ## Adicionados em 09/10
 
 | ID | Sev. | Risco | Evidência | Mitigação atual | Próxima ação |
 |---|---|---|---|---|---|
-| R-41 | LOW | **Patch em código compilado de terceiro** (`patches/next@15.5.25.patch`: backport de facebook/react#35494 no React embutido no Next) — atualizar o Next sem rever o patch o perde (pnpm recusa aplicar em versão diferente) ou o aplica a uma base que já mudou | `package.json` `pnpm.patchedDependencies`; lockfile `patchedDependencies` com hash | Patch mínimo (+9 linhas × 10 arquivos, idêntico ao commit oficial); teste `tests/regression/react-hydration-replay.test.ts` falha se o React embutido não restaurar o cursor | Ao migrar para Next com React ≥ 19.3 embutido (ex.: Next 16.4, versão principal — só por proposta), remover `patches/` e `patchedDependencies` e manter o teste |
+| R-44 | LOW | **Patch em código compilado de terceiro** (registrado como R-41 no PR #16; renumerado ao integrar o Infinity AI R1, que já usava R-41–R-43) (`patches/next@15.5.25.patch`: backport de facebook/react#35494 no React embutido no Next) — atualizar o Next sem rever o patch o perde (pnpm recusa aplicar em versão diferente) ou o aplica a uma base que já mudou | `package.json` `pnpm.patchedDependencies`; lockfile `patchedDependencies` com hash | Patch mínimo (+9 linhas × 10 arquivos, idêntico ao commit oficial); teste `tests/regression/react-hydration-replay.test.ts` falha se o React embutido não restaurar o cursor | Ao migrar para Next com React ≥ 19.3 embutido (ex.: Next 16.4, versão principal — só por proposta), remover `patches/` e `patchedDependencies` e manter o teste |
 
 ## Itens verificados SEM risco aberto (evidência)
 - **PAN/CVV**: nunca chegam ao servidor (só `cardToken` ≤ 200 caracteres; cartão desativado na UI); persistidos só bandeira + últimos 4 (`payments`), teste `payments.test.ts` "cartão: só token, bandeira e últimos 4 dígitos". Transação guarda `safeRaw` (allowlist sem pagador/cartão); inbox do webhook guarda tipo/ação/id/request-id.

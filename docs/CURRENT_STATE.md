@@ -30,6 +30,7 @@
 | 26C.2 — CI autocontido (R-05 RESOLVIDO) | E2E sem preparo manual, suítes `main`/`endereco`, workflow endurecido, artefatos na falha; prova real no GitHub Actions | `HANDOFF_26C.md` §26C.2 |
 | 26C.3 — estorno ambíguo + timeout + conciliação (R-03 resolvido na arquitetura; R-12 resolvido para o MP) | estado `unknown` reserva o teto; timeout e classificação de falhas no MP; conciliação só-consulta (botão, job, webhook); fixture de analytics determinística | `HANDOFF_26C.md` §26C.3 |
 | CI real verde | PR #1 e PR #2 mergeados com CI verde no último commit | GitHub Actions |
+| Infinity AI R1 (09/10/2026, PR próprio, **não mergeado**) | consulta e análise SOMENTE LEITURA no painel (`/admin/ia`) em chat com histórico de 7 dias, permissão `ai.query`, orçamento no banco compartilhado com a 23D.2, desligada por padrão; **validado com provedor falso/fixture — homologação real PENDENTE** (R-41) | [`HANDOFF_AI_R1.md`](HANDOFF_AI_R1.md) |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
@@ -44,7 +45,7 @@
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | B-08 | admin desativado com sessão viva gera `TypeError` no log (acesso corretamente negado) | hardening |
-| #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
+| #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-44 (era R-41 no PR #16) | rever o patch ao atualizar o Next (R-44) |
 | R-02, R-04, R-07, R-08, R-09 | MFA do admin; backup de arquivos; e-mail real; LGPD; configuração de produção | ver RISK_REGISTER / rollout |
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 

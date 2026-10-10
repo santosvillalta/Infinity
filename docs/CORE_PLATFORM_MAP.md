@@ -25,7 +25,7 @@
 | imports (planilha) | INFINITY-SPECIFIC | formato das planilhas atuais |
 | finance | CORE | views financeiras no banco |
 | insights, attention | EXPERIMENTAL | leituras automáticas; não crítico para vender |
-| ai (Anthropic, opcional) | EXPERIMENTAL | desligado por padrão (`AI_PROVIDER=none`) |
+| ai (Anthropic, opcional) | EXPERIMENTAL | desligado por padrão (`AI_PROVIDER=none`); Infinity AI R1 (consulta SOMENTE LEITURA no painel, `AI_CHAT_ENABLED=false` por padrão) — `docs/HANDOFF_AI_R1.md` |
 
 ## Integrações (`src/integrations/*`) — todas atrás de ports
 CORE-compatível: payments (Mercado Pago), shipping (Melhor Envio, tabela própria, retirada), email (Resend, console, outbox), storage (local, S3/R2). INFINITY-SPECIFIC/BR: address (ViaCEP), marketplace (Mercado Livre). Fixtures de teste: payments/shipping/address/email.

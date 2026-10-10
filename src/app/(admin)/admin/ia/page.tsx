@@ -1,0 +1,84 @@
+import { requireCurrentUser } from "@/lib/auth";
+import { env } from "@config/env";
+import { AI_CHAT } from "@config/ai";
+import { NotFoundError } from "@/lib/errors";
+import { hasPermission, requirePermission } from "@/modules/auth/rbac";
+import { getSetting } from "@/modules/settings/settings.service";
+import { getAiProvider } from "@/modules/ai/provider";
+import { aiUsageSnapshot } from "@/modules/ai/budget";
+import { toolsFor } from "@/modules/ai/agent/read-tools";
+import { getConversation, listConversations, type ChatMessage } from "@/modules/ai/agent/chat.service";
+import { fmtDateTime } from "@/modules/ai/agent/periods";
+import { PageHeader, Feedback, Card, Button } from "@/components/admin/ui";
+import { PageFeedback } from "@/components/admin/page-feedback";
+import { AiChat } from "@/components/admin/ai-chat";
+import { toggleAiChatAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Infinity AI" };
+
+/** Exemplos mostrados só quando o usuário tem a permissão do dado correspondente. */
+const EXAMPLES: { q: string; tool: string }[] = [
+  { q: "Quanto vendi no mês passado?", tool: "vendas_periodo" },
+  { q: "No mês passado quanto faturei bruto e quanto ficou sem contar os pedidos estornados?", tool: "faturamento_bruto_e_estornos" },
+  { q: "Como foram as vendas nesta semana?", tool: "vendas_periodo" },
+  { q: "Quais pedidos precisam de atenção?", tool: "pedidos_que_precisam_de_atencao" },
+  { q: "Como está a fila de manutenção?", tool: "fila_de_manutencao" },
+  { q: "Quais produtos estão perto de acabar?", tool: "estoque_baixo" },
+];
+
+/**
+ * Infinity AI — chat SOMENTE LEITURA com histórico de 7 dias. Tudo o que esta página mostra vem do BANCO (nenhuma
+ * chamada à IA ao abrir/recarregar); datas são formatadas no servidor e passadas como texto (sem divergência de hidratação).
+ */
+export default async function InfinityAiPage({ searchParams }: { searchParams: Promise<{ c?: string; msg?: string; erro?: string; ok?: string; aviso?: string }> }) {
+  const user = await requireCurrentUser();
+  requirePermission(user, "ai.query");
+  const sp = await searchParams;
+  const switchOn = (await getSetting<unknown>("ai.chat.enabled", false)) === true;
+  const enabled = env.AI_CHAT_ENABLED && switchOn;
+  const provider = getAiProvider();
+  const tools = new Set(toolsFor(user).map((t) => t.name));
+  const examples = EXAMPLES.filter((e) => tools.has(e.tool)).map((e) => e.q);
+  const usage = await aiUsageSnapshot(user.id).catch(() => null);
+  const canSwitch = hasPermission(user, "settings.write");
+  const conversations = await listConversations(user);
+  let current: { id: string; title: string; messages: (ChatMessage & { askedLabel: string })[] } | null = null; let missing = false;
+  if (sp.c) {
+    try { const c = await getConversation(user, sp.c); current = { ...c, messages: c.messages.map((m) => ({ ...m, askedLabel: fmtDateTime(new Date(m.askedAt)) })) }; }
+    catch (e) { if (!(e instanceof NotFoundError)) throw e; missing = true; }
+  }
+
+  return (<div>
+    <PageHeader title="Infinity AI" description="Pergunte sobre a loja. As respostas usam dados reais do painel, dentro das suas permissões." />
+    <PageFeedback sp={sp} />
+    {provider?.id === "fixture" && <p role="note" className="mb-3 rounded-lg border border-dashed border-ad-line-strong px-3 py-2 text-xs text-ad-muted">
+      <b>Modo de teste:</b> as respostas vêm de um simulador determinístico que reconhece só perguntas conhecidas — não do modelo de IA real. Os números são reais (calculados pelo servidor).</p>}
+    {!env.AI_CHAT_ENABLED && <Feedback kind="warning">A consulta por IA está desligada neste ambiente (flag de implantação).</Feedback>}
+    {env.AI_CHAT_ENABLED && !switchOn && <Feedback kind="warning">A consulta por IA está pausada pela administração.</Feedback>}
+    {enabled && !provider && <Feedback kind="warning"><b>IA não configurada.</b> Nenhum provedor de IA está configurado no servidor. Os relatórios do painel continuam disponíveis.</Feedback>}
+    {enabled && provider && examples.length === 0 && <Feedback kind="warning">Seu acesso não inclui nenhum dado que a consulta por IA possa ler. Peça a um administrador as permissões dos dados (vendas, estoque, pedidos, orçamentos…).</Feedback>}
+    {missing && <Feedback kind="warning">Essa conversa não existe mais (foi excluída ou passou de {AI_CHAT.resultTtlHours / 24} dias).</Feedback>}
+
+    {enabled && provider && examples.length > 0 && <AiChat key={current?.id ?? "nova"} examples={examples} maxChars={AI_CHAT.maxQuestionChars}
+      conversations={conversations} conversation={current} retentionDays={AI_CHAT.resultTtlHours / 24} />}
+
+    <div className="mt-6 grid gap-3 md:grid-cols-2">
+      <Card className="p-4 text-sm">
+        <h2 className="mb-1 font-semibold">Uso e limites</h2>
+        {usage ? (<ul className="space-y-0.5 text-ad-ink-2">
+          <li>Suas chamadas de IA hoje: <b className="tabular-nums">{usage.mine}</b> de {usage.limits.perUser}</li>
+          <li>Chamadas da loja hoje: <b className="tabular-nums">{usage.total}</b> de {usage.limits.total} · no mês: <span className="tabular-nums">{usage.month}</span> de {usage.limits.month}</li>
+          <li>Suas perguntas na última hora: <b className="tabular-nums">{usage.questionsLastHour}</b> de {AI_CHAT.maxQuestionsPerUserPerHour}</li>
+        </ul>) : <p className="text-ad-muted">Uso indisponível no momento.</p>}
+        <p className="mt-2 text-xs text-ad-muted">Cada pergunta usa até {AI_CHAT.maxProviderCallsPerQuestion} chamadas. Abrir ou recarregar o histórico não consome nada. O limite é compartilhado com a análise de insights.</p>
+      </Card>
+      {canSwitch && <Card className="p-4 text-sm">
+        <h2 className="mb-1 font-semibold">Interruptor operacional</h2>
+        <p className="mb-3 text-ad-ink-2">{switchOn ? "Consultas habilitadas para quem tem acesso." : "Consultas pausadas para toda a equipe."} Vale na hora, sem novo deploy.</p>
+        <form action={toggleAiChatAction}><input type="hidden" name="enable" value={switchOn ? "0" : "1"} />
+          <Button type="submit" size="sm" variant={switchOn ? "secondary" : "primary"}>{switchOn ? "Pausar consultas por IA" : "Reativar consultas por IA"}</Button></form>
+      </Card>}
+    </div>
+  </div>);
+}

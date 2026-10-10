@@ -59,3 +59,7 @@ Incluir no STAGE 27 uma checagem fiscal no `pnpm ops:readiness` (hoje inexistent
 
 ## Fora da ordem (não iniciar sem aprovação)
 IA, recomendação, novos dashboards, redesign amplo, novos gateways/marketplaces, multi-tenant/SaaS.
+
+**Exceção aprovada pelo dono do projeto (09/10/2026):** Infinity AI Rodada 1 (AI-00/01/02 — consulta e análise SOMENTE
+LEITURA no painel, desligada por padrão) — [`HANDOFF_AI_R1.md`](HANDOFF_AI_R1.md). Não altera a ordem acima: NÃO é requisito
+de lançamento e NÃO encerra R-38, homologação do Mercado Pago nem Stage 27. AI-03 a AI-10 só com nova aprovação.

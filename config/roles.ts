@@ -10,6 +10,9 @@ export const permissions = [
   // Etapa 26 — atendimento (COMUNICAÇÃO). Ler / responder e escrever nota interna / atribuir, priorizar, resolver e reabrir.
   // Não concedem estorno, estoque, expedição nem fiscal: essas ações seguem nas próprias permissões e telas.
   "support.read", "support.reply", "support.manage",
+  // Infinity AI R1: ABRIR a consulta por IA (somente leitura). Não concede dado nenhum: cada ferramenta exige a
+  // permissão do próprio dado (vendas, custo, pedidos, orçamentos…). Padrão: só admin (migration 20261010120000_ai_chat).
+  "ai.query",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

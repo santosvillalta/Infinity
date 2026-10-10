@@ -31,13 +31,14 @@ if (!EXTERNAL) {
 const REAL_CREDENTIALS = ["MP_ACCESS_TOKEN", "MP_WEBHOOK_SECRET", "RESEND_API_KEY", "ME_CLIENT_SECRET", "ML_CLIENT_SECRET", "ANTHROPIC_API_KEY", "S3_ACCESS_KEY", "S3_SECRET_KEY"];
 const present = REAL_CREDENTIALS.filter((k) => (process.env[k] ?? "").trim() !== "");
 if (present.length) throw new Error(`E2E recusado: credencial de integração REAL no ambiente (${present.join(", ")}). O E2E é hermético.`);
-if ((process.env.AI_PROVIDER ?? "none") !== "none") throw new Error("E2E recusado: AI_PROVIDER deve ser `none` no E2E.");
+// Infinity AI R1: além de `none`, só o provedor de TESTE `fixture` (determinístico, sem rede, recusado em produção).
+if (!["none", "fixture"].includes(process.env.AI_PROVIDER ?? "none")) throw new Error("E2E recusado: AI_PROVIDER deve ser `none` ou `fixture` no E2E.");
 if (!EXTERNAL && process.env.NEXT_PUBLIC_SITE_URL && new URL(process.env.NEXT_PUBLIC_SITE_URL).host !== new URL(BASE_URL).host)
   throw new Error(`E2E recusado: NEXT_PUBLIC_SITE_URL deve ser ${BASE_URL} (host do navegador de teste) — hosts diferentes perdem o cookie de sessão.`);
 
 // adapters de TESTE — valem para o servidor (webServer) e para os specs que chamam fixtures (execFileSync herda o env)
 const E2E_ENV = { APP_ENV: "e2e", LOGISTICS_PROVIDER_MODE: "fixture", PAYMENT_GATEWAY_MODE: "fixture", EMAIL_TRANSPORT: "outbox",
-  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "none" };
+  ADDRESS_LOOKUP_PROVIDER: "fixture", UPLOAD_DIR: "./storage/uploads-e2e", AI_PROVIDER: "fixture", AI_CHAT_ENABLED: "true" };
 Object.assign(process.env, E2E_ENV);
 
 const ENDERECO = /checkout-endereco\.spec\.ts$/;

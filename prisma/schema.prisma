@@ -285,6 +285,8 @@ model User {
   promotionsCreated Promotion[]  @relation("PromotionCreatedBy")
   commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
   supportMessages SupportMessage[]
+  aiChatRequests AiChatRequest[]
+  aiConversations AiConversation[]
 
   @@map("users")
 }
@@ -1887,6 +1889,72 @@ model NotificationDelivery {
   @@index([entityType, entityId])
   @@index([status, nextAttemptAt])
   @@map("notification_deliveries")
+}
+
+/// Infinity AI R1 — LEDGER de consumo da IA (orçamento compartilhado: consulta + interpretação de insights).
+/// Uma linha por chamada ao provedor, gravada ANTES da chamada (sob advisory lock) e nunca devolvida: a chamada pode
+/// ter sido cobrada mesmo sem resposta. Separado da auditoria: perder um evento de auditoria não abre bypass.
+model AiUsageReservation {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String?   @map("user_id") @db.Uuid
+  /// chat_plan | chat_answer | insight
+  feature      String
+  /// correlação (ai_chat_requests.id ou insight id) — nunca texto da pergunta
+  requestRef   String    @map("request_ref")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  /// resultado da chamada, preenchido depois (ok | provider_error | timeout | cancelled | invalid_output)
+  outcome      String?
+  inputTokens  Int?      @map("input_tokens")
+  outputTokens Int?      @map("output_tokens")
+  settledAt    DateTime? @map("settled_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_usage_reservations")
+}
+
+/// Infinity AI R1 — uma consulta (pergunta → resposta validada). Isolada por usuário, retenção curta (expires_at),
+/// sem histórico ilimitado. Só o autor lê, e só com as MESMAS permissões usadas na geração (perms_fingerprint).
+model AiChatRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  /// gerado no navegador por envio: refresh/clique duplo/reenvio com a mesma chave não chamam a IA de novo
+  requestKey       String    @map("request_key") @db.Uuid
+  /// in_progress | answered | refused | failed | cancelled
+  status           String
+  question         String
+  permsFingerprint String    @map("perms_fingerprint")
+  result           Json?
+  errorCode        String?   @map("error_code")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  finishedAt       DateTime? @map("finished_at") @db.Timestamptz
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  /// conversa (histórico de 7 dias); NULL só em consultas da R1 sem conversa
+  conversationId   String?   @map("conversation_id") @db.Uuid
+  /// consultas executadas pelo servidor (ferramenta + argumentos validados) — contexto de follow-up, sem números
+  plan             Json?
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation     AiConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, requestKey])
+  @@index([userId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([expiresAt])
+  @@map("ai_chat_requests")
+}
+
+/// Infinity AI — conversa do próprio usuário. Cada interação expira 7 dias após criada (job purge-ai-history).
+model AiConversation {
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  title         String
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  lastMessageAt DateTime        @default(now()) @map("last_message_at") @db.Timestamptz
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests      AiChatRequest[]
+
+  @@index([userId, lastMessageAt(sort: Desc)])
+  @@map("ai_conversations")
 }
 
 /// R-38 (3ª revisão): estorno que o GATEWAY listou para um pagamento — evidência persistente por IDENTIDADE (id do gateway),

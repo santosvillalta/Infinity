@@ -218,12 +218,19 @@ async function shipDeadline(paidAt: Date | null, leadTimes: (number | null)[], f
   return lead > 0 ? addBusinessDays(paidAt, lead) : null;
 }
 
-async function countLateToShip() {
+async function countLateToShip() { return (await lateToShipOrders()).total; }
+
+/**
+ * Pedidos pagos/em preparação com prazo de despacho VENCIDO e sem postagem (mesma regra do card "atrasados").
+ * Só leitura; sem dado de cliente (número, datas e situação). Infinity AI R1 usa a lista; o card usa o total.
+ */
+export async function lateToShipOrders(limit = 0, now = Date.now()) {
   const fallback = await getSetting<number>("shipping.default_lead_time_days", 0);
-  const pendentes = await db.order.findMany({ where: { status: { in: ["paid", "preparing"] }, shippedAt: null }, select: { paidAt: true, items: { select: { product: { select: { leadTimeDays: true } } } } }, take: 1000 });
-  const now = Date.now(); let late = 0;
-  for (const o of pendentes) { const dl = await shipDeadline(o.paidAt, o.items.map((i) => i.product.leadTimeDays), fallback); if (dl && dl.getTime() < now) late++; }
-  return late;
+  const pendentes = await db.order.findMany({ where: { status: { in: ["paid", "preparing"] }, shippedAt: null }, orderBy: { paidAt: "asc" },
+    select: { number: true, status: true, paidAt: true, items: { select: { product: { select: { leadTimeDays: true } } } } }, take: 1000 });
+  const late: { number: number; status: string; paidAt: Date | null; deadline: Date }[] = [];
+  for (const o of pendentes) { const dl = await shipDeadline(o.paidAt, o.items.map((i) => i.product.leadTimeDays), fallback); if (dl && dl.getTime() < now) late.push({ number: Number(o.number), status: o.status, paidAt: o.paidAt, deadline: dl }); }
+  return { total: late.length, items: limit > 0 ? late.slice(0, limit) : [], scanned: pendentes.length, scanLimitReached: pendentes.length >= 1000 };
 }
 
 export type OpsRow = {

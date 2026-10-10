@@ -41,6 +41,7 @@ export const adminNav: AdminMenuGroup[] = [
     { label: "Funil de compra", href: "/admin/analytics", permission: "finance.read", description: "Visualização → carrinho → checkout → compra, no site", stage: 23 },
     { label: "Comparar produtos", href: "/admin/analytics/produtos", permission: "finance.read", description: "Interesse, conversão, vendas e estoque lado a lado", stage: 23 },
     { label: "Desempenho por canal", href: "/admin/canais", permission: "finance.read", description: "Site Infinity e Mercado Livre, com total consolidado", stage: 23 },
+    { label: "Infinity AI", href: "/admin/ia", permission: "ai.query", description: "Perguntas sobre a loja respondidas com dados reais — só consulta e análise", stage: 27 },
   ] },
   { group: "Canais", items: [
     { label: "Importação", href: "/admin/importacao", permission: "integrations.write", description: "Vendas do Mercado Livre por arquivo", stage: 18 },
@@ -91,6 +92,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/busca", permission: "finance.read" },
   { href: "/admin/atencao", permission: "finance.read" },
   { href: "/admin/canais", permission: "finance.read" },
+  { href: "/admin/ia", permission: "ai.query" },
   { href: "/admin/orcamentos", permission: "quotes.write" },
   { href: "/admin/financeiro", permission: "finance.read" },
   { href: "/admin/frete", permission: "settings.write" },

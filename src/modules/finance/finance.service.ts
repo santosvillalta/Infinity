@@ -209,6 +209,107 @@ export async function getAlerts(user: SessionUser) {
     awaitingPayment, toShip, quotesOpen };
 }
 
+/**
+ * Lacunas de custo (Infinity AI R1) — onde a margem NÃO pode ser avaliada. Só leitura.
+ *  - produtos sem custo vigente (`v_products_without_cost`): exige `costs.read`;
+ *  - no período, linhas vendidas sem custo e o faturamento delas: exige também `finance.read` (sem isso → null).
+ * Custo ausente nunca vira zero: a resposta diz QUANTO das vendas fica sem margem calculável.
+ */
+export async function getCostCoverage(user: SessionUser, range: { from: Date; to: Date }, limit = 20) {
+  requirePermission(user, "costs.read");
+  const [products, [count]] = await Promise.all([
+    db.$queryRaw<{ sku: string; name: string; kind: string; status: string }[]>`SELECT sku, name, kind::text AS kind, status::text AS status FROM v_products_without_cost ORDER BY sku LIMIT ${Math.max(0, Math.min(limit, 50))}`,
+    db.$queryRaw<{ c: bigint }[]>`SELECT COUNT(*) AS c FROM v_products_without_cost`,
+  ]);
+  let sales: { lines: number; linesWithoutCost: number; revenueCents: number; revenueWithoutCostCents: number; productsWithoutCostSold: number } | null = null;
+  if (user.permissions.includes("finance.read")) {
+    const [r] = await db.$queryRaw<Record<string, unknown>[]>`
+      SELECT COUNT(*) AS lines, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+             COALESCE(SUM(revenue_cents),0) AS revenue, COALESCE(SUM(revenue_cents) FILTER (WHERE cost_cents IS NULL),0) AS revenue_missing,
+             COUNT(DISTINCT product_id) FILTER (WHERE cost_cents IS NULL) AS products_missing
+        FROM v_sale_lines_profit WHERE ordered_at >= ${range.from} AND ordered_at <= ${range.to}`;
+    sales = { lines: n(r?.lines), linesWithoutCost: n(r?.missing), revenueCents: n(r?.revenue), revenueWithoutCostCents: n(r?.revenue_missing), productsWithoutCostSold: n(r?.products_missing) };
+  }
+  return { productsWithoutCost: products, productsWithoutCostTotal: n(count?.c), sales };
+}
+
+/**
+ * Ruptura × vendas (Infinity AI R1) — OBSERVAÇÃO, não causa. Produtos simples ativos com disponível ≤ 0 AGORA e as
+ * unidades vendidas (unidades-base) no período atual × anterior. Limitação explícita: não há histórico diário de
+ * disponibilidade, então não dá para medir quantos dias cada produto ficou sem estoque. Só leitura.
+ */
+export async function getStockoutVsSales(user: SessionUser, cur: { from: Date; to: Date }, prev: { from: Date; to: Date }, limit = 20) {
+  requirePermission(user, "finance.read");
+  requirePermission(user, "products.read");
+  const rows = await db.$queryRaw<Record<string, unknown>[]>`
+    SELECT p.sku, p.name, (p.stock_on_hand_cached - p.stock_reserved_cached) AS available,
+           COALESCE((SELECT SUM(l.base_units) FROM v_sale_lines l WHERE l.product_id = p.id AND l.ordered_at >= ${cur.from} AND l.ordered_at <= ${cur.to}),0) AS units_cur,
+           COALESCE((SELECT SUM(l.base_units) FROM v_sale_lines l WHERE l.product_id = p.id AND l.ordered_at >= ${prev.from} AND l.ordered_at <= ${prev.to}),0) AS units_prev
+      FROM products p
+     WHERE p.deleted_at IS NULL AND p.kind = 'simple' AND p.status = 'active' AND p.stock_on_hand_cached - p.stock_reserved_cached <= 0
+     ORDER BY units_prev DESC, p.sku`;
+  const items = rows.map((r) => ({ sku: String(r.sku), name: String(r.name), available: n(r.available), unitsCurrent: n(r.units_cur), unitsPrevious: n(r.units_prev) }));
+  return { total: items.length, items: items.slice(0, Math.max(0, Math.min(limit, 50))),
+    soldBeforeNotNow: items.filter((i) => i.unitsPrevious > 0 && i.unitsCurrent === 0).length,
+    soldInBoth: items.filter((i) => i.unitsPrevious > 0 && i.unitsCurrent > 0).length };
+}
+
+/**
+ * VENDAS BRUTAS × ESTORNOS (Infinity AI) — projeção de LEITURA com definição explícita; NÃO altera os totais dos
+ * relatórios (`v_sale_lines_profit` segue igual: exclui pedidos cancelados/estornados e não desconta estorno parcial).
+ * Site (pedidos do período pela data do pedido, como os relatórios):
+ *  - "com pagamento confirmado" = `paid_at` preenchido (inclui pedidos depois cancelados/estornados: o dinheiro entrou);
+ *  - bruto = soma de `total_cents` (mercadorias − descontos + frete + imposto cobrados); mercadorias e frete separados;
+ *  - estornos CONFIRMADOS = `payment_refunds.status = 'succeeded'` desses pedidos (situação ATUAL, mesmo se o estorno foi
+ *    depois do período), limitados ao total do pedido — cada estorno conta UMA vez, cancelamento não desconta de novo;
+ *  - estornos NÃO confirmados (unknown/processing/manual_pending) ficam À PARTE (nunca descontados nem tratados como feitos);
+ *  - "após estornos" = bruto − estornos confirmados; "sem os pedidos estornados" = bruto dos pedidos SEM estorno confirmado;
+ *  - cancelados sem pagamento NÃO são venda: só contados.
+ * Mercado Livre (importado): só o bruto existe (preço × quantidade das linhas); os arquivos importados NÃO trazem
+ * cancelamento nem estorno → esses valores são null (indisponíveis), nunca zero.
+ */
+export async function getGrossAndRefunds(user: SessionUser, range: { from: Date; to: Date }, channel: "all" | "site" | "mercado_livre" = "all") {
+  requirePermission(user, "finance.read");
+  let site: null | { paidOrders: number; grossCents: number; merchandiseCents: number; shippingCents: number; refundedCents: number; afterRefundsCents: number;
+    ordersWithRefund: number; fullyRefundedOrders: number; partiallyRefundedOrders: number; grossWithoutRefundedOrdersCents: number;
+    unconfirmedRefundCents: number; unconfirmedRefundCount: number; cancelledUnpaidOrders: number; refundsCappedOrders: number } = null;
+  if (channel !== "mercado_livre") {
+    const [r] = await db.$queryRaw<Record<string, unknown>[]>`
+      WITH paid AS (
+        SELECT o.id, o.total_cents, o.subtotal_cents - o.discount_cents AS merch, o.shipping_cents,
+               (SELECT COALESCE(SUM(r.amount_cents),0) FROM payment_refunds r WHERE r.order_id = o.id AND r.status = 'succeeded') AS ok_raw,
+               (SELECT COALESCE(SUM(r.amount_cents),0) FROM payment_refunds r WHERE r.order_id = o.id AND r.status IN ('unknown','processing','manual_pending')) AS pend,
+               (SELECT COUNT(*) FROM payment_refunds r WHERE r.order_id = o.id AND r.status IN ('unknown','processing','manual_pending')) AS pend_n
+          FROM orders o JOIN sales_channels c ON c.id = o.channel_id
+         WHERE c.code = 'site' AND o.paid_at IS NOT NULL AND o.placed_at >= ${range.from} AND o.placed_at <= ${range.to})
+      SELECT COUNT(*) AS n, COALESCE(SUM(total_cents),0) AS gross, COALESCE(SUM(merch),0) AS merch, COALESCE(SUM(shipping_cents),0) AS ship,
+             COALESCE(SUM(LEAST(ok_raw, total_cents)),0) AS refunded,
+             COUNT(*) FILTER (WHERE ok_raw > 0) AS with_refund,
+             COUNT(*) FILTER (WHERE ok_raw >= total_cents AND total_cents > 0) AS full_refund,
+             COUNT(*) FILTER (WHERE ok_raw > 0 AND ok_raw < total_cents) AS partial_refund,
+             COALESCE(SUM(total_cents) FILTER (WHERE ok_raw = 0),0) AS gross_no_refund,
+             COALESCE(SUM(pend),0) AS pend, COALESCE(SUM(pend_n),0) AS pend_n,
+             COUNT(*) FILTER (WHERE ok_raw > total_cents) AS capped
+        FROM paid`;
+    const [c] = await db.$queryRaw<{ c: bigint }[]>`
+      SELECT COUNT(*) AS c FROM orders o JOIN sales_channels ch ON ch.id = o.channel_id
+       WHERE ch.code = 'site' AND o.status = 'cancelled' AND o.paid_at IS NULL AND o.placed_at >= ${range.from} AND o.placed_at <= ${range.to}`;
+    const gross = n(r?.gross); const refunded = n(r?.refunded);
+    site = { paidOrders: n(r?.n), grossCents: gross, merchandiseCents: n(r?.merch), shippingCents: n(r?.ship), refundedCents: refunded, afterRefundsCents: gross - refunded,
+      ordersWithRefund: n(r?.with_refund), fullyRefundedOrders: n(r?.full_refund), partiallyRefundedOrders: n(r?.partial_refund), grossWithoutRefundedOrdersCents: n(r?.gross_no_refund),
+      unconfirmedRefundCents: n(r?.pend), unconfirmedRefundCount: n(r?.pend_n), cancelledUnpaidOrders: n(c?.c), refundsCappedOrders: n(r?.capped) };
+  }
+  let ml: null | { orders: number; grossCents: number; refundsAvailable: false } = null;
+  if (channel !== "site") {
+    const [m] = await db.$queryRaw<Record<string, unknown>[]>`
+      SELECT COUNT(DISTINCT co.id) AS n, COALESCE(SUM(coi.unit_price_cents * coi.quantity),0) AS gross
+        FROM channel_orders co JOIN channel_order_items coi ON coi.channel_order_id = co.id JOIN sales_channels c ON c.id = co.channel_id
+       WHERE c.code = 'mercado_livre' AND co.ordered_at >= ${range.from} AND co.ordered_at <= ${range.to}`;
+    ml = { orders: n(m?.n), grossCents: n(m?.gross), refundsAvailable: false };
+  }
+  return { site, mercadoLivre: ml };
+}
+
 /** Resumo do dashboard: hoje, semana atual (segunda→hoje) e mês atual, no fuso da loja. */
 export async function getDashboard(user: SessionUser) {
   requirePermission(user, "finance.read");

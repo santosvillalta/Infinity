@@ -145,6 +145,35 @@ export async function quoteCounters(user: SessionUser) {
   return Object.fromEntries(g.map((x) => [x.status, x._count._all])) as Partial<Record<QuoteStatus, number>>;
 }
 
+/**
+ * Fila de orçamentos (Infinity AI R1) — SÓ LEITURA e SEM dado pessoal: número, situação, datas, itens sem preço e,
+ * na manutenção, os GRUPOS de sintoma (códigos). Não chama `recalcQuote` (que grava) nem devolve nome/e-mail/telefone/
+ * documento/mensagem/notas. "Aguardando a loja" = novo ou em análise; "aguardando o cliente" = enviado.
+ */
+export async function quoteQueue(user: SessionUser, kind: "products" | "maintenance", limit = 20, now = new Date()) {
+  requirePermission(user, "quotes.write");
+  const open = ["new_", "in_progress", "sent", "accepted"] as const;
+  const [byStatus, rows, total] = await Promise.all([
+    db.quote.groupBy({ by: ["status"], where: { kind }, _count: { _all: true } }),
+    db.quote.findMany({ where: { kind, status: { in: [...open] } }, orderBy: { createdAt: "asc" }, take: Math.max(0, Math.min(limit, 50)),
+      select: { number: true, status: true, createdAt: true, sentAt: true, validUntil: true, items: { select: { unitPriceCents: true } }, issues: { select: { groupCode: true } } } }),
+    db.quote.count({ where: { kind, status: { in: [...open] } } }),
+  ]);
+  const groups = kind === "maintenance"
+    ? await db.quoteIssue.groupBy({ by: ["groupCode"], where: { quote: { kind, status: { in: [...open] } } }, _count: { _all: true }, orderBy: { _count: { groupCode: "desc" } } })
+    : [];
+  const days = (d: Date) => Math.floor((now.getTime() - d.getTime()) / 86_400_000);
+  return {
+    counts: Object.fromEntries(byStatus.map((g) => [g.status, g._count._all])) as Partial<Record<QuoteStatus, number>>,
+    openTotal: total,
+    items: rows.map((q) => ({ number: String(q.number), status: q.status, ageDays: days(q.createdAt), sentAt: q.sentAt, validUntil: q.validUntil,
+      expired: !!q.validUntil && q.validUntil < now, pendingPriceItems: q.items.filter((i) => i.unitPriceCents == null).length,
+      issueGroups: [...new Set(q.issues.map((i) => i.groupCode))] })),
+    /** sintomas marcados por grupo (um orçamento pode ter vários sintomas do mesmo grupo) */
+    issueGroups: groups.map((g) => ({ groupCode: g.groupCode, symptoms: g._count._all })),
+  };
+}
+
 export async function getQuote(user: SessionUser, quoteId: string) {
   requirePermission(user, "quotes.write");
   const q = await db.quote.findUnique({ where: { id: quoteId }, include: { items: { include: { offer: { select: { label: true, packQty: true } }, product: { select: { sku: true, name: true, status: true } } } }, convertedOrder: { select: { id: true, number: true, status: true } },
