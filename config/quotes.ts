@@ -15,6 +15,16 @@ export const quoteRequestLimits = {
 } as const;
 
 /**
+ * Revisão do trilho (A2): limite do pedido de orçamento PÚBLICO (formulário da loja, sem login). Folgado para cliente real
+ * (corrigir e reenviar, pedir mais de um orçamento); corta inundação do painel e da lista de orçamentos de um e-mail.
+ * Por IP só quando a origem do IP é confiável (`trustedRequestIp`); sem ela, vale o limite por e-mail. Em memória (por processo).
+ */
+export const quoteRequestRate = {
+  perEmail: { max: 5, windowMs: 60 * 60_000 },
+  perIp: { max: 20, windowMs: 60 * 60_000 },
+} as const;
+
+/**
  * Condições do material de um item a ser arrumado (foco: módulos de painel de LED). É o ESTADO FÍSICO que o cliente vê
  * na peça — diferente dos sintomas de funcionamento da manutenção (`config/maintenance.ts`) e nunca um diagnóstico.
  * Não é persistido como código: vai em texto nas observações do orçamento (sem migration nesta etapa).

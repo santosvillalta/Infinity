@@ -4,10 +4,9 @@ import { redirect } from "next/navigation";
 import { ArrowRight, MessageCircle, Package, PlusCircle, Search, ShieldCheck, Wrench } from "lucide-react";
 import { customerAccount } from "@config/customer-account";
 import { MAINTENANCE_START_HREF } from "@config/maintenance";
-import { findCustomerQuote, listCustomerQuotes, type CustomerQuote } from "@/modules/quotes/quotes.service";
+import { findCustomerQuote, listCustomerQuotes, quoteRequestProduct, type CustomerQuote } from "@/modules/quotes/quotes.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
-import { db } from "@/lib/db";
-import { QuoteRequestWizard, type QuoteProduct } from "@/components/store/quote/quote-request-wizard";
+import { QuoteRequestWizard } from "@/components/store/quote/quote-request-wizard";
 import { quoteWhatsappHref } from "@/components/store/quote/quote-request-model";
 import { LeaveQuoteViewer, QuoteEmailLookup } from "@/components/store/quote-lookup";
 import { QuoteDetail, QuoteListCard, viewStatus } from "@/components/store/quote-card";
@@ -35,12 +34,10 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   // do pedido e da manutenção). O número só escolhe QUAL orçamento abrir entre os que o servidor já autorizou.
   const numero = typeof sp.numero === "string" && /^\d{1,12}$/.test(sp.numero) ? sp.numero : null;
   const tracking = sp.acompanhar !== undefined || sp.numero !== undefined;
-  const [offer, contact] = await Promise.all([
-    !tracking && sp.produto && /^[0-9a-f-]{36}$/i.test(sp.produto) ? db.productOffer.findFirst({ where: { id: sp.produto, isActive: true, product: { status: "active", deletedAt: null } },
-      include: { product: { select: { name: true, slug: true, images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } } } } }) : null,
+  const [product, contact] = await Promise.all([
+    !tracking && sp.produto ? quoteRequestProduct(sp.produto) : null,
     storeContact(),
   ]);
-  const product: QuoteProduct | null = offer ? { offerId: offer.id, label: `${offer.product.name} (${offer.label})`, imageUrl: offer.product.images[0]?.url ?? null, href: `/p/${offer.product.slug}` } : null;
 
   // SEC-01B: só pelo e-mail — sessão de consulta (código no e-mail) ou conta com e-mail comprovado. `?numero=` sozinho não
   // abre nada. Permissão antiga por orçamento (SEC-01) vale até expirar.

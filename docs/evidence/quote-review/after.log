@@ -1,0 +1,15 @@
+# DEPOIS — correções A1, A2, A4, A5 aplicadas sobre 45da8f7
+# 2026-10-10T06:19:47Z
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+
+stdout | tests/db/quote-review-fixes.test.ts
+
+ ✓ tests/db/quote-review-fixes.test.ts (8 tests) 2306ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 987ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  06:19:47
+   Duration  3.67s (transform 748ms, setup 25ms, collect 1.08s, tests 2.31s, environment 0ms, prepare 50ms)
+

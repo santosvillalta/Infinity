@@ -47,3 +47,25 @@ formulário) e fazem a conferência **dentro da transação, com a linha do orç
 - O cliente pode aprovar valores alterados pela equipe segundos antes, se a tela dele for anterior à edição
   (não há versão do orçamento na resposta) — risco preexistente, mesma decisão acima.
 - WhatsApp flutuante fica fora de `/orcamento` e `/manutencao` (essas páginas oferecem o WhatsApp no conteúdo).
+
+## 5. Revisão independente do trilho (10/10/2026) — correções com prova
+
+Revisão de leitura do trilho inteiro (#10 → #12 → #13 em 45da8f7): **aprovado com ressalvas**, sem acesso indevido a
+orçamento alheio nem preço vindo do cliente. O que tocava dinheiro e abuso foi corrigido antes da integração, cada item com
+teste que falha no código antigo (`tests/db/quote-review-fixes.test.ts`, `tests/db/maintenance.test.ts`; registros em
+`docs/evidence/quote-review/`).
+
+| Achado | O que acontecia | Correção |
+|---|---|---|
+| A1 (média) — R-56 | A conversão em pedido lia itens/preços **fora** da transação: uma edição de preço ao mesmo tempo gerava pedido com valor diferente do orçamento (pedido R$ 49,75 × orçamento R$ 0,01); duas conversões simultâneas quebravam no índice único | `placeOrderFromQuote` trava a linha do orçamento e relê tudo dentro da transação; conversão repetida devolve o mesmo pedido e o e-mail sai uma vez |
+| A2 (média) — R-72 | Pedido de orçamento pela loja sem nenhum limite (inundação do painel; texto plantado na lista de orçamentos de outro e-mail); a rota de manutenção limitava pelo 1º X-Forwarded-For, que o visitante troca a cada envio | Origin obrigatório; cota por IP confiável (20/h) e por e-mail (5/h), a mesma para orçamento e manutenção (`config/quotes.ts`); a rota usa o IP confiável. Reenvio do mesmo pedido e formulário inválido não gastam a cota |
+| A4 (baixa) | Cookie de permissão: uma entrada forjada com prazo maior escondia a permissão válida do mesmo orçamento | Cada entrada é conferida pela assinatura; nenhuma esconde outra |
+| A5 (baixa) | Ação do painel sem o campo `from` (estado visto) pulava a proteção de tela antiga | `seenQuoteStatus`: sem `from` válido → conflito "recarregue" |
+| A3 (média, deploy) — R-52 | Sem política de IP (`CLIENT_IP_SOURCE=none`), terceiros podem trancar o dono (cota de códigos por e-mail) | Pré-condição de lançamento (a prontidão já bloqueia produção sem política) |
+| A6/A7 (baixa) | Documentação desatualizada e dívidas antigas | R-50 → R-71; R-56 fechado; R-58/R-59 registrados; `.env.example` documenta `QUOTE_PUBLIC_ACCESS`; ordem dos rollbacks SEC-01B → SEC-01 escrita no script; consulta do produto de partida saiu da página para o service (UI não acessa Prisma) |
+
+**Decisão pendente do dono (R-72):** o limite reduz volume, mas um único pedido com o e-mail de outra pessoa ainda aparece
+na consulta dela. Recomendação: pedido ainda não analisado aparece na consulta só como "aguardando análise", sem os textos,
+até a equipe abrir o orçamento.
+
+Rollback: reverter os commits da revisão (sem migration; os limites são em memória).

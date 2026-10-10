@@ -324,21 +324,28 @@ export const quoteOrderSchema = checkoutInputSchema.omit({ shippingOptionId: tru
  * Idempotente por `orders.quoteId` (único): converter duas vezes devolve o mesmo pedido.
  */
 export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: { userId?: string } = {}): Promise<CheckoutResult> {
+  if (!z.string().uuid().safeParse(quoteId).success) throw new NotFoundError("Orçamento");
   const existing = await db.order.findUnique({ where: { quoteId }, select: { id: true, number: true, totalCents: true } });
   if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
-
-  const quote = await db.quote.findUnique({ where: { id: quoteId }, include: { items: { include: { offer: { include: { product: true } } } } } });
-  if (!quote) throw new NotFoundError("Orçamento");
-  if (quote.status !== "accepted") throw new ValidationError("Só orçamentos aceitos pelo cliente viram pedido.", "status");
-  if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
-  if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
-  if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
-
-  const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
   const now = new Date();
 
-  const out = await db.$transaction(async (tx) => {
+  const out = await db.$transaction(async (tx): Promise<CheckoutResult> => {
+    // Revisão do trilho (A1): trava a LINHA do orçamento e lê itens/preços DENTRO da transação. Edição do painel e resposta do
+    // cliente travam a mesma linha: esperam esta conversão (e depois a encontram convertida) ou terminam antes (e esta lê o
+    // valor novo) — o pedido nunca sai com valores diferentes do orçamento. Conversão concorrente (clique duplo, outra aba)
+    // espera aqui e devolve o MESMO pedido, em vez de esbarrar no índice único de `orders.quote_id`.
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM quotes WHERE id = ${quoteId}::uuid FOR UPDATE`;
+    if (!locked.length) throw new NotFoundError("Orçamento");
+    const already = await tx.order.findUnique({ where: { quoteId }, select: { id: true, number: true, totalCents: true } });
+    if (already) return { orderId: already.id, orderNumber: String(already.number), totalCents: already.totalCents, reused: true };
+    const quote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { items: { include: { offer: { include: { product: true } } } } } });
+    if (quote.status !== "accepted") throw new ValidationError("Só orçamentos aceitos pelo cliente viram pedido.", "status");
+    if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
+    if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
+    if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
+    const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
+
     const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
     await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
 
@@ -394,6 +401,6 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     return { orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents, reused: false };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
 
-  await sendOrderEmail(out.orderId, "order_placed").catch(() => undefined);
+  if (!out.reused) await sendOrderEmail(out.orderId, "order_placed").catch(() => undefined);
   return out;
 }

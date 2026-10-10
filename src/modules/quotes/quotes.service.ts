@@ -21,7 +21,7 @@ import { placeOrderFromQuote } from "@/modules/checkout/checkout.service";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { customerAccount } from "@config/customer-account";
-import { quoteRequestLimits as QL } from "@config/quotes";
+import { quoteRequestLimits as QL, quoteRequestRate } from "@config/quotes";
 import { grantMatches, type QuoteAccess } from "./quote-access";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 
@@ -67,15 +67,29 @@ export const quoteRequestSchema = z.object({
 });
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
 
+/** Produto de partida do pedido (`/orcamento?produto=<oferta>`): só oferta ativa de produto ativo; id inválido → null. */
+export async function quoteRequestProduct(offerId: unknown) {
+  const id = z.string().uuid().safeParse(offerId);
+  if (!id.success) return null;
+  const offer = await db.productOffer.findFirst({ where: { id: id.data, isActive: true, product: { status: "active", deletedAt: null } },
+    include: { product: { select: { name: true, slug: true, images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } } } } });
+  return offer ? { offerId: offer.id, label: `${offer.product.name} (${offer.label})`, imageUrl: offer.product.images[0]?.url ?? null, href: `/p/${offer.product.slug}` } : null;
+}
+
+/** Pedido já registrado com esta chave (reenvio do mesmo formulário) → o mesmo orçamento. */
+async function findRequestedQuote(idempotencyKey: string) {
+  const seen = await db.auditLog.findFirst({ where: { entityType: "quote", action: "quote.requested", after: { path: ["idempotencyKey"], equals: idempotencyKey } } });
+  if (!seen?.entityId) return null;
+  const q = await db.quote.findUnique({ where: { id: seen.entityId }, select: { id: true, number: true } });
+  return q ? { quoteId: q.id, quoteNumber: String(q.number), reused: true } : null;
+}
+
 /** Solicitação vinda da loja. Preço nunca vem do cliente: itens de catálogo recebem o preço sugerido pelo servidor. */
 export async function requestQuote(raw: unknown, source: "site" | "whatsapp" | "manual" = "site") {
   const input = quoteRequestSchema.parse(raw);
   if (input.idempotencyKey) {
-    const seen = await db.auditLog.findFirst({ where: { entityType: "quote", action: "quote.requested", after: { path: ["idempotencyKey"], equals: input.idempotencyKey } } });
-    if (seen?.entityId) {
-      const q = await db.quote.findUnique({ where: { id: seen.entityId }, select: { id: true, number: true } });
-      if (q) return { quoteId: q.id, quoteNumber: String(q.number), reused: true };
-    }
+    const again = await findRequestedQuote(input.idempotencyKey);
+    if (again) return again;
   }
 
   const lines: Prisma.QuoteItemCreateManyQuoteInput[] = [];
@@ -104,6 +118,32 @@ export async function requestQuote(raw: unknown, source: "site" | "whatsapp" | "
   await audit({ actorType: "customer", action: "quote.requested", entityType: "quote", entityId: quote.id,
     after: { number: String(quote.number), items: lines.length, source, idempotencyKey: input.idempotencyKey ?? null } });
   return { quoteId: quote.id, quoteNumber: String(quote.number), reused: false };
+}
+
+// Revisão do trilho (A2): pedido PÚBLICO tem limite por IP confiável e por e-mail (`quoteRequestRate`).
+const requestIp = createRateLimiter(quoteRequestRate.perIp);
+const requestEmail = createRateLimiter(quoteRequestRate.perEmail);
+const requestKey = { ip: (ip: string) => `orcamento-pedir-ip:${ip}`, email: (e: string) => `orcamento-pedir-email:${e}` };
+const requestEmailKey = (email: unknown) => String(email ?? "").trim().toLowerCase().slice(0, 254);
+/** Conta UMA tentativa. IP primeiro (só de origem confiável): pedido barrado pelo IP não gasta a cota do e-mail. */
+export function allowPublicQuoteRequest(email: unknown, ip: string | null): boolean {
+  if (ip && !requestIp.hit(requestKey.ip(ip)).allowed) return false;
+  return requestEmail.hit(requestKey.email(requestEmailKey(email))).allowed;
+}
+export function resetPublicQuoteRequestLimitsForTests(ip: string | null, email?: string) {
+  if (ip) requestIp.reset(requestKey.ip(ip)); if (email) requestEmail.reset(requestKey.email(requestEmailKey(email)));
+}
+
+/**
+ * Pedido de orçamento pelo formulário PÚBLICO da loja. Dado inválido não gasta a cota (o cliente corrige e reenvia);
+ * reenvio do MESMO pedido (mesma `idempotencyKey`: rede caiu, clique duplo) devolve o orçamento sem contar de novo.
+ */
+export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null }) {
+  const input = quoteRequestSchema.parse(raw);
+  const again = input.idempotencyKey ? await findRequestedQuote(input.idempotencyKey) : null;
+  if (again) return again;
+  if (!allowPublicQuoteRequest(input.email, ctx.ip)) throw new QuoteRateLimitedError();
+  return requestQuote(input, "site");
 }
 
 /**

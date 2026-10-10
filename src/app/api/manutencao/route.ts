@@ -1,7 +1,8 @@
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { requestMaintenance } from "@/modules/quotes/maintenance.service";
+import { rateLimitIpKey } from "@/lib/client-ip";
+import { requestPublicMaintenance } from "@/modules/quotes/maintenance.service";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { maintenanceLimits } from "@config/maintenance";
@@ -26,9 +27,11 @@ export async function POST(req: Request) {
   const declared = Number(req.headers.get("content-length") ?? "NaN");
   if (!Number.isFinite(declared) || declared > maintenanceLimits.maxRequestBytes) return json(413, { error: "Envio grande demais. Reduza o número ou o tamanho das fotos." });
 
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
-  const hit = limiter.hit(`manutencao:${ip}`);
-  if (!hit.allowed) return json(429, { error: `Muitas solicitações seguidas. Tente de novo em ${Math.ceil(hit.retryAfterSeconds / 60)} min.` });
+  // IP de origem CONFIÁVEL (revisão do trilho, A2): o 1º valor do X-Forwarded-For vem do visitante e trocava a chave a cada
+  // envio. Sem política de IP (só fora de produção: a prontidão bloqueia) não há chave por IP — vale o limite por e-mail.
+  const ip = rateLimitIpKey(req.headers);
+  const hit = ip ? limiter.hit(`manutencao:${ip}`) : null;
+  if (hit && !hit.allowed) return json(429, { error: `Muitas solicitações seguidas. Tente de novo em ${Math.ceil(hit.retryAfterSeconds / 60)} min.` });
 
   let form: FormData;
   try { form = await req.formData(); } catch { return json(400, { error: "Não foi possível ler o envio." }); }
@@ -43,7 +46,7 @@ export async function POST(req: Request) {
 
   try {
     const photos = await Promise.all(files.map(async (f) => ({ bytes: Buffer.from(await f.arrayBuffer()) })));
-    const r = await requestMaintenance(payload, photos);
+    const r = await requestPublicMaintenance(payload, photos, { ip });
     // analytics: só categórico (grupos e nº de fotos); `recordServerEvent` nunca lança e a falha não derruba o envio
     if (!r.reused) {
       try { await recordServerEvent(await analyticsContext({ create: false }), { type: "maintenance_request_submitted", meta: { groups: r.groups, photos: files.length } }); }
@@ -52,7 +55,7 @@ export async function POST(req: Request) {
     return json(200, { ok: true, quoteNumber: r.quoteNumber });
   } catch (e) {
     if (e instanceof ZodError) { const i = e.issues[0]; return json(400, { error: i?.message ?? "Confira os dados.", field: String(i?.path?.[0] ?? "") }); }
-    if (e instanceof DomainError) return json(400, { error: e.message, field: e.field ?? null });
+    if (e instanceof DomainError) return json(e.code === "rate_limited" ? 429 : 400, { error: e.message, field: e.field ?? null });
     console.error("[manutencao]", (e as Error).name);
     return json(500, { error: "Não foi possível enviar agora. Tente de novo em instantes." });
   }

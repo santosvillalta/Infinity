@@ -16,7 +16,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
-import { recalcQuote } from "./quotes.service";
+import { allowPublicQuoteRequest, QuoteRateLimitedError, recalcQuote } from "./quotes.service";
 import { InvalidImageError, sanitizeImage } from "./image-sanitize";
 
 /** Remove caracteres de controle (mantém quebra de linha) e excesso de linhas em branco. */
@@ -48,6 +48,26 @@ export type MaintenanceRequest = z.infer<typeof maintenanceRequestSchema>;
 
 export type IncomingPhoto = { bytes: Buffer };
 
+/** Reenvio do MESMO pedido (mesma `idempotencyKey`) → a mesma solicitação. */
+async function findRequestedMaintenance(idempotencyKey: string) {
+  const seen = await db.auditLog.findFirst({ where: { entityType: "quote", action: "quote.maintenance_requested", after: { path: ["idempotencyKey"], equals: idempotencyKey } } });
+  if (!seen?.entityId) return null;
+  const q = await db.quote.findUnique({ where: { id: seen.entityId }, select: { number: true } });
+  return q ? { quoteNumber: String(q.number), reused: true, groups: [] as string[] } : null;
+}
+
+/**
+ * Envio pelo formulário PÚBLICO (revisão do trilho, A2): conta na MESMA cota do pedido de orçamento — é um orçamento —
+ * por IP confiável e por e-mail (`allowPublicQuoteRequest`). Formulário inválido e reenvio do mesmo pedido não contam.
+ */
+export async function requestPublicMaintenance(raw: unknown, photos: IncomingPhoto[], ctx: { ip: string | null }) {
+  const input = maintenanceRequestSchema.parse(raw);
+  const again = input.idempotencyKey ? await findRequestedMaintenance(input.idempotencyKey) : null;
+  if (again) return again;
+  if (!allowPublicQuoteRequest(input.contact.email, ctx.ip)) throw new QuoteRateLimitedError();
+  return requestMaintenance(input, photos);
+}
+
 /** Cria a solicitação. Fotos validadas/limpas ANTES de qualquer gravação; falha no banco apaga o que foi salvo. */
 export async function requestMaintenance(raw: unknown, photos: IncomingPhoto[] = []) {
   const input = maintenanceRequestSchema.parse(raw);
@@ -59,11 +79,8 @@ export async function requestMaintenance(raw: unknown, photos: IncomingPhoto[] =
   });
 
   if (input.idempotencyKey) {
-    const seen = await db.auditLog.findFirst({ where: { entityType: "quote", action: "quote.maintenance_requested", after: { path: ["idempotencyKey"], equals: input.idempotencyKey } } });
-    if (seen?.entityId) {
-      const q = await db.quote.findUnique({ where: { id: seen.entityId }, select: { number: true } });
-      if (q) return { quoteNumber: String(q.number), reused: true, groups: [] as string[] };
-    }
+    const again = await findRequestedMaintenance(input.idempotencyKey);
+    if (again) return again;
   }
 
   // chaves geradas aqui — nada do nome/caminho do cliente

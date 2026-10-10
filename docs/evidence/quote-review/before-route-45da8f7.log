@@ -1,0 +1,36 @@
+# ANTES — rota /api/manutencao de 45da8f7 (chave = 1º X-Forwarded-For); teste novo do IP confiável
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-quote
+
+stdout | tests/db/maintenance.test.ts
+
+ ❯ tests/db/maintenance.test.ts (17 tests | 1 failed | 16 skipped) 1204ms
+   × 24A.4 — rota pública: CSRF, tamanho, bot e rate limit > honeypot preenchido → recusado; depois de 5 tentativas no IP CONFIÁVEL → 429, mesmo trocando o X-Forwarded-For 20ms
+     → expected 400 to be 429 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/maintenance.test.ts > 24A.4 — rota pública: CSRF, tamanho, bot e rate limit > honeypot preenchido → recusado; depois de 5 tentativas no IP CONFIÁVEL → 429, mesmo trocando o X-Forwarded-For
+AssertionError: expected 400 to be 429 // Object.is equality
+
+- Expected
++ Received
+
+- 429
++ 400
+
+ ❯ tests/db/maintenance.test.ts:130:24
+    128|       for (let i = 0; i < 6; i++) codes.push((await post({ origin: "ht…
+    129|       expect(codes.slice(0, 5)).toEqual([400, 400, 400, 400, 400]);
+    130|       expect(codes[5]).toBe(429);
+       |                        ^
+    131|     } finally { Object.assign(policy, saved); }
+    132|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 skipped (17)
+   Start at  06:25:38
+   Duration  2.68s (transform 776ms, setup 27ms, collect 1.17s, tests 1.20s, environment 0ms, prepare 58ms)
+

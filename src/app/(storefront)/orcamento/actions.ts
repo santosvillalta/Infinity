@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
-import { requestQuote, respondToQuote } from "@/modules/quotes/quotes.service";
+import { requestPublicQuote, respondToQuote } from "@/modules/quotes/quotes.service";
 import { QUOTE_VIEWER_COOKIE, quoteViewerCookieOptions } from "@/modules/quotes/quote-access";
 import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
 import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } from "@/modules/customers/customer-auth.service";
@@ -11,19 +11,22 @@ import { trustedRequestIp } from "@/lib/request-ip";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
 
 export type QuoteState = { error?: string; field?: string; quoteNumber?: string };
+const BAD_ORIGIN = "Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.";
 
 /**
  * Pedido de orçamento da loja: itens (produto do catálogo ou descrição livre), quantidades e contato. Nenhum valor
  * monetário vem do navegador. O fluxo guiado manda tudo em `payload` (JSON); o schema do service valida de novo.
  * A mesma `idempotencyKey` é reenviada numa nova tentativa — o service devolve o orçamento já criado.
+ * Revisão do trilho (A2): Origin obrigatório (CSRF) e limite por IP confiável e por e-mail (`requestPublicQuote`).
  */
 export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promise<QuoteState> {
+  if (!(await requestHasAllowedOrigin())) return { error: BAD_ORIGIN };
   try {
     const raw = String(fd.get("payload") ?? "");
     let payload: Record<string, unknown> = {};
     try { payload = raw.length <= 200_000 ? JSON.parse(raw) : {}; } catch { payload = {}; }
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = {};
-    const r = await requestQuote({ ...payload, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined });
+    const r = await requestPublicQuote({ ...payload, idempotencyKey: String(fd.get("idempotencyKey") || "") || undefined }, { ip: await trustedRequestIp() });
     return { quoteNumber: r.quoteNumber };
   } catch (e) {
     if (e instanceof DomainError) return { error: e.message, field: e.field };
@@ -35,7 +38,6 @@ export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promi
 // ------------------------------------------------------------------ acompanhamento SÓ pelo e-mail (SEC-01B)
 export type QuoteLookupState = { ok: true } | { ok: false; error: string };
 const CLOSED = "A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail.";
-const BAD_ORIGIN = "Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.";
 
 /** Passo 1: resposta NEUTRA (não revela se há orçamentos para o e-mail). */
 export async function requestQuoteListCodeAction(email: string): Promise<QuoteLookupState> {
