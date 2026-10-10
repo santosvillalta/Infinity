@@ -1,39 +1,45 @@
-# R-71 — teste estático de quem emite permissão de pedido: 15 desvios, lógica anterior × lógica nova
+# R-71 — teste estático de quem emite permissão de pedido: desvios × lógica do teste
 # sonda: réplica literal da lógica de src/modules/orders/__tests__/order-access-callers.test.ts sobre uma CÓPIA de src/,
 # um desvio por vez. PASSA = o teste fica verde (desvio NÃO pego); FALHA = o teste pega o desvio.
 
 ## ANTES (lógica de ac07717: procura a chamada "addOwnedOrder(", pula pastas generated/ e __tests__, só .ts/.tsx)
 baseline: PASSA
 A import com alias: PASSA
-B import * as OA; OA.addOwnedOrder(: FALHA (pega: src/app/(storefront)/novo/actions.ts)
+B import * as OA; OA.addOwnedOrder(: FALHA (pego)
 C passada como valor (const f = addOwnedOrder): PASSA
 C2 valor em reduce(addOwnedOrder, raw): PASSA
 D reexport com alias + chamada: PASSA
-E reexport simples + chamada: FALHA (pega: src/app/(storefront)/novo/actions.ts)
-F chamada em .tsx: FALHA (pega: src/app/(storefront)/novo/page.tsx)
+E reexport simples + chamada: FALHA (pego)
+F chamada em .tsx: FALHA (pego)
 G addOwnedOrder.call(: PASSA
 H nova action exportada em arquivo PERMITIDO: PASSA
 I wrapper exportado em order-access.ts: PASSA
-J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pega: src/app/(storefront)/pedido/[id]/actions.ts)
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pego)
 K chamada em .js: PASSA
 L pasta de rota chamada generated/: PASSA
 M addOwnedOrder?.(: PASSA
-N chamada multilinha addOwnedOrder\n(: FALHA (pega: src/app/(storefront)/novo/actions.ts)
+N chamada multilinha addOwnedOrder\n(: FALHA (pego)
 
-## DEPOIS (conta toda menção do nome em src/, exceto o client do Prisma e arquivos *.test.*; contagem exata por arquivo)
+## DEPOIS (lógica final: conta toda menção de addOwnedOrder, accessGrantMac e serverSecret em src/ — exceto o client do
+## Prisma e arquivos *.test.* — com contagem exata por arquivo, e fixa as exportações dos 2 arquivos "use server" e de
+## order-access.ts). X1–X4: desvios achados na conferência de 1f52921 (helper local, accessGrantMac, serverSecret, sign).
 baseline: PASSA
-A import com alias: FALHA (pega: src/app/(storefront)/novo/actions.ts=1)
-B import * as OA; OA.addOwnedOrder(: FALHA (pega: src/app/(storefront)/novo/actions.ts=1)
-C passada como valor (const f = addOwnedOrder): FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
-C2 valor em reduce(addOwnedOrder, raw): FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
-D reexport com alias + chamada: FALHA (pega: src/modules/orders/grants.ts=1)
-E reexport simples + chamada: FALHA (pega: src/app/(storefront)/novo/actions.ts=2, src/modules/orders/grants.ts=1)
-F chamada em .tsx: FALHA (pega: src/app/(storefront)/novo/page.tsx=2)
-G addOwnedOrder.call(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
-H nova action exportada em arquivo PERMITIDO: FALHA (pega: src/app/(storefront)/meus-pedidos/actions.ts=3)
-I wrapper exportado em order-access.ts: FALHA (pega: src/modules/orders/order-access.ts=4)
-J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pega: src/app/(storefront)/pedido/[id]/actions.ts=1)
-K chamada em .js: FALHA (pega: src/app/(storefront)/novo/actions.js=2)
-L pasta de rota chamada generated/: FALHA (pega: src/app/(storefront)/generated/actions.ts=2)
-M addOwnedOrder?.(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
-N chamada multilinha addOwnedOrder\n(: FALHA (pega: src/app/(storefront)/novo/actions.ts=2)
+A import com alias: FALHA (pego)
+B import * as OA; OA.addOwnedOrder(: FALHA (pego)
+C passada como valor (const f = addOwnedOrder): FALHA (pego)
+C2 valor em reduce(addOwnedOrder, raw): FALHA (pego)
+D reexport com alias + chamada: FALHA (pego)
+E reexport simples + chamada: FALHA (pego)
+F chamada em .tsx: FALHA (pego)
+G addOwnedOrder.call(: FALHA (pego)
+H nova action exportada em arquivo PERMITIDO: FALHA (pego)
+I wrapper exportado em order-access.ts: FALHA (pego)
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pego)
+K chamada em .js: FALHA (pego)
+L pasta de rota chamada generated/: FALHA (pego)
+M addOwnedOrder?.(: FALHA (pego)
+N chamada multilinha addOwnedOrder\n(: FALHA (pego)
+X1 action nova no arquivo liberado usando helper local (contagem de addOwnedOrder igual): FALHA (pego)
+X2 assinatura direta com accessGrantMac em arquivo novo: FALHA (pego)
+X3 HMAC manual com serverSecret em arquivo novo: FALHA (pego)
+X4 função exportada nova em order-access.ts usando o sign local: FALHA (pego)
