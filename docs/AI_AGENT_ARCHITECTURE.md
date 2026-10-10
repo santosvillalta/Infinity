@@ -17,7 +17,7 @@
 
 | Capacidade | IMPLEMENTADO | VALIDADO LOCALMENTE | VALIDADO EM CI | HOMOLOGADO COM PROVIDER REAL |
 |---|---|---|---|---|
-| R1 — consulta/análise somente leitura | sim | sim | sim (run 37918724873, `f7930fd`) | **não** (R-41) |
+| R1 — consulta/análise somente leitura | sim | sim | sim (run 37918724873, `f7930fd`) | **não** (R-61) |
 | R2 — chat, histórico 7 d, referências, bruto × estornos | sim | sim (Vitest 1110 ✓; E2E 108 ✓ + 3 pulados por desenho, 6 ✓) | sim (run 37971538747, `96e0f9c`) | **não** |
 | Bloco 1 — propostas e prévia, SEM execução ([`AI_BLOCK1_PROPOSALS.md`](AI_BLOCK1_PROPOSALS.md)) | sim (branch `claude/infinity-ai-block1-proposals`) | ver o documento do bloco | ver o PR do bloco | **não** |
 | AI-02 — análise cruzada (funil, procura × venda, margem, busca, insights) | sim (`claude/infinity-ai-complete`) | sim | PR #23 (rascunho, só CI) | **não** |
@@ -29,7 +29,7 @@
 | AI-09 — alertas proativos determinísticos (painel e Centro de Atenção) | sim | sim (inclusive visual) | PR #23 | **não** |
 | AI-10 — red team, fuzzing, carga, guarda de ordens sensíveis, observabilidade, roteiro de homologação, rollout | sim | sim (homologação só ensaiada com o simulador) | PR #23 | **não** — roteiro pronto (`scripts/ai/homologate.ts`), falta a chave do dono |
 
-Dependências desta arquitetura: PR #15 (merge humano; CI já verde no `96e0f9c`), homologação do provider real (R-41).
+Dependências desta arquitetura: PR #15 (merge humano; CI já verde no `96e0f9c`), homologação do provider real (R-61).
 Trabalhos paralelos que tocam domínios citados aqui e **não** estão no `main`: #14 (sessão do admin), #13/#12/#10 (orçamentos),
 #8/#5 (R-38 estornos), #9 (Checkout Pro), #16 (#418). Nenhum foi misturado.
 
@@ -285,7 +285,7 @@ Desktop e celular com a mesma informação; botões ≥ 44 px; foco no cartão a
 | Bloco | Escopo | Entrada | Saída | Parar se |
 |---|---|---|---|---|
 | **1 — contexto + propostas/preview, SEM execução** | tabela `ai_proposals`, catálogo de ações só com `prepare()`, cartão de proposta, expiração, flags por ação (`AI_ACTIONS_ENABLED` + setting por ação), intenção `propor_acao` | PR #15 mergeado com CI verde; decisões §14 (permissões, expiração, retenção) | testes da §13 (exceto execução) verdes; nenhum caminho chama service de escrita (teste estático) | qualquer preview divergir do preview do domínio (promoções) |
-| **2 — execução confirmada de ações B/M selecionadas** | lista inicial **sujeita à aprovação do dono** (§14.3): rascunho de produto, **ENTRADA** de estoque e promoção (via `savePromotion`, com prazo explícito — §9.A). **Fora da primeira lista:** saída, correção (inventário) e reversão de estoque, edição de produto publicado e preço avulso. Pré-requisitos do §7.1/§7.2 (variante transacional dos services, travas nos escritores de preço/custo/promoção, `epoch`/`lease`); migrations de idempotência no efeito; confirmar/cancelar; jobs de expiração/reconciliação | Bloco 1 aprovado; homologação real do provider (R-41) **para o fluxo de proposta**; dono aprovou a lista | sem efeito duplicado em testes de concorrência/crash; auditoria vincula pessoa + proposta; rollout por ação | qualquer duplicidade, execução sem fingerprint, ou SUCCEEDED sem id de efeito |
+| **2 — execução confirmada de ações B/M selecionadas** | lista inicial **sujeita à aprovação do dono** (§14.3): rascunho de produto, **ENTRADA** de estoque e promoção (via `savePromotion`, com prazo explícito — §9.A). **Fora da primeira lista:** saída, correção (inventário) e reversão de estoque, edição de produto publicado e preço avulso. Pré-requisitos do §7.1/§7.2 (variante transacional dos services, travas nos escritores de preço/custo/promoção, `epoch`/`lease`); migrations de idempotência no efeito; confirmar/cancelar; jobs de expiração/reconciliação | Bloco 1 aprovado; homologação real do provider (R-61) **para o fluxo de proposta**; dono aprovou a lista | sem efeito duplicado em testes de concorrência/crash; auditoria vincula pessoa + proposta; rollout por ação | qualquer duplicidade, execução sem fingerprint, ou SUCCEEDED sem id de efeito |
 | **3 — expansão por domínio** | uma ação por vez (pedido operacional, cancelamento, orçamento) com política própria | Bloco 2 estável em produção interna | por ação, mesma bateria do Bloco 2 | pagamentos, estornos, NF-e, permissões e mensagens externas **não entram** sem política e homologação específicas |
 
 **Rollout:** deploy flag global + setting por ação; observabilidade (contagem por estado, NEEDS_REVIEW aberto, falhas por
@@ -321,11 +321,11 @@ N perguntas de um conjunto fixo aprovado pelo dono).
 7. Destino do `executeConfirmedTool` legado (aliases da busca): migrar para propostas ou manter fora do agente.
 
 ## 15. Riscos residuais
-- Provider real não homologado (R-41): a qualidade do plano/linguagem só está provada com o simulador.
+- Provider real não homologado (R-61): a qualidade do plano/linguagem só está provada com o simulador.
 - Services sem idempotência no efeito (estoque, criação) exigem migrations antes do Bloco 2.
 - Escritores de preço, custo e promoção não travam o produto hoje: sem esse ajuste (§7.1) a reconferência de promoção não
   é atômica, e a promoção NÃO entra no Bloco 2.
 - O fencing (§7.2) só prova encerramento para efeitos gravados no mesmo banco; com efeito externo, o estado seguro é NEEDS_REVIEW.
 - Cancelamento de cobrança no Mercado Pago é melhor esforço (R-37 cobre o dinheiro, não evita o pagamento).
-- Circuit breaker por processo (R-42) — não afeta execução (que não chama a IA).
-- Minimização por regex do texto livre (R-43) — o "motivo" de ajuste de estoque é texto livre e passa pela mesma barreira.
+- Circuit breaker por processo (R-62) — não afeta execução (que não chama a IA).
+- Minimização por regex do texto livre (R-63) — o "motivo" de ajuste de estoque é texto livre e passa pela mesma barreira.

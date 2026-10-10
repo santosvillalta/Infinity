@@ -1,4 +1,4 @@
--- ROLLBACK de 20261012120000_ai_proposals (+ 20261013120000_ai_proposals_revoked) — Infinity AI, Bloco 1, propostas
+-- ROLLBACK de 20261025120000_ai_proposals (+ 20261026120000_ai_proposals_revoked) — Infinity AI, Bloco 1, propostas
 -- SEM execução. Manual, junto com o rollback do CÓDIGO. Sequência (docs/AI_BLOCK1_PROPOSALS.md §6):
 --   1. desligue a preparação: interruptor `ai.proposals.enabled = false` (vale na hora para todas as instâncias) e,
 --      no próximo deploy, AI_PROPOSALS_ENABLED=false;
@@ -13,9 +13,9 @@
 -- ou qualquer estado fora dos três do Bloco 1 (sinal de que um bloco posterior está em uso — este rollback NÃO serve).
 BEGIN;
 DO $$ BEGIN
-  -- AI-05: a execução (20261016120000) depende desta tabela — reverta-a primeiro (ela recusa se já houve execução)
-  IF to_regclass('public._prisma_migrations') IS NOT NULL AND EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261016120000_ai_proposal_execution') THEN
-    RAISE EXCEPTION 'rollback recusado: reverta primeiro 20261016120000_ai_proposal_execution (docs/rollback/20261016120000_ai_proposal_execution.down.sql)';
+  -- AI-05: a execução (20261027120000) depende desta tabela — reverta-a primeiro (ela recusa se já houve execução)
+  IF to_regclass('public._prisma_migrations') IS NOT NULL AND EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261027120000_ai_proposal_execution') THEN
+    RAISE EXCEPTION 'rollback recusado: reverta primeiro 20261027120000_ai_proposal_execution (docs/rollback/20261027120000_ai_proposal_execution.down.sql)';
   END IF;
   IF to_regclass('public.ai_proposals') IS NOT NULL THEN
     LOCK TABLE "ai_proposals" IN ACCESS EXCLUSIVE MODE;
@@ -34,5 +34,5 @@ DROP TABLE IF EXISTS "ai_proposals";
 DELETE FROM "role_permissions" WHERE "permission_id" IN (SELECT "id" FROM "permissions" WHERE "code" IN ('ai.propose.products', 'ai.propose.inventory', 'ai.propose.promotions'));
 DELETE FROM "permissions" WHERE "code" IN ('ai.propose.products', 'ai.propose.inventory', 'ai.propose.promotions');
 DELETE FROM "settings" WHERE "key" = 'ai.proposals.enabled';
-DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261012120000_ai_proposals', '20261013120000_ai_proposals_revoked');
+DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261025120000_ai_proposals', '20261026120000_ai_proposals_revoked');
 COMMIT;

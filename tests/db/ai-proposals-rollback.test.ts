@@ -21,7 +21,7 @@ const base = new URL(process.env.DATABASE_URL!);
 const tmpName = `${base.pathname.slice(1)}_aiprb${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
-const DOWN = readFileSync(path.resolve("docs/rollback/20261012120000_ai_proposals.down.sql"), "utf8");
+const DOWN = readFileSync(path.resolve("docs/rollback/20261025120000_ai_proposals.down.sql"), "utf8");
 let c: PgClient;
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
   { env: { ...process.env, DATABASE_URL: tmpUrl }, stdio: "pipe", encoding: "utf8" });
@@ -47,8 +47,8 @@ const insertProposal = (cl: PgClient, status: string, expires: string) => cl.que
    VALUES ($1, gen_random_uuid(), 'entrada_estoque', 1, $2, '[]', '{}', '{}', '{}', '[]', '[]', repeat('a', 64), 'x', now() - interval '1 hour', ${expires},
      CASE WHEN $2 = 'awaiting_confirmation' THEN NULL ELSE now() END, CASE WHEN $2 = 'awaiting_confirmation' THEN NULL ELSE 'user' END)`, [userId, status]);
 const switchTo = (on: boolean) => c.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.proposals.enabled'`, [JSON.stringify(on)]);
-/** AI-05: a sequência documentada reverte PRIMEIRO a execução (20261016120000); os rollbacks do Bloco 1 recusam sem isso */
-const DOWN_EXEC = readFileSync(path.resolve("docs/rollback/20261016120000_ai_proposal_execution.down.sql"), "utf8");
+/** AI-05: a sequência documentada reverte PRIMEIRO a execução (20261027120000); os rollbacks do Bloco 1 recusam sem isso */
+const DOWN_EXEC = readFileSync(path.resolve("docs/rollback/20261027120000_ai_proposal_execution.down.sql"), "utf8");
 async function downExecution() {
   await c.query(`UPDATE settings SET value = 'false'::jsonb WHERE key = 'ai.actions.enabled'`);
   try { await c.query(DOWN_EXEC); return null; } catch (e) { await c.query("ROLLBACK").catch(() => undefined); return (e as Error).message; }
@@ -60,8 +60,8 @@ beforeAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}"`); await a.query(`CREATE DATABASE "${tmpName}"`); await a.end();
   deploy();
   c = new pg.Client({ connectionString: tmpUrl }); await c.connect();
-  // o Bloco 1 só é revertido depois da execução: o script dele recusa enquanto 20261016120000 estiver aplicada
-  expect(await runDown()).toMatch(/reverta primeiro 20261016120000/);
+  // o Bloco 1 só é revertido depois da execução: o script dele recusa enquanto 20261027120000 estiver aplicada
+  expect(await runDown()).toMatch(/reverta primeiro 20261027120000/);
   expect(await downExecution()).toBeNull();
   userId = (await one<{ id: string }>(c, `INSERT INTO users (email, password_hash, name, updated_at) VALUES ('rb.ia@teste.local', 'x', 'RB', now()) RETURNING id`)).id;
   await c.query(`INSERT INTO roles (code, name) VALUES ('admin', 'admin') ON CONFLICT DO NOTHING`);
@@ -79,7 +79,7 @@ afterAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}" WITH (FORCE)`); await a.end();
 });
 
-describe("rollback de 20261012120000_ai_proposals", () => {
+describe("rollback de 20261025120000_ai_proposals", () => {
   it("RECUSA com o interruptor de propostas ainda LIGADO — nada muda", async () => {
     const before = await snapshot();
     expect(await runDown()).toMatch(/desligue a preparação/);
@@ -118,7 +118,7 @@ describe("rollback de 20261012120000_ai_proposals", () => {
     const after = await snapshot();
     expect(after).toMatchObject({ table: null, perms: 0, grants: 0, setting: 0, migration: 0 });
     expect([after.audit, after.ledger, after.chat]).toEqual([before.audit, before.ledger, before.chat]);
-    deploy();                                                                   // reaplica (inclusive a execução, 20261016120000)
+    deploy();                                                                   // reaplica (inclusive a execução, 20261027120000)
     expect(await downExecution()).toBeNull();                                   // estado do Bloco 1 para as próximas provas
     const again = await snapshot();
     expect(again).toMatchObject({ table: "ai_proposals", perms: 3, setting: 1, migration: before.migration });
@@ -126,12 +126,12 @@ describe("rollback de 20261012120000_ai_proposals", () => {
   });
 });
 
-// Rollback ISOLADO de 20261013120000_ai_proposals_revoked (roda depois da reaplicação acima: tabela e as duas migrations de volta)
-describe("rollback de 20261013120000_ai_proposals_revoked", () => {
-  const DOWN_REVOKED = readFileSync(path.resolve("docs/rollback/20261013120000_ai_proposals_revoked.down.sql"), "utf8");
+// Rollback ISOLADO de 20261026120000_ai_proposals_revoked (roda depois da reaplicação acima: tabela e as duas migrations de volta)
+describe("rollback de 20261026120000_ai_proposals_revoked", () => {
+  const DOWN_REVOKED = readFileSync(path.resolve("docs/rollback/20261026120000_ai_proposals_revoked.down.sql"), "utf8");
   const state = async () => ({
     check: (await one<{ d: string }>(c, `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'ai_proposals_close_reason_chk'`)).d,
-    migration: (await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261013120000_ai_proposals_revoked'`)).n,
+    migration: (await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261026120000_ai_proposals_revoked'`)).n,
     rows: JSON.stringify((await c.query(`SELECT id, status, close_reason FROM ai_proposals ORDER BY id`)).rows),
   });
   const runRevokedDown = async () => { try { await c.query(DOWN_REVOKED); return null; } catch (e) { await c.query("ROLLBACK").catch(() => undefined); return (e as Error).message; } };

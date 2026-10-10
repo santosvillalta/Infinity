@@ -5,7 +5,7 @@
 --  3. `ai_proposals`: proposta do PRÓPRIO usuário. Só três estados existem neste bloco (CHECK): aguardando, expirada e
 --     cancelada — `executing`/`succeeded` são recusados pelo banco. Sem texto da conversa (só o vínculo, que vira NULL
 --     quando a conversa é apagada). Expira 15 min após o preparo; terminais são apagadas 30 dias depois (job purge-ai-history).
--- Idempotente. Rollback: docs/rollback/20261012120000_ai_proposals.down.sql.
+-- Idempotente. Rollback: docs/rollback/20261025120000_ai_proposals.down.sql.
 
 INSERT INTO "permissions" ("code") VALUES ('ai.propose.products'), ('ai.propose.inventory'), ('ai.propose.promotions') ON CONFLICT ("code") DO NOTHING;
 INSERT INTO "role_permissions" ("role_id", "permission_id")

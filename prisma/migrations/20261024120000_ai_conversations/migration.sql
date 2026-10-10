@@ -1,4 +1,4 @@
--- Infinity AI — conversas com histórico de 7 dias (aditiva; não edita 20261010120000_ai_chat).
+-- Infinity AI — conversas com histórico de 7 dias (aditiva; não edita 20261023120000_ai_chat).
 --  - `ai_conversations`: conversa do PRÓPRIO usuário (título curto tirado da 1ª pergunta já minimizada).
 --  - `ai_chat_requests.conversation_id`: cada interação pertence a uma conversa; excluir a conversa apaga as interações
 --    (CASCADE). Uma resposta atrasada não recria nada: o fechamento só ATUALIZA a linha, que já não existe.
@@ -6,7 +6,7 @@
 --    limitado de follow-up. Sem números nem texto de resposta.
 -- Retenção: cada interação expira 7 dias após a criação (expires_at, calculado pelo servidor; nunca renovado). O job
 -- `purge-ai-history` apaga interações vencidas e conversas sem conteúdo. Ledger de consumo e auditoria NÃO são tocados.
--- Rollback: docs/rollback/20261011120000_ai_conversations.down.sql.
+-- Rollback: docs/rollback/20261024120000_ai_conversations.down.sql.
 
 CREATE TABLE IF NOT EXISTS "ai_conversations" (
   "id"              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

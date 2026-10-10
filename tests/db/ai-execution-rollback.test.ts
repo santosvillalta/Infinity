@@ -1,5 +1,5 @@
 /**
- * Infinity AI — AI-05: ROLLBACK de schema da execução (20261016120000) num banco DESCARTÁVEL (`…_test`, removido no fim).
+ * Infinity AI — AI-05: ROLLBACK de schema da execução (20261027120000) num banco DESCARTÁVEL (`…_test`, removido no fim).
  * O rollback preferido é o FUNCIONAL (flags); o de schema só vale sem nenhuma execução. Prova: recusa com o interruptor
  * ligado, com evidência de execução e com efeito comercial marcado pela IA — sempre sem alteração parcial; no estado
  * limpo reverte e preserva auditoria, produtos e consumo; reaplicar funciona.
@@ -17,7 +17,7 @@ const base = new URL(process.env.DATABASE_URL!);
 const tmpName = `${base.pathname.slice(1)}_aiexrb${process.pid}_test`;
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpUrl = Object.assign(new URL(base.href), { pathname: `/${tmpName}` }).href;
-const DOWN = readFileSync(path.resolve("docs/rollback/20261016120000_ai_proposal_execution.down.sql"), "utf8");
+const DOWN = readFileSync(path.resolve("docs/rollback/20261027120000_ai_proposal_execution.down.sql"), "utf8");
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"], { env: { ...process.env, DATABASE_URL: tmpUrl }, stdio: "pipe", encoding: "utf8" });
 let c: PgClient; let userId = ""; let proposalId = "";
 const one = async <T,>(sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows[0] as T;
@@ -27,7 +27,7 @@ const state = async () => ({
   productCol: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'source_proposal_id'`)).n,
   perms: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM permissions WHERE code LIKE 'ai.execute.%'`)).n,
   settings: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM settings WHERE key IN ('ai.actions.enabled', 'ai.actions.paused')`)).n,
-  migration: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261016120000_ai_proposal_execution'`)).n,
+  migration: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name = '20261027120000_ai_proposal_execution'`)).n,
   proposals: JSON.stringify((await c.query(`SELECT id, status, close_reason FROM ai_proposals ORDER BY id`)).rows),
   audit: JSON.stringify((await c.query(`SELECT id, action FROM audit_logs ORDER BY id`)).rows),
   products: JSON.stringify((await c.query(`SELECT id, sku FROM products ORDER BY id`)).rows),
@@ -51,7 +51,7 @@ afterAll(async () => {
   await a.query(`DROP DATABASE IF EXISTS "${tmpName}" WITH (FORCE)`); await a.end();
 });
 
-describe("rollback de 20261016120000_ai_proposal_execution", () => {
+describe("rollback de 20261027120000_ai_proposal_execution", () => {
   it("RECUSA com a execução ainda ligada — nada muda", async () => {
     const before = await state();
     expect(await runDown()).toMatch(/desligue a execução/);

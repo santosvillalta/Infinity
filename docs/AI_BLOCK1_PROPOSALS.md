@@ -10,7 +10,7 @@
 |---|---|
 | Branch | `claude/infinity-ai-block1-proposals`, empilhada sobre `claude/infinity-ai-agent-architecture` (PR #17, `de3b77e`), que está sobre `claude/infinity-ai-r1` (PR #15, `96e0f9c`) |
 | Dependências não integradas | #15 e #17 abertos (sem merge no `main`). Nada copiado à mão de outras sessões |
-| Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `e8d483a` (com #14, #16, #18 e #8/R-38) → #15 `c23bd46` (inclui `requireCurrentUser` em `/admin/ia`; risco do patch do Next = R-44) → #17 `67bf24f` → #19 `854fc3a` |
+| Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `e8d483a` (com #14, #16, #18 e #8/R-38) → #15 `c23bd46` (inclui `requireCurrentUser` em `/admin/ia`; risco do patch do Next = R-41) → #17 `67bf24f` → #19 `854fc3a` |
 | Migrations com o mesmo timestamp | as da IA (`20261010…ai_chat`, `20261011…ai_conversations`, `20261012…ai_proposals`, `20261013…ai_proposals_revoked`) e as do R-38 (`20261010…`–`20261015…r38_*`) têm nomes distintos e nenhuma dependência cruzada; aplicam em ordem num banco vazio e também num banco que já tinha as da IA (provado no `_test`) |
 
 ## 1. Análise de impacto (feita antes de editar)
@@ -26,7 +26,7 @@
 | Tela | `src/components/admin/ai-proposal-card.tsx`, `ai-chat.tsx`, `ia/page.tsx` | cartão "Proposta — nenhuma alteração realizada" |
 | Permissões | `config/roles.ts` | `ai.propose.products`, `ai.propose.inventory`, `ai.propose.promotions` (só admin) |
 | Configuração | `config/ai.ts`, `config/env.ts` | `AI_PROPOSALS`, flag `AI_PROPOSALS_ENABLED` |
-| Banco | `prisma/migrations/20261012120000_ai_proposals`, `schema.prisma`, seed | tabela `ai_proposals` + permissões + interruptor |
+| Banco | `prisma/migrations/20261025120000_ai_proposals`, `schema.prisma`, seed | tabela `ai_proposals` + permissões + interruptor |
 | Job | `src/jobs/runner.ts` (`purge-ai-history`, já existente) | também expira e expurga propostas, em lote |
 
 **Services de leitura/prévia reutilizados (inspecionados contra efeito colateral)**
@@ -101,11 +101,11 @@ meio (permissão revogada, `costs.read` retirado, usuário desativado) ⇒ nada 
 A retenção acima vale só para propostas que NÃO produzem efeito. A retenção de evidências de execução (Bloco 2) precisa de decisão própria.
 
 ## 6. Migration e rollback
-`20261012120000_ai_proposals` (aditiva, idempotente): permissões + `role_permissions` (admin), interruptor `ai.proposals.enabled`, tabela `ai_proposals`.
+`20261025120000_ai_proposals` (aditiva, idempotente): permissões + `role_permissions` (admin), interruptor `ai.proposals.enabled`, tabela `ai_proposals`.
 - **Desligamento funcional** (sem tocar no schema): `AI_PROPOSALS_ENABLED=false` (deploy) ou interruptor `ai.proposals.enabled=false`
   (na hora). O planejador deixa de oferecer propostas; preparar de novo é recusado; cancelar e ver continuam funcionando.
-`20261013120000_ai_proposals_revoked` (aditiva): acrescenta o motivo de encerramento `revoked` (rollback próprio, fail-closed).
-- **Rollback de schema** (`docs/rollback/20261012120000_ai_proposals.down.sql`, reverte as duas migrations). Sequência:
+`20261026120000_ai_proposals_revoked` (aditiva): acrescenta o motivo de encerramento `revoked` (rollback próprio, fail-closed).
+- **Rollback de schema** (`docs/rollback/20261025120000_ai_proposals.down.sql`, reverte as duas migrations). Sequência:
   1. interruptor `ai.proposals.enabled = false` (na hora, todas as instâncias) e, no deploy seguinte, `AI_PROPOSALS_ENABLED=false`;
   2. esperar as propostas abertas expirarem (15 min) ou cancelá-las;
   3. backup; rodar o script.
@@ -118,9 +118,9 @@ A retenção acima vale só para propostas que NÃO produzem efeito. A retençã
   Provado em banco DESCARTÁVEL: recusa sem alteração parcial, rollback permitido nas condições acima e reaplicação.
 
 ## 7. Riscos residuais
-- Provider real NÃO homologado (R-41): a qualidade do plano para propostas só está provada com o simulador.
+- Provider real NÃO homologado (R-61): a qualidade do plano para propostas só está provada com o simulador.
 - A prévia não reserva nada: preço, custo, estoque e promoções podem mudar depois (o Bloco 2 terá de reconferir — §7.1 da arquitetura).
-- A minimização do motivo é por regex (R-43).
+- A minimização do motivo é por regex (R-63).
 - A conferência de evidência é LITERAL e conservadora: quantidade por extenso ("dez unidades"), dois números na frase da
   operação ("10 ou 20 unidades") ou uma correção sem o verbo da operação podem virar pergunta em vez de proposta. É o lado
   seguro (nunca uma proposta divergente); a experiência com o provider real precisa ser avaliada na homologação.
@@ -138,7 +138,7 @@ A retenção acima vale só para propostas que NÃO produzem efeito. A retençã
 | `tests/db/ai-proposals-review.test.ts` | revisão do PR #19 (cada caso falhava no `4478eae`): revogação de permissão de proposta, de `costs.read` ou desativação do usuário DURANTE o preparo (barreira real: LOCK em `products`) — no chat e ao preparar de novo; modelo que troca quantidade, SKU ou percentual, inventa motivo/rascunho, omite ou reduz a margem; follow-up legítimo; interação oculta não serve de evidência; cancelamento concorrente |
 | `tests/db/ai-proposals-review.test.ts` (bloco 2b, revisão 2) | cada caso falhava no `3a1a815`: dois números na mesma pergunta; número negado/de exemplo; quantidade, SKU, motivo, margem (15% × 25%), desconto e período de operação ANTERIOR; correção explícita no follow-up. Preservados: follow-up que completa só o motivo, nova operação na mesma conversa, "Nova conversa" sem herança, parâmetros gravados = prévia mostrada |
 | `tests/db/ai-proposals-atomic.test.ts` | falha da auditoria desfaz o cancelamento; falha do update não gera evento |
-| `tests/db/ai-proposals-rollback.test.ts` | banco descartável: recusa com interruptor ligado e com proposta válida (sem alteração parcial); corrida preparo × rollback; rollback permitido preservando auditoria, consumo e chat; reaplicação; rollback ISOLADO de `20261013120000_ai_proposals_revoked` (recusa com linha `revoked` sem alteração; sem dados incompatíveis volta ao CHECK antigo; reaplicação) |
+| `tests/db/ai-proposals-rollback.test.ts` | banco descartável: recusa com interruptor ligado e com proposta válida (sem alteração parcial); corrida preparo × rollback; rollback permitido preservando auditoria, consumo e chat; reaplicação; rollback ISOLADO de `20261026120000_ai_proposals_revoked` (recusa com linha `revoked` sem alteração; sem dados incompatíveis volta ao CHECK antigo; reaplicação) |
 | `src/modules/ai/agent/__tests__/ia-page-session.test.ts` | usuário desativado com sessão válida em `/admin/ia` ⇒ `/admin/login`, nada consultado (mesmo caminho do teste do PR #14) |
 
 ## 9. Decisões do dono aplicadas neste bloco
@@ -146,4 +146,4 @@ Permissão própria de preparo por domínio (só admin); validade de 15 min sem 
 terminais SEM efeito; lista inicial (rascunho de produto, entrada de estoque, promoção); margem mínima pedida BLOQUEIA (item
 abaixo ou não calculável); datas ambíguas exigem início e fim explícitos (nenhuma regra para "cinco dias"); ferramentas
 legadas de aliases fora do agente. **Continuam pendentes para o Bloco 2:** retenção das evidências de execução, regra de
-prazos relativos, homologação do provider real (R-41) e os pré-requisitos de §7.1/§7.2 da arquitetura.
+prazos relativos, homologação do provider real (R-61) e os pré-requisitos de §7.1/§7.2 da arquitetura.

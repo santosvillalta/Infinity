@@ -775,7 +775,7 @@ const saudeIntegracoes: ReadTool<typeof noArgs> = {
       { key: "atencao", label: "Itens com atenção", value: fmtInt(by("WARNING").length), kind: "count", family: "outro", period: per },
       { key: "prontos", label: "Itens prontos", value: fmtInt(by("READY").length), kind: "count", family: "outro", period: per },
       { key: "provedor_ia", label: "Provedor de IA", value: provider ? PROVIDER_LABEL[provider.id] ?? provider.id : "nenhum configurado", kind: "text", family: "outro" },
-      { key: "ia_homologada", label: "Provedor real de IA homologado", value: "não (risco R-41: validado só com o simulador)", kind: "text", family: "outro" },
+      { key: "ia_homologada", label: "Provedor real de IA homologado", value: "não (risco R-61: validado só com o simulador)", kind: "text", family: "outro" },
     ];
     const rows = [...by("BLOCKED"), ...by("WARNING")].map((c) => [lbl(readinessStatusLabels, c.status), c.area, c.label, c.detail, c.scope === "comercial" ? `pelo painel${c.action ? ` — ${c.action.label}` : ""}` : "técnico (infraestrutura)"]);
     return { title: "Saúde da operação e das integrações", period: { label: per }, metrics: m,

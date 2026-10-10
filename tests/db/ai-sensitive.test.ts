@@ -104,7 +104,7 @@ describe("AI-08 — nenhuma ação sobre áreas sensíveis", () => {
 });
 
 describe("AI-08 — saúde das integrações (só leitura, sem segredo)", () => {
-  it("exige settings.write; nunca devolve valor de segredo; informa o provedor de IA e o R-41", async () => {
+  it("exige settings.write; nunca devolve valor de segredo; informa o provedor de IA e o R-61", async () => {
     expect(toolsFor(await userWith(["ai.query", "finance.read"])).map((t) => t.name)).not.toContain("saude_integracoes");
     const secret = "APP_USR-segredo-que-nao-pode-sair-123456"; const prev = process.env.MP_ACCESS_TOKEN;
     process.env.MP_ACCESS_TOKEN = secret;
@@ -114,7 +114,7 @@ describe("AI-08 — saúde das integrações (só leitura, sem segredo)", () => 
       const json = JSON.stringify(o);
       expect(json).not.toContain(secret);
       expect(o.metrics.find((m) => m.key === "provedor_ia")?.value).toMatch(/fake|nenhum|simulador|Anthropic/);
-      expect(o.metrics.find((m) => m.key === "ia_homologada")?.value).toMatch(/R-41/);
+      expect(o.metrics.find((m) => m.key === "ia_homologada")?.value).toMatch(/R-61/);
       expect(Number(o.metrics.find((m) => m.key === "faltando")?.value)).toBeGreaterThan(0);   // banco de teste não está pronto para vender
     } finally { if (prev === undefined) delete process.env.MP_ACCESS_TOKEN; else process.env.MP_ACCESS_TOKEN = prev; }
   });

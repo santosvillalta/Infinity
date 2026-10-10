@@ -139,7 +139,7 @@ const sizeOk = (v: unknown, max: number) => Buffer.byteLength(canonicalJson(v)) 
  * Grava a proposta (ou devolve a já gravada para a mesma requisição). Tudo numa transação curta SEM chamada à IA:
  * trava do usuário → interruptor ainda ligado? → autorização ainda igual? → vence as próprias expiradas → limite de
  * ativas → (opcional) encerra a substituída → insere. Reconferir o interruptor AQUI fecha a corrida com o desligamento
- * (o rollback desliga e trava a tabela — docs/rollback/20261012120000_ai_proposals.down.sql).
+ * (o rollback desliga e trava a tabela — docs/rollback/20261025120000_ai_proposals.down.sql).
  */
 async function persist(user: SessionUser, tool: AnyProposalTool, ready: Ready, link: { requestKey: string; conversationId: string | null; chatRequestId: string | null; supersedes?: string }, now: Date) {
   const M = AI_PROPOSALS.maxBytes;

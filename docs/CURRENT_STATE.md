@@ -70,7 +70,7 @@ página de cada PR.
 | feito | #20, #21 | estado e regras de coordenação; R-71 (permissão ASSINADA e com prazo no cookie de pedido) | integrados em 10/10 (`a373155`, `afb71df`) |
 | feito | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada | integrado em 10/10 (`2e85f6c`); aprovação visual do dono registrada no PR |
 | 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
-| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` (`20261010`–`20261013`) para depois da última da `main` |
+| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **integração preparada, sem merge** em `claude/infinity-ai-integration` (main incorporada; riscos R-61–R-63; migrations `ai_*` renomeadas para `20261023`–`20261027`, depois da última da `main`) |
 | feito | #22, #11 | Dockerfile de produção; skill de revisão visual | integrados em 10/10 |
 
 Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#8, #11, #14, #16, #18, #22.

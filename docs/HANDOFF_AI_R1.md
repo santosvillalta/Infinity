@@ -104,7 +104,7 @@ não muda nada (não existe caminho de execução). Teste de integração prova 
 ### 1.10 Impactos e rollback
 Aditivo: permissão `ai.query`, tabelas `ai_chat_requests` e `ai_usage_reservations`, rota e página novas.
 Desligar sem deploy: setting `ai.chat.enabled=false`. Desligar no deploy: `AI_CHAT_ENABLED=false` (padrão).
-Rollback do schema: `docs/rollback/20261010120000_ai_chat.down.sql` (ver §5).
+Rollback do schema: `docs/rollback/20261023120000_ai_chat.down.sql` (ver §5).
 
 ## 2. O que a rodada entrega
 - **AI-00 (arquitetura/segurança/política):** permissão `ai.query`; flag de deploy `AI_CHAT_ENABLED` (padrão `false`) +
@@ -153,7 +153,7 @@ provedor informa.
 
 ## 5. Rollback
 1. Desligar sem deploy: `ai.chat.enabled = false` (botão na tela ou settings). Desligar no deploy: `AI_CHAT_ENABLED=false`.
-2. Código: reverter os commits da branch. 3. Schema: `docs/rollback/20261010120000_ai_chat.down.sql` — remove a
+2. Código: reverter os commits da branch. 3. Schema: `docs/rollback/20261023120000_ai_chat.down.sql` — remove a
    permissão, o setting e `ai_chat_requests`; **preserva** `ai_usage_reservations` (histórico de consumo) e a auditoria;
    recusa se houver consulta em andamento. A 23D.2 volta a contar pela auditoria (código anterior).
 
@@ -163,12 +163,12 @@ provedor informa.
 | AI-00, AI-01, AI-02 | **IMPLEMENTADO** |
 | Contrato de segurança, consumo e leitura | **VALIDADO COM FIXTURES** (provedor falso + `fixture`) |
 | CI | ver PR (preenchido no relatório final) |
-| Provedor real (Anthropic) | **HOMOLOGAÇÃO REAL PENDENTE** (R-41) — nunca chamado nesta rodada |
+| Provedor real (Anthropic) | **HOMOLOGAÇÃO REAL PENDENTE** (R-61) — nunca chamado nesta rodada |
 NÃO é requisito de lançamento; não encerra R-38, homologação do Mercado Pago nem Stage 27/NF-e.
 
 ## 7. Limitações conhecidas
-- Circuit breaker e abort imediato são por processo (R-42); orçamento e limites por usuário são do banco.
-- Minimização por padrão (regex) não reconhece todo dado pessoal (R-43).
+- Circuit breaker e abort imediato são por processo (R-62); orçamento e limites por usuário são do banco.
+- Minimização por padrão (regex) não reconhece todo dado pessoal (R-63).
 - Sem histórico diário de disponibilidade: "ruptura × vendas" é observação, não mede dias sem estoque.
 - "Itens" = ofertas vendidas (pacote conta 1); unidades-base aparecem só em ruptura × vendas.
 - Cancelamento entre instâncias é cooperativo (a consulta para no próximo ponto de checagem); a chamada externa em
@@ -179,7 +179,7 @@ NÃO é requisito de lançamento; não encerra R-38, homologação do Mercado Pa
 Arquitetura do agente operacional (propostas, confirmação, execução): [`AI_AGENT_ARCHITECTURE.md`](AI_AGENT_ARCHITECTURE.md). Bloco 1 (propostas com prévia, SEM execução) implementado: [`AI_BLOCK1_PROPOSALS.md`](AI_BLOCK1_PROPOSALS.md). Execução (Bloco 2) não iniciada.
 
 AI-03 (agente contextual por tela) em diante, somente com nova aprovação. Antes de ligar em qualquer ambiente real:
-homologação do adapter real (R-41), revisão LGPD do uso de provedor externo (R-08/R-43) e decisão deliberada sobre
+homologação do adapter real (R-61), revisão LGPD do uso de provedor externo (R-08/R-63) e decisão deliberada sobre
 `AI_CHAT_ENABLED`.
 
 ---
@@ -195,7 +195,7 @@ validação aceitava um número que aparecesse em QUALQUER lugar do contexto (in
 - `/admin/ia`: lista de conversas (últimos 7 dias, "Nova conversa"), sequência cronológica de perguntas e respostas com
   horário, carregamento/falha/cancelamento na própria mensagem, "Excluir conversa" (com confirmação), Enter envia.
 - Persistência no SERVIDOR: `ai_conversations` + `ai_chat_requests.conversation_id` (migration aditiva
-  `20261011120000_ai_conversations`). Abrir/recarregar lê do banco — **nenhuma chamada à IA, nenhum consumo**. Uma pergunta
+  `20261024120000_ai_conversations`). Abrir/recarregar lê do banco — **nenhuma chamada à IA, nenhum consumo**. Uma pergunta
   em andamento ao recarregar é retomada com a MESMA chave (sem nova chamada).
 - **Retenção:** cada interação expira **7 dias após a sua criação** (`expires_at`, calculado pelo servidor; abrir, polling ou
   refresh NÃO renovam). As telas só mostram o não vencido; o job `purge-ai-history` (runner existente, a cada hora, trava
@@ -245,7 +245,7 @@ Não é lucro: taxas, custo, frete real e imposto não são deduzidos.
 ### 9.5 Simulador (`fixture`)
 Reconhece um conjunto FECHADO (mês passado/atual/anterior com virada de ano, canal, "quantos pedidos", bruto/estornos,
 filas) e recusa o resto como fora do escopo — não finge entender. A tela mostra um aviso permanente de **modo de teste**.
-Respostas do simulador NÃO provam a qualidade do modelo real: **homologação real continua pendente (R-41)**.
+Respostas do simulador NÃO provam a qualidade do modelo real: **homologação real continua pendente (R-61)**.
 
 ### 9.6 Limitações desta rodada
 - A checagem de "indicador errado" é por vizinhança de palavras — barreira adicional; a garantia principal é a referência

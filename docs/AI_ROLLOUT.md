@@ -2,7 +2,7 @@
 
 > A Infinity AI **não faz parte do lançamento inicial da loja** (decisão do dono). Este documento diz como ligá-la depois,
 > por etapas, sem depender de deploy para desligar. Nada aqui foi feito em produção: tudo foi provado em banco descartável
-> (`*_test`) com provedor falso/simulador. O adapter real (Anthropic) **nunca foi chamado** — risco R-41 aberto até a §3.
+> (`*_test`) com provedor falso/simulador. O adapter real (Anthropic) **nunca foi chamado** — risco R-61 aberto até a §3.
 
 ## 1. Camadas de controle (da mais dura à mais fina)
 
@@ -12,7 +12,7 @@
 | Flags de deploy | `AI_CHAT_ENABLED`, `AI_PROPOSALS_ENABLED`, `AI_ACTIONS_ENABLED` (padrão `false`) | cada camada exige as anteriores; falso ⇒ a função nem aparece | sim |
 | Interruptores operacionais | settings `ai.chat.enabled`, `ai.proposals.enabled`, `ai.actions.enabled`, `ai.actions.paused` (lista de ações) — botões na tela **/admin/ia** | desligam na hora, sem deploy; erro ao ler ⇒ desligado (fail-closed) | não |
 | Permissões | `ai.query` (perguntar), `ai.propose.<domínio>` (preparar), `ai.execute.<domínio>` (executar) — por padrão só **admin** | relidas do banco a cada confirmação; mudança de permissão invalida a proposta (`perms_changed`) | não |
-| Limites | `AI_GUARDRAILS` (200 chamadas/dia, 3000/mês, 40/usuário/dia), 12 perguntas/hora/usuário, circuit breaker (3 falhas ⇒ 10 min) — `config/ai.ts` | contados no banco (valem para várias instâncias; breaker por processo — R-42) | só para mudar o valor |
+| Limites | `AI_GUARDRAILS` (200 chamadas/dia, 3000/mês, 40/usuário/dia), 12 perguntas/hora/usuário, circuit breaker (3 falhas ⇒ 10 min) — `config/ai.ts` | contados no banco (valem para várias instâncias; breaker por processo — R-62) | só para mudar o valor |
 
 **Nunca liberadas ao assistente, em nenhuma etapa:** estornos/reembolsos, pagamentos, nota fiscal, usuários/permissões,
 mensagens a clientes, logística externa, integrações/credenciais e exclusão de dados (`SENSITIVE_DOMAINS` em
@@ -25,7 +25,7 @@ Cada etapa só começa com a anterior estável por **pelo menos uma semana** e c
 | Etapa | Configuração | Quem | Para avançar |
 |---|---|---|---|
 | **0. Desligada** (padrão atual) | `AI_PROVIDER=none`, flags `false` | ninguém | — |
-| **1. Homologação R-41** | banco descartável, chave de teste do dono, `scripts/ai/homologate.ts` (§3) | dono | relatório APROVADO |
+| **1. Homologação R-61** | banco descartável, chave de teste do dono, `scripts/ai/homologate.ts` (§3) | dono | relatório APROVADO |
 | **2. Só consulta** | `AI_CHAT_ENABLED=true`; propostas desligadas | admin | ≤ 10% de respostas descartadas (`invalid_output`), 0 recusa indevida em pergunta legítima relatada, custo dentro do orçamento |
 | **3. Propostas sem execução** | `AI_PROPOSALS_ENABLED=true` | admin (`ai.propose.*`) | prévias conferidas à mão contra a tela própria em ≥ 20 propostas, sem divergência |
 | **4. Execução de risco baixo** | `AI_ACTIONS_ENABLED=true`, `ai.actions.enabled` ligado e `ai.actions.paused` = `entrada_estoque, promocao, preco_canal, status_pedido` | admin (`ai.execute.*`) | 0 `needs_review` sem explicação; 0 falha de reconferência inesperada |
@@ -34,7 +34,7 @@ Cada etapa só começa com a anterior estável por **pelo menos uma semana** e c
 Risco por ação (fonte: `ACTION_POLICY`): **B** = `rascunho_produto`, `editar_texto_produto`, `etapa_orcamento`;
 **M** = `entrada_estoque`, `promocao`, `preco_canal`, `status_pedido`; **A (não executável)** = `cancelar_pedido`.
 
-## 3. Homologação do provedor real (fecha R-41)
+## 3. Homologação do provedor real (fecha R-61)
 
 O dono coloca a chave **ele mesmo** num `.env` local (nunca no repositório, nunca em mensagem) e roda, num banco
 descartável recém-preparado:
@@ -81,15 +81,15 @@ da prévia, execução sem auditoria, falha repetida do mesmo código, consumo f
 | Parar propostas / consulta | /admin/ia → desligar propostas / consulta | imediato |
 | Desligar de vez | `AI_ACTIONS_ENABLED=false` (ou `AI_PROVIDER=none`) e redeploy | um deploy |
 | Desfazer um efeito | pela tela própria, como diz o cartão (`undo` da política): rascunho ⇒ arquivar; texto ⇒ nova edição (antes na auditoria); estoque ⇒ movimento inverso; promoção ⇒ cancelar/encerrar; preço ⇒ preço anterior (histórico); orçamento ⇒ mudar a etapa; status de pedido ⇒ não volta etapa (e-mail não se desfaz) | manual |
-| Esquema | `docs/rollback/20261016120000_ai_proposal_execution.down.sql` — **fail-closed**: recusa se o interruptor estiver ligado ou se houver qualquer evidência de execução ou marca de efeito. Os down scripts do Bloco 1 recusam enquanto a 20261016 estiver aplicada | janela de manutenção |
+| Esquema | `docs/rollback/20261027120000_ai_proposal_execution.down.sql` — **fail-closed**: recusa se o interruptor estiver ligado ou se houver qualquer evidência de execução ou marca de efeito. Os down scripts do Bloco 1 recusam enquanto a 20261027 estiver aplicada | janela de manutenção |
 
 Evidência de execução **não é apagada** pelo expurgo (decisão do dono): só propostas `expired`/`cancelled` são purgadas.
 
 ## 6. Limites conhecidos (honestos)
 
-- **R-41**: o adapter real nunca foi chamado; toda a validação usou provedor falso e o simulador.
-- **R-42**: circuit breaker e cancelamento imediato vivem na memória de cada processo.
-- **R-43**: a minimização de dado pessoal na pergunta é por padrões (não reconhece nome próprio).
+- **R-61**: o adapter real nunca foi chamado; toda a validação usou provedor falso e o simulador.
+- **R-62**: circuit breaker e cancelamento imediato vivem na memória de cada processo.
+- **R-63**: a minimização de dado pessoal na pergunta é por padrões (não reconhece nome próprio).
 - A recusa determinística de ordens sensíveis cobre a forma de ordem no início da frase; outras formas dependem do
   plano do modelo (que também recusa) — as duas camadas acrescentam a política do domínio.
 - Teste de carga feito com 12 usuários simultâneos no banco descartável; não substitui carga real (ver

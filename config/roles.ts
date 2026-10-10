@@ -11,16 +11,16 @@ export const permissions = [
   // Não concedem estorno, estoque, expedição nem fiscal: essas ações seguem nas próprias permissões e telas.
   "support.read", "support.reply", "support.manage",
   // Infinity AI R1: ABRIR a consulta por IA (somente leitura). Não concede dado nenhum: cada ferramenta exige a
-  // permissão do próprio dado (vendas, custo, pedidos, orçamentos…). Padrão: só admin (migration 20261010120000_ai_chat).
+  // permissão do próprio dado (vendas, custo, pedidos, orçamentos…). Padrão: só admin (migration 20261023120000_ai_chat).
   "ai.query",
   // Infinity AI — Bloco 1: PREPARAR proposta (prévia validada pelo servidor) por domínio. Não executa nada nem dá direito
   // a executar no futuro; cada proposta ainda exige `ai.query` e a permissão do dado. Padrão: só admin
-  // (migration 20261012120000_ai_proposals).
+  // (migration 20261025120000_ai_proposals).
   "ai.propose.products", "ai.propose.inventory", "ai.propose.promotions",
   // AI-06/07: preparar propostas de preço, pedido e orçamento (mesma regra: só prévia).
   "ai.propose.prices", "ai.propose.orders", "ai.propose.quotes",
   // AI-05..07: EXECUTAR uma proposta confirmada (decisão do dono: permissão própria, separada de preparar). Sempre junto
-  // com a permissão do domínio (ex.: products.write). Padrão: só admin (migration 20261016120000_ai_proposal_execution).
+  // com a permissão do domínio (ex.: products.write). Padrão: só admin (migration 20261027120000_ai_proposal_execution).
   "ai.execute.products", "ai.execute.inventory", "ai.execute.promotions", "ai.execute.prices", "ai.execute.orders", "ai.execute.quotes",
 ] as const;
 export type Permission = (typeof permissions)[number];

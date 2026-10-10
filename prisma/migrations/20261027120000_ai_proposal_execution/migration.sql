@@ -9,7 +9,7 @@
 --     de movimento de estoque com referência `ai_proposal` — uma proposta nunca gera dois efeitos.
 -- Nenhuma linha comercial existente é alterada (colunas novas são NULL). Idempotente.
 -- Rollback FUNCIONAL (preferido, sem tocar no schema): AI_ACTIONS_ENABLED=false e/ou `ai.actions.enabled=false`.
--- Rollback de schema: docs/rollback/20261016120000_ai_proposal_execution.down.sql (recusa se já houve execução).
+-- Rollback de schema: docs/rollback/20261027120000_ai_proposal_execution.down.sql (recusa se já houve execução).
 
 INSERT INTO "permissions" ("code") VALUES
   ('ai.execute.products'), ('ai.execute.inventory'), ('ai.execute.promotions'), ('ai.execute.prices'), ('ai.execute.orders'), ('ai.execute.quotes'),

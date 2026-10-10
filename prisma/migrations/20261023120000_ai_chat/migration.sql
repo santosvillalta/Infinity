@@ -2,7 +2,7 @@
 --  1. permissão `ai.query` (abrir a consulta; não concede dado algum) — só o papel admin por padrão;
 --  2. `ai_usage_reservations`: ledger de consumo da IA (orçamento compartilhado), gravado ANTES de cada chamada;
 --  3. `ai_chat_requests`: consulta (pergunta → resposta validada) isolada por usuário, retenção curta.
--- Idempotente. Rollback: docs/rollback/20261010120000_ai_chat.down.sql.
+-- Idempotente. Rollback: docs/rollback/20261023120000_ai_chat.down.sql.
 
 INSERT INTO "permissions" ("code") VALUES ('ai.query') ON CONFLICT ("code") DO NOTHING;
 INSERT INTO "role_permissions" ("role_id", "permission_id")

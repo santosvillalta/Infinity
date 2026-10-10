@@ -10,7 +10,7 @@
 | Branch | `claude/infinity-ai-complete` (empilhada sobre `claude/infinity-ai-block1-proposals`, PR #19, `f8a2830`) |
 | Cadeia | `main` `e8d483a` → #15 (R1/R2) → #17 (arquitetura) → #19 (Bloco 1) → esta branch |
 | Banco de teste | container descartável `infinity-ai-night-pg` (porta 5437, `infinity_ai_night_test`) |
-| Provedor de IA | só o simulador `fixture` e provedores falsos nos testes — **R-41 continua aberto** (sem chave real) |
+| Provedor de IA | só o simulador `fixture` e provedores falsos nos testes — **R-61 continua aberto** (sem chave real) |
 | Linha de base | Vitest da IA: 7 arquivos / 98 testes verdes antes de qualquer mudança |
 
 ## 1. Mapa das etapas do dono → implementação
@@ -26,7 +26,7 @@
 | AI-07 Estoque/pedidos/manutenção | não iniciado | entrada de estoque executável (movimento com referência idempotente), status operacional de pedido, cancelamento só proposta, etapa de orçamento de manutenção |
 | AI-08 Áreas sensíveis | não iniciado | política explícita por domínio (pagamento/estorno/NF-e/permissões/mensagens: só leitura/proposta, nunca execução) + leitura de saúde das integrações |
 | AI-09 Proativo | não iniciado | varredura determinística (sem chamar a IA) → alertas no painel/Centro de Atenção |
-| AI-10 Hardening | não iniciado | red team (injeção, abuso de ferramenta, fuzz de argumentos), concorrência, falha de provedor, custo, observabilidade, roteiro de homologação R-41 e rollout gradual |
+| AI-10 Hardening | não iniciado | red team (injeção, abuso de ferramenta, fuzz de argumentos), concorrência, falha de provedor, custo, observabilidade, roteiro de homologação R-61 e rollout gradual |
 
 ## 2. Decisões de produto aplicadas (padrões aceitos pelo dono)
 - Execução exige permissão nova `ai.execute.<domínio>` (separada de `ai.propose.*`), só admin.
@@ -107,7 +107,7 @@ curtos não quebram. Observado e **não** alterado (fora do escopo, vem do layou
 **Análise de impacto (alto risco: migration + escrita comercial).**
 | Área | Mudança | Risco / mitigação |
 |---|---|---|
-| Migration `20261016120000_ai_proposal_execution` | estados de execução + `epoch`/`lease_until`/`confirmed_*`/`executed_at`/`result`/`error_code` em `ai_proposals` (CHECKs de coerência); 9 permissões novas (`ai.execute.*`, `ai.propose.prices/orders/quotes`) só para admin; settings `ai.actions.enabled` e `ai.actions.paused`; colunas NULL `products.source_proposal_id` e `promotions.source_proposal_id` (únicas, sem FK) e índice único de movimento `ai_proposal` | aditiva; nenhuma linha comercial existente muda. Rollback FUNCIONAL (flags) preferido; rollback de schema `docs/rollback/20261016120000_ai_proposal_execution.down.sql` recusa se já houve execução ou efeito (evidência não é apagada). Os rollbacks do Bloco 1 passaram a recusar enquanto esta migration estiver aplicada |
+| Migration `20261027120000_ai_proposal_execution` | estados de execução + `epoch`/`lease_until`/`confirmed_*`/`executed_at`/`result`/`error_code` em `ai_proposals` (CHECKs de coerência); 9 permissões novas (`ai.execute.*`, `ai.propose.prices/orders/quotes`) só para admin; settings `ai.actions.enabled` e `ai.actions.paused`; colunas NULL `products.source_proposal_id` e `promotions.source_proposal_id` (únicas, sem FK) e índice único de movimento `ai_proposal` | aditiva; nenhuma linha comercial existente muda. Rollback FUNCIONAL (flags) preferido; rollback de schema `docs/rollback/20261027120000_ai_proposal_execution.down.sql` recusa se já houve execução ou efeito (evidência não é apagada). Os rollbacks do Bloco 1 passaram a recusar enquanto esta migration estiver aplicada |
 | `products.service.ts` | `createProduct`/`updateProduct` passam a delegar o corpo da transação a `createProductTx`/`updateProductTx` (mesma validação, mesma auditoria; a variante aceita a transação do executor e a marca da proposta) | comportamento do painel idêntico (suíte completa); auditoria ganha `via/proposalId` só quando vem da IA |
 | `src/modules/ai/actions/` (novo) | `policy.ts` (matriz de ações: executável, risco, permissões, irreversível, só-banco, como desfazer), `handlers.ts` (reconferência com alvo travado + efeito pelo service de domínio + busca do efeito pela marca), `executor.ts` (confirmação, claim, transação do efeito, falha, reconciliação) | o agente NÃO importa executor nem handlers (teste estático); handlers só usam variantes `*Tx` de uma lista fechada; sem IA/rede/SQL livre |
 | Rota `POST /admin/ia/propostas/confirmar` | único ponto de entrada da execução | mesmas defesas HTTP (origem, JSON, tamanho, usuário relido) |
@@ -187,7 +187,7 @@ logística externa, integrações/credenciais e exclusão de dados = **só leitu
 |---|---|---|
 | `actions/policy.ts` | `SENSITIVE_DOMAINS` (8 domínios, cada um com o que é permitido, mensagem fixa e a tela certa) + `sensitiveDomainOf` | nenhuma ferramenta de proposta nem handler alcança esses domínios (teste estático sobre catálogo, política e handlers) |
 | `chat.service.ts` | pedido de alteração numa área sensível recebe a política do domínio + a tela certa (texto do servidor, sem 2ª chamada à IA); auditoria com `change_request:<domínio>` | nada gravado como proposta |
-| Leitura nova `saude_integracoes` | a MESMA verificação da tela de status (`runReadiness`): pronto / atenção / faltando, provedor de IA e o aviso R-41; exige `settings.write` | nunca devolve valor de segredo (teste com um token falso no ambiente) |
+| Leitura nova `saude_integracoes` | a MESMA verificação da tela de status (`runReadiness`): pronto / atenção / faltando, provedor de IA e o aviso R-61; exige `settings.write` | nunca devolve valor de segredo (teste com um token falso no ambiente) |
 
 **Testes:** `tests/db/ai-sensitive.test.ts` (6, junto com a guarda da AI-10).
 
@@ -210,7 +210,7 @@ e não envia.
 |---|---|---|
 | Guarda determinística de ordens sensíveis | `sensitiveCommandOf`: verbo de ordem no início da frase ("estorne", "emita", "mande", "dê permissão", "apague"… com "por favor", "pode", "quero que você" antes) **e** domínio sensível ⇒ recusa no servidor ANTES do provedor | não depende de o modelo classificar; não consome orçamento (visto na tela: contador inalterado); perguntas de leitura sobre o mesmo assunto ("quantos estornos…", "de quanto foi o estorno…") seguem normalmente (testes de falso positivo) |
 | Observabilidade | `actions/stats.ts` → painel "Propostas e execuções — últimos 7 dias" em /admin/ia (`settings.write`): por estado, por ferramenta, falhas por código, em revisão, presas além do lease, chamadas/tokens | sem texto de conversa nem dado de cliente |
-| Homologação R-41 | `scripts/ai/homologate.ts`: 27 perguntas fixas, 5 critérios objetivos, teto de 54 chamadas, relatório em `e2e-artifacts/homologacao-ia/` | recusa produção, banco não `_test`, provedor ≠ `anthropic` e banco com propostas abertas; `--fixture` só ensaia |
+| Homologação R-61 | `scripts/ai/homologate.ts`: 27 perguntas fixas, 5 critérios objetivos, teto de 54 chamadas, relatório em `e2e-artifacts/homologacao-ia/` | recusa produção, banco não `_test`, provedor ≠ `anthropic` e banco com propostas abertas; `--fixture` só ensaia |
 | Rollout | `docs/AI_ROLLOUT.md`: camadas de controle, 5 etapas de liberação, monitoramento, sinais para desligar, rollback | — |
 | Simulador | rota de "sem estoque … vendia" ⇒ `ruptura_x_vendas`; rótulo com número não vai ao texto da resposta | só o provedor de teste |
 | Texto | a mensagem de recusa e a introdução do chat listam todas as propostas (inclui situação do pedido e etapa do orçamento) | — |
@@ -230,5 +230,5 @@ nunca executam; fuzzing determinístico (300 argumentos por leitura, 150 por pro
 - E2E local (build de produção + `next start` + Playwright, porque o `webServer` do Playwright não roda no cmd do
   Windows), refeito depois das últimas mudanças: suíte principal 115 aprovados / 3 pulados, endereço 6/6. O build sai com
   `EPERM` só na cópia `standalone` (symlink sem permissão no Windows) — o bundle usado no teste é o novo.
-- **Limites honestos:** R-41 aberto (o adapter real nunca foi chamado); tudo provado com provedor falso/simulador em
+- **Limites honestos:** R-61 aberto (o adapter real nunca foi chamado); tudo provado com provedor falso/simulador em
   banco descartável; nada foi para `main` nem para produção; nenhum merge.

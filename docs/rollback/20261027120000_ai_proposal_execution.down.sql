@@ -1,4 +1,4 @@
--- ROLLBACK de 20261016120000_ai_proposal_execution — Infinity AI, EXECUÇÃO confirmada (AI-05..AI-07). Manual, junto
+-- ROLLBACK de 20261027120000_ai_proposal_execution — Infinity AI, EXECUÇÃO confirmada (AI-05..AI-07). Manual, junto
 -- com o rollback do CÓDIGO.
 -- PREFERIDO: rollback FUNCIONAL, sem tocar no schema — interruptor `ai.actions.enabled = false` (na hora, todas as
 -- instâncias) e AI_ACTIONS_ENABLED=false no deploy seguinte. Desligar não desfaz nada já executado; o job de
@@ -47,5 +47,5 @@ DELETE FROM "role_permissions" WHERE "permission_id" IN (SELECT "id" FROM "permi
 DELETE FROM "permissions" WHERE "code" IN ('ai.execute.products', 'ai.execute.inventory', 'ai.execute.promotions', 'ai.execute.prices', 'ai.execute.orders', 'ai.execute.quotes',
   'ai.propose.prices', 'ai.propose.orders', 'ai.propose.quotes');
 DELETE FROM "settings" WHERE "key" IN ('ai.actions.enabled', 'ai.actions.paused');
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261016120000_ai_proposal_execution';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261027120000_ai_proposal_execution';
 COMMIT;

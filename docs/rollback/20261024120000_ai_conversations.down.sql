@@ -1,4 +1,4 @@
--- ROLLBACK de 20261011120000_ai_conversations (Infinity AI — histórico de conversas). Manual, junto com o rollback do CÓDIGO.
+-- ROLLBACK de 20261024120000_ai_conversations (Infinity AI — histórico de conversas). Manual, junto com o rollback do CÓDIGO.
 -- Antes: desligue a consulta (AI_CHAT_ENABLED=false ou ai.chat.enabled=false) e faça backup.
 -- Apaga o HISTÓRICO de conversas (texto de perguntas/respostas com retenção de 7 dias — não é dado comercial nem
 -- financeiro). PRESERVA o ledger de consumo (ai_usage_reservations) e a auditoria. FAIL-CLOSED se houver consulta em andamento.
@@ -15,5 +15,5 @@ ALTER TABLE "ai_chat_requests" DROP CONSTRAINT IF EXISTS "ai_chat_requests_plan_
 ALTER TABLE "ai_chat_requests" DROP COLUMN IF EXISTS "plan";
 ALTER TABLE "ai_chat_requests" DROP COLUMN IF EXISTS "conversation_id";
 DROP TABLE IF EXISTS "ai_conversations";
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261011120000_ai_conversations';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261024120000_ai_conversations';
 COMMIT;

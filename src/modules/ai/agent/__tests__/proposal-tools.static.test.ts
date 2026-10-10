@@ -82,7 +82,7 @@ describe("AI-05 — execução isolada no módulo actions, alcançada só pela c
   });
 
   it("o banco aceita os estados de execução e a evidência executada não é expurgada", () => {
-    const sql = read("prisma/migrations/20261016120000_ai_proposal_execution/migration.sql");
+    const sql = read("prisma/migrations/20261027120000_ai_proposal_execution/migration.sql");
     expect(sql).toMatch(/CHECK \("status" IN \('awaiting_confirmation', 'expired', 'cancelled', 'executing', 'succeeded', 'failed', 'needs_review'\)\)/);
     expect(code(read("src/modules/ai/agent/proposals.service.ts"))).toMatch(/status IN \('expired', 'cancelled'\) AND closed_at <=/);
   });
