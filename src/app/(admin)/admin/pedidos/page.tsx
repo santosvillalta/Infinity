@@ -46,14 +46,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Itens</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
       {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
         return (<TR key={o.id}>
-          <TD label="Nº"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
-          <TD label="Data"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
-          <TD label="Cliente">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
+          <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
+          <TD label="Data" m="meta"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
+          <TD label="Cliente" m="meta">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
           <TD label="Itens">{o._count.items}</TD>
           <TD label="Total">{formatBRL(o.totalCents)}</TD>
           <TD label="Pagamento">{p ? <span className="text-xs">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : "—"}</TD>
           <TD label="Envio"><span className="text-xs">{s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>
-          <TD label="Situação"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
+          <TD label="Situação" m="badge"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
     </TBody></DataTable>
     {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"
       description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}

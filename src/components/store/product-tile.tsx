@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Price } from "./ui";
+import { SafeImg } from "./safe-img";
 import type { TileArt, TileItem } from "./tile-model";
 
 /** Ilustração neutra de tipo de peça — usada quando não há foto. Não representa um produto específico. */
@@ -37,8 +38,8 @@ export function ProductTile({ item }: { item: TileItem }) {
     {/* no tema escuro o fundo clareia um pouco para peças escuras (placas, CIs) não sumirem */}
     <div className="relative aspect-[4/3] overflow-hidden rounded-t-[inherit] bg-st-soft dark:bg-[#2c2f36]">
       {item.imageUrl
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={item.imageUrl} alt={item.imageAlt ?? item.name} loading="lazy" decoding="async" className="st-zoom h-full w-full object-contain" />
+        ? <SafeImg src={item.imageUrl} alt={item.imageAlt ?? item.name} loading="lazy" decoding="async" className="st-zoom h-full w-full object-contain"
+          fallback={<ProductArt kind={item.art} className="st-zoom h-full w-full" />} />
         : <ProductArt kind={item.art} className="st-zoom h-full w-full" />}
       {item.demo && <span className="absolute left-3 top-3 rounded-full border border-dashed border-st-line-strong bg-st-surface/90 px-2 py-0.5 text-[0.7rem] font-medium text-st-muted">Exemplo</span>}
       <div className="st-product-more">

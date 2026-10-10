@@ -12,6 +12,7 @@ export const fabHiddenOn = (path: string | null) => !!path && HIDDEN_ON.some((p)
 export function WhatsAppFab({ href }: { href: string }) {
   const path = usePathname();
   if (fabHiddenOn(path)) return null;
+  // `st-wa`: no celular, sobe acima da barra de compra fixa da página de produto (globals.css)
   return (<a href={href} target="_blank" rel="noopener noreferrer" aria-label="Falar no WhatsApp"
-    className="fixed bottom-5 right-5 z-30 rounded-full bg-green-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:-translate-y-0.5">WhatsApp</a>);
+    className="st-wa fixed bottom-5 right-5 z-30 rounded-full bg-green-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:-translate-y-0.5">WhatsApp</a>);
 }

@@ -101,6 +101,10 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 - **Visual do orçamento** (#12/#13): aprovado pelo dono (registro no PR #12). **Visual do #9**: aprovado (~12:50 UTC).
 - **R-72 (resíduo)**: fazer "texto só depois do envio" (PR #26); visual aprovado pelo dono (~14:55 UTC, registro no PR #26).
 - **Merge autônomo com travas**: a autorização vigente do `START_HERE.md` §10.
+- **10/10, ~19:45 UTC:** #27 **mantido** (integrado fora da ordem; sem conflito nem dependência com o #25). **R-52: em
+  produção, recusar subir** sem a política de IP, com mensagem que diz a variável (PR do R-52); desenvolvimento, testes e
+  demonstração inalterados. **R-82 autorizado** com o critério de sempre. Bateria final e revisão do sistema valem para a
+  `main` atual; **antes do lançamento, refazê-las depois que o #29 (UI/UX) e a Infinity AI entrarem.**
 
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
@@ -111,9 +115,6 @@ Pendentes:
    teste (`RODAR_LOCAL.md`, integrado no PR #27).
 5. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
    confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
-6. **R-52 — produção sem política de IP:** recusar subir em produção com `CLIENT_IP_SOURCE=none`, ou só avisar no boot?
-   (hoje a prontidão marca BLOQUEADO, mas o app sobe). Um balde global de reserva não é recomendado (travaria as vendas).
-7. **#27 integrado fora da ordem** (antes do #25): manter (recomendado; sem conflito nem dependência) ou reverter.
 
 ## Ambiente de trabalho (o que NÃO está no repositório)
 - `.env` / `.env.test` são locais e gitignored; o banco de teste precisa terminar em `_test`.
