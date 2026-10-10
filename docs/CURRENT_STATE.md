@@ -5,9 +5,13 @@
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
 
 ## Referência
+- 10/10/2026: `main` = `e8d483a` (PR #8 — R-38 — integrado; CI pós-merge 38019711792 verde). A branch
+  `claude/checkout-pro-sessions` (PR #9, Checkout Pro DESLIGADO por padrão) incorporou essa `main` por merge commit;
+  base do PR #9 = `main`; migrations: 34 (as 4 do Checkout Pro, `20261016`–`20261019`, só na branch). PR #9 NÃO mergeado;
+  R-06 incompleto. O risco "Preferences API" do PR #9 passou de R-41 para R-50 (R-41 = patch do Next, da `main`).
 - 09/10/2026: `main` = `4026a89` (PR #16 backport do #418 via `patches/next@15.5.25.patch`; PR #18 `postgres:16` do
   ECR Public no CI; PR #14 `requireCurrentUser` nas páginas do painel). A branch `claude/affectionate-tesla-k1omga`
-  (PR #8, R-38) incorporou essa `main` por merge commit; migrations: 30 (nenhuma nova na `main`). PR #8 segue em revisão.
+  (PR #8, R-38) incorporou essa `main` por merge commit; migrations: 30 (nenhuma nova na `main`). PR #8 integrado depois (`e8d483a`).
 - 01/10/2026: `main` = `66800c9` (PR #6 skills do Codex, PR #7 Graphify no CLAUDE.md — só documentação). Trabalho em curso:
   branch `claude/affectionate-tesla-k1omga` (R-38 + 6 revisões do Codex; migrations novas 20261010–20261015: 30 no total).
 - 02/10/2026: branch `claude/checkout-pro-sessions` a partir de `f83fc48` (head do PR #8, não mergeado): Checkout Pro
