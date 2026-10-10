@@ -103,7 +103,7 @@ export function QuoteDetail({ q, backHref, whatsappUrl, contactHref }: { q: Cust
     <section aria-labelledby="itens-titulo" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6">
       <h3 id="itens-titulo" className="text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">{q.items.length === 1 ? "Item" : `Itens (${q.items.length})`}</h3>
       <ul className="mt-3 divide-y divide-st-line">{q.items.map((i, n) => (<li key={n} className="grid gap-1 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
-        <div className="min-w-0"><p className="break-words font-medium">{i.description}</p>
+        <div className="min-w-0">{i.description != null ? <p className="break-words font-medium">{i.description}</p> : <p className="font-medium text-st-muted">Item do pedido</p>}
           <p className="mt-0.5 text-sm text-st-muted tabular-nums">Quantidade: {i.quantity.toLocaleString("pt-BR")}{i.unitPriceCents != null ? ` · ${formatBRL(i.unitPriceCents)} cada` : ""}</p></div>
         <p className={`tabular-nums sm:text-right ${i.totalCents == null ? "text-st-muted" : "font-semibold"}`}>{i.totalCents != null ? formatBRL(i.totalCents) : "A definir"}</p>
       </li>))}</ul>
@@ -113,6 +113,9 @@ export function QuoteDetail({ q, backHref, whatsappUrl, contactHref }: { q: Cust
         <div className="flex justify-between gap-4 pt-1 text-base font-semibold"><dt>{t.label}</dt><dd className={`tabular-nums ${t.pending ? "font-normal text-st-muted" : ""}`}>{t.value}</dd></div>
       </dl>
       {(missingPrice || q.shippingCents == null) && st !== "converted" && <p className="mt-2 text-xs text-st-muted">{missingPrice ? "Há itens ainda sem preço; o total sai quando todos forem precificados." : "O frete é combinado com a equipe e não está incluído no total."}</p>}
+      {!q.textsVisible && <p className="mt-2 text-xs text-st-muted">{q.status === "rejected" || q.status === "expired"
+        ? "Por segurança, o que foi escrito no pedido (descrição dos itens e observações) não aparece nesta consulta, porque o orçamento não chegou a ser enviado."
+        : "Por segurança, o que foi escrito no pedido (descrição dos itens e observações) aparece aqui quando a equipe enviar o orçamento."}</p>}
     </section>
 
     {q.message && <section aria-labelledby="obs-titulo" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 sm:p-6">
