@@ -7,6 +7,7 @@
  *  R-85: segredo fraco ou de exemplo não sobe em produção;
  *  R-86: cobrança direta religada é BLOQUEADA em produção.
  */
+import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
@@ -16,7 +17,7 @@ import * as runtimeEnv from "@/lib/runtime-env";
 import { register } from "@/instrumentation";
 import { CheckoutProDisabledError, checkoutProOffered, openCheckoutSession, productionBlockers, setCheckoutProForTests } from "@/modules/payments/checkout-sessions.service";
 
-const KEY = Buffer.alloc(32, 7).toString("base64");
+const KEY = randomBytes(32).toString("base64");   // chave de verdade: bytes repetidos seriam "valor trivial"
 const SECRET = "Segredo-Forte-De-Teste-0123456789-abcdef";
 const PROD = { NODE_ENV: "production", APP_ENV: "", DATABASE_URL: "postgresql://x/y", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br",
   AUTH_URL: "https://loja.dominio-real.com.br", AUTH_SECRET: SECRET, APP_ENCRYPTION_KEY: KEY, CLIENT_IP_SOURCE: "x-real-ip", MP_HOMOLOGATED_AT: "2026-10-15" };
@@ -104,6 +105,24 @@ describe("R-85 — segredos na subida", () => {
     }
     expect(err({ ...PROD, NODE_ENV: "development", AUTH_SECRET: "curto" })).toBeNull();
     expect(err({ ...PROD, APP_ENV: "staging-demo", AUTH_SECRET: "curto" })).toBeNull();
+  });
+
+  it("revisão do PR #33: valor trivial é recusado; espaço ou quebra de linha nas pontas não (o app usa o valor aparado)", () => {
+    const err = fn<(e: Record<string, string>) => string | null>("productionSecretsError");
+    for (const [env, name] of [
+      [{ AUTH_SECRET: "a".repeat(32) }, "AUTH_SECRET"],
+      [{ AUTH_SECRET: "ab".repeat(20) }, "AUTH_SECRET"],
+      [{ APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") }, "APP_ENCRYPTION_KEY"],
+    ] as const) {
+      const msg = err({ ...PROD, ...env });
+      expect(msg, JSON.stringify(env)).toContain(name);
+      expect(msg).toContain("valor trivial");
+      for (const v of Object.values(env)) expect(msg).not.toContain(v);
+    }
+    // o `config/env.ts` apara o valor: recusar a chave com "\n" no fim levaria a trocar a chave e perder os tokens cifrados
+    expect(err({ ...PROD, APP_ENCRYPTION_KEY: `${KEY}\n`, AUTH_SECRET: ` ${SECRET}\n` })).toBeNull();
+    // 200 chaves e segredos como os do `openssl rand -base64 32` passam
+    for (let i = 0; i < 200; i++) expect(err({ ...PROD, AUTH_SECRET: randomBytes(32).toString("base64"), APP_ENCRYPTION_KEY: randomBytes(32).toString("base64") })).toBeNull();
   });
 
   describe("register()", () => {

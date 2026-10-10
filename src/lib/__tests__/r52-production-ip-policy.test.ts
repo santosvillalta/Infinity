@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clientIpPolicyBootError, isProductionRuntime } from "../runtime-env";
 import { isProductionRuntime as fromRuntimeGuard } from "../runtime-guard";
@@ -71,7 +72,7 @@ describe("register() — gancho de inicialização do servidor", () => {
   const saved = { ...process.env };
   afterEach(() => { process.env = { ...saved }; vi.restoreAllMocks(); });
   // segredos fortes fixos: este bloco testa só a política de IP (segredos na subida: R-85, tests/db/production-blockers.test.ts)
-  const SECRETS = { AUTH_SECRET: "Segredo-Forte-De-Teste-0123456789-abcdef", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+  const SECRETS = { AUTH_SECRET: "Segredo-Forte-De-Teste-0123456789-abcdef", APP_ENCRYPTION_KEY: randomBytes(32).toString("base64") };
   const run = async (env: Record<string, string | undefined>) => {
     process.env = { ...saved, APP_ENV: undefined, CLIENT_IP_SOURCE: undefined, ...SECRETS, ...env } as NodeJS.ProcessEnv;
     const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);

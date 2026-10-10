@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +22,7 @@ import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000002a2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 /** Valores sentinela: se aparecerem em qualquer saída, houve vazamento. */
 const SEGREDOS = { AUTH_SECRET: "SENTINELA-AUTH-SECRET-0123456789-abcdef", MP_ACCESS_TOKEN: "APP_USR-SENTINELA-TOKEN-999", MP_WEBHOOK_SECRET: "SENTINELA-WEBHOOK-777",
-  RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
+  RESEND_API_KEY: "re_SENTINELA_RESEND_555", APP_ENCRYPTION_KEY: randomBytes(32).toString("base64"), MP_PUBLIC_KEY: "APP_USR-PUB-SENTINELA" };
 const ENV_PRODUCAO = { DATABASE_URL: "postgresql://x", NEXT_PUBLIC_SITE_URL: "https://loja.dominio-real.com.br", AUTH_URL: "https://loja.dominio-real.com.br",
   EMAIL_FROM: "Loja <pedidos@dominio-real.com.br>", UPLOAD_DIR: "/data/uploads", CLIENT_IP_SOURCE: "x-real-ip", MP_HOMOLOGATED_AT: "2026-10-15", ...SEGREDOS };
 

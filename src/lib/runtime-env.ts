@@ -27,19 +27,26 @@ export function clientIpPolicyValid(env: RawEnv = process.env) {
  * contém não é segredo, mesmo com tamanho suficiente (ex.: o exemplo do `.env.example` com sufixo).
  */
 const PUBLIC_SECRET_MARKERS = ["change-me", "changeme", "dev-only", "[configurar", "example", "exemplo"];
+/** Menos caracteres diferentes que isso = valor trivial (ex.: 32 vezes "a"); um valor aleatório de 32 bytes tem dezenas. */
+const MIN_DISTINCT_CHARS = 10;
+const trivial = (v: string) => new Set(v).size < MIN_DISTINCT_CHARS;
 
 /** Problema do `AUTH_SECRET` para produção (null = serve). Nunca devolve o valor. */
-export function authSecretProblem(v: string | undefined): string | null {
-  if (!v || v.trim() === "") return "ausente";
+export function authSecretProblem(raw: string | undefined): string | null {
+  const v = (raw ?? "").trim();   // o app usa o valor sem espaços nas pontas (`config/env.ts`)
+  if (!v) return "ausente";
   if (v.length < 32) return "tem menos de 32 caracteres";
   if (PUBLIC_SECRET_MARKERS.some((m) => v.toLowerCase().includes(m))) return "valor de exemplo ou de desenvolvimento (público)";
+  if (trivial(v)) return "valor trivial (poucos caracteres diferentes)";
   return null;
 }
 
 /** Problema da `APP_ENCRYPTION_KEY` para produção (null = serve): base64 com pelo menos 32 bytes. Nunca devolve o valor. */
-export function encryptionKeyProblem(v: string | undefined): string | null {
-  if (!v || v.trim() === "") return "ausente";
+export function encryptionKeyProblem(raw: string | undefined): string | null {
+  const v = (raw ?? "").trim();   // idem: uma quebra de linha no fim não é chave inválida (trocar a chave perderia os tokens cifrados)
+  if (!v) return "ausente";
   if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(v) || Buffer.from(v, "base64").length < 32) return "formato inválido (esperado 32 bytes em base64)";
+  if (trivial(v)) return "valor trivial (poucos caracteres diferentes)";
   return null;
 }
 

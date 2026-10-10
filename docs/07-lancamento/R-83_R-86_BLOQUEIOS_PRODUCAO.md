@@ -120,3 +120,18 @@ Mais a prova real de subida (como no R-52) e as suítes de prontidão, Checkout 
   deve expor código interno;
 - `HOMOLOGACAO_R06.md` §2.2: além do `APP_ENV=homologation`, o `EMAIL_TRANSPORT=outbox` sai das opções (é recusado em runtime
   de produção, e o servidor de homologação é produção para as guardas) e a prontidão esperada lista os BLOQUEADOS corretos.
+
+## Revisão independente (10/10/2026, modelo Opus 5.5, SHA `5a9f350`)
+Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** — nenhum BLOQUEANTE nem ALTA (comentário no PR #33). Destino de cada achado:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| 1 | MÉDIA | `HOMOLOGACAO_R06.md` §11.2 dizia `CHECKOUT_PRO` WARNING "nunca BLOCKED" | **corrigido**: BLOCKED é o correto no servidor de homologação; proibido `staging-demo`/`e2e`/`test`/`development` ali (§2.2 e §11.2) |
+| 2 | BAIXA | `CHECKOUT_PRO.md` §5 sem a regra nova | **corrigido** |
+| 3 | BAIXA | R-86 bloqueia só a prontidão; o texto podia ser lido como trava no app | **texto corrigido** (CURRENT_STATE, LAUNCH_READINESS) e **resíduo registrado** no R-86 |
+| 4 | BAIXA | regra olhava o valor bruto; o app usa o aparado (chave com `\n` no fim era recusada) | **corrigido**: as duas regras aparam o valor; teste novo (`review-fixes.log`: antes falha, depois 11/11) |
+| 5 | BAIXA | valores triviais e segredos fixos dos testes não eram recusados | **corrigido em parte**: valor trivial (menos de 10 caracteres diferentes) é recusado; os segredos dos testes viram **resíduo** no R-85; as chaves fixas dos testes passaram a ser aleatórias |
+| 6 | BAIXA | resíduo do R-84 impreciso (o `server.js` força `NODE_ENV=production`) | **resíduo corrigido** no R-84 e no CURRENT_STATE |
+| 7 | BAIXA | `CHECKOUT_PRO` mostra o mesmo texto quando abre e quando recusa | **PR dos baixos (fila, item 7)**: muda texto da tela Status (aprovação do dono) |
+| 8 | BAIXA | falta teste de webhook/reconcile/jobs com a trava ativa e de pedido com sessão `open`/`unknown` | **PR dos baixos (item 7)** |
+| 9 | BAIXA (anterior ao PR) | `MP_HOMOLOGATED_AT` aceita data futura e dia inexistente | **PR dos baixos (item 7)** (os testes usam `2026-10-15` como data válida; mudar exige ajustá-los) |
