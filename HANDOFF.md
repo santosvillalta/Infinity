@@ -6,7 +6,17 @@
 >
 > **Última atualização:** 2026-10-10 13:20 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
-## 0. SESSÃO LOCAL ASSUMIU (2026-10-10 09:55 UTC)
+## 0. QUEM CONDUZ AGORA (atualizado 13:25 UTC)
+
+**12:50 UTC — a sessão da NUVEM voltou, a pedido do dono** ("continue de onde parou"), e conduz a fila. O dono, na
+nuvem: **aprovou o visual do #9** (registrado no PR #9) e **decidiu fazer o R-72 "aguardando análise"**. Pela trava do §1
+(autorização do dono de 10/10), a nuvem fez o merge do **#9 → `main` = `2e85f6c`** e integrou o trilho do orçamento
+(pushes em `claude/sec-01-quote-access` `a9be917`, `claude/quote-email-lookup` `9d8f7d0`,
+`claude/quote-request-experience` `90f0062`). **Sessão local: fique sem push nessas branches e na `main`.** As branches
+da sessão local (#24 `claude/r71-followup`, #25 `claude/r33-r57-trusted-ip`) a nuvem trata como próximas da fila, com
+revisão independente; não faça push nelas enquanto a nuvem estiver ativa (veja a tabela "Retomada" no fim).
+
+### Histórico: sessão local assumiu (2026-10-10 09:55 UTC)
 
 A sessão na nuvem ficou **2 h sem nenhuma atividade no GitHub** (última: 07:46 UTC). A sessão LOCAL "Arquiteto chat
 continuidade" (computador do dono) assumiu a fila a pedido do dono. **Se a sessão da nuvem voltar: não faça push nas
@@ -149,9 +159,11 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
    analisado (`new_`) aparece só como "aguardando análise", sem os textos (mensagem/itens descritos pelo visitante), até a
    equipe abrir (`in_progress`). PR próprio a partir da `main` com o trilho: teste antes/depois, análise de impacto, revisão,
    capturas para **aprovação visual do dono** antes do merge.
-3. **R-33/R-57** (branch local `ip-trusted`, `wt-ip`): refazer sobre a `main` final (cherry-pick do diff), testes, PR, revisão, CI, merge.
-4. **PR de acompanhamento do R-71** (baixos): tipo verificado em `OrderAccess.ownedOrderIds`, testes de borda, nota do
-   `ttlDays`, comando no log de evidência.
+3. **#25 R-33/R-57** (aberto pela sessão local; base = branch do #13): depois do trilho, base → `main`, `git merge
+   origin/main` (conflito provável com a auditoria de recusas do `90f0062` em `quotes.service.ts`/`maintenance.service.ts`
+   e com `api/manutencao`), comparar com o rascunho da nuvem (`wt-ip`, `f4dd360`+diff não commitado: analytics,
+   `limitKey` do login), revisão independente, CI, merge.
+4. **#24 acompanhamento do R-71** (aberto pela sessão local, base `main`): revisão independente, CI, merge.
 5. **Demo Docker:** `claude/local-demo-docker` (`f9c977f`, só arquivos novos) sobre a `main` final; `RODAR_LOCAL.md`: usar
    `http://localhost:3000` (não `127.0.0.1`: Origin), linhas novas no roteiro (reserva vencida → nova separação de 30 min;
    orçamento → pedido → pagamento). PR, CI, merge; validar com Docker (subir `dockerd` de novo).
@@ -264,3 +276,6 @@ Plano desta retomada (sem merge):
 3. PR de acompanhamento do R-71 (§3 5c), a partir da `main`.
 4. Refazer o rascunho R-33/R-57 (a branch `ip-trusted` ficou só na nuvem e se perdeu).
 5. Relatório da manhã ao dono + painel.
+| 12:50 | (nuvem) Dono de volta: visual do #9 aprovado; R-72 "aguardando análise" decidido (fazer) | — |
+| 12:58 | (nuvem) Merge do #9 pela trava (CI verde `2085604`, E2E 3 suítes, revisão APROVADO, visual registrado) | `main` = `2e85f6c` |
+| 13:15 | (nuvem) Trilho integrado com a `main`: #10 `a9be917` (Vitest 1496/1496), #12 `9d8f7d0`, #13 `90f0062` (+ teste orçamento→Checkout Pro, auditoria das recusas) | CI e conferência do revisor rodando |
