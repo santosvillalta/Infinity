@@ -11,6 +11,7 @@ import { privateRoot } from "@/integrations/storage/local/local-private-storage"
 import { uploadRoot } from "@/integrations/storage/local/local-storage";
 import { ingestBrowserEvent, recordServerEvent, resetAnalyticsCacheForTests } from "@/modules/analytics/collect";
 import { POST } from "@/app/api/manutencao/route";
+import { env } from "@config/env";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-000000000004", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const semPermissao: SessionUser = { id: "00000000-0000-4000-8000-000000000005", email: "b@x", name: "b", roles: [], permissions: [] };
@@ -116,12 +117,18 @@ describe("24A.4 — rota pública: CSRF, tamanho, bot e rate limit", () => {
     const r = await POST(new Request(url, { method: "POST", body: "x", headers: { origin: "http://localhost:3000", "content-type": "multipart/form-data; boundary=x", "content-length": String(30 * 1024 * 1024) } }));
     expect(r.status).toBe(413);
   });
-  it("honeypot preenchido → recusado; depois de 5 tentativas no IP → 429", async () => {
-    const h = { origin: "http://localhost:3000", "x-forwarded-for": "203.0.113.9" };
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) codes.push((await post(h, { website: "http://spam", payload: "{}" })).status);
-    expect(codes.slice(0, 5)).toEqual([400, 400, 400, 400, 400]);
-    expect(codes[5]).toBe(429);
+  it("honeypot preenchido → recusado; depois de 5 tentativas no IP CONFIÁVEL → 429, mesmo trocando o X-Forwarded-For", async () => {
+    // revisão do trilho (A2): a chave era o 1º valor do X-Forwarded-For, que o visitante troca a cada envio. Com a política
+    // do deploy (proxy que ACRESCENTA o IP real à direita), só a cauda conta.
+    const policy = env as { CLIENT_IP_SOURCE: string; TRUSTED_PROXY_HOPS: number };
+    const saved = { CLIENT_IP_SOURCE: policy.CLIENT_IP_SOURCE, TRUSTED_PROXY_HOPS: policy.TRUSTED_PROXY_HOPS };
+    Object.assign(policy, { CLIENT_IP_SOURCE: "x-forwarded-for", TRUSTED_PROXY_HOPS: 1 });
+    try {
+      const codes: number[] = [];
+      for (let i = 0; i < 6; i++) codes.push((await post({ origin: "http://localhost:3000", "x-forwarded-for": `198.51.100.${i}, 203.0.113.9` }, { website: "http://spam", payload: "{}" })).status);
+      expect(codes.slice(0, 5)).toEqual([400, 400, 400, 400, 400]);
+      expect(codes[5]).toBe(429);
+    } finally { Object.assign(policy, saved); }
   });
 });
 

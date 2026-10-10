@@ -220,10 +220,14 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   if (blockers.length) throw new CheckoutProDisabledError(`production_blocked:${blockers.join(",")}`);
   const gateway = checkoutProGatewayFor(setup.expected.environment);
   const now = o.now ?? new Date();
-  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, totalCents: true, customerSnapshot: true } });
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, status: true, totalCents: true, customerSnapshot: true, shippingSelected: true } });
   if (!order) throw new NotFoundError("Pedido");
   if (order.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");
   if (order.totalCents <= 0) throw new ConflictError("Este pedido não tem valor a pagar online. Fale conosco.", "payment");
+  // R-73: frete "a combinar" (pedido de orçamento antigo, ou checkout com `allow_unquoted_shipping` ligado) — o total não
+  // tem o frete e o pedido não tem edição de frete: pagar só a mercadoria, nunca
+  if ((order.shippingSelected as { priceStatus?: unknown } | null)?.priceStatus === "not_quoted")
+    throw new ConflictError("O frete deste pedido ainda não foi definido, então o pagamento online não está disponível. Fale conosco pelo WhatsApp para combinar o frete e concluir a compra.", "shipping");
   const methods: CheckoutProMethod[] = [...checkoutProConfig.methods];
 
   const claimed = await db.$transaction(async (tx) => {

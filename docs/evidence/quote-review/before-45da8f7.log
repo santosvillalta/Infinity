@@ -1,0 +1,96 @@
+# ANTES — código de 45da8f7 em checkout.service.ts (A1) e quote-access.ts (A4); demais correções já aplicadas
+# 2026-10-10T06:19:37Z
+
+ RUN  v2.1.9 <worktree>
+
+stdout | tests/db/quote-review-fixes.test.ts
+
+stdout | tests/db/quote-review-fixes.test.ts > A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`quote_id`)
+
+ ❯ tests/db/quote-review-fixes.test.ts (8 tests | 3 failed) 1793ms
+   × A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 191ms
+     → expected [ 4975 ] to deeply equal [ 1 ]
+   × A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido 126ms
+     → 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`quote_id`)
+   × A4 — permissão de orçamento em cookie: entrada forjada não esconde a válida > válida continua valendo ao lado de uma forjada com prazo maior; forjada sozinha não vale 2ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento
+AssertionError: expected [ 4975 ] to deeply equal [ 1 ]
+
+- Expected
++ Received
+
+  Array [
+-   1,
++   4975,
+  ]
+
+ ❯ tests/db/quote-review-fixes.test.ts:81:54
+     79|     const quote = await db.quote.findUniqueOrThrow({ where: { id: quot…
+     80|     // a verdade financeira coincide: pedido = orçamento (itens e tota…
+     81|     expect(order.items.map((i) => i.unitPriceCents)).toEqual(quote.ite…
+       |                                                      ^
+     82|     expect(order.totalCents).toBe(quote.totalCents);
+     83|     // a edição esperou a conversão (não terminou antes) e, ao seguir,…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido
+PrismaClientKnownRequestError: 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`quote_id`)
+ ❯ Wn.handleRequestError ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ db.$transaction.isolationLevel src/modules/checkout/checkout.service.ts:366:19
+    364|     const shippingStatus = quote.shippingCents == null ? "not_quoted" …
+    365|     const customer = await upsertCustomer(tx, input as CheckoutInput, …
+    366|     const order = await tx.order.create({ data: {
+       |                   ^
+    367|       channelId: site.id, customerId: customer.id, status: "awaiting_p…
+    368|       subtotalCents, discountCents, shippingCents, taxCents: 0, totalC…
+ ❯ Proxy._transactionWithCallback ../../../../../../home/user/Infinity/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Module.placeOrderFromQuote src/modules/checkout/checkout.service.ts:341:15
+ ❯ tests/db/quote-review-fixes.test.ts:91:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/quote-review-fixes.test.ts > A4 — permissão de orçamento em cookie: entrada forjada não esconde a válida > válida continua valendo ao lado de uma forjada com prazo maior; forjada sozinha não vale
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/quote-review-fixes.test.ts:139:55
+    137|     const [, exp] = valid.split(".");
+    138|     const forged = `${quote.id}.${Number(exp) + 10}.${"x".repeat(43)}`;
+    139|     expect(grantMatches(`${forged},${valid}`, quote)).toBe(true);
+       |                                                       ^
+    140|     expect(grantMatches(`${valid},${forged}`, quote)).toBe(true);
+    141|     expect(grantMatches(forged, quote)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+   Start at  06:19:38
+   Duration  3.50s (transform 877ms, setup 43ms, collect 1.40s, tests 1.79s, environment 0ms, prepare 53ms)
+

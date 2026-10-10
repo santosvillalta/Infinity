@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
@@ -324,21 +324,30 @@ export const quoteOrderSchema = checkoutInputSchema.omit({ shippingOptionId: tru
  * Idempotente por `orders.quoteId` (único): converter duas vezes devolve o mesmo pedido.
  */
 export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: { userId?: string } = {}): Promise<CheckoutResult> {
+  if (!z.string().uuid().safeParse(quoteId).success) throw new NotFoundError("Orçamento");
   const existing = await db.order.findUnique({ where: { quoteId }, select: { id: true, number: true, totalCents: true } });
   if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
-
-  const quote = await db.quote.findUnique({ where: { id: quoteId }, include: { items: { include: { offer: { include: { product: true } } } } } });
-  if (!quote) throw new NotFoundError("Orçamento");
-  if (quote.status !== "accepted") throw new ValidationError("Só orçamentos aceitos pelo cliente viram pedido.", "status");
-  if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
-  if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
-  if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
-
-  const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
   const now = new Date();
 
-  const out = await db.$transaction(async (tx) => {
+  const out = await db.$transaction(async (tx): Promise<CheckoutResult> => {
+    // Revisão do trilho (A1): trava a LINHA do orçamento e lê itens/preços DENTRO da transação. Edição do painel e resposta do
+    // cliente travam a mesma linha: esperam esta conversão (e depois a encontram convertida) ou terminam antes (e esta lê o
+    // valor novo) — o pedido nunca sai com valores diferentes do orçamento. Conversão concorrente (clique duplo, outra aba)
+    // espera aqui e devolve o MESMO pedido, em vez de esbarrar no índice único de `orders.quote_id`.
+    const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM quotes WHERE id = ${quoteId}::uuid FOR UPDATE`;
+    if (!locked.length) throw new NotFoundError("Orçamento");
+    const already = await tx.order.findUnique({ where: { quoteId }, select: { id: true, number: true, totalCents: true } });
+    if (already) return { orderId: already.id, orderNumber: String(already.number), totalCents: already.totalCents, reused: true };
+    const quote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId }, include: { items: { include: { offer: { include: { product: true } } } } } });
+    if (quote.status !== "accepted") throw new ValidationError("Só orçamentos aceitos pelo cliente viram pedido.", "status");
+    if (quote.items.length === 0) throw new CheckoutBlockedError(["Orçamento sem itens."]);
+    if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
+    if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
+    // R-73: com o Checkout Pro como única forma de pagamento, frete "a combinar" viraria pedido pago SEM o frete — define antes
+    if (quote.shippingCents == null) throw new CheckoutBlockedError(["Defina o frete do orçamento antes de converter (use 0 se o frete ficar por conta do cliente ou for retirada)."]);
+    const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
+
     const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
     await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
 
@@ -360,15 +369,15 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     }
 
     const discountCents = Math.min(quote.discountCents, subtotalCents);
-    const shippingCents = quote.shippingCents ?? 0;
-    const shippingStatus = quote.shippingCents == null ? "not_quoted" : quote.shippingCents === 0 ? "free" : "quoted";
+    const shippingCents = quote.shippingCents;
+    const shippingStatus = shippingCents === 0 ? "free" : "quoted";
     const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
     const order = await tx.order.create({ data: {
       channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id,
       subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents: subtotalCents - discountCents + shippingCents,
       customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document ?? quote.document },
       shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },
-      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: quote.shippingCents == null ? "A combinar após a confirmação" : "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: shippingStatus === "not_quoted" },
+      shippingSelected: { provider: "quote", serviceCode: "negotiated", displayName: "Frete acordado no orçamento", costCents: shippingCents, priceStatus: shippingStatus, etaDays: null, estimated: true, provisional: false },
       notesCustomer: input.notes ?? quote.message ?? null,
       items: { createMany: { data: items } },
     } });
@@ -383,7 +392,9 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
     }
 
-    await tx.quote.update({ where: { id: quote.id }, data: { status: "converted" } });
+    // SEC-01/F4: só converte se ainda está aceito (recusa/expiração concorrentes desfazem a transação inteira, pedido incluso)
+    const converted = await tx.quote.updateMany({ where: { id: quote.id, status: "accepted" }, data: { status: "converted" } });
+    if (converted.count !== 1) throw new ConflictError("O orçamento mudou durante a conversão (não está mais aceito). Recarregue e confira.", "status");
     await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "quote.converted", entityType: "quote", entityId: quote.id,
       before: { status: quote.status }, after: { status: "converted", orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents } }, tx);
     await audit({ actorType: actor.userId ? "user" : "system", actorId: actor.userId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
@@ -392,6 +403,6 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     return { orderId: order.id, orderNumber: String(order.number), totalCents: subtotalCents - discountCents + shippingCents, reused: false };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
 
-  await sendOrderEmail(out.orderId, "order_placed").catch(() => undefined);
+  if (!out.reused) await sendOrderEmail(out.orderId, "order_placed").catch(() => undefined);
   return out;
 }
