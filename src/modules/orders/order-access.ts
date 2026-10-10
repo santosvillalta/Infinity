@@ -15,7 +15,15 @@ import { customerAccount } from "@config/customer-account";
 import { accessGrantMac } from "@/lib/access-grant";
 
 const C = customerAccount.orderAccess;
-export type OrderAccess = { ownedOrderIds?: string[]; customerId?: string | null };
+declare const verifiedGrant: unique symbol;
+/**
+ * Id de pedido cuja permissão do cookie JÁ foi conferida (assinatura + prazo). Só `parseOwnedOrders` produz um: o tipo
+ * impede passar `string`/`string[]` cru (da URL, de um formulário ou do cookie sem conferir) como prova de posse. Não barra
+ * `any` nem o id dado a `addOwnedOrder` (que EMITE permissão) — por isso `addOwnedOrder` só é chamada onde a posse foi
+ * provada (teste `__tests__/order-access-callers.test.ts`).
+ */
+export type VerifiedOrderId = string & { readonly [verifiedGrant]: true };
+export type OrderAccess = { ownedOrderIds?: readonly VerifiedOrderId[]; customerId?: string | null };
 export const ORDERS_COOKIE = C.cookie;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** id (UUID minúsculo) . expiração (segundos, 10 dígitos) . HMAC-SHA256 base64url (43 caracteres ASCII). Nada além. */
@@ -61,8 +69,8 @@ export async function canAccessOrder(orderId: string, access: OrderAccess): Prom
 }
 
 /** Pedidos que este navegador pode abrir: só os de permissão válida (assinatura conferida aqui), no máximo `maxOrders`. */
-export function parseOwnedOrders(raw: string | undefined | null, nowMs = Date.now()): string[] {
-  return parseGrants(raw, nowMs).map((g) => g.orderId).slice(-C.maxOrders);
+export function parseOwnedOrders(raw: string | undefined | null, nowMs = Date.now()): VerifiedOrderId[] {
+  return parseGrants(raw, nowMs).map((g) => g.orderId as VerifiedOrderId).slice(-C.maxOrders);
 }
 
 /** Novo valor do cookie com a permissão deste pedido (renovada, vai para o fim); mantém só permissões válidas. */

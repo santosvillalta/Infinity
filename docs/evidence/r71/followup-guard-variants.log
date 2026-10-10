@@ -1,0 +1,45 @@
+# R-71 — teste estático de quem emite permissão de pedido: desvios × lógica do teste
+# sonda: réplica literal da lógica de src/modules/orders/__tests__/order-access-callers.test.ts sobre uma CÓPIA de src/,
+# um desvio por vez. PASSA = o teste fica verde (desvio NÃO pego); FALHA = o teste pega o desvio.
+
+## ANTES (lógica de ac07717: procura a chamada "addOwnedOrder(", pula pastas generated/ e __tests__, só .ts/.tsx)
+baseline: PASSA
+A import com alias: PASSA
+B import * as OA; OA.addOwnedOrder(: FALHA (pego)
+C passada como valor (const f = addOwnedOrder): PASSA
+C2 valor em reduce(addOwnedOrder, raw): PASSA
+D reexport com alias + chamada: PASSA
+E reexport simples + chamada: FALHA (pego)
+F chamada em .tsx: FALHA (pego)
+G addOwnedOrder.call(: PASSA
+H nova action exportada em arquivo PERMITIDO: PASSA
+I wrapper exportado em order-access.ts: PASSA
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pego)
+K chamada em .js: PASSA
+L pasta de rota chamada generated/: PASSA
+M addOwnedOrder?.(: PASSA
+N chamada multilinha addOwnedOrder\n(: FALHA (pego)
+
+## DEPOIS (lógica final: conta toda menção de addOwnedOrder, accessGrantMac e serverSecret em src/ — exceto o client do
+## Prisma e arquivos *.test.* — com contagem exata por arquivo, e fixa as exportações dos 2 arquivos "use server" e de
+## order-access.ts). X1–X4: desvios achados na conferência de 1f52921 (helper local, accessGrantMac, serverSecret, sign).
+baseline: PASSA
+A import com alias: FALHA (pego)
+B import * as OA; OA.addOwnedOrder(: FALHA (pego)
+C passada como valor (const f = addOwnedOrder): FALHA (pego)
+C2 valor em reduce(addOwnedOrder, raw): FALHA (pego)
+D reexport com alias + chamada: FALHA (pego)
+E reexport simples + chamada: FALHA (pego)
+F chamada em .tsx: FALHA (pego)
+G addOwnedOrder.call(: FALHA (pego)
+H nova action exportada em arquivo PERMITIDO: FALHA (pego)
+I wrapper exportado em order-access.ts: FALHA (pego)
+J só comentário 'addOwnedOrder(…)' em outro arquivo: FALHA (pego)
+K chamada em .js: FALHA (pego)
+L pasta de rota chamada generated/: FALHA (pego)
+M addOwnedOrder?.(: FALHA (pego)
+N chamada multilinha addOwnedOrder\n(: FALHA (pego)
+X1 action nova no arquivo liberado usando helper local (contagem de addOwnedOrder igual): FALHA (pego)
+X2 assinatura direta com accessGrantMac em arquivo novo: FALHA (pego)
+X3 HMAC manual com serverSecret em arquivo novo: FALHA (pego)
+X4 função exportada nova em order-access.ts usando o sign local: FALHA (pego)
