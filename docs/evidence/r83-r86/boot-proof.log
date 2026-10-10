@@ -1,0 +1,44 @@
+# R-85 — prova real de subida (next build + next start; NODE_ENV=production; CLIENT_IP_SOURCE=x-real-ip; segredos fortes gerados na hora)
+# 2026-10-10T21:03Z · código: branch claude/production-blockers (main df99680/1b568e7 + correção) · Windows 11, Node v22.23.2
+
+[exemplo] processo ENCERROU em ~2s, código 1; /api/health nunca respondeu
+  env extra: AUTH_SECRET=change-me-with-a-random-secret · modo: next
+  |  ✓ Starting...
+  | [R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:
+  |   - AUTH_SECRET: tem menos de 32 caracteres
+  | Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md
+[exemplo-com-sufixo] processo ENCERROU em ~2s, código 1; /api/health nunca respondeu
+  env extra: AUTH_SECRET=change-me-with-a-random-secret-padded-xx · modo: next
+  |  ✓ Starting...
+  | [R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:
+  |   - AUTH_SECRET: valor de exemplo ou de desenvolvimento (público)
+  | Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md
+[chave-invalida] processo ENCERROU em ~2s, código 1; /api/health nunca respondeu
+  env extra: APP_ENCRYPTION_KEY=x · modo: next
+  |  ✓ Starting...
+  | [R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:
+  |   - APP_ENCRYPTION_KEY: formato inválido (esperado 32 bytes em base64)
+  | Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md
+[chave-16-bytes] processo ENCERROU em ~2s, código 1; /api/health nunca respondeu
+  env extra: APP_ENCRYPTION_KEY=AQEBAQEBAQEBAQEBAQEBAQ== · modo: next
+  |  ✓ Starting...
+  | [R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:
+  |   - APP_ENCRYPTION_KEY: formato inválido (esperado 32 bytes em base64)
+  | Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md
+[sem-politica-e-segredo-fraco] processo ENCERROU em ~2s, código 1; /api/health nunca respondeu
+  env extra: CLIENT_IP_SOURCE=none AUTH_SECRET=curto · modo: next
+  |  ✓ Starting...
+  | [R-52] Produção sem política de IP: o servidor NÃO vai subir. Defina a variável CLIENT_IP_SOURCE no ambiente do deploy (valor atual: none):
+  |   - CLIENT_IP_SOURCE=x-forwarded-for — o proxy confiável ACRESCENTA o IP do visitante ao X-Forwarded-For; defina também TRUSTED_PROXY_HOPS (1 a 5, padrão 1) com o número de proxies confiáveis à frente do app;
+  |   - CLIENT_IP_SOURCE=x-real-ip — o proxy confiável SOBRESCREVE o X-Real-IP com o IP do visitante.
+  | [R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:
+  |   - AUTH_SECRET: tem menos de 32 caracteres
+  | Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md
+[segredos-fortes] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: (nenhuma) · modo: next
+  |  ✓ Starting...
+  |  ✓ Ready in 869ms
+[demo-com-segredo-de-exemplo] SUBIU: /api/health → HTTP 200 em ~1s
+  env extra: APP_ENV=staging-demo CLIENT_IP_SOURCE=none AUTH_SECRET=change-me-with-a-random-secret · modo: next
+  |  ✓ Starting...
+  |  ✓ Ready in 856ms

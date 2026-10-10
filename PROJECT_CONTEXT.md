@@ -251,7 +251,7 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 
 **Estado: BLOCKED FOR PRODUCTION** — infraestrutura preparada; produção bloqueada por dados comerciais, credenciais e domínio ainda não fornecidos (lista abaixo). Provedor de hospedagem **não definido**: tudo é portátil (Docker + Postgres 16).
 
-**Readiness** — `pnpm ops:readiness` (`src/modules/ops/readiness.ts`): 36 verificações READY/WARNING/BLOCKED (sem fiscal, backup e alertas ainda — R-83: até a correção, não use só ela como portão) sobre env, banco, migrations, administrador, catálogo (ativos + rascunhos), frete, dados legais e políticas. Nunca imprime valor de segredo (só presente/ausente/formato). Sai com código 1 se houver BLOCKED — use como portão de go-live.
+**Readiness** — `pnpm ops:readiness` (`src/modules/ops/readiness.ts`): 40 verificações READY/WARNING/BLOCKED (inclui `RUNTIME`, `FISCAL`, `BACKUP_RESTORE` e `ALERTS` — R-83/R-84: o `FISCAL` fica BLOQUEADO até o Stage 27) sobre env, banco, migrations, administrador, catálogo (ativos + rascunhos), frete, dados legais e políticas. Nunca imprime valor de segredo (só presente/ausente/formato). Sai com código 1 se houver BLOCKED — use como portão de go-live.
 
 **Build/execução** — `output: "standalone"`; `Dockerfile` com targets `app` (`node server.js`, usuário não-root, `HEALTHCHECK`, volume `/data/uploads`) e `tools` (migrations, bootstrap do admin, jobs, readiness). `engines`: Node ≥22.12 <23, pnpm 9.15.9 (`.nvmrc`, `packageManager`). **O build não acessa o banco** (verificado com banco inacessível); `NEXT_PUBLIC_SITE_URL` é embutido no build — builde com o domínio real.
 Referência: `docker-compose.prod.yml` (db, `migrate`, `app`, `worker`; segredos em `.env.production`, nunca versionado).

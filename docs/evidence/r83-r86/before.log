@@ -1,0 +1,212 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/production-blockers.test.ts (10 tests | 9 failed) 3551ms
+   × R-83 — fiscal, backup e alertas entram na prontidão > FISCAL é sempre BLOQUEADO até o Stage 27 162ms
+     → expected undefined to match object { status: 'BLOCKED', ref: 'R-39' }
+   × R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 112ms
+     → BACKUP_RESTORE sem data: expected undefined to be 'BLOCKED' // Object.is equality
+   × R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 120ms
+     → expected undefined to be 'READY' // Object.is equality
+   × R-84 — identidade do runtime > Checkout Pro: `homologation` em produção só no servidor que se declara `APP_ENV=homologation` 4ms
+     → expected [] to deeply equal [ Array(1) ]
+   × R-84 — identidade do runtime > Checkout Pro: a recusa vem antes de qualquer gravação ou chamada ao gateway (nenhuma sessão, gateway sem chamadas) 6ms
+     → expected true to be false // Object.is equality
+   × R-84 — identidade do runtime > scripts de demonstração/E2E: só em banco `_test` (além de runtime fora de produção) 3ms
+     → expected [Function] to throw an error
+   × R-85 — segredos na subida > segredo curto, de exemplo ou chave inválida → mensagem que diz a variável, sem o valor; fora de produção nada muda 4ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × R-85 — segredos na subida > register() > produção com política de IP válida mas segredo fraco → encerra com código 1 sem escrever o segredo 4ms
+     → expected "spy" to be called with arguments: [ 1 ]
+
+Received: 
+
+
+
+Number of calls: 0
+
+   × R-86 — cobrança direta > religada em produção → BLOQUEADO; fora de produção continua AVISO 1ms
+     → expected 'WARNING' to be 'BLOCKED' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-83 — fiscal, backup e alertas entram na prontidão > FISCAL é sempre BLOQUEADO até o Stage 27
+AssertionError: expected undefined to match object { status: 'BLOCKED', ref: 'R-39' }
+
+- Expected: 
+Object {
+  "ref": "R-39",
+  "status": "BLOCKED",
+}
+
++ Received: 
+undefined
+
+ ❯ tests/db/production-blockers.test.ts:31:41
+     29| describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
+     30|   it("FISCAL é sempre BLOQUEADO até o Stage 27", async () => {
+     31|     expect(await check(PROD, "FISCAL")).toMatchObject({ status: "BLOCK…
+       |                                         ^
+     32|   });
+     33|   it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRO…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO
+AssertionError: BACKUP_RESTORE sem data: expected undefined to be 'BLOCKED' // Object.is equality
+
+- Expected: 
+"BLOCKED"
+
++ Received: 
+undefined
+
+ ❯ tests/db/production-blockers.test.ts:35:65
+     33|   it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRO…
+     34|     for (const [id, key] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN…
+     35|       expect((await check(PROD, id))?.status, `${id} sem data`).toBe("…
+       |                                                                 ^
+     36|       expect((await check({ ...PROD, [key]: "2026-10-09" }, id))?.stat…
+     37|       expect((await check({ ...PROD, [key]: "ontem" }, id))?.status, `…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production`
+AssertionError: expected undefined to be 'READY' // Object.is equality
+
+- Expected: 
+"READY"
+
++ Received: 
+undefined
+
+ ❯ tests/db/production-blockers.test.ts:45:52
+     43| describe("R-84 — identidade do runtime", () => {
+     44|   it("RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `p…
+     45|     expect((await check(PROD, "RUNTIME"))?.status).toBe("READY");
+       |                                                    ^
+     46|     expect((await check({ ...PROD, APP_ENV: "production" }, "RUNTIME")…
+     47|     for (const env of [{ APP_ENV: "staging-demo" }, { APP_ENV: "e2e" }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-84 — identidade do runtime > Checkout Pro: `homologation` em produção só no servidor que se declara `APP_ENV=homologation`
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- Array [
+-   "homologation_outside_homologation_server",
+- ]
++ Array []
+
+ ❯ tests/db/production-blockers.test.ts:53:101
+     51|   it("Checkout Pro: `homologation` em produção só no servidor que se d…
+     52|     const blockers = productionBlockers as unknown as (e: string, c?: …
+     53|     expect(blockers("homologation", undefined, undefined, { NODE_ENV: …
+       |                                                                                                     ^
+     54|     expect(blockers("homologation", undefined, undefined, { NODE_ENV: …
+     55|     expect(blockers("homologation", undefined, undefined, { NODE_ENV: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-84 — identidade do runtime > Checkout Pro: a recusa vem antes de qualquer gravação ou chamada ao gateway (nenhuma sessão, gateway sem chamadas)
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/production-blockers.test.ts:67:36
+     65|     try {
+     66|       Object.assign(process.env, { NODE_ENV: "production", APP_ENV: ""…
+     67|       expect(checkoutProOffered()).toBe(false);
+       |                                    ^
+     68|       await expect(openCheckoutSession(crypto.randomUUID())).rejects.t…
+     69|       // o motivo fica no erro (`reason`), não na mensagem que o clien…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-84 — identidade do runtime > scripts de demonstração/E2E: só em banco `_test` (além de runtime fora de produção)
+AssertionError: expected [Function] to throw an error
+
+- Expected: 
+null
+
++ Received: 
+undefined
+
+ ❯ tests/db/production-blockers.test.ts:80:137
+     78| 
+     79|   it("scripts de demonstração/E2E: só em banco `_test` (além de runtim…
+     80|     expect(() => assertNotProduction("x", { NODE_ENV: "development", D…
+       |                                                                                                                                         ^
+     81|     expect(() => assertNotProduction("x", { NODE_ENV: "development", D…
+     82|     expect(() => assertNotProduction("x", { NODE_ENV: "development" })…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-85 — segredos na subida > segredo curto, de exemplo ou chave inválida → mensagem que diz a variável, sem o valor; fora de produção nada muda
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/production-blockers.test.ts:92:24
+     90|   it("segredo curto, de exemplo ou chave inválida → mensagem que diz a…
+     91|     const err = fn<(e: Record<string, string>) => string | null>("prod…
+     92|     expect(typeof err).toBe("function");
+       |                        ^
+     93|     expect(err(PROD)).toBeNull();
+     94|     for (const [env, name] of [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-85 — segredos na subida > register() > produção com política de IP válida mas segredo fraco → encerra com código 1 sem escrever o segredo
+AssertionError: expected "spy" to be called with arguments: [ 1 ]
+
+Received: 
+
+
+
+Number of calls: 0
+
+ ❯ tests/db/production-blockers.test.ts:117:20
+    115|       const error = vi.spyOn(console, "error").mockImplementation(() =…
+    116|       await register();
+    117|       expect(exit).toHaveBeenCalledWith(1);
+       |                    ^
+    118|       const out = error.mock.calls.map((c) => String(c[0])).join("\n");
+    119|       expect(out).toContain("AUTH_SECRET");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-86 — cobrança direta > religada em produção → BLOQUEADO; fora de produção continua AVISO
+AssertionError: expected 'WARNING' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "WARNING"
+
+ ❯ tests/db/production-blockers.test.ts:133:98
+    131| describe("R-86 — cobrança direta", () => {
+    132|   it("religada em produção → BLOQUEADO; fora de produção continua AVIS…
+    133|     expect(paymentPathCheck({ ...PROD, PAYMENT_DIRECT_CHARGE_ENABLED: …
+       |                                                                                                  ^
+    134|     expect(paymentPathCheck({ ...PROD, NODE_ENV: "development", PAYMEN…
+    135|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/9]⎯
+
+ Test Files  1 failed (1)
+      Tests  9 failed | 1 passed (10)
+   Start at  17:51:29
+   Duration  10.50s (transform 1.57s, setup 95ms, collect 4.92s, tests 3.55s, environment 0ms, prepare 1.36s)
+

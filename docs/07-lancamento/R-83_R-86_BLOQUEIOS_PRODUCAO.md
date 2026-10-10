@@ -102,3 +102,21 @@ cobranças existentes; a observação de sessões do Checkout Pro; o worker; mig
 - segredos: `productionSecretsError` e o `register()` recusam `AUTH_SECRET` curto ou de exemplo e chave com menos de 32 bytes,
   sem escrever o valor; fora de produção, nada muda.
 Mais a prova real de subida (como no R-52) e as suítes de prontidão, Checkout Pro e scripts.
+
+## Resultado (implementação, 10/10/2026)
+| Verificação | Resultado |
+|---|---|
+| `production-blockers.test.ts` contra a `main` `df99680` (com o #30) | **9 de 10 falham** (`docs/evidence/r83-r86/before.log`) |
+| idem, depois | **10/10** (`after.log`) |
+| `ops`, `r52-production-ip-policy`, `payment-direct-off`, `checkout-pro-charges`, `checkout-pro-homolog-fixes`, `admin-ops`, `stage26c3-refunds`, `db-timezone`, `r37-payment-creation`, `r37-stock-settlement`, `config/env` | 208/211 numa rodada única no Windows: as 2 falhas conhecidas e alheias do `ops.test.ts` no Windows (regex `\n` × CRLF; `export.sh` sem zip) e 1 estouro de 5 s por lentidão da máquina no `checkout-pro-charges`, que passa sozinho (39/39). O CI Linux é a referência |
+| typecheck / eslint | limpos (eslint: 1 aviso antigo em `admin-redirect.ts`, fora do PR) |
+| **Prova real de subida** (`next build` + `next start`, `NODE_ENV=production`) — `docs/evidence/r83-r86/boot-proof.log` | `AUTH_SECRET` do `.env.example`, o mesmo com sufixo, `APP_ENCRYPTION_KEY="x"` ou de 16 bytes → encerra com código 1 em ~2 s, mensagem `[R-85]` com a variável e sem o valor, `/api/health` nunca responde; sem política de IP e segredo fraco → as duas mensagens (R-52 e R-85); segredos fortes → sobe (200); `APP_ENV=staging-demo` com o segredo de exemplo → sobe (200). O modo standalone não foi gerado no Windows (raiz do build inferida pelo lockfile do repositório pai); o mesmo gancho já foi provado em standalone no R-52 (Linux) |
+
+**Mudanças em relação ao plano acima** (todas no lado seguro):
+- o `.env.example` mantém o `AUTH_SECRET` de exemplo (ver R-85 acima);
+- os adapters de teste usam `assertNotProductionRuntime` (ver R-84 acima);
+- o teste confere o motivo da recusa do Checkout Pro no campo `reason` do erro
+  (`production_blocked:homologation_outside_homologation_server`), não na mensagem: a mensagem é a que o cliente vê e não
+  deve expor código interno;
+- `HOMOLOGACAO_R06.md` §2.2: além do `APP_ENV=homologation`, o `EMAIL_TRANSPORT=outbox` sai das opções (é recusado em runtime
+  de produção, e o servidor de homologação é produção para as guardas) e a prontidão esperada lista os BLOQUEADOS corretos.
