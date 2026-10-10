@@ -4,7 +4,18 @@
 -- nesse caso. Se houver exceção `paid_without_stock` ainda não resolvida por alocação/estorno, reverter reabriria esse
 -- desvio → o script ABORTA sem alterar nada. Faça backup antes.
 BEGIN;
+-- DRENAGEM (R-38, 2ª revisão): o rollback só roda com a aplicação, os webhooks e os jobs PARADOS. Qualquer outra sessão
+-- conectada a este banco = escritor possível com o código de uma das duas versões ⇒ recusa antes de alterar qualquer coisa.
 DO $$ BEGIN
+  -- (3ª revisão) conservador: uma role sem pg_read_all_stats enxerga a sessão de OUTRA role com backend_type NULO — conta também
+  IF EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND (backend_type = 'client backend' OR backend_type IS NULL)) THEN
+    RAISE EXCEPTION 'rollback recusado: há outras sessões conectadas ao banco — coloque a loja em manutenção e pare aplicação, webhooks e jobs (drenagem) antes';
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261010120000_r38_financial_identity' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261010120000_r38_financial_identity';
+  END IF;
   IF EXISTS (SELECT 1 FROM "payment_exceptions" WHERE "kind" = 'paid_without_stock' AND ("status" = 'open' OR "resolution" NOT IN ('stock_allocated','refunded'))) THEN
     RAISE EXCEPTION 'rollback recusado: há pedido pago sem estoque alocado — o código anterior permitiria liberá-lo por decisão textual';
   END IF;

@@ -13,10 +13,7 @@ export const paymentsConfig = {
   refundReconcile: {
     /** `processing` mais velho que isto = processo pode ter caído entre o gateway e o banco → entra na conciliação. */
     staleProcessingMinutes: 10,
-    /** Ausência do estorno na consulta só vira "não executado" depois desta janela (atraso de propagação no gateway). */
-    notFoundGraceMinutes: 30,
-    /** Estorno do gateway criado até este tanto ANTES do registro local ainda é candidato (relógios diferentes). */
-    clockSkewMinutes: 5,
+    // R-38: sem janela "não encontrado ⇒ failed" nem casamento por valor/data — identidade só pelo id do estorno no gateway.
     baseBackoffMinutes: 2,
     maxBackoffMinutes: 360,
     maxAutoAttempts: 20,
@@ -24,6 +21,8 @@ export const paymentsConfig = {
     batch: 20,
     /** Ação manual: intervalo mínimo entre verificações do MESMO estorno. */
     manualCooldownSeconds: 30,
+    /** R-38: estorno concluído com efeitos ainda pendentes há mais que isto = processo caiu entre a conclusão e os efeitos → o job completa. */
+    effectsGraceSeconds: 60,
   },
   /**
    * R-37 — conciliação de COBRANÇA com resultado desconhecido (`unknown`, ou `requesting` que ficou para trás). Só CONSULTA

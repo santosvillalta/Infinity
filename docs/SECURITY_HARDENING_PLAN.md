@@ -34,7 +34,9 @@
   lock/backoff, webhook); id do estorno no MP guardado; allowlist da resposta. Threat model: ativo = dinheiro do cliente/loja ·
   ameaça = estorno duplicado · vetor = resposta ambígua/retry/concorrência · mitigação = `unknown` + reserva no teto (serviço e
   trigger) + chave estável + claim/lock + índice único · teste = executa-e-perde-a-resposta, crash window, 10× simultâneo ·
-  residual = R-06 (sem homologação real), R-38 (atribuição por valor).
+  residual = R-06 (sem homologação real). R-38 (atribuição por valor) corrigido no código — ver abaixo.
+- **R-38 (PR aberto)**: identidade do estorno só pelo id do gateway; HTTP de erro/busca vazia/prazo nunca liberam saldo; teto
+  desconta estornos do MP sem vínculo (consulta obrigatória antes de estornar); alvo = pagamento que financiou o pedido.
 - **Feito (R-37, 29/09 — fechamento com o CI do PR)**: criação de cobrança com resposta perdida. Threat model: ativo = dinheiro
   do cliente e estoque · ameaças = 2ª cobrança da mesma tentativa, dinheiro recebido sem estoque/sem pedido, pagamento sumindo em
   auditoria · vetores = timeout/reset/5xx, refresh/abas/10× simultâneo, troca de forma de pagamento, webhook × resposta ×

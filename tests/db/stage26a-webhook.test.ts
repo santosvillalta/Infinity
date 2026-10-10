@@ -16,10 +16,12 @@ import { POST } from "@/app/api/webhooks/mercadopago/route";
 
 const SECRET = "segredo-de-teste-26a";
 /** "rede" do MP controlada pelo teste: status/valor remotos, falha simulada e contagem de consultas */
-const remote = { status: "approved", amount: null as number | null, fail: false, calls: 0 };
+const remote = { status: "approved", amount: null as number | null, fail: false, calls: 0, refundLists: 0 };
 const fetchImpl = (async (url: string) => {
   remote.calls += 1;
   if (remote.fail) throw new Error("rede fora do ar (simulado)");
+  // R-38 (3ª revisão): o webhook processado também CONSULTA os estornos do pagamento (evidência) — contado à parte
+  if (String(url).endsWith("/refunds")) { remote.refundLists += 1; return new Response("[]", { status: 200 }); }
   const id = String(url).split("/").pop();
   return new Response(JSON.stringify({ id: Number(id), status: remote.status, transaction_amount: remote.amount,
     payer: { email: "pagador@exemplo.com", identification: { type: "CPF", number: "12345678909" } }, card: { first_six_digits: "503143", last_four_digits: "6351", cardholder: { name: "FULANO" } } }), { status: 200 });
@@ -49,7 +51,7 @@ const effects = async (orderId: string, paymentId: string) => ({
 });
 
 beforeAll(async () => { await truncateAll(); await setupStore(); setGatewayForTests(gw); }, 120_000);
-beforeEach(() => { remote.status = "approved"; remote.fail = false; remote.calls = 0; });
+beforeEach(() => { remote.status = "approved"; remote.fail = false; remote.calls = 0; remote.refundLists = 0; });
 afterAll(async () => { setGatewayForTests(null); await truncateAll(); await db.$disconnect(); });
 
 describe("26A.7 — webhook: ordem segura e rejeições (nada gravado, nada consultado)", () => {
@@ -143,7 +145,8 @@ describe("26A.7 — webhook: corpo nunca decide; um único efeito", () => {
     for (let i = 0; i < 20; i++) rs.push(await handleWebhook("mercadopago", h, body(x.externalId), { "data.id": x.externalId }));
     expect(rs.filter((r) => r.processed)).toHaveLength(1);
     expect(rs.slice(1).every((r) => r.duplicated && !r.processed)).toBe(true);
-    expect(remote.calls).toBe(1);
+    expect(remote.calls - remote.refundLists).toBe(1);                 // o pagamento: uma consulta
+    expect(remote.refundLists).toBe(1);                                // os estornos: uma consulta — os 19 replays não consultam nada
     expect(await effects(x.orderId, x.paymentId)).toEqual({ paidAudits: 1, webhookTx: 1, sales: 1 });
   });
 
