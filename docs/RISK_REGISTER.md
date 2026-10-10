@@ -43,7 +43,7 @@ Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encon
 | bloco 42–50 | PR #9 (Checkout Pro) | usados no PR como estão |
 | bloco 51–60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-59. O antigo R-50 desse trilho (cookie de pedido) é o **R-71** — a linha sai do trilho e as referências passam a R-71 |
 | bloco 61–70 | trilho de IA (PR #15 → #17 → #19 → #23) | **ao retomar:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
-| bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; corrigido no PR #21); R-72 (PR #13: pedido de orçamento público sem limite); R-73 (PR #13: frete a combinar pagável sem frete); R-74 – R-80 (PR de documentação de 10/10: achados baixos das revisões de #9, #21, #22, #24 e do trilho do orçamento); R-81 (PR de documentação: demonstração local não distingue token de teste de token real — revisão do #27); B-10 (PR de documentação: e-mail de "orçamento pronto" prometido e não enviado); **próximo livre: R-82** |
+| bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; corrigido no PR #21); R-72 (PR #13: pedido de orçamento público sem limite); R-73 (PR #13: frete a combinar pagável sem frete); R-74 – R-80 (PR de documentação de 10/10: achados baixos das revisões de #9, #21, #22, #24 e do trilho do orçamento); R-81 (PR #27: demonstração local não distingue token de teste de token real); B-10 (PR de documentação: e-mail de "orçamento pronto" prometido e não enviado); **próximo livre: R-82** |
 | bloco 91–100 | próximo trilho | livre |
 
 ## HIGH

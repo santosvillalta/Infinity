@@ -6,7 +6,11 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **10/10/2026 (tarde, 15h UTC): `main` = `3210e49`**. Entraram:
+- **10/10/2026 (tarde, ~15:45 UTC): `main` = `5defaf1`**. Entraram #26 (R-72: o texto de quem pediu só aparece depois do
+  envio do orçamento; `da25036`) e #27 (demonstração local no Docker; `5defaf1`). Migrations: **37** (nenhuma nova).
+  **O #27 entrou antes do #25**, fora da ordem da fila aprovada (o #25 ainda aguardava a revisão independente). Conferido:
+  os dois não conflitam nem dependem um do outro; a exceção foi informada ao dono.
+- 10/10/2026 (tarde, 15h UTC): `main` = `3210e49`. Entraram:
   - o trilho do orçamento: #10 SEC-01, código no e-mail (`52038af`); #12 SEC-01B, consulta só pelo e-mail (`ec6b5df`); #13
     pedido guiado e correções da revisão, inclusive R-73, frete obrigatório para virar pedido (`0be6e18`). Migrations
     `20261020`–`20261022`, **37 no total**;
@@ -49,6 +53,8 @@
 | #418 (R-21/B-04), B-08, CI | backport do React (PR #16), `requireCurrentUser` no painel (PR #14), `postgres:16` do ECR Public no CI (PR #18) | `main` `4026a89` |
 | Pagamento só pelo Checkout Pro (decisão do dono) | sessão ≠ cobrança, conta/ambiente conferidos, estorno só no painel do MP (A-10), cobrança direta desligada no servidor | PR #9 (`2e85f6c`) — `CHECKOUT_PRO.md` |
 | R-71 — cookie de pedido | permissão ASSINADA e com prazo; id conferido pelo tipo; teste estático de quem emite | PR #21 (`afb71df`), PR #24 (`3210e49`) — `R-71_ACESSO_PEDIDO.md` |
+| R-72 (resíduo) — texto plantado | na consulta do cliente, o texto de quem pediu só aparece depois do envio do orçamento | PR #26 (`da25036`) — `R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md` |
+| Demonstração local para o dono | loja, painel e tarefas automáticas no Docker com dados fictícios; Checkout Pro com contas de TESTE (R-81: a loja não distingue token de teste de token real) | PR #27 (`5defaf1`) — `RODAR_LOCAL.md` |
 | Orçamento público (SEC-01/01B) | código no e-mail, consulta só pelo e-mail, pedido guiado, cota e teto de tentativas (R-72), conversão travada (A1), frete obrigatório para virar pedido (R-73) | PRs #10, #12, #13 — `SEC-01_ORCAMENTO_PUBLICO.md`, `SEC-01B_ORCAMENTOS_POR_EMAIL.md`, `ORCAMENTO_MANUTENCAO_UX.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
@@ -60,7 +66,6 @@
 | R-40 | validade do Pix/boleto (padrão do MP) > reserva de 30 min: pagamento tardio agora é seguro (realoca ou exceção visível), mas gera trabalho operacional | na homologação (R-06) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-33, R-57 | limites por IP da LOJA e do login do painel pela origem confiável | PR #25 (fila) |
-| R-72 (resíduo) | texto plantado com o e-mail de outra pessoa na consulta de orçamento | PR #26 (fila; visual aprovado pelo dono) |
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
@@ -75,14 +80,12 @@ Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71 | integrados em 10/10 |
-| 1 | #26 | R-72: na consulta do cliente, o texto de quem pediu só aparece depois do envio do orçamento | revisão APROVADA (com risco residual documentado); visual aprovado pelo dono (registrado no PR); CI |
-| 2 | #25 | R-33/R-57: limites por IP só pela origem confiável (loja e login do painel) | revisão independente; CI |
-| 3 | #27 | demonstração local no Docker para o dono (dados fictícios, Checkout Pro com contas de teste) | revisão independente; CI |
-| 4 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
+| 1 | #25 | R-33/R-57: limites por IP só pela origem confiável (loja e login do painel) | revisão independente; CI |
+| 2 | este PR de documentação | riscos R-74–R-80 e B-10, acompanhamento do R-73, estado, reorganização de `docs/` por categoria (no fim) | revisão; CI |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
-Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22 e #24.
+Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #26 e #27.
 
 ## Decisões do dono do projeto
 Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
@@ -100,7 +103,7 @@ Pendentes:
 2. **R-73 — frete antes do envio:** exigir o frete definido antes de ENVIAR o orçamento? (hoje só a conversão exige).
 3. **B-10 — e-mail de "orçamento pronto":** criar o e-mail automático no envio, ou mudar o texto da tela que o promete.
 4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de
-   teste (`RODAR_LOCAL.md`, PR #27).
+   teste (`RODAR_LOCAL.md`, integrado no PR #27).
 5. **Redação da regra permanente** de segurança no `CLAUDE.md` (escrita pelo arquiteto a partir das falas do dono):
    confirmar quando puder. Vale desde o merge do #20 (é a forma mais estrita); qualquer ajuste entra em PR próprio.
 
