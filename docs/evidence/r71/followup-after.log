@@ -1,0 +1,22 @@
+# comando: pnpm vitest run tests/db/r71-order-access.test.ts tests/db/hardening.test.ts
+# código: claude/r71-followup sobre main afb71df (Windows, Postgres 16 em Docker, banco _test)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+ RUN  v2.1.9 <repo>
+◇ injected env (5) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+ ✓ tests/db/hardening.test.ts (11 tests) 6736ms
+   ✓ Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança 385ms
+   ✓ Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez) 524ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa) 443ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado 399ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso 424ms
+   ✓ Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão 842ms
+   ✓ Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado 467ms
+◇ injected env (5) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+ ✓ tests/db/r71-order-access.test.ts (13 tests) 3291ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada 304ms
+ Test Files  2 passed (2)
+      Tests  24 passed (24)
+   Start at  06:58:56
+   Duration  15.48s (transform 1.42s, setup 65ms, collect 4.56s, tests 10.03s, environment 0ms, prepare 325ms)
