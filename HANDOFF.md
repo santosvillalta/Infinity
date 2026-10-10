@@ -4,7 +4,7 @@
 > qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
 > GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 07:05 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
+> **Última atualização:** 2026-10-10 07:40 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L`
 
 ## 1. Tarefa em andamento
 
@@ -16,44 +16,50 @@
 - deixar a loja pronta para o dono rodar e testar no computador dele (Docker, `localhost`);
 - tudo funcionando até a "etapa 2" do roteiro.
 
-**Merge autorizado sob travas:** CI verde no último commit **e** revisão independente (agente Fable/Opus seguindo
-`.agents/skills/infinity-reviewer` + `infinity-financial-review`) sem achado bloqueante.
+**Trava do merge (fonte única: `docs/START_HERE.md` §10, no PR #20; registrada também no comentário
+https://github.com/santosvillalta/Infinity/pull/20#issuecomment-6095078800):** merge sem nova consulta dos PRs da fila
+aprovada, **na ordem**, com CI verde no último commit, revisão independente com veredito APROVADO ou APROVADO COM
+RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto** (na escala da skill `infinity-reviewer`: crítica = BLOQUEANTE;
+CORREÇÃO OBRIGATÓRIA impede; BLOCKER DE PRODUÇÃO só com o bloqueio aplicado e registrado), e aprovação visual do dono
+registrada no PR quando houver mudança visual. Fora disso, merge é decisão do dono.
 
-**Agora (06:46 UTC):** `main` = `103fa65` (#22 e #11 integrados). As 3 revisões lançadas às 05:2x foram INTERROMPIDAS
-(mensagens do dono no meio do turno matam subagentes) e foram relançadas às 06:3x, junto com a revisão das correções do
-orçamento. Uma sessão local NÃO recebe esses relatórios — refaça a revisão se precisar.
+**Agora (07:40 UTC):** `main` = `103fa65`. Revisões das últimas rodadas (relatórios só nesta sessão — uma sessão local
+NÃO os recebe; refaça a revisão se precisar):
 
-| Revisão | Alvo | Resultado | Depois |
-|---|---|---|---|
-| R-71 (Fable) | #21 `6c322bf` | **APROVADO COM RESSALVAS** (5 baixos) | baixos → PR de acompanhamento (§3 5c). `9cfcec6` = merge do #20 corrigido, só docs |
-| Checkout Pro (Fable) | #9 `51246ca` | **APROVADO COM RESSALVAS** — 1 médio: link do MP valia até 30 min além da reserva de estoque | médio + 2 baixos + docs corrigidos em **`30dbafb`** (156/156 testes de pagamento; antes/depois em `docs/evidence/checkout-pro-review/`) → **re-conferência rodando** |
-| Docs (Opus) | #20 `3464d4c` | **REPROVADO** (texto) — 1 alto: regra do `CLAUDE.md` proibia a expiração da reserva de estoque (desenho aprovado) | tudo corrigido em **`8ca68f3`** + descrição do PR atualizada → **re-conferência rodando** |
-| Correções do orçamento (Fable) | #13 `b92ff10` | **APROVADO COM RESSALVAS** (7 baixos) | tratados em **`f2d9caa`** (126/126; antes/depois em `docs/evidence/quote-review/`) → **re-conferência rodando** |
-| Docker (Opus) | #22 | feita | **merged** (`1b4b2f2`) |
-| Skill visual (Arquiteto) | #11 | sem achados | **merged** (`103fa65`) |
-
-**Ensaio da integração final** (branch LOCAL `rehearsal`, worktree `wt-rehearsal`, banco `infinity_rehearsal_test`):
-`main` + #21 (inclui #20) + #9 + trilho do orçamento (`b92ff10`). Resultado:
-- 37 migrations do zero, na ordem; `prisma validate` ok; `migrate diff` só com o desvio JÁ conhecido da `main` (FKs/`DEFAULT`
-  recriados), nada novo;
-- typecheck limpo; lint 0 erros;
-- Vitest completo **1530/1530** depois de 2 correções de integração (abaixo);
-- teste novo `tests/db/quote-checkout-pro.test.ts`: orçamento aceito → pedido → Checkout Pro → pago (valor negociado + frete,
-  reserva reaproveitada, estoque baixado 1×, webhook repetido sem efeito) — **hipótese (c)7 da revisão PROVADA**;
-- E2E (build de produção) **132/132**: main 115 (+3 pulados por desenho), endereco 6, checkout-pro 11.
-
-| PR | Branch | Head | CI | Estado |
+| PR | Head | Revisão | CI | Próximo |
 |---|---|---|---|---|
-| [#20](https://github.com/santosvillalta/Infinity/pull/20) docs + regras de coordenação + regra de segurança no CLAUDE.md | `claude/epic-hypatia-s4336i` | `3464d4c` | verde (run 38026692339) | aguardando revisão → merge |
-| [#21](https://github.com/santosvillalta/Infinity/pull/21) R-71 cookie de pedido assinado | `claude/r71-signed-order-access` (base = branch do #20) | `6c322bf` | verde (run 38027502206) | aguardando revisão → merge depois do #20 (mudar base para `main`) |
-| [#22](https://github.com/santosvillalta/Infinity/pull/22) 5 correções do Dockerfile de produção + `.dockerignore` completo | `claude/fix-docker-build` | `74bdb8f` | verde (run 38029463083) | **MERGED** em `1b4b2f2` (06:2x UTC) |
-| [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro + "só Checkout Pro" | `claude/checkout-pro-sessions` | `51246ca` | rodando | aguardando revisão; falta incorporar a `main` depois de #20/#21/#22 |
-| (sem PR ainda) demonstração local em Docker | `claude/local-demo-docker` | `f9c977f` (sobre `5afe3d4`) | — | abrir PR depois do merge do #9 (rebase sobre a `main`) |
-| #10 → #12 → #13 trilho do orçamento | `claude/sec-01-quote-access` (`99e58a4`) → `claude/quote-email-lookup` (`e3800f5`) → `claude/quote-request-experience` (**`b92ff10`**) | #10/#12 verdes; #13 rodando | revisão: APROVADO COM RESSALVAS → correções em `b92ff10` | integrar depois do #9 (ver §3) |
-| #11 skill de revisão visual (docs do Codex) | `codex/visual-accessibility-review-skill` | — | — | merge simples depois |
-| #15 → #17 → #19 IA | — | — | — | **estacionados** (decisão do dono); não integrar |
+| [#20](https://github.com/santosvillalta/Infinity/pull/20) docs + regras | `039e76a` | **APROVADO** (3ª conferência, sem ressalva aberta) | rodando (run 38034175338) | merge assim que o CI ficar verde |
+| [#21](https://github.com/santosvillalta/Infinity/pull/21) R-71 | `dc0286f` (= #21 + #20 `039e76a`) | APROVADO COM RESSALVAS (5 baixos → PR de acompanhamento, §3 5c) | rodando | depois do #20: base → `main`, CI, merge |
+| [#9](https://github.com/santosvillalta/Infinity/pull/9) Checkout Pro | `eab562e` | **APROVADO** (3ª conferência; só baixos) | rodando (run 38033851298). O CI do `30dbafb` falhou no Vitest (teste desconhecido: o log não baixa daqui) → suíte completa rodando localmente no `eab562e` | depois do #21: `git merge origin/main` + ajuste do teste do adapter (baixo), CI, conferência curta do revisor, merge |
+| #10 → #12 → #13 orçamento | `99e58a4` → `e3800f5` → `f2d9caa` | re-revisão de `f2d9caa`: APROVADO COM RESSALVAS (1 MÉDIA: custo de validação sem teto) | `f2d9caa` verde | MÉDIA sendo corrigida no worktree `wt-quote` (balde de TENTATIVAS, ver §2); depois do #9: integrar |
+
+Baixos novos da revisão do #9 (registrar no PR de docs, §3 7): pedido **sob encomenda** (`allowBackorder`) perde o
+caminho de pagamento quando a reserva vence (`allocateOrderStock(reserve)` ignora `allow_backorder`; preexistente, também
+em `payOrder`); calibrar `minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min).
 
 ## 2. Feito e validado
+
+**Desde 07:05 UTC:**
+- **#20:** `9c2ec7c` (3 médias de texto da re-revisão: toda migration é alto risco; teste ANTES da correção; impacto e
+  rollback ANTES de implementar; uma trava só) e `039e76a` (trava na escala da skill; `CURRENT_STATE` aponta o §10 como
+  fonte única; regra do `CLAUDE.md` vale desde o merge, ajuste em PR próprio). Comentário com decisões e trava no PR #20.
+  Corpo do PR #12: "Checkpoint 1 aprovado pelo dono em 10/10"; checkpoint 2 ("Minha conta → Orçamentos") fica para PR próprio.
+- **#21:** `4e99f83` e `dc0286f` = merges do #20 (conflito só na linha R-71 do `RISK_REGISTER`, mantida a do #21).
+- **#9 `eab562e`** (re-revisão de `30dbafb`): prazo mínimo do link 5 min (`minTermSeconds`) com mensagem "termina às
+  HH:MM"; reserva VENCIDA mas ainda `active` é liberada e realocada (30 min) no início do pagamento
+  (`allocateOrderStock(reserve, { releaseExpiredAt })`, mesma auditoria do job, nunca com cobrança viva); `opensAt` →
+  `expiration_date_from`; página mostra a reserva mais curta; teste das ações monta o cookie com `addOwnedOrder` (compatível
+  com o R-71). 348/348 nas suítes de pagamento/estoque/R-37/adapter. Evidência em `docs/evidence/checkout-pro-review/`.
+- **Orçamento `f2d9caa`** (re-revisão de `b92ff10`): validação de itens/fotos antes da contagem; `peek`; mensagem com o
+  tempo real; testes das ações (`tests/db/quote-actions.test.ts`); A1 com `pg_blocking_pids`. 126/126; CI verde.
+- **Orçamento — em andamento (não commitado, `wt-quote`):** balde de TENTATIVAS (`config/quotes.ts`
+  `attemptsPerIp` 30/h, `attemptsPerEmail` 15/h; `hitPublicQuoteAttempt` logo depois do schema, antes de qualquer banco);
+  nova ordem: schema → tentativa → reenvio (devolve o número mesmo com a cota de criação esgotada) → `peek` da criação →
+  validação → `hit` da criação → grava (orçamento e manutenção). Testes novos em `quote-review-fixes.test.ts`; docs R-72,
+  UX §5, `PROJECT_CONTEXT`, SEC-01 (texto neutro sobre #20/#21).
+- **R-33/R-57** (`wt-ip`, branch local `ip-trusted`, sem commit): 135/135 nas suítes afetadas.
+- **Docker:** o achado MÉDIO da revisão (`.dockerignore`) já foi corrigido no `74bdb8f` (#22, merged).
+
 
 **PR #20** (`c171be8`, `3464d4c`) — só documentação:
 - `CURRENT_STATE` (fila de PRs, decisões);
@@ -125,8 +131,9 @@ Vitest completo nesta branch: 1425/1426. A falha era o `ops.test`, já corrigido
 
 ## 3. Próximos passos (em ordem)
 
-1. Ler cada revisão e corrigir os achados bloqueantes/altos (teste antes/depois). Registrar os médios/baixos no `RISK_REGISTER`.
-2. Merge do #20 (merge commit). No #21: base → `main` (`update_pull_request base=main`), conferir CI e fazer o merge. Merge do #22.
+1. Orçamento: terminar o balde de TENTATIVAS (rodar `quote-review-fixes` contra o código de `f2d9caa` para o log "antes",
+   depois as suítes de orçamento/manutenção/SEC-01/ações), commit, push e pedir conferência ao revisor.
+2. Merge do #20 (merge commit) com CI verde. No #21: base → `main` (`update_pull_request base=main`), CI verde, merge.
 3. **#9:** na branch do #9, `git merge origin/main`. Conflitos esperados: `docs/RISK_REGISTER.md`, `docs/CURRENT_STATE.md`, `NEXT_STEPS`. A rota `retorno-mp` usa `parseOwnedOrders` e é compatível com o R-71. Depois:
    - rodar typecheck, lint, Vitest completo (**sozinho**, sem build em paralelo), build, `pnpm test:e2e` (`main` + `endereco`) e a suíte `checkout-pro` (`E2E_SUITE=checkout-pro`; confira `scripts/e2e/run.sh` do #9);
    - push, CI verde, merge.
@@ -185,7 +192,7 @@ resoluções de docs):**
 
 ## 5. Regras e limites seguidos
 - `CLAUDE.md` (pt-BR, arquitetura modular, segurança primeiro, nada de seed destrutivo/reset fora de `_test`, sem atualizar dependências sem necessidade) e `PROJECT_CONTEXT.md` §5.
-- **Merge:** só com CI verde no último commit + revisão independente sem bloqueante. Merge commit; nunca rebase/force-push em branch compartilhada; nunca pular, desligar ou colocar em quarentena um teste.
+- **Merge:** só pela trava do §1 (CI verde no último commit + revisão independente sem BLOQUEANTE/ALTA aberto + aprovação visual registrada quando houver). Merge commit; nunca rebase/force-push em branch compartilhada; nunca pular, desligar ou colocar em quarentena um teste.
 - **Pagamento: só Checkout Pro.** Estorno de Checkout Pro só no painel do Mercado Pago (A-10). Resultado desconhecido nunca vira "falhou" (fica reservado).
 - **IDs de risco** pela faixa do trilho; **migrations** sempre posteriores à main e aos PRs abertos.
 - Nunca pedir nem colar segredo em chat; `.env*` nunca versionado (exceções: `.env.example`, `.env.demo.example`).
