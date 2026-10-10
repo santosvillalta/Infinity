@@ -15,6 +15,8 @@ import { addImage, setProductStatus, updateProduct } from "@/modules/products/pr
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import * as Q from "@/modules/quotes/quotes.service";
+import { requestMaintenance } from "@/modules/quotes/maintenance.service";
+import { maintenanceLimits } from "@config/maintenance";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000007f3", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 let off100 = "";
@@ -26,6 +28,7 @@ const visaoDe = (email: string) => ({ viewerEmail: email });
 const semTextoPlantado = (v: unknown) => {
   const s = JSON.stringify(v);
   for (const t of [PLANTADO.message, PLANTADO.item, PLANTADO.name, "golpe.example", "0800"]) expect(s, `"${t}" vazou na visão do cliente`).not.toContain(t);
+  expect(s, "id interno ou tipo do orçamento na visão do cliente").not.toMatch(/"(productId|offerId|kind)"/);
 };
 
 beforeAll(async () => {
@@ -89,5 +92,19 @@ describe("R-72 — texto de quem pediu só aparece na consulta depois que a equi
     expect(d.message).toBe("Entregar pela manhã");
     expect(d.items[0]).toMatchObject({ description: "Fonte 5V 40A para painel", fromCatalog: false, quantity: 3, unitPriceCents: 12_000 });
     expect(d.name).toBe("Cliente R-72");
+    // depois do envio, o texto fica visível nos estados seguintes (o critério é `sentAt`, não o status "sent")
+    await db.quote.update({ where: { id: r.quoteId }, data: { status: "accepted" } });   // o aceite em si é coberto pelas suítes do SEC-01
+    const aceito = (await Q.listCustomerQuotes(visaoDe(email))).find((x) => x.number === r.quoteNumber)!;
+    expect(aceito).toMatchObject({ status: "accepted", textsVisible: true, message: "Entregar pela manhã" });
+    expect(aceito.items[0]?.description).toBe("Fonte 5V 40A para painel");
+  });
+
+  it("manutenção (revisão do #26): o item é FIXO da loja e continua visível; o relato do visitante segue a regra", async () => {
+    const email = "manutencao.r72@exemplo.com";
+    const r = await requestMaintenance({ issues: ["unknown"], details: "Painel apagou depois da chuva", contact: { name: "Cliente Manutenção", phone: "(11) 98888-7777", email } });
+    const q = (await Q.findCustomerQuote({ quoteNumber: r.quoteNumber }, visaoDe(email)))!;
+    expect(q).toMatchObject({ status: "new_", textsVisible: false, message: null });
+    expect(q.items).toEqual([expect.objectContaining({ description: maintenanceLimits.quoteItemDescription, fromCatalog: false, quantity: 1 })]);
+    expect(JSON.stringify(q)).not.toContain("depois da chuva");
   });
 });

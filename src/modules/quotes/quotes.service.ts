@@ -425,7 +425,7 @@ export async function expireQuotes(now: Date = new Date()) {
 // ------------------------------------------------------------------ visão do cliente
 const PUBLIC_QUOTE_SELECT = {
   id: true, number: true, status: true, createdAt: true, sentAt: true, validUntil: true, message: true,
-  discountCents: true, shippingCents: true, totalCents: true, name: true, company: true,
+  discountCents: true, shippingCents: true, totalCents: true, name: true, company: true, kind: true,
   items: { select: { description: true, quantity: true, unitPriceCents: true, totalCents: true, productId: true } },
   convertedOrder: { select: { id: true, number: true } },
 } as const;
@@ -436,14 +436,18 @@ type PublicQuoteRow = Prisma.QuoteGetPayload<{ select: typeof PUBLIC_QUOTE_SELEC
  * pedido feito com o e-mail de OUTRA pessoa plantava texto (observações, item descrito à mão, nome/empresa) na consulta
  * dela. O que o VISITANTE escreveu só aparece depois que a equipe ENVIOU o orçamento (`sentAt`): antes — recebido, em
  * análise, recusado ou vencido sem envio — ficam número, datas, situação, quantidades, valores e os itens do catálogo (nome
- * vindo da loja). "Enviado", e não "aberto pela equipe": pedido falso recusado direto nunca mostra o texto.
+ * vindo da loja). "Enviado", e não "aberto pela equipe": pedido falso recusado direto nunca mostra o texto. O item do
+ * pedido de MANUTENÇÃO é fixo do servidor (`config/maintenance.ts`), não do visitante: continua visível (o relato do
+ * visitante está nas observações, que seguem a regra).
  */
 function publicQuoteView(q: PublicQuoteRow) {
+  const { kind, ...rest } = q;
   const textsVisible = q.sentAt != null;
+  const showItem = (productId: string | null) => textsVisible || productId != null || kind === "maintenance";
   return {
-    ...q, number: String(q.number), textsVisible,
+    ...rest, number: String(q.number), textsVisible,
     message: textsVisible ? q.message : null, name: textsVisible ? q.name : null, company: textsVisible ? q.company : null,
-    items: q.items.map(({ productId, ...i }) => ({ ...i, fromCatalog: productId != null, description: textsVisible || productId != null ? i.description : null })),
+    items: q.items.map(({ productId, ...i }) => ({ ...i, fromCatalog: productId != null, description: showItem(productId) ? i.description : null })),
     convertedOrder: q.convertedOrder ? { id: q.convertedOrder.id, number: String(q.convertedOrder.number) } : null,
   };
 }

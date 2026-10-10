@@ -20,11 +20,18 @@ depois que a equipe **enviou** o orçamento (`sentAt` preenchido):
 Antes do envio aparecem:
 - número, data e situação;
 - quantidades e valores;
-- itens do catálogo, com o nome que vem da loja.
+- itens do catálogo, com o nome que vem da loja;
+- o item do pedido de **manutenção** ("Avaliação técnica de painel de LED (manutenção)"), que é fixo da loja
+  (`config/maintenance.ts`) e não escrito pelo visitante. O relato do visitante fica nas observações, que seguem a regra.
 
-Itens descritos à mão aparecem como "Item descrito no seu pedido", com uma nota explicando por quê. A mudança vale para
-todas as situações sem envio: recebido, em análise, recusado ou vencido sem envio. Ela vale também para pedido falso que a
-equipe recusa direto, que nunca mostra o texto.
+Os outros itens sem produto do catálogo aparecem como "Item do pedido", com uma nota explicando por quê. Isso vale também
+para um item livre que a equipe incluiu antes de enviar. A nota diz "aparece aqui quando a equipe enviar o orçamento"
+enquanto o pedido está aberto, e "não aparece nesta consulta, porque o orçamento não chegou a ser enviado" quando ele foi
+recusado ou venceu sem envio.
+
+A mudança vale para todas as situações sem envio: recebido, em análise, recusado ou prazo encerrado sem envio. Ela vale
+também para pedido falso que a equipe recusa direto, que nunca mostra o texto. Depois do envio, o texto continua visível
+nos estados seguintes (aprovado, recusado pelo cliente, virou pedido), porque o critério é `sentAt`, e não o status.
 
 Por que o critério é "enviado", e não "aberto pela equipe": a equipe pode recusar direto um pedido falso (`new_ →
 rejected`). Com "aberto", o texto plantado apareceria justamente no pedido falso.
@@ -37,15 +44,24 @@ rejected`). Com "aberto", o texto plantado apareceria justamente no pedido falso
 - **Dados:** a regra é aplicada no SERVIÇO; a tela não recebe o texto escondido. Sem migration, sem schema e sem
   configuração.
 - **Resíduo que fica:** a vítima ainda vê na lista um pedido que não fez, mas sem nenhum texto de quem pediu: "Recebido",
-  ou "Recusado" se a equipe recusar. A lista não esconde orçamentos recusados. O texto só apareceria se a equipe ENVIASSE o
-  orçamento falso, e ela lê o pedido inteiro no painel antes de precificar e enviar.
+  "Em análise", "Recusado" (se a equipe recusar) ou "Prazo encerrado" (o job vence o pedido depois da validade). A lista
+  não esconde esses orçamentos. O texto só apareceria se a equipe ENVIASSE o orçamento falso, e ela lê o pedido inteiro no
+  painel antes de precificar e enviar.
+- **Observação preexistente (fora deste PR):** a tela promete "avisar por e-mail quando o orçamento estiver pronto", mas o
+  sistema não manda e-mail no envio (o único e-mail do fluxo é o do código de acesso). Hoje o aviso depende da equipe. Com
+  esta regra, o cliente depende ainda mais desse aviso para voltar à consulta. Registrado para decisão do dono: e-mail
+  automático de "orçamento pronto", ou mudar o texto da tela.
 
 ## Rollback
 Reverter o commit. Não há dado novo, migration nem configuração; a visão anterior volta inteira.
 
 ## Provas
-- `tests/db/r72-quote-pending-view.test.ts`:
-  - pedido com o e-mail de outra pessoa: nada do texto plantado na lista nem no detalhe;
+- `tests/db/r72-quote-pending-view.test.ts` (4 testes):
+  - pedido com o e-mail de outra pessoa: nada do texto plantado na lista nem no detalhe, e nenhum id interno ou tipo do
+    orçamento na saída;
   - recusa direta: nunca mostra;
-  - pedido legítimo enviado: mostra tudo.
+  - pedido legítimo enviado: mostra tudo, e continua mostrando depois do aceite;
+  - manutenção: o item fixo da loja aparece antes do envio; o relato do visitante, não.
+- Antes/depois: `docs/evidence/r72/before.log` (3 falhas no código anterior a `8023d38`), `before-review.log` (o teste da
+  manutenção falha em `8023d38`, achado da revisão independente), `after.log` (4/4).
 - Capturas da tela do cliente, antes e depois, para a aprovação visual do dono.
