@@ -476,3 +476,11 @@ por consulta por id com valor, moeda e conta conferidos; a cobrança direta desl
 | 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | a registrar no `RISK_REGISTER` (PR de documentação); só acontece se a cobrança direta for religada |
 | 6 (doc) | Cabeçalhos desatualizados; R-42 latente com a cobrança direta desligada; R-46 vale para qualquer falha | este documento, `config/checkout-pro.ts`, R-42 e R-46 atualizados |
 
+**3ª conferência (`eab562e`, 10/10/2026): APROVADO** — liberação da reserva vencida na abertura sem dupla liberação, dupla
+baixa nem deadlock (mesma ordem de travas: pedido → produtos → reservas); nunca com sessão incerta nem cobrança viva.
+Baixos: o teste do adapter não distinguia `opensAt` da fórmula antiga (prazo − 30 min) → o fixture usa prazo de 10 min
+(a fórmula antiga daria 11:40; `docs/evidence/checkout-pro-review/adapter-opensAt.log`); pedido **sob encomenda**
+(`allowBackorder`) perde o caminho de pagamento quando a reserva vence (`allocateOrderStock(reserve)` ignora
+`allow_backorder`; preexistente, também em `payOrder`) → registrar no `RISK_REGISTER` (PR de documentação); calibrar
+`minTermSeconds` (5 min) com o tempo real de pagamento medido na homologação (talvez 10 min).
+

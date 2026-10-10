@@ -1,0 +1,29 @@
+# Teste do adapter (revisão de eab562e): o fixture com prazo de 10 min distingue `opensAt` da fórmula antiga
+# comando: pnpm vitest run src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts
+
+## ANTES — adapter com a fórmula de 30dbafb (expiration_date_from = termEndsAt − 30 min)
+   × criação da preferência > corpo: um item com o total, referência exclusiva, boleto excluído, até 12x, binary_mode=false, vigência e back_urls; sem notification_url 13ms
+ FAIL  src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts > criação da preferência > corpo: um item com o total, referência exclusiva, boleto excluído, até 12x, binary_mode=false, vigência e back_urls; sem notification_url
+AssertionError: expected { items: [ { …(5) } ], …(10) } to match object { …(11) }
+
+- Expected
++ Received
+
+  Object {
+    "auto_return": "approved",
+    "back_urls": Object {
+      "failure": "https://loja.exemplo/pedido/x/retorno-mp",
+      "pending": "https://loja.exemplo/pedido/x/retorno-mp",
+      "success": "https://loja.exemplo/pedido/x/retorno-mp",
+    },
+    "binary_mode": false,
+    "date_of_expiration": "2026-10-02T12:40:00.000Z",
+-   "expiration_date_from": "2026-10-02T12:00:00.000Z",
++   "expiration_date_from": "2026-10-02T11:40:00.000Z",
+ Test Files  1 failed (1)
+      Tests  1 failed | 28 passed (29)
+
+## DEPOIS — adapter atual (expiration_date_from = opensAt)
+ ✓ src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts (29 tests) 26ms
+ Test Files  1 passed (1)
+      Tests  29 passed (29)

@@ -1,6 +1,6 @@
 # ANTES — código de 30dbafb (re-conferência: reserva vencida dependia do job; link mínimo de 60 s sem horário); comando: vitest run tests/db/checkout-pro-sessions.test.ts -t "revisão do PR #9"
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+ RUN  v2.1.9 <worktree>
 
 
 [e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido

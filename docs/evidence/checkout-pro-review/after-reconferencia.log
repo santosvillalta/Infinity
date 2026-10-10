@@ -1,6 +1,6 @@
 # DEPOIS — ajuste da re-conferência aplicado; mesmo comando
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+ RUN  v2.1.9 <worktree>
 
 
 [e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido

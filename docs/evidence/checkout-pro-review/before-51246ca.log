@@ -1,7 +1,7 @@
 # ANTES — código de 51246ca (testes novos da revisão do PR #9); comando: vitest run <4 arquivos> -t "revisão do PR #9|formato LEGADO"
 # 2026-10-10T06:57:44Z
 
- RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+ RUN  v2.1.9 <worktree>
 
 
 [e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
