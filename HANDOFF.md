@@ -1,10 +1,61 @@
-# HANDOFF — sessão "Arquiteto" (Claude Code na nuvem)
+# HANDOFF — sessão "Arquiteto" (local desde 10/10 ~20:35 UTC; antes, na nuvem)
 
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
-> qualquer tarefa longa. Se os créditos da nuvem acabarem, uma sessão LOCAL continua daqui: leia tudo, confira o estado real no
-> GitHub (os SHAs abaixo) e siga "3. Próximos passos". Pasta `handoff/` = scripts que antes só existiam na sessão.
+> qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 20:35 UTC · sessão `session_018gjEGMbhqP9n24W1geZz1L` (ENCERRADA a pedido do dono — troca para sessão local)
+> **Última atualização:** 2026-10-10 ~20:55 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
+> (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
+
+## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
+
+### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
+- **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
+  RESSALVAS** — 1 MÉDIA (falta E2E do cadastro de produto, da barra de atalhos do celular e do login novo; a abertura
+  automática do grupo com campo inválido não foi vista rodando) e 9 BAIXAS (ex.: `getNavBadges` chamado 2× e em série na
+  Visão geral; reduced-motion; 404 do painel; alvos de 40 px; doc com SHA de base antigo). Lista completa:
+  https://github.com/santosvillalta/Infinity/pull/29#issuecomment-6101794189 → **"PR de acabamento do #29"**, junto dos baixos (item 7).
+- **IA PAUSADA pelo dono:** #15 → #17 → #19 → #23 e a branch `claude/infinity-ai-integration` (já com push em `3a6373d`).
+  Não tocar. Datas `20261023`–`20261027` seguem reservadas para a IA; migration nova da loja: `20261028`+.
+- **Achado da sessão UI/UX:** `tests/e2e/orcamento-admin.spec.ts:44` roda em ~59,6 s para limite de 60 s (frágil).
+  Investigar a causa da lentidão ao tocar nessa área; não basta aumentar o limite.
+- **Pendente do dono:** R-73(e) — exigir frete definido antes de ENVIAR o orçamento (a coordenação recomendou "sim").
+  **Não implementar sem a confirmação dele.**
+
+### Política de modelos (decisão do dono, 10/10/2026)
+- **Opus 5.5:** trabalho normal e revisões de PR.
+- **Sonnet 5.5:** revisões simples ou mecânicas.
+- **Fable 5.1:** SÓ numa rodada de revisão final antes do lançamento, focada em dinheiro e segurança (Checkout Pro,
+  estorno, estoque, login e contas, dados pessoais). Nunca em rotina nem para rodar testes.
+- Cada revisão registra o modelo usado. **Falta registrar no `START_HERE.md` §10** (próximo PR de documentação).
+
+### Fila autorizada (mesmo critério do §10)
+1. #30 R-52 — **integrado** (`df99680`, 20:41 UTC).
+2. #31 registro R-83 – R-98 — `main` incorporada em `e4a5efe` (o Git juntou sozinho e duplicou as decisões das 19:45;
+   fiquei com o texto do #31 e marquei #29/#30 como feitos); CI rodando → merge.
+3. #32 R-82 — CI do `7a25cfb` rodando; depois do #31: incorporar a `main`, CI, merge.
+4. Bloqueios de produção R-83 – R-86 (`claude/production-blockers`, `ad6c5e1`; plano e teste já escritos).
+5. R-87 (A1), R-88 (A2), R-90 (G3); R-89 só com aprovação visual.
+6. "Entrar com o Google" (clientes).
+7. Baixos R-91 – R-98 + acabamento do #29.
+8. Bateria final (regressão + revisão do sistema, com a rodada Fable 5.1) → painel e relatório final.
+Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do dono pela coordenação antes do merge.
+
+### Ambiente local (Windows 11)
+- Python: `C:/Users/evo/AppData/Roaming/uv/python/cpython-3.14-windows-x86_64-none/python.exe -X utf8` (não há `python` no PATH).
+- Postgres de teste do Arquiteto local: container próprio, porta **5442** (5436, 5437, 5440, 5441 são de outras sessões).
+  E2E nas portas 3240–3259, só em 127.0.0.1, URL `http://localhost:PORTA`.
+- 2 falhas conhecidas e alheias no Windows em `tests/db/ops.test.ts` (regex `\n` × CRLF; `export.sh` sem zip).
+- Economia: o CI do GitHub é a prova principal; localmente só as suítes afetadas.
+
+### Registro desta sessão
+| Hora (UTC) | Etapa | Resultado |
+|---|---|---|
+| 20:38 | Assumiu; conferiu GitHub: heads de #30/#31/#32 iguais ao handoff; CI #30 e #31 verdes; #32 rodando | — |
+| 20:41 | Merge do #30 (revisão da nuvem APROVADO PARA AVANÇAR; CI `38083225066` verde no `3ebc747`; junção com `49a4930` conferida localmente) | `main` = `df99680` |
+| 20:50 | #31: `main` incorporada (`e4a5efe`), links da doc OK | CI rodando |
+
+---
 
 ## ⇢ ESTADO EXATO NA TROCA DE SESSÃO (10/10/2026, ~20:35 UTC) — LEIA PRIMEIRO
 A sessão da nuvem parou a pedido do dono (economia). Uma sessão LOCAL continua. **Esta seção vale mais que o resto do arquivo**
