@@ -240,14 +240,11 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         {account
           ? <p className="mb-5 flex items-start gap-2.5 rounded-xl bg-[color-mix(in_srgb,var(--st-g)_12%,transparent)] px-3.5 py-3 text-sm"><UserRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>Você está comprando com a sua conta. O pedido aparece em <b>Minha conta</b> e as atualizações vão para <b>{account.email}</b>.</span></p>
-          : <div className="mb-6 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
-            <p className="font-semibold">Entre na sua conta</p>
-            <ul className="mt-2 grid gap-1 text-sm text-st-muted sm:grid-cols-2">
-              {["Acompanhe seus pedidos", "Consulte o histórico", "Informações da compra em um só lugar", "Compras futuras mais rápidas"].map((b) =>
-                <li key={b} className="flex items-center gap-2"><Check className="h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden />{b}</li>)}
-            </ul>
-            <Link href="/entrar?voltar=/checkout" className="st-btn st-btn-primary mt-4 min-h-11 w-full sm:w-auto">Entrar ou criar conta</Link>
-            <p className="mt-4 border-t border-st-line pt-3 text-sm font-medium">Ou continue sem cadastro.</p>
+          // prévia UI/UX: convite compacto — o formulário de visitante é o caminho principal e aparece logo abaixo;
+          // entrar continua a um toque (botão secundário), sem empurrar os campos para a segunda tela no celular
+          : <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-st-line bg-st-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm"><span className="font-semibold">Entre na sua conta</span> <span className="text-st-muted">para acompanhar este pedido e comprar mais rápido.</span> <span className="block text-st-muted sm:inline">Ou continue sem cadastro.</span></p>
+            <Link href="/entrar?voltar=/checkout" className="st-btn st-btn-secondary min-h-11 shrink-0 text-sm">Entrar ou criar conta</Link>
           </div>}
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Nome completo" error={touched[1] ? cErr.name : undefined} className="sm:col-span-2"><input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" maxLength={120} className={field} /></Field>

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, AlertTriangle, TrendingDown, Info } from "lucide-react";
+import { ArrowRight, CheckCircle2, AlertTriangle, TrendingDown, Info, Truck, ReceiptText, RotateCcw, MessagesSquare, FileText, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
-import { getOverview, getOperations, periodInput, resolveRange, PRESETS, PRESET_LABEL, type PeriodInput } from "@/modules/insights/insights.service";
+import { getOverview, getOperations, getNavBadges, periodInput, resolveRange, PRESETS, PRESET_LABEL, type PeriodInput } from "@/modules/insights/insights.service";
 import { getBusinessOverview, type Reading } from "@/modules/insights/business-overview.service";
 import { getAttentionSummary, PRIORITY_LABEL } from "@/modules/attention/attention.service";
 import { STATE_LABEL } from "@config/attention";
@@ -41,13 +41,46 @@ function ReadingCard({ r }: { r: Reading }) {
   </li>);
 }
 
+/** Prévia UI/UX — "Para fazer agora": as MESMAS contagens dos números do menu (getNavBadges), no topo da Visão geral,
+ *  cada uma com o destino da fila. Ordem = dinheiro primeiro, depois cliente esperando, depois operação. */
+const TODO: { href: string; title: string; icon: LucideIcon; cta: string }[] = [
+  { href: "/admin/pedidos", title: "Pagamentos a conferir", icon: ReceiptText, cta: "Conferir" },
+  { href: "/admin/atendimento", title: "Conversas aguardando", icon: MessagesSquare, cta: "Responder" },
+  { href: "/admin/pos-venda", title: "Pós-venda", icon: RotateCcw, cta: "Resolver" },
+  { href: "/admin/operacao", title: "Para despachar", icon: Truck, cta: "Abrir operação" },
+  { href: "/admin/orcamentos", title: "Orçamentos novos", icon: FileText, cta: "Responder" },
+];
+function TodoStrip({ badges }: { badges: Record<string, { count: number; severity: "ok" | "atencao" | "acao"; hint: string }> }) {
+  const items = TODO.filter((t) => badges[t.href]?.count);
+  if (items.length === 0) return (<p className="mb-5 flex items-center gap-2 rounded-xl border border-ad-success/25 bg-ad-success-bg px-4 py-3 text-sm text-ad-success">
+    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />Tudo em dia: nenhum pedido, conversa ou solicitação esperando a equipe.</p>);
+  return (<section aria-labelledby="para-fazer" className="mb-5">
+    <h2 id="para-fazer" className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Para fazer agora</h2>
+    {/* celular: lista compacta (uma linha por fila, número à direita); a partir de `sm`: cartões com a explicação */}
+    <ul className="grid gap-2 sm:grid-cols-3 xl:grid-cols-5">
+      {items.map((t) => { const b = badges[t.href]; const I = t.icon; const acao = b.severity === "acao";
+        return (<li key={t.href}><Link href={t.href} className={cn("group flex h-full min-h-14 items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors sm:flex-col sm:items-stretch sm:gap-0 sm:p-3",
+          acao ? "border-ad-danger/30 bg-ad-danger-bg/60 hover:border-ad-danger/60" : "border-ad-warning/30 bg-ad-warning-bg/60 hover:border-ad-warning/60")}>
+          <span className={cn("flex min-w-0 flex-1 items-center gap-2 text-sm font-medium sm:flex-none sm:text-xs", acao ? "text-ad-danger" : "text-ad-warning")}><I aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="truncate">{t.title}</span></span>
+          <span className="text-xl font-semibold tabular-nums tracking-tight sm:mt-1 sm:text-2xl">{b.count}</span>
+          <span className="mt-0.5 hidden text-xs text-ad-ink-2 sm:line-clamp-2">{b.hint}</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold group-hover:underline sm:mt-auto sm:pt-2"><span className="sr-only sm:not-sr-only">{t.cta}</span><ArrowRight aria-hidden="true" className="h-4 w-4 sm:h-3 sm:w-3" /></span>
+        </Link></li>); })}
+    </ul>
+  </section>);
+}
+
 /** Filtros (GET, sem JavaScript): período, datas, canal, categoria e produto. O servidor valida tudo (allowlist). */
 function Filters({ f, categories, products }: { f: PeriodInput; categories: { id: string; name: string }[]; products: { id: string; name: string }[] }) {
   return (<form action="/admin" method="get" className="mb-5 grid gap-3 rounded-xl border border-ad-line bg-ad-raised p-3" aria-label="Filtros">
     <nav aria-label="Período" className="flex flex-wrap gap-1">{PRESETS.filter((p) => p !== "personalizado").map((p) => (
       <Link key={p} href={`/admin${qs(f, { periodo: p })}`} aria-current={f.periodo === p ? "page" : undefined}
         className={cn("inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8", f.periodo === p ? "bg-ad-accent font-medium text-ad-on-accent" : "text-ad-muted hover:bg-ad-subtle hover:text-ad-ink")}>{PRESET_LABEL[p]}</Link>))}</nav>
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-6 md:items-end">
+    {/* prévia UI/UX: o avançado fica atrás de "Mais filtros" (docs/06 §2); abre sozinho quando há filtro em uso */}
+    <details open={Boolean(f.de || f.ate || (f.canal && f.canal !== "all") || f.categoria || f.produto)} className="group">
+    <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-sm text-ad-ink-2 hover:bg-ad-subtle sm:min-h-8 [&::-webkit-details-marker]:hidden">
+      <SlidersHorizontal aria-hidden="true" className="h-4 w-4" />Mais filtros<span className="text-xs text-ad-muted">(datas, canal, categoria, produto)</span></summary>
+    <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-6 md:items-end">
       <label className="text-xs text-ad-muted">De<input type="date" name="de" defaultValue={f.de} className={cn(inputClass, "mt-1")} /></label>
       <label className="text-xs text-ad-muted">Até<input type="date" name="ate" defaultValue={f.ate} className={cn(inputClass, "mt-1")} /></label>
       <label className="text-xs text-ad-muted">Canal<Select name="canal" defaultValue={f.canal} className="mt-1"><option value="all">Todos</option><option value="site">Loja própria</option><option value="mercado_livre">Mercado Livre</option></Select></label>
@@ -55,7 +88,8 @@ function Filters({ f, categories, products }: { f: PeriodInput; categories: { id
       <label className="col-span-2 text-xs text-ad-muted md:col-span-1">Produto<Select name="produto" defaultValue={f.produto ?? ""} className="mt-1"><option value="">Todos</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
       <div className="col-span-2 flex gap-2 md:col-span-1"><input type="hidden" name="periodo" value={f.periodo === "personalizado" ? "30d" : f.periodo} /><Button type="submit" variant="secondary" className="w-full">Aplicar</Button></div>
     </div>
-    <p className="text-[11px] text-ad-muted">Para um intervalo personalizado, preencha as duas datas. Canal Shopee ainda não existe como canal de venda (só referência no calendário).</p>
+    <p className="mt-2 text-[11px] text-ad-muted">Para um intervalo personalizado, preencha as duas datas. Canal Shopee ainda não existe como canal de venda (só referência no calendário).</p>
+    </details>
   </form>);
 }
 
@@ -69,6 +103,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erroPeriodo = e.message; f = periodInput.parse({}); }
   const [ov, bo] = await Promise.all([getOverview(user, f), getBusinessOverview(user, f)]);
   const ops = user.permissions.includes("orders.read") ? await getOperations(user, { filtro: "a_enviar" }) : null;
+  const todo = await getNavBadges(user).catch(() => ({}));
   const k = ov.kpis;
   const d = (m: string) => `/admin/indicadores/${m}${qs(f)}`;
   const att = k ? await getAttentionSummary(user, {}) : null;
@@ -85,6 +120,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       <PageHeader title="Visão geral" description={scopeLabel} />
       {semPermissao && <Feedback kind="warning">Você não tem acesso àquela área.</Feedback>}
       {erroPeriodo && <Feedback kind="error">{erroPeriodo} Mostrando os últimos 30 dias.</Feedback>}
+      <TodoStrip badges={todo} />
       {k && <Filters f={f} categories={bo.categories ?? []} products={products} />}
 
       {k && <section aria-label="Situação geral" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">

@@ -8,6 +8,7 @@ import {
   Upload, Plug, Activity, Building2, ScrollText, UserCog, Circle, type LucideIcon,
 } from "lucide-react";
 import { cn } from "./ui/cn";
+import { BrandMark } from "@/components/store/brand";
 import type { AdminMenuGroup } from "@config/admin-menu";
 
 /** Ícone por rota (só apresentação; a autorização é do servidor). */
@@ -51,6 +52,16 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
   const hrefs = nav.flatMap((g) => g.items.map((i) => i.href));
   const activeHref = hrefs.filter((h) => (h === "/admin" ? pathname === "/admin" : pathname === h || pathname.startsWith(`${h}/`))).sort((a, b) => b.length - a.length)[0];
   const roles = user.roles.map((r) => ROLE_LABEL[r] ?? r).join(", ") || "sem papel";
+  // atalhos do celular: até 4 destinos frequentes que o usuário PODE ver (o servidor continua autorizando cada rota)
+  const QUICK: { href: string; label: string; badgeFrom: string[] }[] = [
+    { href: "/admin", label: "Início", badgeFrom: [] },
+    { href: "/admin/pedidos", label: "Pedidos", badgeFrom: ["/admin/pedidos", "/admin/operacao"] },
+    { href: "/admin/atendimento", label: "Conversas", badgeFrom: ["/admin/atendimento"] },
+    { href: "/admin/produtos", label: "Produtos", badgeFrom: [] },
+    { href: "/admin/estoque", label: "Estoque", badgeFrom: [] },
+  ];
+  const quick = QUICK.filter((q) => hrefs.includes(q.href)).slice(0, 4)
+    .map((q) => ({ ...q, badge: q.badgeFrom.map((h) => badges[h]).find(Boolean) }));
 
   const navList = (compact: boolean) => (
     <nav aria-label="Seções do painel" className="flex-1 overflow-y-auto px-2 py-3">
@@ -94,9 +105,10 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
     </div>
   );
 
-  const marca = (compact: boolean) => (
+  const marca = (compact: boolean, place: string) => (
     <Link href="/admin" className={cn("flex min-w-0 items-center gap-2", compact && "sr-only")}>
-      <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-ad-accent text-[13px] font-bold text-ad-on-accent">∞</span>
+      {/* prévia UI/UX: mesma marca da loja (∞ com traço RGB) em vez do "∞" em texto */}
+      <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ad-raised ring-1 ring-ad-line"><BrandMark id={`marca-painel-${place}`} className="h-5 w-6" /></span>
       <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{storeName}</span><span className="block text-[11px] text-ad-muted">Painel</span></span>
     </Link>
   );
@@ -112,7 +124,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
             className="grid h-11 w-11 place-items-center rounded-lg hover:bg-ad-subtle">
             <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
-          {marca(false)}
+          {marca(false, "topo")}
         </div>
         <div aria-hidden="true" className="ad-rgb-line opacity-70" />
       </div>
@@ -121,7 +133,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
         {/* sidebar desktop */}
         <aside id="menu-lateral" className={cn("sticky top-0 hidden h-screen shrink-0 flex-col border-r border-ad-line bg-ad-subtle md:flex", collapsed ? "w-16" : "w-64")}>
           <div className={cn("flex min-h-14 items-center justify-between gap-2 border-b border-ad-line px-3", collapsed && "justify-center")}>
-            {marca(collapsed)}
+            {marca(collapsed, "lateral")}
             <button type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expandir menu" : "Recolher menu"} title={collapsed ? "Expandir menu" : "Recolher menu"}
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ad-muted hover:bg-ad-raised hover:text-ad-ink">
               {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <PanelLeftClose aria-hidden="true" className="h-4 w-4" />}
@@ -137,7 +149,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
             <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} aria-hidden="true" />
             <div role="dialog" aria-modal="true" aria-label="Menu do painel" className="absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col bg-ad-subtle shadow-xl">
               <div className="flex min-h-14 items-center justify-between gap-2 border-b border-ad-line px-3">
-                {marca(false)}
+                {marca(false, "gaveta")}
                 <button type="button" onClick={() => setDrawer(false)} aria-label="Fechar menu" autoFocus
                   className="grid h-11 w-11 place-items-center rounded-lg hover:bg-ad-raised">
                   <X aria-hidden="true" className="h-5 w-5" />
@@ -149,10 +161,29 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
           </div>
         )}
 
-        <main id="conteudo" className="min-w-0 flex-1 px-4 py-5 md:px-8 md:py-8">
+        <main id="conteudo" className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:py-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>
+
+      {/* prévia UI/UX: atalhos fixos no celular para as tarefas do dia (o menu completo continua no ☰ / "Mais") */}
+      <nav aria-label="Atalhos do painel" className="fixed inset-x-0 bottom-0 z-30 border-t border-ad-line bg-ad-raised/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
+          {quick.map((q) => {
+            const Icon = ICONS[q.href] ?? Circle; const active = q.href === activeHref; const b = q.badge;
+            return (<li key={q.href}>
+              <Link href={q.href} aria-current={active ? "page" : undefined}
+                className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]", active ? "font-semibold text-ad-ink" : "text-ad-muted")}>
+                {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[3px] rounded-b-full" style={{ background: "var(--ad-rgb)" }} />}
+                <Icon aria-hidden="true" className="h-5 w-5" />{q.label}
+                {b && <span className={cn("absolute left-1/2 top-1.5 ml-2 rounded-full px-1 text-[10px] font-semibold tabular-nums",
+                  b.severity === "acao" ? "bg-ad-danger-bg text-ad-danger" : "bg-ad-warning-bg text-ad-warning")}>{b.count}<span className="sr-only"> {b.hint ?? "pendente(s)"}</span></span>}
+              </Link></li>);
+          })}
+          <li><button type="button" onClick={() => setDrawer(true)} aria-expanded={drawer} aria-controls="menu-lateral"
+            className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] text-ad-muted"><Menu aria-hidden="true" className="h-5 w-5" />Mais</button></li>
+        </ul>
+      </nav>
     </div>
   );
 }

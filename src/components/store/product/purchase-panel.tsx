@@ -37,7 +37,8 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
   const [cart, addAction, adding] = useActionState(addToCartAction, {});
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
-  const [ctaVisible, setCtaVisible] = useState(true);
+  // prévia UI/UX: posição do bloco de compra em relação à tela — "below" (ainda não chegou), "visible", "above" (já passou)
+  const [ctaPos, setCtaPos] = useState<"below" | "visible" | "above">("visible");
   const ids = { group: useId(), qty: useId(), qtyHelp: useId(), cartMsg: useId() };
 
   const refresh = (id: string, q: number) => {
@@ -64,12 +65,14 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     }
   };
 
-  // barra fixa no celular: só quando o botão principal saiu da tela (acima) e a compra é possível
+  // barra fixa no celular sempre que o bloco de compra está fora da tela e a compra é possível:
+  // abaixo = preço + "ver opções" (rola até o bloco; o cliente escolhe o pack antes); acima = "Adicionar" (como antes)
   useEffect(() => {
     const el = ctaRef.current; if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setCtaVisible(e.isIntersecting || e.boundingClientRect.top > 0), { threshold: 0 });
+    const io = new IntersectionObserver(([e]) => setCtaPos(e.isIntersecting ? "visible" : e.boundingClientRect.top > 0 ? "below" : "above"), { threshold: 0 });
     io.observe(el); return () => io.disconnect();
   }, []);
+  const goToBuy = () => { ctaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 
   if (!offer) return (<div className="rounded-2xl border border-st-line bg-st-surface p-5">
     <p className="font-semibold">Sem opções de compra no momento</p>
@@ -195,11 +198,13 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     <ShippingEstimator offerId={offer.id} quantity={qty} demo={demo} disabled={!offer.price && !demo} />
 
     {/* ===== Barra fixa (celular): só quando a compra é possível e o botão principal saiu da tela ===== */}
-    {canBuy && !ctaVisible && <div className="fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
+    {canBuy && ctaPos !== "visible" && <div className="st-buybar fixed inset-x-0 bottom-0 z-40 border-t border-st-line bg-st-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">
       <div className="mx-auto flex max-w-xl items-center gap-3">
         <div className="min-w-0 flex-1"><p className="truncate text-xs text-st-muted">{qty} {quantityNoun(qty, offer.packQty, baseUnit)}{isPack ? ` de ${offer.label}` : ""}</p>
           <p className="text-lg font-semibold leading-tight tabular-nums">{shown != null ? formatBRL(shown) : ""}</p></div>
-        <button type="submit" form="form-carrinho" disabled={adding} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>
+        {ctaPos === "below"
+          ? <button type="button" onClick={goToBuy} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{offers.length > 1 ? "Escolher e comprar" : "Comprar"}</button>
+          : <button type="submit" form="form-carrinho" disabled={adding} className="st-btn st-btn-primary min-h-12 shrink-0 px-5">{adding ? "Adicionando…" : "Adicionar"}</button>}
       </div>
     </div>}
   </div>);
