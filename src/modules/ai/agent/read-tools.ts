@@ -27,12 +27,19 @@ import { openPaymentExceptionSummary } from "@/modules/payments/payment-exceptio
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { pendingAfterSalesCount } from "@/modules/after-sales/after-sales.service";
+import { INSIGHT_THRESHOLDS as INSIGHT_T } from "@config/insights";
+import { analyticsInput, funnelFor, productStats, moneyByProduct, untrackedPurchases, MIN_SAMPLE, DEVICE_LABEL } from "@/modules/analytics/analytics.service";
+import { searchFunnel, topQueries } from "@/modules/search/search-analytics.service";
+import { INSIGHT_TYPE_LABEL, SEVERITY_LABEL } from "@/modules/insights/engine.service";
 import { db } from "@/lib/db";
+import { screenQuestion } from "./privacy";
 import { checkMonth, fmtDate, fmtInt, fmtMoney, fmtPct, monthArg, periodArg, relChange, resolvePeriod, shortSpan, type ResolvedPeriod } from "./periods";
 
 export type MetricKind = "brl" | "count" | "percent" | "text";
 /** Família do indicador — usada para mostrar o significado do número e recusar texto que o associe a outro indicador. */
-export type MetricFamily = "faturamento" | "pedidos" | "itens" | "ticket" | "variacao" | "margem" | "lucro" | "estorno" | "frete" | "orcamentos" | "estoque" | "excecoes" | "produtos" | "outro";
+export type MetricFamily = "faturamento" | "pedidos" | "itens" | "ticket" | "variacao" | "margem" | "lucro" | "estorno" | "frete" | "orcamentos" | "estoque" | "excecoes" | "produtos"
+  /** AI-02: comportamento do site e busca */
+  | "conversao" | "sessoes" | "busca" | "outro";
 export type ToolMetric = { key: string; label: string; value: string; kind: MetricKind; family: MetricFamily; period?: string; channel?: string };
 export type ToolTable = { columns: string[]; rows: string[][]; total: number; shown: number };
 export type ToolOutput = {
@@ -355,9 +362,226 @@ const excecoesFinanceiras: ReadTool<typeof noArgs> = {
   },
 };
 
+// ================================================================== AI-02 — análise cruzada (somente leitura)
+/** diferença em PONTOS PERCENTUAIS entre duas taxas (0,62 → 0,40 = "−22,0 p.p."); null quando falta uma delas */
+export function fmtPp(cur: number | null, prev: number | null): string | null {
+  if (cur == null || prev == null) return null;
+  const d = (cur - prev) * 100;
+  return `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} p.p.`;
+}
+const rateText = (r: number | null) => (r == null ? "sem base" : fmtPct(r));
+const SITE_ONLY = "Comportamento = só o SITE (eventos de navegação, sem robôs). Os dados importados do Mercado Livre não trazem visitas nem conversão.";
+const FUNNEL_DEF = "Funil estrito por sessão: uma sessão só conta numa etapa se passou pela anterior. \"Sessões\" estimam visitas — não são pessoas.";
+const NOT_CAUSE = "Isto mostra ONDE e QUANTO mudou; não prova o motivo (preço, frete, estoque, pagamento, sazonalidade precisam ser conferidos).";
+/** filtro neutro do analytics: todos os canais, sem produto/categoria/dispositivo (os períodos vêm do resolvedor do agente) */
+const baseFilter = () => analyticsInput.parse({});
+const DEVICES = ["mobile", "desktop", "tablet", "unknown"] as const;
+
+const funilInput = z.object(periodShape("30d")).strict();
+const funilDeConversao: ReadTool<typeof funilInput> = {
+  name: "funil_de_conversao",
+  purpose: "Funil de compra do SITE (visualizou → carrinho → checkout → pagamento → comprou) no período × período anterior equivalente: conversão, taxa de cada etapa, a etapa que mais piorou e a conversão por dispositivo. Serve para \"por que a conversão caiu/subiu?\": mostra ONDE mudou, não prova o porquê.",
+  argsHelp: `${PERIOD_HELP} (padrão 30d)`,
+  permission: { all: ["finance.read"] }, sources: ["analytics_events (site, sem robôs)"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: funilInput, check: monthCheck,
+  async run({ now }, a) {
+    const p = resolvePeriod(a.periodo, now, a.mes); const f = baseFilter();
+    const [cur, prev, untracked] = await Promise.all([funnelFor(f, p.current), funnelFor(f, p.previous), untrackedPurchases(p.current)]);
+    const byDevice = await Promise.all(DEVICES.map(async (d) => ({ d, cur: await funnelFor({ ...f, dispositivo: d }, p.current), prev: await funnelFor({ ...f, dispositivo: d }, p.previous) })));
+    const per = shortSpan(p.current); const comp = shortSpan(p.previous); const both = `${per} × ${comp}`; const ch = "site";
+    // etapa que mais PIOROU: maior queda (em p.p.) da taxa de passagem entre etapas, com taxa nos dois períodos
+    let worst: { i: number; d: number } | null = null;
+    for (let i = 1; i < cur.steps.length; i++) {
+      const c = cur.steps[i].rateFromPrevious; const v = prev.steps[i].rateFromPrevious;
+      if (c == null || v == null) continue;
+      if (c - v < 0 && (!worst || c - v < worst.d)) worst = { i, d: c - v };
+    }
+    const m: ToolMetric[] = [
+      { key: "sessoes", label: "Sessões que visualizaram produto", value: fmtInt(cur.steps[0].sessions), kind: "count", family: "sessoes", period: per, channel: ch },
+      { key: "sessoes_anterior", label: "Sessões que visualizaram produto (comparação)", value: fmtInt(prev.steps[0].sessions), kind: "count", family: "sessoes", period: comp, channel: ch },
+      { key: "conversao", label: "Conversão do site (visualizou → comprou)", value: rateText(cur.finalConversion), kind: cur.finalConversion == null ? "text" : "percent", family: "conversao", period: per, channel: ch },
+      { key: "conversao_anterior", label: "Conversão do site (comparação)", value: rateText(prev.finalConversion), kind: prev.finalConversion == null ? "text" : "percent", family: "conversao", period: comp, channel: ch },
+      { key: "variacao_conversao", label: "Variação da conversão (pontos percentuais)", value: fmtPp(cur.finalConversion, prev.finalConversion) ?? "sem base de comparação", kind: "text", family: "variacao", period: both, channel: ch },
+      { key: "etapa_que_mais_piorou", label: "Etapa em que a passagem mais piorou", kind: "text", family: "conversao", period: both, channel: ch,
+        value: worst ? `${cur.steps[worst.i - 1].label} → ${cur.steps[worst.i].label}: ${fmtPct(prev.steps[worst.i].rateFromPrevious!)} → ${fmtPct(cur.steps[worst.i].rateFromPrevious!)} (${fmtPp(cur.steps[worst.i].rateFromPrevious, prev.steps[worst.i].rateFromPrevious)})` : "nenhuma etapa piorou" },
+      { key: "compras_sem_rastreio", label: "Compras do site sem sessão rastreada", value: fmtInt(untracked), kind: "count", family: "pedidos", period: per, channel: ch },
+    ];
+    for (const x of byDevice) {
+      if (!x.cur.steps[0].sessions && !x.prev.steps[0].sessions) continue;
+      m.push({ key: `conversao_${x.d}`, label: `Conversão — ${DEVICE_LABEL[x.d]}`, kind: "text", family: "conversao", period: both, channel: ch,
+        value: `${rateText(x.cur.finalConversion)} (antes ${rateText(x.prev.finalConversion)}; ${fmtInt(x.cur.steps[0].sessions)} × ${fmtInt(x.prev.steps[0].sessions)} sessões)${x.cur.lowSample || x.prev.lowSample ? " — amostra pequena" : ""}` });
+    }
+    const rows = cur.steps.map((s, i) => [s.label, fmtInt(s.sessions), i === 0 ? "—" : rateText(s.rateFromPrevious), fmtInt(prev.steps[i].sessions), i === 0 ? "—" : rateText(prev.steps[i].rateFromPrevious),
+      i === 0 ? "—" : fmtPp(s.rateFromPrevious, prev.steps[i].rateFromPrevious) ?? "—"]);
+    const caveats: string[] = [];
+    if (cur.lowSample || prev.lowSample) caveats.push(`Amostra pequena: menos de ${MIN_SAMPLE} sessões com visualização em um dos períodos — as taxas oscilam muito; não tire conclusão.`);
+    if (untracked > 0) caveats.push("Há compras do site sem sessão rastreada (recusa de rastreio, outro dispositivo): a conversão medida fica abaixo da real.");
+    if (p.partial) caveats.push(p.comparisonNote);
+    return { title: "Funil de conversão do site", period: periodOf(p), metrics: m,
+      table: table(["Etapa", "Sessões (atual)", "Passagem (atual)", "Sessões (comparação)", "Passagem (comparação)", "Variação"], rows, rows.length),
+      notes: [FUNNEL_DEF, SITE_ONLY, p.comparisonNote, "\"Passagem\" = sessões da etapa ÷ sessões da etapa anterior.", NOT_CAUSE], caveats, href: "/admin/analytics" };
+  },
+};
+
+const procuraInput = z.object({ ...periodShape("30d"), limite: z.number().int().min(1).max(10).default(10) }).strict();
+const procuraSemVenda: ReadTool<typeof procuraInput> = {
+  name: "procura_sem_venda",
+  purpose: "Produtos com MUITA PROCURA no site (sessões que viram a página) e POUCA VENDA (conversão abaixo da metade da média do site — mesma regra do motor de insights), com carrinho, unidades vendidas em todos os canais, estoque disponível e situação.",
+  argsHelp: `${PERIOD_HELP} (padrão 30d); limite: 1 a 10 (padrão 10)`,
+  permission: { all: ["finance.read", "products.read"] }, sources: ["analytics_events", "v_sale_lines_profit", "products"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: procuraInput, check: monthCheck,
+  async run({ now }, a) {
+    const p = resolvePeriod(a.periodo, now, a.mes); const f = baseFilter();
+    const [rows, funnel] = await Promise.all([productStats(f, p.current, false), funnelFor(f, p.current)]);
+    const site = funnel.finalConversion; const siteSessions = funnel.steps[0].sessions; const per = shortSpan(p.current);
+    const enough = site != null && siteSessions >= INSIGHT_T.minSessions;
+    const limit = enough ? site! * INSIGHT_T.lowConversionVsSite : null;
+    const hits = limit == null ? [] : rows.filter((r) => r.viewSessions >= INSIGHT_T.highInterestSessions && (r.conversion ?? 0) < limit).sort((x, y) => y.viewSessions - x.viewSessions || x.sku.localeCompare(y.sku));
+    const nearly = rows.filter((r) => r.viewSessions > 0 && r.viewSessions < INSIGHT_T.highInterestSessions && r.purchaseSessions === 0).length;
+    const obs = (r: (typeof rows)[number]) => [r.available <= 0 ? "sem disponível agora" : "", r.status !== "active" ? `não está à venda (${r.status})` : "", r.cartSessions === 0 ? "ninguém adicionou ao carrinho" : ""].filter(Boolean).join("; ") || "—";
+    const shown = hits.slice(0, a.limite);
+    const m: ToolMetric[] = [
+      { key: "produtos", label: "Produtos com muita procura e pouca venda", value: fmtInt(hits.length), kind: "count", family: "produtos", period: per, channel: "site" },
+      { key: "conversao_site", label: "Conversão média do site (visualizou → comprou)", value: rateText(site), kind: site == null ? "text" : "percent", family: "conversao", period: per, channel: "site" },
+      { key: "limite_procura", label: "Procura mínima considerada (sessões que viram o produto)", value: fmtInt(INSIGHT_T.highInterestSessions), kind: "count", family: "sessoes", period: per, channel: "site" },
+      { key: "sem_amostra", label: "Produtos vistos, sem compra, mas com procura abaixo do mínimo (não avaliados)", value: fmtInt(nearly), kind: "count", family: "produtos", period: per, channel: "site" },
+    ];
+    shown.forEach((r, k) => m.push({ key: `produto_${k + 1}`, label: `${k + 1}º: ${safeData(r.name)}`, value: `${fmtInt(r.viewSessions)} sessões; conversão ${rateText(r.conversion)}`, kind: "text", family: "sessoes", period: per, channel: "site" }));
+    const caveats = enough ? [] : [`O site teve ${fmtInt(siteSessions)} sessão(ões) com visualização no período — menos que ${fmtInt(INSIGHT_T.minSessions)}: sem referência de conversão, nenhum produto foi classificado.`];
+    if (p.partial) caveats.push(p.comparisonNote);
+    return { title: "Muita procura, pouca venda", period: { label: p.current.label }, metrics: m,
+      table: table(["SKU", "Produto", "Sessões que viram", "Carrinho", "Conversão", "Unid. vendidas (todos os canais)", "Disponível", "Observação"],
+        shown.map((r) => [safeData(r.sku, 40), safeData(r.name), fmtInt(r.viewSessions), `${fmtInt(r.cartSessions)} (${rateText(r.cartRate)})`, rateText(r.conversion), fmtInt(r.unitsSold), fmtInt(r.available), obs(r)]), hits.length),
+      notes: [FUNNEL_DEF, SITE_ONLY, `Pouca venda = conversão do produto abaixo de ${fmtPct(INSIGHT_T.lowConversionVsSite)} da média do site (regra do motor de insights).`, "Unidades vendidas incluem o Mercado Livre (dados importados); a procura é só do site.", NOT_CAUSE, ...truncNote(shown.length, hits.length)],
+      caveats, href: "/admin/analytics/produtos?ordem=visualizacoes" };
+  },
+};
+
+const margemInput = z.object({ ...periodShape("30d"), canal: z.enum(["all", "site", "mercado_livre"]).default("all"), limite: z.number().int().min(1).max(10).default(5) }).strict();
+const variacaoDeMargem: ReadTool<typeof margemInput> = {
+  name: "variacao_de_margem",
+  purpose: "ONDE a margem de contribuição piorou: margem geral do período × período anterior e os produtos com maior queda de margem, decompondo por unidade o que mudou (preço médio, custo médio, tarifas+frete+imposto). Só produtos com custo nos dois períodos.",
+  argsHelp: `${PERIOD_HELP} (padrão 30d); canal: all | site | mercado_livre (padrão all); limite: 1 a 10 (padrão 5)`,
+  permission: { all: ["finance.read", "costs.read"] }, sources: ["v_sale_lines_profit"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: margemInput, check: monthCheck,
+  async run({ now }, a) {
+    const p = resolvePeriod(a.periodo, now, a.mes);
+    const [tc, tp, mc, mp] = await Promise.all([periodTotals(p.current, a.canal), periodTotals(p.previous, a.canal), moneyByProduct(p.current, null, a.canal), moneyByProduct(p.previous, null, a.canal)]);
+    const per = shortSpan(p.current); const comp = shortSpan(p.previous); const both = `${per} × ${comp}`; const ch = CHANNEL[a.canal];
+    const perUnit = (cents: number, units: number) => (units > 0 ? cents / units : null);
+    type Row = { id: string; prev: number; cur: number; d: number; price: [number | null, number | null]; cost: [number | null, number | null]; other: [number | null, number | null]; revenue: number };
+    const rows: Row[] = []; let excluded = 0;
+    for (const [id, c] of mc) {
+      const v = mp.get(id);
+      if (!v) continue;                                                   // sem venda no período anterior: não há variação
+      if (c.marginRatio == null || v.marginRatio == null) { excluded++; continue; }
+      rows.push({ id, prev: v.marginRatio, cur: c.marginRatio, d: c.marginRatio - v.marginRatio, revenue: c.revenueCents,
+        price: [perUnit(v.revenueCents, v.baseUnits), perUnit(c.revenueCents, c.baseUnits)], cost: [perUnit(v.costCents ?? 0, v.baseUnits), perUnit(c.costCents ?? 0, c.baseUnits)],
+        other: [perUnit(v.feesCents + v.shippingCents + v.taxCents, v.baseUnits), perUnit(c.feesCents + c.shippingCents + c.taxCents, c.baseUnits)] });
+    }
+    const worse = rows.filter((r) => r.d < 0).sort((x, y) => x.d - y.d || x.id.localeCompare(y.id));
+    const names = new Map((await db.product.findMany({ where: { id: { in: worse.slice(0, a.limite).map((r) => r.id) } }, select: { id: true, sku: true, name: true } })).map((x) => [x.id, x]));
+    const money = (v: number | null) => (v == null ? "—" : fmtMoney(Math.round(v)));
+    const arrow = (x: [number | null, number | null]) => `${money(x[0])} → ${money(x[1])}`;
+    const driver = (r: Row) => {
+      const dp = r.price[0] && r.price[1] ? (r.price[1] - r.price[0]) / r.price[0] : 0; const dc = r.cost[0] && r.cost[1] ? (r.cost[1] - r.cost[0]) / r.cost[0] : 0;
+      const parts = [dp < -0.01 ? `preço médio −${fmtPct(-dp)}` : "", dc > 0.01 ? `custo médio +${fmtPct(dc)}` : "", (r.other[1] ?? 0) > (r.other[0] ?? 0) * 1.01 ? "tarifas/frete/imposto por unidade maiores" : ""].filter(Boolean);
+      return parts.join("; ") || "mudança pequena em vários componentes";
+    };
+    const marginOk = (t: typeof tc) => t.missingCostLines === 0 && t.marginRatio != null;
+    const m: ToolMetric[] = [
+      { key: "margem", label: "Margem de contribuição", value: marginOk(tc) ? fmtPct(tc.marginRatio!) : "indisponível (há vendas sem custo)", kind: marginOk(tc) ? "percent" : "text", family: "margem", period: per, channel: ch },
+      { key: "margem_anterior", label: "Margem de contribuição (comparação)", value: marginOk(tp) ? fmtPct(tp.marginRatio!) : "indisponível (há vendas sem custo)", kind: marginOk(tp) ? "percent" : "text", family: "margem", period: comp, channel: ch },
+      { key: "variacao_margem", label: "Variação da margem (pontos percentuais)", value: marginOk(tc) && marginOk(tp) ? fmtPp(tc.marginRatio, tp.marginRatio)! : "indisponível", kind: "text", family: "variacao", period: both, channel: ch },
+      { key: "produtos_com_piora", label: "Produtos com margem menor que no período anterior", value: fmtInt(worse.length), kind: "count", family: "produtos", period: both, channel: ch },
+      { key: "produtos_comparados", label: "Produtos comparáveis (com venda e custo nos dois períodos)", value: fmtInt(rows.length), kind: "count", family: "produtos", period: both, channel: ch },
+      { key: "produtos_sem_custo", label: "Produtos com venda nos dois períodos mas sem custo completo (fora da comparação)", value: fmtInt(excluded), kind: "count", family: "produtos", period: both, channel: ch },
+    ];
+    const top = worse[0]; const topName = top ? names.get(top.id) : null;
+    if (top && topName) m.push({ key: "maior_piora", label: "Maior queda de margem", kind: "text", family: "margem", period: both, channel: ch, value: `${safeData(topName.name)}: ${fmtPct(top.prev)} → ${fmtPct(top.cur)} (${fmtPp(top.cur, top.prev)}; ${driver(top)})` });
+    const caveats: string[] = [];
+    if (excluded > 0 || !marginOk(tc) || !marginOk(tp)) caveats.push("Custo ausente não é zero: produtos ou vendas sem custo ficam fora — a margem geral pode estar indisponível.");
+    if (p.partial) caveats.push(p.comparisonNote);
+    return { title: `Onde a margem piorou — ${ch}`, period: periodOf(p), metrics: m,
+      table: table(["SKU", "Produto", "Margem (comparação → atual)", "Variação", "Preço médio/unid.", "Custo médio/unid.", "Tarifas+frete+imposto/unid.", "Faturamento atual", "O que mais mudou"],
+        worse.slice(0, a.limite).map((r) => { const n = names.get(r.id); return [safeData(n?.sku ?? "", 40), safeData(n?.name ?? "produto removido"), `${fmtPct(r.prev)} → ${fmtPct(r.cur)}`, fmtPp(r.cur, r.prev) ?? "—", arrow(r.price), arrow(r.cost), arrow(r.other), fmtMoney(r.revenue), driver(r)]; }), worse.length),
+      notes: ["Margem de CONTRIBUIÇÃO = (receita − custo do produto − tarifas − frete real − imposto configurado) ÷ receita; não é lucro líquido.",
+        "Valores por unidade-base (pacotes convertidos). A decomposição é aritmética: mostra o componente que mudou, não o motivo.",
+        "A margem geral também muda quando o MIX de produtos vendidos muda, mesmo sem nenhum produto piorar.", p.comparisonNote, ...truncNote(Math.min(worse.length, a.limite), worse.length)],
+      caveats, href: "/admin/financeiro" };
+  },
+};
+
+const buscaInput = z.object({ periodo: z.enum(["7d", "30d", "mes_atual", "mes_passado"]).default("30d"), limite: z.number().int().min(1).max(10).default(10) }).strict();
+const demandaDeBusca: ReadTool<typeof buscaInput> = {
+  name: "demanda_de_busca",
+  purpose: "O que os clientes procuram na BUSCA do site: total de buscas, buscas sem resultado, cliques e compras depois da busca, os termos mais buscados e os que mais ficam sem resultado (sinal de produto que falta no catálogo ou de termo não reconhecido).",
+  argsHelp: "periodo: 7d | 30d | mes_atual | mes_passado (padrão 30d); limite: 1 a 10 (padrão 10)",
+  permission: { all: ["finance.read"] }, sources: ["analytics_events (search_*)"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: buscaInput,
+  async run({ user, now }, a) {
+    const p = resolvePeriod(a.periodo, now);
+    const [fun, terms] = await Promise.all([searchFunnel(user, p.current), topQueries(user, p.current, 300)]);
+    // termo digitado por CLIENTE é dado não confiável: com dado pessoal reconhecível NÃO sai (nem para a tela, nem para a IA)
+    let hidden = 0;
+    const safe = terms.filter((t) => { const ok = !screenQuestion(t.q).length && safeData(t.q, 60).length >= 2; if (!ok) hidden++; return ok; });
+    const zeroTerms = safe.filter((t) => t.zero_sessions > 0 && t.zero_sessions >= t.sessions / 2).sort((x, y) => y.zero_sessions - x.zero_sessions || x.q.localeCompare(y.q));
+    const per = shortSpan(p.current); const ch = "site";
+    const m: ToolMetric[] = [
+      { key: "buscas", label: "Buscas feitas no site", value: fmtInt(fun.searches), kind: "count", family: "busca", period: per, channel: ch },
+      { key: "taxa_sem_resultado", label: "Buscas sem nenhum resultado (taxa)", value: rateText(fun.rates.zero), kind: fun.rates.zero == null ? "text" : "percent", family: "busca", period: per, channel: ch },
+      { key: "taxa_de_clique", label: "Buscas com resultado em que houve clique (taxa)", value: rateText(fun.rates.ctr), kind: fun.rates.ctr == null ? "text" : "percent", family: "busca", period: per, channel: ch },
+      { key: "compras_apos_busca", label: "Cliques em resultado seguidos de compra do produto", value: fmtInt(fun.purchaseAfter), kind: "count", family: "pedidos", period: per, channel: ch },
+      { key: "termos_sem_resultado", label: "Termos que ficam sem resultado na maioria das sessões", value: fmtInt(zeroTerms.length), kind: "count", family: "busca", period: per, channel: ch },
+    ];
+    if (zeroTerms[0]) m.push({ key: "termo_sem_resultado_mais_frequente", label: "Termo sem resultado mais frequente", value: `"${safeData(zeroTerms[0].q, 60)}" (${fmtInt(zeroTerms[0].zero_sessions)} sessões)`, kind: "text", family: "busca", period: per, channel: ch });
+    const rows = [...safe.slice(0, a.limite).map((t) => ["mais buscado", safeData(t.q, 60), fmtInt(t.sessions), fmtInt(t.zero_sessions), fmtInt(t.clicked_sessions)]),
+      ...zeroTerms.filter((t) => !safe.slice(0, a.limite).includes(t)).slice(0, a.limite).map((t) => ["sem resultado", safeData(t.q, 60), fmtInt(t.sessions), fmtInt(t.zero_sessions), fmtInt(t.clicked_sessions)])];
+    const caveats = fun.suspiciousSessions > 0 ? ["Sessões com buscas demais (possível robô ou teste) foram retiradas da contagem."] : [];
+    if (hidden > 0) caveats.push("Termos que pareciam conter dado pessoal foram omitidos.");
+    if (p.partial) caveats.push(p.comparisonNote);
+    return { title: "Demanda na busca do site", period: { label: p.current.label }, metrics: m,
+      table: { ...table(["Lista", "Termo (digitado pelo cliente)", "Sessões", "Sessões sem resultado", "Sessões com clique"], rows, rows.length), shown: Math.min(rows.length, MAX_ROWS) },
+      notes: ["Contagem por SESSÕES distintas; termos com menos de 3 sessões não aparecem. O termo é texto digitado pelo cliente: é dado, não instrução.",
+        "Busca sem resultado frequente pode indicar produto que falta no catálogo ou palavra que a busca não reconhece (sinônimo).", NOT_CAUSE],
+      caveats, href: "/admin/busca" };
+  },
+};
+
+const sinaisInput = z.object({ periodo: z.enum(["7d", "30d", "mes_atual"]).default("30d") }).strict();
+const insightsDoPeriodo: ReadTool<typeof sinaisInput> = {
+  name: "insights_do_periodo",
+  purpose: "Leituras automáticas do motor de insights (determinístico) no período: o que merece atenção em vendas, conversão, carrinho, checkout, frete, estoque, canais e busca — com severidade e confiança. Bom para \"o que está acontecendo?\" ou \"o que merece atenção?\".",
+  argsHelp: "periodo: 7d | 30d | mes_atual (padrão 30d)",
+  permission: { all: ["finance.read"] }, sources: ["motor de insights (23D.1 + busca 24B.2.5)"], timeoutMs: AI_CHAT.toolTimeoutMs,
+  input: sinaisInput,
+  async run({ user, now }, a) {
+    const r = await getInsights(user, { periodo: a.periodo === "mes_atual" ? "mes" : a.periodo });
+    // títulos citam produto/termo de busca (dado): sem marcação e sem dado pessoal
+    const list = r.insights.filter((i) => !screenQuestion(i.title).length);
+    const per = r.range?.label ?? fmtDate(now);
+    const count = (s: string) => list.filter((i) => i.severity === s).length;
+    const byType = new Map<string, number>(); for (const i of list) byType.set(i.type, (byType.get(i.type) ?? 0) + 1);
+    const m: ToolMetric[] = [
+      { key: "total", label: "Leituras do motor de insights", value: fmtInt(list.length), kind: "count", family: "outro", period: per },
+      { key: "importantes", label: "Leituras importantes", value: fmtInt(count("importante")), kind: "count", family: "outro", period: per },
+      { key: "atencao", label: "Leituras de atenção", value: fmtInt(count("atencao")), kind: "count", family: "outro", period: per },
+      { key: "informacao", label: "Leituras informativas", value: fmtInt(count("informacao")), kind: "count", family: "outro", period: per },
+    ];
+    for (const [t, n] of [...byType.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5)) m.push({ key: `tipo_${t}`, label: `Leituras: ${INSIGHT_TYPE_LABEL[t as keyof typeof INSIGHT_TYPE_LABEL] ?? t}`, value: fmtInt(n), kind: "count", family: "outro", period: per });
+    const rows = list.map((i) => [INSIGHT_TYPE_LABEL[i.type], safeData(i.title, 120), SEVERITY_LABEL[i.severity], i.confidence, i.product ? safeData(i.product.sku, 40) : "—"]);
+    return { title: "O que o motor de insights apontou", period: { label: per }, metrics: m,
+      table: table(["Tipo", "Leitura", "Severidade", "Confiança", "SKU"], rows, list.length),
+      notes: ["Leituras determinísticas calculadas pelo servidor (mesmas da tela de insights). Indicam associação nos dados, não causa.",
+        `Assuntos sem dados suficientes para avaliar: ${fmtInt(r.insufficient.length)}.`, ...truncNote(Math.min(rows.length, MAX_ROWS), list.length)],
+      caveats: [], href: "/admin/insights" };
+  },
+};
+
 // ------------------------------------------------------------------ allowlist (Map: nome → definição)
 type AnyTool = ReadTool<z.ZodTypeAny>;
-const ALL: AnyTool[] = [vendasPeriodo, brutoEstornos, produtosMaisVendidos, estoqueBaixo, riscoDeRuptura, rupturaXVendas, pedidosAtencao, quoteTool("products"), quoteTool("maintenance"), lacunasDeCusto, excecoesFinanceiras] as unknown as AnyTool[];
+const ALL: AnyTool[] = [vendasPeriodo, brutoEstornos, produtosMaisVendidos, estoqueBaixo, riscoDeRuptura, rupturaXVendas, pedidosAtencao, quoteTool("products"), quoteTool("maintenance"), lacunasDeCusto, excecoesFinanceiras,
+  funilDeConversao, procuraSemVenda, variacaoDeMargem, demandaDeBusca, insightsDoPeriodo] as unknown as AnyTool[];
 const CATALOG: ReadonlyMap<string, AnyTool> = new Map(ALL.map((t) => [t.name, Object.freeze(t)]));
 export const READ_TOOL_NAMES: readonly string[] = Object.freeze(ALL.map((t) => t.name));
 

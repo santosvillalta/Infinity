@@ -27,6 +27,9 @@ const EXAMPLES: { q: string; tool: string }[] = [
   { q: "Quais pedidos precisam de atenção?", tool: "pedidos_que_precisam_de_atencao" },
   { q: "Como está a fila de manutenção?", tool: "fila_de_manutencao" },
   { q: "Quais produtos estão perto de acabar?", tool: "estoque_baixo" },
+  { q: "Por que a conversão do site mudou nos últimos 30 dias?", tool: "funil_de_conversao" },
+  { q: "Quais produtos têm boa procura e pouca venda?", tool: "procura_sem_venda" },
+  { q: "Onde a margem piorou no mês passado?", tool: "variacao_de_margem" },
 ];
 
 /**

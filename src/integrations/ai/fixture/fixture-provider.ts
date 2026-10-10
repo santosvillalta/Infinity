@@ -100,6 +100,12 @@ export class FixtureAiProvider implements AiInsightProvider {
     const last = c.conversa_anterior?.at(-1)?.consultas?.[0];
     const cur = c.mes_atual ?? "";
     const tool = /brut|estorn|sem contar|descont/.test(q) ? "faturamento_bruto_e_estornos"
+      // AI-02 — análise cruzada (antes das regras genéricas de "vend"/"margem")
+      : /convers|funil/.test(q) ? "funil_de_conversao"
+      : /(procura|interesse|visualiz)/.test(q) && /(pouca venda|vende pouco|vendem pouco|pouca|pouco)/.test(q) ? "procura_sem_venda"
+      : /margem (piorou|caiu|diminuiu|baixou|mudou)|onde a margem|margem por produto|piorou a margem/.test(q) ? "variacao_de_margem"
+      : /\bbusca|pesquis|termos? (mais )?buscad/.test(q) ? "demanda_de_busca"
+      : /insight|merece atencao|sinais|o que esta acontecendo/.test(q) ? "insights_do_periodo"
       : /mais vend|campe/.test(q) ? "produtos_mais_vendidos"
       : /manuten/.test(q) ? "fila_de_manutencao"
       : /orcament/.test(q) ? "orcamentos_aguardando"
@@ -116,8 +122,11 @@ export class FixtureAiProvider implements AiInsightProvider {
     const per = periodFrom(q, cur, last?.argumentos);
     if (per) { delete args.mes; Object.assign(args, per); }
     const ch = channelFrom(q); if (ch) args.canal = ch;
-    if (!["vendas_periodo", "faturamento_bruto_e_estornos", "produtos_mais_vendidos", "lacunas_de_custo"].includes(tool)) for (const k of Object.keys(args)) delete args[k];
-    if (tool === "lacunas_de_custo" || tool === "produtos_mais_vendidos") delete args.canal;
+    if (!["vendas_periodo", "faturamento_bruto_e_estornos", "produtos_mais_vendidos", "lacunas_de_custo", "funil_de_conversao", "procura_sem_venda", "variacao_de_margem", "demanda_de_busca", "insights_do_periodo"].includes(tool)) for (const k of Object.keys(args)) delete args[k];
+    if (["lacunas_de_custo", "produtos_mais_vendidos", "funil_de_conversao", "procura_sem_venda", "demanda_de_busca", "insights_do_periodo"].includes(tool)) delete args.canal;
+    // períodos aceitos pelas ferramentas com lista fechada (o resto volta ao padrão da ferramenta)
+    const closed: Record<string, string[]> = { demanda_de_busca: ["7d", "30d", "mes_atual", "mes_passado"], insights_do_periodo: ["7d", "30d", "mes_atual"] };
+    if (closed[tool] && !closed[tool].includes(String(args.periodo))) { delete args.periodo; delete args.mes; }
     return { intencao: "consulta", ferramentas: [{ nome: tool, argumentos: args }] };
   }
 
@@ -128,6 +137,12 @@ export class FixtureAiProvider implements AiInsightProvider {
     const pick: string[] = [];
     const want = (k: string) => { if (has(k) && !pick.includes(k)) pick.push(k); };
     if (/brut|estorn|sem contar|descont/.test(q)) { want("bruto_total"); want("bruto_site"); want("apos_estornos_site"); if (/sem contar|exclu|sem os/.test(q)) want("sem_pedidos_estornados_site"); want("bruto_ml"); }
+    // AI-02
+    if (/convers|funil/.test(q)) { want("conversao"); want("conversao_anterior"); want("etapa_que_mais_piorou"); }
+    if (/procura|interesse/.test(q)) { want("produtos"); want("conversao_site"); }
+    if (/margem/.test(q)) { want("variacao_margem"); want("maior_piora"); want("produtos_com_piora"); }
+    if (/\bbusca|pesquis/.test(q)) { want("buscas"); want("taxa_sem_resultado"); want("termo_sem_resultado_mais_frequente"); }
+    if (/insight|merece atencao|sinais/.test(q)) { want("total"); want("importantes"); }
     if (/pedido/.test(q)) { want("pedidos"); want("pedidos_pagos_site"); want("atrasados"); want("a_preparar"); }
     if (/vend|fatur|quanto/.test(q) && !pick.length) want("faturamento");
     if (/manuten|orcament/.test(q)) { want("em_aberto"); want("aguardando_loja"); want("aguardando_cliente"); want("aceitos"); }
