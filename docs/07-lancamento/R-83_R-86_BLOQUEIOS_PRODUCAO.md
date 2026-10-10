@@ -27,8 +27,11 @@
 
 ### R-85 — segredos na subida
 O gancho do R-52 (`src/instrumentation.ts`) também recusa subir em produção com segredo fraco ou conhecido, com mensagem que
-diz qual variável trocar e como gerar (`openssl rand -base64 32`), sem escrever o valor. `.env.example` passa a trazer
-`AUTH_SECRET=""` (um valor de exemplo é um valor público).
+diz qual variável trocar e como gerar (`openssl rand -base64 32`), sem escrever o valor. ~~`.env.example` passa a trazer
+`AUTH_SECRET=""`~~ — **mudou na implementação:** o `.env.example` mantém o valor de exemplo, marcado como público e só para
+desenvolvimento. O login (Auth.js) exige um segredo até em desenvolvimento (`MissingSecret`), então esvaziar o exemplo quebraria
+o login de quem roda a loja localmente sem ganho de segurança: em produção o servidor já recusa esse valor (contém
+`change-me`), com ou sem sufixo.
 
 ### R-84 — identidade do runtime e homologação
 - **Prontidão:** checagem `RUNTIME` — PRONTO só com `NODE_ENV=production` e `APP_ENV` vazio ou `production`; qualquer outro
@@ -43,7 +46,10 @@ diz qual variável trocar e como gerar (`openssl rand -base64 32`), sem escrever
 - **Scripts:** `assertNotProduction` (usada pelos 20 scripts de `scripts/dev` e `scripts/e2e` que gravam dados de
   demonstração) passa a exigir também um banco cujo nome termine em `_test`, além de runtime fora de produção. O E2E e a
   demonstração já usam bancos assim (`infinity_store_test`, `infinity_demo_test`); quem roda os scripts de desenvolvimento
-  contra o banco `infinity_store` do `.env.example` precisa de um banco `*_test`.
+  contra o banco `infinity_store` do `.env.example` precisa de um banco `*_test`. **Na implementação:** os dois adapters de
+  TESTE que usavam a mesma guarda (`OutboxEmailSender`, `FixtureAddressProvider`) ficam só com a regra de runtime
+  (`assertNotProductionRuntime`): exigir `_test` neles quebraria o desenvolvimento local (o banco do `.env.example` é
+  `infinity_store`), e eles não gravam dados de demonstração.
 
 ### R-83 — gates que faltavam na prontidão
 - `FISCAL` (R-39): sempre BLOQUEADO até o Stage 27 existir (a liberação é uma mudança de código revisada, junto com a emissão).

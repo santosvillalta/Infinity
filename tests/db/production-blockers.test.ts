@@ -66,7 +66,8 @@ describe("R-84 — identidade do runtime", () => {
       Object.assign(process.env, { NODE_ENV: "production", APP_ENV: "" });
       expect(checkoutProOffered()).toBe(false);
       await expect(openCheckoutSession(crypto.randomUUID())).rejects.toBeInstanceOf(CheckoutProDisabledError);
-      await expect(openCheckoutSession(crypto.randomUUID())).rejects.toThrow(/homologation_outside_homologation_server/);
+      // o motivo fica no erro (`reason`), não na mensagem que o cliente vê
+      await expect(openCheckoutSession(crypto.randomUUID())).rejects.toMatchObject({ reason: "production_blocked:homologation_outside_homologation_server" });
     } finally {
       Object.assign(process.env, saved);
       setCheckoutProForTests({ gateway: null, env: null });

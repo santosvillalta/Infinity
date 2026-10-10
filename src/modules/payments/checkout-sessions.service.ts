@@ -92,10 +92,16 @@ export function checkoutProSetup(e: Pick<Env, "CHECKOUT_PRO_ENABLED" | "MP_EXPEC
 }
 
 /**
- * Pré-condições de PRODUÇÃO além da flag: K1 (busca/referência) e K6 (valores observados) comprovados e valores de K6
- * definidos. Em homologação a operação roda para produzir a evidência desses contratos.
+ * Pré-condições para ABRIR/OFERECER sessão além da flag. `production`: K1 (busca/referência) e K6 (valores observados)
+ * comprovados e valores de K6 definidos. `homologation` (contas de teste): em runtime de produção, só no servidor que se
+ * declara de homologação (`APP_ENV=homologation`) — senão um servidor de produção com a configuração trocada venderia sem
+ * K1/K6 provados (R-84). Em homologação a operação roda para produzir a evidência desses contratos. Observar sessões e
+ * cobranças existentes não passa por aqui.
  */
-export function productionBlockers(expected: ExpectedEnvironment, c: Contracts = contracts(), obs: Observed = observedValues()) {
+export function productionBlockers(expected: ExpectedEnvironment, c: Contracts = contracts(), obs: Observed = observedValues(),
+  runtime: Record<string, string | undefined> = process.env) {
+  if (expected === "homologation")
+    return isProductionRuntime(runtime) && runtime.APP_ENV !== "homologation" ? ["homologation_outside_homologation_server"] : [];
   if (expected !== "production") return [] as string[];
   const out: string[] = [];
   for (const k of ["K1", "K6"] as const) if (!contractAllows(k, expected, c)) out.push(k);

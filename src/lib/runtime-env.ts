@@ -14,6 +14,52 @@ const IP_POLICIES = ["x-forwarded-for", "x-real-ip"];
 /** Valor recebido para a mensagem: uma linha só, no máximo 40 caracteres, entre aspas (não é segredo, mas é texto livre). */
 const shown = (v: string) => JSON.stringify(v.replace(/\s+/g, " ").slice(0, 40));
 
+/** `TRUSTED_PROXY_HOPS`: vazio = padrão 1; senão inteiro de 1 a 5 (mesmo critério de `config/env.ts`). */
+const proxyHopsValid = (hops: string | undefined) => hops === undefined || hops === "" || [1, 2, 3, 4, 5].includes(Number(hops));
+
+/** Política de IP do cliente válida (R-33/R-52): origem confiável declarada e número de proxies aceitável. */
+export function clientIpPolicyValid(env: RawEnv = process.env) {
+  return IP_POLICIES.includes(env.CLIENT_IP_SOURCE ?? "") && proxyHopsValid(env.TRUSTED_PROXY_HOPS);
+}
+
+/**
+ * R-85: trechos de valores PÚBLICOS de segredo (os de exemplo do repositório e senhas de desenvolvimento). Um valor que os
+ * contém não é segredo, mesmo com tamanho suficiente (ex.: o exemplo do `.env.example` com sufixo).
+ */
+const PUBLIC_SECRET_MARKERS = ["change-me", "changeme", "dev-only", "[configurar", "example", "exemplo"];
+
+/** Problema do `AUTH_SECRET` para produção (null = serve). Nunca devolve o valor. */
+export function authSecretProblem(v: string | undefined): string | null {
+  if (!v || v.trim() === "") return "ausente";
+  if (v.length < 32) return "tem menos de 32 caracteres";
+  if (PUBLIC_SECRET_MARKERS.some((m) => v.toLowerCase().includes(m))) return "valor de exemplo ou de desenvolvimento (público)";
+  return null;
+}
+
+/** Problema da `APP_ENCRYPTION_KEY` para produção (null = serve): base64 com pelo menos 32 bytes. Nunca devolve o valor. */
+export function encryptionKeyProblem(v: string | undefined): string | null {
+  if (!v || v.trim() === "") return "ausente";
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(v) || Buffer.from(v, "base64").length < 32) return "formato inválido (esperado 32 bytes em base64)";
+  return null;
+}
+
+/**
+ * R-85 (revisão do sistema inteiro, 10/10/2026): em produção o servidor não sobe com segredo ausente, curto ou público — com
+ * ele, sessões e permissões assinadas seriam forjáveis. Devolve a mensagem de recusa (a variável e como gerar, nunca o valor)
+ * ou null. Ver docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md.
+ */
+export function productionSecretsError(env: RawEnv = process.env): string | null {
+  if (!isProductionRuntime(env)) return null;
+  const problems = [["AUTH_SECRET", authSecretProblem(env.AUTH_SECRET)], ["APP_ENCRYPTION_KEY", encryptionKeyProblem(env.APP_ENCRYPTION_KEY)]]
+    .filter(([, p]) => p).map(([name, p]) => `  - ${name}: ${p}`);
+  if (!problems.length) return null;
+  return [
+    "[R-85] Produção com segredo fraco ou público: o servidor NÃO vai subir. Troque no ambiente do deploy:",
+    ...problems,
+    "Gere cada valor com `openssl rand -base64 32` (um valor diferente para cada variável e para cada ambiente). Detalhes: docs/07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md",
+  ].join("\n");
+}
+
 /**
  * R-52 (decisão do dono, 10/10/2026): em produção o servidor não sobe sem a política de IP — sem ela nenhum limite por IP da
  * loja e do login do painel funciona (`src/lib/client-ip.ts`). Devolve a mensagem de recusa, que diz a variável exata e os
@@ -23,10 +69,9 @@ export function clientIpPolicyBootError(env: RawEnv = process.env): string | nul
   if (!isProductionRuntime(env)) return null;
   const raw = env.CLIENT_IP_SOURCE;
   if (raw && IP_POLICIES.includes(raw)) {
-    // mesmo critério de `config/env.ts` (vazio = padrão 1; senão inteiro de 1 a 5): inválido não sobe — subiria respondendo 500
-    const hops = env.TRUSTED_PROXY_HOPS;
-    if (hops === undefined || hops === "" || [1, 2, 3, 4, 5].includes(Number(hops))) return null;
-    return `[R-52] Produção com TRUSTED_PROXY_HOPS inválido: o servidor NÃO vai subir. Use um inteiro de 1 a 5 (padrão 1, se vazio) com o número de proxies confiáveis à frente do app (valor atual: ${shown(hops)}). Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md`;
+    // inválido não sobe — subiria respondendo 500 (`config/env.ts` recusa o valor)
+    if (clientIpPolicyValid(env)) return null;
+    return `[R-52] Produção com TRUSTED_PROXY_HOPS inválido: o servidor NÃO vai subir. Use um inteiro de 1 a 5 (padrão 1, se vazio) com o número de proxies confiáveis à frente do app (valor atual: ${shown(env.TRUSTED_PROXY_HOPS ?? "")}). Detalhes: docs/05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md`;
   }
   const current = !raw ? "ausente" : raw === "none" ? "none" : shown(raw);
   return [
