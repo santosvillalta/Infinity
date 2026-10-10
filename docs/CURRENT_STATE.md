@@ -55,14 +55,14 @@
 | R-10, R-11, R-13–R-20, R-22–R-26, R-28–R-32, R-34 | demais riscos MEDIUM/LOW registrados | ver RISK_REGISTER |
 
 ## Fila de PRs abertos (10/10/2026)
-Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Merge só com CI verde no último commit **e** revisão
-independente sem achado bloqueante (`CLAUDE.md`). Situação detalhada, SHA e CI: página de cada PR.
+Ordem aprovada pelo dono em 10/10 (sequência do arquiteto). Trava do merge (autorização vigente, `START_HERE.md` §10):
+merge **sem nova consulta** dos PRs da fila aprovada, na ordem, com CI verde no último commit, revisão independente com veredito APROVADO ou APROVADO COM RESSALVAS e **nenhum achado BLOQUEANTE ou ALTA aberto**, e aprovação visual do dono registrada no PR quando houver mudança visual. Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
 | 1 | #20 | este: estado, regras de coordenação (IDs de risco, migrations), regra do dono no `CLAUDE.md` | conferência da revisão; CI |
 | 2 | #21 (empilhado no #20) | R-71: permissão ASSINADA e com prazo no cookie de pedido | base → `main` depois do #20; CI |
-| 3 | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada (`PAYMENT_DIRECT_CHARGE_ENABLED=false`) | incorporar a `main` (o teste das ações monta o cookie com `addOwnedOrder`, compatível com o R-71); CI. Migrations `20261016`–`20261019` |
+| 3 | #9 | Checkout Pro — a **ÚNICA** forma de pagamento (decisão do dono, 10/10); cobrança direta desligada (`PAYMENT_DIRECT_CHARGE_ENABLED=false`) | incorporar a `main` (o teste das ações do #9 monta o cookie com `addOwnedOrder` desde `eab562e`, compatível com o R-71; o código do #9 já lia por `parseOwnedOrders`); CI. Migrations `20261016`–`20261019` |
 | 4 | #10 → #12 → #13 (empilhados) | orçamento: código no e-mail (SEC-01), consulta só pelo e-mail (SEC-01B; #12 é rascunho, visual aprovado pelo dono), pedido guiado, painel protegido contra tela antiga, correções da revisão de 10/10 | incorporar a `main` **depois** do #9 (migrations `20261020`–`20261022` entram depois das `20261016`–`20261019`); manter `import { env }` em `customer-auth.service.ts` e usar `@/lib/access-grant` em `quote-access.ts` (conflito semântico com o R-71); CI |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; renomear as migrations `ai_*` (`20261010`–`20261013`) para depois da última da `main` |
 | feito | #22, #11 | Dockerfile de produção; skill de revisão visual | integrados em 10/10 |
@@ -70,10 +70,13 @@ independente sem achado bloqueante (`CLAUDE.md`). Situação detalhada, SHA e CI
 Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#8, #11, #14, #16, #18, #22.
 
 ## Decisões do dono do projeto
-Tomadas em 10/10/2026:
-- **Pagamento: só Checkout Pro** (#9). Até a homologação real provar K1/K6, a loja não vende online (sem fallback).
+Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (registradas também no `HANDOFF.md` da branch
+`claude/arquiteto-handoff`):
+- **Pagamento: só Checkout Pro** (#9; também no `CHECKOUT_PRO.md` do PR #9). Até a homologação real provar os
+  contratos K1/K6 (`CHECKOUT_PRO.md`, PR #9), a loja não vende online (sem fallback).
 - **R-71**: corrigir (PR #21). **Sequência** do arquiteto aprovada (segurança antes da homologação). **IA**: estacionada.
-- **Merge autônomo com travas**: CI verde + revisão independente sem bloqueante.
+- **Visual do orçamento** (#12/#13): aprovado pelo dono (registro no PR #12).
+- **Merge autônomo com travas**: a autorização vigente do `START_HERE.md` §10.
 
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando

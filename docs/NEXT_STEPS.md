@@ -9,7 +9,8 @@
 2. ~~**R-38 — conciliação de estorno sem atribuição por valor.**~~ Incorporado à `main` (PR #8, `e8d483a`, 10/10/2026;
    CI pós-merge verde).
 3. **Homologação real do Mercado Pago (R-06)** — pré-requisito: Checkout Pro (#9, a única forma de pagamento) integrado.
-   Pix, cartão, webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova de K1/K6;
+   Pix, cartão, webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova dos contratos
+   K1/K6 (`CHECKOUT_PRO.md`, PR #9);
    só então registrar `MP_HOMOLOGATED_AT`.
 4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).
 5. **Backup/restore completo**, incluindo arquivos e documentos fiscais (R-04), criptografado e offsite, com restore provado.
