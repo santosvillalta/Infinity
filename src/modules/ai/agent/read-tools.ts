@@ -369,7 +369,8 @@ const excecoesFinanceiras: ReadTool<typeof noArgs> = {
     for (const k of ex.byKind) m.push({ key: `excecao_${k.kind}`, label: label(k.kind), value: fmtInt(k.count), kind: "count", family: "excecoes", period: per });
     m.push({ key: "cobrancas_nao_confirmadas", label: "Cobranças com resultado não confirmado", value: fmtInt(cobr), kind: "count", family: "excecoes", period: per });
     if (est !== null) m.push({ key: "estornos_nao_confirmados", label: "Estornos com resultado não confirmado", value: fmtInt(est), kind: "count", family: "estorno", period: per });
-    // Checkout Pro — as mesmas contagens do item CHECKOUT_PRO_PENDING da tela de status (sem efeito automático)
+    // Checkout Pro — as contagens do item CHECKOUT_PRO_PENDING da tela de status (sem efeito automático), menos as sessões
+    // com prazo vencido (fim normal de link não pago — a tela de status continua listando; vai na nota abaixo)
     m.push({ key: "checkout_pro_sem_confirmacao", label: "Checkout Pro: pagamento sem confirmação ou conta/ambiente divergente", value: fmtInt(cs.unknown + cs.envMismatch), kind: "count", family: "excecoes", period: per },
       { key: "checkout_pro_retidas", label: "Checkout Pro: cobranças retidas sem efeito", value: fmtInt(cc.held), kind: "count", family: "excecoes", period: per },
       { key: "checkout_pro_disputas", label: "Checkout Pro: cobranças em disputa no Mercado Pago", value: fmtInt(cc.disputes), kind: "count", family: "excecoes", period: per });
@@ -377,6 +378,7 @@ const excecoesFinanceiras: ReadTool<typeof noArgs> = {
     return { title: "Exceções financeiras registradas", period: { label: per }, metrics: m,
       table: table(["Pedido", "Exceção", "Aberta em"], rows, ex.total),
       notes: ["A IA só CONSULTA: não resolve, não estorna, não aloca estoque e não verifica no Mercado Pago — isso é feito nas telas próprias.",
+        ...(cs.termElapsed ? ["Links do Checkout Pro com prazo vencido em pedido ainda aguardando não entram nas contagens acima (ainda podem receber pagamento); a tela de status lista."] : []),
         ...(est === null ? ["Estornos não confirmados não exibidos: exige a permissão de estorno."] : []), ...truncNote(rows.length, ex.total)],
       caveats: ["Pagamento com resultado desconhecido não é recusado, aprovado nem dinheiro disponível; pagamento aprovado com exceção NÃO é pedido normalmente atendível."],
       href: "/admin/pedidos" };

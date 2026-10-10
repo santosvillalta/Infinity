@@ -2117,7 +2117,7 @@ model AiProposal {
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
   expiresAt        DateTime        @map("expires_at") @db.Timestamptz
   closedAt         DateTime?       @map("closed_at") @db.Timestamptz
-  /// expired | user | superseded | revoked (autorização mudou durante o preparo — 20261013120000) | changed | executed | failed
+  /// expired | user | superseded | revoked (autorização mudou durante o preparo — 20261026120000) | changed | executed | failed
   closeReason      String?         @map("close_reason")
   supersededBy     String?         @map("superseded_by") @db.Uuid
   /// AI-05: autoridade de execução (fencing) — só quem tem o epoch atual grava o efeito e conclui

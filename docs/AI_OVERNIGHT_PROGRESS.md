@@ -254,3 +254,22 @@ evidência de execução).
 | Checkout Pro | prévia de `cancelar_pedido`: sessão com criação não confirmada bloqueia (como a tela do pedido); link aberto ⇒ "fim da vigência pedido + consulta de volta (melhor esforço)". Alerta "dinheiro a conferir" e leitura `excecoes_financeiras` incluem as contagens do item `CHECKOUT_PRO_PENDING` da tela de status (sessão sem confirmação/ambiente divergente, cobrança retida, disputa) — mesmas funções, sem regra nova |
 | Orçamento por código/e-mail, R-72 | a IA não toca o acesso público; a leitura de orçamento envia só número/etapa/datas/contagens (nunca texto escrito pelo visitante); trocar etapa pela IA tem o mesmo efeito do painel (sem e-mail) |
 | R-71 | a IA é só do painel (RBAC); nenhum código da IA monta `ownedOrderIds` nem acesso a pedido |
+| Worker | jobs da IA carregados sob demanda (`import()` dentro do job): quem importa a lista de jobs não paga o grafo do agente; falha de import vira `error` só daquele job (teste) |
+
+**Revisão independente (subagente, 10/10): APROVADA COM RESSALVAS — nenhum bloqueio.** Corrigido em seguida:
+- **M1** — a marca `ai_proposal` do estoque era aceita do formulário bruto (um POST montado à mão forjaria a autoria da
+  IA e bloquearia a proposta pelo índice único). Agora é reservada: só entra por `opts.aiProposalId` do executor; input
+  com ela é recusado (teste).
+- **M2** — rollbacks 23 e 24 passam a recusar fora de ordem (23 com a 24 aplicada; 24 com a 25) — teste em banco descartável.
+- **M3** — editar promoção já publicada trava a UNIÃO dos alvos antigos e novos (o produto que sai também muda de preço
+  efetivo); teste de concorrência.
+- **M4** — prévia de `cancelar_pedido` espelha `cancelOrderPayment`: qualquer cobrança não confirmada bloqueia (não só a
+  última); só a cobrança direta pendente é "encerrada no provedor"; rótulo legível da forma de pagamento (teste).
+- **N1/N2/N5** — referências antigas (migrations, trava 22_009, retenção) corrigidas; nota sobre links com prazo vencido
+  na leitura de exceções; `AI_ACTIONS_ENABLED` no `.env.example`.
+- **N6** — com `AI_CHAT_ENABLED=false` (padrão) o item "Infinity AI" some do menu: o painel fica igual ao de antes da IA.
+- **N4/N8** — teste da corrida do orçamento com trava mais longa (prova o caminho dentro da transação); teste de job que
+  falha sem afetar o próximo.
+- Não alterados: **M5** (timeout do teste de jobs — passou nas rodadas locais; observar no CI), **N3** (o teste estático
+  confere imports diretos; `read-tools` importa só LEITURAS de pagamentos), **N7** (promoção "todos os produtos" trava o
+  catálogo inteiro por um instante ao publicar — aceitável no catálogo atual).

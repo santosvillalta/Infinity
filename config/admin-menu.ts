@@ -58,10 +58,13 @@ export const adminNav: AdminMenuGroup[] = [
 /** Lista plana (compatibilidade + middleware). */
 export const adminMenu: AdminMenuItem[] = adminNav.flatMap((g) => g.items);
 
-/** Grupos visíveis para o usuário: só itens implementados e permitidos. */
-export function visibleNav(has: (p: Permission) => boolean): AdminMenuGroup[] {
+/**
+ * Grupos visíveis para o usuário: só itens implementados e permitidos. `hidden`: rotas de funções desligadas no deploy
+ * (ex.: Infinity AI com `AI_CHAT_ENABLED=false` — o padrão): sem item no menu, o painel fica como sem a função.
+ */
+export function visibleNav(has: (p: Permission) => boolean, opts: { hidden?: readonly string[] } = {}): AdminMenuGroup[] {
   return adminNav
-    .map((g) => ({ group: g.group, items: g.items.filter((i) => i.implemented !== false && (i.permission === null || has(i.permission))) }))
+    .map((g) => ({ group: g.group, items: g.items.filter((i) => i.implemented !== false && !opts.hidden?.includes(i.href) && (i.permission === null || has(i.permission))) }))
     .filter((g) => g.items.length > 0);
 }
 

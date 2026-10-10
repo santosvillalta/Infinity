@@ -70,6 +70,13 @@ describe("Etapa 23A — navegação", () => {
     expect(visibleNav(() => false).every((g) => g.items.length > 0)).toBe(true); // nenhum grupo vazio
   });
 
+  it("função desligada no deploy some do menu (Infinity AI com AI_CHAT_ENABLED=false, o padrão)", () => {
+    const hrefs = (o?: { hidden?: string[] }) => visibleNav(has(roles.admin), o).flatMap((g) => g.items).map((i) => i.href);
+    expect(hrefs()).toContain("/admin/ia");
+    expect(hrefs({ hidden: ["/admin/ia"] })).not.toContain("/admin/ia");
+    expect(hrefs({ hidden: ["/admin/ia"] }).length).toBe(hrefs().length - 1);   // só ela sai
+  });
+
   it("toda página do painel tem permissão declarada — esconder do menu não é autorização", () => {
     const dir = "src/app/(admin)/admin";
     const rotas = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => `/admin/${d.name}`);

@@ -13,7 +13,7 @@ import { runSeed } from "../../prisma/seed/seed";
 import { env } from "@config/env";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
-import { adjustStock, getStock } from "@/modules/inventory/inventory.service";
+import { adjustStock, getStock, recordMovement } from "@/modules/inventory/inventory.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import { setAiProviderForTests } from "@/modules/ai/provider";
@@ -82,6 +82,16 @@ describe("AI-07 — entrada de estoque executada", () => {
     expect((await db.auditLog.findFirstOrThrow({ where: { action: "inventory.movement.recorded", entityId: rcv }, orderBy: { createdAt: "desc" } })).after).toMatchObject({ via: "infinity_ai", proposalId: v.id });
     expect((await confirm(v)).outcome).toBe("already");
     await expect(db.inventoryMovement.create({ data: { productId: rcv, type: "in_", quantity: 10, referenceType: "ai_proposal", referenceId: v.id } })).rejects.toThrow();
+    expect(await db.inventoryMovement.count({ where: { referenceType: "ai_proposal", referenceId: v.id } })).toBe(1);
+  });
+
+  it("a marca `ai_proposal` é reservada: formulário do painel montado à mão é recusado (não forja autoria nem bloqueia a proposta)", async () => {
+    const v = await propose(ENTRY.q, ENTRY.plan);
+    const before = (await getStock(rcv)).onHand;
+    await expect(recordMovement(admin, { productId: rcv, type: "in_", quantity: "3", note: "forjado", referenceType: "ai_proposal", referenceId: v.id })).rejects.toThrow(/Referência reservada ao Infinity AI/);
+    expect((await getStock(rcv)).onHand).toBe(before);
+    expect(await db.inventoryMovement.count({ where: { referenceType: "ai_proposal", referenceId: v.id } })).toBe(0);
+    expect((await confirm(v)).outcome).toBe("succeeded");                            // a execução legítima continua possível
     expect(await db.inventoryMovement.count({ where: { referenceType: "ai_proposal", referenceId: v.id } })).toBe(1);
   });
 
@@ -179,6 +189,25 @@ describe("AI-07 — cancelar pedido é SÓ prévia (decisão do dono)", () => {
     const u = await propose(`Cancele o pedido ${unknown.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: unknown.number } });
     expect(u.blockers.map((b) => b.code)).toContain("unknown_checkout");
   });
+
+  it("espelha o cancelamento real: cobrança ANTIGA não confirmada bloqueia mesmo atrás de uma nova; só a cobrança direta pendente é 'encerrada', com rótulo legível", async () => {
+    // tentativa ANTIGA com criação desconhecida + tentativa mais NOVA já encerrada (recusada): a última não decide
+    const o = await order("awaiting_payment");
+    await db.payment.create({ data: { orderId: o.id, gateway: "fixture", method: "pix", status: "pending", creationStatus: "unknown", amountCents: 20000, createdAt: new Date(Date.now() - 600_000) } });
+    await db.payment.create({ data: { orderId: o.id, gateway: "fixture", method: "credit_card", status: "rejected", creationStatus: "created", amountCents: 20000, externalId: `ai-${randomUUID()}` } });
+    const v = await propose(`Cancele o pedido ${o.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: o.number } });
+    expect(v.blockers.map((b) => b.code)).toContain("unknown_charge");
+    // cobrança direta pendente: "encerrada no provedor", com o rótulo legível da forma de pagamento
+    const p = await order("awaiting_payment");
+    await db.payment.create({ data: { orderId: p.id, gateway: "fixture", method: "credit_card", status: "pending", creationStatus: "created", amountCents: 20000, externalId: `ai-${randomUUID()}` } });
+    const pv = await propose(`Cancele o pedido ${p.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: p.number } });
+    expect(JSON.stringify(pv.preview.table)).toMatch(/Cartão de crédito pendente — encerrada no provedor/);
+    expect(pv.warnings.map((w) => w.code)).toContain("best_effort");
+    const none = await order("awaiting_payment");
+    const n = await propose(`Cancele o pedido ${none.number}`, { ferramenta: "cancelar_pedido", argumentos: { numero: none.number } });
+    expect(JSON.stringify(n.preview.table)).toMatch(/nenhuma cobrança pendente a encerrar/);
+    expect(n.warnings.map((w) => w.code)).not.toContain("best_effort");
+  });
 });
 
 describe("AI-07 — etapa do orçamento", () => {
@@ -214,7 +243,7 @@ describe("Integração com a main — mudança de etapa junta a trava (AI-07) e 
     // "aceite do cliente" em curso: trava o orçamento, demora e grava `accepted`
     const accept = db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM quotes WHERE id = ${q.id}::uuid FOR UPDATE`; locked();
-      await new Promise((ok) => setTimeout(ok, 400));
+      await new Promise((ok) => setTimeout(ok, 1500));
       await tx.quote.update({ where: { id: q.id }, data: { status: "accepted" } });
     }, { timeout: 10_000 });
     await holding;
@@ -224,7 +253,7 @@ describe("Integração com a main — mudança de etapa junta a trava (AI-07) e 
     await expect(reject).rejects.toThrow(/O orçamento mudou enquanto a decisão era gravada/);
     expect((await db.quote.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("accepted");
     expect(await db.auditLog.count({ where: { action: "quote.status.rejected", entityId: q.id } })).toBe(0);
-  });
+  }, 30_000);
 
   it("tela antiga (estado visto diferente) é recusada antes; a transação também recusa estado visto divergente (caminho da IA)", async () => {
     const q = await db.quote.create({ data: { name: "Cliente Visto", email: "visto@exemplo.com", phone: "11999990003", kind: "products", status: "in_progress" } });

@@ -177,7 +177,7 @@ const entradaEstoque: Handler = {
   },
   async execute(tx, user, p) {
     const id = str(p.observed.productId)!; const qty = Number(p.params.quantidade);
-    const m = await recordMovementTx(tx as Prisma.TransactionClient, user, { productId: id, type: "in_", quantity: qty, note: `Infinity AI: ${str(p.params.motivo) ?? "entrada"}`.slice(0, 500), referenceType: "ai_proposal", referenceId: p.id });
+    const m = await recordMovementTx(tx as Prisma.TransactionClient, user, { productId: id, type: "in_", quantity: qty, note: `Infinity AI: ${str(p.params.motivo) ?? "entrada"}`.slice(0, 500) }, { aiProposalId: p.id });
     return { type: "inventory_movement", id: m.id, href: `/admin/produtos/${id}?aba=estoque`, summary: `Entrada registrada: +${qty} unidade(s) em ${p.targets[0]?.label ?? "produto"} (movimento de estoque; o saldo não foi editado direto).` };
   },
   async findEffect(tx, id) {

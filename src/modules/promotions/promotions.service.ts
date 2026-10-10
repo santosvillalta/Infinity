@@ -280,10 +280,19 @@ async function prepareSave(user: SessionUser, raw: unknown, now: Date): Promise<
  * Todo escritor de preço/custo/promoção serializa nesta trava (docs/AI_AGENT_ARCHITECTURE.md §7.1): a reconferência da
  * execução confirmada do Infinity AI, feita com os produtos travados, não é ultrapassada por uma publicação concorrente.
  */
-export async function lockPromotionTargets(tx: Prisma.TransactionClient, i: Pick<PromotionDraft, "scope" | "categoryId" | "productIds">) {
-  if (i.scope === "products") { if (i.productIds.length) await tx.$queryRaw`SELECT id FROM products WHERE id = ANY(${i.productIds}::uuid[]) ORDER BY id FOR UPDATE`; }
-  else if (i.scope === "category") { if (i.categoryId) await tx.$queryRaw`SELECT id FROM products WHERE category_id = ${i.categoryId}::uuid AND deleted_at IS NULL ORDER BY id FOR UPDATE`; }
-  else await tx.$queryRaw`SELECT id FROM products WHERE deleted_at IS NULL ORDER BY id FOR UPDATE`;
+type TargetSet = Pick<PromotionDraft, "scope" | "categoryId" | "productIds">;
+export async function lockPromotionTargets(tx: Prisma.TransactionClient, i: TargetSet) { await lockPromotionTargetSets(tx, [i]); }
+/**
+ * Trava (ordem de id, a mesma do checkout e dos outros escritores — §7.1) a UNIÃO dos produtos de vários conjuntos de
+ * alvos numa única consulta. Editar uma promoção publicada passa os alvos ANTIGOS e os NOVOS: um produto que sai da
+ * promoção também muda de preço efetivo e precisa esperar quem segura a trava dele (ex.: reconferência do Infinity AI).
+ */
+async function lockPromotionTargetSets(tx: Prisma.TransactionClient, sets: TargetSet[]) {
+  if (sets.some((x) => x.scope === "all")) { await tx.$queryRaw`SELECT id FROM products WHERE deleted_at IS NULL ORDER BY id FOR UPDATE`; return; }
+  const ids = [...new Set(sets.flatMap((x) => (x.scope === "products" ? x.productIds : [])))];
+  const cats = [...new Set(sets.flatMap((x) => (x.scope === "category" && x.categoryId ? [x.categoryId] : [])))];
+  if (!ids.length && !cats.length) return;
+  await tx.$queryRaw`SELECT id FROM products WHERE id = ANY(${ids}::uuid[]) OR (category_id = ANY(${cats}::uuid[]) AND deleted_at IS NULL) ORDER BY id FOR UPDATE`;
 }
 
 /**
@@ -293,7 +302,9 @@ export async function lockPromotionTargets(tx: Prisma.TransactionClient, i: Pick
 export async function savePromotionTx(tx: Prisma.TransactionClient, user: SessionUser, prep: PreparedSave, now: Date, opts: { sourceProposalId?: string } = {}) {
   requirePermission(user, "products.write");
   const { s, draft, before, wasPublished, publishing } = prep;
-  if (publishing) await lockPromotionTargets(tx, draft);
+  // promoção já publicada: os alvos que SAEM também mudam de preço efetivo — trava antigos + novos
+  if (publishing) await lockPromotionTargetSets(tx, before && wasPublished
+    ? [draft, { scope: before.scope, categoryId: before.categoryId ?? undefined, productIds: before.items.map((x) => x.productId) }] : [draft]);
   const data = { name: draft.name, description: draft.description ?? null, type: draft.type, value: draft.value, startsAt: draft.startsAt, endsAt: draft.endsAt ?? null, scope: draft.scope, categoryId: draft.categoryId ?? null };
   let id = s.id;
   if (!before) {

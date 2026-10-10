@@ -283,14 +283,21 @@ export async function recordMovement(user: SessionUser, raw: unknown) {
   return db.$transaction((tx) => recordMovementTx(tx, user, input));
 }
 
+/** Referência reservada à execução confirmada do Infinity AI: nunca aceita do input (formulário, importação, chamada). */
+const AI_PROPOSAL_REF = "ai_proposal";
+
 /**
  * Corpo transacional do movimento (painel e execução confirmada do Infinity AI — AI-07): produto TRAVADO, movimento
- * (nunca saldo direto) e auditoria na mesma transação. Com `referenceType = 'ai_proposal'` o índice único do banco
- * impede um segundo movimento da mesma proposta.
+ * (nunca saldo direto) e auditoria na mesma transação. A marca `ai_proposal` só entra por `opts.aiProposalId` (executor
+ * da IA); o índice único do banco impede um segundo movimento da mesma proposta, e um input que tente usar a marca é
+ * recusado — senão um POST montado à mão poderia forjar a autoria da IA e barrar a execução legítima.
  */
-export async function recordMovementTx(tx: Tx, user: SessionUser, raw: unknown) {
+export async function recordMovementTx(tx: Tx, user: SessionUser, raw: unknown, opts: { aiProposalId?: string } = {}) {
   requirePermission(user, "inventory.write");
-  const input = movementInputSchema.parse(raw);
+  const parsed = movementInputSchema.parse(raw);
+  if (parsed.referenceType === AI_PROPOSAL_REF) throw new ValidationError("Referência reservada ao Infinity AI.", "referenceType");
+  const aiId = opts.aiProposalId ? z.string().uuid().parse(opts.aiProposalId) : null;
+  const input = aiId ? { ...parsed, referenceType: AI_PROPOSAL_REF, referenceId: aiId } : parsed;
   const sign = { in_: 1, return_: 1, out: -1, loss: -1, adjustment: 0, bundle_assembly: 0 }[input.type];
   const quantity = sign === 0 ? input.quantity : sign * Math.abs(input.quantity);
   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -300,7 +307,7 @@ export async function recordMovementTx(tx: Tx, user: SessionUser, raw: unknown) 
   const before = await ownStock(tx, input.productId);
   const m = await tx.inventoryMovement.create({ data: { productId: input.productId, type: input.type as MovementType, quantity, note: input.note, referenceType: input.referenceType, referenceId: input.referenceId, createdById: user.id } });
   await audit({ actorType: "user", actorId: user.id, action: "inventory.movement.recorded", entityType: "product", entityId: input.productId, before: { onHand: before.onHand },
-    after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note, ...(input.referenceType === "ai_proposal" ? { via: "infinity_ai", proposalId: input.referenceId } : {}) } }, tx);
+    after: { onHand: before.onHand + quantity, type: input.type, quantity, note: input.note, ...(aiId ? { via: "infinity_ai", proposalId: aiId } : {}) } }, tx);
   return m;
 }
 

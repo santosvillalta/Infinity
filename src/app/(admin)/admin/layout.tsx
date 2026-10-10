@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { hasPermission } from "@/modules/auth/rbac";
 import { visibleNav } from "@config/admin-menu";
 import { storeDefaults } from "@config/store";
+import { env } from "@config/env";
 import { AdminShell } from "@/components/admin/shell";
 import { getNavBadges } from "@/modules/insights/insights.service";
 import { signOutAction } from "./actions";
@@ -21,7 +22,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (path !== "/admin/trocar-senha") redirect("/admin/trocar-senha");
     return <main id="conteudo" className="adm min-h-screen bg-ad-base p-4 text-ad-ink"><div className="mx-auto max-w-md pt-10">{children}</div></main>;
   }
-  const nav = visibleNav((p) => hasPermission(user, p));
+  // Infinity AI desligada no deploy (padrão): sem item no menu — o painel fica igual ao de antes da IA
+  const nav = visibleNav((p) => hasPermission(user, p), { hidden: env.AI_CHAT_ENABLED ? [] : ["/admin/ia"] });
   const badges = await getNavBadges(user).catch(() => ({}));
   const sair = (
     <form action={signOutAction}>

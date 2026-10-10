@@ -199,7 +199,7 @@ validação aceitava um número que aparecesse em QUALQUER lugar do contexto (in
   em andamento ao recarregar é retomada com a MESMA chave (sem nova chamada).
 - **Retenção:** cada interação expira **7 dias após a sua criação** (`expires_at`, calculado pelo servidor; abrir, polling ou
   refresh NÃO renovam). As telas só mostram o não vencido; o job `purge-ai-history` (runner existente, a cada hora, trava
-  `22_009`) **APAGA** as interações vencidas e as conversas sem conteúdo. Ledger de consumo e auditoria não são tocados
+  `22_101`, faixa própria dos jobs da IA) **APAGA** as interações vencidas e as conversas sem conteúdo. Ledger de consumo e auditoria não são tocados
   (apagar histórico não devolve orçamento nem permite repetir uma operação: a chave idempotente é por interação).
 - **Backups:** o backup lógico (`scripts/ops/backup.sh`) copia o banco inteiro e guarda os dumps por `RETENTION_DAYS`
   (padrão 14). Um texto apagado pelo job pode existir em backups por até esse prazo adicional; não há mecanismo de

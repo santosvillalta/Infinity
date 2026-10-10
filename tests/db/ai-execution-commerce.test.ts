@@ -16,6 +16,7 @@ import type { SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { setProductCost } from "@/modules/costs/costs.service";
+import { previewPromotion, savePromotion } from "@/modules/promotions/promotions.service";
 import { setAiProviderForTests } from "@/modules/ai/provider";
 import { resetBreakerForTests } from "@/modules/ai/circuit-breaker";
 import type { AiInsightProvider, AiInterpretRequest } from "@/modules/ai/ports/ai-insight-provider";
@@ -134,6 +135,26 @@ describe("AI-06 — promoção executada", () => {
     const [pub, price] = await Promise.all([db.auditLog.findFirstOrThrow({ where: { action: "promotion.published", entityId: pr.id } }), db.auditLog.findFirstOrThrow({ where: { action: "price.updated", after: { path: ["regularPriceCents"], equals: 37000 } } })]);
     expect(pub.createdAt.getTime()).toBeLessThanOrEqual(price.createdAt.getTime());
   });
+
+  it("editar promoção PUBLICADA trava também o produto que SAI dela: a edição espera quem segura a trava desse produto", async () => {
+    // janela distante (sem conflito com as promoções dos outros testes); publicada = `publishedAt` preenchido
+    const base = { name: "Integração — produto que sai", type: "percent", value: 5, startsAt: new Date(Date.now() + 30 * 86_400_000), endsAt: new Date(Date.now() + 33 * 86_400_000), scope: "products" };
+    const d1 = { ...base, productIds: [pcb, rcv] };
+    const pv1 = await previewPromotion(admin, d1);
+    const created = await savePromotion(admin, { mode: "publish", draft: d1, fingerprint: pv1.fingerprint, ack: pv1.acks.map((a) => a.code) });
+    const d2 = { ...base, productIds: [pcb] };                                     // RCV sai da promoção publicada
+    const pv2 = await previewPromotion(admin, d2, { excludeId: created.id });
+    let locked!: () => void; const holding = new Promise<void>((ok) => { locked = ok; }); let released = 0;
+    const hold = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${rcv}::uuid FOR UPDATE`; locked();
+      await new Promise((ok) => setTimeout(ok, 1500)); released = Date.now();
+    }, { timeout: 15_000 });
+    await holding;
+    const edit = savePromotion(admin, { id: created.id, version: created.version, mode: "publish", draft: d2, fingerprint: pv2.fingerprint, ack: pv2.acks.map((a) => a.code) }).then(() => Date.now());
+    await hold;
+    expect(await edit).toBeGreaterThanOrEqual(released);
+    expect((await db.promotion.findUniqueOrThrow({ where: { id: created.id }, include: { items: true } })).items.map((x) => x.productId)).toEqual([pcb]);
+  }, 30_000);
 });
 
 describe("AI-06 — preço no site executado", () => {

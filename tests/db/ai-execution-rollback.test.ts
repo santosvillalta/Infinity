@@ -86,3 +86,21 @@ describe("rollback de 20261027120000_ai_proposal_execution", () => {
     expect(await state()).toMatchObject({ epochCol: 1, productCol: 1, perms: 6, settings: 2, migration: 1 });
   });
 });
+
+// Integração com a main: ordem reversa EXPLÍCITA nos rollbacks mais antigos da IA (27 → 26 → 25 → 24 → 23)
+describe("rollbacks 20261024 e 20261023 recusam fora de ordem", () => {
+  const run = async (file: string) => { try { await c.query(readFileSync(path.resolve(`docs/rollback/${file}`), "utf8")); return null; } catch (e) { await c.query("ROLLBACK").catch(() => undefined); return (e as Error).message; } };
+  const chat = async () => ({
+    tables: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name IN ('ai_chat_requests', 'ai_conversations')`)).n,
+    convCol: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'ai_chat_requests' AND column_name = 'conversation_id'`)).n,
+    migrations: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM _prisma_migrations WHERE migration_name IN ('20261023120000_ai_chat', '20261024120000_ai_conversations')`)).n,
+    perm: (await one<{ n: number }>(`SELECT count(*)::int AS n FROM permissions WHERE code = 'ai.query'`)).n,
+  });
+  it("24 com a 25 aplicada e 23 com a 24 aplicada ⇒ recusam sem mudar nada", async () => {
+    const before = await chat();
+    expect(before).toEqual({ tables: 2, convCol: 1, migrations: 2, perm: 1 });
+    expect(await run("20261024120000_ai_conversations.down.sql")).toMatch(/reverta primeiro 20261025120000_ai_proposals/);
+    expect(await run("20261023120000_ai_chat.down.sql")).toMatch(/reverta primeiro 20261024120000_ai_conversations/);
+    expect(await chat()).toEqual(before);
+  });
+});

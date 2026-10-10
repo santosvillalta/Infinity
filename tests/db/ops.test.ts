@@ -209,6 +209,15 @@ describe("Etapa 22 — jobs e health", () => {
     }
   });
 
+  it("job que falha (ex.: import sob demanda quebrado) volta como 'error' contido; o próximo job roda normalmente", async () => {
+    const broken = { name: "teste-import-quebrado", lockKey: 99_998, everySeconds: 1, run: async () => (await import("@/modules/nao-existe/modulo" as string)).run() };
+    const r = await runWithLock(broken);
+    expect(r.status).toBe("error");
+    expect(r.error).toBeTruthy();
+    const next = JOBS.find((j) => j.name === "expire-reservations")!;
+    expect((await runWithLock(next)).status).toBe("ok");
+  });
+
   it("cada job tem trava (lockKey) e nome ÚNICOS — trava repetida faria um job bloquear o outro em silêncio", () => {
     const repeated = (xs: (string | number)[]) => xs.filter((x, i) => xs.indexOf(x) !== i);
     expect(repeated(JOBS.map((j) => j.lockKey)), "lockKey repetida").toEqual([]);

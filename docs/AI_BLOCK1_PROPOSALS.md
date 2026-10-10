@@ -11,7 +11,7 @@
 | Branch | `claude/infinity-ai-block1-proposals`, empilhada sobre `claude/infinity-ai-agent-architecture` (PR #17, `de3b77e`), que está sobre `claude/infinity-ai-r1` (PR #15, `96e0f9c`) |
 | Dependências não integradas | #15 e #17 abertos (sem merge no `main`). Nada copiado à mão de outras sessões |
 | Cadeia atualizada (merges ENTRE BRANCHES, não merge de PR no `main`) | `main` `e8d483a` (com #14, #16, #18 e #8/R-38) → #15 `c23bd46` (inclui `requireCurrentUser` em `/admin/ia`; risco do patch do Next = R-41) → #17 `67bf24f` → #19 `854fc3a` |
-| Migrations com o mesmo timestamp | as da IA (`20261010…ai_chat`, `20261011…ai_conversations`, `20261012…ai_proposals`, `20261013…ai_proposals_revoked`) e as do R-38 (`20261010…`–`20261015…r38_*`) têm nomes distintos e nenhuma dependência cruzada; aplicam em ordem num banco vazio e também num banco que já tinha as da IA (provado no `_test`) |
+| Migrations com o mesmo timestamp | **resolvido na integração com a `main`**: as da IA saíram de `20261010…`–`20261016…` (datas iguais às do R-38 e do Checkout Pro) para `20261023…ai_chat`, `20261024…ai_conversations`, `20261025…ai_proposals`, `20261026…ai_proposals_revoked` e `20261027…ai_proposal_execution`, depois da última da `main`; `migrate deploy` do zero aplica todas em ordem |
 
 ## 1. Análise de impacto (feita antes de editar)
 **Arquivos e módulos**
