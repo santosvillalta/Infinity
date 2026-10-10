@@ -166,7 +166,7 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 - `applyPaymentStatus` é o único caminho de transição: grava `payment_transactions` + `audit_logs`, respeita `config/order-status.ts` e aciona o estoque — `approved` → liquidação atômica (`allocateOrderStock`: baixa a reserva ativa ou realoca a liberada; R-37), `rejected/cancelled` → nada no pedido (R-37), `refunded/chargeback` → `cancelOrderStock` (23B). Repetir o mesmo status não duplica nada.
 - Conciliação: `pollPendingPayments` (job `src/jobs/poll-payments.ts`) fecha pagamentos cujo webhook não chegou **e** reconcilia pedidos dessincronizados (pagamento finalizado, pedido ainda `awaiting_payment`). `reconcileOrderForPayment` roda em toda chamada de `applyPaymentStatus`, mesmo quando o status não mudou.
 - Administrativo (`orders.status`): estorno total/parcial e cancelamento. Pedido já pago **não** é cancelado — exige estorno.
-- Pendências: `MP_PUBLIC_KEY`/`MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET` (docs/05 A3, D1) e o Brick de cartão no navegador (hoje a loja oferece PIX e boleto).
+- Pendências: `MP_PUBLIC_KEY`/`MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET` (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A3, D1) e o Brick de cartão no navegador (hoje a loja oferece PIX e boleto).
 
 ## 11f. Pedidos — Etapa 15
 
@@ -215,7 +215,7 @@ Ver `docs/01-negocio-e-dados/05-DADOS-PENDENTES.md`. Nenhuma bloqueia a Etapa 1.
 - `seo.service` concentra URL canônica, metadata, JSON-LD e inventário do sitemap; lê só do catálogo público (`catalog.service`/`products.public-repo`). Campo ausente é **omitido**, nunca inventado.
 - Rotas com metadata dinâmica: `/` , `/c`, `/c/<categoria>`, `/p/<produto>`, `/institucional/<slug>`. Privadas seguem `noindex`: `/carrinho`, `/checkout`, `/pedido/<id>`, `/meus-pedidos`, `/buscar`, `/orcamento`, `/admin/*`.
 - Canonical: `products.canonicalUrl` quando o administrador define; senão `absoluteUrl("/p/<slug>")`. Listagens com filtro/paginação apontam para a versão limpa e recebem `noindex, follow` (`filteredListingMetadata`), evitando URLs infinitas.
-- `metadataBase` no layout raiz; **enquanto `NEXT_PUBLIC_SITE_URL` for placeholder (docs/05 A6) o site inteiro é `noindex` e o robots bloqueia tudo** — nada de indexar endereço provisório. Com domínio real, robots libera o catálogo e bloqueia as áreas privadas + `/*?*`, publicando `Host` e `Sitemap`.
+- `metadataBase` no layout raiz; **enquanto `NEXT_PUBLIC_SITE_URL` for placeholder (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A6) o site inteiro é `noindex` e o robots bloqueia tudo** — nada de indexar endereço provisório. Com domínio real, robots libera o catálogo e bloqueia as áreas privadas + `/*?*`, publicando `Host` e `Sitemap`.
 - `app/sitemap.ts` (ISR 1h) inclui home, catálogo, categorias ativas **com produto ativo**, produtos `active` (com `lastModified`) e institucionais. Fora: admin, carrinho, checkout, pedido, meus-pedidos, busca, orçamento, API, produtos não publicados e qualquer URL com query.
 - JSON-LD: `Product` (+`Offer` só com preço público real e disponibilidade em faixa), `BreadcrumbList`, `Organization` e `WebSite`. Sem avaliações, sem GTIN/marca/preço inventados — `compact()` remove campo vazio.
 

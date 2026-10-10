@@ -1,5 +1,5 @@
 /**
- * PREÇOS — dado financeiro crítico. Regras: docs/03 §4, 00-RECONCILIACAO R2/R11/R12.
+ * PREÇOS — dado financeiro crítico. Regras: docs/02-arquitetura/03-MODELO-DADOS.md §4, 00-RECONCILIACAO R2/R11/R12.
  *  - Preço unitário é resolvido AQUI, no servidor, para (oferta, canal, quantidade, data). O cliente nunca envia preço.
  *  - Precedência estrita configurável (config/pricing.ts): promotion > tier > wholesale > promo_price > regular.
  *  - Promoção/promo nunca alteram regular_price_cents. Toda escrita gera price_history (trigger) com autor/motivo via set_config.

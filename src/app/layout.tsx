@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: storeDefaults.name, template: `%s | ${storeDefaults.name}` },
   description: "Peças, componentes e manutenção para painéis de LED.",
   alternates: { canonical: absoluteUrl("/") },
-  // Sem domínio real configurado (docs/05 A6) nada é indexado: evita indexar um endereço provisório.
+  // Sem domínio real configurado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A6) nada é indexado: evita indexar um endereço provisório.
   robots: siteUrl().isPlaceholder ? { index: false, follow: false } : { index: true, follow: true },
 };
 

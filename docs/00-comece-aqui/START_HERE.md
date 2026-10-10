@@ -71,21 +71,9 @@ lint → Vitest → build → E2E → artefatos só se o E2E falhar. Least privi
 Um PR só entra com o CI VERDE no último commit.
 
 ## 8. Mapa dos documentos
-| Documento | Para quê |
-|---|---|
-| [`CURRENT_STATE.md`](CURRENT_STATE.md) | estado real agora (concluído / aberto) |
-| [`NEXT_STEPS.md`](NEXT_STEPS.md) | ordem aprovada do que vem a seguir (inclui Stage 27 — NF-e) |
-| [`../../PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) | regras invioláveis, decisões, histórico por etapa |
-| [`../../CLAUDE.md`](../../CLAUDE.md) | instruções permanentes para o Claude Code |
-| [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx (severidade, evidência, próxima ação) |
-| [`BUG_TRIAGE.md`](../06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx |
-| [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) |
-| [`PRODUCTION_ROLLOUT_PLAN.md`](../07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases de lançamento com critérios de entrada/saída |
-| [`SECURITY_HARDENING_PLAN.md`](../05-seguranca/SECURITY_HARDENING_PLAN.md) · [`SECURITY_BASELINE.md`](../05-seguranca/SECURITY_BASELINE.md) · [`THREAT_MODEL_ADMIN.md`](../05-seguranca/THREAT_MODEL_ADMIN.md) | segurança |
-| [`REVERSIBILITY_POLICY.md`](../05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel |
-| [`HANDOFF_26C.md`](../08-historico/HANDOFF_26C.md) | 26C.1 (IP confiável), 26C.2 (CI), 26C.3 (estorno ambíguo/conciliação), R-37 (cobrança ambígua, pagamento × estoque, exceções de pagamento) |
-| `HANDOFF_24B3.md`, `HANDOFF_25.md`, `HANDOFF_26.md`, `HANDOFF_26A.md` | etapas anteriores (pós-compra, logística, atendimento, 26A) |
-| `00`–`06-*.md`, `admin-*.md`, `auth-admin.md`, `carrinho.md`, `loja-publica.md`, `seed.md`, `banco.md` | análise inicial, modelo, guias por área |
+O índice completo, por categoria e com a fonte de verdade de cada assunto, é [`docs/README.md`](../README.md) — fonte única;
+não repetir a lista aqui. Fora de `docs/`: [`PROJECT_CONTEXT.md`](../../PROJECT_CONTEXT.md) (regras invioláveis, decisões,
+histórico por etapa) e [`CLAUDE.md`](../../CLAUDE.md) (instruções permanentes para o Claude Code).
 
 ## 9. Regras de segurança (resumo — a lista completa está em `CLAUDE.md` e `PROJECT_CONTEXT.md` §5)
 - Nunca commitar `.env*` (exceto `.env.example`), tokens, cookies, traces, screenshots, dumps, backups ou logs com dados.
@@ -116,7 +104,10 @@ Um PR só entra com o CI VERDE no último commit.
   tiver migration com timestamp maior que alguma do PR, renomeie as do PR para depois da última da `main` antes do merge
   (só enquanto nenhuma base de homologação/produção a tiver aplicado; depois disso, corrigir com migration nova), ou anexe
   prova de composição nos SHAs finais (banco novo × banco existente → schema idêntico; rollback seletivo).
-  **Reserva vigente (dono, 10/10/2026):** as datas `20261023`–`20261027` são da Infinity AI (branch
-  `claude/infinity-ai-integration`). Migration nova da loja usa `20261028` ou depois, até a IA ser integrada ou a reserva ser
-  liberada pelo dono.
+  **Reserva vigente (dono, 10/10/2026):** as datas `20261023`–`20261027` são da Infinity AI — o trilho estacionado (PRs #15 →
+  #17 → #19 → #23, cujas migrations `ai_*` hoje têm datas anteriores à última da `main` e mudam para a faixa reservada ao
+  retomar) e o trabalho da sessão IA IMPLEMENTAÇÃO (branch `claude/infinity-ai-integration`, ainda sem push). Migration nova
+  da loja usa `20261028` ou depois, até a IA ser integrada ou a reserva ser liberada pelo dono. Se uma migration da loja
+  (`20261028`+) entrar na `main` antes da IA, as da IA na faixa reservada ficam ANTERIORES a ela: no merge da IA vale a regra
+  **No merge** acima (renomear para depois da última da `main` ou anexar prova de composição).
 - Respostas ao dono do projeto em português do Brasil; código, arquivos e identificadores podem ficar em inglês.

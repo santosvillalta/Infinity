@@ -11,7 +11,7 @@
 ## Ciclo da reserva (`src/modules/inventory/inventory.service.ts`)
 | Operação | Garantia |
 |---|---|
-| `reserve({productId, quantity, orderId?})` | transação + `SELECT … FOR UPDATE` dos produtos (ordem por id) + recálculo do disponível dentro da transação; índice único parcial `(order_id, product_id) WHERE active` + trigger `stock_reservations_within_available` como 2ª barreira. **Idempotente** por (pedido, produto). Bundle `from_components` reserva os componentes; sem BOM → recusa (composição pendente, docs/05 B5–B7) |
+| `reserve({productId, quantity, orderId?})` | transação + `SELECT … FOR UPDATE` dos produtos (ordem por id) + recálculo do disponível dentro da transação; índice único parcial `(order_id, product_id) WHERE active` + trigger `stock_reservations_within_available` como 2ª barreira. **Idempotente** por (pedido, produto). Bundle `from_components` reserva os componentes; sem BOM → recusa (composição pendente, docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7) |
 | `consume(reservationId)` | `FOR UPDATE` na reserva → 1 movimento `sale` (−qtd) referenciando a reserva; índice único impede 2º `sale`; repetir devolve o mesmo movimento |
 | `release(reservationId, reason)` | ativa → liberada (+audit); repetir = no-op; consumida → erro |
 | `consumeOrder` / `releaseOrder` | por pedido |

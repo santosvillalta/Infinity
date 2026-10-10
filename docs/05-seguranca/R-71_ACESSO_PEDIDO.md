@@ -83,7 +83,7 @@ forjada a que vencer depois de "agora + `ttlDays` + 60 s".
   - conta quem assina por fora de `addOwnedOrder`: `accessGrantMac` (só `access-grant`, `order-access` e `quote-access`) e
     o segredo `serverSecret` (só `access-grant` e `customer-auth.service`).
 
-  Provas: `evidence/r71/followup-type-probe.log` e `evidence/r71/followup-guard-variants.log` (19 desvios, todos pegos).
+  Provas: [`../evidence/r71/followup-type-probe.log`](../evidence/r71/followup-type-probe.log) e [`../evidence/r71/followup-guard-variants.log`](../evidence/r71/followup-guard-variants.log) (19 desvios, todos pegos).
   Resíduos:
   - um `any` passado em `ownedOrderIds` não é pego (só uma regra de lint com tipos o pegaria);
   - um HMAC montado à mão com `env.AUTH_SECRET` (sem passar por `serverSecret`) não é contado; hoje o segredo só é lido em

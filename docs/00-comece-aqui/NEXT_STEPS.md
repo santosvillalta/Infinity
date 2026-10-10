@@ -21,7 +21,7 @@
 6. **Integrações reais e configuração de produção** (domínio/HTTPS, proxy e `CLIENT_IP_SOURCE`, Resend, Melhor Envio,
    segredos no cofre, dados legais) — R-01, R-07, R-09.
 7. **Observabilidade** (R-23): alertas de 5xx, checkout, webhook, `refund.*`, `email.failed`, jobs, fiscal.
-8. **Hardening restante:** R-35, R-36, #418, R-74–R-80 e demais itens do RISK_REGISTER (R-33/R-57 no PR #25).
+8. **Hardening restante:** R-35, R-36, #418, R-74–R-80, R-82 e demais itens do RISK_REGISTER (R-33/R-57 corrigidos no PR #25).
 9. **Segurança final:** MFA do admin (R-02), LGPD (R-08), revisão do threat model (R-28).
 10. **Produção interna** (Fase 1 do [`PRODUCTION_ROLLOUT_PLAN.md`](../07-lancamento/PRODUCTION_ROLLOUT_PLAN.md)).
 11. **Beta controlado** (Fase 2).
@@ -30,8 +30,8 @@
 ### ANTES DO ITEM 3 — aprovado pelo dono em 10/10/2026
 Fechar a fila de PRs que são segurança e corrigir o R-71 (cookie de pedido não assinado, HIGH, existe na `main`); integrar o
 Checkout Pro como única forma de pagamento. **Feito em 10/10:** R-71 (#21, #24), Checkout Pro (#9) e trilho do orçamento
-(#10, #12, #13). O que falta da fila (#26, #25, #27 e documentação): [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs
-abertos".
+(#10, #12, #13); depois, #26 (R-72), #27 (demonstração local) e #25 (R-33/R-57). Falta só o PR de documentação:
+[`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos".
 
 ## IMPORTANTE — NF-e É CORE OBRIGATÓRIO
 O site **NÃO deve ser considerado operacional para lançamento real sem fluxo fiscal funcional.** Nenhuma venda real

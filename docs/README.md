@@ -59,7 +59,11 @@
 ## Movimentos da reorganização (10/10/2026)
 Os documentos saíram do topo de `docs/` para a pasta da categoria. Links e menções `docs/…` no repositório foram
 atualizados, **exceto** nas migrations já aplicadas (`prisma/migrations/`) e em `docs/evidence/`, que são registro histórico
-e não se reescrevem: lá, use esta tabela. `docs/rollback/` e `docs/evidence/` não mudaram de lugar.
+e não se reescrevem: lá, use esta tabela. `docs/rollback/` e `docs/evidence/` não mudaram de lugar. Única exceção, anterior à
+reorganização (commit `3fd68c0`): em 5 logs de `docs/evidence/` (`a5-unknown-no-release/`, `checkout-pro-review/`,
+`quote-review/`), caminhos locais da máquina de quem rodou (`/home/user/…`) viraram `<repo>`; nenhum outro conteúdo mudou.
+
+Referências curtas antigas do tipo `docs/0N §x` (abreviações de `05-DADOS-PENDENTES.md`, `03-MODELO-DADOS.md` etc.) foram trocadas pelo caminho completo; o verificador recusa essa forma, que hoje se confunde com as pastas `0N-*`.
 
 | Antes (no topo de `docs/`) | Agora |
 |---|---|

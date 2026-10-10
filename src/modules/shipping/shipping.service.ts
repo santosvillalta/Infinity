@@ -45,14 +45,14 @@ const cache = new Map<string, CacheEntry>();
 const cacheKey = (zip: string, pkgs: ShippingPackage[], subtotal: number) => `${zip}|${subtotal}|${pkgs.map((p) => `${p.weightGrams}x${p.heightMm}x${p.widthMm}x${p.lengthMm}:${p.quantity}`).sort().join(",")}`;
 export function clearShippingCache() { cache.clear(); }
 
-/** CEP de origem configurado (docs/05 A1). Placeholder conta como ausente. */
+/** CEP de origem configurado (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A1). Placeholder conta como ausente. */
 export async function getOriginZip(): Promise<string | null> {
   const raw = await getSetting<string>("store.origin_zip", "");
   const digits = (raw ?? "").replace(/\D/g, "");
   return /^\d{8}$/.test(digits) ? digits : null;
 }
 
-/** Monta os volumes do carrinho. Produto sem peso/dimensões (docs/05 A2) impede cotação real. */
+/** Monta os volumes do carrinho. Produto sem peso/dimensões (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A2) impede cotação real. */
 export async function packagesForCart(cartToken: string): Promise<{ packages: ShippingPackage[]; missingDimensions: string[]; subtotalCents: number }> {
   const { getCart } = await import("@/modules/cart/cart.service");
   const view = await getCart(cartToken);

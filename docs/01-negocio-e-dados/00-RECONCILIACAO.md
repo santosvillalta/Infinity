@@ -77,7 +77,7 @@ A lista "cupom > promoção > tier > atacado > promo > regular" misturava dois n
 | **Preço unitário** (por oferta, canal, quantidade, data) | `promotion` (entidade com escopo/período), `tier` (`price_tiers` por quantidade), `wholesale` (`channel_prices.wholesale_*`), `promo` (`channel_prices.promo_price_cents` com janela), `regular` | **Primeira regra aplicável vence** (`pricing.service.resolveUnitPrice`). A resposta traz `candidates` com todas as regras avaliadas, para o painel mostrar por que aquele preço saiu. |
 | **Pedido** | `coupon` | Não é preço unitário: desconto sobre o subtotal já resolvido (ou frete grátis). "Cupom > tudo" significa que ele se aplica **por cima** do preço resolvido, nunca que substitui. `coupons.service.validateCoupon`. |
 
-Consequência documentada (não é bug): uma promoção vigente de 5 % vence um tier de 30 % — precedência estrita, como definido. Se a Infinity preferir "menor preço vence", é uma troca de uma linha em `config/pricing.ts` (`strategy: "strict_precedence" | "lowest_price"`), **decisão pendente D-9 em docs/05**. Regras não se acumulam entre si no preço unitário (promoção nunca é aplicada sobre tier/atacado/promo — sempre sobre o regular).
+Consequência documentada (não é bug): uma promoção vigente de 5 % vence um tier de 30 % — precedência estrita, como definido. Se a Infinity preferir "menor preço vence", é uma troca de uma linha em `config/pricing.ts` (`strategy: "strict_precedence" | "lowest_price"`), **decisão pendente D-9 em docs/01-negocio-e-dados/05-DADOS-PENDENTES.md**. Regras não se acumulam entre si no preço unitário (promoção nunca é aplicada sobre tier/atacado/promo — sempre sobre o regular).
 
 ## R12 — Seed copiava preço do ML para o site (contradiz item 10 do briefing da Etapa 9)
 
@@ -85,4 +85,4 @@ O seed da Etapa 5 criava `channel_prices(site)` a partir do preço do anúncio M
 
 ## R13 — Vigência inicial dos custos
 
-O seed usava `valid_from = 2026-09-17` (data da análise), o que deixaria as vendas de 30/08–11/09 **sem custo** e quebraria a regressão financeira. A planilha aplicou esses custos a todas as 11 vendas, então eles são comprovadamente válidos desde **30/08/2026** (primeira venda registrada). O seed passa a usar essa data com nota explícita. A data real de início continua **pendente (C8 em docs/05)** — não é um custo inventado, é a vigência mínima evidenciada pela própria planilha.
+O seed usava `valid_from = 2026-09-17` (data da análise), o que deixaria as vendas de 30/08–11/09 **sem custo** e quebraria a regressão financeira. A planilha aplicou esses custos a todas as 11 vendas, então eles são comprovadamente válidos desde **30/08/2026** (primeira venda registrada). O seed passa a usar essa data com nota explícita. A data real de início continua **pendente (C8 em docs/01-negocio-e-dados/05-DADOS-PENDENTES.md)** — não é um custo inventado, é a vigência mínima evidenciada pela própria planilha.

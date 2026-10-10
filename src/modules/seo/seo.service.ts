@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */
 export const PRIVATE_PATHS = ["/admin", "/api", "/carrinho", "/checkout", "/pedido", "/meus-pedidos", "/buscar", "/orcamento"] as const;
 
-/** Domínio ainda é placeholder? (docs/05 A6) Sem domínio real não emitimos canonical absoluto errado. */
+/** Domínio ainda é placeholder? (docs/01-negocio-e-dados/05-DADOS-PENDENTES.md A6) Sem domínio real não emitimos canonical absoluto errado. */
 export function siteUrl() {
   const raw = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
   return { base: raw, isPlaceholder: /localhost|127\.0\.0\.1/.test(raw) };
