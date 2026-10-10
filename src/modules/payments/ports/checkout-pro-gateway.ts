@@ -16,6 +16,8 @@ export type CreatePreferenceInput = {
   payerEmail: string | null;
   /** Meios aceitos; boleto excluído na preferência. */
   methods: readonly CheckoutProMethod[];
+  /** Início da vigência (`expiration_date_from`) = abertura da sessão (o prazo pode ser menor que 30 min). */
+  opensAt: Date;
   /** Fim do prazo da preferência (`expires` + `expiration_date_to`). */
   termEndsAt: Date;
   /** `date_of_expiration` proposto para o Pix (efeito real = K2). */

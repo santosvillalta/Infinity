@@ -194,10 +194,12 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 
 ## 8. Estoque, pagamento tardio e cancelamento
 
-- Reserva de 30 min = vigência; nenhuma extensão (o job de reservas não conhece sessões). O prazo do link é o MENOR entre
-  abertura + 30 min e a reserva ATIVA do pedido (revisão do PR #9, §17): o link nunca vale além da reserva e a tela mostra um
-  só horário; reserva terminando em menos de `minTermSeconds` → a sessão nem abre ("aguarde um minuto"), e vencida a reserva
-  a próxima tentativa realoca 30 min inteiros. Pix gerado no fim do prazo pode ser
+- Reserva de 30 min = vigência; nenhuma extensão de reserva no prazo (o job de reservas não conhece sessões). O prazo do link
+  é o MENOR entre abertura + 30 min e a reserva ATIVA do pedido (revisão do PR #9, §17): o link nunca vale além da reserva e
+  a tela mostra um só horário. Reserva terminando em menos de `minTermSeconds` (5 min) → a sessão nem abre e a mensagem diz o
+  horário (link curto demais viraria sessão vencida, que só o atendimento resolve — K2); reserva já VENCIDA é liberada na
+  hora da abertura (sem esperar o job) e o pedido realoca 30 min inteiros se houver saldo. A vigência começa na abertura
+  (`expiration_date_from` = abertura). Pix gerado no fim do prazo pode ser
   pago até `date_of_expiration` (prazo + 30 min, K2) → aprovação tardia: realoca se houver saldo, senão `paid_without_stock`
   (expedição bloqueada). Mercadoria expedida nunca volta sozinha ao estoque (estorno ≠ devolução física — máquina do PR #8).
 - **Cancelamento** (painel ou solicitação aprovada): recusado com sessão `creating`/`unknown` ("verifique antes"). Com sessão
@@ -466,11 +468,11 @@ por consulta por id com valor, moeda e conta conferidos; a cobrança direta desl
 
 | # | Achado | Tratamento |
 |---|---|---|
-| 1 (média) | O link valia 30 min a partir da ABERTURA da sessão, a reserva 30 min a partir do CHECKOUT: até 30 min de link válido sem estoque reservado (venda dupla tratada como exceção) e dois horários diferentes na tela | prazo = menor entre abertura + 30 min e a reserva ativa; reserva terminando → não abre (`ReservationEndingError`, nada gravado, nada chamado); Pix = prazo + 30 min |
+| 1 (média) | O link valia 30 min a partir da ABERTURA da sessão, a reserva 30 min a partir do CHECKOUT: até 30 min de link válido sem estoque reservado (venda dupla tratada como exceção) e dois horários diferentes na tela | prazo = menor entre abertura + 30 min e a reserva ativa; Pix = prazo + 30 min. Re-conferência (`30dbafb`): link curto demais vira sessão vencida (só o atendimento resolve) e reserva vencida dependia do job → mínimo de 5 min com o horário na mensagem (`ReservationEndingError`, nada gravado, nada chamado); reserva vencida liberada e realocada na abertura; `expiration_date_from` = abertura; página do pedido mostra a reserva mais curta |
 | 2 (baixa) | Sessão `creating` antiga (processo caiu no POST) virava `unknown` sem entrar na descoberta de cobranças | o job agenda a descoberta ao sair de `creating` |
 | 3 (baixa, K3) | Notificação assinada no formato LEGADO (`{resource, topic}`) de merchant order era consultada como pagamento | `topic` faz o papel de `type` no parser |
 | 7 (baixa) | Ganchos de teste sem trava de produção | recusam em produção, como os demais |
-| 4 (baixa) | Merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | risco registrado; tratar na homologação (K1/K3) |
-| 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | risco registrado; só acontece se a cobrança direta for religada |
+| 4 (baixa) | Merchant order indisponível de forma persistente → a cobrança não é observada (visibilidade; nenhum efeito automático) | a registrar no `RISK_REGISTER` (PR de documentação); tratar na homologação (K1/K3) |
+| 5 (baixa) | Com o Checkout Pro ligado, pedido com cobrança DIRETA viva perde o QR/boleto na tela | a registrar no `RISK_REGISTER` (PR de documentação); só acontece se a cobrança direta for religada |
 | 6 (doc) | Cabeçalhos desatualizados; R-42 latente com a cobrança direta desligada; R-46 vale para qualquer falha | este documento, `config/checkout-pro.ts`, R-42 e R-46 atualizados |
 

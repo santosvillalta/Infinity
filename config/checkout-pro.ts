@@ -49,10 +49,11 @@ export const checkoutProConfig = {
   /**
    * Prazo da preferência (`expiration_date_to`) = reserva de estoque. Sem extensão automática (nem para cartão em análise).
    * Se a reserva ATIVA do pedido termina antes, o prazo termina junto (revisão do PR #9); abaixo de `minTermSeconds` a sessão
-   * nem abre (link que venceria antes de o cliente pagar) — vencida a reserva, a próxima tentativa realoca 30 min inteiros.
+   * nem abre (link curto demais para pagar vira sessão vencida, que só o atendimento resolve — K2) e a mensagem diz o horário;
+   * vencida a reserva, a próxima tentativa a libera na hora (sem esperar o job) e realoca 30 min inteiros se houver saldo.
    */
   termMinutes: checkoutConfig.reservationTtlMinutes,
-  minTermSeconds: 60,
+  minTermSeconds: 5 * 60,
   /**
    * `date_of_expiration` proposto para o Pix gerado DENTRO do prazo (cliente que gera o QR no minuto 29 ainda paga). Pagamento
    * depois da reserva = aprovação tardia (realoca estoque ou `paid_without_stock`). Se isso de fato limita o Pix no Checkout Pro é K2.

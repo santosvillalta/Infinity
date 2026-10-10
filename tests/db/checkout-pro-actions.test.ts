@@ -24,13 +24,14 @@ const CS = await import("@/modules/payments/checkout-sessions.service");
 const { openCheckoutProAction, verifyCheckoutProAction } = await import("@/app/(storefront)/pedido/[id]/actions");
 const { GET: returnRoute } = await import("@/app/(storefront)/pedido/[id]/retorno-mp/route");
 const { NextRequest } = await import("next/server");
-const { ORDERS_COOKIE } = await import("@/modules/orders/order-access");
+const { ORDERS_COOKIE, addOwnedOrder } = await import("@/modules/orders/order-access");
 
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
 const OWNER = { id: "", email: "duda.cpa@exemplo.com" }; const OTHER = { id: "", email: "eva.cpa@exemplo.com" };
 let fake: InstanceType<typeof FakeCheckoutPro>;
 const form = (orderId: string) => { const f = new FormData(); f.set("orderId", orderId); return f; };
-const asBrowserOf = (orderId: string | null) => { jar.clear(); who.id = null; if (orderId) jar.set(ORDERS_COOKIE, orderId); };
+// cookie montado como o checkout monta (`addOwnedOrder`) — continua valendo com a permissão ASSINADA do R-71 (PR #21)
+const asBrowserOf = (orderId: string | null) => { jar.clear(); who.id = null; if (orderId) jar.set(ORDERS_COOKIE, addOwnedOrder(undefined, orderId)); };
 const asAccount = (customerId: string | null) => { jar.clear(); who.id = customerId; };
 const sessions = (orderId: string) => db.checkoutSession.count({ where: { orderId } });
 const ret = (orderId: string, qs = "") => returnRoute(new NextRequest(`http://localhost:3200/pedido/${orderId}/retorno-mp${qs}`), { params: Promise.resolve({ id: orderId }) });

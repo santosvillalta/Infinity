@@ -333,13 +333,41 @@ describe("6 — exclusão mútua com a cobrança direta (R-37) e estoque", () =>
     expect(input.pixExpiresAt.getTime()).toBe(soon.getTime() + (checkoutProConfig.pixExpirationMinutes - checkoutProConfig.termMinutes) * 60_000);
     const pub = await CS.getCheckoutProPublicState(o.orderId);
     expect(pub.session!.termEndsAt.getTime()).toBe((await getOrderConfirmation(o.orderId))!.reservationExpiresAt!.getTime());
-    // terminando em 30 s (< minTermSeconds): nenhuma sessão, nenhuma chamada ao Mercado Pago, mensagem honesta
+    // terminando em 2 min (< minTermSeconds = 5 min): nenhuma sessão, nenhuma chamada ao Mercado Pago, mensagem com o horário
     const o2 = await order();
-    await db.stockReservation.updateMany({ where: { orderId: o2.orderId, status: "active" }, data: { expiresAt: new Date(Date.now() + 30_000) } });
+    const ending = later(2);
+    await db.stockReservation.updateMany({ where: { orderId: o2.orderId, status: "active" }, data: { expiresAt: ending } });
     const calls = fake.calls + fake.accountCalls;
-    await expect(CS.openCheckoutSession(o2.orderId)).rejects.toBeInstanceOf(CS.ReservationEndingError);
+    const err = await CS.openCheckoutSession(o2.orderId).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(CS.ReservationEndingError);
+    expect((err as Error).message).toContain(`termina às ${ending.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`);
     expect(await sessions(o2.orderId)).toHaveLength(0);
     expect(fake.calls + fake.accountCalls).toBe(calls);
+  });
+  it("revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros", async () => {
+    const o = await order();
+    const [old] = await reservations(o.orderId);
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId, status: "active" }, data: { expiresAt: new Date(Date.now() - 5_000) } });
+    const now = new Date();
+    expect((await CS.openCheckoutSession(o.orderId, { now })).state).toBe("open");     // antes: "aguarde" para sempre se o job parasse
+    const after = await reservations(o.orderId);
+    expect(after.find((r) => r.id === old.id)!.status).toBe("released");
+    const fresh = after.filter((r) => r.status === "active");
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].expiresAt.getTime()).toBeGreaterThanOrEqual(later(30, now).getTime());
+    const [s] = await sessions(o.orderId);
+    expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
+    expect(await db.auditLog.count({ where: { action: "inventory.reservation.released.expired", entityId: old.id } })).toBe(1);
+    expect(fake.prefs.at(-1)!.input.opensAt.getTime()).toBe(now.getTime());             // vigência começa na abertura
+  });
+  it("revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros", async () => {
+    const o = await order();
+    await db.stockReservation.updateMany({ where: { orderId: o.orderId, status: "active" }, data: { status: "released" } });
+    const now = new Date();
+    expect((await CS.openCheckoutSession(o.orderId, { now })).state).toBe("open");
+    const [s] = await sessions(o.orderId);
+    expect(s.termEndsAt.getTime()).toBe(later(30, now).getTime());
+    expect((await reservations(o.orderId)).filter((r) => r.status === "active")).toHaveLength(1);
   });
   it("Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)", async () => {
     const o = await order();

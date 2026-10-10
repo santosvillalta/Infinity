@@ -41,9 +41,15 @@ export class ExternalContractNotProvenError extends ConflictError {
 export class LivePaymentAttemptError extends ConflictError {
   constructor() { super("Este pedido já tem uma cobrança em andamento.", "payment"); this.name = "LivePaymentAttemptError"; }
 }
-/** A reserva ainda ativa termina em menos de `minTermSeconds`: abrir agora daria um link que vence antes de o cliente pagar. */
+/**
+ * A reserva ainda no prazo termina em menos de `minTermSeconds`: abrir agora daria um link que vence antes de o cliente pagar
+ * (e a sessão vencida só o atendimento resolve — K2). Depois do horário, o próximo clique separa os itens de novo por 30 min.
+ */
 export class ReservationEndingError extends ConflictError {
-  constructor() { super("A separação dos itens deste pedido está terminando. Aguarde um minuto e clique em pagar de novo. Nada foi cobrado.", "stock"); this.name = "ReservationEndingError"; }
+  constructor(readonly endsAt: Date) {
+    super(`A separação dos itens deste pedido termina às ${endsAt.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}. Depois desse horário, clique em pagar de novo: separamos os itens por mais 30 minutos, se ainda houver estoque. Nada foi cobrado.`, "stock");
+    this.name = "ReservationEndingError";
+  }
 }
 
 type Contracts = Record<ExternalContractId, { proven: boolean }>;
@@ -226,14 +232,14 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     if (existing) return { existing, session: null };
     if (locked.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");
     if (await tx.payment.findFirst({ where: { orderId: order.id, ...LIVE_ATTEMPT }, select: { id: true } })) throw new LivePaymentAttemptError();
-    const stock = await allocateOrderStock(tx, order.id, "reserve");
+    const stock = await allocateOrderStock(tx, order.id, "reserve", { releaseExpiredAt: now });
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
     // revisão do PR #9 (achado 1): vigência da preferência = reserva de estoque (decisão do dono), SEM extensão — o link
     // nunca vale além da reserva ATIVA mais curta do pedido (reserva realocada agora vale os 30 min inteiros)
     const held = await tx.stockReservation.findFirst({ where: { orderId: order.id, status: "active" }, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } });
     const fullTerm = new Date(now.getTime() + checkoutProConfig.termMinutes * 60_000);
     const termEndsAt = held && held.expiresAt < fullTerm ? held.expiresAt : fullTerm;
-    if (termEndsAt.getTime() - now.getTime() < checkoutProConfig.minTermSeconds * 1000) throw new ReservationEndingError();
+    if (termEndsAt.getTime() - now.getTime() < checkoutProConfig.minTermSeconds * 1000) throw new ReservationEndingError(termEndsAt);
     if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired, via: "checkout_pro" } }, tx);
     const id = randomUUID();
     const session = await tx.checkoutSession.create({ data: {
@@ -265,7 +271,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   let pref: PreferenceResult | null = null; let error: unknown = null;
   try {
     pref = await gateway.createPreference({ idempotencyKey: s.idempotencyKey, externalReference: s.externalReference, amountCents: s.amountCents,
-      title: `Pedido ${order.number}`, payerEmail: snap.email ?? null, methods, termEndsAt: s.termEndsAt,
+      title: `Pedido ${order.number}`, payerEmail: snap.email ?? null, methods, opensAt: now, termEndsAt: s.termEndsAt,
       // Pix gerado DENTRO do prazo ainda paga até 30 min depois dele (cauda aceita pelo dono — aprovação tardia, K2)
       pixExpiresAt: new Date(s.termEndsAt.getTime() + (checkoutProConfig.pixExpirationMinutes - checkoutProConfig.termMinutes) * 60_000), returnUrl: checkoutReturnUrl(order.id) });
   } catch (e) { error = e; }

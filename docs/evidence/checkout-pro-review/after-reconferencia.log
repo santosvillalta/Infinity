@@ -1,0 +1,23 @@
+# DEPOIS — ajuste da re-conferência aplicado; mesmo comando
+
+ RUN  v2.1.9 /tmp/claude-0/-home-user-Infinity/7fdad5c2-c059-5d43-ac14-02963c05cb7f/scratchpad/wt-cp
+
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests | 28 skipped) 2301ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 339ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 28 skipped (32)
+   Start at  07:15:55
+   Duration  3.71s (transform 810ms, setup 41ms, collect 1.10s, tests 2.30s, environment 0ms, prepare 64ms)
+

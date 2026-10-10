@@ -79,7 +79,7 @@ export function preferenceBody(i: CreatePreferenceInput) {
     ...(i.payerEmail ? { payer: { email: i.payerEmail } } : {}),
     payment_methods: { excluded_payment_types: checkoutProConfig.excludedPaymentTypes.map((id) => ({ id })), installments: checkoutProConfig.maxInstallments },
     binary_mode: false,
-    expires: true, expiration_date_from: new Date(i.termEndsAt.getTime() - checkoutProConfig.termMinutes * 60_000).toISOString(), expiration_date_to: i.termEndsAt.toISOString(),
+    expires: true, expiration_date_from: i.opensAt.toISOString(), expiration_date_to: i.termEndsAt.toISOString(),
     date_of_expiration: i.pixExpiresAt.toISOString(),
     // retorno do navegador só com HTTPS: o Mercado Pago não aceita domínio local (`localhost`) em `back_urls` e mostra erro ao
     // comprador no fim do pagamento. Sem retorno nada se perde — a página de retorno só dispara consulta; a confirmação vem da
