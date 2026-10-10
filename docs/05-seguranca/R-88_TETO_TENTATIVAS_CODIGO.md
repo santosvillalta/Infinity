@@ -1,0 +1,120 @@
+# R-88 — teto de tentativas erradas de código por e-mail
+
+> [Índice da documentação](../README.md) › **Segurança**
+
+> Achado A2 da revisão do sistema inteiro (`main` `a401ea6`, 10/10/2026). Decisão do dono (10/10, ~20:05 UTC), ordem 5 da
+> fila autorizada (mesmo critério de merge; mudança de texto na tela só com aprovação do dono). Branch
+> `claude/r88-code-attempt-cap`. Escrito ANTES da implementação (regra do `CLAUDE.md`: toca acesso e dados pessoais).
+
+## Problema
+Os códigos de 6 dígitos (confirmação de e-mail, redefinição de senha, consulta de pedido, consulta de orçamento e lista de
+orçamentos) têm limite **por código** (5 tentativas) e **por IP** (só com política de IP — R-52). Não há teto **acumulado** por
+e-mail: cada código novo traz mais 5 tentativas.
+- Login com a senha certa numa conta não confirmada emite um código novo a CADA login, sem limite de envio além do limite de
+  login (30 por 15 min por e-mail).
+- A revisão mediu: em 15 min, 31 códigos e 150 palpites. Em 30 dias, ≈35% de chance de confirmar um e-mail que não é seu
+  (cadastro com o e-mail de outra pessoa) e ≈8%/mês de assumir a conta de quem comprou como visitante (passa a ver histórico,
+  endereços e documentos fiscais).
+
+## Decisão do dono (10/10, ~20:05 UTC)
+1. Teto de **10 tentativas erradas por e-mail e finalidade em 24 h**, numa soma **durável** (banco, não memória).
+2. Depois do teto, **nenhum código vale** até a janela acabar, nem o certo. A mensagem explica e indica o WhatsApp.
+3. Não emitir código novo a cada login quando já há um recente.
+4. Teto diário de e-mails de código por endereço.
+
+## Desenho
+### 1. Tentativas erradas: tabela própria, contada igual para qualquer e-mail
+Contar só pelas linhas de `customer_access_codes` criaria um **oráculo**: as tentativas só se acumulam quando existe código
+para aquele e-mail. Nas consultas sem conta (pedido, orçamento, lista de orçamentos) e na redefinição de senha, que respondem
+igual exista ou não a conta, o aviso de bloqueio passaria a dizer "este e-mail é o do pedido/orçamento/conta".
+
+Por isso, uma tabela nova, **`access_code_failures`** (migration `20261028120000_access_code_failures`, na faixa da loja; a
+`20261023`–`20261027` é da IA):
+- `subject_hash` (HMAC-SHA256 do e-mail normalizado com o segredo do servidor, `serverSecret()`): **o e-mail não é gravado**
+  (LGPD — a tabela recebe e-mails digitados por qualquer pessoa, inclusive de quem não é cliente);
+- `purpose` (as 5 finalidades);
+- `created_at`.
+
+**Toda** tentativa errada que chega à etapa de conferir o código grava uma linha, exista ou não código, conta, pedido ou
+orçamento. A soma é das linhas de (`subject_hash`, `purpose`) nas últimas 24 h.
+- Teto `customerAccount.code.maxWrongPerDay = 10` (config, ajustável por mudança revisada).
+- Com a soma ≥ 10, a validação recusa **antes** de conferir o código, devolve o motivo novo `locked` e não grava mais nada
+  (o bloqueio não se estende sozinho). A emissão de código novo para esse e-mail e finalidade também para, em silêncio nas
+  telas de resposta neutra (abaixo).
+- A trava de transação que já existe por (e-mail, finalidade) (`lockCodeScope`) serializa a contagem e a gravação: duas
+  tentativas simultâneas não passam juntas do teto.
+- Nas consultas de orçamento (caminho de tempo uniforme, R-55), a contagem e a gravação acontecem em TODO caminho, sem
+  depender de o e-mail ser o destinatário.
+- Limpeza: um job diário próprio do worker (`purge-access-code-failures`) apaga linhas com mais de 2 dias, sem efeito no
+  teto (a janela é de 24 h).
+
+### 2. Teto diário de e-mails de código por endereço
+`customerAccount.code.maxIssuedPerDay = 20` códigos por endereço em 24 h, somando todas as finalidades, contados nas linhas
+de `customer_access_codes` (já existe o índice por e-mail e data).
+- Nas telas de resposta **neutra** (cadastro, reenvio da confirmação, "esqueci minha senha", consulta de pedido, consulta e
+  lista de orçamentos), passar do teto **não emite e não muda a resposta**: dizer "limitado" só para quem tem conta, pedido ou
+  orçamento criaria o mesmo oráculo.
+- No login com a senha certa numa conta não confirmada (só quem sabe a senha chega lá), passar do teto devolve `limited`.
+- Trava de transação por endereço na emissão, para o teto não estourar com pedidos simultâneos.
+
+### 3. Login de conta não confirmada não emite código a cada vez
+- **Mesmo navegador:** se ele já tem a confirmação pendente (cookie `infinity_confirmacao`) e o código preso a ela ainda vale
+  (não usado, no prazo), o login **reaproveita** esse código: nenhum e-mail novo.
+- **Outro navegador:** o código anterior está preso ao navegador que o pediu e não serviria. Emite um novo, mas passa pelo
+  limite em memória de reenvio por e-mail (`rate.resendPerEmail`, 3 a cada 15 min) e pelo teto diário (item 2).
+
+### 4. Mensagem
+Motivo novo `locked`, separado do `limited` atual ("Muitas tentativas seguidas. Aguarde alguns minutos…"). Texto proposto,
+igual em todas as telas de código (entrar/confirmar, redefinir senha, consulta de pedido, consulta de orçamento):
+
+> "Muitas tentativas com código errado para este e-mail. Por segurança, os códigos ficam bloqueados por até 24 horas. Se
+> precisar antes, fale com a gente pelo WhatsApp."
+
+O botão do WhatsApp já aparece nessas páginas (o flutuante; no orçamento, o atalho da própria página). **Muda texto da
+tela: capturas para o dono (computador e celular) antes do merge.**
+
+## O que NÃO muda
+O limite de 5 tentativas por código, o prazo de 10 min, o uso único, a trava por IP confiável, os limites em memória, a
+sessão, a permissão do pedido (R-71) e do orçamento, o valor e o estado de pedidos e cobranças. Nenhum dado de cliente é
+alterado.
+
+## Análise de impacto
+- **Cliente legítimo:** só é afetado depois de errar o código 10 vezes no mesmo dia na mesma finalidade, ou de receber 20
+  códigos no dia. Saída: esperar a janela ou falar pelo WhatsApp.
+- **Bloqueio de propósito por terceiros (DoS):** quem conhece o e-mail de alguém pode errar 10 vezes e travar os códigos dessa
+  pessoa naquela finalidade por 24 h (e pedir 20 códigos para travar o envio). **Aceito pelo dono** no lugar do risco de
+  tomada de conta. A senha continua funcionando para quem já tem conta confirmada: o bloqueio é só de código. Registrar como
+  risco residual.
+- **Probabilidade de acerto depois:** 10 palpites por dia em 10⁶ códigos → ≈ 0,03% em 30 dias por finalidade (antes: ≈35%).
+- **Dados pessoais:** a tabela nova guarda só o HMAC do e-mail. Trocar o `AUTH_SECRET` zera os contadores (aceito: mesma
+  regra das permissões assinadas, R-77).
+- **Banco:** 1 tabela, 1 índice; uma consulta de contagem por tentativa (índice por `subject_hash`, `purpose`, `created_at`).
+
+## Cenários de falha (regra do dono)
+- **Clique duplo / concorrência:** contagem e gravação dentro da trava de transação por (e-mail, finalidade); duas tentativas
+  simultâneas na 10ª posição: uma grava, a outra já vê o teto. Emissões simultâneas: trava por endereço.
+- **Resposta perdida / atraso:** a tentativa errada fica gravada antes da resposta; repetir conta de novo (é tentativa).
+- **Provedor de e-mail fora:** o código emitido conta no teto diário mesmo sem chegar (o envio já é em segundo plano, R-53);
+  com 20 por dia, sobra margem.
+- **Acesso de outra pessoa:** é o objetivo — 10 palpites/dia por finalidade.
+- **Banco fora:** a validação já falha fechada (transação); nada é liberado sem a contagem.
+
+## Rollback
+- **Código:** reverter o PR. A tabela `access_code_failures` pode ficar (nada lê) ou sair pelo SQL de rollback
+  `docs/rollback/20261028120000_access_code_failures.down.sql` (`DROP TABLE`), sem efeito em outros dados.
+- **Operacional:** desbloquear um cliente antes das 24 h = apagar as linhas do `subject_hash` dele (procedimento escrito,
+  só com pedido do próprio cliente pelo WhatsApp e conferência de identidade).
+
+## Testes (antes da correção)
+`tests/db/r88-code-attempt-cap.test.ts`, que falha no código atual:
+- 10 tentativas erradas (em códigos diferentes, pedindo código novo entre elas) → a 11ª, mesmo com o código CERTO, é recusada
+  com `locked`, para confirmação de e-mail, redefinição de senha, consulta de pedido e consulta de orçamento;
+- a soma é por finalidade (o teto da redefinição não trava a consulta de pedido) e some depois de 24 h (datas das linhas
+  ajustadas no teste);
+- **sem oráculo:** e-mail que não é o do pedido/orçamento/conta chega ao `locked` exatamente como o verdadeiro; a resposta
+  da emissão é a mesma com e sem teto;
+- e-mail não é gravado (só o HMAC);
+- concorrência: tentativas simultâneas na fronteira do teto não passam de 10 gravadas;
+- teto diário: 20 códigos por endereço, a 21ª emissão não grava código nem envia e-mail; no login não confirmado devolve
+  `limited`;
+- login não confirmado no MESMO navegador com código ainda válido → nenhum código novo.
