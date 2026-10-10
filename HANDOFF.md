@@ -3,7 +3,7 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 ~21:55 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-10 ~22:05 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
@@ -19,8 +19,12 @@
   Não tocar. Datas `20261023`–`20261027` seguem reservadas para a IA; migration nova da loja: `20261028`+.
 - **Achado da sessão UI/UX:** `tests/e2e/orcamento-admin.spec.ts:44` roda em ~59,6 s para limite de 60 s (frágil).
   Investigar a causa da lentidão ao tocar nessa área; não basta aumentar o limite.
-- **Pendente do dono:** R-73(e) — exigir frete definido antes de ENVIAR o orçamento (a coordenação recomendou "sim").
-  **Não implementar sem a confirmação dele.**
+- **R-73(e) DECIDIDO pelo dono (10/10 ~22:00 UTC):** "sim exigir o frete antes de enviar o orçamento". Regra: o painel NÃO
+  deixa ENVIAR o orçamento ao cliente sem o frete definido (valor ou retirada), com mensagem clara do que falta. Entra na
+  fila como item **5b** (depois de R-87/R-88/R-90), junto do acompanhamento do R-73 (itens a–d da §3 item 4 deste arquivo).
+  Rito completo (teste antes, impacto e rollback) + aprovação visual do dono (botão Enviar e mensagem no painel).
+- **Contexto do dono:** não tem contador e cuida de tudo sozinho (pesa no fiscal/Stage 27 e em qualquer tarefa
+  operacional: textos e procedimentos precisam ser autoexplicativos).
 
 ### Política de modelos (decisão do dono, 10/10/2026)
 - **Opus 5.5:** trabalho normal e revisões de PR.
@@ -51,6 +55,10 @@
    - **R-87:** desenho em andamento — precisa de migration (`orders`: pedido feito com ou sem sessão; usar `20261028130000`
      ou depois) e de acesso em 2 níveis (o navegador que comprou × a conta vendo pedido feito sem login). Proposta a
      confirmar com o dono: esconder também documentos fiscais (têm o endereço) e ações de pós-venda nesses pedidos.
+5b. **R-73 (acompanhamento) + R-73(e):** (a) `assertShippingDefined` no `openCheckoutSession` e no `payOrder` (teste já
+    escrito no `quote-checkout-pro.test.ts`, 3º teste — conferir se ainda falha); (b) orçamento com frete 0 → `priceStatus`
+    "quoted" (visual); (c) dica e aviso do frete no painel (visual); (d) nota no RISK_REGISTER; (e) **não ENVIAR orçamento sem
+    frete definido** (valor ou retirada) — decisão do dono. Visual de (b), (c), (e): capturas + aprovação antes do merge.
 6. "Entrar com o Google" (clientes).
 7. Baixos R-91 – R-98 + acabamento do #29 + **pendências das revisões do #33**:
    - 1ª revisão (Opus): (7) texto do `CHECKOUT_PRO` na prontidão igual quando abre e quando recusa — muda texto da tela
@@ -98,6 +106,9 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
 | 21:33 | #33: `main` `f7c6f5a` incorporada (`9f660c6`) + correções 1, 2, 4, 5 e resíduos 3, 5, 6 (`16efd6c`) | CI rodando |
 | 21:40 | Conferência do delta do #33 (Sonnet 5.5): APROVADO COM RISCO RESIDUAL DOCUMENTADO, 8 BAIXA (→ item 7) | falta: CI do `16efd6c` → merge |
 | 21:48 | PR #34 aberto (R-88) | revisão (Opus 5.5) + CI + aprovação do dono |
+| 21:53 | Merge do #33 (Opus + Sonnet delta: APROVADO COM RISCO RESIDUAL DOCUMENTADO; CI `38088101819` verde no `16efd6c`; visual aprovado) | `main` = `a3d563c` |
+| 21:58 | R-87: 3 perguntas ao dono (restringir todos os pedidos sem login; esconder nota fiscal e pós-venda; resíduo da consulta por e-mail) | aguardando |
+| 22:02 | Dono decidiu R-73(e) = exigir frete antes de enviar o orçamento → item 5b | — |
 
 ---
 
