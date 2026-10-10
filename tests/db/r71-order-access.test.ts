@@ -118,3 +118,57 @@ describe("R-71 — cookie de pedido fabricado não dá acesso", () => {
     expect(ordersCookieOptions()).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", maxAge: C.ttlDays * 86_400 });
   });
 });
+
+// Acompanhamento da revisão do PR #21 (achados baixos): bordas que a 1ª entrega não fixava em teste.
+describe("R-71 — bordas da permissão", () => {
+  const SEC = 1_000;
+  const id = () => crypto.randomUUID();
+  const expOf = (grant: string) => Number(grant.split(".")[1]);
+
+  it("duplicada no cookie: vale UMA entrada, a de maior prazo, em qualquer ordem; renovar não duplica", () => {
+    const o = id(); const now = Date.now();
+    const curta = addOwnedOrder(undefined, o, now); const longa = addOwnedOrder(undefined, o, now + 10 * DAY);
+    const depoisDaCurta = expOf(curta) * SEC + SEC;                          // a curta já venceu, a longa não
+    for (const raw of [`${curta},${longa}`, `${longa},${curta}`]) {
+      expect(parseOwnedOrders(raw, now + 10 * DAY)).toEqual([o]);
+      expect(parseOwnedOrders(raw, depoisDaCurta)).toEqual([o]);
+      const comOutro = addOwnedOrder(raw, id(), now + 10 * DAY).split(",");   // o que o servidor regrava para este pedido
+      expect(comOutro.filter((g) => g.startsWith(o))).toEqual([longa]);
+      const renovado = addOwnedOrder(raw, o, now + 10 * DAY);
+      expect(renovado.split(",").filter((g) => g.startsWith(o))).toHaveLength(1);
+    }
+  });
+
+  it("maiúsculas: o servidor emite em minúsculas; entrada com o id em maiúsculas é ignorada, não normalizada", () => {
+    const o = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";       // fixo e COM letras: um UUID aleatório só com dígitos não testaria nada
+    const raw = addOwnedOrder(undefined, o.toUpperCase());
+    expect(raw.startsWith(o.toLowerCase())).toBe(true);
+    expect(parseOwnedOrders(raw)).toEqual([o.toLowerCase()]);
+    const [gid, exp, mac] = raw.split(".");
+    expect(parseOwnedOrders(`${gid.toUpperCase()}.${exp}.${mac}`)).toEqual([]);
+  });
+
+  it("vence exatamente no `exp`: um milissegundo antes vale, no instante do `exp` não vale mais", () => {
+    const o = id();
+    const raw = addOwnedOrder(undefined, o);
+    const fim = expOf(raw) * SEC;
+    expect(parseOwnedOrders(raw, fim - 1)).toEqual([o]);
+    expect(parseOwnedOrders(raw, fim)).toEqual([]);
+  });
+
+  it("espaços ao redor das entradas são tolerados; espaço DENTRO da entrada a invalida", () => {
+    const a = id(); const b = id();
+    const ga = addOwnedOrder(undefined, a); const gb = addOwnedOrder(undefined, b);
+    expect(parseOwnedOrders(`  ${ga} ,\t${gb}  `)).toEqual([a, b]);
+    const [gid, exp, mac] = ga.split(".");
+    expect(parseOwnedOrders(`${gid}. ${exp}.${mac}`)).toEqual([]);
+    expect(parseOwnedOrders(`${gid}.${exp}.${mac.slice(0, 20)} ${mac.slice(20)}`)).toEqual([]);
+  });
+
+  it("prazo do cookie e da permissão andam juntos (`ttlDays`): emitida agora vence em `ttlDays` dias", () => {
+    const now = Date.now();
+    const raw = addOwnedOrder(undefined, id(), now);
+    expect(expOf(raw)).toBe(Math.floor(now / SEC) + C.ttlDays * 86_400);
+    expect(ordersCookieOptions().maxAge).toBe(C.ttlDays * 86_400);
+  });
+});
