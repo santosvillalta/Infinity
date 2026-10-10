@@ -56,16 +56,17 @@ export async function loginWithCredentials(raw: unknown, ctx: { ip?: string | nu
   const email = accountKey(parsed.data.email);
   const ip = ctx.ip ?? null;
   const lk = ctx.limitKey !== undefined ? ctx.limitKey : ip;
-  const limited = async (which: string) => {
+  // R-82: a auditoria grava a CAMADA que barrou (`conta`/`ip-conta`/`ip`), nunca um pedaço da chave (que pode ser um IP)
+  const limited = async (which: string, layer: "conta" | "ip-conta" | "ip") => {
     if (auditThrottle.hit(`rl:${which}`).allowed)
-      await audit({ actorType: "system", action: "auth.login.rate_limited", entityType: "user", entityId: null, after: { email, limit: which.split(":")[0] }, ip, userAgent: ctx.userAgent });
+      await audit({ actorType: "system", action: "auth.login.rate_limited", entityType: "user", entityId: null, after: { email, limit: layer }, ip, userAgent: ctx.userAgent });
     return { ok: false as const, reason: "rate_limited" as const };
   };
   // conta: sempre (antes do hash caro). IP+conta conta TODA tentativa; IP conta só FALHAS (um IP compartilhado —
   // escritório/NAT — não é bloqueado por logins CERTOS de várias pessoas). Sem IP confiável, as camadas de IP são puladas.
-  if (!accountLimiter.peek(KEY.account(email)).allowed) return limited(KEY.account(email));
-  if (lk && !loginLimiter.hit(KEY.ipEmail(lk, email)).allowed) return limited(KEY.ipEmail(lk, email));
-  if (lk && !ipLimiter.peek(KEY.ip(lk)).allowed) return limited(KEY.ip(lk));
+  if (!accountLimiter.peek(KEY.account(email)).allowed) return limited(KEY.account(email), "conta");
+  if (lk && !loginLimiter.hit(KEY.ipEmail(lk, email)).allowed) return limited(KEY.ipEmail(lk, email), "ip-conta");
+  if (lk && !ipLimiter.peek(KEY.ip(lk)).allowed) return limited(KEY.ip(lk), "ip");
   const user = await findUserWithPermissionsByEmail(email);
   // Mesmo custo de tempo para usuário inexistente (evita enumeração): verifica contra hash dummy.
   const valid = user ? await verify(user.passwordHash, password) : await spendPasswordTime(password);

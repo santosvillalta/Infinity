@@ -1,0 +1,161 @@
+/**
+ * R-82 — acompanhamento da revisão independente do #25 (R-33/R-57), autorizado pelo dono em 10/10. Plano, impacto e
+ * rollback: docs/05-seguranca/R-33_R-57_IP_CONFIAVEL.md § "Acompanhamento R-82".
+ *  (1) a ligação do R-57 no login do painel é uma função pura testada, e o `authorize` passa exatamente esse contexto;
+ *  (2) nenhum arquivo de `src/` tem nome de header de IP como texto literal fora dos que usam os nomes como valor da política;
+ *  (3) a auditoria de login barrado grava a CAMADA que barrou (`conta`/`ip-conta`/`ip`), nunca um pedaço da chave (IP);
+ *  (4) os limites de pedido e de frete do checkout: com política, trocar o valor da esquerda não renova a cota; header ausente
+ *      cai no balde `ip-indisponivel`; o limite responde antes de ler o carrinho; sem política não há teto por IP.
+ * `next/headers` e `next/navigation` são substituídos — nada mais.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const req = { h: {} as Record<string, string> };
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(req.h),
+  cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }),
+}));
+vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${url};307;` }); } }));
+
+const { db, truncateAll } = await import("./setup");
+const { env } = await import("@config/env");
+const clientIp = await import("@/lib/client-ip");
+const { loginWithCredentials } = await import("@/modules/auth/auth.service");
+const { placeOrderAction, checkoutShippingAction } = await import("@/app/(storefront)/checkout/actions");
+
+const policy = env as { CLIENT_IP_SOURCE: string; TRUSTED_PROXY_HOPS: number };
+const saved = { CLIENT_IP_SOURCE: policy.CLIENT_IP_SOURCE, TRUSTED_PROXY_HOPS: policy.TRUSTED_PROXY_HOPS };
+function withPolicy(source: "none" | "x-forwarded-for", hops = 1) { Object.assign(policy, { CLIENT_IP_SOURCE: source, TRUSTED_PROXY_HOPS: hops }); }
+let seq = 0;
+const spoof = () => `198.51.100.${(++seq % 250) + 1}`;               // o que o visitante escreve à esquerda
+const LIMIT = /Muitas tentativas/;
+
+beforeAll(async () => { await truncateAll(); });
+afterAll(async () => { Object.assign(policy, saved); req.h = {}; await truncateAll(); await db.$disconnect(); });
+
+describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
+  it("função pura: com política, IP da posição confiável; cadeia recusada → ip null e limite pela cauda; header ausente → balde; sem política → nulos", () => {
+    const { adminLoginContext } = clientIp as unknown as { adminLoginContext?: (h: Headers) => { ip: string | null; limitKey: string | null; userAgent: string | null } };
+    expect(typeof adminLoginContext).toBe("function");
+    withPolicy("x-forwarded-for");
+    expect(adminLoginContext!(new Headers({ "x-forwarded-for": `${spoof()}, 203.0.113.50`, "user-agent": "Navegador X" })))
+      .toEqual({ ip: "203.0.113.50", limitKey: "203.0.113.50", userAgent: "Navegador X" });
+    const longa = Array.from({ length: 25 }, () => spoof()).join(", ") + ", 203.0.113.70";
+    expect(adminLoginContext!(new Headers({ "x-forwarded-for": longa }))).toEqual({ ip: null, limitKey: "203.0.113.70", userAgent: null });
+    expect(adminLoginContext!(new Headers({}))).toEqual({ ip: null, limitKey: "ip-indisponivel:x-forwarded-for", userAgent: null });
+    expect(adminLoginContext!(new Headers({ "user-agent": "u".repeat(400) })).userAgent).toHaveLength(300);
+    withPolicy("none");
+    expect(adminLoginContext!(new Headers({ "x-forwarded-for": "203.0.113.50" }))).toEqual({ ip: null, limitKey: null, userAgent: null });
+    withPolicy("none");
+  });
+
+  it("o `authorize` do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
+    const src = readFileSync(path.resolve("src/lib/auth.ts"), "utf8");
+    expect(src).toMatch(/loginWithCredentials\(\s*credentials\s*,\s*adminLoginContext\(\s*request\.headers\s*\)\s*\)/);
+    expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);                // nada montado à mão no auth.ts
+  });
+});
+
+/** Nomes de header de IP; como texto literal só podem aparecer onde são VALOR da política. */
+const IP_HEADER_LITERAL = /["'`](x-forwarded-for|x-real-ip|forwarded|cf-connecting-ip|true-client-ip|x-client-ip)["'`]/i;
+/** O guarda do #25 (`r33-r57-trusted-ip.test.ts`): só `.get("x-forwarded-for"|"x-real-ip")` com o nome escrito ali. */
+const OLD_GUARD = /\.get\(\s*["'](x-forwarded-for|x-real-ip)["']\s*\)/i;
+const POLICY_VALUE_FILES = [path.join("lib", "client-ip.ts"), path.join("ops", "readiness.ts"), path.join("lib", "runtime-env.ts")];
+
+describe("R-82 (2) — guarda estático por nome literal de header", () => {
+  it("o padrão pega os desvios que o guarda antigo deixava passar (mutação M2 da revisão do #25)", () => {
+    for (const desvio of [
+      `const XFF = "x-forwarded-for"; h.get(XFF)`,
+      "h.get(`x-real-ip`)",
+      `req.headers["cf-connecting-ip"]`,
+      `headers.get('True-Client-IP')`,
+      `const nome = "Forwarded"`,
+      `h.get("x-client-ip")`,
+    ]) {
+      expect(IP_HEADER_LITERAL.test(desvio), desvio).toBe(true);
+      expect(OLD_GUARD.test(desvio), `o guarda antigo já pegava: ${desvio}`).toBe(false);   // a lacuna que este item fecha
+    }
+    for (const ok of [`// o proxy confiável acrescenta ao X-Forwarded-For`, `trustedRequestIp()`, `"forwarded-to-team"`]) expect(IP_HEADER_LITERAL.test(ok), ok).toBe(false);
+  });
+
+  it("nenhum arquivo de `src/` tem nome de header de IP como texto literal fora dos arquivos da política", () => {
+    const files: string[] = [];
+    const walk = (d: string) => { for (const f of readdirSync(d)) { const p = path.join(d, f); if (statSync(p).isDirectory()) { if (f !== "generated" && f !== "__tests__") walk(p); } else if (/\.(ts|tsx|js|mjs)$/.test(f)) files.push(p); } };
+    walk(path.resolve("src"));
+    const offenders = files
+      .filter((f) => !POLICY_VALUE_FILES.some((allowed) => f.endsWith(allowed)))
+      .filter((f) => IP_HEADER_LITERAL.test(readFileSync(f, "utf8")))
+      .map((f) => path.relative(process.cwd(), f));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("R-82 (3) — auditoria de login barrado grava a camada, nunca o IP", () => {
+  it("IPv4 e IPv6 da cauda com `ip: null` (cadeia recusada): `after.limit` é `ip-conta`, sem endereço", async () => {
+    for (const tail of ["203.0.113.70", "2001:db8::77"]) {
+      const email = `r82-${++seq}@exemplo.com`;
+      for (let i = 0; i < 11; i++) await loginWithCredentials({ email, password: "senha-errada-123" }, { ip: null, limitKey: tail, userAgent: null });
+      const row = await db.auditLog.findFirst({ where: { action: "auth.login.rate_limited" }, orderBy: { createdAt: "desc" }, select: { ip: true, after: true } });
+      const after = row?.after as { email?: string; limit?: string } | null;
+      expect(after?.email).toBe(email);
+      expect(row?.ip).toBeNull();
+      expect(after?.limit, tail).toBe("ip-conta");
+      expect(JSON.stringify(after)).not.toContain(tail.split(":")[0] === "2001" ? "2001" : tail);
+    }
+  });
+
+  it("camada da conta → `conta`", async () => {
+    const email = `r82-conta-${++seq}@exemplo.com`;
+    for (let i = 0; i < 21; i++) await loginWithCredentials({ email, password: "senha-errada-123" }, { ip: null, limitKey: null, userAgent: null });
+    const row = await db.auditLog.findFirst({ where: { action: "auth.login.rate_limited" }, orderBy: { createdAt: "desc" }, select: { after: true } });
+    expect((row?.after as { limit?: string }).limit).toBe("conta");
+  });
+});
+
+describe("R-82 (4) — limites do checkout por IP de origem confiável", () => {
+  const pedido = () => ({
+    contact: { name: "Cliente Teste", email: "cliente@exemplo.com", phone: "11999990000", document: "" },
+    address: { zip: "01001000", street: "Rua A", number: "1", complement: "", district: "Centro", city: "São Paulo", state: "SP", recipient: "" },
+    shippingOptionId: null, paymentMethod: null, notes: "", idempotencyKey: crypto.randomUUID(),
+    expected: { totalCents: 0, shippingCents: 0, lines: [] },
+  });
+
+  it("pedido: com política, trocar o valor da esquerda não renova a cota (11ª barrada); o limite responde antes de ler o carrinho", async () => {
+    withPolicy("x-forwarded-for");
+    const real = "203.0.113.81";
+    const results: { error?: string }[] = [];
+    for (let i = 0; i < 11; i++) { req.h = { "x-forwarded-for": `${spoof()}, ${real}` }; results.push(await placeOrderAction(pedido())); }
+    expect(results.slice(0, 10).every((r) => r.error === "Seu carrinho está vazio.")).toBe(true);   // passou do limite e leu o carrinho
+    expect(results[10].error).toMatch(LIMIT);                                                        // 11ª: barrada ANTES do carrinho
+    req.h = { "x-forwarded-for": `${spoof()}, 203.0.113.82` };
+    expect((await placeOrderAction(pedido())).error).toBe("Seu carrinho está vazio.");              // outro IP real tem a própria cota
+    expect(await db.order.count()).toBe(0);
+  });
+
+  it("pedido: com política e header ausente → balde `ip-indisponivel` (nunca sem limite)", async () => {
+    withPolicy("x-forwarded-for");
+    req.h = {};
+    const results = [];
+    for (let i = 0; i < 11; i++) results.push(await placeOrderAction(pedido()));
+    expect(results[10].error).toMatch(LIMIT);
+  });
+
+  it("pedido: sem política, não há teto por IP (ficam idempotência e valores do servidor)", async () => {
+    withPolicy("none");
+    req.h = { "x-forwarded-for": "203.0.113.83" };
+    for (let i = 0; i < 15; i++) expect((await placeOrderAction(pedido())).error).toBe("Seu carrinho está vazio.");
+  });
+
+  it("frete do checkout: com política, 31ª cotação do mesmo IP real barrada mesmo trocando a esquerda", async () => {
+    withPolicy("x-forwarded-for");
+    const real = "203.0.113.91";
+    const results = [];
+    for (let i = 0; i < 31; i++) { req.h = { "x-forwarded-for": `${spoof()}, ${real}` }; results.push(await checkoutShippingAction("01001000")); }
+    expect(results.slice(0, 30).every((r) => !r.ok && r.field === "cart")).toBe(true);
+    const last = results[30];
+    expect(!last.ok && last.field).toBe("limit");
+    withPolicy("none");
+  });
+});
