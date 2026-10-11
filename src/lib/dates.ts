@@ -21,11 +21,13 @@ export function toCivilDate(date: Date, timeZone = STORE_TIMEZONE): CivilDate {
 }
 
 /**
- * Fim do dia civil `YYYY-MM-DD` no fuso da loja (23:59 em São Paulo, -03:00 — sem horário de verão desde 2019). Validade do
- * orçamento: o dia digitado vale até o fim dele para o cliente; o campo do painel mostra de volta com `toCivilDate`.
+ * Fim do dia civil `YYYY-MM-DD` no fuso da loja (23:59 em São Paulo). Validade do orçamento: o dia digitado vale até o fim
+ * dele para o cliente; o campo do painel mostra de volta com `toCivilDate`. Mesma conta de `civilDayBounds` (fonte única do
+ * dia da loja), arredondada ao minuto como o #37 grava. Dia que não existe (30/02) vira data inválida — o serviço recusa —,
+ * nunca outro dia.
  */
 export function endOfStoreDay(civil: string): Date {
-  return new Date(`${civil}T23:59:00-03:00`);
+  try { return new Date(civilDayBounds(civil).end.getTime() - 59_999); } catch { return new Date(NaN); }
 }
 
 /** Dia civil digitado (`AAAA-MM-DD`). */
@@ -49,4 +51,34 @@ export function weekStart(date: Date, timeZone = STORE_TIMEZONE): CivilDate {
 export function weekStartFromCivil(civil: CivilDate): CivilDate {
   const [y, m, d] = civil.split("-").map(Number);
   return weekStart(new Date(Date.UTC(y, m - 1, d, 12)), "UTC");
+}
+
+/** Deslocamento do fuso em `instant`, em minutos (ex.: −180 para Brasília). Lido do próprio fuso — nada fixo em "−03:00". */
+function offsetMinutes(instant: Date, timeZone: string): number {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(instant).find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+  const m = /^GMT(?:([+-])(\d{2}):(\d{2}))?$/.exec(name);
+  if (!m) throw new Error(`Fuso sem deslocamento legível: ${name}`);
+  return m[1] ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+
+/**
+ * Um DIA civil da loja ("YYYY-MM-DD") como intervalo de instantes: `start` = 00:00:00.000 e `end` = 23:59:59.999 no fuso
+ * da loja. É o que filtros "De / Até" do painel querem dizer. Texto que não é uma data civil válida (formato, mês 13,
+ * 30/02) lança erro: o chamador decide, nunca um intervalo inventado.
+ */
+export function civilDayBounds(civil: string, timeZone = STORE_TIMEZONE): { start: Date; end: Date } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(civil);
+  const [y, mo, d] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
+  const noonUtc = new Date(Date.UTC(y, mo - 1, d, 12));
+  if (!m || noonUtc.getUTCFullYear() !== y || noonUtc.getUTCMonth() !== mo - 1 || noonUtc.getUTCDate() !== d) throw new Error(`Data inválida: ${civil}`);
+  // meia-noite local: 1ª estimativa com o deslocamento do meio-dia; 2ª com o deslocamento NA estimativa (fuso com horário
+  // de verão muda de deslocamento no próprio dia da virada)
+  const midnight = (yy: number, mm: number, dd: number) => {
+    const naive = Date.UTC(yy, mm - 1, dd);
+    const guess = naive - offsetMinutes(new Date(naive + 12 * 3_600_000), timeZone) * 60_000;
+    return new Date(naive - offsetMinutes(new Date(guess), timeZone) * 60_000);
+  };
+  const start = midnight(y, mo, d);
+  const next = new Date(Date.UTC(y, mo - 1, d + 1));
+  return { start, end: new Date(midnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()).getTime() - 1) };
 }

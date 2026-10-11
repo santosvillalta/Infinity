@@ -21,6 +21,7 @@ import { getLogisticsProvider, reverseLabelProviders, safeTrackingUrl, selectabl
 import { orderHasLeftStock } from "@/modules/payments/payments.service";
 import { canReturnTransition, INSPECTION_DECISIONS, QUARANTINE_DECISIONS, RETURN_CONDITIONS, returnsConfig, type ReturnStatus } from "@config/returns";
 import { logisticsConfig } from "@config/logistics";
+import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 
 type Tx = Prisma.TransactionClient;
 const uuid = z.string().uuid();
@@ -335,6 +336,19 @@ export async function readReturnLabel(who: { customerId: string } | { user: Sess
   if (!uuid.safeParse(returnShipmentId).success) return null;
   if ("user" in who) requirePermission(who.user, "orders.read");
   const s = await db.returnShipment.findFirst({ where: { id: returnShipmentId, status: { not: "cancelled" }, ...("customerId" in who ? { returnCase: { customerId: who.customerId } } : {}) },
+    select: { labelStorageKey: true, labelContentType: true, returnCase: { select: { order: { select: { number: true } } } } } });
+  if (!s?.labelStorageKey || !s.labelContentType) return null;
+  const body = await getPrivateFileStorage().get(s.labelStorageKey);
+  return body ? { body, contentType: s.labelContentType, filename: `devolucao-pedido-${s.returnCase.order.number}.${s.labelContentType === "application/pdf" ? "pdf" : "png"}` } : null;
+}
+
+/**
+ * R-87 (revisão do PR #38, M-2): etiqueta pela PÁGINA PÚBLICA do pedido — quem comprou sem conta baixa com a permissão do
+ * pedido (R-71). A etiqueta tem de ser de uma devolução DESTE pedido; sem acesso, outro pedido ou etiqueta cancelada → null.
+ */
+export async function readReturnLabelForOrder(access: OrderAccess, orderId: string, returnShipmentId: string) {
+  if (!uuid.safeParse(orderId).success || !uuid.safeParse(returnShipmentId).success || !(await canAccessOrder(orderId, access))) return null;
+  const s = await db.returnShipment.findFirst({ where: { id: returnShipmentId, status: { not: "cancelled" }, returnCase: { orderId } },
     select: { labelStorageKey: true, labelContentType: true, returnCase: { select: { order: { select: { number: true } } } } } });
   if (!s?.labelStorageKey || !s.labelContentType) return null;
   const body = await getPrivateFileStorage().get(s.labelStorageKey);

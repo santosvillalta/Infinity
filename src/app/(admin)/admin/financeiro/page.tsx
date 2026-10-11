@@ -1,19 +1,24 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { toCivilDate } from "@/lib/dates";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getKpis, getSeries, getChannelComparison, getProductPerformance, getProductsWithoutSales } from "@/modules/finance/finance.service";
 import { Kpi, MiniBars, money, pct } from "@/components/admin/finance-ui";
 import { Section, Alert, btn, input } from "@/components/admin/ui";
 import { PageHeader } from "@/components/admin/ui";
+import Link from "next/link";
+import { dateShortcuts } from "@/components/admin/date-shortcuts";
+import { cn } from "@/components/admin/ui/cn";
 
 export const dynamic = "force-dynamic";
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// dia de Brasília (não o de UTC): "Até 11/10" lido como 23:59 de Brasília voltava ao campo como 12/10 e cada "Aplicar" somava um dia
+const iso = (d: Date) => toCivilDate(d);
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; channel?: string; g?: string }> }) {
   const user = await requireCurrentUser(); requirePermission(user, "finance.read");
   const sp = await searchParams;
   const from = sp.from ? new Date(`${sp.from}T00:00:00-03:00`) : new Date(Date.now() - 29 * 86_400_000);
   const to = sp.to ? new Date(`${sp.to}T23:59:59-03:00`) : new Date();
-  const channel = (sp.channel as "all" | "site" | "mercado_livre") ?? "all";
+  const channel = (["all", "site", "mercado_livre"] as const).find((c) => c === sp.channel) ?? "all";   // só valores conhecidos (vão para links e filtros)
   const granularity = sp.g === "week" ? "week" : "day";
   const period = { from, to, channel };
   const [kpis, serie, canais, perf, semVenda] = await Promise.all([
@@ -23,6 +28,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (<div>
     <PageHeader title="Financeiro" description="Faturamento, custos, taxas, lucro e margem — site e Mercado Livre na mesma visão." />
+    {/* atalhos de período (dias de Brasília); o formulário abaixo continua para qualquer intervalo */}
+    <nav aria-label="Período" className="mb-3 flex flex-wrap gap-1">{dateShortcuts().map((s) => { const on = sp.from === s.from && sp.to === s.to;
+      return <Link key={s.key} href={`/admin/financeiro?from=${s.from}&to=${s.to}&channel=${channel}&g=${granularity}`} aria-current={on ? "page" : undefined}
+        className={cn("inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8", on ? "bg-ad-accent font-medium text-ad-on-accent" : "text-ad-muted hover:bg-ad-subtle hover:text-ad-ink")}>{s.label}</Link>; })}</nav>
     <form className="mb-4 flex flex-wrap items-end gap-2">
       <label className="text-sm">De<input type="date" name="from" defaultValue={iso(from)} className={input} /></label>
       <label className="text-sm">Até<input type="date" name="to" defaultValue={iso(to)} className={input} /></label>

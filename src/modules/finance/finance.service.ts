@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
-import { weekStart } from "@/lib/dates";
+import { civilDayBounds, weekStart } from "@/lib/dates";
 
 export type Money = number | null;
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
@@ -213,7 +213,7 @@ export async function getAlerts(user: SessionUser) {
 export async function getDashboard(user: SessionUser) {
   requirePermission(user, "finance.read");
   const now = new Date();
-  const civil = (d: string) => new Date(`${d}T00:00:00-03:00`);
+  const civil = (d: string) => civilDayBounds(d).start;
   const todayCivil = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
   const monthStart = civil(`${todayCivil.slice(0, 7)}-01`);
   const [today, week, month, channels, alerts] = await Promise.all([

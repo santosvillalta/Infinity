@@ -24,7 +24,8 @@ export function returnSteps(r: Pick<ReturnViewInput, "status" | "authorizedAt" |
   return RETURN_PUBLIC_STEPS.map((k) => ({ key: k, label: RETURN_STATUS_PUBLIC[k].label, state: reached[k] ? "done" : k === current ? "current" : "todo", at: reached[k] ? at[k] : null }));
 }
 
-export function returnView(r: ReturnViewInput, extra: { events?: { status: string; occurredAt: Date; location: string | null }[]; refunds?: { status: string; amountCents: number; createdAt: Date }[] } = {}) {
+/** `labelHref`: rota de download da etiqueta (padrão: a da conta; a página pública do pedido usa a dela — R-87). */
+export function returnView(r: ReturnViewInput, extra: { events?: { status: string; occurredAt: Date; location: string | null }[]; refunds?: { status: string; amountCents: number; createdAt: Date }[]; labelHref?: (shipmentId: string) => string } = {}) {
   const s = RETURN_STATUS_PUBLIC[r.status as ReturnStatus] ?? RETURN_STATUS_PUBLIC.authorized;
   // "em análise" para o cliente cobre recebida-aguardando e em inspeção (a divisão é operacional)
   const headline = r.status === "inspecting" ? RETURN_STATUS_PUBLIC.inspecting : s;
@@ -35,7 +36,7 @@ export function returnView(r: ReturnViewInput, extra: { events?: { status: strin
       received: it.quantityReceived == null ? null : unit(it.quantityReceived, it.orderItem.packQtySnapshot) })),
     shipment: r.shipment ? { provider: r.shipment.provider, service: r.shipment.serviceName, code: r.shipment.trackingCode, url: r.shipment.trackingUrl,
       statusLabel: RETURN_SHIPMENT_STATUS_LABEL[r.shipment.status] ?? "Em atualização", lastSyncAt: r.shipment.trackingSyncedAt,
-      labelHref: r.shipment.hasLabel ? `/minha-conta/devolucoes/etiqueta/${r.shipment.id}` : null,
+      labelHref: r.shipment.hasLabel ? (extra.labelHref ?? ((id) => `/minha-conta/devolucoes/etiqueta/${id}`))(r.shipment.id) : null,
       events: (extra.events ?? []).map((e) => ({ at: e.occurredAt, label: TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? "Atualização", location: e.location })) } : null,
     // só estornos REAIS (processando/concluído/pendente) — falha não é mostrada como reembolso
     refunds: (extra.refunds ?? []).filter((x) => x.status !== "failed").map((x) => ({ amountCents: x.amountCents, label: REFUND_STATUS_LABEL[x.status]?.public ?? "", at: x.createdAt })),

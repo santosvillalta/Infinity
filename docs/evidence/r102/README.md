@@ -37,3 +37,22 @@ referência. Caminhos locais trocados por `<repo>`.
   orçamento 7/7 (com as asserções novas do D3). Primeira tentativa do D2 (impressão com o total GRAVADO) mostrou que a recusa
   desfazia o recálculo e o cliente ficaria preso — por isso a correção final calcula o total dos itens na página.
 
+
+## Incorporação da `main` com o #38 (R-87), o #49, o #50 e o #41, em 11/10
+Houve conflito de código em `checkout.service.ts`, na conversão do orçamento em pedido. Ficaram as três regras juntas:
+- **R-102:** todas as conferências do pedido contra a foto do aceite (impressão digital, total, desconto, frete e itens).
+- **R-102 A2, decisão do dono:** o frete do orçamento é sempre `quoted`.
+- **R-87:** `upsertCustomer(tx, input, null, quote.customerId)` não altera o cliente ligado pelo e-mail, e o pedido sai
+  marcado sem conta (`placedWithoutAccount: true`, que veio da `main`).
+
+O teste do R-87 que converte orçamento veio da `main` e aprovava sem os valores vistos. Isso o R-102 recusa de propósito
+("página desatualizada"). O teste passou a enviar a impressão digital, como os outros testes de orçamento.
+
+No registro de riscos, a nota "Não entram" passa a listar R-87, R-88, R-99, R-89 e R-102.
+
+`merge-main-r87-after.log`, rodado num banco de teste próprio (com a migration do R-102):
+- typecheck sem erros;
+- banco, um arquivo por vez: 167 de 168 na primeira passada; o único que falhou foi esse teste do R-87, pelo motivo acima;
+  depois do ajuste, R-87 19/19;
+- unidade 384/384;
+- lint sem erros.

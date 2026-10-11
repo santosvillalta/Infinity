@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Headset, Loader2, Mail, MessageCircle, RotateCcw, Truck, XCircle } from "lucide-react";
-import { requestAfterSalesAction } from "@/app/(storefront)/minha-conta/pedidos/[numero]/actions";
+import { requestAfterSalesAction, type AfterSalesState } from "@/app/(storefront)/minha-conta/pedidos/[numero]/actions";
 import { sendAnalytics } from "../track-event";
 
 /**
@@ -13,7 +13,9 @@ import { sendAnalytics } from "../track-event";
 type Reason = { code: string; label: string };
 type Elig = { allowed: boolean; reason: string | null; note?: string };
 
-export function AfterSalesActions({ orderNumber, cancel, ret, reasons }: { orderNumber: string; cancel: Elig; ret: Elig; reasons: { cancel: Reason[]; return: Reason[] } }) {
+type Submit = (input: { orderNumber: string; type: string; reason: string; details?: string }) => Promise<AfterSalesState>;
+/** `submit`: a action da conta (padrão) ou a da página do pedido (R-87: quem comprou sem conta, pela permissão do pedido). */
+export function AfterSalesActions({ orderNumber, cancel, ret, reasons, submit: send = requestAfterSalesAction }: { orderNumber: string; cancel: Elig; ret: Elig; reasons: { cancel: Reason[]; return: Reason[] }; submit?: Submit }) {
   const [open, setOpen] = useState<"cancel" | "return" | null>(null);
   const [reason, setReason] = useState(""); const [details, setDetails] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -21,8 +23,8 @@ export function AfterSalesActions({ orderNumber, cancel, ret, reasons }: { order
   const router = useRouter(); const fid = useId();
   if (!cancel.allowed && !ret.allowed && !msg) return null;
   const submit = () => start(async () => {
-    const r = await requestAfterSalesAction({ orderNumber, type: open!, reason, details: details || undefined });
-    if (r.ok) { setMsg({ ok: true, text: r.existing ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação enviada. Ela vai para análise e você recebe as atualizações por e-mail." }); setOpen(null); router.refresh(); }
+    const r = await send({ orderNumber, type: open!, reason, details: details || undefined });
+    if (r.ok) { setMsg({ ok: true, text: r.message ?? (r.existing ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação enviada. Ela vai para análise e você recebe as atualizações por e-mail.") }); setOpen(null); router.refresh(); }
     else setMsg({ ok: false, text: r.error });
   });
   const kind = open === "cancel" ? "cancelamento" : "devolução";

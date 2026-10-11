@@ -149,12 +149,17 @@ export async function getCheckoutReview(cartToken: string, customerId: string | 
 }
 export type CheckoutReview = Awaited<ReturnType<typeof getCheckoutReview>>;
 
-async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string | null) {
+/**
+ * Cliente do pedido. COM sessão: a própria conta, atualizada com os dados que ela digitou. SEM sessão (R-87, decisão do
+ * dono): um cliente existente NUNCA é alterado — quem comprou pode não ser o dono do e-mail; os dados ficam só no pedido
+ * (`customer_snapshot`, `shipping_address`). `linked`: o cliente já ligado (orçamento), também sem alteração.
+ */
+async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string | null, linked: string | null = null) {
   if (customerId) {
     return tx.customer.update({ where: { id: customerId }, data: { name: input.name, phone: input.phone, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
   }
-  const existing = await tx.customer.findUnique({ where: { email: input.email } });
-  if (existing) return tx.customer.update({ where: { id: existing.id }, data: { name: input.name, phone: input.phone } });
+  const existing = linked ? await tx.customer.findUnique({ where: { id: linked } }) : await tx.customer.findUnique({ where: { email: input.email } });
+  if (existing) return existing;
   return tx.customer.create({ data: { email: input.email, name: input.name, phone: input.phone, isGuest: true, ...(input.document ? { document: input.document, documentType: input.document.length > 11 ? "cnpj" : "cpf" } : {}) } });
 }
 
@@ -239,6 +244,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       const order = await tx.order.create({
         data: {
           channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "site",
+          placedWithoutAccount: !customerId,                       // R-87: sem sessão, a conta não prova quem comprou
           idempotencyKey: input.idempotencyKey ?? null,
           subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents, couponCode,
           customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document },
@@ -251,10 +257,12 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
         },
       });
 
-      // endereço salvo para a conta do cliente (evita repedir na próxima compra)
-      const addr = order.shippingAddress as Record<string, string>;
-      const already = await tx.address.findFirst({ where: { customerId: customer.id, zip: addr.zip, number: addr.number } });
-      if (!already) await tx.address.create({ data: { customerId: customer.id, recipient: addr.recipient, zip: addr.zip, street: addr.street, number: addr.number, complement: addr.complement ?? null, district: addr.district, city: addr.city, state: addr.state, isDefault: true } });
+      // endereço salvo na conta (evita repedir na próxima compra) — só COM sessão: sem ela, o endereço é só do pedido (R-87)
+      if (customerId) {
+        const addr = order.shippingAddress as Record<string, string>;
+        const already = await tx.address.findFirst({ where: { customerId: customer.id, zip: addr.zip, number: addr.number } });
+        if (!already) await tx.address.create({ data: { customerId: customer.id, recipient: addr.recipient, zip: addr.zip, street: addr.street, number: addr.number, complement: addr.complement ?? null, district: addr.district, city: addr.city, state: addr.state, isDefault: true } });
+      }
 
       // RESERVA na mesma transação — pedido e reserva nascem juntos ou nenhum dos dois existe.
       // Quantidades são AGREGADAS por produto: duas ofertas do mesmo produto (100 e 1.000 un.) geram
@@ -278,7 +286,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       }
 
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, customerId: customer.id } });
+      // R-87: o carrinho só é ligado à conta COM sessão (senão a dona do e-mail herdaria o carrinho de quem comprou ao entrar)
+      await tx.cart.update({ where: { id: cart.id }, data: { couponCode: null, ...(customerId ? { customerId: customer.id } : {}) } });
       if (couponCode) await tx.couponRedemption.create({ data: { couponId: (await tx.coupon.findUniqueOrThrow({ where: { code: couponCode } })).id, orderId: order.id, customerId: customer.id } });
 
       await audit({ actorType: customerId ? "customer" : "system", actorId: customerId ?? null, action: "order.placed", entityType: "order", entityId: order.id,
@@ -383,9 +392,10 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     // R-102 (A2, decisão do dono): o frete do orçamento é um valor DEFINIDO pela equipe — 0 é retirada ou frete por conta do
     // cliente, nunca "Grátis". `quoted` mostra "R$ 0,00"; o frete grátis do checkout comum (`free`) não muda
     const shippingStatus = "quoted" as const;
-    const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
+    // R-87: o pedido de orçamento é público (sem sessão) — o cliente ligado pelo e-mail nunca é alterado e o pedido é marcado
+    const customer = await upsertCustomer(tx, input as CheckoutInput, null, quote.customerId);
     const order = await tx.order.create({ data: {
-      channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id,
+      channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id, placedWithoutAccount: true,
       subtotalCents, discountCents, shippingCents, taxCents: 0, totalCents: subtotalCents - discountCents + shippingCents,
       customerSnapshot: { name: input.name, email: input.email, phone: input.phone, document: input.document ?? quote.document },
       shippingAddress: { recipient: input.address.recipient ?? input.name, zip: input.address.zip, street: input.address.street, number: input.address.number, complement: input.address.complement ?? null, district: input.address.district, city: input.address.city, state: input.address.state },

@@ -78,6 +78,11 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ atendimento
   "support.resolve": { label: "Marcar atendimento como resolvido", cls: "safe_reversible", reversibility: "reversible", undo: "Reabra quando quiser; o cliente também reabre respondendo.",
     customer: "Cliente recebe aviso de resolvido por e-mail.", operation: "A conversa sai da fila.", money: "Nenhum.", permission: "support.manage" },
+  "customer.unlock_codes": { label: "Liberar códigos de um e-mail", cls: "sensitive", reversibility: "irreversible",
+    undo: "Não há o que desfazer: as tentativas erradas e os códigos apagados não voltam, e o cliente só pede um código novo. Se foi o e-mail errado, nada foi liberado a ninguém (um código novo ainda chega só nesse e-mail).",
+    customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
+    operation: "Apaga as tentativas erradas e os códigos já enviados desse e-mail. Fica registrado quem liberou.", money: "Nenhum.", permission: "customers.write",
+    risk: "Só com pedido do próprio cliente e identidade conferida (ex.: WhatsApp com os dados do pedido)." },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
 } as const satisfies Record<string, AdminActionDef>;

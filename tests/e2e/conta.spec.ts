@@ -74,13 +74,13 @@ async function buyAsGuest(page: Page, email: string) {
 test.describe("conta — desktop", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece", async ({ page }) => {
+  test("A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO", async ({ page }) => {
     const email = `visitante.${Date.now()}@exemplo.com`;
     const numero = await buyAsGuest(page, email);
     await expect(page.getByText("Pedido confirmado.")).toBeVisible();
     await expect(page.getByText(/atualizações importantes deste pedido são enviadas para o e-mail/)).toBeVisible();
     await expect(page.getByText(/WhatsApp/)).toHaveCount(0);                             // sem integração: nada prometido
-    await page.getByRole("link", { name: "Criar conta para acompanhar este pedido" }).click();
+    await page.getByRole("link", { name: "Criar conta para os próximos pedidos" }).click();   // R-87 (revisão M-3)
     await page.waitForURL(/\/criar-conta/);
     const t0 = Date.now() - 1000;
     await page.getByLabel("Nome", { exact: true }).fill("Visitante E2E"); await page.getByLabel("E-mail").fill(email);
@@ -91,6 +91,9 @@ test.describe("conta — desktop", () => {
     await page.getByRole("button", { name: "Confirmar e entrar" }).click();
     await page.waitForURL(/\/minha-conta\/pedidos/);
     await expect(page.getByRole("heading", { name: `Pedido #${numero}` })).toBeVisible();   // vinculado após comprovar o e-mail
+    // R-87: feito sem entrar na conta → aparece MARCADO (sem endereço nem ações; pagar/pós-venda pelo código de "Meus pedidos")
+    const card = page.getByRole("article", { name: `Pedido #${numero}` });
+    await expect(card.getByTestId("pedido-sem-conta")).toHaveText("Feito sem entrar na conta.");
   });
 
   test("consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre)", async ({ page, browser }) => {
