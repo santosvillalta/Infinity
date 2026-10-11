@@ -1,0 +1,317 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (13 tests | 7 failed) 20832ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 1281ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 401ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 1888ms
+     → expected { …(4) } to deeply equal { …(4) }
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 1619ms
+     → expected { …(4) } to deeply equal { …(4) }
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 1612ms
+     → expected { …(4) } to deeply equal { …(4) }
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 3518ms
+     → expected { …(4) } to deeply equal { …(4) }
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 1040ms
+     → expected { novo: [ 'mesmo', 'mesmo' ], …(3) } to deeply equal { novo: [ 'mesmo', 'mesmo' ], …(3) }
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 1795ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 1645ms
+     → expected { novo: 'unverified', …(1) } to deeply equal { novo: 'limited', conta: 'limited' }
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 609ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 409ms
+     → expected { …(2) } to deeply equal { h: null, u: null }
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 1074ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado)
+AssertionError: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+-     "mesmo",
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+    "novo": Array [
++     "mesmo",
+      "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
+    ],
+    "outro": Array [
++     "mesmo",
+      "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
+    ],
+    "visitante": Array [
+      "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:149:80
+    147|     return out;
+    148|   }
+    149|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    150| 
+    151|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:155:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência
+AssertionError: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+      "novo",
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+    "novo": Array [
+      "novo",
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+    "outro": Array [
+      "novo",
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+    "visitante": Array [
+      "novo",
++     "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:149:80
+    147|     return out;
+    148|   }
+    149|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    150| 
+    151|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:162:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite)
+AssertionError: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+    "novo": Array [
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+    "outro": Array [
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+    "visitante": Array [
++     "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:149:80
+    147|     return out;
+    148|   }
+    149|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    150| 
+    151|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:173:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência
+AssertionError: expected { …(4) } to deeply equal { …(4) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+-     "mesmo",
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+    "novo": Array [
+      "mesmo",
+      "mesmo",
+      "mesmo",
+-     "limited",
++     "mesmo",
+    ],
+    "outro": Array [
+-     "mesmo",
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+    "visitante": Array [
+-     "mesmo",
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
++     "novo",
+      "limited",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:149:80
+    147|     return out;
+    148|   }
+    149|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    150| 
+    151|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:184:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos
+AssertionError: expected { novo: [ 'mesmo', 'mesmo' ], …(3) } to deeply equal { novo: [ 'mesmo', 'mesmo' ], …(3) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+-     "mesmo",
+-     "mesmo",
++     "novo",
++     "novo",
+    ],
+    "novo": Array [
+      "mesmo",
+      "mesmo",
+    ],
+    "outro": Array [
+      "mesmo",
+      "mesmo",
+    ],
+    "visitante": Array [
+      "mesmo",
+      "mesmo",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:149:80
+    147|     return out;
+    148|   }
+    149|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    150| 
+    151|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:195:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia
+AssertionError: expected { novo: 'unverified', …(1) } to deeply equal { novo: 'limited', conta: 'limited' }
+
+- Expected
++ Received
+
+  Object {
+-   "conta": "limited",
+-   "novo": "limited",
++   "conta": "unverified",
++   "novo": "unverified",
+  }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:222:17
+    220|       out[nome] = (await Auth.logInWithPassword({ email, password: OUT…
+    221|     }
+    222|     expect(out).toEqual({ novo: "limited", conta: "limited" });
+       |                 ^
+    223|   });
+    224| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo)
+AssertionError: expected { …(2) } to deeply equal { h: null, u: null }
+
+- Expected
++ Received
+
+  Object {
+-   "h": null,
+-   "u": null,
++   "h": "$argon2id$v=19$m=19456,t=2,p=1$t4vwTvKFxmj6KJxJrskkNA$YR7z97TTC85aKGjQA7nM1sx5ifI9hDSCsluRSmnWqwI",
++   "u": 2026-10-11T08:27:25.452Z,
+  }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:241:38
+    239|     await db.$executeRaw`UPDATE customers SET pending_signup_until = n…
+    240|     await Auth.purgeAccessCodeFailures();
+    241|     expect(await pendingCols(email)).toEqual({ h: null, u: null });
+       |                                      ^
+    242|     expect((await pendingCols(viva))!.h).not.toBeNull();              …
+    243|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 6 passed (13)
+   Start at  05:28:03
+   Duration  24.81s (transform 1.16s, setup 47ms, collect 3.16s, tests 20.83s, environment 0ms, prepare 370ms)

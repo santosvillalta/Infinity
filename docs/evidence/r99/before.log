@@ -1,0 +1,128 @@
+# R-99 — teste escrito ANTES, no código do PR #34 (ffd2ce9)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_until" of relation "customers" does not exist`
+
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_hash" does not exist`
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (4 tests | 4 failed) 5730ms
+   × R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 1168ms
+     → expected { novo: 'unverified', …(3) } to deeply equal { novo: 'unverified', …(3) }
+   × R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 244ms
+     → expected 'invalid' to be 'unverified' // Object.is equality
+   × R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > validade: depois de 60 minutos, a senha do cadastro não vale mais ("inválido", como antes) 287ms
+     → 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_until" of relation "customers" does not exist`
+   × R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 452ms
+     → 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_hash" does not exist`
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha
+AssertionError: expected { novo: 'unverified', …(3) } to deeply equal { novo: 'unverified', …(3) }
+
+- Expected
++ Received
+
+  Object {
+-   "conta": "unverified",
++   "conta": "invalid",
+    "novo": "unverified",
+-   "outro": "unverified",
+-   "visitante": "unverified",
++   "outro": "invalid",
++   "visitante": "invalid",
+  }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:94:23
+     92|       custo[nome] = calls.n;
+     93|     }
+     94|     expect(respostas).toEqual({ novo: "unverified", visitante: "unveri…
+       |                       ^
+     95|     expect(custo).toEqual({ novo: 2, visitante: 2, outro: 2, conta: 2 …
+     96|     calls.n = 0; expect((await login("r99-ninguem@exemplo.com", OUTRO)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela
+AssertionError: expected 'invalid' to be 'unverified' // Object.is equality
+
+Expected: "unverified"
+Received: "invalid"
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:106:22
+    104|     const antes = { codigos: await db.customerAccessCode.count({ where…
+    105|     const r = await login(email, OUTRO);
+    106|     expect(r.status).toBe("unverified");
+       |                      ^
+    107|     await flush();
+    108|     expect(await db.customerAccessCode.count({ where: { email } })).to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > validade: depois de 60 minutos, a senha do cadastro não vale mais ("inválido", como antes)
+PrismaClientKnownRequestError: 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_until" of relation "customers" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:118:5
+    116|     await confirmedAccount(email);
+    117|     await signUp(email, OUTRO);
+    118|     await db.$executeRaw`UPDATE customers SET pending_signup_until = n…
+       |     ^
+    119|     expect((await login(email, OUTRO)).status).toBe("invalid");
+    120|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "pending_signup_hash" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ pendingCols tests/db/r99-signup-login-enumeration.test.ts:60:47
+     58| /** Login de OUTRO navegador (sem comprovante) — o que quem testa o e-…
+     59| async function login(email: string, password: string) { reset(email); …
+     60| const pendingCols = async (email: string) => (await db.$queryRaw<{ h: …
+       |                                               ^
+     61|   SELECT pending_signup_hash AS h, pending_signup_until AS u FROM cust…
+     62| 
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:126:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  04:23:11
+   Duration  9.77s (transform 1.24s, setup 36ms, collect 3.50s, tests 5.73s, environment 0ms, prepare 185ms)
+
