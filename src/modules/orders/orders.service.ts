@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { civilDayBounds } from "@/lib/dates";
 import { audit } from "@/modules/audit/audit.service";
 import { orderStatusLabels } from "@config/labels";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -30,11 +31,16 @@ export const ADMIN_MOVABLE: OrderStatus[] = ["preparing", "shipped", "delivered"
 /** R-37: bloqueio de expedição por pagamento recebido sem estoque alocado (mensagem única). */
 export const STOCK_EXCEPTION_BLOCK = "Pagamento recebido sem estoque disponível para este pedido: não prepare nem envie. Aloque o estoque ou estorne o pagamento.";
 
+/** Data civil do formulário ("YYYY-MM-DD") → início ou fim daquele dia no fuso da loja. */
+const civilDay = (edge: "start" | "end") => z.preprocess((v) => (v === "" ? undefined : v),
+  z.string().trim().transform((s, ctx) => { try { return civilDayBounds(s)[edge]; } catch { ctx.addIssue({ code: "custom", message: "Data inválida" }); return z.NEVER; } }).optional());
+
 export const orderFilterSchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(["awaiting_payment", "paid", "preparing", "shipped", "delivered", "cancelled", "refunded"]).optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  /** "De / Até" = DIAS de Brasília (`civilDayBounds`): "Até 11/10" inclui o dia 11 inteiro. Vazio = sem filtro; inválido é recusado. */
+  from: civilDay("start"),
+  to: civilDay("end"),
   /** 26C.3: pedidos com estorno sem resultado confirmado pelo gateway (unknown / processing antigo). */
   estorno: z.enum(["sem_confirmacao"]).optional(),
   /** R-37: `sem_confirmacao` = cobrança de resultado não confirmado (tentativa `unknown` / `requesting` antiga);
