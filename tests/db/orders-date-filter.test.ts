@@ -3,6 +3,8 @@ import { db, truncateAll } from "./setup";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { listOrders } from "@/modules/orders/orders.service";
+import { periodInput, resolveRange } from "@/modules/insights/insights.service";
+import { ValidationError } from "@/lib/errors";
 
 /**
  * Filtro "De / Até" da lista de pedidos do painel: as datas são DIAS de Brasília (como no financeiro e nos indicadores).
@@ -48,5 +50,31 @@ describe("lista de pedidos: filtro de datas em dias de Brasília", () => {
   it("data inválida é recusada (não vira um intervalo inventado)", async () => {
     await expect(listOrders(admin, { from: "2026-02-30" })).rejects.toThrow();
     await expect(listOrders(admin, { to: "ontem" })).rejects.toThrow();
+  });
+});
+
+describe("bordas do dia, campo vazio e período invertido (revisão do #42)", () => {
+  beforeAll(async () => {
+    await pedido("borda-00h00", "2026-10-11T03:00:00.000Z");      // 11/10 00:00:00.000 em Brasília
+    await pedido("borda-23h59", "2026-10-12T02:59:59.999Z");      // 11/10 23:59:59.999
+    await pedido("borda-dia12", "2026-10-12T03:00:00.000Z");      // 12/10 00:00:00.000
+  });
+  const borda = async (f: Record<string, string>) => (await nomes({ ...f, q: "borda" }));
+
+  it("o dia inclui 00:00:00.000 e 23:59:59.999; a meia-noite seguinte já é outro dia", async () => {
+    expect(await borda({ from: "2026-10-11", to: "2026-10-11" })).toEqual(["borda-00h00", "borda-23h59"]);
+    expect(await borda({ from: "2026-10-12" })).toEqual(["borda-dia12"]);
+  });
+
+  it("campo vazio (o formulário manda from=) = sem filtro", async () => {
+    expect(await borda({ from: "", to: "" })).toEqual(["borda-00h00", "borda-23h59", "borda-dia12"]);
+  });
+
+  it("“De” depois de “Até” = nenhum pedido (não inverte sozinho)", async () => {
+    expect(await borda({ from: "2026-10-12", to: "2026-10-11" })).toEqual([]);
+  });
+
+  it("indicadores: período personalizado com data impossível vira ValidationError (antes rolava em silêncio para março)", () => {
+    expect(() => resolveRange(periodInput.parse({ periodo: "personalizado", de: "2026-02-30", ate: "2026-03-05" }))).toThrow(ValidationError);
   });
 });

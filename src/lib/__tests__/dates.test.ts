@@ -35,3 +35,21 @@ describe("civilDayBounds — um dia civil da loja (Brasília) como intervalo de 
     for (const bad of ["", "2026-13-01", "2026-02-30", "11/10/2026", "2026-10-11T00:00"]) expect(() => civilDayBounds(bad)).toThrow();
   });
 });
+
+describe("ida e volta: o dia exibido no campo é o mesmo dia salvo (revisão do #42)", () => {
+  it("Financeiro: “Até 11/10” (23:59:59.999 de Brasília) volta ao campo como 11/10, não 12/10", () => {
+    expect(toCivilDate(civilDayBounds("2026-10-11").end)).toBe("2026-10-11");
+    expect(toCivilDate(civilDayBounds("2026-10-11").start)).toBe("2026-10-11");
+  });
+  it("orçamento: “Válido até 20/10” gravado como 20/10 23:59 de Brasília volta ao campo como 20/10", () => {
+    expect(toCivilDate(new Date("2026-10-20T23:59:00-03:00"))).toBe("2026-10-20");
+  });
+});
+
+describe("civilDayBounds em fuso com horário de verão (revisão do #42)", () => {
+  it("o início é a meia-noite LOCAL mesmo no dia da virada", () => {
+    expect(civilDayBounds("2026-03-08", "America/New_York").start.toISOString()).toBe("2026-03-08T05:00:00.000Z");   // EST (−5) à meia-noite
+    expect(civilDayBounds("2026-11-01", "America/New_York").start.toISOString()).toBe("2026-11-01T04:00:00.000Z");   // EDT (−4) à meia-noite
+    expect(civilDayBounds("2026-03-08", "America/New_York").end.toISOString()).toBe("2026-03-09T03:59:59.999Z");     // já em EDT
+  });
+});

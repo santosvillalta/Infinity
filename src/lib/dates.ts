@@ -53,7 +53,13 @@ export function civilDayBounds(civil: string, timeZone = STORE_TIMEZONE): { star
   const [y, mo, d] = m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
   const noonUtc = new Date(Date.UTC(y, mo - 1, d, 12));
   if (!m || noonUtc.getUTCFullYear() !== y || noonUtc.getUTCMonth() !== mo - 1 || noonUtc.getUTCDate() !== d) throw new Error(`Data inválida: ${civil}`);
-  const midnight = (yy: number, mm: number, dd: number) => { const naive = Date.UTC(yy, mm - 1, dd); return new Date(naive - offsetMinutes(new Date(naive + 12 * 3_600_000), timeZone) * 60_000); };
+  // meia-noite local: 1ª estimativa com o deslocamento do meio-dia; 2ª com o deslocamento NA estimativa (fuso com horário
+  // de verão muda de deslocamento no próprio dia da virada)
+  const midnight = (yy: number, mm: number, dd: number) => {
+    const naive = Date.UTC(yy, mm - 1, dd);
+    const guess = naive - offsetMinutes(new Date(naive + 12 * 3_600_000), timeZone) * 60_000;
+    return new Date(naive - offsetMinutes(new Date(guess), timeZone) * 60_000);
+  };
   const start = midnight(y, mo, d);
   const next = new Date(Date.UTC(y, mo - 1, d + 1));
   return { start, end: new Date(midnight(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()).getTime() - 1) };

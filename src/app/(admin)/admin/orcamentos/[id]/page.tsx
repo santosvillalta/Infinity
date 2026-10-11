@@ -1,3 +1,4 @@
+import { toCivilDate } from "@/lib/dates";   // validade = dia de Brasília (em UTC o campo mostrava o dia seguinte e cada salvamento avançava 1 dia)
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
@@ -120,7 +121,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           <form action={termsAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="vazio = a combinar"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? q.validUntil.toISOString().slice(0, 10) : ""} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
         </Section>
