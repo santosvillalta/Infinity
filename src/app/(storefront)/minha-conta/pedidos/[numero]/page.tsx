@@ -12,6 +12,7 @@ import { PhotoUpload } from "@/components/store/account/photo-upload";
 import { ReturnCard } from "@/components/store/account/returns-ui";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { NotAccessible } from "@/components/store/account/not-accessible";
+import { ItemThumb } from "@/components/store/account/item-thumb";
 import { openCaseForOrder } from "@/modules/support/support.service";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
@@ -101,8 +102,9 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section aria-labelledby="itens-t" className={card}>
         <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>
-        <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex justify-between gap-3 text-sm">
-          <span className="min-w-0"><span className="block font-medium">{i.name}</span><span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span>
+        <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex items-center justify-between gap-3 text-sm">
+          <ItemThumb thumb={i.thumb} size="md" />
+          <span className="min-w-0 flex-1"><span className="block font-medium">{i.name}</span><span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span>
             {i.quantity > 1 && <span className="block text-xs text-st-muted">{formatBRL(i.unitPriceCents)} por {i.packQty > 1 ? "pacote" : "unidade"}</span>}</span>
           <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
         <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4 text-sm">

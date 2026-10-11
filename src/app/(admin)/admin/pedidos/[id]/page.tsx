@@ -8,7 +8,8 @@ import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/paym
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
-import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
+import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card, ButtonLink } from "@/components/admin/ui";
+import { orderNextStep } from "@/modules/orders/next-step";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
@@ -49,6 +50,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
+  // topo: a PRÓXIMA AÇÃO (mesma regra da Operação de hoje; lado seguro primeiro). A situação do pedido fica só no cartão "Pedido"
+  const step = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
+    openExceptions: openExceptions.length, cancelHold: hold });
+  const anchor = "scroll-mt-20";
   const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
@@ -56,8 +61,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
       description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
-      actions={<StatusBadge value={o.status} dict={orderStatusLabels} />} />
-    {pv.length > 0 && <Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert>}
+      actions={step && (step.target && canWrite
+        ? <ButtonLink href={`#${step.target}`} size="sm" data-next-step={step.target}>{step.label}</ButtonLink>
+        : <p className="text-sm" data-next-step="info"><span className="text-ad-muted">Próxima ação:</span> <span className="font-medium">{step.label}</span></p>)} />
+    {pv.length > 0 && <div id="solicitacao" className={anchor}><Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert></div>}
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
     <div className="mb-4 grid gap-2 sm:grid-cols-3" aria-label="Situação do pedido, do pagamento e do envio">
       <Card className="p-3"><p className="text-xs text-slate-500">Pedido</p><StatusBadge value={o.status} dict={orderStatusLabels} /></Card>
@@ -85,6 +92,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     </section>}
 
     {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
+    {openExceptions.length > 0 && <div id="excecoes" className={anchor} />}
     {openExceptions.map((e) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
       const d = e.detail as { items?: { sku: string; name: string; quantity: number; available: number }[]; externalId?: string; amountCents?: number | null };
       return (<section key={e.id} role="alert" aria-label={L.title} data-payment-exception={e.kind} className="mb-4 rounded-lg border-2 border-ad-danger bg-ad-danger-bg p-4 text-sm">
@@ -127,6 +135,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       </div>
     </Section>
 
+    <div id="pagamento" className={anchor} />
     <Section title="Pagamento">
       {payment ? (<p className="text-sm" data-payment-creation={payment.creationStatus}>{labelFor(paymentMethodLabels, payment.method).label} · {unconfirmed ? <b>Resultado ainda não confirmado</b> : payment.creationStatus === "failed" ? "Cobrança não criada — nada foi cobrado" : labelFor(paymentStatusLabels, payment.status).label}{payment.installments > 1 ? ` · ${payment.installments}×` : ""}{payment.cardLast4 ? ` · final ${payment.cardLast4}` : ""}
         {o.canSeeCost && payment.gatewayFeeCents != null && <span className="block text-xs opacity-60">taxa do gateway {formatBRL(payment.gatewayFeeCents)}</span>}</p>) : <p className="text-sm opacity-60">Sem pagamento registrado.</p>}
@@ -154,6 +163,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>
 
+    <div id="expedicao" className={anchor} />
     <Section title="Expedição">
       {shipment ? <p className="mb-3 text-sm">{shipment.provider} · {shipment.serviceName} · {shipment.trackingCode ?? "sem rastreio"} · {labelFor(shipmentStatusLabels, shipment.status).label}
         {o.canSeeCost && shipment.costCents != null && <span className="block text-xs opacity-60">custo real do envio {formatBRL(shipment.costCents)}</span>}
@@ -173,6 +183,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <button className={btnGhost}>Salvar expedição</button></form>}
     </Section>
 
+    {canWrite && <div id="situacao" className={anchor} />}
     {canWrite && <Section title="Situação">
       {stockBlocked ? <p className="text-sm text-ad-danger">{STOCK_EXCEPTION_BLOCK}</p> :
       <div className="flex flex-wrap gap-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
