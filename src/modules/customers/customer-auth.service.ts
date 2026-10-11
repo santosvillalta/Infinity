@@ -261,6 +261,9 @@ export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<
   const ticket = newTicket(email.data);
   const existing = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
   if (existing?.deletedAt) return { status: "sent", ticket };
+  // R-99: linha que já existe (visitante, não confirmada ou confirmada) guarda a senha deste cadastro por 60 min — o login com
+  // ela responde "Falta confirmar seu e-mail", igual ao e-mail novo (a conta nova nasce com a senha; ver `logInWithPassword`)
+  if (existing) await db.customer.update({ where: { id: existing.id }, data: { pendingSignupHash: pending, pendingSignupUntil: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } });
   if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
   if (!existing) {
     await db.$transaction(async (tx) => {
@@ -284,11 +287,31 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
   const allowed = [ip ? L.loginIpEmail.hit(K.loginIpEmail(ip, email.data)) : null, ip ? L.loginIp.hit(K.loginIp(ip)) : null, L.loginEmail.hit(K.loginEmail(email.data))].every((h) => !h || h.allowed);
   if (!allowed) return { status: "limited" };
 
-  const c = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, passwordHash: true, emailVerifiedAt: true, deletedAt: true } });
+  const c = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, passwordHash: true, emailVerifiedAt: true, deletedAt: true, pendingSignupHash: true, pendingSignupUntil: true } });
+  const alive = !!c && !c.deletedAt;
   // sem conta, sem senha (visitante/conta antiga por código) ou excluída: mesmo custo e mesma resposta
-  const ok = c?.passwordHash && !c.deletedAt ? await verifyPassword(c.passwordHash, password) : await spendPasswordTime(password);
-  if (!ok || !c?.passwordHash) return { status: "invalid" };
+  const ok = alive && c?.passwordHash ? await verifyPassword(c.passwordHash, password) : await spendPasswordTime(password);
+  // R-99: SEMPRE uma segunda conferência (custo constante) — a senha do último cadastro, se ainda vale, ou uma falsa
+  const pendingLive = alive && !!c?.pendingSignupHash && !!c.pendingSignupUntil && c.pendingSignupUntil > new Date();
+  const okPending = pendingLive ? await verifyPassword(c!.pendingSignupHash!, password) : await spendPasswordTime(password);
+  if (!(ok && c?.passwordHash) && !(okPending && c)) return { status: "invalid" };
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
+  if (!(ok && c.passwordHash)) {
+    // R-99: a senha do ÚLTIMO cadastro (não a da conta) → "Falta confirmar seu e-mail", como o e-mail novo, com os mesmos
+    // limites. Visitante ou não confirmado: código novo com a senha do cadastro guardada nele (como no cadastro). Conta
+    // confirmada: nenhum código nem e-mail (e o comprovante não confirma nada — a conta já é confirmada)
+    if (await wrongCapReached(db, email.data, "verify_email")) return { status: "locked" };
+    const t = ctx.ticket;
+    if (t && validToken(t.token) && t.email === email.data) {
+      const live = await db.customerAccessCode.findFirst({ where: { email: email.data, purpose: "verify_email", bindingHash: sessionTokenHash(t.token),
+        consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
+      if (live) return { status: "unverified", ticket: { token: t.token, email: email.data, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } };
+    }
+    if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
+    const ticket = newTicket(email.data);
+    if (!c.emailVerifiedAt && (await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.pendingSignupHash! })) === "locked") return { status: "locked" };
+    return { status: "unverified", ticket };
+  }
   if (!c.emailVerifiedAt) {
     // só quem acertou a senha chega aqui. R-88: no teto de erradas, nenhum código vale — avisa em vez de emitir
     if (await wrongCapReached(db, email.data, "verify_email")) return { status: "locked" };
@@ -309,6 +332,8 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
     if (issued === "locked") return { status: "locked" };
     return { status: "unverified", ticket };
   }
+  // R-99: quem entrou com a senha da conta apaga a senha de um cadastro alheio que estivesse valendo
+  if (c.pendingSignupHash) await db.customer.update({ where: { id: c.id }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
   const session = await createSession(db, c.id);
   return { status: "ok", customerId: c.id, session };
 }
@@ -344,7 +369,7 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
     // já confirmada por outro caminho (ex.: redefinição): a senha pendente NÃO sobrescreve
     if (!c || c.deletedAt || c.emailVerifiedAt) return { ok: false as const, reason: "invalid" as const };
     const now = new Date();
-    await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now } });
+    await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now, pendingSignupHash: null, pendingSignupUntil: null } });
     await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
     await markVerified(tx, c.id, "confirmation");
     return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
@@ -383,7 +408,7 @@ export async function resetPassword(raw: unknown, ctx: { ip: string | null }): P
     const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
     if (!c || c.deletedAt) return false;
     const now = new Date();
-    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now, emailVerifiedAt: c.emailVerifiedAt ?? now, isGuest: false } });
+    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now, emailVerifiedAt: c.emailVerifiedAt ?? now, isGuest: false, pendingSignupHash: null, pendingSignupUntil: null } });
     const revoked = await tx.customerSession.updateMany({ where: { customerId: c.id, revokedAt: null }, data: { revokedAt: now } });
     // confirmações pendentes (de qualquer navegador) deixam de valer: nenhuma senha pendente sobrescreve a nova
     await tx.customerAccessCode.updateMany({ where: { email: email.data, purpose: "verify_email", consumedAt: null }, data: { consumedAt: now } });
