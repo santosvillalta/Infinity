@@ -3,7 +3,8 @@ import { requireCurrentUser } from "@/lib/auth";
 import { listSupportQueue, supportQueueSummary } from "@/modules/support/support.service";
 import { waitLabel } from "@/modules/support/priority";
 import { SUPPORT_CATEGORIES, SUPPORT_LEVEL_UI, SUPPORT_STATUS_ADMIN } from "@config/support";
-import { PageHeader, FilterTabs, EmptyState, Badge, Select, Input, Button, StatCard } from "@/components/admin/ui";
+import { PageHeader, FilterTabs, EmptyState, Badge, Select, Input, Button, ButtonLink, StatCard } from "@/components/admin/ui";
+import { hasPermission } from "@/modules/auth/rbac";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AutoRefresh } from "@/components/auto-refresh";
 
@@ -33,6 +34,7 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
   const filtered = !!(f.categoria || f.resp || f.pedido || f.periodo);
   return (<div>
     <PageHeader title="Atendimento" description="Conversas com clientes. Responder aqui não altera pedido, pagamento ou devolução — para isso, use as telas próprias (links em cada conversa)."
+      actions={hasPermission(user, "customers.write") && <ButtonLink href="/admin/atendimento/codigos" variant="secondary" size="sm">Liberar códigos de um e-mail</ButtonLink>}
       meta={<AutoRefresh marker={`${sum.waiting}:${r.items.reduce((m, i) => Math.max(m, i.lastMessageAt.getTime()), 0)}`} message="Fila atualizada — há mensagem nova" className="text-ad-info" />} />
     <PageFeedback sp={sp} />
     <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">

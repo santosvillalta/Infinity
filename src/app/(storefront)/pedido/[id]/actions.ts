@@ -9,6 +9,11 @@ import { parseOwnedOrders, ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordOrderEvents } from "@/modules/analytics/collect";
 import { currentCustomer } from "@/lib/customer-session";
+import { createAfterSalesRequestFromOrderLink } from "@/modules/after-sales/after-sales.service";
+import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
+import { storeContact } from "@/modules/catalog/catalog.service";
+import { recordServerEvent } from "@/modules/analytics/collect";
+import type { AfterSalesState } from "@/app/(storefront)/minha-conta/pedidos/[numero]/actions";
 
 export type PayState = { error?: string; ok?: boolean };
 
@@ -71,7 +76,11 @@ export async function openCheckoutProAction(_prev: CheckoutProState, fd: FormDat
     revalidatePath(`/pedido/${orderId}`);
     return { url: v.checkoutUrl, state: v.state };
   } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
+    if (e instanceof DomainError) {
+      // R-89 (revisão do PR #49, B-2): recusa por cobrança em andamento → a página passa a mostrar esse estado (sem link)
+      if (/^[0-9a-f-]{36}$/i.test(orderId)) revalidatePath(`/pedido/${orderId}`);
+      return { error: e.message };
+    }
     console.error("[pagamento:checkout-pro]", (e as Error).name);   // sem dados do cliente no log
     if (/^[0-9a-f-]{36}$/i.test(orderId)) revalidatePath(`/pedido/${orderId}`);   // a página passa a mostrar a sessão, se ela existir
     return { error: CHECKOUT_PRO_UNCERTAIN };
@@ -94,5 +103,31 @@ export async function verifyCheckoutProAction(_prev: CheckoutProState, fd: FormD
     if (e instanceof DomainError) return { error: e.message };
     console.error("[pagamento:checkout-pro:verificar]", (e as Error).name);
     return { error: "Não foi possível verificar agora. Seu pagamento continua sendo confirmado — tente de novo em instantes." };
+  }
+}
+
+/**
+ * R-87 (lei: CDC art. 49; Decreto 7.962 art. 5º §§1º e 4º) — quem comprou SEM conta pede cancelamento, troca ou devolução
+ * pela página do pedido. Acesso: a permissão DESTE pedido (navegador da compra ou consulta com código) ou a conta dona de
+ * pedido feito com ela. Só tipo, motivo e texto curto vêm do formulário. Confirmação imediata: "recebida" + próximo passo.
+ */
+export async function requestOrderAfterSalesAction(orderId: string, input: { orderNumber: string; type: string; reason: string; details?: string }): Promise<AfterSalesState> {
+  try {
+    const owned = parseOwnedOrders((await cookies()).get(ORDERS_COOKIE)?.value);
+    const customer = await currentCustomer();
+    const r = await createAfterSalesRequestFromOrderLink({ ownedOrderIds: owned, customerId: customer?.id ?? null }, orderId, { type: input.type, reason: input.reason, ...(input.details ? { details: input.details } : {}) });
+    if (r.status === "created") {
+      try { await recordServerEvent(await analyticsContext({ create: false }), { type: "after_sales_submitted", meta: { type: String(input.type), reason: String(input.reason) } }); } catch { /* não bloqueia */ }
+    }
+    revalidatePath(`/pedido/${orderId}`);
+    const contact = await storeContact().catch(() => null);
+    const ns = afterSalesNextStep(String(input.type), { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: "/institucional/contato" }, false);
+    const head = r.status === "existing" ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação recebida. A confirmação vai para o e-mail da compra.";
+    return { ok: true, existing: r.status === "existing", message: [head, ns.next, ns.photos].filter(Boolean).join(" ") };
+  } catch (e) {
+    if (e instanceof ZodError) return { ok: false, error: "Confira as opções escolhidas." };
+    if (e instanceof DomainError) return { ok: false, error: e.message };
+    console.error("[pós-venda] solicitação pela página do pedido", (e as Error)?.name ?? "erro");   // sem dados do pedido/cliente no log
+    return { ok: false, error: "Não foi possível registrar agora. Nada foi alterado — tente de novo em instantes." };
   }
 }

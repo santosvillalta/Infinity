@@ -1,0 +1,179 @@
+# Verificações da conferência do delta do PR #38 (Windows 11, Node 22; servidor de produção local em 127.0.0.1:3241, banco infinity_store_test recriado com as fixtures do E2E)
+
+## typecheck — `pnpm tsc --noEmit -p .`
+TSC=0 (sem erros)
+
+## lint — `pnpm lint`
+<repo>\src\app\(admin)\admin\pos-venda\actions.ts
+  11:10  warning  'ValidationError' is defined but never used  @typescript-eslint/no-unused-vars
+
+<repo>\src\lib\admin-redirect.ts
+  9:3  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
+
+<repo>\src\modules\payments\payments.service.ts
+  825:15  warning  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  825:31  warning  '_c' is assigned a value but never used   @typescript-eslint/no-unused-vars
+  825:47  warning  '_e' is assigned a value but never used   @typescript-eslint/no-unused-vars
+
+✖ 5 problems (0 errors, 5 warnings)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+
+LINT=0
+
+## build — `pnpm build` (NEXT_PUBLIC_SITE_URL=http://localhost:3241)
+ ✓ Compiled successfully in 44s
+   Linting and checking validity of types ...
+ ✓ Generating static pages (18/18)
+BUILD=1
+Etapa `standalone`: 4 avisos "EPERM … symlink" (Windows sem permissão de criar link simbólico) e saída 1 — conhecido e tolerado
+localmente; a compilação e as 18 páginas estáticas concluíram. O CI Linux é a referência.
+
+## E2E — `tests/e2e/conta.spec.ts` (inclui o D-1), contra o servidor local (E2E_BASE_URL)
+◇ injected env (5) from .env.test // tip: ⌘ enable debugging { debug: true }
+
+Running 11 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+  ok 1 tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO (7.3s)
+  ok 2 tests\e2e\conta.spec.ts:99:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (6.1s)
+  ok 3 tests\e2e\conta.spec.ts:117:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (2.2s)
+  ok 4 tests\e2e\conta.spec.ts:130:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (6.2s)
+  ok 5 tests\e2e\conta.spec.ts:164:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (4.0s)
+  ok 6 tests\e2e\conta.spec.ts:183:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (17.1s)
+  ok 7 tests\e2e\conta.spec.ts:255:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (4.2s)
+  ok 8 tests\e2e\conta.spec.ts:271:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (1.3s)
+  ok 9 tests\e2e\conta.spec.ts:281:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (6.8s)
+  ok 10 tests\e2e\conta.spec.ts:315:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (3.2s)
+  ok 11 tests\e2e\conta.spec.ts:327:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (3.3s)
+
+  11 passed (1.1m)
+
+## E2E — suíte `main` inteira, banco recriado e servidor novo
+◇ injected env (5) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+Running 120 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+  ok 1 tests\e2e\atencao.spec.ts:16:7 › Centro de Atenção — desktop (7.1s)
+  ok 2 tests\e2e\atencao.spec.ts:16:7 › Centro de Atenção — celular (5.6s)
+  ok 3 tests\e2e\busca.spec.ts:19:7 › busca — loja (desktop) › A/B/C/E/F) receiver, MRV208, mrv 208, P39, externo — resultados certos e card único por produto (2.9s)
+  ok 4 tests\e2e\busca.spec.ts:36:7 › busca — loja (desktop) › D/G) typo encontra; código errado sugere sem trocar; sem resultado tem caminhos; problema leva à manutenção (2.3s)
+  ok 5 tests\e2e\busca.spec.ts:51:7 › busca — loja (desktop) › XSS: a consulta volta como TEXTO (1.1s)
+  ok 6 tests\e2e\busca.spec.ts:59:7 › busca — loja (desktop) › H) autocomplete: combobox acessível, setas/Enter/Esc, sugestões de produto/categoria/termo aprovado (3.7s)
+  ok 7 tests\e2e\busca.spec.ts:84:7 › busca — loja (desktop) › corrida: resposta antiga (lenta) de “receiver” não sobrescreve “mrv208” (4.5s)
+  ok 8 tests\e2e\busca.spec.ts:98:7 › busca — loja (desktop) › eventos: busca vista com recibo e clique no resultado (sem a consulta no corpo do navegador) (2.0s)
+  ok 9 tests\e2e\busca.spec.ts:109:36 › busca — loja (desktop) › capturas 1440px (1.3s)
+  ok 10 tests\e2e\busca.spec.ts:109:36 › busca — loja (desktop) › capturas 768px (1.5s)
+  ok 11 tests\e2e\busca.spec.ts:117:7 › busca — celular › 390 e 320: resultados e sem resultado sem overflow; autocomplete tocável e fecha (7.1s)
+  ok 12 tests\e2e\busca.spec.ts:138:7 › busca — painel › I/J/K/L/M) painel mostra candidato, oportunidade, anomalia e insuficiente; revisar → adicionar → verificar → desfazer (10.2s)
+  ok 13 tests\e2e\catalogo.spec.ts:9:7 › catálogo — desktop › filtros na lateral, estado na URL, chip removível e voltar do navegador (1.8s)
+  ok 14 tests\e2e\catalogo.spec.ts:25:7 › catálogo — desktop › busca pelo formulário vai para /buscar?q= e resultado vazio oferece caminhos (2.0s)
+  ok 15 tests\e2e\catalogo.spec.ts:36:7 › catálogo — desktop › parâmetros inválidos não quebram a página (1.2s)
+  ok 16 tests\e2e\catalogo.spec.ts:43:7 › catálogo — desktop › categoria usa a mesma base (título, trilha, filtros) (1.4s)
+  ok 17 tests\e2e\catalogo.spec.ts:55:7 › catálogo — celular › gaveta de filtros: abre como diálogo, fecha com Esc e devolve o foco; sem overflow (1.2s)
+  ok 18 tests\e2e\catalogo.spec.ts:70:7 › catálogo — celular › aplicar filtro na gaveta fecha a gaveta e mostra o chip (1.5s)
+  ok 19 tests\e2e\checkout.spec.ts:36:7 › 24B.1 — carrinho (desktop) › vazio: mensagem útil, ver produtos, busca e atalho discreto para ajuda (1.1s)
+  ok 20 tests\e2e\checkout.spec.ts:44:7 › 24B.1 — carrinho (desktop) › A+C) 1 produto em pack: pacotes × total físico, sem 'Quantidade: 2' ambíguo (3.2s)
+  ok 21 tests\e2e\checkout.spec.ts:55:7 › 24B.1 — carrinho (desktop) › B+D) vários produtos; + / digitar mudam a quantidade pelo servidor; estoque insuficiente explica na linha; remover (5.3s)
+  ok 22 tests\e2e\checkout.spec.ts:74:7 › 24B.1 — checkout (desktop) › E) etapas: erros por campo com foco; voltar não apaga; revisão com valores do servidor e políticas (4.4s)
+  ok 23 tests\e2e\checkout.spec.ts:92:7 › 24B.1 — checkout (desktop) › G) CEP sem tabela: só aparece o que a integração devolve — nada vira 'grátis' por falta de cotação (3.6s)
+  ok 24 tests\e2e\checkout.spec.ts:108:7 › 24B.1 — checkout (desktop) › H) duplo clique em Finalizar cria UM pedido; recarregar a confirmação não duplica (4.6s)
+  ok 25 tests\e2e\checkout.spec.ts:123:7 › 24B.1 — checkout (desktop) › I) R-71: o link do pedido com cookie FABRICADO (só o UUID) não abre o pedido; o cookie emitido no checkout abre (8.5s)
+  ok 26 tests\e2e\checkout.spec.ts:147:7 › 24B.1 — celular › F) carrinho com barra de total; checkout com resumo compacto e total visível; 320 px sem overflow (5.9s)
+  ok 27 tests\e2e\checkout.spec.ts:173:9 › modo foco do checkout (desktop) › cabeçalho só com a marca e 'Compra segura'; rodapé curto em nova aba; fora do checkout tudo volta (2.9s)
+  ok 28 tests\e2e\checkout.spec.ts:173:9 › modo foco do checkout (celular) › cabeçalho só com a marca e 'Compra segura'; rodapé curto em nova aba; fora do checkout tudo volta (2.7s)
+  ok 29 tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO (6.0s)
+  ok 30 tests\e2e\conta.spec.ts:99:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (7.5s)
+  ok 31 tests\e2e\conta.spec.ts:117:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (2.5s)
+  ok 32 tests\e2e\conta.spec.ts:130:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (5.7s)
+  ok 33 tests\e2e\conta.spec.ts:164:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (4.0s)
+  ok 34 tests\e2e\conta.spec.ts:183:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (17.9s)
+  ok 35 tests\e2e\conta.spec.ts:255:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (5.1s)
+  ok 36 tests\e2e\conta.spec.ts:271:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (1.5s)
+  ok 37 tests\e2e\conta.spec.ts:281:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (10.0s)
+  ok 38 tests\e2e\conta.spec.ts:315:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (4.0s)
+  ok 39 tests\e2e\conta.spec.ts:327:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (3.6s)
+  ok 40 tests\e2e\fluxos-criticos.spec.ts:52:7 › loja: catálogo → carrinho → checkout → pedido › catálogo e página de produto, com preço do servidor e sem dado interno (2.8s)
+  ok 41 tests\e2e\fluxos-criticos.spec.ts:63:7 › loja: catálogo → carrinho → checkout → pedido › trocar de oferta atualiza o preço pelo servidor; adicionar ao carrinho (3.0s)
+  ok 42 tests\e2e\fluxos-criticos.spec.ts:78:7 › loja: catálogo → carrinho → checkout → pedido › checkout: cotação de frete no servidor e criação do pedido (4.2s)
+  ok 43 tests\e2e\fluxos-criticos.spec.ts:111:7 › loja: catálogo → carrinho → checkout → pedido › IDOR: o link do pedido sozinho não abre em outro navegador (1.3s)
+  ok 44 tests\e2e\fluxos-criticos.spec.ts:124:7 › loja: catálogo → carrinho → checkout → pedido › meus pedidos (sem conta): resposta neutra para e-mail certo ou errado; nada do pedido aparece sem o código (2.1s)
+  ok 45 tests\e2e\fluxos-criticos.spec.ts:139:5 › orçamento público: solicitar e acompanhar (2.8s)
+  ok 46 tests\e2e\fluxos-criticos.spec.ts:161:7 › painel administrativo › login e lista de pedidos mostra o pedido da loja (4.0s)
+  ok 47 tests\e2e\fluxos-criticos.spec.ts:170:7 › painel administrativo › importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica (5.0s)
+  ok 48 tests\e2e\fluxos-criticos.spec.ts:196:7 › painel administrativo › RBAC: operador de estoque não abre financeiro, importação nem integrações por URL direta (2.7s)
+  ok 49 tests\e2e\fluxos-criticos.spec.ts:211:7 › painel administrativo › HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece (3.0s)
+  ok 50 tests\e2e\fluxos-criticos.spec.ts:226:7 › painel administrativo › HUD no celular: menu vira gaveta e a tabela não estoura a tela (3.0s)
+  ok 51 tests\e2e\fluxos-criticos.spec.ts:243:7 › painel administrativo › sem sessão, qualquer rota do painel manda para o login (1.0s)
+  ok 52 tests\e2e\fluxos-criticos.spec.ts:251:5 › acessibilidade do painel: pular para o conteúdo, rótulos e situação com texto (3.1s)
+  ok 53 tests\e2e\fluxos-criticos.spec.ts:270:7 › 23B — autonomia do administrador › rascunho → publicado só pela interface: checklist, preço, medidas, estoque e foto (12.5s)
+  ok 54 tests\e2e\fluxos-criticos.spec.ts:326:7 › 23B — autonomia do administrador › frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis (5.5s)
+  ok 55 tests\e2e\fluxos-criticos.spec.ts:375:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja (4.4s)
+  ok 56 tests\e2e\fluxos-criticos.spec.ts:390:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso (9.5s)
+  ok 57 tests\e2e\fluxos-criticos.spec.ts:470:7 › 23B — autonomia do administrador › produto no celular: abas e formulários sem estouro horizontal (5.3s)
+  ok 58 tests\e2e\fluxos-criticos.spec.ts:488:7 › 23C.1 — visão geral e drill-down › card → detalhe: total do card = soma das linhas; pedido do detalhe abre (5.9s)
+  ok 59 tests\e2e\fluxos-criticos.spec.ts:505:7 › 23C.1 — visão geral e drill-down › filtros no detalhe e navegação por teclado até um card (11.1s)
+  ok 60 tests\e2e\fluxos-criticos.spec.ts:519:7 › 23C.1 — visão geral e drill-down › operação de hoje: pedido e item clicáveis; contexto do item sem endereço completo (3.8s)
+  ok 61 tests\e2e\fluxos-criticos.spec.ts:530:7 › 23C.1 — visão geral e drill-down › sem acesso financeiro: sem cards de faturamento e detalhe bloqueado por URL (1.9s)
+  ok 62 tests\e2e\fluxos-criticos.spec.ts:540:7 › 23C.1 — visão geral e drill-down › visão geral e operação no celular sem estouro horizontal (6.1s)
+  ok 63 tests\e2e\fluxos-criticos.spec.ts:555:7 › 23C.2 — analytics, funil e canais › visita real ao produto cria sessão pseudônima (httpOnly); Sec-GPC não cria nada (4.1s)
+  ok 64 tests\e2e\fluxos-criticos.spec.ts:571:7 › 23C.2 — analytics, funil e canais › navegador não fabrica compra: evento forjado é ignorado e o funil não muda (4.4s)
+  ok 65 tests\e2e\fluxos-criticos.spec.ts:585:7 › 23C.2 — analytics, funil e canais › visão geral → canal → detalhe; Mercado Livre sem métricas inventadas; etapa e comparação abrem (7.6s)
+  ok 66 tests\e2e\fluxos-criticos.spec.ts:606:7 › 23C.2 — analytics, funil e canais › aba Desempenho do produto abre com funil, estoque e vendas (5.2s)
+  ok 67 tests\e2e\fluxos-criticos.spec.ts:616:7 › 23C.2 — analytics, funil e canais › RBAC e celular: estoque não abre analytics nem canais; páginas cabem na tela (6.9s)
+  ok 68 tests\e2e\fluxos-criticos.spec.ts:633:5 › SEO com domínio provisório: robots bloqueia tudo e páginas privadas são noindex (1.5s)
+  ok 69 tests\e2e\manutencao.spec.ts:15:7 › manutenção — desktop › A) cliente leigo: categoria → sintomas (vários) → remover → voltar/avançar mantém tudo → revisão → enviado (7.3s)
+  ok 70 tests\e2e\manutencao.spec.ts:50:7 › manutenção — desktop › B) cliente técnico: palpite de peça é opcional e secundário, sem afirmar causa (1.9s)
+  ok 71 tests\e2e\manutencao.spec.ts:58:7 › manutenção — desktop › C) não sei o problema: um toque basta; erro do servidor volta à etapa certa sem perder dados (3.9s)
+  ok 72 tests\e2e\manutencao.spec.ts:76:7 › manutenção — desktop › foto inválida é recusada no navegador; vídeo não é oferecido como função falsa (2.7s)
+  ok 73 tests\e2e\manutencao.spec.ts:89:7 › manutenção — celular › cartões tocáveis, seleção e fluxo sem overflow (1.5s)
+  ok 74 tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas (37.7s)
+  ok 75 tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin (19.0s)
+  ok 76 tests\e2e\orcamento-admin.spec.ts:138:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos (10.7s)
+  ok 77 tests\e2e\orcamento-solicitar.spec.ts:20:5 › entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e edição pela revisão (8.5s)
+  ok 78 tests\e2e\orcamento-solicitar.spec.ts:98:5 › entrada por produto: contexto visível, sem pedir descrição de novo (4.6s)
+  ok 79 tests\e2e\orcamento-solicitar.spec.ts:111:5 › resposta perdida no envio: dados ficam, nova tentativa não duplica o pedido (7.1s)
+  ok 80 tests\e2e\orcamento-solicitar.spec.ts:133:5 › relatos de conserto acima do limite das observações: erro claro antes do envio, nada é apagado (3.1s)
+  ok 81 tests\e2e\pos-compra.spec.ts:57:7 › pós-compra — cliente › lista: cards entendidos em segundos (situação, pagamento, envio, itens, total, solicitação, ação certa) (6.0s)
+  ok 82 tests\e2e\pos-compra.spec.ts:71:7 › pós-compra — cliente › detalhes: aguardando pagamento, enviado com rastreio, enviado sem rastreio, entregue com documento — nada inventado (7.4s)
+  ok 83 tests\e2e\pos-compra.spec.ts:102:7 › pós-compra — cliente › solicitações: em análise visível sem nota interna; nova solicitação de cancelamento (clique duplo = uma); suporte contextual (13.7s)
+  ok 84 tests\e2e\pos-compra.spec.ts:147:7 › pós-compra — cliente › IDOR: outra conta não abre pedido, rastreio, documento nem solicitação da Elisa (7.1s)
+  ok 85 tests\e2e\pos-compra.spec.ts:165:7 › pós-compra — painel › fila de pós-venda com contador; detalhe com pedido, cliente, motivo, histórico; decidir não mexe no pedido (6.0s)
+  ok 86 tests\e2e\produto.spec.ts:12:5 › produto em rascunho e inexistente não abrem (404, sem indexação) (1.3s)
+  -  87 tests\e2e\produto.spec.ts:21:7 › página de produto — desktop › packs por rádio, quantidade no passo, CEP validado; exemplo não compra
+  -  88 tests\e2e\produto.spec.ts:61:7 › página de produto — desktop › teclado: setas trocam a embalagem
+  -  89 tests\e2e\produto.spec.ts:72:7 › página de produto — celular › sem overflow; compra, frete e ajuda acessíveis; sem barra fixa quando não há compra
+  ok 90 tests\e2e\r37.spec.ts:46:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Estamos confirmando seu pagamento' — nunca 'pague de novo', recusado ou erro interno (desktop e celular) (3.7s)
+  ok 91 tests\e2e\r37.spec.ts:63:7 › R-37 — cobrança com resultado não confirmado › painel: 'Resultado ainda não confirmado', sem cancelar, indicador na lista; atendimento só vê (6.8s)
+  ok 92 tests\e2e\r37.spec.ts:85:7 › R-37 — cobrança com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta e liga a MESMA cobrança; o cliente passa a ver o Pix dela (5.7s)
+  ok 93 tests\e2e\r37.spec.ts:105:7 › R-37 — cobrança com resultado não confirmado › exceções: pago SEM estoque bloqueia a expedição e pede ação; pago em pedido CANCELADO fica visível; cliente sem promessa de envio (19.1s)
+  ok 94 tests\e2e\r37.spec.ts:165:7 › R-37 — cobrança com resultado não confirmado › cliente: 'Verificar agora' consulta e converge sem gerar outra cobrança (5.4s)
+  ok 95 tests\e2e\r38.spec.ts:46:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › legado ambíguo pago e enviado + estornado com QR antigo — 1280px (3.2s)
+  ok 96 tests\e2e\r38.spec.ts:62:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › aguardando pagamento com Pix/boleto ESTORNADOS antes da aprovação — 1280px (3.1s)
+  ok 97 tests\e2e\r38.spec.ts:46:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › legado ambíguo pago e enviado + estornado com QR antigo — 390px (3.1s)
+  ok 98 tests\e2e\r38.spec.ts:62:9 › R-38 — pedido já pago/estornado nunca oferece pagamento (cliente, desktop e celular) › aguardando pagamento com Pix/boleto ESTORNADOS antes da aprovação — 390px (2.5s)
+  ok 99 tests\e2e\stage25.spec.ts:58:7 › Etapa 25 — cliente › rastreio real com eventos; sem provider/falha: só o código, nada inventado, nada técnico (4.3s)
+  ok 100 tests\e2e\stage25.spec.ts:76:7 › Etapa 25 — cliente › devolução: etapas reais, o que depende do cliente, etiqueta privada, recebimento parcial, reembolso real (7.0s)
+  ok 101 tests\e2e\stage25.spec.ts:103:7 › Etapa 25 — cliente › fotos: cliente anexa na PRÓPRIA devolução; outra conta não vê pedido, etiqueta nem foto (IDOR) (10.7s)
+  ok 102 tests\e2e\stage25.spec.ts:127:7 › Etapa 25 — painel › fila: 'precisa de ação' e devoluções; hold de expedição explicado no pedido; executar cancelamento com estorno de teste (10.8s)
+  ok 103 tests\e2e\stage25.spec.ts:147:7 › Etapa 25 — painel › devolução ponta a ponta: autorizar → envio manual → receber (divergência) → inspecionar → reembolsar; CSRF (11.8s)
+  ok 104 tests\e2e\stage26.spec.ts:55:7 › Etapa 26 — cliente › Minha Conta → Atendimento → nova conversa (tipo → assunto → pedido → mensagem → anexo) → detalhe; clique duplo = UM (7.3s)
+  ok 105 tests\e2e\stage26.spec.ts:85:7 › Etapa 26 — cliente › equipe respondeu → indicador → abre (lê) → responde; resolvido: 'ainda preciso de ajuda' reabre (9.2s)
+  ok 106 tests\e2e\stage26.spec.ts:122:7 › Etapa 26 — cliente › anexos e caracteres especiais: XSS aparece como TEXTO e não executa; nome de arquivo longo quebra (3.5s)
+  ok 107 tests\e2e\stage26.spec.ts:142:7 › Etapa 26 — cliente › suporte contextual: pedido (continua atendimento existente / abre novo já com o pedido) e devolução (5.8s)
+  ok 108 tests\e2e\stage26.spec.ts:166:7 › Etapa 26 — segurança › IDOR (caso e anexo), CSRF, mass assignment e XSS pela rota; conta errada vê em qual conta está (4.5s)
+  ok 109 tests\e2e\stage26.spec.ts:188:7 › Etapa 26 — segurança › papel sem permissão de suporte não entra no atendimento do painel nem baixa anexo (1.7s)
+  ok 110 tests\e2e\stage26.spec.ts:198:7 › Etapa 26 — painel › fila → caso → contexto → responde → nota interna → atribui → resolve; nota não aparece para o cliente (15.4s)
+  ok 111 tests\e2e\stage26.spec.ts:239:7 › Etapa 26 — painel › casos de revisão: com devolução, com anexo, com nota interna; Visão Geral mostra 'aguardando a equipe' (4.0s)
+  ok 112 tests\e2e\stage26a.spec.ts:44:7 › 26A.2 — conversa de ida e volta › CLIENTE abre conversa: Minha Conta → Atendimento → Nova conversa → Reclamação → Entrega → pedido → mensagem → enviar (3.7s)
+  ok 113 tests\e2e\stage26a.spec.ts:63:7 › 26A.2 — conversa de ida e volta › ADMIN vê na fila 'Precisa responder' com prioridade CALCULADA e motivo; responde → vai para 'Aguardando cliente' (7.0s)
+  ok 114 tests\e2e\stage26a.spec.ts:84:7 › 26A.2 — conversa de ida e volta › CLIENTE vê a resposta ('Equipe Infinity', 'Aguardando sua resposta') e responde de novo (4.4s)
+  ok 115 tests\e2e\stage26a.spec.ts:100:7 › 26A.2 — conversa de ida e volta › ADMIN vê a conversa voltar para 'Precisa responder' (relógio recomeçou) (4.0s)
+  ok 116 tests\e2e\stage26a.spec.ts:112:7 › 26A.2 — prioridade: cenários e segurança › fila mostra Urgente (espera) antes de Alta; elevação manual explica quem/por quê; cliente não manipula pela rota (8.4s)
+  ok 117 tests\e2e\stage26c3.spec.ts:38:7 › 26C.3 — estorno com resultado não confirmado › resposta perdida: 'resultado ainda não confirmado', valor reservado, sem estorno duplicado, indicador no painel (7.7s)
+  ok 118 tests\e2e\stage26c3.spec.ts:76:7 › 26C.3 — estorno com resultado não confirmado › cliente vê 'em processamento' — nunca 'concluído' — enquanto não há confirmação (4.3s)
+  ok 119 tests\e2e\stage26c3.spec.ts:89:7 › 26C.3 — estorno com resultado não confirmado › Atendimento não executa nem verifica estorno (a ação não aparece) (2.8s)
+  ok 120 tests\e2e\stage26c3.spec.ts:100:7 › 26C.3 — estorno com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta: sem prova de identidade continua reservado, sem novo estorno (4.4s)
+
+  3 skipped
+  117 passed (11.3m)

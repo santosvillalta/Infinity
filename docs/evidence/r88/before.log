@@ -1,0 +1,366 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r88-code-attempt-cap.test.ts
+◇ injected env (7) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+
+stdout | tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > o e-mail não é gravado na contagem (só um HMAC de 64 caracteres)
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+
+stdout | tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts (13 tests | 13 failed) 10282ms
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição de senha: o código CERTO, emitido antes do teto, é recusado (`locked`) e a senha não muda 1094ms
+     → expected { ok: true } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > confirmação de e-mail: idem — o código do mesmo navegador não confirma depois do teto 511ms
+     → expected { ok: true, …(2) } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de pedido: o e-mail do pedido e um e-mail qualquer chegam ao `locked` do MESMO jeito (sem oráculo) 732ms
+     → expected { ok: true, …(1) } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamento: destinatário e não destinatário chegam ao `locked` do mesmo jeito 638ms
+     → expected { ok: true, …(2) } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição para e-mail SEM conta chega ao `locked` como o de uma conta (sem oráculo de cadastro) 378ms
+     → expected { ok: false, reason: 'invalid' } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > a soma é por finalidade e acaba com a janela de 24 h 767ms
+     → expected { ok: false, reason: 'invalid' } to deeply equal { ok: false, reason: 'locked' }
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha 508ms
+     → 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > o e-mail não é gravado na contagem (só um HMAC de 64 caracteres) 7ms
+     → 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10 413ms
+     → 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+   × R-88 — teto diário de códigos por endereço > consulta de pedido: a partir do 21º pedido de código no dia, nada é emitido nem enviado; a resposta não muda 751ms
+     → expected 25 to be undefined // Object.is equality
+   × R-88 — teto diário de códigos por endereço > login de conta não confirmada (quem sabe a senha) recebe `limited` quando o teto do dia acabou 82ms
+     → expected 1 to be undefined // Object.is equality
+   × R-88 — login de conta não confirmada não emite código a cada vez > mesmo navegador com o código ainda válido: reaproveita (nenhum e-mail novo, mesmo bilhete) 124ms
+     → expected { status: 'unverified', …(1) } to match object { status: 'unverified', …(1) }
+(2 matching properties omitted from actual)
+   × R-88 — login de conta não confirmada não emite código a cada vez > outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio) 273ms
+     → expected [ 'unverified', 'unverified', …(2) ] to deeply equal [ 'unverified', 'unverified', …(2) ]
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição de senha: o código CERTO, emitido antes do teto, é recusado (`locked`) e a senha não muda
+AssertionError: expected { ok: true } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "locked",
++   "ok": true,
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:124:34
+    122|     const f = resetFlow(email);
+    123|     const live = await lockWithLiveCode(f);
+    124|     expect(await f.verify(live)).toEqual({ ok: false, reason: "locked"…
+       |                                  ^
+    125|     reset(email);
+    126|     expect((await Auth.logInWithPassword({ email, password: SENHA }, {…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > confirmação de e-mail: idem — o código do mesmo navegador não confirma depois do teto
+AssertionError: expected { ok: true, …(2) } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "locked",
++   "customerId": "74beff8d-3b88-41cd-8aa2-c4e0e9ee15a5",
++   "ok": true,
++   "session": Object {
++     "expiresAt": 2026-11-09T21:35:12.503Z,
++     "token": "gT2cZzgdQEw8WkdZjqUV1Gf7R4-M6Zo0tovQTD03ppo",
++   },
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:145:34
+    143|     const live = f.last()!;
+    144|     expect(await f.verify(other(live))).toMatchObject({ ok: false, rea…
+    145|     expect(await f.verify(live)).toEqual({ ok: false, reason: "locked"…
+       |                                  ^
+    146|     expect((await db.customer.findUniqueOrThrow({ where: { email }, se…
+    147|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de pedido: o e-mail do pedido e um e-mail qualquer chegam ao `locked` do MESMO jeito (sem oráculo)
+AssertionError: expected { ok: true, …(1) } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "locked",
++   "ok": true,
++   "orderId": "05cb8770-fdea-45c6-8a67-6ff9f4c897b6",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:153:37
+    151|     const real = lookupFlow(email, numero);
+    152|     const live = await lockWithLiveCode(real);
+    153|     expect(await real.verify(live)).toEqual({ ok: false, reason: "lock…
+       |                                     ^
+    154| 
+    155|     const alheio = lookupFlow("r88-nao-e-o-dono@exemplo.com", numero);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamento: destinatário e não destinatário chegam ao `locked` do mesmo jeito
+AssertionError: expected { ok: true, …(2) } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+-   "ok": false,
+-   "reason": "locked",
++   "ok": true,
++   "quoteId": "ffd5114a-47b2-448b-86a9-35379ccb5d1c",
++   "recipient": "r88-orcamento@exemplo.com",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:168:37
+    166|     const real = quoteFlow(email, numero);
+    167|     const live = await lockWithLiveCode(real);
+    168|     expect(await real.verify(live)).toEqual({ ok: false, reason: "lock…
+       |                                     ^
+    169|     const alheio = quoteFlow("r88-orcamento-alheio@exemplo.com", numer…
+    170|     await wrong(alheio, 10);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição para e-mail SEM conta chega ao `locked` como o de uma conta (sem oráculo de cadastro)
+AssertionError: expected { ok: false, reason: 'invalid' } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+    "ok": false,
+-   "reason": "locked",
++   "reason": "invalid",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:177:38
+    175|     const f = resetFlow("r88-sem-conta@exemplo.com");
+    176|     await wrong(f, 10);
+    177|     expect(await f.verify("123456")).toEqual({ ok: false, reason: "loc…
+       |                                      ^
+    178|   });
+    179| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > a soma é por finalidade e acaba com a janela de 24 h
+AssertionError: expected { ok: false, reason: 'invalid' } to deeply equal { ok: false, reason: 'locked' }
+
+- Expected
++ Received
+
+  Object {
+    "ok": false,
+-   "reason": "locked",
++   "reason": "invalid",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:184:38
+    182|     const q = quoteFlow(email, orc);
+    183|     await wrong(q, 10);
+    184|     expect(await q.verify("123456")).toEqual({ ok: false, reason: "loc…
+       |                                      ^
+    185|     // outra finalidade, mesmo e-mail: segue normal
+    186|     const p = lookupFlow(email, pedido);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ failures tests/db/r88-code-attempt-cap.test.ts:38:4
+     36| const reset = (email: string) => Auth.resetCustomerAuthLimitsForTests(…
+     37| const failures = async (purpose: string) =>
+     38|   (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM …
+       |    ^
+     39| const futuro = () => new Date(Date.now() + 5 * 86_400_000);
+     40| const MAX = customerAccount.code.maxAttempts;   // 5 por código
+ ❯ tests/db/r88-code-attempt-cap.test.ts:199:66
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > o e-mail não é gravado na contagem (só um HMAC de 64 caracteres)
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/r88-code-attempt-cap.test.ts:207:18
+    205| 
+    206|   it("o e-mail não é gravado na contagem (só um HMAC de 64 caracteres)…
+    207|     const rows = await db.$queryRaw<Record<string, unknown>[]>`SELECT …
+       |                  ^
+    208|     expect(rows.length).toBeGreaterThan(0);
+    209|     for (const r of rows) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10
+PrismaClientKnownRequestError: 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `42P01`. Message: `relation "access_code_failures" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ failures tests/db/r88-code-attempt-cap.test.ts:38:4
+     36| const reset = (email: string) => Auth.resetCustomerAuthLimitsForTests(…
+     37| const failures = async (purpose: string) =>
+     38|   (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM …
+       |    ^
+     39| const futuro = () => new Date(Date.now() + 5 * 86_400_000);
+     40| const MAX = customerAccount.code.maxAttempts;   // 5 por código
+ ❯ tests/db/r88-code-attempt-cap.test.ts:218:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — teto diário de códigos por endereço > consulta de pedido: a partir do 21º pedido de código no dia, nada é emitido nem enviado; a resposta não muda
+AssertionError: expected 25 to be undefined // Object.is equality
+
+- Expected: 
+undefined
+
++ Received: 
+25
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:234:69
+    232|     }
+    233|     await flush();
+    234|     expect(await db.customerAccessCode.count({ where: { email } })).to…
+       |                                                                     ^
+    235|     expect(mails(email, /código/i).length).toBe(customerAccount.code.m…
+    236|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — teto diário de códigos por endereço > login de conta não confirmada (quem sabe a senha) recebe `limited` quando o teto do dia acabou
+AssertionError: expected 1 to be undefined // Object.is equality
+
+- Expected: 
+undefined
+
++ Received: 
+1
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:244:69
+    242|     for (let i = 1; i < customerAccount.code.maxIssuedPerDay; i++) { r…
+    243|     await flush();
+    244|     expect(await db.customerAccessCode.count({ where: { email } })).to…
+       |                                                                     ^
+    245|     reset(email);
+    246|     expect(await Auth.logInWithPassword({ email, password: SENHA }, { …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — login de conta não confirmada não emite código a cada vez > mesmo navegador com o código ainda válido: reaproveita (nenhum e-mail novo, mesmo bilhete)
+AssertionError: expected { status: 'unverified', …(1) } to match object { status: 'unverified', …(1) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "status": "unverified",
+    "ticket": Object {
+-     "token": "sh-V7onfOAWGZ3c_cz146i-Jh_oOv4lKwHJA_sQuyug",
++     "token": "UVNVUimn104-_y3kb4tP7fA5sAR58_azvynNHOWz8r0",
+    },
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:260:17
+    258|       reset(email);
+    259|       const r = await Auth.logInWithPassword({ email, password: SENHA …
+    260|       expect(r).toMatchObject({ status: "unverified", ticket: { token:…
+       |                 ^
+    261|     }
+    262|     await flush();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/13]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — login de conta não confirmada não emite código a cada vez > outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio)
+AssertionError: expected [ 'unverified', 'unverified', …(2) ] to deeply equal [ 'unverified', 'unverified', …(2) ]
+
+- Expected
++ Received
+
+  Array [
+    "unverified",
+    "unverified",
+    "unverified",
+-   "limited",
++   "unverified",
+  ]
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:279:21
+    277|     }
+    278|     await flush();
+    279|     expect(results).toEqual(["unverified", "unverified", "unverified",…
+       |                     ^
+    280|     expect(mails(email, /Confirme/).length).toBe(antes + 3);
+    281|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/13]⎯
+
+ Test Files  1 failed (1)
+      Tests  13 failed (13)
+   Start at  18:35:03
+   Duration  14.99s (transform 1.45s, setup 28ms, collect 4.30s, tests 10.28s, environment 0ms, prepare 146ms)
+

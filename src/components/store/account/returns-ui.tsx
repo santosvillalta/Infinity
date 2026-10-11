@@ -7,7 +7,7 @@ import { dateBR } from "./order-ui";
  * Devolução para o CLIENTE (Etapa 25) — componente de servidor: só dados do DTO público. Etapas reais (✓ feito,
  * ● atual, ○ a seguir) sempre com texto; envio reverso separado do envio original; etiqueta só se EXISTE de verdade.
  */
-export function ReturnCard({ r, instructions, orderNumber }: { r: PublicReturn; instructions: string | null; orderNumber?: string }) {
+export function ReturnCard({ r, instructions, orderNumber, supportHref }: { r: PublicReturn; instructions: string | null; orderNumber?: string; supportHref?: string }) {
   return (<div className="rounded-xl border border-st-line p-4 text-sm" data-testid="devolucao">
     <p className="flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 font-medium"><PackageOpen className="h-4 w-4" aria-hidden />{r.label}</span></p>
     <p className="mt-1 text-st-muted">{r.hint}</p>
@@ -22,7 +22,10 @@ export function ReturnCard({ r, instructions, orderNumber }: { r: PublicReturn; 
 
     {!r.cancelled && r.status === "authorized" && !r.shipment && (instructions
       ? <div className="mt-3 rounded-lg bg-st-soft p-3"><p className="font-medium">Como enviar o produto</p><p className="mt-1 whitespace-pre-line">{instructions}</p></div>
-      : <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio. Se preferir, fale com o atendimento logo abaixo.</p>)}
+      : supportHref
+        // página pública do pedido (conferência do delta do PR #38, B-2): não há atendimento "logo abaixo" — link para o Atendimento
+        ? <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio, no e-mail da compra. Se preferir, fale com o <a href={supportHref} className="font-medium underline underline-offset-4">atendimento</a>.</p>
+        : <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio. Se preferir, fale com o atendimento logo abaixo.</p>)}
 
     {r.shipment && <div className="mt-3 rounded-lg border border-st-line p-3">
       <p className="flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Envio da devolução · {r.shipment.provider}{r.shipment.service ? ` · ${r.shipment.service}` : ""}</p>

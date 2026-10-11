@@ -86,7 +86,7 @@ pedido ──1:N── checkout_sessions (uma preferência por sessão; no máxi
 | Estado | Significa | Bloqueia outra sessão e a cobrança direta | Link |
 |---|---|---|---|
 | `creating` | gravada ANTES do POST (POST único, sem reenvio) | sim | não |
-| `open` | preferência criada; conta (`collector_id`) e site conferidos | sim | só antes do fim do prazo e com host aceito |
+| `open` | preferência criada; conta (`collector_id`) e site conferidos | sim | só antes do fim do prazo, com host aceito e **sem cobrança em andamento** (R-89) |
 | `term_elapsed` | prazo passou — fato de RELÓGIO; ainda pode receber pagamento (K2) | sim | não |
 | `unknown` | resultado da criação desconhecido | sim | não |
 | `env_mismatch` | preferência criada, mas conta/site/ambiente/link divergente ou não verificável (na criação OU observado depois numa busca/cobrança). Não é falha definitiva | sim | nunca |
@@ -98,8 +98,9 @@ Transições (trigger `checkout_session_guard`, versão da 17): `creating → op
 `env_mismatch → closed_proven`. Proibido: `unknown → failed`, voltar a `open`, mudar identidade/valor/chave/referência/
 ambiente esperado/prazo, trocar a preferência, apagar.
 
-**Abertura** (`openCheckoutSession`): sob `FOR UPDATE` do pedido — sessão que bloqueia → devolve ESSA (sem POST); cobrança
-direta viva → recusa; estoque revalidado (reserva ativa ou realocada, sem extensão); grava `creating` com
+**Abertura** (`openCheckoutSession`): sob `FOR UPDATE` do pedido — sessão que bloqueia → devolve ESSA (sem POST; sem link
+se houver cobrança em andamento, R-89); cobrança em andamento (pagamento vivo ou cobrança retida não recusada/cancelada) →
+recusa; estoque revalidado (reserva ativa ou realocada, sem extensão); grava `creating` com
 `idempotency_key = cps-<id>` e `external_reference = INFS-<nº>-<id>`. Depois: `GET /users/me` = conta esperada (senão
 `failed`, nada enviado) → UM `POST /checkout/preferences` → conferência. Timeout/5xx/qualquer HTTP de erro/2xx ilegível =
 `unknown`; só `not_sent_*` (DNS, conexão recusada/não estabelecida, TLS) = `failed`.
@@ -290,7 +291,8 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 | `tests/db/checkout-pro-rollback.test.ts` (3) | 19 → 18 → 17 → 16 fail-closed (19 recusa com disputa aberta) e reaplicação |
 | `tests/e2e/checkout-pro.spec.ts` (4, suíte `checkout-pro`) | Checkout Pro LIGADO com gateway de TESTE: jornada desktop e celular (abrir, navegação ao Mercado Pago interceptada, retorno `approved` forjado com cobrança pendente não confirma, aprovação real confirma uma vez, replay); sessão incerta sem nova tentativa nem POST novo; painel |
 | `src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts` (28) | corpo da preferência, sem retry, classificação, paginação/teto/lista incompleta, parsing estrito, minimização, hosts |
-| `src/components/store/__tests__/checkout-pro-box.test.ts` (9) | cliente nunca recebe "pagar de novo" com sessão incerta; link só quando entregue |
+| `src/components/store/__tests__/checkout-pro-box.test.ts` (12) | cliente nunca recebe "pagar de novo" com sessão incerta ou cobrança em andamento (R-89: viva × retida); link só quando entregue |
+| `tests/db/r89-no-second-charge.test.ts` (8) | R-89: com Pix pendente, cartão em análise ou cobrança retida, nem a página nem a reabertura entregam o link; sessão nova recusada; com viva e retida juntas, vale a retida |
 
 **Mutações verificadas** (cada uma derruba ao menos um teste): guarda de regressão desligada; `charged_back → chargeback`;
 sem conferência de valor; sem conferência de conta; cobrança direta liberada com o Checkout Pro ligado; correlação ignorada;

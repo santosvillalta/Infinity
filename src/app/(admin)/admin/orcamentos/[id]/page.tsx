@@ -11,6 +11,7 @@ import { addItemAction, updateItemAction, removeItemAction, termsAction, statusA
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
 import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from "@config/maintenance";
+import { toCivilDate } from "@/lib/dates";
 
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const NEXT: QuoteStatus[] = ["in_progress", "sent", "rejected", "expired"];
@@ -117,10 +118,10 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Condições">
-          <form action={termsAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end"><H />
+          <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Frete (R$)" hint="vazio = a combinar"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? q.validUntil.toISOString().slice(0, 10) : ""} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
         </Section>
@@ -131,7 +132,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           <dl className="grid gap-1.5 text-sm">
             <div className="flex justify-between gap-2"><dt className="text-ad-muted">Itens</dt><dd className="tabular-nums">{formatBRL(q.totals.subtotalCents)}</dd></div>
             <div className="flex justify-between gap-2"><dt className="text-ad-muted">Desconto</dt><dd className="tabular-nums text-ad-success">− {formatBRL(q.totals.discountCents)}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ad-muted">Frete</dt><dd className="tabular-nums">{q.shippingCents == null ? "a combinar" : formatBRL(q.totals.shippingCents)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-ad-muted">Frete</dt><dd className={q.shippingCents == null ? "text-ad-warning" : "tabular-nums"}>{q.shippingCents == null ? "não definido" : formatBRL(q.totals.shippingCents)}</dd></div>
             <div className="mt-1 flex justify-between gap-2 border-t border-ad-line pt-2 text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{q.totals.totalCents != null ? formatBRL(q.totals.totalCents) : "—"}</dd></div>
           </dl>
           {q.totals.pendingItems > 0 && <p className="mt-2 text-xs text-ad-warning">Total incompleto: {q.totals.pendingItems} item(ns) sem preço.</p>}
@@ -140,6 +141,8 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
 
         <Section title="Próximo passo" className="mt-0">
           {moves.length === 0 && <p className="text-sm text-ad-muted">{q.status === "converted" ? "Orçamento já virou pedido." : q.status === "accepted" ? "Cliente aceitou — converta em pedido abaixo." : "Nenhuma ação disponível."}</p>}
+          {/* R-73(e): o envio exige o frete (o servidor recusa sem ele); o aviso evita a ida e volta */}
+          {moves.includes("sent") && q.shippingCents == null && <p className="mb-2 text-xs text-ad-warning" data-testid="falta-frete">Falta definir o frete para enviar.</p>}
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
               <form key={s} action={statusAction}><H /><input type="hidden" name="status" value={s} />
