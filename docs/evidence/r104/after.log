@@ -1,0 +1,108 @@
+# R-104 — depois; só as suítes afetadas, uma por vez (Windows)
+=== tests/db/r104-account-guest-data.test.ts
+ ✓ tests/db/r104-account-guest-data.test.ts (6 tests) 4843ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele 591ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados) 401ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda 393ms
+      Tests  6 passed (6)
+=== tests/db/customer-account.test.ts
+ ✓ tests/db/customer-account.test.ts (17 tests) 10434ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 327ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 409ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 742ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 846ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 512ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 366ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 451ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 396ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1029ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 481ms
+      Tests  17 passed (17)
+=== tests/db/r87-guest-orders.test.ts
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 18144ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 654ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta) 894ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 801ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 775ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 595ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 521ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 2310ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 858ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 1027ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 591ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 1029ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 2025ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 1233ms
+      Tests  19 passed (19)
+=== tests/db/r87-delta-review.test.ts
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 7817ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 607ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1257ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 962ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 1213ms
+      Tests  4 passed (4)
+=== tests/db/hardening.test.ts
+ ✓ tests/db/hardening.test.ts (11 tests) 9207ms
+   ✓ Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança 468ms
+   ✓ Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez) 544ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa) 645ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado 684ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2) 724ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso 413ms
+   ✓ Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão 852ms
+   ✓ Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado 653ms
+   ✓ Etapa 21 — varredura de vazamento nas respostas públicas > confirmação do pedido, estado do pagamento e consulta do cliente não trazem campo interno 493ms
+      Tests  11 passed (11)
+=== tests/db/sec01-review.test.ts
+→ 11   await tx.auditLog.create(
+ ✓ tests/db/sec01-review.test.ts (30 tests) 17923ms
+   ✓ F1 — cota por orçamento só depois da autorização > muitas chamadas SEM prova (vários IPs) não bloqueiam o dono, que responde de outro IP 515ms
+   ✓ F1 — cota por orçamento só depois da autorização > a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado 690ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > emissões concorrentes para orçamentos distintos do mesmo e-mail deixam exatamente 1 código ativo (repetido) 3790ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > pedir × validar concorrentes: nunca há dois códigos ativos e o resultado é um dos dois serializados 1385ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > admin lê 'enviado'; cliente aceita; converte; admin retoma a decisão antiga → conflito, convertido e vínculo intactos 482ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > conversão concorrente com recusa: a recusa entra antes → conversão desfeita inteira (sem pedido, sem reserva) 307ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > três execuções simultâneas do job → uma expiração, uma auditoria; resposta × expiração → um vencedor coerente 828ms
+   ✓ F5 — interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed) mantém o acesso público FECHADO > fechado: pedir/validar/ver/responder recusam, inclusive com permissão válida ou conta; painel segue funcionando 336ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre) 1108ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > permissão JÁ emitida é revogada pela troca (ver e responder); a do novo destinatário funciona 382ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre 783ms
+      Tests  30 passed (30)
+=== tests/db/auth.test.ts
+ ✓ tests/db/auth.test.ts (5 tests) 3400ms
+   ✓ Etapa 6 — login > rate limit: 11ª tentativa do mesmo ip+e-mail é bloqueada mesmo com senha certa 396ms
+      Tests  5 passed (5)
+=== tests/db/stage26a-auth.test.ts
+ ✓ tests/db/stage26a-auth.test.ts (12 tests) 11750ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > sem proxy confiável (padrão): 20 falhas com um XFF diferente a cada vez → conta em espera, até com a senha certa 664ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > mesma origem real atrás do proxy: XFF 1.1.1.1 / 2.2.2.2 / 3.3.3.3 contam no MESMO limite de IP+conta 370ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > o dono já entrou de uma origem; depois do ataque, forjar essa origem NÃO libera a conta 687ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > vários atacantes (origens reais diferentes) contra a MESMA conta → proteção por conta 618ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > uma origem real contra MUITAS contas → barrada pelo limite de IP para qualquer conta; outra origem segue 869ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > IP desconhecido NÃO vira balde comum: falhas numa conta não bloqueiam outra conta nem outros visitantes 988ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > conta inexistente e existente: mesmas respostas (inválido; depois o mesmo 'em espera') 1148ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > e-mail normalizado: ADMIN@Infinity.Local e admin@infinity.local contam juntos 767ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > atacante que só sabe o e-mail: a espera EXPIRA sozinha (15 min) e o dono entra com a senha certa; nada fica gravado 613ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > login legítimo sem ataque funciona com e sem IP confiável; logins certos repetidos não bloqueiam a origem 1267ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > bloqueio é auditado UMA vez por janela, não a cada tentativa (atacante não enche a auditoria) 642ms
+      Tests  12 passed (12)
+
+## E2E da conta (servidor de produção local, banco recriado com as fixtures do E2E)
+◇ injected env (5) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+Running 11 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+  ok 1 tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO (8.1s)
+  ok 2 tests\e2e\conta.spec.ts:99:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (6.7s)
+  ok 3 tests\e2e\conta.spec.ts:117:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (2.4s)
+  ok 4 tests\e2e\conta.spec.ts:130:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (5.0s)
+  ok 5 tests\e2e\conta.spec.ts:164:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (3.6s)
+  ok 6 tests\e2e\conta.spec.ts:183:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (14.4s)
+  ok 7 tests\e2e\conta.spec.ts:255:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (3.5s)
+  ok 8 tests\e2e\conta.spec.ts:271:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (1.3s)
+  ok 9 tests\e2e\conta.spec.ts:281:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (6.1s)
+  ok 10 tests\e2e\conta.spec.ts:315:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (3.7s)
+  ok 11 tests\e2e\conta.spec.ts:327:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (3.4s)
+
+  11 passed (1.0m)

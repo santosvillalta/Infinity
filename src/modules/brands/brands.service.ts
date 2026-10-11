@@ -4,6 +4,8 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { brandInputSchema } from "@/modules/products/products.schema";
+import { visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
+import { ProductStatus } from "@/generated/prisma/enums";
 
 export async function listBrands(user: SessionUser) {
   requirePermission(user, "products.read");
@@ -25,6 +27,12 @@ export async function updateBrand(user: SessionUser, id: string, raw: unknown) {
   const input = brandInputSchema.partial().parse(raw);
   const before = await db.brand.findUnique({ where: { id } });
   if (!before) throw new NotFoundError("Marca");
+  // marca de produto NA LOJA não recebe nome provisório: o cliente veria (mesma regra de updateProduct)
+  const found = visiblePlaceholders({ brandName: input.name });
+  if (found.length) {
+    const naLoja = await db.product.count({ where: { brandId: id, status: ProductStatus.active } });
+    if (naLoja) throw new ValidationError(`Esta marca está em ${naLoja} produto${naLoja > 1 ? "s" : ""} na loja e o cliente veria o texto provisório: ${placeholderSentence(found)}. Troque pelo nome definitivo antes de salvar.`, "name");
+  }
   return db.$transaction(async (tx) => {
     const b = await tx.brand.update({ where: { id }, data: input });
     await audit({ actorType: "user", actorId: user.id, action: "brand.updated", entityType: "brand", entityId: id, before, after: input }, tx);

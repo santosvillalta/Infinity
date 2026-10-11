@@ -52,3 +52,11 @@ código (`cdfb3eb`).
 Capturas refeitas, com as novas (destino do aviso, mensagem do WhatsApp com o e-mail mascarado e os textos da loja), em
 `coordenacao/capturas/55/` (índice no `LEIA-ME.md`). E2E não rodado localmente: os seletores dos E2E de orçamento não usam os
 textos trocados; o CI prova.
+
+## Incorporação da `main` `f3364a5` (#52 B7, #45, #53), em 11/10
+- **Código:** o `getQuote` mesclou sozinho e ficou com as duas mudanças: só lê, com a conta única `computeQuoteTotals` (B7 do
+  #52), e devolve a situação do aviso (`quoteNoticeState`, B-10).
+- **Registro:** MEDIUM 29 (os 28 da `main` mais o R-111); LOW 41 (o da `main`); a nota "Não entram" é a da `main`; seções do R-110
+  (#53) e do R-111 (este PR) mantidas.
+- `merge-main-f3364a5-after.log`: typecheck e lint sem erros; unidade e estático 22/22; banco, um arquivo por vez, **144/144** (B-10,
+  orçamentos com o B7, R-102, SEC-01 e SEC-01B).

@@ -6,12 +6,40 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { findAdminProductById, listAdminProducts, skuExists, slugExists } from "./products.repo";
 import { productInputSchema, productUpdateSchema, offerInputSchema, aliasInputSchema, bundleItemInputSchema, productListFilterSchema, type ProductInput, type ProductUpdate, type OfferInput } from "./products.schema";
 import { ProductStatus } from "@/generated/prisma/enums";
-import { isRealText } from "@/lib/text";
+import { findPlaceholder, isRealText } from "@/lib/text";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { publicOfferPrice } from "@/modules/pricing/pricing.service";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
+
+/**
+ * Texto provisório ([CONFIRMAR_…], [CONFIGURAR_…], [TITULO_INCOMPLETO]) nos campos que o CLIENTE vê. Regra de publicação:
+ * produto com marcador aqui não vai para a loja (`publicationChecklist`) e, se já está nela, não recebe marcador novo
+ * (`updateProduct`, `addOffer`/`updateOffer` e, na marca, `updateBrand`). A descrição longa fica de fora de propósito: a loja nunca a exibe com marcador (`toParagraphs`) e o
+ * catálogo inicial a preenche com [CONFIGURAR_DESCRICAO] — ela continua como item recomendado do checklist.
+ */
+type VisibleText = { name?: string | null; shortDescription?: string | null; technicalHtml?: string | null; warrantyText?: string | null;
+  seoTitle?: string | null; seoDescription?: string | null; brandName?: string | null; offerLabels?: string[] };
+const VISIBLE_FIELDS: [keyof Omit<VisibleText, "offerLabels">, string][] = [["name", "Nome"], ["brandName", "Marca"], ["shortDescription", "Resumo"],
+  ["technicalHtml", "Especificações técnicas"], ["warrantyText", "Garantia"], ["seoTitle", "Título para buscadores"], ["seoDescription", "Descrição para buscadores"]];
+export function visiblePlaceholders(t: VisibleText): { field: string; text: string }[] {
+  const out = VISIBLE_FIELDS.flatMap(([k, field]) => { const text = findPlaceholder(t[k]); return text ? [{ field, text }] : []; });
+  for (const l of t.offerLabels ?? []) { const text = findPlaceholder(l); if (text) out.push({ field: "Opção de venda", text }); }
+  return out;
+}
+/** "Marca “[CONFIRMAR_MARCA_DH]”, Resumo “[…]”" — o que o painel mostra ao recusar. */
+export const placeholderSentence = (found: { field: string; text: string }[]) => found.map((f) => `${f.field} “${f.text}”`).join(", ");
+const onStoreError = (found: { field: string; text: string }[], field: string) =>
+  new ValidationError(`Este produto está na loja e o cliente veria o texto provisório: ${placeholderSentence(found)}. Troque pelo texto definitivo antes de salvar.`, field);
+
+/** Opção de venda ATIVA de produto NA LOJA não recebe rótulo provisório (criar, renomear ou reativar). */
+async function assertOfferLabelOnStore(productId: string, label: string) {
+  const found = visiblePlaceholders({ offerLabels: [label] });
+  if (!found.length) return;
+  const p = await db.product.findUnique({ where: { id: productId }, select: { status: true } });
+  if (p?.status === ProductStatus.active) throw onStoreError(found, "label");
+}
 
 export async function listProducts(user: Actor, rawFilter: unknown) {
   requirePermission(user, "products.read");
@@ -73,6 +101,13 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
   const before = await findAdminProductById(id);
   if (!before) throw new NotFoundError("Produto");
   if (patch.slug && (await slugExists(patch.slug, id))) throw new ConflictError(`Slug ${patch.slug} já existe`, "slug");
+  // produto NA LOJA não recebe texto provisório novo (só os campos alterados: dado antigo não trava outras edições)
+  if (before.status === ProductStatus.active) {
+    const brandName = patch.brandId ? (await db.brand.findUnique({ where: { id: patch.brandId }, select: { name: true } }))?.name : undefined;
+    const found = visiblePlaceholders({ name: patch.name, shortDescription: patch.shortDescription, technicalHtml: patch.technicalHtml, warrantyText: patch.warrantyText,
+      seoTitle: patch.seoTitle, seoDescription: patch.seoDescription, brandName });
+    if (found.length) throw onStoreError(found, "status");
+  }
   const data: Prisma.ProductUpdateInput = { ...patch, category: undefined, brand: undefined } as Prisma.ProductUpdateInput;
   if ("categoryId" in patch) data.category = patch.categoryId ? { connect: { id: patch.categoryId } } : { disconnect: true };
   if ("brandId" in patch) data.brand = patch.brandId ? { connect: { id: patch.brandId } } : { disconnect: true };
@@ -94,11 +129,16 @@ export type ChecklistItem = { key: string; label: string; ok: boolean; required:
  * orçamento) e, para kit, composição. Itens `required: false` são recomendações: não bloqueiam.
  */
 export async function publicationChecklist(id: string): Promise<ChecklistItem[]> {
-  const p = await db.product.findUnique({ where: { id }, include: { images: true, offers: true, bundleItems: true, channelPrices: { where: { channel: { code: "site" }, isActive: true } } } });
+  const p = await db.product.findUnique({ where: { id }, include: { images: true, offers: true, bundleItems: true, brand: { select: { name: true } }, channelPrices: { where: { channel: { code: "site" }, isActive: true } } } });
   if (!p) throw new NotFoundError("Produto");
   const direta = p.saleMode !== "quote";
+  // o nome tem item próprio (acima); aqui os demais campos que o cliente vê
+  const provisorio = visiblePlaceholders({ shortDescription: p.shortDescription, technicalHtml: p.technicalHtml, warrantyText: p.warrantyText, seoTitle: p.seoTitle,
+    seoDescription: p.seoDescription, brandName: p.brand?.name, offerLabels: p.offers.filter((o) => o.isActive).map((o) => o.label) });
   const items: ChecklistItem[] = [
     { key: "name", label: "Nome definitivo", ok: isRealText(p.name), required: true, hint: "O nome ainda tem um marcador provisório.", tab: "informacoes" },
+    { key: "placeholder", label: "Texto definitivo", ok: provisorio.length === 0, required: true, tab: "informacoes",
+      hint: provisorio.length ? `Troque o texto provisório: ${placeholderSentence(provisorio)}.` : "Nenhum texto provisório (ex.: [CONFIRMAR_…]) nos campos que o cliente vê." },
     { key: "review", label: "Revisão concluída", ok: !p.needsReview, required: true, hint: "Desmarque “precisa de revisão” depois de conferir os dados.", tab: "informacoes" },
   ];
   if (direta) items.push(
@@ -118,7 +158,7 @@ export async function publicationChecklist(id: string): Promise<ChecklistItem[]>
 
 /** Bloqueios de ativação em texto (compatibilidade). Deriva do checklist — mesma regra. */
 export async function activationBlockers(id: string): Promise<string[]> {
-  const legacy: Record<string, string> = { name: "Nome contém placeholder", review: "Produto marcado como 'precisa de revisão'", offer: "Nenhuma oferta ativa", price: "Sem preço ativo no canal site", photo: "Sem imagem", dimensions: "Peso/dimensões incompletos (necessários para frete)", bundle: "Bundle sem composição (bundle_items)" };
+  const legacy: Record<string, string> = { name: "Nome contém placeholder", placeholder: "Texto provisório em campo visível", review: "Produto marcado como 'precisa de revisão'", offer: "Nenhuma oferta ativa", price: "Sem preço ativo no canal site", photo: "Sem imagem", dimensions: "Peso/dimensões incompletos (necessários para frete)", bundle: "Bundle sem composição (bundle_items)" };
   return (await publicationChecklist(id)).filter((i) => i.required && !i.ok).map((i) => legacy[i.key] ?? i.label);
 }
 
@@ -136,7 +176,9 @@ export async function setProductStatus(user: Actor, id: string, status: ProductS
   if (status === ProductStatus.active) {
     const checklist = await publicationChecklist(id);
     const falta = missingSentence(checklist);
-    if (falta) throw new ValidationError(`Este produto ainda não pode aparecer na loja porque falta: ${falta}. Não é possível ativar.`, "status");
+    // texto provisório: diz QUAL campo e QUAL texto (o checklist já montou a frase)
+    const provisorio = checklist.find((i) => i.key === "placeholder" && !i.ok);
+    if (falta) throw new ValidationError(`Este produto ainda não pode aparecer na loja porque falta: ${falta}.${provisorio ? ` ${provisorio.hint}` : ""} Não é possível ativar.`, "status");
   }
   return db.$transaction(async (tx) => {
     const updated = await tx.product.update({ where: { id }, data: { status } });
@@ -155,6 +197,7 @@ export async function addOffer(user: Actor, productId: string, raw: unknown) {
   const input: OfferInput = offerInputSchema.parse(raw);
   const dup = await db.productOffer.findUnique({ where: { productId_packQty: { productId, packQty: input.packQty } } });
   if (dup) throw new ConflictError(`Já existe oferta com ${input.packQty} unidade(s)`, "packQty");
+  if (input.isActive) await assertOfferLabelOnStore(productId, input.label);
   return db.$transaction(async (tx) => {
     if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
     const o = await tx.productOffer.create({ data: { ...input, productId } });
@@ -168,6 +211,8 @@ export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
   const input = offerInputSchema.partial().parse(raw);
   const before = await db.productOffer.findUnique({ where: { id: offerId } });
   if (!before) throw new NotFoundError("Oferta");
+  // só o que muda (rótulo novo ou reativação): rótulo antigo não trava outras edições, como em updateProduct
+  if ((input.label !== undefined || input.isActive === true) && (input.isActive ?? before.isActive)) await assertOfferLabelOnStore(before.productId, input.label ?? before.label);
   return db.$transaction(async (tx) => {
     if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
     const o = await tx.productOffer.update({ where: { id: offerId }, data: input });

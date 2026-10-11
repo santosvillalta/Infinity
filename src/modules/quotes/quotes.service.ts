@@ -212,8 +212,9 @@ export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null 
 }
 
 /**
- * Recalcula os totais SEMPRE no servidor: soma dos itens com preço, menos desconto, mais frete informado.
- * Item sem preço mantém o orçamento como "incompleto" (total parcial mais o que falta precificar).
+ * Recalcula e GRAVA os totais SEMPRE no servidor: soma dos itens com preço, menos desconto, mais frete informado. Item sem
+ * preço mantém o orçamento como "incompleto" (total parcial mais o que falta precificar). Chamado pelas edições, sob a trava
+ * do orçamento; a leitura do painel (`getQuote`) usa a mesma conta sem gravar (B7).
  */
 export async function recalcQuote(quoteId: string, tx: Prisma.TransactionClient | typeof db = db) {
   const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { items: true } });
@@ -279,7 +280,9 @@ export async function getQuote(user: SessionUser, quoteId: string) {
     issues: { select: { issueCode: true, groupCode: true } }, maintenance: true,
     attachments: { select: { id: true, kind: true, contentType: true, sizeBytes: true, createdAt: true }, orderBy: { createdAt: "asc" } } } });
   if (!q) throw new NotFoundError("Orçamento");
-  const totals = await recalcQuote(quoteId);
+  // B7 (revisão do PR #37): só LÊ — gravar aqui, fora da trava, podia regravar um total velho por cima de uma edição
+  // concorrente (o cliente vê o total gravado); as edições recalculam e gravam sob a trava do orçamento. Conta única (R-102).
+  const { lineTotals, ...totals } = computeQuoteTotals(q); void lineTotals;
   const history = await db.auditLog.findMany({ where: { entityType: "quote", entityId: quoteId }, orderBy: { createdAt: "desc" }, take: 30 });
   return { ...q, number: String(q.number), totals, history, notice: await quoteNoticeState(quoteId, q.sentAt), convertedOrder: q.convertedOrder ? { ...q.convertedOrder, number: String(q.convertedOrder.number) } : null };
 }

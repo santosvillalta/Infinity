@@ -1,0 +1,225 @@
+=== merge da main (9f5b0d1) no PR #52 — typecheck: exit 0
+=== banco (infinity_review_test, um arquivo por vez)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente)
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:277:35
+
+  274 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  275 if (!existing) {
+  276   await db.$transaction(async (tx) => {
+→ 277     const c = await tx.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (20 tests | 2 failed) 52665ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 2391ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 542ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 2837ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 3288ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 3335ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 5006ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 2091ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 4086ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 3442ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 920ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 5008ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo) 2605ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > controle: e-mail inexistente (nunca cadastrado) com comprovante REAL no formato → "inválido" sempre, duas conferências por login, nada criado 431ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta não confirmada ANTIGA (criada com senha antes da mudança): a dona entra com a senha dela → "Falta confirmar" + código; confirma e entra 780ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente) 480ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta nova: confirmar aplica a senha do ÚLTIMO cadastro (a do 1º não vale depois) 505ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada) 2042ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 1022ms
+   ✓ R-99 — validade e limpeza > validade: depois de 60 minutos, a senha do cadastro não vale mais ("inválido", como antes) 440ms
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 2292ms
+stdout | tests/db/quotes.test.ts
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/quotes.test.ts (10 tests) 15356ms
+   ✓ B7 (revisão do PR #37) — abrir o orçamento no painel não grava nada fora da trava > getQuote calcula os totais SEM gravar: o total e os itens gravados por uma edição (sob trava) não são sobrescritos por quem só abriu a página 327ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 946ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 492ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 678ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 956ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 3024ms
+stdout | tests/db/quote-review-fixes.test.ts
+
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 11458ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1321ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido 419ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado 1068ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número 413ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 1563ms
+stdout | tests/db/quote-admin-flow.test.ts
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 9716ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 603ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 459ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 506ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 683ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 528ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 889ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 716ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 1135ms
+stdout | tests/db/production-blockers.test.ts
+
+ ✓ tests/db/production-blockers.test.ts (13 tests) 7891ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 1152ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 765ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  2 failed | 60 passed (62)
+   Start at  12:49:50
+   Duration  115.76s (transform 2.84s, setup 207ms, collect 11.33s, tests 97.09s, environment 4ms, prepare 3.07s)
+
+=== unidade (src/lib, config)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/r52-production-ip-policy.test.ts
+
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (11 tests) 78ms
+stdout | src/lib/__tests__/client-ip.test.ts
+
+ ✓ src/lib/__tests__/client-ip.test.ts (10 tests) 47ms
+stdout | src/lib/__tests__/dates.test.ts
+
+ ✓ src/lib/__tests__/dates.test.ts (11 tests) 240ms
+stdout | src/lib/__tests__/require-current-user.test.ts
+
+ ✓ src/lib/__tests__/require-current-user.test.ts (3 tests) 2589ms
+   ✓ painel: sessão de usuário desativado > /admin (Visão geral) redireciona para /admin/login sem ler permissões de null nem consultar serviços 2339ms
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 72ms
+stdout | src/lib/__tests__/money.test.ts
+
+ ✓ src/lib/__tests__/money.test.ts (6 tests) 40ms
+stdout | src/lib/__tests__/quote-validity-date.test.ts
+
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (2 tests) 70ms
+stdout | src/lib/__tests__/admin-redirect.test.ts
+
+ ✓ src/lib/__tests__/admin-redirect.test.ts (3 tests) 4ms
+stdout | config/__tests__/roles.test.ts
+
+ ✓ config/__tests__/roles.test.ts (3 tests) 7ms
+stdout | config/__tests__/checkout-session-panel.test.ts
+
+ ✓ config/__tests__/checkout-session-panel.test.ts (2 tests) 3ms
+stdout | config/__tests__/order-status.test.ts
+
+ ✓ config/__tests__/order-status.test.ts (2 tests) 9ms
+stdout | config/__tests__/env.test.ts
+
+ ✓ config/__tests__/env.test.ts (3 tests) 5ms
+stdout | src/lib/__tests__/rate-limit.test.ts
+
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 3ms
+
+ Test Files  13 passed (13)
+      Tests  61 passed (61)
+   Start at  12:51:48
+   Duration  24.57s (transform 3.43s, setup 345ms, collect 8.45s, tests 3.17s, environment 6ms, prepare 5.20s)
+
+
+=== reexecução do teste lento do R-99 (veio da main; o #52 não o altera), com limite de 20 s
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (20 tests | 20 skipped)
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+prisma:error 
+Invalid `db.productOffer.upsert()` invocation in
+<repo>\prisma\seed\seed.ts:120:41
+
+  117 });
+  118 productIdBySku[p.sku] = row.id;
+  119 for (const o of p.offers) {
+→ 120   const off = await db.productOffer.upsert(
+Foreign key constraint violated on the constraint: `product_offers_product_id_fkey`
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (20 tests | 20 skipped) 14732ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts [ tests/db/r99-signup-login-enumeration.test.ts ]
+Error: Hook timed out in 10000ms.
+If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  20 skipped (20)
+   Start at  12:54:16
+   Duration  39.46s (transform 12.41s, setup 287ms, collect 21.97s, tests 14.73s, environment 0ms, prepare 1.16s)
+
+
+=== reexecução do R-99 com limites maiores (o executor de CI local estava a 100% de CPU; teste da main, não alterado pelo #52)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente)
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:277:35
+
+  274 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  275 if (!existing) {
+  276   await db.$transaction(async (tx) => {
+→ 277     const c = await tx.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/r99-signup-login-enumeration.test.ts (20 tests) 60847ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 2689ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 671ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 3574ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 3780ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 2969ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 9072ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 1983ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 5359ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 5232ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 1332ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 4642ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo) 2255ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > controle: e-mail inexistente (nunca cadastrado) com comprovante REAL no formato → "inválido" sempre, duas conferências por login, nada criado 442ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta não confirmada ANTIGA (criada com senha antes da mudança): a dona entra com a senha dela → "Falta confirmar" + código; confirma e entra 582ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente) 409ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta nova: confirmar aplica a senha do ÚLTIMO cadastro (a do 1º não vale depois) 630ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada) 2142ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 670ms
+   ✓ R-99 — validade e limpeza > validade: depois de 60 minutos, a senha do cadastro não vale mais ("inválido", como antes) 393ms
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 1690ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  12:55:31
+   Duration  66.14s (transform 1.77s, setup 70ms, collect 4.20s, tests 60.85s, environment 0ms, prepare 388ms)
+

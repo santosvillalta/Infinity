@@ -55,7 +55,7 @@ referência. Caminhos locais trocados por `<repo>`.
 
 ## 2ª conferência do delta (SHA `a7696a0`: PODE SEGUIR) — BAIXAs G, H e I
 - `ghi-after.log`:
-  - R-99 **20/20**. O caso `legado` (conta não confirmada antiga, com senha) entrou em todas as comparações. Entraram também o
+  - R-99 **20/20**. O caso `legado` (conta não confirmada antiga, com senha) entrou nas comparações de sequência e, na parte 2a dos baixos, no teste de custo (o teste da MÉDIA-3 compara só e-mail novo × conta). Entraram também o
     teste completo da dona antiga e a corrida de dois cadastros simultâneos do e-mail novo.
   - conta 17/17;
   - R-88 26/26;
