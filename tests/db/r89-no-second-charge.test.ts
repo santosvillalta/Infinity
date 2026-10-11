@@ -28,10 +28,10 @@ async function opened() {
 }
 const discover = (sessionId: string, min = 1) => CC.discoverSessionCharges(sessionId, { trigger: "manual", now: later(min) });
 /** O que a página do pedido recebe e o que "Pagar/Continuar" devolve — nenhum dos dois pode trazer o link. */
-async function noLink(orderId: string, sessionId: string) {
+async function noLink(orderId: string, sessionId: string, kind: "live" | "held" = "live") {
   const st = await CS.getCheckoutProPublicState(orderId);
   expect(st.session?.checkoutUrl ?? null).toBeNull();
-  expect(st.chargeInProgress).toBe(true);
+  expect(st.chargeInProgress).toBe(kind);
   const again = await CS.openCheckoutSession(orderId);
   expect(again).toMatchObject({ sessionId, checkoutUrl: null });
   expect(await db.checkoutSession.count({ where: { orderId } })).toBe(1);   // nenhuma sessão nova
@@ -39,7 +39,7 @@ async function noLink(orderId: string, sessionId: string) {
 async function hasLink(orderId: string) {
   const st = await CS.getCheckoutProPublicState(orderId);
   expect(st.session?.checkoutUrl).toBeTruthy();
-  expect(st.chargeInProgress).toBe(false);
+  expect(st.chargeInProgress).toBeNull();
 }
 
 beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
@@ -76,7 +76,7 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     await discover(o.sessionId);
     expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", paymentId: null });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
-    await noLink(o.orderId, o.sessionId);
+    await noLink(o.orderId, o.sessionId, "held");
   });
 
   it("sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link", async () => {
@@ -86,7 +86,7 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     await db.checkoutSession.update({ where: { id: o.sessionId }, data: { state: "closed_proven", closedEvidence: "teste R-89 (simulado)" } });
     await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/não pague de novo/);
     expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(1);
-    expect((await CS.getCheckoutProPublicState(o.orderId)).chargeInProgress).toBe(true);
+    expect((await CS.getCheckoutProPublicState(o.orderId)).chargeInProgress).toBe("held");
   });
 });
 
@@ -105,7 +105,7 @@ describe("R-89 — sem cobrança em andamento, o link continua (ou volta)", () =
     await hasLink(o.orderId);
   });
 
-  it("Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta", async () => {
+  it("Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta", async () => {
     const o = await opened();
     const id = fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
     await discover(o.sessionId);

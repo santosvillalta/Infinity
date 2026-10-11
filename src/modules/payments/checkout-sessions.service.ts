@@ -21,7 +21,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
 import { env, type Env } from "@config/env";
 import {
-  BLOCKING_SESSION_STATES, CHARGE_IN_PROGRESS_TEXT, EXTERNAL_CONTRACTS, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
+  BLOCKING_SESSION_STATES, CHARGE_IN_PROGRESS_TEXT, EXTERNAL_CONTRACTS, type ChargeInProgress, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
   type CheckoutProMethod, type CheckoutSessionState, type ExpectedEnvironment, type ExternalContractId,
 } from "@config/checkout-pro";
 import { MercadoPagoCheckoutPro, isAllowedCheckoutUrl } from "@/integrations/payments/mercadopago/mercadopago-checkout-pro";
@@ -39,7 +39,7 @@ export class ExternalContractNotProvenError extends ConflictError {
   constructor(readonly contract: ExternalContractId) { super(`Contrato externo ${contract} ainda não comprovado: ${EXTERNAL_CONTRACTS[contract].blocks}.`, "contract"); this.name = "ExternalContractNotProvenError"; }
 }
 /** R-89: recusa de nova sessão com cobrança em andamento — nunca convida a pagar de novo. */
-const CHARGE_IN_PROGRESS_MESSAGE = `${CHARGE_IN_PROGRESS_TEXT.title} Se você já pagou, não pague de novo: a confirmação aparece nesta página.`;
+const CHARGE_IN_PROGRESS_MESSAGE = `${CHARGE_IN_PROGRESS_TEXT.live.title} Se você já pagou, não pague de novo: a situação aparece nesta página.`;
 export class LivePaymentAttemptError extends ConflictError {
   constructor() { super(CHARGE_IN_PROGRESS_MESSAGE, "payment"); this.name = "LivePaymentAttemptError"; }
 }
@@ -197,11 +197,11 @@ const CHARGE_NOT_IN_PROGRESS = ["rejected", "cancelled"];
  * que não esteja recusada/cancelada (situação desconhecida conta: lado seguro). Enquanto houver, o link do Mercado Pago não é
  * entregue e nenhuma sessão nova é aberta — a página nunca convida a pagar de novo. Só lê o banco local.
  */
-export async function chargeInProgress(orderId: string, client: Prisma.TransactionClient | typeof db = db): Promise<boolean> {
-  if (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) return true;
+export async function chargeInProgress(orderId: string, client: Prisma.TransactionClient | typeof db = db): Promise<ChargeInProgress | null> {
+  if (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) return "live";
   const held = await client.checkoutChargeObservation.findFirst({ where: { verdict: { not: "linked" },
     AND: [{ OR: [{ orderId }, { session: { orderId } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] }, select: { id: true } });
-  return !!held;
+  return held ? "held" : null;
 }
 
 /** Link só é entregue com sessão `open`, conferida, dentro do prazo e com host aceito. Fora disso: estado sem link. */
@@ -209,7 +209,7 @@ export function deliverableUrl(s: Pick<SessionRow, "state" | "envCheck" | "check
   return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt && isAllowedCheckoutUrl(s.checkoutUrl) ? s.checkoutUrl : null;
 }
 /** `blocked` (R-89): cobrança em andamento → a sessão volta sem link. */
-const view = (s: SessionRow, reused: boolean, now = new Date(), blocked = false): CheckoutSessionView =>
+const view = (s: SessionRow, reused: boolean, now = new Date(), blocked: unknown = false): CheckoutSessionView =>
   ({ sessionId: s.id, state: s.state as CheckoutSessionState, reused, checkoutUrl: blocked ? null : deliverableUrl(s, now), termEndsAt: s.termEndsAt });
 
 const BLOCKING: string[] = [...BLOCKING_SESSION_STATES];

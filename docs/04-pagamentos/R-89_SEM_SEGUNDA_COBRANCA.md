@@ -33,15 +33,28 @@ Enquanto houver cobrança em andamento:
 - **abrir o pagamento de novo não entrega o link**:
   - o reaproveitamento da sessão existente devolve a sessão sem link;
   - uma sessão nova é recusada, inclusive quando a anterior foi encerrada com prova e ficou uma cobrança retida;
-- **o bloco de pagamento mostra** (texto novo, precisa do "sim" do dono):
-  > **Já existe um pagamento deste pedido em andamento no Mercado Pago.** Se você já pagou, não pague de novo: a confirmação
-  > aparece aqui assim que o Mercado Pago confirmar. Se gerou um Pix e ainda não pagou, use o mesmo código Pix. Se precisar de
-  > ajuda, fale conosco.
+- **o bloco de pagamento mostra** um de dois textos novos, que precisam do "sim" do dono (corrigidos na revisão do PR #49, M-1):
+  - **cobrança viva** (Pix gerado, cartão em análise; o Mercado Pago confirma sozinho):
+    > **Já existe um pagamento deste pedido em andamento no Mercado Pago.** Se você já pagou, não pague de novo: a confirmação
+    > aparece aqui assim que o Mercado Pago confirmar. Se gerou um Pix e ainda está com o código, pode pagar por ele; se não
+    > tiver mais o código ou precisar de ajuda, fale conosco.
 
-  Abaixo, o botão **"Verificar agora"**, que já existia e só consulta o Mercado Pago.
+    Abaixo, o botão **"Verificar agora"**, que já existia e só consulta o Mercado Pago.
+  - **cobrança retida pela conferência** (só a equipe resolve; ela não vira confirmada sozinha):
+    > **Recebemos um pagamento deste pedido que a nossa equipe precisa conferir.** Não pague de novo: vamos falar com você
+    > pelos contatos informados no pedido. Se tiver dúvida, fale conosco.
 
-Quando a cobrança deixa de estar em andamento (recusada, cancelada ou expirada no Mercado Pago), o link volta, se a sessão
-ainda estiver aberta e no prazo, como antes.
+    Aqui não aparece "Verificar agora", porque consultar não muda nada.
+
+  A loja não guarda o código Pix do Checkout Pro: ele fica com o cliente e com o Mercado Pago. Por isso o texto não promete
+  mostrá-lo.
+
+Quando a cobrança deixa de estar em andamento (recusada ou cancelada no Mercado Pago) e a sessão ainda está aberta e no prazo,
+o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na prática (revisão do PR #49, M-2):
+- o Pix vence 30 min DEPOIS do fim do prazo da sessão;
+- o link só é entregue dentro do prazo;
+- quando o Pix vence, a sessão já está com o prazo vencido, e o pedido segue o caminho do R-90: a equipe cancela e refaz, sem
+  link de pagar de novo.
 
 ## O que NÃO muda
 - A confirmação do pagamento: webhook, retorno, descoberta periódica e "Verificar agora".
@@ -60,17 +73,22 @@ ainda estiver aberta e no prazo, como antes.
 ## Cenários de falha (regra do dono)
 - **Pix gerado e não pago:** o cliente não recebe o link de novo.
   - Ele paga pelo mesmo código Pix, se ainda o tiver, ou fala conosco.
-  - Quando o Pix expira, a cobrança deixa de estar em andamento e o link volta.
+  - Quando o Pix vence, o prazo da sessão já passou, e o pedido segue o R-90: a equipe cancela e refaz.
   - É o custo aceito pela regra do registro: o lado seguro é não convidar a pagar de novo.
 - **Cartão recusado:** a cobrança fica recusada, deixa de estar em andamento e o link volta.
-- **Cobrança retida aprovada (K8):** o link nunca volta. A equipe trata pelo painel, onde a cobrança já aparece retida.
+- **Cobrança retida aprovada (K8):** o link nunca volta, e o cliente lê que a equipe precisa conferir. A equipe trata pelo
+  painel, onde a cobrança já aparece retida.
+  - Se a equipe estornar a cobrança retida no painel do Mercado Pago, ela continua "em andamento" aqui até ser recusada ou
+    cancelada no provedor. A saída é cancelar e refazer o pedido. É um resíduo baixo, revisão do PR #49 B-3, que vai para o
+    PR dos baixos.
 - **Clique duplo ou duas abas em "Pagar":** a abertura trava o pedido (`FOR UPDATE`) e confere a cobrança em andamento dentro
   da mesma transação.
 - **Cobrança chega entre o carregamento da página e o clique no link:** o link já carregado ainda leva ao Mercado Pago. É um
   limite de qualquer página carregada.
-  - Ao voltar ou recarregar, o link some.
+  - Ao voltar ou recarregar, o link some. Uma tentativa de abrir de novo que é recusada também atualiza a página.
   - Se as duas cobranças forem aprovadas, a exceção visível continua sendo a rede de segurança.
-  - Registrado como resíduo.
+  - Registrado como resíduo na linha do R-89 do `RISK_REGISTER.md`. Passar o "Continuar" por uma ação do servidor vai para o
+    PR dos baixos.
 - **Resposta perdida ou provedor fora:** a regra só lê o banco local. Se o Mercado Pago não respondeu, a cobrança não foi
   observada e nada muda em relação a hoje; a sessão incerta já não entrega link.
 - **Acesso de outra pessoa:** sem mudança. A página e as ações exigem a permissão do pedido.
@@ -85,6 +103,6 @@ ainda estiver aberta e no prazo, como antes.
   - sessão encerrada com prova e cobrança retida → sessão nova recusada;
   - cartão recusado → o link continua;
   - retida e recusada no provedor → o link continua;
-  - Pix pendente que depois expira ou é cancelado → o link volta.
+  - Pix pendente que depois é cancelado no Mercado Pago, dentro do prazo da sessão → o link volta.
 - `tests/e2e/checkout-pro.spec.ts` (linhas 71–75 invertidas): com o Pix pendente, nada de "Continuar no Mercado Pago", e sim
   "não pague de novo" e "Verificar agora".

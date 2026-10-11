@@ -11,3 +11,19 @@ Documento: [`docs/04-pagamentos/R-89_SEM_SEGUNDA_COBRANCA.md`](../../04-pagament
 | `checks.log` | Lint e build. |
 
 As capturas (computador e celular, Pix pendente e antes do pagamento) ficam com a coordenação, para o "sim" do dono.
+
+## Revisão independente (PR #49, SHA `03ae6cb`: PODE SEGUIR) — correções
+- **M-1:** os textos agora separam a cobrança **viva** (Pix ou cartão: "não pague de novo", "Verificar agora", "se ainda está
+  com o código Pix, pode pagar por ele") da **retida** pela conferência ("a nossa equipe precisa conferir; não pague de novo",
+  sem "Verificar agora"). `review-before.log`: os testes novos do bloco falham contra o componente e o texto do `03ae6cb`.
+- **M-2:** o documento deixa claro que o Pix vence depois do prazo da sessão; na prática, o Pix gerado e não pago segue o
+  R-90. O nome do teste foi corrigido.
+- **B-1, B-2 e B-6:**
+  - `CHECKOUT_PRO.md` atualizado;
+  - os resíduos foram registrados na linha do R-89;
+  - a recusa ao abrir de novo atualiza a página;
+  - a célula do registro foi corrigida;
+  - o comentário do texto agora diz que ele precisa do "sim" do dono.
+- `review-after.log`: bloco 11/11, R-89 7/7, ações 13, sessões 32, cobranças 43, R-37 32.
+- `review-e2e.log`: suíte `checkout-pro` 11/11.
+- Capturas (com a coordenação): cobrança viva (Pix pendente) e cobrança retida, no computador e no celular.
