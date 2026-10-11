@@ -24,7 +24,7 @@ let pix = ""; let off100 = ""; let off1000 = ""; let semPreco = "";
 async function orcamentoPronto(email: string, quantity = 2) {
   const r = await Q.requestQuote({ ...ENDERECO, email, items: [{ offerId: off100, quantity }] });
   await Q.changeQuoteStatus(atend, r.quoteId, "in_progress");
-  await Q.updateQuoteTerms(atend, r.quoteId, { validUntil: futuro() });
+  await Q.updateQuoteTerms(atend, r.quoteId, { shippingCents: 0, validUntil: futuro() });   // R-73(e): frete antes do envio
   await Q.changeQuoteStatus(atend, r.quoteId, "sent");
   const numero = String((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).number);
   await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: `helper-${r.quoteId}` });
@@ -118,7 +118,7 @@ describe("Etapa 16 — orçamentos", () => {
     await Q.updateQuoteItem(atend, pendente.id, { unitPriceCents: 30000 });
     await db.quote.update({ where: { id: r.quoteId }, data: { validUntil: new Date(Date.now() - 1000) } });
     await expect(Q.changeQuoteStatus(atend, r.quoteId, "sent")).rejects.toThrow(/validade futura/);
-    await Q.updateQuoteTerms(atend, r.quoteId, { validUntil: futuro() });
+    await Q.updateQuoteTerms(atend, r.quoteId, { shippingCents: 0, validUntil: futuro() });
     expect(await Q.changeQuoteStatus(atend, r.quoteId, "sent")).toMatchObject({ changed: true });
     expect(await Q.changeQuoteStatus(atend, r.quoteId, "sent")).toMatchObject({ changed: false }); // idempotente
     await expect(Q.changeQuoteStatus(admin, r.quoteId, "converted")).rejects.toThrow(/conversão/i);
@@ -128,7 +128,7 @@ describe("Etapa 16 — orçamentos", () => {
   it("cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)", async () => {
     const r = await Q.requestQuote({ ...ENDERECO, email: "cliente@exemplo.com", items: [{ offerId: off100, quantity: 2 }] });
     await Q.changeQuoteStatus(atend, r.quoteId, "in_progress");
-    await Q.updateQuoteTerms(atend, r.quoteId, { validUntil: futuro(), adminNotes: "margem apertada" });
+    await Q.updateQuoteTerms(atend, r.quoteId, { shippingCents: 0, validUntil: futuro(), adminNotes: "margem apertada" });
     const numero = String((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).number);
     const acesso = { customerEmail: "cliente@exemplo.com" };   // conta com e-mail comprovado (o código está em sec01-quote-access.test.ts)
     expect(await Q.findCustomerQuote({ quoteNumber: numero }, {})).toBeNull();
@@ -206,6 +206,8 @@ describe("Etapa 16 — orçamentos", () => {
 
     // R-73: frete "a combinar" não vira pedido (com o Checkout Pro como única forma de pagamento, o frete nunca seria cobrado)
     const semFrete = await orcamentoPronto("semfrete@exemplo.com");
+    // orçamento ANTIGO, enviado antes do R-73(e) com o frete "a combinar" (hoje o envio exige o frete): só por dado legado
+    await db.quote.update({ where: { id: semFrete.quoteId }, data: { shippingCents: null } });
     await expect(Q.convertQuoteToOrder(atend, semFrete.quoteId, ENDERECO)).rejects.toThrow(/Defina o frete/);
     expect(await db.order.count({ where: { quoteId: semFrete.quoteId } })).toBe(0);
 

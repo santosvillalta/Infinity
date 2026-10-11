@@ -39,7 +39,7 @@ async function precificarEEnviar(id: string) {
   const q = await Q.getQuote(admin, id);
   await Q.changeQuoteStatus(admin, id, "in_progress", undefined, { expectedFrom: q.status });
   for (const i of q.items.filter((x) => x.unitPriceCents == null)) await Q.updateQuoteItem(admin, i.id, { unitPriceCents: 10_000 }, { expectedFrom: "in_progress" });
-  await Q.updateQuoteTerms(admin, id, { discountCents: 500, shippingCents: null, validUntil: futuro() }, { expectedFrom: "in_progress" });
+  await Q.updateQuoteTerms(admin, id, { discountCents: 500, shippingCents: 0, validUntil: futuro() }, { expectedFrom: "in_progress" });   // R-73(e): frete antes do envio
   await Q.changeQuoteStatus(admin, id, "sent", undefined, { expectedFrom: "in_progress" });
 }
 /** Cliente: código no e-mail → sessão de consulta (SEC-01B). */
@@ -121,7 +121,7 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     const editAudit = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: q.quoteId, action: "quote.terms.updated", after: { path: ["shippingCents"], equals: 77_700 } } });
     const accAudit = await db.auditLog.findFirstOrThrow({ where: { entityType: "quote", entityId: q.quoteId, action: "quote.status.accepted" } });
     if (edit.status === "fulfilled") expect(editAudit!.createdAt.getTime()).toBeLessThanOrEqual(accAudit.createdAt.getTime());
-    else { expect(String(edit.reason)).toMatch(/mudou desde que você abriu/); expect(final.shippingCents).toBeNull(); }
+    else { expect(String(edit.reason)).toMatch(/mudou desde que você abriu/); expect(final.shippingCents).toBe(0); }   // o frete do envio (R-73(e)), intacto
   });
 });
 
@@ -163,13 +163,13 @@ describe("ciclo completo admin → cliente → admin", () => {
     await expect(Q.changeQuoteStatus(admin, q.quoteId, "sent", undefined, { expectedFrom: "in_progress" })).rejects.toThrow(/sem preço/);
     await precificarEEnviar(q.quoteId);
 
-    // cliente: mesma verdade financeira (persistida), sem e-mail/nota interna; frete nulo continua nulo (a combinar)
+    // cliente: mesma verdade financeira (persistida), sem e-mail/nota interna; frete definido no envio (R-73(e))
     const acc = await sessao(email);
     const [c] = await Q.listCustomerQuotes(acc);
     const adm = await Q.getQuote(admin, q.quoteId);
     expect(c!.number).toBe(q.quoteNumber);
     expect({ total: c!.totalCents, disc: c!.discountCents, ship: c!.shippingCents, valid: c!.validUntil?.getTime(), status: c!.status })
-      .toEqual({ total: adm.totalCents, disc: 500, ship: null, valid: adm.validUntil?.getTime(), status: "sent" });
+      .toEqual({ total: adm.totalCents, disc: 500, ship: 0, valid: adm.validUntil?.getTime(), status: "sent" });
     expect(c!.items.map((i) => [i.description, i.quantity, i.totalCents]).sort()).toEqual(adm.items.map((i) => [i.description, i.quantity, i.totalCents]).sort());
     expect(c!.message).toBe(q.message);
     expect(JSON.stringify(c)).not.toMatch(/adminNotes|ciclo@exemplo\.com/);
@@ -196,7 +196,7 @@ describe("ciclo completo admin → cliente → admin", () => {
     await precificarEEnviar(r.quoteId);
     const acc = await sessao(email);
     await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acc, { ip: ip() });
-    // R-73: frete a combinar precisa ser definido antes de virar pedido (0 = por conta do cliente / retirada)
+    // R-73(e): o frete já foi definido no envio; a equipe ainda pode trocar o VALOR antes de converter
     await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0 }, { expectedFrom: "accepted" });
     const out = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Cliente Fluxo", email, phone: "11988887777",
       address: { zip: "01310-100", street: "Rua Exemplo", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
