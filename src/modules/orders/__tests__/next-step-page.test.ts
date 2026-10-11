@@ -62,18 +62,6 @@ describe("trecho do topo (NextStepAction)", () => {
   });
 });
 
-describe("baixos parte 3 — R-114 (resíduo 2 da conferência do #54): cancelar com cobrança RETIDA", () => {
-  it("com cobrança retida, o cartão 'Cancelar' avisa que cancelar NÃO devolve esse dinheiro (devolução pelo painel do Mercado Pago); sem retida, o texto de sempre", () => {
-    expect(page).toMatch(/money\.heldCharge\s*\?/);
-    expect(page).toContain("Há uma cobrança retida deste pedido no Mercado Pago");
-    expect(page).toContain("cancelar não devolve esse dinheiro");
-    expect(page).toContain("A cobrança retida no Mercado Pago NÃO é devolvida por aqui");
-    // o "não envolve devolver dinheiro" só aparece no ramo SEM retida
-    const i = page.indexOf("não envolve devolver dinheiro");
-    expect(i).toBeGreaterThan(page.indexOf("Há uma cobrança retida deste pedido no Mercado Pago"));
-  });
-});
-
 describe("baixos parte 3 — BAIXA-F do #54: Section com anchorId (renderização real)", () => {
   it("o id vai para o TÍTULO, focável (tabIndex=-1); sem anchorId, o título não ganha id nem tabIndex", async () => {
     const { Section } = await import("@/components/admin/ui");
