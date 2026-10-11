@@ -138,9 +138,17 @@ export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title:
  * (revisão do PR #36, MÉDIA-1).
  */
 export function checkoutSessionAction(state: string, orderStatus: string): string | undefined {
-  if (orderStatus !== "awaiting_payment") return undefined;
-  return (CHECKOUT_SESSION_STATE_LABEL as Record<string, { action?: string } | undefined>)[state]?.action;
+  if (orderStatus === "awaiting_payment") return (CHECKOUT_SESSION_STATE_LABEL as Record<string, { action?: string } | undefined>)[state]?.action;
+  // R-101 (c): fora de "aguardando pagamento", uma linha NEUTRA para a sessão que ainda pode receber pagamento — nunca a
+  // orientação de cancelar/refazer; pedido estornado (nada decidido) fica sem linha
+  if (!(BLOCKING_SESSION_STATES as readonly string[]).includes(state)) return undefined;
+  if (PAID_ORDER_STATUSES.includes(orderStatus)) return SESSION_LINE_ORDER_PAID;
+  if (orderStatus === "cancelled") return SESSION_LINE_ORDER_CANCELLED;
+  return undefined;
 }
+const PAID_ORDER_STATUSES = ["paid", "preparing", "shipped", "delivered"];
+const SESSION_LINE_ORDER_PAID = "Pedido já pago: esta sessão antiga não exige ação.";
+const SESSION_LINE_ORDER_CANCELLED = "Pedido cancelado: pagamento que chegar por esta sessão aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.";
 /** Rótulos do painel (cobrança observada). */
 export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
   linked: { title: "ligada ao pedido" },
@@ -148,7 +156,8 @@ export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; acti
   held_account: { title: "RETIDA — conta recebedora diferente da esperada", action: "Recebida em outra conta: confira a configuração e o painel do Mercado Pago. Nada foi aplicado ao pedido." },
   held_environment: { title: "RETIDA — ambiente (live_mode/is_test) diferente do esperado", action: "Confira a configuração (teste × produção). Nada foi aplicado ao pedido." },
   held_currency: { title: "RETIDA — moeda diferente de BRL", action: "Confira no painel do Mercado Pago. Nada foi aplicado ao pedido." },
-  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7). Decida e registre manualmente; nada foi aplicado." },
-  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Decida manualmente; nada foi aplicado." },
+  // R-101 (a): não existe registro manual de pagamento no pedido (CHECKOUT_PRO.md §9.1) — o texto não o promete
+  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7). Se não for aceitar, devolva por lá. Nada foi aplicado ao pedido e não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Confira no painel do Mercado Pago e devolva por lá se não for aceitar. Nada foi aplicado ao pedido e não existe registro manual de pagamento." },
   held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
 };

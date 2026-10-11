@@ -18,7 +18,8 @@ import * as CC from "@/modules/payments/checkout-charges.service";
 import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, cancelOrder, CHECKOUT_CHARGE_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
 import { runReadiness } from "@/modules/ops/readiness";
-import { CHECKOUT_SESSION_STATES, CHECKOUT_SESSION_STATE_LABEL, VERIFY_SESSION_BUTTON, checkoutProConfig, checkoutSessionAction } from "@config/checkout-pro";
+import { CHECKOUT_CHARGE_VERDICT_LABEL, CHECKOUT_SESSION_STATES, CHECKOUT_SESSION_STATE_LABEL, VERIFY_SESSION_BUTTON, checkoutProConfig, checkoutSessionAction } from "@config/checkout-pro";
+import { PAYMENT_EXCEPTION_LABEL } from "@config/payments";
 import { getStock } from "@/modules/inventory/inventory.service";
 
 const A = { id: "", email: "bia.cpc@exemplo.com" };
@@ -386,13 +387,39 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
     expect(unknown).toMatch(new RegExp(`vence no prazo normal \\(${checkoutProConfig.termMinutes} min\\) e eles voltam ao estoque`));   // não "seguem separados"
     expect(unknown).not.toMatch(/cancele este pedido/);
   });
-  it("R-90 (revisão do PR #36, MÉDIA-1): a orientação da sessão só aparece com o pedido AGUARDANDO pagamento", () => {
-    const statuses = ["awaiting_payment", "paid", "preparing", "shipped", "delivered", "cancelled", "refunded"];
-    for (const st of CHECKOUT_SESSION_STATES) for (const os of statuses) {
-      const label = CHECKOUT_SESSION_STATE_LABEL[st].action;
-      expect(checkoutSessionAction(st, os), `${st}/${os}`).toBe(os === "awaiting_payment" ? label : undefined);
+  it("R-90 (MÉDIA-1) + R-101 (c): orientação de cancelar/refazer SÓ com o pedido aguardando; fora disso, uma linha NEUTRA por situação", () => {
+    const pago = ["paid", "preparing", "shipped", "delivered"];
+    const viva = ["creating", "open", "term_elapsed", "unknown", "env_mismatch"];   // sessões que ainda podem receber pagamento
+    for (const st of CHECKOUT_SESSION_STATES) {
+      expect(checkoutSessionAction(st, "awaiting_payment"), st).toBe(CHECKOUT_SESSION_STATE_LABEL[st].action);   // R-90, sem mudança
+      for (const os of pago) {
+        const a = checkoutSessionAction(st, os);
+        if (viva.includes(st)) { expect(a, `${st}/${os}`).toMatch(/^Pedido já pago: esta sessão antiga não exige ação\.$/); }
+        else expect(a, `${st}/${os}`).toBeUndefined();
+      }
+      const c = checkoutSessionAction(st, "cancelled");
+      if (viva.includes(st)) {
+        expect(c, st).toMatch(/pagamento que chegar por esta sessão aparece como exceção, com o dinheiro preservado/);
+        expect(c, st).toMatch(/só no painel do Mercado Pago/);
+        expect(c, st).not.toMatch(/cancele este pedido/i);
+      } else expect(c, st).toBeUndefined();
+      expect(checkoutSessionAction(st, "refunded"), st).toBeUndefined();                  // nada decidido: o painel não inventa
     }
     expect(checkoutSessionAction("estado-desconhecido", "awaiting_payment")).toBeUndefined();
+  });
+  it("R-101 (a): cobrança retida por VALOR ou por MEIO não promete registro manual; manda conferir e devolver no painel do Mercado Pago", () => {
+    for (const v of ["held_amount", "held_method"] as const) {
+      const a = CHECKOUT_CHARGE_VERDICT_LABEL[v]!.action!;
+      expect(a, v).not.toMatch(/registre manualmente|Decida manualmente/i);
+      expect(a, v).toMatch(/painel do Mercado Pago/);
+      expect(a, v).toMatch(/não existe registro manual de pagamento/);
+    }
+  });
+  it("R-101 (b): a exceção de pagamento em pedido cancelado diz ONDE devolver (painel do Mercado Pago) e como encerrar", () => {
+    const a = PAYMENT_EXCEPTION_LABEL.paid_on_cancelled_order.action;
+    expect(a).toMatch(/só pelo painel do Mercado Pago/);
+    expect(a).toMatch(/Verificar devolução no Mercado Pago/);
+    expect(a).toMatch(/só encerra com o valor devolvido/);
   });
   it("R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui (estoque devolvido); pagamento tardio do link antigo = exceção, pagamento preservado, nenhum estorno, sessão segue vencida", async () => {
     const o = await opened();
@@ -409,7 +436,7 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
     expect(await db.paymentRefund.count({ where: { orderId: o.orderId } })).toBe(0);        // nenhum estorno automático
     const s = await db.checkoutSession.findUniqueOrThrow({ where: { id: o.sessionId } });
     expect(s.state).toBe("term_elapsed");                                                    // a sessão não "fecha" sozinha (K2)…
-    expect(checkoutSessionAction(s.state, "cancelled")).toBeUndefined();                     // …e o painel não manda cancelar de novo
+    expect(checkoutSessionAction(s.state, "cancelled")).not.toMatch(/cancele este pedido/i);   // …e o painel não manda cancelar de novo (R-101 c: linha neutra)
   });
   it("R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha", async () => {
     const o = await opened();

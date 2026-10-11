@@ -13,6 +13,10 @@ describe("painel do pedido × orientação da sessão do Checkout Pro", () => {
     expect(page).toMatch(/checkoutSessionAction\(cs\.state, o\.status\)/);
     expect(page).not.toMatch(/L\?\.action/);
   });
+  it("R-101 (b): com exceção de pagamento aberta, a tela não diz \"Nenhuma ação de pagamento disponível\" (a exceção diz o que fazer)", () => {
+    const linha = page.split(/\r?\n/).find((l) => l.includes("Nenhuma ação de pagamento disponível"))!;
+    expect(linha).toMatch(/openExceptions\.length === 0 &&/);
+  });
   it("o botão de consulta usa a constante compartilhada com os rótulos", () => {
     expect(page).toMatch(/\{VERIFY_SESSION_BUTTON\}<\/button>/);
   });
