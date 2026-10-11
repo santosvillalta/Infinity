@@ -30,3 +30,9 @@ export function toParagraphs(v: unknown): string[] {
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   return plain.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 }
+
+/** Caractere de controle (NUL, quebras, ESC…): nome digitado não pode ter (R-104, revisão do PR #46 — o banco recusa NUL). */
+const CONTROL = new RegExp("[\u0000-\u001f\u007f]");
+export function hasControlChars(v: string): boolean {
+  return CONTROL.test(v);
+}
