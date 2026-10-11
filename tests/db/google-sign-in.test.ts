@@ -11,6 +11,8 @@ import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import * as Auth from "@/modules/customers/customer-auth.service";
 import * as G from "@/modules/customers/customer-oauth.service";
 import { pkceChallenge } from "@/modules/customers/google-oauth";
+import { hashPassword } from "@/lib/password";
+import { orderFor, setupStore } from "./helpers/stage25";
 import type { ExchangeInput, ExchangeResult, IdentityProvider } from "@/modules/customers/ports/identity-provider";
 
 const IP = "198.51.100.116";
@@ -51,7 +53,7 @@ const row = (email: string) => db.customer.findUnique({ where: { email }, select
 const audits = (id: string, action: string) => db.auditLog.findMany({ where: { entityType: "customer", entityId: id, action } });
 
 beforeAll(async () => {
-  await truncateAll();
+  await truncateAll(); await setupStore();
   setEmailSenderForTests({ id: "teste", isConfigured: () => true, send: async (m) => { sent.push(m); return { id: null }; } });
 });
 beforeEach(() => {
@@ -141,9 +143,10 @@ describe("regras da conta pelo e-mail comprovado", () => {
     expect(await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP })).toMatchObject({ status: "invalid" });   // a senha dela não entra
   });
 
-  it("conta EXCLUÍDA: recusa neutra, nada muda", async () => {
-    await db.customer.create({ data: { email: "excluida@exemplo.com", name: "Excluída", emailVerifiedAt: new Date(), deletedAt: new Date() } });
+  it("conta EXCLUÍDA: recusa neutra, nada muda e nenhuma sessão é aberta", async () => {
+    const c = await db.customer.create({ data: { email: "excluida@exemplo.com", name: "Excluída", emailVerifiedAt: new Date(), deletedAt: new Date() } });
     expect(await signIn("excluida@exemplo.com")).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await db.customerSession.count({ where: { customerId: c.id } })).toBe(0);    // revisão do PR #58, BAIXA-10
   });
 });
 
@@ -193,5 +196,55 @@ describe("falhas e repetição", () => {
     const [ra, rb] = await Promise.all([finish(a), finish(b)]);
     expect(ra.ok && rb.ok).toBe(true);
     expect(await db.customer.count({ where: { email: "concorrente@exemplo.com" } })).toBe(1);
+  });
+});
+
+describe("revisão do PR #58 (b3dad53) — correções", () => {
+  it("ALTA-1: cadastro não confirmado LEGADO (com senha, anterior ao R-99): o Google apaga a senha e revoga as sessões — quem criou a linha não entra com ela", async () => {
+    const email = "legado@exemplo.com"; const SENHA_ALHEIA = "senha do cadastro antigo azul";
+    const c = await db.customer.create({ data: { email, name: "Quem Cadastrou", passwordHash: await hashPassword(SENHA_ALHEIA), passwordChangedAt: new Date("2026-09-01T00:00:00Z") } });
+    await db.customerSession.create({ data: { customerId: c.id, tokenHash: "x".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) } });
+    expect(await signIn(email, { name: "Dona do E-mail" })).toMatchObject({ ok: true, created: false });
+    const after = await db.customer.findUniqueOrThrow({ where: { email }, select: { passwordHash: true, passwordChangedAt: true, emailVerifiedAt: true, name: true } });
+    expect(after).toMatchObject({ passwordHash: null, passwordChangedAt: null, name: "Dona do E-mail" });
+    expect(after.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(await db.customerSession.count({ where: { customerId: c.id, tokenHash: "x".repeat(64), revokedAt: null } })).toBe(0);   // a sessão antiga caiu
+    Auth.resetCustomerAuthLimitsForTests(IP, email);
+    expect(await Auth.logInWithPassword({ email, password: SENHA_ALHEIA }, { ip: IP })).toMatchObject({ status: "invalid" });
+  });
+
+  it("BAIXA-1: conta já comprovada — o Google também apaga a marca do R-99 de um cadastro alheio recente (como o login com senha)", async () => {
+    const email = "comprovada.marca@exemplo.com";
+    await db.customer.create({ data: { email, name: "Dona", emailVerifiedAt: new Date("2026-09-01T00:00:00Z"), pendingSignupHash: "marca-de-outra-pessoa", pendingSignupUntil: new Date(Date.now() + 3_600_000) } });
+    expect(await signIn(email)).toMatchObject({ ok: true, created: false });
+    expect(await db.customer.findUniqueOrThrow({ where: { email }, select: { pendingSignupHash: true, pendingSignupUntil: true } })).toEqual({ pendingSignupHash: null, pendingSignupUntil: null });
+  });
+
+  it("BAIXA-2 e BAIXA-3: em produção, o gancho de teste recusa e o adaptador de teste não deixa o botão aparecer", () => {
+    const saved = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV };
+    G.setIdentityProviderForTests(null);
+    env.GOOGLE_OAUTH_MODE = "fixture";
+    try {
+      expect(G.googleSignInAvailable()).toBe(true);                                         // fora de produção: o adaptador de teste vale
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production"; delete process.env.APP_ENV;
+      expect(G.googleSignInAvailable()).toBe(false);                                        // em produção: nunca
+      expect(() => G.setIdentityProviderForTests(idp)).toThrow(/produção/);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = saved.NODE_ENV;
+      if (saved.APP_ENV === undefined) delete process.env.APP_ENV; else process.env.APP_ENV = saved.APP_ENV;
+      env.GOOGLE_OAUTH_MODE = "real";
+      G.setIdentityProviderForTests(idp);
+    }
+  });
+
+  it("BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails", async () => {
+    const email = "so.google@exemplo.com";
+    const r = await signIn(email, { name: "Só Google" });
+    if (!r.ok) throw new Error("login falhou");
+    const c = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true, passwordHash: true } });
+    expect(c.passwordHash).toBeNull();
+    const o = await orderFor(c.id, email, "awaiting_payment");
+    const mail = sent.filter((m) => m.to === email).at(-1);
+    expect(mail?.text).toContain(`/minha-conta/pedidos/${o.orderNumber}`);
   });
 });
