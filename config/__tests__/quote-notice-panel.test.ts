@@ -34,4 +34,22 @@ describe("painel do orçamento × aviso ao cliente", () => {
     expect(page).toContain("a consulta de orçamentos do site está fechada");
     expect(page).toMatch(/q\.notice\.state === "skipped" \? null : wa\.href/);
   });
+  it("revisão do PR #55 — C1 (decisão do dono, R-111): junto de \"Marcar como enviado ao cliente\", o destino do aviso para a equipe conferir com o cliente", () => {
+    expect(page).toMatch(/moves\.includes\("sent"\) && quotePublicAccessOpen\(\) && <p[^>]*data-testid="aviso-destino"[^>]*>O aviso vai para <b[^>]*>\{q\.email\}<\/b> — confira com o cliente\.<\/p>/);
+    expect(page.indexOf('data-testid="aviso-destino"')).toBeLessThan(page.indexOf('moves.filter((s) => s !== "rejected")'));   // antes dos botões
+    expect(page).toMatch(/quoteWhatsappNotice\(\{[^}]*email: q\.email/);                                                  // WhatsApp com a máscara
+  });
+});
+
+describe("revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores)", () => {
+  const files = ["src/app/(storefront)/orcamento/page.tsx", "src/app/(storefront)/page.tsx", "src/components/store/quote/quote-request-wizard.tsx"];
+  it("nenhuma promessa de valores no e-mail", () => {
+    for (const f of files) {
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/Receba os valores por e-mail|enviados por e-mail|Os valores chegam no e-mail|retorno com os valores por e-mail|enviar para o e-mail informado|responde por e-mail/);
+    }
+  });
+  it("os textos novos falam do aviso e de ver os valores no site", () => {
+    expect(readFileSync(files[0]!, "utf8")).toContain("Receba o aviso por e-mail");
+    expect(readFileSync(files[2]!, "utf8")).toContain("Avisamos neste e-mail quando o orçamento estiver pronto.");
+  });
 });

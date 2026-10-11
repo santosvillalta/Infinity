@@ -118,20 +118,34 @@ rollback, o texto da tela volta a prometer um e-mail que não sai (B-10 reaberto
   texto que ele escreveu, depois que a equipe envia.
 - **Consequência:** dados pessoais (nome, empresa, texto livre) e valores chegam a um terceiro, que ainda pode decidir pelo
   cliente. Não há perda direta de dinheiro: aprovar não cobra nada, e o pedido do orçamento nasce aguardando pagamento.
-- **Mitigação: decisão do dono pendente** (o "B, sim" de 11/10 foi dado com a premissa errada "sem exposição nova"). A
-  recomendação levada ao dono pela coordenação:
-  - no painel, junto de "Marcar como enviado ao cliente", mostrar "O aviso vai para x@y — confira com o cliente" (a equipe já
-    fala com o cliente pelo WhatsApp e pega o erro de digitação antes de enviar);
-  - na mensagem do WhatsApp, citar o e-mail mascarado (`j***@gmail.com`), para o próprio cliente notar o erro;
-  - aceitar o risco que sobra.
-- **Registro:** R-111 (MEDIUM, dados pessoais) no `RISK_REGISTER.md`. Até a decisão, a mitigação não está no código.
+- **Decisão do dono (11/10, "C c1"; registrada no PR #55):** mitigação C1 e **aceite do risco que sobra**. A outra opção
+  levada (C2: tirar o e-mail automático e avisar só pelo WhatsApp) foi recusada.
+- **Mitigação C1 (escrita antes do código):**
+  - **painel:** junto de "Marcar como enviado ao cliente", enquanto o envio é possível e a consulta está aberta, aparece
+    "O aviso vai para **x@y** — confira com o cliente", com o e-mail completo do orçamento (a equipe já vê esse e-mail na
+    seção Cliente e fala com o cliente pelo WhatsApp: é a hora de pegar o erro de digitação);
+  - **WhatsApp:** a mensagem pronta cita o e-mail **mascarado** — primeira letra, `***` e o domínio inteiro, por exemplo
+    `j***@gmail.com` —, para o próprio cliente notar o erro ("enviaremos para o seu e-mail (j***@gmail.com)"). O endereço
+    completo nunca vai na mensagem (o link do `wa.me` pode ficar no histórico do navegador e no WhatsApp). E-mail sem `@`
+    válido: a mensagem sai sem o trecho;
+  - nada muda no acesso: o código continua indo para o e-mail do orçamento, e o link continua sem token.
+- **Risco que sobra (aceito pelo dono):** se a equipe não conferir e o cliente não notar, o dono do endereço errado ainda
+  recebe o aviso, pede o código e vê e pode aprovar ou recusar o orçamento. Não há perda direta de dinheiro.
+- **Testes antes:** puro — a máscara (`j***@gmail.com`, endereço curto, maiúsculas, sem `@`) e a mensagem do WhatsApp com o
+  e-mail mascarado e nunca o completo; estático — o painel mostra o destino junto do botão de envio, só quando o envio é
+  possível e a consulta está aberta.
+- **Cenários de falha:** e-mail longo (quebra de linha no celular, sem rolagem lateral); consulta fechada (o destino não
+  aparece, porque nada é enviado — BAIXA-2); telefone não reconhecido (sem botão, como antes); clique duplo e concorrência
+  (sem mudança: a trava do envio decide).
+- **Rollback:** reverter o commit da mitigação; volta o painel sem o destino e a mensagem sem o e-mail mascarado.
+- **Registro:** R-111 (MEDIUM, dados pessoais) no `RISK_REGISTER.md`: mitigado (C1), resíduo aceito pelo dono.
 
 ## Revisão independente (PR #55, SHA `cd698b6`): correções
 A revisão (`infinity-reviewer`) pediu **CORREÇÃO OBRIGATÓRIA**: ALTA-1, MÉDIA-1, MÉDIA-2 e cinco BAIXAs. Esta seção foi escrita
 antes do código das correções.
 
-- **ALTA-1 (e-mail digitado errado):** documento corrigido (seção acima) e risco R-111 registrado. A mitigação e o aceite
-  dependem do dono.
+- **ALTA-1 (e-mail digitado errado):** documento corrigido (seção acima), risco R-111 registrado e, com a decisão do dono
+  (C1), a mitigação no painel e no WhatsApp, com o risco que sobra aceito por ele.
 - **MÉDIA-1 — "atualizado" tinha duas fontes.**
   - Problema: o e-mail decidia por "já tinha sido enviado antes" (`sentAt` anterior); o painel contava `quote.status.sent`
     nas 30 linhas mais recentes do histórico. Com muitas edições entre dois envios, o primeiro envio saía da janela e o
@@ -142,9 +156,25 @@ antes do código das correções.
     no histórico da tela.
   - Teste antes (banco): reenvio com mais de 30 linhas de histórico entre os envios → o painel diz "atualizado", igual ao
     e-mail; e, sem a linha do aviso, a contagem sem limite também diz.
-- **MÉDIA-2 — textos da loja prometem "valores por e-mail":** depende do dono (a coordenação repassa). Até a decisão, o B-10
-  fica **parcialmente aberto** no `BUG_TRIAGE.md`: "Receba os valores por e-mail" (`/orcamento`) e "enviados por e-mail" (o
-  assistente de pedido) continuam.
+- **MÉDIA-2 — textos da loja prometiam "valores por e-mail":** o aviso não leva valores. O dono pediu a proposta de textos
+  novos, com capturas, para o "sim" dele. Textos (antes → proposta):
+  - `/orcamento`, passo 3: "Receba os valores por e-mail" / "Depois, aprove ou recuse em “Acompanhar solicitação”, com o
+    mesmo e-mail." → "Receba o aviso por e-mail" / "Quando o orçamento ficar pronto, veja os valores e aprove ou recuse em
+    “Acompanhar solicitação”, com o mesmo e-mail.";
+  - `/orcamento`, topo: "A equipe da Infinity responde por e-mail" → "A equipe da Infinity avisa por e-mail quando o
+    orçamento estiver pronto";
+  - página inicial, faixa de manutenção: "recebe o retorno com os valores por e-mail" → "recebe um aviso por e-mail quando
+    o orçamento estiver pronto, com os valores no site";
+  - assistente do pedido, passo 2: "Os valores chegam no e-mail informado." → "Avisamos neste e-mail quando o orçamento
+    estiver pronto.";
+  - assistente, resumo: "Calculados pela equipe e enviados por e-mail." → "Calculados pela equipe. Avisamos por e-mail e
+    você vê os valores no site.";
+  - assistente, tela final: "vai preparar os valores e enviar para o e-mail informado:" → "vai preparar os valores e avisar
+    quando o orçamento estiver pronto, neste e-mail:".
+  - Ficam como estão (já são verdade com o aviso): o cartão do orçamento ("avisar por e-mail quando o orçamento estiver
+    pronto" e "Você recebe um e-mail quando o orçamento estiver pronto").
+  - Teste antes (estático): nenhum texto da loja promete valores por e-mail.
+  - Se o dono não aprovar, o B-10 volta a ficar parcialmente aberto no `BUG_TRIAGE.md`.
 - **BAIXA-1 — e-mail aceito, auditoria falhou, painel dizia "falhou":**
   - Regra: o envio e a auditoria têm `try` separados. Falha do provedor → `email.failed` (como antes). E-mail aceito pelo
     provedor e falha só ao gravar a auditoria → **não** vira "falhou": o resultado é "enviado", o servidor registra a falha

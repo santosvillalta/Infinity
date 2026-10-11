@@ -3,7 +3,7 @@
  * nem token; o link leva à consulta que pede o código no mesmo e-mail (SEC-01B). Ver docs/03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md.
  */
 import { describe, expect, it } from "vitest";
-import { customerWhatsappDigits, quoteNoticeEmail, quoteNoticeLink, quoteWhatsappNotice } from "../quote-notice";
+import { customerWhatsappDigits, maskEmail, quoteNoticeEmail, quoteNoticeLink, quoteWhatsappNotice } from "../quote-notice";
 
 const SITE = "https://loja.exemplo.com";
 const validade = new Date("2026-10-20T02:59:00.000Z");   // 19/10/2026 23:59 no fuso da loja
@@ -62,16 +62,34 @@ describe("WhatsApp do cliente", () => {
     for (const p of ["123", "", "abc", "0011955556666", "+1 415 555 0100", "119555566661234"]) expect(customerWhatsappDigits(p), p).toBeNull();
   });
 
-  it("mensagem pronta: primeiro nome, número do orçamento, link e o código; nenhum valor; link wa.me codificado", () => {
-    const w = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", number: "1234", updated: false, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
-    expect(w.text).toBe("Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail.");
+  it("mensagem pronta: primeiro nome, número do orçamento, link e o código (com o e-mail mascarado); nenhum valor; link wa.me codificado", () => {
+    const w = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", email: "maria.souza@exemplo.com", number: "1234", updated: false, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+    expect(w.text).toBe("Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail (m***@exemplo.com).");
     expect(w.href).toBe(`https://wa.me/5511955556666?text=${encodeURIComponent(w.text)}`);
     expect(w.text).not.toMatch(/R\$/);
-    const u = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", number: "1234", updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+    const u = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", email: "maria.souza@exemplo.com", number: "1234", updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
     expect(u.text).toContain("foi atualizado");
   });
 
   it("telefone inválido → sem href (o painel mostra o aviso)", () => {
-    expect(quoteWhatsappNotice({ name: "Maria", phone: "123", number: "1", updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "X" }).href).toBeNull();
+    expect(quoteWhatsappNotice({ name: "Maria", phone: "123", email: "maria@exemplo.com", number: "1", updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "X" }).href).toBeNull();
+  });
+});
+
+describe("revisão do PR #55 — mitigação C1 do e-mail digitado errado (decisão do dono, R-111)", () => {
+  it("máscara do e-mail: primeira letra, *** e o domínio inteiro (um erro no domínio fica visível); sem @ válido → null", () => {
+    expect(maskEmail("joao.silva@exemplo.com")).toBe("j***@exemplo.com");
+    expect(maskEmail("a@exemplo.com")).toBe("a***@exemplo.com");
+    expect(maskEmail("  Maria@Exemplo.com ")).toBe("M***@Exemplo.com");
+    for (const bad of ["", "sem-arroba", "@exemplo.com", "joao@", "a@b@exemplo.com"]) expect(maskEmail(bad), bad).toBeNull();
+  });
+
+  it("WhatsApp: a mensagem cita o e-mail MASCARADO, para o cliente notar o erro; o endereço completo nunca vai na mensagem nem no link", () => {
+    const w = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", email: "maria.souza@exemplo.com", number: "1234", updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+    expect(w.text).toContain("enviaremos para o seu e-mail (m***@exemplo.com)");
+    expect(w.text).not.toContain("maria.souza");
+    expect(decodeURIComponent(w.href!)).not.toContain("maria.souza");
+    const sem = quoteWhatsappNotice({ name: "Maria", phone: "(11) 95555-6666", email: "invalido", number: "1", updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "X" });
+    expect(sem.text).toMatch(/para o seu e-mail\.$/);
   });
 });
