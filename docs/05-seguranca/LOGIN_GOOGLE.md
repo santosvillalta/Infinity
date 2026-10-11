@@ -76,17 +76,27 @@ com `via: "google"` (quando a linha vira conta). Nunca o token, nunca o identifi
 - **Chave desligada no meio do fluxo:** a volta responde 404; nenhuma sessão.
 
 ## 6. Rollback
-Desligar `CUSTOMER_GOOGLE_SIGNIN` (o botão some e as rotas param). Reverter o PR remove o código. Contas criadas pelo Google
-continuam válidas: entram com "esqueci minha senha" (código por e-mail). Nada a desfazer no banco.
+- **Rollback simples:** desligar `CUSTOMER_GOOGLE_SIGNIN` (o botão some e as rotas param). Reverter o PR remove o código.
+  Contas criadas pelo Google continuam válidas: entram com "esqueci minha senha" (código por e-mail).
+- **Incidente** (suspeita de entrada indevida pelo Google — revisão do PR #58, MÉDIA-2): desligar a chave **não** encerra as
+  sessões já abertas (30 dias). Passos:
+  1. desligar `CUSTOMER_GOOGLE_SIGNIN` (para novas entradas);
+  2. listar as contas que entraram pelo Google no período, pela auditoria: `audit_logs.action = 'customer.login_google'`
+     (e `customer.email_verified` com `via = 'google'` para as linhas que viraram conta por esse caminho);
+  3. revogar as sessões dessas contas (`customer_sessions.revoked_at = now()` para os `customer_id` da lista, numa operação
+     auditada) — a pessoa entra de novo pelo e-mail e senha ou pelo "esqueci minha senha";
+  4. as linhas convertidas continuam como estão (o e-mail foi comprovado pelo Google); se houver suspeita sobre uma conta
+     específica, tratar como o "esqueci minha senha" (redefinição revoga sessões).
+  - O registro de quem entrou é a auditoria (`customer.login_google`, com `created`); nada do Google é guardado.
 
 ## 7. Testes (antes da implementação)
-- **Puros** (`src/modules/customers/__tests__/customer-oauth.test.ts`): URL de autorização (parâmetros, PKCE S256,
+- **Puros** (`src/modules/customers/__tests__/google-oauth.test.ts`): URL de autorização (parâmetros, PKCE S256,
   `prompt=select_account`); cookie assinado (ida e volta, adulterado, vencido); conferência do `id_token` (`iss`, `aud`,
   `exp`, `nonce`, `email_verified`).
 - **Banco** (`tests/db/google-sign-in.test.ts`, provedor de teste): e-mail novo → conta comprovada sem senha, com sessão;
   conta comprovada → sessão, nada muda; visitante → telefone e documento saem (R-106 c), nome do Google; cadastro não
-  confirmado → marca do R-99 apagada e a confirmação pendente não vale mais; `email_verified` falso → recusa; `state` ou
-  `nonce` errados → recusa; volta repetida → recusa; conta excluída → recusa; chave desligada → recusa; Google fora →
+  confirmado → marca do R-99 apagada e a confirmação pendente não vale mais; `email_verified` falso → recusa; `state`
+  errado → recusa (o `nonce` errado é coberto no teste puro e no do adaptador); volta repetida → recusa; conta excluída → recusa; chave desligada → recusa; Google fora →
   recusa sem gravar nada; duas voltas concorrentes do e-mail novo → uma conta.
 - **Telas** (estático): o botão só com a chave ligada e configurada.
 
@@ -97,3 +107,44 @@ da Apple (gerado no servidor, renovado a cada 6 meses); a volta é um **POST** (
 `state` precisa de `SameSite=None; Secure`; o nome só vem no primeiro login; e o e-mail pode ser o de retransmissão
 ("Ocultar meu e-mail", `@privaterelay.appleid.com`), que exige cadastrar o domínio de envio da loja na Apple para os e-mails
 chegarem.
+
+## 9. Revisão independente (PR #58, SHA `b3dad53`): CORREÇÃO OBRIGATÓRIA — correções (escrito antes do código)
+- **ALTA-1 — pré-sequestro por cadastro não confirmado LEGADO.** O R-99 manteve, de propósito, as contas não confirmadas
+  **com senha** criadas antes dele. No ramo "linha não comprovada" o login com o Google comprovava a linha e **mantinha essa
+  senha**: quem criou o cadastro (talvez outra pessoa) entraria com ela na conta agora comprovada. Os outros caminhos que
+  comprovam o e-mail (confirmação e redefinição) sempre trocam a senha.
+  - **Regra:** ao comprovar uma linha pelo Google, a senha da linha é **apagada** (`passwordHash` e `passwordChangedAt` nulos)
+    e **todas as sessões** da linha são revogadas, como na redefinição. Quem tinha uma senha legada e é o dono do e-mail usa
+    "esqueci minha senha" para criar uma nova. Conta já comprovada: nada muda (a senha é de quem comprovou o e-mail antes).
+  - **Teste antes:** linha legada não comprovada com senha P e uma sessão → Google → `passwordHash` nulo, sessão revogada,
+    login com P recusado.
+  - **Antes de ligar em produção (só leitura):** `SELECT count(*) FROM customers WHERE email_verified_at IS NULL AND
+    password_hash IS NOT NULL` mostra quantas linhas legadas existem (com esta correção, elas são tratadas).
+- **MÉDIA-1 — adaptador real sem teste.** Teste unitário do `GoogleIdentityProvider` com `fetch` simulado (respostas gravadas
+  no formato do Google): sucesso; `id_token` com emissor, destinatário, prazo, nonce ou `email_verified` errados; 5xx → provedor
+  fora; 4xx → `invalid_grant`; JSON inválido; resposta sem `id_token`; falha de rede ou tempo-limite (abort); o corpo enviado
+  (código, verificador, `redirect_uri`, `client_id`, segredo, `grant_type`) e `redirect: "error"`. **O resto é dependência de
+  homologação** (registrado): só o Google real mostra `redirect_uri_mismatch`, tela de consentimento em "Testing", conta
+  Workspace, conta Google com e-mail não-Gmail não verificado (deve recusar), cancelamento e volta repetida.
+- **MÉDIA-2 — rollback de incidente:** §6 acima.
+- **BAIXAs:**
+  - BAIXA-1: conta comprovada — o Google também apaga a marca do R-99 de um cadastro alheio recente (como o login com senha);
+  - BAIXA-2: `setIdentityProviderForTests` recusa em produção;
+  - BAIXA-3: teste de que, em produção, o adaptador de teste não deixa o botão aparecer; nunca expor ambiente de demonstração ou
+    E2E com a chave ligada;
+  - BAIXA-4: a chave aceita `on`/`ON`/`true`/`1` (liga) e qualquer outro valor desliga, sem derrubar o site; `GOOGLE_OAUTH_MODE`
+    vazio ou desconhecido = `real`;
+  - BAIXA-5: os e-mails de pedido tratam como "tem conta" o cliente com e-mail comprovado (antes: com senha) — o cliente que só
+    entra pelo Google acompanha pela conta;
+  - BAIXA-6, 7 e 8 (cookie sem prefixo `__Secure-`, uso único em memória por processo, `aud` em lista sem `azp`, sem `iat`,
+    `hd` ignorado): limitações escritas aqui; antes de ligar: HSTS ativo, nenhum subdomínio de terceiros, instância única (ou
+    estado compartilhado), CDN sem cache para `/entrar/google*`;
+  - BAIXA-9: números da evidência (120/122, não 142/144), nome do arquivo de teste e o `PROJECT_CONTEXT.md`;
+  - BAIXA-10: testes dos vetores do `safeBack` e "conta excluída não abre sessão";
+  - BAIXA-11: R-116 com domínio expirado/reatribuído e troca de e-mail na conta Google, e "aceite do dono pendente";
+  - BAIXA-12 (sugestão de tela): fica para o dono; não muda nesta rodada.
+- **Impacto:** só o ramo "linha não comprovada" do login com o Google muda (senha apagada, sessões revogadas); o resto é teste,
+  configuração (parse da chave), um texto de e-mail (BAIXA-5: só a escolha do link de acompanhamento) e documentos. Sem
+  migration, sem tela nova. **Rollback:** reverter os commits.
+- **Cenários:** clique duplo/concorrência (a linha é lida com trava; sem mudança); acesso de outra pessoa (é o que a ALTA-1
+  fecha); provedor fora (sem mudança).
