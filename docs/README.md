@@ -34,11 +34,13 @@
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
+| | [`UIUX_RECOMENDACOES.md`](03-funcionalidades/UIUX_RECOMENDACOES.md) | recomendações da revisão de interface (lista de produtos, conta, Visão geral, packs, datas): impacto, falhas e rollback | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
 | | [`R-90_PEDIDO_SEM_SAIDA.md`](04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md) | R-90: texto do painel para link vencido ou criação não confirmada ("cancelar e refazer") | vivo |
+| | [`R-89_SEM_SEGUNDA_COBRANCA.md`](04-pagamentos/R-89_SEM_SEGUNDA_COBRANCA.md) | R-89: com cobrança em andamento, a página do pedido não entrega o link do Mercado Pago ("se já pagou, não pague de novo") | vivo |
 | | [`R-101_TEXTOS_PAINEL.md`](04-pagamentos/R-101_TEXTOS_PAINEL.md) | R-101: textos do painel — retida sem "registro manual", exceção do pedido cancelado com o caminho da devolução, linha neutra da sessão fora de "aguardando" | vivo |
 | **Segurança** | [`SECURITY_BASELINE.md`](05-seguranca/SECURITY_BASELINE.md) · [`SECURITY_HARDENING_PLAN.md`](05-seguranca/SECURITY_HARDENING_PLAN.md) · [`THREAT_MODEL_ADMIN.md`](05-seguranca/THREAT_MODEL_ADMIN.md) | base, plano de endurecimento e modelo de ameaças | referência |
 | | [`REVERSIBILITY_POLICY.md`](05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel | vivo |
@@ -48,6 +50,7 @@
 | | [`R-52_PRODUCAO_SEM_POLITICA_IP.md`](05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md) | produção não sobe sem a política de IP (`CLIENT_IP_SOURCE`) | referência |
 | | [`R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`](05-seguranca/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md) | texto de quem pediu o orçamento só depois do envio | referência |
 | | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |
+| | [`R-88_BOTAO_LIBERAR_CODIGOS.md`](05-seguranca/R-88_BOTAO_LIBERAR_CODIGOS.md) | botão "Liberar códigos deste e-mail" no painel (Atendimento): permissão, auditoria, cenários e rollback | referência |
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |

@@ -28,7 +28,7 @@ export async function listAdminProducts(f: ProductListFilter) {
   };
   const [items, total] = await Promise.all([
     db.product.findMany({ where, orderBy: [{ updatedAt: "desc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize,
-      include: { category: { select: { name: true } }, brand: { select: { name: true } }, images: { where: { isPrimary: true }, take: 1 }, offers: { select: { id: true, label: true, packQty: true } } } }),
+      include: { category: { select: { name: true } }, brand: { select: { name: true } }, images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 }, offers: { select: { id: true, label: true, packQty: true } } } }),
     db.product.count({ where }),
   ]);
   return { items, total, page: f.page, pageSize: f.pageSize };

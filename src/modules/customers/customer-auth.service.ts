@@ -134,9 +134,10 @@ async function wrongWithoutCode(email: string, purpose: Purpose): Promise<"inval
  * antigo continua valendo. O teto diário de ENVIO só fica livre sem finalidade (com finalidade, os códigos das outras seguem
  * contando: `remainingCodes`). Apagar os `verify_email` encerra o cadastro em andamento: o cliente refaz o cadastro ou usa
  * "Esqueci minha senha" (quem comprou sem conta não tem senha gravada — a do cadastro só existia no código apagado).
- * Auditado com o operador e o id do cliente (se houver conta), nunca com o e-mail.
+ * Auditado com o operador e o id do cliente (se houver conta), nunca com o e-mail. Pelo painel (`unlockAccessCodesFromPanel`),
+ * `actorId` = usuário logado (auditoria `user`); pelo script, `system`.
  */
-export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: Purpose; operator: string }) {
+export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: Purpose; operator: string; actorId?: string }) {
   const email = emailSchema.parse(rawEmail);
   // revisão do delta do PR #34 (achado 3): o uso antigo (`<e-mail> [finalidade]`) punha a finalidade no lugar do operador
   const operator = z.string().trim().min(1).max(80)
@@ -150,7 +151,7 @@ export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: P
       : await tx.$executeRaw`DELETE FROM access_code_failures WHERE subject_hash = ${subject}`;
     const deletedCodes = (await tx.customerAccessCode.deleteMany({ where: { email, ...(purpose ? { purpose } : {}) } })).count;
     const customer = await tx.customer.findUnique({ where: { email }, select: { id: true } });
-    await audit({ actorType: "system", action: "customer.access_codes_unlocked", entityType: "customer", entityId: customer?.id ?? null,
+    await audit({ actorType: o.actorId ? "user" : "system", actorId: o.actorId ?? null, action: "customer.access_codes_unlocked", entityType: "customer", entityId: customer?.id ?? null,
       after: { operator, purpose: purpose ?? "all", deletedFailures, deletedCodes } }, tx);
     const remainingCodes = await tx.customerAccessCode.count({ where: { email, createdAt: { gt: new Date(Date.now() - C.code.capWindowHours * 3_600_000) } } });
     return { deletedFailures, deletedCodes, remainingCodes };
