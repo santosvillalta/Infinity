@@ -36,9 +36,9 @@ export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao apr
 export const WITHDRAWAL_BADGE_RETURN = "Arrependimento (7 dias) — estornar quando o produto voltar";
 export const WITHDRAWAL_HINT_RETURN = "Devolução por arrependimento: devolva o valor integral, inclusive o frete pago na compra, assim que o produto voltar à loja (decisão do dono, 11/10) — no Checkout Pro, pelo painel do Mercado Pago. O frete de volta é da loja. Nada é estornado automaticamente.";
 /** Selo do painel para o arrependimento em aberto, pelo TIPO e pelo dinheiro na loja (sem pagamento aprovado, nada a estornar). */
-export const withdrawalBadge = (type: string, paid: boolean) => (!paid ? WITHDRAWAL_BADGE_UNPAID : type === "return" ? WITHDRAWAL_BADGE_RETURN : WITHDRAWAL_BADGE);
+export const withdrawalBadge = (type: string, paid: boolean) => (!paid ? WITHDRAWAL_BADGE_UNPAID : type === "cancel" ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_RETURN);
 /** Aviso do painel (só com dinheiro na loja), pelo tipo. */
-export const withdrawalHint = (type: string) => (type === "return" ? WITHDRAWAL_HINT_RETURN : WITHDRAWAL_HINT);
+export const withdrawalHint = (type: string) => (type === "cancel" ? WITHDRAWAL_HINT : WITHDRAWAL_HINT_RETURN);
 
 /**
  * R-103 (decisões da coordenação, 11/10/2026): desistir pelo site com o pedido A CAMINHO — vira devolução "pedida antes da

@@ -13,7 +13,9 @@ const { ReturnHowTo } = await import("../account/after-sales-ui");
 describe("ReturnHowTo", () => {
   it("botão de verdade (type=button) + <dialog> com título ligado, os 5 passos em lista ordenada e o botão de fechar", () => {
     const h = renderToStaticMarkup(createElement(ReturnHowTo));
-    expect(h).toMatch(/<button[^>]*type="button"[^>]*>[^<]*(<[^>]+>)*[^<]*Como fazer a devolução/);
+    const gatilho = /<button([^>]*)>(.*?)<\/button>/.exec(h)!;                     // o 1º botão é o que abre a janela
+    expect(gatilho[1]).toContain('type="button"');
+    expect(gatilho[2]).toContain("Como fazer a devolução");                          // revisão do delta (B-3): o rótulo é do BOTÃO
     expect(h).toMatch(/<dialog[^>]*aria-labelledby="([^"]+)"/);
     const id = /<dialog[^>]*aria-labelledby="([^"]+)"/.exec(h)![1];
     expect(h).toContain(`id="${id}"`);

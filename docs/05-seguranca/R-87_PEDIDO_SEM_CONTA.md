@@ -40,8 +40,9 @@
   opcional e o motivo vem de uma lista fechada.
 - **c)** A tela e o e-mail confirmam o recebimento e dizem o próximo passo. Sem WhatsApp configurado, o texto sobre fotos
   cita só o e-mail ou a página de Atendimento, nunca um link quebrado.
-- **d)** No painel, a solicitação de arrependimento dentro dos 7 dias fica destacada para a equipe estornar logo (§3º). É só
-  um rótulo; o estorno não é automatizado.
+- **d)** No painel, a solicitação de arrependimento dentro dos 7 dias fica destacada para a equipe estornar (§3º). É só
+  um rótulo; o estorno não é automatizado. **Atualização (R-103, decisão do dono de 11/10, F = opção 2):** cancelamento,
+  "estornar logo"; devolução, "estornar quando o produto voltar" (ver seção 7).
 
 ## Desenho
 ### 1. Marca no pedido (migration `20261028130000_orders_placed_without_account`)

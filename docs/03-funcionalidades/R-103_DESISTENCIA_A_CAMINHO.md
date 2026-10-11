@@ -153,7 +153,8 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
 | B-9: rollback | Seção "Impacto" |
 
 ## Ajustes do dono (aprovação "com ajustes", 11/10/2026)
-Escrito antes da implementação destes ajustes, com os testes que falham antes (`docs/evidence/r103/owner-before.log`).
+Os testes foram escritos e rodados antes do código destes ajustes (`docs/evidence/r103/owner-before.log`); este texto entrou
+no mesmo commit do código (revisão do delta, B-7).
 
 - **(a) "Como fazer a devolução".** Um botão de verdade (não depende de passar o mouse) abre uma janela nativa (`<dialog>`
   com `showModal`): o navegador prende o foco, fecha com Esc e devolve o foco ao botão. Ela tem título ligado
@@ -194,6 +195,9 @@ Escrito antes da implementação destes ajustes, com os testes que falham antes 
   - **Solicitação recusada ou encerrada:** a janela some do cartão (só aparece enquanto ativa).
   - **Devolução depois da entrega ou troca:** não mostra a janela, porque os passos são os da desistência a caminho.
   - **Acesso de outra pessoa:** inalterado; a lista continua exigindo a conta dona ou a permissão do pedido.
+  - **A devolução se perde no caminho de volta** (postagem paga pela loja e comprovada, mas o produto não chega): nada é
+    estornado sem prova, então o dinheiro não sai sozinho. É decisão humana — a equipe abre o caso com a transportadora e
+    decide o estorno com o comprovante de postagem; anotar na solicitação (revisão do delta, B-6).
 - **Rollback:** reverter o commit dos ajustes. Os textos voltam a "estornar logo" ou ao texto neutro, e a janela some. Não há
   dado gravado a desfazer.
 - **Testes** (falham antes, passam depois):

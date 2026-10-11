@@ -37,7 +37,7 @@ devolução; o cancelamento continua "estornar logo").
 
 | Arquivo | O que mostra |
 |---|---|
-| `owner-before.log` | Testes novos rodados ANTES dos ajustes. **Falham:** selo, aviso, texto e passos (5/5, `config`); a janela (1/1, componente); e, no banco, o e-mail com o texto novo e a solicitação com `beforeDelivery` (1 de 7). |
+| `owner-before.log` | Testes novos rodados ANTES dos ajustes. **Falham:** selo, aviso, texto e passos (5/5, `config`); a janela (1/1, componente); e, no banco, 1 de 7 — o teste parou na primeira asserção (texto do e-mail); a parte do `beforeDelivery` na visão do cliente não chegou a rodar no código antigo (revisão do delta, B-2). |
 | `owner-after.log` | Depois: unidade 17/17 (texto, janela, cartão público, modelo). Banco, um arquivo por vez, 95/95: R-103, pós-venda, conta, delta do R-87, R-87, devoluções, rastreio e concorrência. |
 | `owner-checks.log` | typecheck limpo; lint sem erros. Os 5 avisos são de arquivos que esta rodada não mexe. |
 | `owner-e2e.log` | `pos-compra` + `conta` no build de produção local (porta 3241), 16/16. |
@@ -49,3 +49,24 @@ Capturas (computador e celular) ficam com a coordenação, para a aprovação do
 4. cartão da solicitação com o botão e a janela;
 5. lista do painel;
 6. detalhe com "Arrependimento (7 dias) — estornar quando o produto voltar" e o aviso novo.
+
+## Revisão do delta dos ajustes do dono (SHA `713c53c`: PODE SEGUIR, só BAIXA)
+Correções recomendadas antes do merge.
+
+| Achado | O que foi feito |
+|---|---|
+| B-1 | A visão do cliente agora também é conferida no caso negativo: devolução comum sem a marca. |
+| B-3 | O rótulo "Como fazer a devolução" tem de estar dentro do botão. |
+| B-8 | Só o cancelamento diz "estornar logo". |
+| B-2 e B-7 | Evidência e texto do processo corrigidos. |
+| B-4 | O R-87 aponta para a atualização. |
+| B-6 | Cenário "devolução perdida no caminho de volta" registrado no doc. |
+
+- `delta-low-before.log`: o teste do B-8 falha com o `config/after-sales.ts` do `713c53c`. Os testes do B-1 e do B-3 são
+  de cobertura e passam no código atual, como esperado.
+- `delta-low-after.log`:
+  - unidade 7/7;
+  - banco 21/21 (R-103, pós-venda, delta do R-87);
+  - typecheck sem erros; lint sem erros.
+
+B-5 (textos ao cliente) fica para o dono decidir; a coordenação foi avisada.

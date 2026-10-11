@@ -122,6 +122,10 @@ describe("R-103 — desistir com o pedido a caminho", () => {
       expect(list.items.find((i) => i.id === id)).toMatchObject({ beforeDelivery: false });
       expect(await AS.getAfterSales(admin, id)).toMatchObject({ beforeDelivery: false });
     }
+    // revisão do delta (B-1): o cliente também vê a devolução comum SEM a marca (sem "Como fazer a devolução" da desistência)
+    for (const [o, r] of [[troca, r1], [desist, r2]] as const) {
+      expect((await AS.orderLinkAfterSalesView(grant(o.orderId), o.orderId))!.requests.find((x) => x.id === r.id)).toMatchObject({ beforeDelivery: false });
+    }
   });
 
   it("painel: \"pedida antes da entrega\" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada", async () => {
@@ -135,5 +139,9 @@ describe("R-103 — desistir com o pedido a caminho", () => {
     expect(row(r1.id)).toMatchObject({ beforeDelivery: true, withdrawal: true });
     expect(row(r2.id)).toMatchObject({ beforeDelivery: false });
     expect(await AS.getAfterSales(admin, r1.id)).toMatchObject({ beforeDelivery: true });
+    // revisão do delta (B-1): na visão do cliente, a mesma regra — marcada mesmo depois da entrega; a devolução pós-entrega, não
+    const cliente = async (o: { orderId: string }, id: string) => (await AS.orderLinkAfterSalesView(grant(o.orderId), o.orderId))!.requests.find((x) => x.id === id);
+    expect(await cliente(antes, r1.id)).toMatchObject({ beforeDelivery: true });
+    expect(await cliente(depois, r2.id)).toMatchObject({ beforeDelivery: false });
   });
 });

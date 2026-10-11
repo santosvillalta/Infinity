@@ -20,6 +20,12 @@ describe("arrependimento — selo e aviso do painel por tipo", () => {
     expect(withdrawalBadge("cancel", true)).toMatch(/estornar logo/);
     expect(withdrawalHint("cancel")).toMatch(/sem demora/);
   });
+  it("revisão do delta (B-8): só o CANCELAMENTO diz \"estornar logo\" — qualquer outro tipo fica com a regra da devolução", () => {
+    for (const t of ["exchange", "outro", ""]) {
+      expect(withdrawalBadge(t, true), t).not.toMatch(/estornar logo/);
+      expect(withdrawalHint(t), t).not.toMatch(/sem demora/);
+    }
+  });
   it("sem pagamento aprovado: o selo não fala em estornar", () => {
     for (const t of ["return", "cancel"]) expect(withdrawalBadge(t, false)).not.toMatch(/estornar/);
   });
