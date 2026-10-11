@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
+import { orderProductThumbs } from "@/modules/orders/order-thumbs";
+import { ProductThumb } from "@/components/admin/product-thumb";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -31,6 +33,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
   const ship = o.shippingSelected as { displayName?: string; priceStatus?: string } | null;
@@ -113,7 +116,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     <Section title="Itens">
       <table className="w-full text-sm"><tbody>
         {o.items.map((i) => (<tr key={i.id} className="border-b border-black/5">
-          <td className="py-1">{i.quantity}× {i.nameSnapshot} <span className="opacity-60">({i.offerLabelSnapshot})</span><span className="block font-mono text-xs opacity-60">{i.skuSnapshot}</span></td>
+          <td className="py-1.5"><span className="flex items-center gap-3"><ProductThumb thumb={thumbs[i.productId]} /><span className="min-w-0">{i.quantity}× {i.nameSnapshot} <span className="opacity-60">({i.offerLabelSnapshot})</span><span className="block font-mono text-xs opacity-60">{i.skuSnapshot}</span></span></span></td>
           <td className="text-right">{formatBRL(i.totalCents)}{o.canSeeCost && i.unitCostSnapshotCents != null && <span className="block text-xs opacity-60">custo {formatBRL(i.unitCostSnapshotCents * i.baseUnits)}</span>}</td></tr>))}
       </tbody></table>
       <div className="mt-3 text-sm">
