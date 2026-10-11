@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { roles } from "@config/roles";
 import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
-import { orderItemPreviews, productThumbs } from "@/modules/orders/order-thumbs";
+import { orderItemPreviews, orderProductThumbs } from "@/modules/orders/order-thumbs";
 
 /** Fotos dos produtos nos pedidos do painel: só leitura, com orders.read; o pedido não muda. */
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000000a1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
@@ -44,21 +44,21 @@ afterAll(async () => { await truncateAll(); });
 
 describe("fotos dos produtos nos pedidos do painel", () => {
   it("exige orders.read: quem não vê pedidos não lê as fotos deles", async () => {
-    await expect(productThumbs(estoque, [p.A])).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(orderProductThumbs(estoque, [pedido5])).rejects.toBeInstanceOf(ForbiddenError);
     await expect(orderItemPreviews(estoque, [pedido1])).rejects.toBeInstanceOf(ForbiddenError);
     await expect(orderItemPreviews(atend, [pedido1])).resolves.toBeTruthy();
   });
 
   it("foto principal = a marcada como principal; sem marcação, a de menor ordem (mesma regra da loja)", async () => {
-    const t = await productThumbs(admin, [p.A, p.B]);
+    const t = await orderProductThumbs(admin, [pedido5]);
     expect(t[p.A].url).toBe("/a-principal.jpg");
     expect(t[p.B].url).toBe("/b-1.jpg");
     expect(t[p.A].categoryName).toBe("Pixels / Lâmpadas LED");                 // para a ilustração da peça quando a foto falha
   });
 
   it("produto sem foto: url nula (a tela mostra a ilustração), nunca some da lista", async () => {
-    const t = await productThumbs(admin, [p.C]);
-    expect(t[p.C]).toEqual({ url: null, alt: null, categoryName: "Pixels / Lâmpadas LED" });
+    const t = await orderProductThumbs(admin, [pedido1]);
+    expect(t[p.C]).toEqual({ url: null, categoryName: "Pixels / Lâmpadas LED" });
     const v = (await orderItemPreviews(admin, [pedido1]))[pedido1];
     expect(v.total).toBe(1); expect(v.extra).toBe(0);
     expect(v.shown[0]).toMatchObject({ name: "Peça C", quantity: 2, thumb: { url: null } });
@@ -72,5 +72,15 @@ describe("fotos dos produtos nos pedidos do painel", () => {
     expect(v.shown[0].thumb.url).toBe("/a-principal.jpg");
     expect(await db.orderItem.findMany({ where: { orderId: pedido5 }, orderBy: { id: "asc" } })).toEqual(antes);
     expect(await orderItemPreviews(admin, [])).toEqual({});
+  });
+});
+
+describe("escopo: só fotos de produtos que estão nos pedidos informados", () => {
+  it("produto fora desses pedidos não é lido, mesmo existindo; nada além de url e categoria sai", async () => {
+    const t = await orderProductThumbs(admin, [pedido1]);                       // pedido1 só tem a Peça C
+    expect(Object.keys(t)).toEqual([p.C]);
+    expect(t[p.A]).toBeUndefined();
+    expect(Object.keys((await orderProductThumbs(admin, [pedido5]))[p.A]).sort()).toEqual(["categoryName", "url"]);
+    expect(await orderProductThumbs(admin, [])).toEqual({});
   });
 });
