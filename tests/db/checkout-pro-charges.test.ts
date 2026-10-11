@@ -18,6 +18,7 @@ import * as CC from "@/modules/payments/checkout-charges.service";
 import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, cancelOrder, CHECKOUT_CHARGE_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
 import { runReadiness } from "@/modules/ops/readiness";
+import { CHECKOUT_SESSION_STATE_LABEL } from "@config/checkout-pro";
 import { getStock } from "@/modules/inventory/inventory.service";
 
 const A = { id: "", email: "bia.cpc@exemplo.com" };
@@ -367,6 +368,30 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
     await CS.openCheckoutSession(o.orderId);
     await expect(cancelOrder(admin, o.orderId, "x")).rejects.toThrow(/ainda não foi confirmado/);
     expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+  });
+  // R-90 (decisão do dono, 10/10: "por ora, cancelar e refazer"): o rótulo do painel manda o que o sistema permite
+  it("R-90: rótulos do painel — sem \"pagamento manual\" (não existe); prazo vencido manda cancelar e pedido novo; criação não confirmada não cancela", () => {
+    const elapsed = CHECKOUT_SESSION_STATE_LABEL.term_elapsed.action!; const unknown = CHECKOUT_SESSION_STATE_LABEL.unknown.action!;
+    for (const t of [elapsed, unknown]) {
+      expect(t).not.toMatch(/combine o pagamento manualmente|registr\w* (o )?pagamento/i);
+      expect(t).toContain("Verificar no Mercado Pago");
+      expect(t).toMatch(/pedido novo/);
+    }
+    expect(elapsed).toMatch(/cancele este pedido/);
+    expect(elapsed).toMatch(/exceção/);
+    expect(unknown).toMatch(/não pode ser cancelado/);
+    expect(unknown).not.toMatch(/cancele este pedido/);
+  });
+  it("R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui; pagamento tardio do link antigo = exceção, pedido segue cancelado", async () => {
+    const o = await opened();
+    expect(await CS.markElapsedCheckoutSessions(later(31))).toBeGreaterThanOrEqual(1);
+    expect((await db.checkoutSession.findUniqueOrThrow({ where: { id: o.sessionId } })).state).toBe("term_elapsed");
+    await cancelOrder(admin, o.orderId, "prazo do link vencido: cliente refaz o pedido");
+    expect((await orderOf(o.orderId)).status).toBe("cancelled");
+    expect(fake.expireCalls.map((x) => x.preferenceId)).toEqual([o.pref.preferenceId]);   // fim da vigência pedido (melhor esforço)
+    await webhook(fake.pay(o.pref, { method: "card" }));                                   // o cliente ainda usou o link antigo
+    expect((await orderOf(o.orderId)).status).toBe("cancelled");
+    expect((await exceptions(o.orderId)).map((e) => e.kind)).toEqual(["paid_on_cancelled_order"]);   // dinheiro preservado e visível
   });
 });
 

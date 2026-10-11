@@ -122,8 +122,9 @@ export const checkoutProConfig = {
 export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title: string; action?: string }> = {
   creating: { title: "Abrindo pagamento", action: "Criação em andamento ou interrompida — a verificação automática resolve; não ofereça outro pagamento." },
   open: { title: "Link de pagamento aberto" },
-  term_elapsed: { title: "Prazo do link vencido", action: "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." },
-  unknown: { title: "Criação não confirmada", action: "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." },
+  // R-90 (decisão do dono, 10/10: "por ora, cancelar e refazer"; procedimento em docs/04-pagamentos/CHECKOUT_PRO.md §9)
+  term_elapsed: { title: "Prazo do link vencido", action: "Prazo vencido não prova que não haverá pagamento (K2): use “Verificar no Mercado Pago”. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido e peça um pedido novo. Pagamento que chegar depois aparece como exceção, com o dinheiro preservado." },
+  unknown: { title: "Criação não confirmada", action: "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago” e não ofereça outro pagamento. Este pedido não pode ser cancelado até a verificação: se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível." },
   env_mismatch: { title: "Conta/ambiente divergente", action: "A preferência foi criada mas não confere com a conta/ambiente configurados — o link não foi entregue. Revise a configuração e o painel do Mercado Pago." },
   failed: { title: "Não criado (nada foi enviado)" },
   closed_proven: { title: "Encerrado (comprovado)" },

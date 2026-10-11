@@ -34,6 +34,7 @@
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
+| | [`R-90_PEDIDO_SEM_SAIDA.md`](04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md) | R-90: texto do painel para link vencido ou criação não confirmada ("cancelar e refazer") | vivo |
 | **Segurança** | [`SECURITY_BASELINE.md`](05-seguranca/SECURITY_BASELINE.md) · [`SECURITY_HARDENING_PLAN.md`](05-seguranca/SECURITY_HARDENING_PLAN.md) · [`THREAT_MODEL_ADMIN.md`](05-seguranca/THREAT_MODEL_ADMIN.md) | base, plano de endurecimento e modelo de ameaças | referência |
 | | [`REVERSIBILITY_POLICY.md`](05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel | vivo |
 | | [`R-71_ACESSO_PEDIDO.md`](05-seguranca/R-71_ACESSO_PEDIDO.md) · [`SEC-01_ORCAMENTO_PUBLICO.md`](05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md) · [`SEC-01B_ORCAMENTOS_POR_EMAIL.md`](05-seguranca/SEC-01B_ORCAMENTOS_POR_EMAIL.md) | correções de acesso público (pedido e orçamento) | referência |
