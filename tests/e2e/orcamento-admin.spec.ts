@@ -92,6 +92,14 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await a.getByLabel("Válido até").fill(validade);
   await a.getByRole("button", { name: "Salvar condições" }).click();
   await expect(a.getByText(/^−\sR\$\s20,00$/)).toBeVisible();                            // resumo do painel
+  // R-73(e): sem frete o envio é recusado — o painel avisa antes e o servidor explica; com 0 (retirada) envia
+  await expect(a.getByTestId("falta-frete")).toHaveText("Falta definir o frete para enviar.");
+  await expect(a.getByText("obrigatório para enviar · 0 = retirada ou por conta do cliente")).toBeVisible();
+  await a.getByRole("button", { name: "Marcar como enviado ao cliente" }).click();
+  await expect(a.getByText(/Defina o frete antes de enviar: o valor, ou 0 se for retirada ou por conta do cliente/)).toBeVisible();
+  await a.getByLabel("Frete (R$)").fill("0,00");
+  await a.getByRole("button", { name: "Salvar condições" }).click();
+  await expect(a.getByTestId("falta-frete")).toHaveCount(0);
   await a.getByRole("button", { name: "Marcar como enviado ao cliente" }).click();
   await expect(a.getByText(/Aguardando resposta do cliente/)).toBeVisible();
   // 12×100 + 4×100 − 20 = 1.580,00 — calculado no SERVIDOR e mostrado igual nos dois lados
@@ -107,8 +115,8 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await c.getByLabel("Código de 6 dígitos").fill(await codeFor(email, t0));
   await c.getByRole("button", { name: "Ver meus orçamentos" }).click();
   await expect(c.getByRole("heading", { name: `Orçamento #${numero}` })).toBeVisible();
-  await expect(c.getByText("Total sem frete")).toBeVisible();                              // frete vazio = a combinar
-  await expect(c.getByText("A combinar", { exact: true })).toBeVisible();
+  await expect(c.getByText("Total sem frete")).toHaveCount(0);                             // R-73(e): o cliente vê o frete antes de aprovar
+  await expect(c.getByText("A combinar", { exact: true })).toHaveCount(0);
   await expect(c.getByText(/^−\sR\$\s20,00$/)).toBeVisible();
   await expect(c.getByText(/^R\$\s1\.580,00$/)).toBeVisible();
   await expect(c.getByText("Como enviadas no pedido")).toBeVisible();
@@ -128,10 +136,11 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await expect(antiga.getByText(/mudou desde que você abriu a página/)).toBeVisible();
   await a.reload();
   await expect(a.getByText("Aceito", { exact: true }).first()).toBeVisible();
-  await expect(a.getByLabel("Frete (R$)")).toHaveValue("");
+  await expect(a.getByLabel("Frete (R$)")).toHaveValue("0,00");                            // o frete do envio, intacto
   await expect(a.getByTitle("quote.status.accepted")).toBeVisible();                       // histórico: decisão do cliente
   await c.reload();
-  await expect(c.getByText("A combinar", { exact: true })).toBeVisible();
+  await expect(c.getByText("Aprovado por você").first()).toBeVisible();
+  await expect(c.getByText("A combinar", { exact: true })).toHaveCount(0);
   await cli.close(); await adm.close();
 });
 
