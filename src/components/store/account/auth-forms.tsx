@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, LogIn, MailCheck, UserPlus } from "lucide-react";
+import { checkBeforeSend, codeChecks, emailCheck, loginChecks } from "./auth-validation";
 import { confirmEmailAction, forgotPasswordAction, loginAction, resendConfirmationAction, resetPasswordAction, signupAction, type ActionState } from "@/app/(storefront)/entrar/actions";
 
 /**
@@ -73,8 +74,11 @@ export function LoginForm({ back }: { back: string }) {
   const [state, setState] = useState<ActionState | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter(); const errId = useId(); const first = useFocusFirst();
-  const error = state && !state.ok ? state.error : null;
+  const err = state && !state.ok ? state : null; const error = err?.error ?? null;
+  const bad = (f: string) => !!err && (err.field === f || !err.field);
   const submit = () => start(async () => {
+    const missing = checkBeforeSend(loginChecks(email, password));   // botão sempre ativo: o que falta aparece no campo
+    if (missing) { setState(missing); return; }
     const r = await loginAction(email, password, back);
     setState(r);
     if (r.ok) { router.replace(r.next ?? "/minha-conta"); router.refresh(); return; }
@@ -86,10 +90,10 @@ export function LoginForm({ back }: { back: string }) {
       <h2 className="text-lg font-semibold">Entrar</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">Use o e-mail e a senha da sua conta.</p>
       <ErrorBox id={errId} error={error} />
-      <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} maxLength={254} error={!!error} errId={errId} />
-      <PasswordField label="Senha" value={password} onChange={setPassword} autoComplete="current-password" error={!!error} errId={errId} />
+      <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} maxLength={254} error={bad("email")} errId={errId} />
+      <PasswordField label="Senha" value={password} onChange={setPassword} autoComplete="current-password" error={bad("password")} errId={errId} />
       <div className="mt-2 text-right"><Link href="/esqueci-minha-senha" className="inline-flex min-h-10 items-center text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline">Esqueci minha senha</Link></div>
-      <SubmitButton pending={pending} disabled={!email || !password} icon={<LogIn className="h-4 w-4" aria-hidden />}>Entrar</SubmitButton>
+      <SubmitButton pending={pending} icon={<LogIn className="h-4 w-4" aria-hidden />}>Entrar</SubmitButton>
     </form>
     <div className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Ainda não tem conta?
       <Link href={withBack("/criar-conta", back)} className="st-btn mt-3 min-h-12 w-full border border-st-line bg-st-surface text-st-ink hover:bg-st-soft"><UserPlus className="h-4 w-4" aria-hidden />Criar conta</Link></div>
@@ -134,6 +138,8 @@ export function ConfirmEmailForm({ email, back, minutes }: { email: string; back
   const error = state && !state.ok ? state.error : null;
   const submit = () => start(async () => {
     setInfo(null);
+    const missing = checkBeforeSend(codeChecks(code));
+    if (missing) { setState(missing); return; }
     const r = await confirmEmailAction(code, back);
     setState(r);
     if (r.ok) { router.replace(r.next ?? "/minha-conta"); router.refresh(); }
@@ -153,7 +159,7 @@ export function ConfirmEmailForm({ email, back, minutes }: { email: string; back
       <Field inputRef={first} label="Código de 6 dígitos" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} error={!!error} errId={errId}
         className="text-center text-2xl font-semibold tracking-[0.5em] tabular-nums" />
-      <SubmitButton pending={pending} disabled={code.length !== 6} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
+      <SubmitButton pending={pending} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
       <button type="button" disabled={pending} onClick={resend} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Enviar outro código</button>
     </form>
     <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Digitou o e-mail errado? <Link href={withBack("/criar-conta", back)} className="font-medium text-st-ink underline underline-offset-4">Refaça o cadastro</Link>.</p>
@@ -169,6 +175,8 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
   const errId = useId(); const first = useFocusFirst();
   const error = state && !state.ok ? state.error : null;
   const submit = () => start(async () => {
+    const missing = checkBeforeSend([emailCheck(email)]);
+    if (missing) { setState(missing); return; }
     const r = await forgotPasswordAction(email);
     setState(r);
     if (r.ok) setSent(true);
@@ -181,7 +189,7 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
       <p className="mb-5 mt-1 text-sm text-st-muted">Informe o e-mail da conta. Enviamos um código para você criar uma nova senha.</p>
       <ErrorBox id={errId} error={error} />
       <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} maxLength={254} error={!!error} errId={errId} />
-      <SubmitButton pending={pending} disabled={!email}>Enviar código</SubmitButton>
+      <SubmitButton pending={pending}>Enviar código</SubmitButton>
     </form>
     <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Lembrou? <Link href="/entrar" className="font-medium text-st-ink underline underline-offset-4">Entrar</Link></p>
   </Card>);
@@ -196,6 +204,8 @@ export function ResetPasswordForm({ initialEmail = "", minutes, onChangeEmail }:
   const err = state && !state.ok ? state : null;
   const bad = (f: string) => !!err && (err.field === f || !err.field);
   const submit = () => start(async () => {
+    const missing = checkBeforeSend([emailCheck(v.email), ...codeChecks(v.code)]);
+    if (missing) { setState(missing); return; }
     const r = await resetPasswordAction(v);
     setState(r);
     if (r.ok) { setDone(true); setV({ ...v, code: "", password: "", confirm: "" }); }
@@ -216,12 +226,12 @@ export function ResetPasswordForm({ initialEmail = "", minutes, onChangeEmail }:
         ? <>Se houver uma conta com <span className="break-all font-medium text-st-ink">{initialEmail}</span>, enviamos um código de 6 dígitos. Ele vale por {minutes} minutos.</>
         : <>Use o código de 6 dígitos que enviamos por e-mail. Ele vale por {minutes} minutos.</>}</p>
       <ErrorBox id={errId} error={err?.error ?? null} />
-      {!initialEmail && <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value.trim() })} maxLength={254} error={bad("code")} errId={errId} />}
+      {!initialEmail && <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value.trim() })} maxLength={254} error={bad("email") || bad("code")} errId={errId} />}
       <Field inputRef={initialEmail ? first : undefined} label="Código de 6 dígitos" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={v.code}
         onChange={(e) => setV({ ...v, code: e.target.value.replace(/\D/g, "").slice(0, 6) })} error={bad("code")} errId={errId} className="tabular-nums" />
       <PasswordField label="Nova senha" value={v.password} onChange={(p) => setV({ ...v, password: p })} autoComplete="new-password" error={bad("password")} errId={errId} hint={PASSWORD_HINT} />
       <PasswordField label="Confirmar nova senha" value={v.confirm} onChange={(p) => setV({ ...v, confirm: p })} autoComplete="new-password" error={bad("confirm")} errId={errId} />
-      <SubmitButton pending={pending} disabled={v.code.length !== 6 || !v.email}>Redefinir senha</SubmitButton>
+      <SubmitButton pending={pending}>Redefinir senha</SubmitButton>
     </form>
     {!onChangeEmail && <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Não tem um código? <Link href="/esqueci-minha-senha" className="font-medium text-st-ink underline underline-offset-4">Pedir código</Link></p>}
   </Card>);

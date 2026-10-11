@@ -7,6 +7,8 @@ import { findAdminProductById, listAdminProducts, skuExists, slugExists } from "
 import { productInputSchema, productUpdateSchema, offerInputSchema, aliasInputSchema, bundleItemInputSchema, productListFilterSchema, type ProductInput, type ProductUpdate, type OfferInput } from "./products.schema";
 import { ProductStatus } from "@/generated/prisma/enums";
 import { isRealText } from "@/lib/text";
+import { getStock } from "@/modules/inventory/inventory.service";
+import { publicOfferPrice } from "@/modules/pricing/pricing.service";
 
 type Actor = SessionUser;
 const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
@@ -14,6 +16,25 @@ const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
 export async function listProducts(user: Actor, rawFilter: unknown) {
   requirePermission(user, "products.read");
   return listAdminProducts(productListFilterSchema.parse(rawFilter ?? {}));
+}
+
+/**
+ * Lista de produtos do painel: preço ATUAL na loja do menor pack e estoque DISPONÍVEL, para consultar sem abrir o produto
+ * (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §3). Só leitura; reaproveita as mesmas regras da loja (`publicOfferPrice`)
+ * e da tela de estoque (`getStock`). Sem preço no canal → null (nunca zero).
+ */
+export async function productListOverview(user: Actor, productIds: string[]) {
+  requirePermission(user, "products.read");
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return {};
+  const offers = await db.productOffer.findMany({ where: { productId: { in: ids } }, orderBy: { packQty: "asc" }, select: { id: true, productId: true, label: true } });
+  const rows = await Promise.all(ids.map(async (id) => {
+    const mine = offers.filter((o) => o.productId === id); const first = mine[0];
+    const p = first ? await publicOfferPrice(first.id) : null;
+    const stock = await getStock(id);
+    return [id, { price: p && first ? { cents: p.unitPriceCents, offerLabel: first.label, onSale: p.onSale } : null, offers: mine.length, available: stock.available }] as const;
+  }));
+  return Object.fromEntries(rows);
 }
 
 export async function getProduct(user: Actor, id: string) {

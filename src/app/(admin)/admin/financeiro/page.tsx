@@ -4,6 +4,9 @@ import { getKpis, getSeries, getChannelComparison, getProductPerformance, getPro
 import { Kpi, MiniBars, money, pct } from "@/components/admin/finance-ui";
 import { Section, Alert, btn, input } from "@/components/admin/ui";
 import { PageHeader } from "@/components/admin/ui";
+import Link from "next/link";
+import { dateShortcuts } from "@/components/admin/date-shortcuts";
+import { cn } from "@/components/admin/ui/cn";
 
 export const dynamic = "force-dynamic";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -23,6 +26,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (<div>
     <PageHeader title="Financeiro" description="Faturamento, custos, taxas, lucro e margem — site e Mercado Livre na mesma visão." />
+    {/* atalhos de período (dias de Brasília); o formulário abaixo continua para qualquer intervalo */}
+    <nav aria-label="Período" className="mb-3 flex flex-wrap gap-1">{dateShortcuts().map((s) => { const on = sp.from === s.from && sp.to === s.to;
+      return <Link key={s.key} href={`/admin/financeiro?from=${s.from}&to=${s.to}&channel=${channel}&g=${granularity}`} aria-current={on ? "page" : undefined}
+        className={cn("inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8", on ? "bg-ad-accent font-medium text-ad-on-accent" : "text-ad-muted hover:bg-ad-subtle hover:text-ad-ink")}>{s.label}</Link>; })}</nav>
     <form className="mb-4 flex flex-wrap items-end gap-2">
       <label className="text-sm">De<input type="date" name="from" defaultValue={iso(from)} className={input} /></label>
       <label className="text-sm">Até<input type="date" name="to" defaultValue={iso(to)} className={input} /></label>
