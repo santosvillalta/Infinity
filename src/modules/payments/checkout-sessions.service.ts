@@ -21,7 +21,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
 import { env, type Env } from "@config/env";
 import {
-  BLOCKING_SESSION_STATES, EXTERNAL_CONTRACTS, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
+  BLOCKING_SESSION_STATES, CHARGE_IN_PROGRESS_TEXT, EXTERNAL_CONTRACTS, type ChargeInProgress, HOMOLOGATION_PROBE_CONTRACTS, checkoutProConfig,
   type CheckoutProMethod, type CheckoutSessionState, type ExpectedEnvironment, type ExternalContractId,
 } from "@config/checkout-pro";
 import { MercadoPagoCheckoutPro, isAllowedCheckoutUrl } from "@/integrations/payments/mercadopago/mercadopago-checkout-pro";
@@ -38,8 +38,10 @@ export class CheckoutProDisabledError extends ValidationError {
 export class ExternalContractNotProvenError extends ConflictError {
   constructor(readonly contract: ExternalContractId) { super(`Contrato externo ${contract} ainda não comprovado: ${EXTERNAL_CONTRACTS[contract].blocks}.`, "contract"); this.name = "ExternalContractNotProvenError"; }
 }
+/** R-89: recusa de nova sessão com cobrança em andamento — nunca convida a pagar de novo. */
+const CHARGE_IN_PROGRESS_MESSAGE = `${CHARGE_IN_PROGRESS_TEXT.live.title} Se você já pagou, não pague de novo: a situação aparece nesta página.`;
 export class LivePaymentAttemptError extends ConflictError {
-  constructor() { super("Este pedido já tem uma cobrança em andamento.", "payment"); this.name = "LivePaymentAttemptError"; }
+  constructor() { super(CHARGE_IN_PROGRESS_MESSAGE, "payment"); this.name = "LivePaymentAttemptError"; }
 }
 /**
  * A reserva ainda no prazo termina em menos de `minTermSeconds`: abrir agora daria um link que vence antes de o cliente pagar
@@ -187,12 +189,29 @@ export function evaluateObservedEnvironment(environment: ExpectedEnvironment, se
 // ------------------------------------------------------------------ leitura
 type SessionRow = Prisma.CheckoutSessionGetPayload<object>;
 export type CheckoutSessionView = { sessionId: string; state: CheckoutSessionState; reused: boolean; checkoutUrl: string | null; termEndsAt: Date };
+/** Situações do provedor em que a cobrança retida NÃO está em andamento (nada saiu nem vai sair). */
+const CHARGE_NOT_IN_PROGRESS = ["rejected", "cancelled"];
+/**
+ * R-89: cobrança deste pedido EM ANDAMENTO — pagamento vivo (`LIVE_ATTEMPT`: em criação/desconhecido ou pendente/em análise/
+ * aprovado, inclusive o Pix gerado e o cartão em análise da sessão) ou cobrança vista no Mercado Pago e RETIDA pela conferência
+ * que não esteja recusada/cancelada (situação desconhecida conta: lado seguro). Enquanto houver, o link do Mercado Pago não é
+ * entregue e nenhuma sessão nova é aberta — a página nunca convida a pagar de novo. Só lê o banco local.
+ */
+export async function chargeInProgress(orderId: string, client: Prisma.TransactionClient | typeof db = db): Promise<ChargeInProgress | null> {
+  // a RETIDA vem primeiro (conferência do delta do PR #49, N-1): com as duas, o dinheiro pode já ter saído e só a equipe resolve
+  const held = await client.checkoutChargeObservation.findFirst({ where: { verdict: { not: "linked" },
+    AND: [{ OR: [{ orderId }, { session: { orderId } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] }, select: { id: true } });
+  if (held) return "held";
+  return (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) ? "live" : null;
+}
+
 /** Link só é entregue com sessão `open`, conferida, dentro do prazo e com host aceito. Fora disso: estado sem link. */
 export function deliverableUrl(s: Pick<SessionRow, "state" | "envCheck" | "checkoutUrl" | "termEndsAt">, now = new Date()) {
   return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt && isAllowedCheckoutUrl(s.checkoutUrl) ? s.checkoutUrl : null;
 }
-const view = (s: SessionRow, reused: boolean, now = new Date()): CheckoutSessionView =>
-  ({ sessionId: s.id, state: s.state as CheckoutSessionState, reused, checkoutUrl: deliverableUrl(s, now), termEndsAt: s.termEndsAt });
+/** `blocked` (R-89): cobrança em andamento → a sessão volta sem link. */
+const view = (s: SessionRow, reused: boolean, now = new Date(), blocked: ChargeInProgress | null = null): CheckoutSessionView =>
+  ({ sessionId: s.id, state: s.state as CheckoutSessionState, reused, checkoutUrl: blocked ? null : deliverableUrl(s, now), termEndsAt: s.termEndsAt });
 
 const BLOCKING: string[] = [...BLOCKING_SESSION_STATES];
 export function blockingSessionWhere(orderId: string): Prisma.CheckoutSessionWhereInput { return { orderId, state: { in: BLOCKING } }; }
@@ -241,7 +260,8 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
     const existing = await tx.checkoutSession.findFirst({ where: blockingSessionWhere(order.id) });
     if (existing) return { existing, session: null };
     if (locked.status !== "awaiting_payment") throw new ConflictError("Este pedido não está aguardando pagamento.", "status");
-    if (await tx.payment.findFirst({ where: { orderId: order.id, ...LIVE_ATTEMPT }, select: { id: true } })) throw new LivePaymentAttemptError();
+    // R-89: pagamento vivo OU cobrança retida em andamento (inclusive de sessão já encerrada) → nada de sessão nova
+    if (await chargeInProgress(order.id, tx)) throw new LivePaymentAttemptError();
     const stock = await allocateOrderStock(tx, order.id, "reserve", { releaseExpiredAt: now });
     if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
     // revisão do PR #9 (achado 1): vigência da preferência = reserva de estoque (decisão do dono), SEM extensão — o link
@@ -264,7 +284,7 @@ export async function openCheckoutSession(orderId: string, o: { now?: Date } = {
   });
   if (claimed.existing) {
     if (claimed.existing.state === "unknown") await reconcileCheckoutSession(claimed.existing.id, { trigger: "customer", now }).catch(() => undefined);
-    return view(await db.checkoutSession.findUniqueOrThrow({ where: { id: claimed.existing.id } }), true, now);
+    return view(await db.checkoutSession.findUniqueOrThrow({ where: { id: claimed.existing.id } }), true, now, await chargeInProgress(order.id));
   }
   const s = claimed.session!;
 
@@ -459,9 +479,11 @@ export function checkoutProOffered() {
 export async function getCheckoutProPublicState(orderId: string, now = new Date()) {
   const s = await db.checkoutSession.findFirst({ where: { orderId, state: { not: "failed" } }, orderBy: { createdAt: "desc" } });
   const lastFailed = s ? null : await db.checkoutSession.findFirst({ where: { orderId, state: "failed" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const inProgress = await chargeInProgress(orderId);   // R-89: com cobrança em andamento, nenhum link
   return {
     enabled: checkoutProOffered(),
-    session: s ? { state: s.state as CheckoutSessionState, checkoutUrl: deliverableUrl(s, now), termEndsAt: s.termEndsAt } : null,
+    session: s ? { state: s.state as CheckoutSessionState, checkoutUrl: inProgress ? null : deliverableUrl(s, now), termEndsAt: s.termEndsAt } : null,
     lastAttemptFailed: !!lastFailed,
+    chargeInProgress: inProgress,
   };
 }

@@ -23,6 +23,12 @@ export const AFTER_SALES_TRANSITIONS: Record<AfterSalesStatus, readonly AfterSal
 
 export const TYPE_LABEL: Record<AfterSalesType, string> = { cancel: "Cancelamento", return: "Devolução" };
 
+/** R-87 (d): destaque do painel para o arrependimento em 7 dias (CDC art. 49; Decreto 7.962 art. 5º §3º). Só aviso. */
+export const WITHDRAWAL_BADGE = "Arrependimento (7 dias) — estornar logo";
+/** Mesmo destaque quando não há pagamento aprovado no pedido (nada a estornar — revisão do PR #38; decidido pelo PAGAMENTO). */
+export const WITHDRAWAL_BADGE_UNPAID = "Arrependimento (7 dias)";
+export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao aprovar, devolva o valor integral sem demora (no Checkout Pro, pelo painel do Mercado Pago). Nada é estornado automaticamente.";
+
 /** O que o CLIENTE lê (sem nota interna). */
 export const STATUS_PUBLIC: Record<AfterSalesStatus, { label: string; hint: string }> = {
   open: { label: "Solicitação recebida", hint: "Recebemos sua solicitação. Em breve ela entra em análise." },
@@ -38,7 +44,8 @@ export const REASONS: Record<AfterSalesType, { code: string; label: string }[]> 
     { code: "payment_issue", label: "Problema com o pagamento" }, { code: "wrong_product", label: "Comprei o item errado" }, { code: "other", label: "Outro motivo" },
   ],
   return: [
-    { code: "changed_mind", label: "Desistência" }, { code: "wrong_product", label: "Recebi um produto diferente do pedido" },
+    // R-87 (decisão do dono): troca = motivo da devolução, combinada na análise (sem tipo novo)
+    { code: "changed_mind", label: "Desistência" }, { code: "exchange", label: "Quero trocar o produto" }, { code: "wrong_product", label: "Recebi um produto diferente do pedido" },
     { code: "damaged", label: "Produto chegou danificado" }, { code: "incompatible", label: "Não é compatível com meu equipamento" }, { code: "other", label: "Outro motivo" },
   ],
 };
@@ -50,6 +57,8 @@ export const afterSalesConfig = {
   internalNoteMax: 2000,
   /** prazo INFORMATIVO do aviso público (dias corridos após o recebimento) */
   returnNoticeDays: 7,
+  /** R-87: prazo do direito de arrependimento (CDC art. 49) — só para DESTACAR no painel; nenhuma automação de estorno */
+  withdrawalDays: 7,
   /** solicitações criadas por cliente por hora (a idempotência já impede duplicatas por pedido/tipo) */
   rate: { perCustomer: { max: 10, windowMs: 60 * 60_000 } },
   /** Tópicos de ajuda do pedido (suporte contextual). Etapa 26: derivados da fonte única `config/support.ts`. */

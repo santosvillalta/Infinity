@@ -8,9 +8,10 @@ import { requestOrderCodeAction, verifyOrderCodeAction } from "@/app/(storefront
  * Consulta de pedido SEM conta: número + e-mail da compra → código no e-mail → página do pedido.
  * O endereço, os dados e o pagamento só aparecem depois do código (antes, bastava saber o e-mail).
  */
-export function GuestLookup({ codeMinutes }: { codeMinutes: number }) {
+/** `initialNumber`: número do pedido já preenchido (R-87: "Pagar" de um pedido feito sem entrar na conta, orçamento convertido). */
+export function GuestLookup({ codeMinutes, initialNumber = "" }: { codeMinutes: number; initialNumber?: string }) {
   const [step, setStep] = useState<"form" | "code">("form");
-  const [num, setNum] = useState(""); const [email, setEmail] = useState(""); const [code, setCode] = useState("");
+  const [num, setNum] = useState(initialNumber.replace(/\D/g, "").slice(0, 12)); const [email, setEmail] = useState(""); const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();

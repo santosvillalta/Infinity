@@ -72,7 +72,11 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
       await page.goto(`/pedido/${o.orderId}/retorno-mp?payment_id=${pend.chargeId}&collection_status=approved&status=approved&preference_id=${prefId}&next=https://evil.example.com`);
       await page.waitForURL(new RegExp(`/pedido/${o.orderId}\\?retorno=mp$`));
       await expect(b.getByText(/Você voltou do Mercado Pago/)).toBeVisible();
-      await expect(b.getByRole("link", { name: "Continuar no Mercado Pago" })).toHaveAttribute("href", new RegExp(`pref_id=${prefId}`));
+      // R-89: com o Pix pendente, a página NÃO convida a pagar de novo — sem "Continuar"/"Pagar"; "não pague de novo" + verificar
+      await expect(b.getByRole("link", { name: /Continuar no Mercado Pago/ })).toHaveCount(0);
+      await expect(b.getByRole("button", { name: /Pagar R\$/ })).toHaveCount(0);
+      await expect(b.getByText(/Se você já pagou, não pague de novo/)).toBeVisible();
+      await expect(b.getByRole("button", { name: "Verificar agora" })).toBeVisible();
       await expect(page.getByText(/Recebemos seu pagamento/)).toHaveCount(0);
       expect(fx<State>("--state", o.orderId)).toMatchObject({ orderStatus: "awaiting_payment", payments: [{ externalId: pend.chargeId, status: "pending" }] });
       await noOverflow(page);

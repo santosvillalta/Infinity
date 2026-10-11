@@ -10,3 +10,19 @@ Documento: [`docs/06-riscos-e-bugs/BAIXOS_TEXTOS_TESTES.md`](../../06-riscos-e-b
 | `e2e-checkout-pro.log` | Suíte `checkout-pro` 11/11. Inclui a asserção nova do painel (#36, C): pedido pago com a sessão de prazo vencido, sem "cancele este pedido". Esta é uma asserção de guarda, porque o código já estava certo por leitura. |
 
 Typecheck e lint limpos. Os avisos do lint são os de antes, em arquivos que este PR não altera.
+
+## Incorporação da `main` (#38, #41, #49, #50), em 11/10
+Só o registro de riscos teve conflito:
+- MEDIUM igual ao da `main`;
+- LOW 38: os 37 da `main` mais o R-109;
+- numeração: R-109 (PR #52), R-110 (PR #53), próximo livre R-111.
+
+O código entrou sem conflito.
+
+`merge-main-after.log`:
+- typecheck sem erros;
+- banco, um arquivo por vez: bloqueios de produção, orçamentos, R-99, fluxo do painel e correções de orçamento;
+- unidade 61/61.
+
+Na primeira passada, dois testes do R-99 estouraram o limite de 5 s. Esses testes vieram da `main` e o #52 não os altera.
+No momento, o executor de CI local estava a 100% de CPU. Com limites maiores, o R-99 dá **20/20**. É tempo, não lógica.
