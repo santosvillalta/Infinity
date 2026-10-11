@@ -55,6 +55,10 @@ acesso.
   - Apagar o cookie, com o `path` certo, é o que fecha o caso do computador compartilhado: sem o cookie, a sessão no servidor não
     é usável e vence em 24 h. A revogação no banco só acontece quando o cookie chega (revisão do PR #51, achado 1).
 - O checkout feito com a conta não emite mais a permissão. O pedido abre pela sessão da conta.
+  - **Exceção:** o pedido **repetido** (mesma chave da tela) que foi feito **sem conta** recebe a permissão, porque a sessão não
+    o abre (R-87). Ver o achado 6 em [Revisão independente](#revisão-independente-pr-51-sha-c6ef173-pode-seguir) e a
+    [conferência do delta](#conferência-do-delta-4cf38e4aa4e83e-pode-seguir--baixas-corrigidas-aqui).
+  - Pedido repetido feito **com** a conta nunca recebe a permissão portadora, com ou sem sessão ativa no clique repetido.
 - **Efeito aceito:** quem comprou sem conta neste navegador, entrou e depois saiu, precisa do "Meus pedidos" (número + código
   por e-mail) para abrir o pedido de novo. É o lado seguro do computador compartilhado.
 
@@ -106,6 +110,52 @@ saudável.
     - **Acesso de outra pessoa:** a chave é aleatória e fica só na tela de quem comprou.
   - **Testes** (`tests/db/r96-reused-guest-order.test.ts`, falham antes): a função pura, as duas repetições do
     `placeOrder` e o uso da função na ação.
+
+## Conferência do delta (`4cf38e4..aa4e83e`): PODE SEGUIR — BAIXAs corrigidas aqui
+Escrito antes do código (11/10, depois da incorporação da `main` `e7e4698`). A conferência não achou BLOQUEANTE, ALTA nem MÉDIA.
+As três BAIXAs entram neste PR.
+
+**BAIXA-1 — a repetição pela corrida não dizia se o pedido foi feito sem conta.**
+- **Problema:** a repetição idempotente tem dois caminhos no `placeOrder`. A busca antecipada pela chave já diz
+  `withoutAccount`. O segundo, o da corrida (a 2ª requisição passou pela busca antes de a 1ª gravar e esbarrou no índice único
+  ou no carrinho já consumido), devolvia o pedido sem essa informação.
+- **Cenário:** o visitante clica em "Finalizar"; a conexão cai enquanto o servidor ainda grava; ele entra na conta em outra aba
+  e clica de novo antes de a 1ª requisição terminar. A 2ª sai pela corrida, sem `withoutAccount`, e ele cai em "Meus pedidos"
+  pedindo código (o sintoma do achado 6).
+- **Regra:** os dois caminhos da repetição devolvem `withoutAccount` lido do pedido gravado (`placedWithoutAccount`).
+- **Teste antes** (`tests/db/r96-reused-guest-order.test.ts`): o visitante e a conta disputam a mesma chave, com a trava do
+  produto segurada pelo teste para forçar a ordem: a 1ª (sem conta) grava; a 2ª (com a conta) passou pela busca antecipada
+  antes da gravação e sai pela corrida. Ela tem de voltar com `reused: true` e `withoutAccount: true`. Falha antes
+  (`withoutAccount` ausente).
+
+**BAIXA-2 — pedido da conta repetido depois de a sessão acabar ganhava a permissão portadora (preexistente).**
+- **Problema:** `grantsOrderCookie` decidia por `!loggedIn` antes de olhar a repetição. Compra feita com a conta, resposta
+  perdida, sessão vencida ou "Sair" em outra aba, clique repetido na mesma tela: o navegador recebia a permissão do pedido da
+  conta por 90 dias, que sobrevive ao próximo "Sair" (classe do R-96, computador compartilhado).
+- **Regra:** na repetição, decide o pedido gravado: só emite se ele foi feito sem conta. Pedido novo: emite só sem sessão
+  (como antes). Em código: `reused ? withoutAccount === true : !loggedIn`.
+- **Pré-requisito:** a BAIXA-1, para o clique repetido do visitante que sai pela corrida não perder a permissão.
+- **Efeito:** quem comprou com a conta e repete o clique já sem sessão cai na página do pedido pedindo para entrar; entrando,
+  a conta abre o pedido. Nada muda para quem comprou sem conta.
+- **Teste antes:** o caso puro `loggedIn: false, reused: true, withoutAccount: false` → não emite. Falha antes.
+
+**BAIXA-3 — texto do R-96 sem a exceção do achado 6.** O registro e a seção do R-96 acima passam a citar a exceção.
+
+**Impacto e rollback.**
+- Só a decisão do cookie de permissão na repetição idempotente e o campo `withoutAccount` no retorno da corrida. Nenhuma regra
+  de dinheiro, estoque, reserva ou dono do pedido muda; o pedido devolvido é o mesmo.
+- Sem migration e sem tela nova.
+- Rollback: reverter o commit. Volta a corrida sem `withoutAccount` (lado seguro: código por e-mail) e a permissão portadora
+  no pedido da conta repetido sem sessão (preexistente).
+
+**Cenários de falha.**
+- **Resposta perdida + login** (pedido já gravado ou ainda gravando): o mesmo pedido, com a permissão deste navegador.
+- **Clique duplo do visitante:** o mesmo pedido, uma reserva, permissão idempotente.
+- **Clique duplo com a conta:** o mesmo pedido, sem permissão portadora, com ou sem sessão no 2º clique.
+- **Concorrência:** a trava do produto e o índice único da chave continuam decidindo quem grava; a repetição só lê o pedido.
+- **Acesso de outra pessoa:** a chave é aleatória e fica só na tela de quem comprou; a regra nova só emite menos que antes
+  (o pedido da conta deixa de ganhar permissão).
+- **Provedor fora / atraso:** não se aplica (nada externo nesse caminho).
 
 ## Impacto e rollback
 - **Sem migration e sem mudança de tela.** As mensagens são as que já existiam.

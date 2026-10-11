@@ -56,3 +56,52 @@ describe("BAIXA-6 — pedido sem conta repetido depois do login", () => {
     expect(src).not.toMatch(/if \(!loggedIn\) \{/);
   });
 });
+
+/** espera até haver `n` comandos aguardando trava de linha (pg_locks não concedido) — quem está na fila da trava do produto */
+async function waitersAtLeast(n: number) {
+  for (let i = 0; i < 300; i++) {
+    const [{ c }] = await db.$queryRaw<{ c: number }[]>`SELECT count(*)::int AS c FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid','tuple')`;
+    if (c >= n) return true;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  return false;
+}
+
+describe("Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2", () => {
+  it("BAIXA-2 (puro): pedido da CONTA repetido quando a sessão já acabou → não emite a permissão portadora (R-96)", () => {
+    expect(grantsOrderCookie({ loggedIn: false, reused: true, withoutAccount: false })).toBe(false);
+    expect(grantsOrderCookie({ loggedIn: false, reused: true, withoutAccount: true })).toBe(true);    // visitante repetindo: emite
+    expect(grantsOrderCookie({ loggedIn: false, reused: false })).toBe(true);                         // pedido novo sem conta: emite
+    expect(grantsOrderCookie({ loggedIn: true, reused: false })).toBe(false);                         // pedido novo com a conta: não
+  });
+
+  it("BAIXA-1: a repetição que sai pela CORRIDA (a 2ª passou pela busca antecipada antes de a 1ª gravar) também diz withoutAccount", async () => {
+    const key = randomUUID();
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, ctx.off100, 1);
+    const accountId = await customer("baixa1-conta@exemplo.com");
+    // o teste segura a trava do produto: as duas requisições passam pela busca antecipada (nenhum pedido gravado ainda) e
+    // esperam na fila da trava, nesta ordem — a do visitante grava primeiro; a da conta esbarra no índice único da chave
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let signalLocked!: () => void; const locked = new Promise<void>((r) => { signalLocked = r; });
+    const holder = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${ctx.productId}::uuid FOR UPDATE`;
+      signalLocked(); await gate;
+    }, { timeout: 30_000, maxWait: 10_000 });
+    await locked;
+    let guest: ReturnType<typeof placeOrder> | undefined; let again: ReturnType<typeof placeOrder> | undefined;
+    try {
+      guest = placeOrder(t, null, input("baixa1-visitante@exemplo.com", key));
+      expect(await waitersAtLeast(1)).toBe(true);
+      again = placeOrder(t, accountId, input("baixa1-conta@exemplo.com", key));
+      expect(await waitersAtLeast(2)).toBe(true);
+    } finally { release(); await holder; }
+    const [first, second] = await Promise.all([guest!, again!]);
+    expect(first).toMatchObject({ reused: false });
+    expect(second).toMatchObject({ orderId: first.orderId, reused: true, withoutAccount: true });
+    expect(grantsOrderCookie({ loggedIn: true, reused: second.reused, withoutAccount: second.withoutAccount })).toBe(true);
+    expect(await db.order.count({ where: { idempotencyKey: key } })).toBe(1);                           // um pedido só
+    expect(await db.stockReservation.count({ where: { orderId: first.orderId } })).toBe(1);             // uma reserva só
+    const o = await db.order.findUniqueOrThrow({ where: { id: first.orderId }, select: { placedWithoutAccount: true } });
+    expect(o.placedWithoutAccount).toBe(true);                                                           // o dono não mudou
+  });
+});
