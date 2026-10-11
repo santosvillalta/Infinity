@@ -2,7 +2,8 @@
 
 > [Índice da documentação](../README.md) › **Riscos e bugs**
 
-> PR dos baixos, parte 3, da fila da coordenação (11/10/2026). Base: `main` `ad53ffd` (com o #48). Escrito ANTES dos testes e
+> PR dos baixos, parte 3, da fila da coordenação (11/10/2026). Base: `main` `ad53ffd` (com o #48) quando o plano foi escrito;
+> depois `87bf067` e, na rodada da revisão do PR #57, `ca4462a` (com o #53). Escrito ANTES dos testes e
 > dos textos (regra do `CLAUDE.md`). A parte de #43, #48 e #49 só muda documentação e testes de guarda; a do #54 muda o
 > texto do cartão "Cancelar" com cobrança retida e a leitura do topo do pedido (limite de espera). Os itens que dependem de
 > PRs ainda abertos (#51, #52, #53) entram numa segunda rodada, depois do merge deles.
@@ -124,6 +125,29 @@ registrada para depois. Só documentação.
 uma transação curta. Sem migration. **Rollback:** reverter o commit; volta o texto antigo do cartão e a leitura sem limite
 de espera.
 
+### Revisão independente do PR #57 (`96ac7bb`): APROVADO COM RESSALVAS — correções (escrito antes do código)
+- **MÉDIA-1 — o pós-venda continuava com "Não envolve dinheiro":** o "Executar cancelamento" do pós-venda chama o mesmo
+  `cancelOrderPayment` e dizia "Não envolve dinheiro" mesmo com cobrança retida. Regra: **a mesma leitura e o mesmo texto** do
+  pedido — `chargeInProgress(orderId) === "held"` (a função do R-89, também usada pelo topo) e os textos numa constante única
+  (`config/checkout-pro.ts`), usada pelas duas telas. Sem retida, nada muda. Teste antes (estático: as duas telas usam a
+  constante sob a condição; banco: cancelar pelo pós-venda com retida aprovada cancela, libera a reserva e a retida continua
+  retida, sem exceção aberta). Captura para o "sim" do dono.
+- **BAIXA-1 — "Se for o caso" era vago:** o texto passa a separar os casos: aprovada → o cliente pagou, devolva pelo painel do
+  Mercado Pago (o e-mail de cancelamento diz que o estorno é feito pelo mesmo meio); pendente → cancele-a lá; em disputa →
+  confira antes de devolver (R-115).
+- **R-114 no registro:** passa a citar o pós-venda, a promessa do e-mail, o aviso que some da página do cliente depois do
+  cancelamento, a visibilidade só pelo topo/prontidão (sem filtro nem alerta, R-23) e, como fechamento, a **recusa estreita**
+  (recusar só com retida não `refunded`/`rejected`/`cancelled`: a retida já devolvida tem saída — "Verificar no Mercado Pago"
+  e cancelar), que não precisa esperar o R-112; fica para depois do #51 (que altera `cancelOrderPayment`).
+- **BAIXA-2:** "banco 145/145" → **134/134** (a soma certa do `after.log`).
+- **BAIXA-3:** base, impacto e cenários deste documento atualizados (acima).
+- **BAIXA-4:** nota da contagem e regra 3 do registro citam a faixa 111–130; o B-5 do #49 entra nos resíduos da linha do R-89.
+- **BAIXA-6:** o teste da trava ganha tempo próprio (20 s) e confere o código `55P03`; o teste estático confere as duas
+  mensagens (parágrafo e confirmação) por ramo; teste de banco do cancelamento com retida (MÉDIA-1).
+- **BAIXA-7:** comentários de `orders.service.ts` ("só leitura") e `next-step.ts` ("nunca aguardar"); a linha deste documento
+  no índice cita o #54; o LEIA-ME das capturas traz o SHA.
+- **BAIXA-5** (degradar em vez de a página cair com a trava presa): **rodada 2**, com tela própria.
+
 ## Rodada 2 (depois do merge de #51, #52 e #53)
 - **#51 — resíduos da revisão `c6ef173`** (achados 2, 4, 5, 7 e 8): merchant order sem gateway da sessão contada como
   "completa"; testes do R-92 (cobrança só observada, merchant order conhecida, recurso desconhecido com o gateway fora); teste
@@ -132,11 +156,26 @@ de espera.
   completo.
 - **#52 — BAIXA 1 a 5** da conferência do merge `fa73e5e`.
 - **R-110** (resíduos de prontidão do R-101, #53).
+- **BAIXA-5 da revisão do #57:** com a trava da linha do pagamento presa, o topo mostra "não foi possível ler as pendências de
+  dinheiro — recarregue" em vez de a página cair (tela nova).
 
 ## Impacto e rollback (rodada 1)
-- Sem migration, sem código de produção e sem tela. Só documentos e testes.
-- Rollback: reverter o commit. Os testes de guarda somem; nada no sistema muda.
+- Sem migration. **Código de produção:** só o do #54 e o da revisão do #57 (texto do cancelamento com cobrança retida no pedido
+  e no pós-venda; leitura do topo com limite de espera). **Telas:** o cartão "Cancelar" do pedido e o "Executar cancelamento"
+  do pós-venda, só com cobrança retida (capturas para o "sim" do dono). O resto são documentos e testes de guarda.
+- Rollback: reverter os commits. Voltam os textos antigos ("não envolve dinheiro") e a leitura sem limite de espera; os testes
+  de guarda somem.
 
 ## Cenários de falha (regra do dono)
-Não se aplicam a mudanças de comportamento (não há). Os testes da B-4 **são** cenários de falha do R-89 (dinheiro retido,
-cobrança legada viva, sessão falha cobrada): se algum falhar, a regra é parar e corrigir com o rito completo.
+- **Testes da B-4** (dinheiro retido, cobrança legada viva, sessão falha cobrada): se algum falhar, parar e corrigir com o rito.
+- **R-114 — cancelar com cobrança retida** (pedido e pós-venda chamam o mesmo `cancelOrderPayment`):
+  - *retida aprovada:* o cancelamento passa (decisão abaixo), a reserva é liberada, a retida continua registrada e visível no
+    topo do pedido, no bloco do Mercado Pago e na prontidão; o texto manda devolver pelo painel do Mercado Pago (o e-mail de
+    cancelamento promete o estorno pelo mesmo meio);
+  - *retida pendente:* cancelar o pedido não a cancela no Mercado Pago (só as cobranças ligadas): o texto manda cancelá-la lá;
+  - *retida em disputa:* o texto manda conferir antes de devolver (R-115, dependência de homologação);
+  - *retida que chega depois de a página carregar:* o cancelamento passa sem o aviso; o topo do pedido passa a mostrá-la
+    (corrida só no aviso, aceita);
+  - *cancelar × aviso do Mercado Pago:* as duas transações travam o pedido e convergem (sem mudança).
+- **BAIXA-A — trava presa por mais de 3 s:** a página do pedido falha inteira (lado seguro; degradar é a BAIXA-5 da revisão do
+  #57, na rodada 2).
