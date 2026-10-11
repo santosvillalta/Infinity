@@ -1,0 +1,166 @@
+# DEPOIS da correção (PR #54, MÉDIA-1/BAIXA-1/3/4) — os mesmos testes, mesmo comando
+# vitest um arquivo por vez (--no-file-parallelism --testTimeout=30000 --hookTimeout=60000), banco _test local
+== src/modules/orders/__tests__/next-step.test.ts (15:18:34)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/modules/orders/__tests__/next-step.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > segue a Operação de hoje e leva à seção certa
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > aguardando pagamento: só informa (sem botão que leve a cobrar de novo)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > lado seguro: exceção, pagamento não confirmado e cancelamento pedido vêm antes de preparar/expedir
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > pedido encerrado: sem próxima ação
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > a Operação de hoje continua com os mesmos textos (fonte única)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > cobrança RETIDA: no pedido aguardando não é 'Aguardar pagamento'; no pago não é 'Separar e preparar'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > disputa aberta ou cobrança que deixou de passar na conferência: nunca 'Separar e preparar' nem 'Marcar como enviado'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > estorno sem resultado confirmado: nunca 'Separar e preparar', 'Registrar expedição' nem 'Marcar como enviado'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > barreira de estorno do R-38: vale no pedido pago ou em preparação (onde barra); no estornado não pede nada
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > ordem: exceção e pagamento não confirmado primeiro; disputa antes da retida; dinheiro antes do cancelamento pedido
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > BAIXA-3: o nome acessível do botão diz que ele leva à seção (o texto visível vem primeiro)
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  15:18:36
+   Duration  619ms (transform 75ms, setup 37ms, collect 107ms, tests 7ms, environment 0ms, prepare 180ms)
+
+== status=0 (15:18:37)
+== src/modules/orders/__tests__/next-step-page.test.ts (15:18:37)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/modules/orders/__tests__/next-step-page.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > a próxima ação é calculada depois do Promise.all, com as pendências de dinheiro do serviço
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > cada destino do botão existe na página como alvo focável (título da seção ou a própria seção)
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > com permissão de mudar o pedido: link para a seção, com nome acessível que diz que só leva até lá
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > sem permissão de mudar o pedido (sem orders.status): só o texto, sem link
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > 'Aguardar pagamento' só informa, mesmo com permissão; pedido encerrado sem nada
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  15:18:38
+   Duration  1.96s (transform 177ms, setup 39ms, collect 133ms, tests 1.38s, environment 0ms, prepare 150ms)
+
+== status=0 (15:18:40)
+== tests/db/order-next-step-money.test.ts (15:18:40)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/order-next-step-money.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento' 498ms
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+ ✓ tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira 476ms
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+ ✓ tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar' 472ms
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+ ✓ tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela 464ms
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+ ✓ tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos 405ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  15:18:41
+   Duration  11.40s (transform 1.51s, setup 75ms, collect 4.43s, tests 6.19s, environment 1ms, prepare 309ms)
+
+== status=0 (15:18:53)
+== tests/db/account-order-photos.test.ts (15:18:53)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/account-order-photos.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/account-order-photos.test.ts
+[e-mail:dev] para=dona.foto@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > lista (Meus pedidos e Minha conta) e detalhe: foto principal atual, com a categoria para a ilustração
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > nenhum CAMPO de id sai (do produto ou da imagem); a URL é a pública da vitrine, que já contém o caminho da foto
+stdout | tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > pedido feito SEM entrar na conta (R-87): mostra a foto na conta; endereço e afins continuam escondidos
+[e-mail:dev] para=dona.foto@exemplo.com assunto=Pedido 2 recebido
+
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > pedido feito SEM entrar na conta (R-87): mostra a foto na conta; endereço e afins continuam escondidos 367ms
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > sem foto: url nula (a tela mostra a ilustração pela categoria); pedido de outra pessoa continua inacessível
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:18:55
+   Duration  10.45s (transform 1.30s, setup 41ms, collect 4.13s, tests 5.65s, environment 0ms, prepare 187ms)
+
+== status=0 (15:19:06)
+
+# Regressão (suítes que passam por changeOrderStatus/registerShipment, barreiras R-38/Checkout Pro, Operação de hoje, R-87)
+tests/db/orders.test.ts: 12 passed (12)
+tests/db/checkout-pro-charges.test.ts: 43 passed (43)
+tests/db/checkout-pro-review1.test.ts: 13 passed (13)
+tests/db/checkout-pro-review2.test.ts: 7 passed (7)
+tests/db/r38-concurrency.test.ts: 3 passed (3)
+tests/db/r38-review2.test.ts: 20 passed (20)
+tests/db/r38-review3.test.ts: 15 passed (15)
+tests/db/r38-review4.test.ts: 18 passed (18)
+tests/db/r38-review5-upgrade.test.ts: 2 passed (2)
+tests/db/r38-review5.test.ts: 7 passed (7)
+tests/db/r38-review6.test.ts: 7 passed (7)
+tests/db/r37-review-blockers.test.ts: 22 passed (22)
+tests/db/r37-stock-settlement.test.ts: 17 passed (17)
+tests/db/refund-stock.test.ts: 8 passed (8)
+tests/db/stage25-concurrency.test.ts: 9 passed (9)
+tests/db/stage25-tracking.test.ts: 9 passed (9)
+tests/db/stage26-support.test.ts: 24 passed (24)
+tests/db/after-sales.test.ts: 10 passed (10)
+tests/db/admin-ops.test.ts: 27 passed (27)
+tests/db/insights.test.ts: 16 passed (16)
+tests/db/hardening.test.ts: 11 passed (11)
+tests/db/r87-delta-review.test.ts: 4 passed (4)
+tests/db/r87-guest-orders.test.ts: 19 passed (19)
+(as linhas 'Raw query failed ... 23514' no log completo são as travas do banco que esses testes exercitam de propósito)
+
+# Testes que leem o código da página / componentes do painel
+config/__tests__/checkout-session-panel.test.ts: 2 passed (2)
+src/components/admin/__tests__/date-shortcuts.test.ts: 3 passed (3)
+
+# pnpm typecheck: sem erros · pnpm lint: 0 erros (5 avisos antigos, fora dos arquivos deste PR)
+
+# E2E local (build de produção deste head, servidor externo, banco _test recriado pelo reset.sh antes de cada suíte)
+checkout-pro: 11 passed
+main (r37, stage25, stage26c3, fluxos-criticos — os que abrem o pedido no painel): 43 passed
