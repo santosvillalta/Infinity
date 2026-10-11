@@ -1,0 +1,119 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r88-code-attempt-cap.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts (21 tests | 4 failed) 15513ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição de senha: o código CERTO, emitido antes do teto, é recusado (`locked`) e a senha não muda 730ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > confirmação de e-mail: idem — o código do mesmo navegador não confirma depois do teto 405ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de pedido: o e-mail do pedido e um e-mail qualquer chegam ao `locked` do MESMO jeito (sem oráculo) 1205ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamento: destinatário e não destinatário chegam ao `locked` do mesmo jeito 846ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição para e-mail SEM conta chega ao `locked` como o de uma conta (sem oráculo de cadastro) 454ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > a soma é por finalidade e acaba com a janela de 24 h 837ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha 579ms
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado com operador e cliente, sem o e-mail 966ms
+     → expected undefined to be 10 // Object.is equality
+   × R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio também libera o teto diário de envio (revisão do PR #34) 652ms
+     → expected 20 to be 21 // Object.is equality
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamentos por e-mail (a tela real): `locked` depois de 10 erradas 518ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > login de conta não confirmada com a confirmação travada → `locked` (nenhum código emitido) 338ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10 470ms
+   ✓ R-88 — teto diário de códigos por endereço > consulta de pedido: a partir do 21º pedido de código no dia, nada é emitido nem enviado; a resposta não muda 588ms
+   × R-88 — teto diário de códigos por endereço > sem oráculo de orçamento pelo login: "este e-mail tem orçamento?" dá a mesma resposta 1164ms
+     → expected { status: 'limited' } to deeply equal { status: 'unverified', …(1) }
+   × R-88 — teto diário de códigos por endereço > sem oráculo de destinatário pelo login: "este e-mail é o do orçamento N?" dá a mesma resposta 1128ms
+     → expected { status: 'limited' } to deeply equal { status: 'unverified', …(1) }
+   ✓ R-88 — teto diário de códigos por endereço > emissões simultâneas na fronteira do teto não passam de 20 601ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado com operador e cliente, sem o e-mail
+AssertionError: expected undefined to be 10 // Object.is equality
+
+- Expected: 
+10
+
++ Received: 
+undefined
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:213:33
+    211|     await wrong(r, 10);
+    212|     const out = await Auth.clearAccessCodeFailures(email, { purpose: "…
+    213|     expect(out.deletedFailures).toBe(10);
+       |                                 ^
+    214|     await f.request(); await flush();
+    215|     expect(await f.verify(f.last()!)).toMatchObject({ ok: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio também libera o teto diário de envio (revisão do PR #34)
+AssertionError: expected 20 to be 21 // Object.is equality
+
+- Expected
++ Received
+
+- 21
++ 20
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:234:44
+    232|     const f = lookupFlow(email, numero);
+    233|     await f.request(); await flush();
+    234|     expect(mails(email, /código/i).length).toBe(antes + 1);
+       |                                            ^
+    235|     expect(await f.verify(f.last()!)).toMatchObject({ ok: true });
+    236|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — teto diário de códigos por endereço > sem oráculo de orçamento pelo login: "este e-mail tem orçamento?" dá a mesma resposta
+AssertionError: expected { status: 'limited' } to deeply equal { status: 'unverified', …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "status": "unverified",
+-   "ticketEmail": "r88-oraculo-alvo@exemplo.com",
++   "status": "limited",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:333:23
+    331|       out[e] = await loginShape(e);
+    332|     }
+    333|     expect(out[alvo]).toEqual({ status: "unverified", ticketEmail: alv…
+       |                       ^
+    334|     expect(out[controle]).toEqual({ status: "unverified", ticketEmail:…
+    335|     // e nada passa do teto: o alvo tinha 20 (19 + o do orçamento) e o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/r88-code-attempt-cap.test.ts > R-88 — teto diário de códigos por endereço > sem oráculo de destinatário pelo login: "este e-mail é o do orçamento N?" dá a mesma resposta
+AssertionError: expected { status: 'limited' } to deeply equal { status: 'unverified', …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "status": "unverified",
+-   "ticketEmail": "r88-oraculo-dest@exemplo.com",
++   "status": "limited",
+  }
+
+ ❯ tests/db/r88-code-attempt-cap.test.ts:348:23
+    346|       out[e] = await loginShape(e);
+    347|     }
+    348|     expect(out[dono]).toEqual({ status: "unverified", ticketEmail: don…
+       |                       ^
+    349|     expect(out[chute]).toEqual({ status: "unverified", ticketEmail: ch…
+    350|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 17 passed (21)
+   Start at  19:09:25
+   Duration  19.80s (transform 1.10s, setup 34ms, collect 3.81s, tests 15.51s, environment 0ms, prepare 161ms)
+

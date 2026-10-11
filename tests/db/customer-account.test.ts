@@ -84,7 +84,10 @@ describe("24B.2 — cadastro e confirmação de e-mail", () => {
     expect(s.status).toBe("sent");
     const c = await db.customer.findUniqueOrThrow({ where: { email } });
     expect(c.emailVerifiedAt).toBeNull();                                            // digitar o e-mail não o comprova
-    expect(c.passwordHash).toMatch(/^\$argon2id\$/); expect(c.passwordHash).not.toContain(SENHA);
+    // R-99 (conferência do delta do PR #47, ALTA-A): a conta nova não tem senha utilizável até confirmar — a senha escolhida
+    // fica na marca de 60 min (como em qualquer linha) e no código; a confirmação a aplica
+    expect(c.passwordHash).toBeNull();
+    expect(c.pendingSignupHash).toMatch(/^\$argon2id\$/); expect(c.pendingSignupHash).not.toContain(SENHA);
     expect(await db.customerSession.count({ where: { customerId: c.id } })).toBe(0);
     const row = await db.customerAccessCode.findFirstOrThrow({ where: { email, purpose: "verify_email" } });
     expect(row.codeHash).toMatch(/^[0-9a-f]{64}$/); expect(row.bindingHash).toMatch(/^[0-9a-f]{64}$/);
