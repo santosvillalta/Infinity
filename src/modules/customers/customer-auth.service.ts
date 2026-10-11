@@ -25,12 +25,13 @@ import { hashPassword, spendPasswordTime, verifyPassword } from "@/lib/password"
 import { audit } from "@/modules/audit/audit.service";
 import { sendAccessCodeEmail, sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { customerPasswordError } from "./password-policy";
+import { hasControlChars } from "@/lib/text";
 
 const C = customerAccount;
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const codeSchema = z.string().trim().regex(new RegExp(`^\\d{${C.code.length}}$`));
 const orderNumberSchema = z.string().trim().regex(/^\d{1,12}$/);
-const nameSchema = z.string().trim().min(2).max(120);
+const nameSchema = z.string().trim().min(2).max(120).refine((v) => !hasControlChars(v));   // R-104 (B-4): recusado no cadastro, antes de gastar o código
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 

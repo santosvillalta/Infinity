@@ -117,4 +117,39 @@ describe("R-104 — a conta não herda os dados de quem comprou sem conta", () =
     expect(decodeConfirmationCookie(`tok.${Buffer.from("dona@exemplo.com").toString("base64url")}.${Buffer.from("x").toString("base64url")}`)).toEqual({ token: "tok", email: "dona@exemplo.com" });
     expect(decodeConfirmationCookie("lixo")).toBeNull();
   });
+
+  // revisão independente do PR #46 (B-3, B-4)
+  it("B-3a: \"Esqueci minha senha\" numa conta JÁ confirmada não apaga nada (a limpeza é só da linha de visitante)", async () => {
+    const email = "r104-confirmada@exemplo.com";
+    const ticket = await signUp(email, "Conta Antiga");
+    expect((await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, ticket, { ip: IP })).ok).toBe(true);
+    await Acc.updateCustomerProfile((await row(email)).id, { name: "Conta Antiga", phone: "11977776666" });
+    await db.customer.update({ where: { email }, data: { document: "39053344705", documentType: "cpf" } });
+    Auth.resetCustomerAuthLimitsForTests(IP, email);
+    expect(await Auth.requestPasswordReset({ email }, { ip: IP })).toEqual({ status: "sent" }); await flush();
+    expect(await Auth.resetPassword({ email, code: lastCode(email, /Redefinição/), password: "outra frase bem comprida", confirm: "outra frase bem comprida" }, { ip: IP })).toEqual({ ok: true });
+    expect(await row(email)).toMatchObject({ name: "Conta Antiga", phone: "11977776666", document: "39053344705" });
+  });
+
+  it("B-3b/c: código errado (outra pessoa) não confirma nem apaga nada; clique duplo: a 2ª confirmação é recusada e a limpeza é auditada UMA vez", async () => {
+    const email = "r104-duplo@exemplo.com";
+    await guestOrder(email);
+    const ticket = await signUp(email, "Dona Real");
+    const code = lastCode(email, /Confirme/)!;
+    expect(await Auth.confirmEmail({ code: code === "000000" ? "111111" : "000000" }, ticket, { ip: IP })).toEqual({ ok: false, reason: "invalid" });
+    expect(await row(email)).toMatchObject({ name: "Quem Comprou", phone: "11933334444", document: "52998224725", isGuest: true });   // nada mudou
+    const [a, b] = await Promise.all([Auth.confirmEmail({ code }, ticket, { ip: IP }), Auth.confirmEmail({ code }, ticket, { ip: IP })]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(await db.auditLog.count({ where: { entityType: "customer", entityId: (await row(email)).id, action: "customer.guest_data_cleared" } })).toBe(1);
+  });
+
+  it("B-4: nome com caractere de controle é recusado no cadastro (antes de gastar o código) e ignorado no cookie; emoji vale", async () => {
+    const { decodeConfirmationCookie, encodeConfirmationCookie } = await import("@/lib/confirmation-cookie");
+    Auth.resetCustomerAuthLimitsForTests(IP, "r104-nul@exemplo.com");
+    expect(await Auth.signUp({ name: "Nome\u0000Ruim", email: "r104-nul@exemplo.com", password: SENHA, confirm: SENHA }, { ip: IP })).toMatchObject({ status: "invalid", field: "name" });
+    const t = { token: "tok", email: "dona@exemplo.com", expiresAt: new Date() };
+    expect(decodeConfirmationCookie(encodeConfirmationCookie({ ...t, name: "Dona\u0000Real" }))).toEqual({ token: "tok", email: "dona@exemplo.com" });
+    expect(decodeConfirmationCookie(encodeConfirmationCookie({ ...t, name: "x".repeat(121) }))).toEqual({ token: "tok", email: "dona@exemplo.com" });
+    expect(decodeConfirmationCookie(encodeConfirmationCookie({ ...t, name: "Dona Real 💡" }))).toEqual({ token: "tok", email: "dona@exemplo.com", name: "Dona Real 💡" });
+  });
 });

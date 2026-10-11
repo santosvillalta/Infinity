@@ -15,7 +15,8 @@
 
 A mesma coisa acontece por "Esqueci minha senha", que também transforma a linha de visitante em conta. Existe ainda uma
 variante sem compra: alguém cria a conta com o e-mail de outra pessoa e não confirma. Quando a dona real se cadastra e
-confirma, a conta fica com o nome que o outro digitou.
+confirma, a conta fica com o nome que o outro digitou. **Corrigida pelo cadastro e confirmação** (o nome é o do comprovante);
+pela **redefinição de senha** o nome continua o que estava na linha — resíduo R-106 (a).
 
 ## Regra nova
 - **Confirmação do cadastro:** a conta passa a ter o **nome digitado no cadastro** por quem acabou de provar que é dona do
@@ -25,8 +26,14 @@ confirma, a conta fica com o nome que o outro digitou.
     não abre nenhum poder novo.
   - Cookie antigo, sem o nome, continua valendo: nesse caso o nome não muda e o resto da regra vale igual.
 - **"Esqueci minha senha" sobre linha de visitante:** apaga o telefone e o documento herdados.
-  - O nome fica, porque esse fluxo não pede nome.
-  - A pessoa vê e edita o nome em "Meus dados". Fica registrado como resíduo baixo.
+  - O nome fica, porque esse fluxo não pede nome — vale para a linha de visitante e também para um cadastro não confirmado
+    feito por outra pessoa com o mesmo e-mail (revisão do PR #46, B-1).
+  - A pessoa vê e edita o nome em "Meus dados". Registrado como resíduo LOW: **R-106 (a)**.
+- **Nome com caractere de controle** (NUL, quebra de linha…) é recusado já no cadastro, antes de gastar o código, e ignorado
+  no cookie (revisão do PR #46, B-4).
+- **Regra para caminhos futuros** (revisão do PR #46, B-5): qualquer caminho novo que transforme a linha de visitante em
+  conta — por exemplo "Entrar com o Google" — tem de aplicar a mesma limpeza (`clearInheritedGuestData`, em
+  `customer-auth.service.ts`), com teste. Registrado em **R-106 (c)**.
 - **O que não é apagado:** os dados de cada pedido continuam no próprio pedido (`customerSnapshot`). O pedido feito sem conta
   continua marcado (R-87) e, na conta, aparece sem endereço, observação nem nota fiscal.
 - **Endereços:** desde o R-87, a linha de visitante não guarda endereço. Linhas de antes do R-87 só existem em dados de teste,
@@ -50,10 +57,10 @@ confirma, a conta fica com o nome que o outro digitou.
 - **Concorrência entre o cadastro e um checkout sem conta com o mesmo e-mail:**
   - desde o R-87, o checkout sem sessão não altera cliente existente;
   - se a linha de visitante nasce depois do cadastro, ela não existe: o e-mail já é da conta, ainda não confirmada.
-- **Confirmação e redefinição de senha ao mesmo tempo:**
-  - as duas rodam numa transação que lê a linha;
-  - quem confirmar primeiro marca o e-mail como comprovado, e a outra não reaplica nada (código pendente invalidado);
-  - os dois caminhos apagam os mesmos campos.
+- **Confirmação e redefinição de senha ao mesmo tempo** (corrigido pela revisão do PR #46, B-2):
+  - as duas leem a linha **sem trava**. Se a redefinição terminar primeiro, a confirmação simultânea ainda pode gravar a
+    senha do cadastro por cima e abrir sessão (problema anterior a este PR, registrado em **R-106 (b)**);
+  - para o R-104 isso não vaza nada: os dois caminhos apagam os mesmos campos da linha de visitante.
 - **Acesso de outra pessoa:** sem mudança. Só quem tem o código enviado ao e-mail confirma ou redefine.
 - **Cookie adulterado com outro nome:** só vale com o token certo e o código do e-mail. Quem consegue isso é a própria dona.
 
@@ -85,3 +92,14 @@ confirma, a conta fica com o nome que o outro digitou.
   - `resetPassword` chama a mesma limpeza (o nome fica).
 - Evidência: `docs/evidence/r104/`.
 
+## Revisão independente (11/10/2026, Opus 5.5, SHA `964ea9a`, skill de acesso)
+Veredito: **APROVADO COM RESSALVAS (BAIXAS)** — nenhum BLOQUEANTE/ALTA/MÉDIA. Comentário no PR #46. Destino:
+
+| # | Achado | Destino |
+|---|---|---|
+| B-1 | pela redefinição de senha, o nome de um cadastro não confirmado de outra pessoa fica; o doc dava o caso como corrigido | **doc corrigido**; resíduo **R-106 (a)** (pedir o nome na redefinição de conta nova é decisão de tela) |
+| B-2 | confirmação e redefinição leem a linha sem trava; o doc afirmava uma ordem garantida | **doc corrigido**; anterior a este PR, **R-106 (b)** |
+| B-3 | faltavam testes (redefinição em conta já confirmada; clique duplo; código errado; nome com emoji, longo ou com controle) | **corrigido**: testes novos (a corrida confirmação × redefinição fica com o R-106 b) |
+| B-4 | o nome aceitava NUL (falha só na confirmação, depois de gastar o código) | **corrigido**: recusado no cadastro e ignorado no cookie (`hasControlChars`, `src/lib/text.ts`) |
+| B-5 | "Entrar com o Google" vai transformar visitante em conta por outro caminho | **regra escrita** (acima) e **R-106 (c)** |
+| B-6 | resíduos sem registro; "PR do R-104" em vez do número | **corrigido**: R-106 (LOW) no registro; linha do R-104 cita o PR #46 |

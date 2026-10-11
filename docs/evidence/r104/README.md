@@ -10,3 +10,8 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Revisão independente do PR #46 (B-1 a B-6)
+- `review-before.log`: os testes novos no `964ea9a` → o do B-4 falha (nome com caractere de controle aceito no cadastro e no
+  cookie); os do B-3 (cobertura: redefinição em conta confirmada, código errado, clique duplo) já passavam.
+- `review-after.log`: R-104 **9/9**, conta 17/17, R-87 19/19, login 5/5 (uma suíte por vez).
