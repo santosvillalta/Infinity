@@ -15,8 +15,11 @@
 
 A mesma coisa acontece por "Esqueci minha senha", que também transforma a linha de visitante em conta. Existe ainda uma
 variante sem compra: alguém cria a conta com o e-mail de outra pessoa e não confirma. Quando a dona real se cadastra e
-confirma, a conta fica com o nome que o outro digitou. **Corrigida pelo cadastro e confirmação** (o nome é o do comprovante);
-pela **redefinição de senha** o nome continua o que estava na linha — resíduo R-106 (a).
+confirma, a conta fica com o nome que o outro digitou. **Corrigida pelo cadastro e confirmação no mesmo navegador** (o nome é
+o do comprovante). Continua em dois casos, como resíduo:
+- pela **redefinição de senha**, o nome continua o que estava na linha — R-106 (a);
+- confirmando num navegador **sem o cookie do cadastro** (outro aparelho, cookies apagados, janela anônima — é o caminho que a
+  própria tela "Confirme seu e-mail" indica), o nome da linha fica, e pode ser um texto escolhido por outra pessoa — R-106 (d).
 
 ## Regra nova
 - **Confirmação do cadastro:** a conta passa a ter o **nome digitado no cadastro** por quem acabou de provar que é dona do
@@ -26,9 +29,11 @@ pela **redefinição de senha** o nome continua o que estava na linha — resíd
     não abre nenhum poder novo.
   - Cookie antigo, sem o nome, continua valendo: nesse caso o nome não muda e o resto da regra vale igual.
   - **"Entrar" antes de digitar o código** (com o R-99, a senha do cadastro leva a "Falta confirmar seu e-mail"). No mesmo
-    navegador, o comprovante mantido continua levando o nome digitado (revisão do merge da `main`, M-1). Em **outro
-    navegador** não há comprovante com o nome. Ali sai um novo, sem nome, e na confirmação o nome da linha fica; telefone e
-    documento saem do mesmo jeito. Registrado como resíduo LOW: **R-106 (d)**.
+    navegador, o comprovante mantido continua levando o nome digitado (revisão do merge da `main`, M-1). Num navegador **sem
+    o cookie do cadastro** (outro aparelho, cookies apagados, janela anônima) não há comprovante com o nome. Ali sai um novo,
+    sem nome, e na confirmação o nome da linha fica — o de quem comprou sem conta ou um texto escolhido por quem fez um
+    cadastro não confirmado com o e-mail da dona. Telefone e documento saem do mesmo jeito. Registrado como resíduo LOW:
+    **R-106 (d)**, com aceite do dono pendente.
 - **"Esqueci minha senha" sobre linha de visitante:** apaga o telefone e o documento herdados.
   - O nome fica, porque esse fluxo não pede nome — vale para a linha de visitante e também para um cadastro não confirmado
     feito por outra pessoa com o mesmo e-mail (revisão do PR #46, B-1).
@@ -118,8 +123,10 @@ redefinição mantêm as duas regras (R-104 e R-99), e a contagem do registro de
   o nome de quem comprou ou de quem fez o cadastro alheio.
   - **Correção:** o comprovante mantido (mesmo navegador) leva o nome apresentado, validado pelo `nameSchema`. Nome inválido
     é descartado.
-  - **Outro navegador:** não há de onde tirar o nome sem guardá-lo no servidor, o que exige migration. Fica como resíduo
-    **R-106 (d)** (LOW). Telefone e documento saem do mesmo jeito; o nome aparece e é editável em "Meus dados".
+  - **Navegador sem o cookie do cadastro** (outro aparelho, cookies apagados, janela anônima): não há de onde tirar o nome.
+    Há duas saídas: guardá-lo no servidor, o que exige migration, ou pedir o nome na confirmação, que não exige. Fica como
+    resíduo **R-106 (d)** (LOW, aceite do dono pendente). Telefone e documento saem do mesmo jeito; o nome aparece e é
+    editável em "Meus dados", e os e-mails da loja não usam o nome.
   - **Testes** (`tests/db/r104-account-guest-data.test.ts`):
     - mesmo navegador: o nome vale; falha antes da correção (`docs/evidence/r104/merge-m1-before.log`);
     - nome inválido no comprovante: descartado;
