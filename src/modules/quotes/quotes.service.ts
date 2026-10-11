@@ -253,15 +253,23 @@ export async function quoteCounters(user: SessionUser) {
   return Object.fromEntries(g.map((x) => [x.status, x._count._all])) as Partial<Record<QuoteStatus, number>>;
 }
 
-/** B-10: situação do aviso por e-mail do envio ATUAL (`sentAt`) — para o painel mostrar e oferecer o WhatsApp se falhou. */
-export type QuoteNoticeState = { state: "none" } | { state: "sent"; at: Date } | { state: "failed"; at: Date };
+/**
+ * B-10: situação do aviso por e-mail do envio ATUAL (`sentAt`) — para o painel mostrar e oferecer o WhatsApp se falhou — e se
+ * este envio é um REENVIO ("atualizado"). Revisão do PR #55 (MÉDIA-1): uma fonte só para "atualizado" — o tipo gravado no aviso
+ * deste envio (o que foi para o e-mail); sem linha do aviso, a contagem dos envios no histórico inteiro, sem limite.
+ */
+export type QuoteNoticeState = ({ state: "none" } | { state: "sent" | "failed" | "skipped"; at: Date }) & { updated: boolean };
+const NOTICE_STATE = { "email.sent.quote_notice": "sent", "email.failed": "failed", "email.skipped.quote_notice": "skipped" } as const;
 async function quoteNoticeState(quoteId: string, sentAt: Date | null): Promise<QuoteNoticeState> {
-  if (!sentAt) return { state: "none" };
+  if (!sentAt) return { state: "none", updated: false };
   const iso = sentAt.toISOString();
-  const last = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: quoteId, action: { in: ["email.sent.quote_notice", "email.failed"] }, after: { path: ["sentAt"], equals: iso } },
-    orderBy: { createdAt: "desc" }, select: { action: true, createdAt: true } });
-  if (!last) return { state: "none" };
-  return last.action === "email.sent.quote_notice" ? { state: "sent", at: last.createdAt } : { state: "failed", at: last.createdAt };
+  const last = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: quoteId, action: { in: Object.keys(NOTICE_STATE) }, after: { path: ["sentAt"], equals: iso } },
+    orderBy: { createdAt: "desc" }, select: { action: true, createdAt: true, after: true } });
+  const kind = (last?.after as { kind?: unknown } | null)?.kind;   // "ready" | "updated" (falha: "quote_notice.<tipo>")
+  const updated = typeof kind === "string" ? kind.endsWith("updated")
+    : (await db.auditLog.count({ where: { entityType: "quote", entityId: quoteId, action: "quote.status.sent" } })) > 1;
+  if (!last) return { state: "none", updated };
+  return { state: NOTICE_STATE[last.action as keyof typeof NOTICE_STATE], at: last.createdAt, updated };
 }
 
 export async function getQuote(user: SessionUser, quoteId: string) {

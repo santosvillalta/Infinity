@@ -16,6 +16,7 @@ import { toCivilDate } from "@/lib/dates";
 import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
 import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-notice";
+import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { historyLabel } from "../labels";
 
 /** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
@@ -44,9 +45,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   // R-102: depois do "Aprovar" do cliente, valores travados (validade e nota interna continuam)
   const valuesEditable = editable && q.status !== "accepted";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
-  // B-10: mensagem pronta para o WhatsApp — "atualizado" quando o orçamento já tinha sido enviado antes deste envio
-  const sends = q.history.filter((h) => h.action === "quote.status.sent").length;
-  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, number: q.number, updated: sends > 1, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
+  // B-10: mensagem pronta para o WhatsApp — "atualizado" vem da situação do aviso deste envio, a mesma fonte do e-mail
+  // (revisão do PR #55, MÉDIA-1: contar no histórico da tela, que tem 30 linhas, errava com muitas edições entre os envios)
+  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
   const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
   return (<div>
@@ -168,15 +169,19 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <Button type="submit" size="sm" variant="danger">Confirmar recusa</Button></form>
             </details>}
           </div>
-          {moves.includes("sent") && <p className="mt-2 text-xs text-ad-muted">Ao enviar, o cliente recebe um e-mail com o link do orçamento (sem valores; ele vê os valores com o código).</p>}
+          {moves.includes("sent") && <p className="mt-2 text-xs text-ad-muted">{quotePublicAccessOpen()
+            ? "Ao enviar, o cliente recebe um e-mail com o link do orçamento (sem valores; ele vê os valores com o código)."
+            : "A consulta de orçamentos do site está fechada: ao enviar, nenhum e-mail sai — combine com o cliente diretamente."}</p>}
           {q.status === "sent" && <p className="mt-2 text-xs text-ad-muted">Aguardando resposta do cliente em /orcamento.</p>}
           {/* B-10: situação do aviso ao cliente e o WhatsApp com a mensagem pronta (nada é enviado sozinho) */}
           {q.status === "sent" && <div className="mt-3 grid gap-2 border-t border-ad-line pt-3 text-sm" data-testid="aviso-cliente">
-            <p className={q.notice.state === "failed" ? "text-ad-danger" : "text-ad-muted"}>
+            <p className={q.notice.state === "failed" ? "text-ad-danger" : q.notice.state === "skipped" ? "text-ad-warning" : "text-ad-muted"}>
               {q.notice.state === "sent" ? `Aviso por e-mail enviado em ${fmt(q.notice.at)}.`
                 : q.notice.state === "failed" ? "O aviso por e-mail falhou — avise pelo WhatsApp."
+                : q.notice.state === "skipped" ? "Aviso por e-mail não enviado: a consulta de orçamentos do site está fechada. Combine com o cliente diretamente."
                 : "Aviso por e-mail não registrado para este envio."}</p>
-            {wa.href
+            {/* revisão do PR #55 (BAIXA-2): com a consulta fechada, a mensagem levaria um link que não abre — sem botão */}
+            {q.notice.state === "skipped" ? null : wa.href
               ? <a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a>
               : <p className="text-xs text-ad-warning">Avisar pelo WhatsApp: telefone não reconhecido para WhatsApp ({q.phone}).</p>}
           </div>}

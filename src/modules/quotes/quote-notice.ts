@@ -19,7 +19,7 @@ export function quoteNoticeEmail(n: { number: string; validUntil: Date | null; u
     ? `O orçamento ${n.number} da ${n.storeName} foi atualizado pela nossa equipe. Valores ou condições podem ter mudado: confira a versão atual antes de aprovar.`
     : `O orçamento ${n.number} da ${n.storeName} está pronto.`;
   const validity = n.validUntil ? `Ele vale até ${dateBR(n.validUntil)}.` : "";
-  const how = "Para ver os valores e aprovar ou recusar, acesse o link abaixo. Por segurança, a página vai pedir um código, que enviaremos para este mesmo e-mail.";
+  const how = "Para ver os valores e aprovar ou recusar, acesse o link abaixo. Por segurança, a página pode pedir um código, que enviaremos para este mesmo e-mail.";
   const text = [head, ...(validity ? ["", validity] : []), "", how, "", n.link, "", "Se você não pediu este orçamento, ignore este e-mail."].join("\n");
   const html = `<p>${esc(head)}</p>${validity ? `<p>${esc(validity)}</p>` : ""}<p>${esc(how)}</p><p><a href="${esc(n.link)}">${esc(n.link)}</a></p><p>Se você não pediu este orçamento, ignore este e-mail.</p>`;
   return { subject, text, html };

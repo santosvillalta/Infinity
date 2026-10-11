@@ -10,5 +10,7 @@ const HISTORY: Record<string, string> = {
   "quote.converted": "Convertido em pedido", "quote.status.expired": "Expirou",
   // B-10: aviso ao cliente no envio
   "email.sent.quote_notice": "Aviso por e-mail enviado ao cliente", "email.failed": "Falha no aviso por e-mail",
+  // revisão do PR #55 (BAIXA-2): interruptor da consulta fechado → o aviso não sai
+  "email.skipped.quote_notice": "Aviso por e-mail não enviado (consulta do site fechada)",
 };
 export const historyLabel = (a: string) => HISTORY[a] ?? (a.startsWith("quote.status.") ? `Situação: ${quoteStatusLabels[a.slice(13)]?.label ?? a.slice(13)}` : a);

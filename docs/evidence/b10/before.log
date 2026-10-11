@@ -476,25 +476,27 @@ TypeError: historyLabel is not a function
    Start at  13:32:46
    Duration  2.50s (transform 183ms, setup 130ms, collect 151ms, tests 18ms, environment 1ms, prepare 791ms)
 
---- banco (infinity_r102_test)
+--- banco (infinity_review_test) — refeito em 11/10 (BAIXA-3 da revisão do PR #55): o teste do reenvio já corrigido (enviado → expirado → em análise → enviado), versão cd698b6, rodado no código de e18fd7e
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
 
  RUN  v2.1.9 <repo>
 
 stdout | tests/db/b10-quote-ready-notice.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
 
- ❯ tests/db/b10-quote-ready-notice.test.ts (6 tests | 6 failed) 10054ms
-   × B-10 — aviso por e-mail no envio do orçamento > o envio manda UM e-mail "pronto" ao e-mail do orçamento, com o link da consulta e sem valores; a auditoria registra 368ms
+ ❯ tests/db/b10-quote-ready-notice.test.ts (6 tests | 6 failed) 9227ms
+   × B-10 — aviso por e-mail no envio do orçamento > o envio manda UM e-mail "pronto" ao e-mail do orçamento, com o link da consulta e sem valores; a auditoria registra 527ms
      → expected { changed: true, status: 'sent' } to match object { changed: true, status: 'sent', …(1) }
-   × B-10 — aviso por e-mail no envio do orçamento > reabrir e reenviar manda "atualizado" (um aviso por envio) 521ms
-     → Não é possível ir de "sent" para "in_progress".
-   × B-10 — aviso por e-mail no envio do orçamento > clique duplo / duas abas: um envio, UM aviso 359ms
+   × B-10 — aviso por e-mail no envio do orçamento > reabrir e reenviar manda "atualizado" (um aviso por envio) 548ms
+     → expected [] to deeply equal [ 'Seu orçamento 2 está pronto', …(1) ]
+   × B-10 — aviso por e-mail no envio do orçamento > clique duplo / duas abas: um envio, UM aviso 347ms
      → expected [] to have a length of 1 but got +0
-   × B-10 — aviso por e-mail no envio do orçamento > a mesma chamada de aviso repetida (mesmo envio) não manda de novo 658ms
+   × B-10 — aviso por e-mail no envio do orçamento > a mesma chamada de aviso repetida (mesmo envio) não manda de novo 340ms
      → sendQuoteNoticeEmail is not a function
-   × B-10 — aviso por e-mail no envio do orçamento > provedor fora: o orçamento CONTINUA enviado, a falha fica registrada e nada sobe como erro para a equipe 366ms
+   × B-10 — aviso por e-mail no envio do orçamento > provedor fora: o orçamento CONTINUA enviado, a falha fica registrada e nada sobe como erro para a equipe 313ms
      → expected { changed: true, status: 'sent' } to match object { changed: true, status: 'sent', …(1) }
-   × B-10 — aviso por e-mail no envio do orçamento > painel: situação do aviso — enviado (com data) depois do envio; nenhum antes 277ms
+   × B-10 — aviso por e-mail no envio do orçamento > painel: situação do aviso — enviado (com data) depois do envio; nenhum antes 332ms
      → expected undefined to match object { state: 'none' }
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
@@ -524,10 +526,24 @@ AssertionError: expected { changed: true, status: 'sent' } to match object { cha
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
 
  FAIL  tests/db/b10-quote-ready-notice.test.ts > B-10 — aviso por e-mail no envio do orçamento > reabrir e reenviar manda "atualizado" (um aviso por envio)
-DomainError: Não é possível ir de "sent" para "in_progress".
- ❯ Module.changeQuoteStatus src/modules/quotes/quotes.service.ts:413:54
+AssertionError: expected [] to deeply equal [ 'Seu orçamento 2 está pronto', …(1) ]
 
- ❯ tests/db/b10-quote-ready-notice.test.ts:54:5
+- Expected
++ Received
+
+- Array [
+-   "Seu orçamento 2 está pronto",
+-   "Seu orçamento 2 foi atualizado",
+- ]
++ Array []
+
+ ❯ tests/db/b10-quote-ready-notice.test.ts:57:49
+     55|     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");       …
+     56|     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+     57|     expect(avisos(email).map((m) => m.subject)).toEqual([`Seu orçament…
+       |                                                 ^
+     58|     expect((await auditoria(r.quoteId, "email.sent.quote_notice")).map…
+     59|   });
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
 
@@ -540,25 +556,25 @@ AssertionError: expected [] to have a length of 1 but got +0
 - 1
 + 0
 
- ❯ tests/db/b10-quote-ready-notice.test.ts:65:27
-     63|     const res = await Promise.allSettled([1, 2].map(() => Q.changeQuot…
-     64|     expect(res.filter((x) => x.status === "fulfilled")).toHaveLength(1…
-     65|     expect(avisos(email)).toHaveLength(1);
+ ❯ tests/db/b10-quote-ready-notice.test.ts:66:27
+     64|     const res = await Promise.allSettled([1, 2].map(() => Q.changeQuot…
+     65|     expect(res.filter((x) => x.status === "fulfilled")).toHaveLength(1…
+     66|     expect(avisos(email)).toHaveLength(1);
        |                           ^
-     66|     // resposta perdida: tentar de novo com o orçamento já enviado não…
-     67|     expect(await Q.changeQuoteStatus(admin, r.quoteId, "sent")).toMatc…
+     67|     // resposta perdida: tentar de novo com o orçamento já enviado não…
+     68|     expect(await Q.changeQuoteStatus(admin, r.quoteId, "sent")).toMatc…
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
 
  FAIL  tests/db/b10-quote-ready-notice.test.ts > B-10 — aviso por e-mail no envio do orçamento > a mesma chamada de aviso repetida (mesmo envio) não manda de novo
 TypeError: sendQuoteNoticeEmail is not a function
- ❯ tests/db/b10-quote-ready-notice.test.ts:76:18
-     74|     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
-     75|     const { sentAt } = await db.quote.findUniqueOrThrow({ where: { id:…
-     76|     expect(await sendQuoteNoticeEmail(r.quoteId, { sentAt: sentAt!, up…
+ ❯ tests/db/b10-quote-ready-notice.test.ts:77:18
+     75|     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+     76|     const { sentAt } = await db.quote.findUniqueOrThrow({ where: { id:…
+     77|     expect(await sendQuoteNoticeEmail(r.quoteId, { sentAt: sentAt!, up…
        |                  ^
-     77|     expect(avisos(email)).toHaveLength(1);
-     78|   });
+     78|     expect(avisos(email)).toHaveLength(1);
+     79|   });
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
 
@@ -576,13 +592,13 @@ AssertionError: expected { changed: true, status: 'sent' } to match object { cha
     "status": "sent",
   }
 
- ❯ tests/db/b10-quote-ready-notice.test.ts:85:17
-     83|     failing = true;
-     84|     const out = await Q.changeQuoteStatus(admin, r.quoteId, "sent");
-     85|     expect(out).toMatchObject({ changed: true, status: "sent", notice:…
+ ❯ tests/db/b10-quote-ready-notice.test.ts:86:17
+     84|     failing = true;
+     85|     const out = await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+     86|     expect(out).toMatchObject({ changed: true, status: "sent", notice:…
        |                 ^
-     86|     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId …
-     87|     expect(await auditoria(r.quoteId, "email.failed")).toHaveLength(1);
+     87|     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId …
+     88|     expect(await auditoria(r.quoteId, "email.failed")).toHaveLength(1);
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
 
@@ -597,18 +613,18 @@ Object {
 + Received: 
 undefined
 
- ❯ tests/db/b10-quote-ready-notice.test.ts:95:57
-     93|   it("painel: situação do aviso — enviado (com data) depois do envio; …
-     94|     const r = await pronto("b10-painel@exemplo.com");
-     95|     expect((await Q.getQuote(admin, r.quoteId)).notice).toMatchObject(…
+ ❯ tests/db/b10-quote-ready-notice.test.ts:96:57
+     94|   it("painel: situação do aviso — enviado (com data) depois do envio; …
+     95|     const r = await pronto("b10-painel@exemplo.com");
+     96|     expect((await Q.getQuote(admin, r.quoteId)).notice).toMatchObject(…
        |                                                         ^
-     96|     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
-     97|     const n = (await Q.getQuote(admin, r.quoteId)).notice;
+     97|     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+     98|     const n = (await Q.getQuote(admin, r.quoteId)).notice;
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
 
  Test Files  1 failed (1)
       Tests  6 failed (6)
-   Start at  13:32:51
-   Duration  18.80s (transform 3.99s, setup 57ms, collect 7.50s, tests 10.05s, environment 0ms, prepare 438ms)
+   Start at  15:34:46
+   Duration  15.36s (transform 2.08s, setup 84ms, collect 5.10s, tests 9.23s, environment 1ms, prepare 400ms)
 
