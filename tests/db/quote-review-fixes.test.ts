@@ -43,7 +43,7 @@ async function aceito(email: string) {
   await Q.changeQuoteStatus(admin, r.quoteId, "in_progress", undefined, { expectedFrom: "new_" });
   await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: 0, validUntil: futuro() }, { expectedFrom: "in_progress" });
   await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
-  await db.quote.update({ where: { id: r.quoteId }, data: { status: "accepted" } });
+  await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: `rf-${r.quoteId}` });   // R-102: grava a foto do aceite
   return r.quoteId;
 }
 

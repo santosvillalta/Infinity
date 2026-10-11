@@ -96,7 +96,8 @@ export function LeaveQuoteViewer() {
  * o orçamento ainda aceita resposta (estado, validade, transição condicional, auditoria). Botões travam no envio — isso
  * só evita clique repetido; a proteção é a do servidor (resposta repetida é idempotente).
  */
-export function QuoteDecision({ quoteId, number, help }: { quoteId: string; number: string; help: React.ReactNode }) {
+/** `seenTotalCents` (R-102): o total que ESTA página mostra — vai junto da aprovação; se mudou, o servidor recusa. */
+export function QuoteDecision({ quoteId, number, help, seenTotalCents }: { quoteId: string; number: string; help: React.ReactNode; seenTotalCents: number | null }) {
   const [state, action, pending] = useActionState<RespondState, FormData>(respondQuoteAction, {});
   const [confirm, setConfirm] = useState(false);
   const router = useRouter();
@@ -118,6 +119,7 @@ export function QuoteDecision({ quoteId, number, help }: { quoteId: string; numb
     </div>
     <form action={action} className="mt-5">
       <input type="hidden" name="quoteId" value={quoteId} />
+      <input type="hidden" name="seenTotalCents" value={seenTotalCents ?? ""} />
       {!confirm ? (<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
         <button name="accept" value="1" disabled={pending} className="st-btn st-btn-primary w-full sm:w-auto disabled:opacity-60">{pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}Aprovar orçamento</button>
         <div className="sm:min-w-[14rem]">{help}</div>

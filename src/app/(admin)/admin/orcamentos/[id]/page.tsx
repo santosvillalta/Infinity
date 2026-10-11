@@ -37,7 +37,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const editable = !["converted", "rejected"].includes(q.status);
   const H = () => <><input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="from" value={q.status} /></>;
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
-  const ended = q.status === "rejected" || q.status === "expired";
+  const ended = q.status === "rejected" || q.status === "expired" || q.status === "accepted";   // R-102: aceito também reabre
+  // R-102: depois do "Aprovar" do cliente, valores travados (validade e nota interna continuam)
+  const valuesEditable = editable && q.status !== "accepted";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
 
   return (<div>
@@ -101,7 +103,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <p className="text-right">{i.totalCents != null ? <span className="font-semibold tabular-nums">{formatBRL(i.totalCents)}</span> : <Badge tone="warning">sem preço</Badge>}
                   {!editable && i.unitPriceCents != null && <span className="block text-xs text-ad-muted">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
               </div>
-              {editable && <div className="mt-2 flex flex-wrap items-end gap-2">
+              {valuesEditable && <div className="mt-2 flex flex-wrap items-end gap-2">
                 <form action={updateItemAction} className="flex flex-wrap items-end gap-2"><H /><input type="hidden" name="itemId" value={i.id} />
                   <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={i.quantity} className="w-24" /></FieldLabel>
                   <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" defaultValue={brl(i.unitPriceCents)} placeholder="0,00" className="w-32" /></FieldLabel>
@@ -109,7 +111,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <form action={removeItemAction}><H /><input type="hidden" name="itemId" value={i.id} /><Button type="submit" size="sm" variant="ghost">Remover</Button></form>
               </div>}
             </li>))}</ul>}
-          {editable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
+          {valuesEditable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
             <FieldLabel label="Produto"><Select name="offerId"><option value="">— item livre —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.product.sku} · {o.product.name} ({o.label})</option>)}</Select></FieldLabel>
             <FieldLabel label="Descrição"><Input name="description" placeholder="só para item livre" /></FieldLabel>
             <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
@@ -118,9 +120,11 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Condições">
+          {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
+          {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
-            <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} /></FieldLabel>
+            <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} /></FieldLabel>
             <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>

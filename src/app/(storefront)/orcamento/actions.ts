@@ -9,6 +9,7 @@ import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
 import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } from "@/modules/customers/customer-auth.service";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
+import { seenTotalFrom } from "@/modules/quotes/quote-response-input";
 
 export type QuoteState = { error?: string; field?: string; quoteNumber?: string };
 const BAD_ORIGIN = "Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.";
@@ -76,8 +77,11 @@ export type RespondState = { ok?: string; error?: string; conflict?: boolean };
 export async function respondQuoteAction(_prev: RespondState, fd: FormData): Promise<RespondState> {
   const accept = fd.get("accept") === "1";
   if (!(await requestHasAllowedOrigin())) return { error: BAD_ORIGIN };
+  // R-102: o cliente aprova o total que a página MOSTROU; sem ele (página antiga em cache), recusa — lado seguro
+  const seen = seenTotalFrom(fd.get("seenTotalCents"));
+  if (accept && seen == null) return { error: "Esta página está desatualizada. Veja a situação atual do orçamento e aprove de novo.", conflict: true };
   try {
-    const r = await respondToQuote({ quoteId: String(fd.get("quoteId") ?? "").slice(0, 40), accept }, await quoteAccessFromRequest(), { ip: await trustedRequestIp() });
+    const r = await respondToQuote({ quoteId: String(fd.get("quoteId") ?? "").slice(0, 40), accept, seenTotalCents: seen }, await quoteAccessFromRequest(), { ip: await trustedRequestIp() });
     revalidatePath("/orcamento"); revalidatePath("/minha-conta/orcamentos");
     return { ok: r.status === "accepted" ? "Orçamento aprovado. A equipe da Infinity vai entrar em contato para combinar os próximos passos." : "Orçamento recusado. Se quiser outra proposta, fale com a equipe." };
   } catch (e) {

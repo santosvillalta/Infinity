@@ -31,6 +31,7 @@
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
+| | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |

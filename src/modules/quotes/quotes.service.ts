@@ -31,7 +31,8 @@ export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
   new_: ["in_progress", "rejected", "expired"],
   in_progress: ["sent", "rejected", "expired"],
   sent: ["accepted", "rejected", "expired"],
-  accepted: ["converted", "rejected", "expired"],
+  // R-102: reabrir um aceito volta para análise — para mudar valores, reenviar e o cliente aprovar outra vez
+  accepted: ["converted", "rejected", "expired", "in_progress"],
   // 26A: recusar é uma DECISÃO sem efeito externo (nem dinheiro, nem estoque, nem e-mail) → pode ser reconsiderada:
   // volta para análise, e a recusa antiga continua no histórico (auditoria). `converted` segue terminal (virou pedido).
   rejected: ["in_progress"],
@@ -269,6 +270,12 @@ export const quoteItemInputSchema = z.object({
   unitPriceCents: z.coerce.number().int().min(0).optional().nullable(),
 });
 
+/** R-102: depois do "Aprovar" do cliente, nenhum valor muda sem nova aprovação (o pedido sai com o que ele aprovou). */
+export const LOCKED_AFTER_ACCEPT = "O cliente já aprovou este orçamento. Para mudar valores, reabra para análise e envie de novo: o cliente precisa aprovar outra vez.";
+function assertValuesEditable(status: QuoteStatus) {
+  if (status === "accepted") throw new ConflictError(LOCKED_AFTER_ACCEPT, "status");
+}
+
 function assertEditable(status: QuoteStatus) {
   if (status === "converted") throw new ConflictError("Orçamento já convertido em pedido não pode ser alterado.", "status");
   if (status === "rejected") throw new ConflictError("Orçamento recusado não pode ser alterado.", "status");
@@ -307,7 +314,7 @@ export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unkn
     if (unitPriceCents == null) unitPriceCents = (await publicOfferPrice(offer.id))?.unitPriceCents ?? null;
   } else if (description.length < 3) throw new ValidationError("Descreva o item.", "description");
   return db.$transaction(async (tx) => {
-    await lockQuoteForEdit(tx, quoteId, opts);
+    assertValuesEditable(await lockQuoteForEdit(tx, quoteId, opts));
     const item = await tx.quoteItem.create({ data: { quoteId, productId, offerId: input.offerId ?? null, description, quantity: input.quantity, unitPriceCents, totalCents: unitPriceCents != null ? lineTotal(unitPriceCents, input.quantity) : null } });
     await recalcQuote(quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.added", entityType: "quote", entityId: quoteId, after: { description, quantity: input.quantity, unitPriceCents } }, tx);
@@ -321,7 +328,7 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
   return db.$transaction(async (tx) => {
-    await lockQuoteForEdit(tx, ref.quoteId, opts);
+    assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
     if (!before) throw new NotFoundError("Item do orçamento");   // removido por outra tela enquanto esta esperava
     const quantity = input.quantity ?? before.quantity;
@@ -338,7 +345,7 @@ export async function removeQuoteItem(user: SessionUser, itemId: string, opts: Q
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
   await db.$transaction(async (tx) => {
-    await lockQuoteForEdit(tx, ref.quoteId, opts);
+    assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
     if (!before) throw new NotFoundError("Item do orçamento");
     await tx.quoteItem.delete({ where: { id: itemId } });
@@ -369,6 +376,9 @@ export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: 
     if (input.shippingCents === null && SHIPPING_LOCKED.includes(status))
       throw new ValidationError("Com o orçamento enviado, o frete não pode ficar em branco: informe o valor, ou 0 se for retirada ou por conta do cliente.", "shipping");
     const before = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    // R-102: com o orçamento aceito, desconto e frete não mudam (o formulário reenvia os mesmos valores — só a MUDANÇA é recusada)
+    if ((input.discountCents != null && input.discountCents !== before.discountCents) || (input.shippingCents !== undefined && input.shippingCents !== before.shippingCents))
+      assertValuesEditable(status);
     const totals = await recalcQuote(quoteId, tx);
     if (input.discountCents != null && input.discountCents > totals.subtotalCents) throw new ValidationError("Desconto maior que o valor dos itens.", "discountCents");
     await tx.quote.update({ where: { id: quoteId }, data: {
@@ -419,7 +429,8 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
       if (!row.valid_until || row.valid_until <= new Date()) throw new ValidationError("Defina uma validade futura antes de enviar.", "validUntil");
       if (row.shipping_cents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");
     }
-    const done = await tx.quote.updateMany({ where: { id: quoteId, status: quote.status }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}) } });
+    // R-102: reabrir (→ em análise) apaga a foto dos valores aprovados; a próxima aprovação tira outra
+    const done = await tx.quote.updateMany({ where: { id: quoteId, status: quote.status }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}), ...(next === "in_progress" ? { acceptedSnapshot: Prisma.DbNull } : {}) } });
     if (done.count !== 1) throw new ConflictError("O orçamento mudou enquanto a decisão era gravada (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
     await audit({ actorType: "user", actorId: user.id, action: `quote.status.${next}`, entityType: "quote", entityId: quoteId, before: { status: quote.status }, after: { status: next, note: note ?? null } }, tx);
   });
@@ -536,7 +547,11 @@ export class QuoteAccessClosedError extends DomainError { constructor() { super(
  * Limites: por IP (só de origem confiável; sem ele, não há chave por IP) para qualquer chamada; por orçamento SÓ depois da
  * autorização (F1) — tentativas sem prova nunca consomem a cota do dono.
  */
-export async function respondToQuote(params: { quoteId: unknown; accept: boolean }, access: QuoteAccess, ctx: { ip: string | null }) {
+/**
+ * `seenTotalCents` (R-102): o total que a página do cliente MOSTROU no clique. A action pública sempre manda (sem ele, recusa
+ * antes de chegar aqui); se vier diferente do total atual, a aprovação é recusada — o cliente aprova o que viu.
+ */
+export async function respondToQuote(params: { quoteId: unknown; accept: boolean; seenTotalCents?: number | null }, access: QuoteAccess, ctx: { ip: string | null }) {
   if (!quotePublicAccessOpen()) throw new QuoteAccessClosedError();
   if (ctx.ip && !respondIp.hit(`orcamento-responder-ip:${ctx.ip}`).allowed) throw new QuoteRateLimitedError();
   const id = z.string().uuid().safeParse(params.quoteId);
@@ -552,7 +567,17 @@ export async function respondToQuote(params: { quoteId: unknown; accept: boolean
     if (quote.status === next) return { status: next, changed: false as const };   // clique duplo / outra aba / refresh
     if (quote.status !== "sent") throw new ConflictError("Este orçamento não está aguardando sua resposta.", "status");
     if (quote.valid_until && quote.valid_until <= new Date()) throw new ConflictError("Este orçamento expirou. Fale conosco para um novo.", "validUntil");
-    const changed = await tx.quote.updateMany({ where: { id: quote.id, status: "sent" }, data: { status: next } });
+    // R-102: na aprovação, a FOTO dos valores (recalculados sob a trava) — é ela que a conversão confere
+    let acceptedSnapshot: Prisma.InputJsonValue | undefined;
+    if (next === "accepted") {
+      const totals = await recalcQuote(quote.id, tx);
+      if (params.seenTotalCents != null && params.seenTotalCents !== totals.totalCents)
+        throw new ConflictError("Os valores deste orçamento mudaram desde que você abriu a página. Confira e aprove de novo.", "total");
+      const items = await tx.quoteItem.findMany({ where: { quoteId: quote.id }, orderBy: { id: "asc" }, select: { id: true, quantity: true, unitPriceCents: true } });
+      acceptedSnapshot = { totalCents: totals.totalCents, subtotalCents: totals.subtotalCents, discountCents: totals.discountCents, shippingCents: totals.shippingCents,
+        items: items.map((i) => ({ id: i.id, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), acceptedAt: new Date().toISOString() };
+    }
+    const changed = await tx.quote.updateMany({ where: { id: quote.id, status: "sent" }, data: { status: next, ...(acceptedSnapshot ? { acceptedSnapshot } : {}) } });
     if (changed.count !== 1) throw new ConflictError("Este orçamento não está aguardando sua resposta.", "status");
     await audit({ actorType: "customer", action: `quote.status.${next}`, entityType: "quote", entityId: quote.id, before: { status: "sent" }, after: { status: next, by: "customer", via } }, tx);
     return { status: next, changed: true as const };

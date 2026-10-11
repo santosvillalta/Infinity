@@ -102,8 +102,10 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     expect(depois.status).toBe("accepted");
     expect({ d: depois.discountCents, s: depois.shippingCents, t: depois.totalCents, n: depois.items.length }).toEqual({ d: antes.discountCents, s: antes.shippingCents, t: antes.totalCents, n: antes.items.length });
     expect(depois.items.map((i) => i.unitPriceCents).sort()).toEqual(antes.items.map((i) => i.unitPriceCents).sort());
-    // com o estado ATUAL (tela recarregada), a equipe continua podendo ajustar — o domínio permite editar aceito
-    await expect(Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 2_000 }, { expectedFrom: "accepted" })).resolves.toBeTruthy();
+    // com o estado ATUAL (tela recarregada): R-102 — depois do "Aprovar", valores travados (reabrir e reenviar para mudar);
+    // validade e nota interna continuam editáveis
+    await expect(Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 2_000 }, { expectedFrom: "accepted" })).rejects.toThrow(/já aprovou este orçamento/);
+    await expect(Q.updateQuoteTerms(admin, q.quoteId, { adminNotes: "cliente aprovou por telefone também" }, { expectedFrom: "accepted" })).resolves.toBeTruthy();
   });
 
   it("concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito", async () => {

@@ -19,7 +19,7 @@
 > Contagem acima: **todas as faixas** (original, trilho do orçamento R-51 – R-59, 71–90 e 91–110), recontada em 10/10 no PR de
 > documentação. Não entram os corrigidos ou fechados: R-03, R-05, R-12 (resolvido para o MP; o timeout do Resend fica com o
 > e-mail real, R-07 — convenção mantida desde 26C.3), R-27, R-33, R-37 (no código), R-38, R-56,
-> R-57, R-71, R-73 e R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção). Risco novo: some 1 na linha da severidade.
+> R-57, R-71, R-73 e R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção) e R-102 (implementado no PR do R-102; sai da contagem com o merge, CI verde). Risco novo: some 1 na linha da severidade.
 
 ## Numeração de IDs — regra de coordenação (10/10/2026)
 
@@ -48,7 +48,7 @@ Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encon
 | bloco 51–60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-59. O antigo R-50 desse trilho (cookie de pedido) é o **R-71** — a linha sai do trilho e as referências passam a R-71 |
 | bloco 61–70 | trilho de IA (PR #15 → #17 → #19 → #23) | **ao retomar:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
 | bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; corrigido no PR #21); R-72 (PR #13: pedido de orçamento público sem limite); R-73 (PR #13: frete a combinar pagável sem frete); R-74 – R-80 (PR de documentação de 10/10: achados baixos das revisões de #9, #21, #22, #24 e do trilho do orçamento); R-81 (PR #27: demonstração local não distingue token de teste de token real); B-10 (PR de documentação: e-mail de "orçamento pronto" prometido e não enviado); R-82 (PR #25: acompanhamento da revisão — testes e rótulo da auditoria); R-83 – R-90 (revisão do sistema de 10/10). **Faixa esgotada** |
-| bloco 91–110 | riscos da `main` (continuação da 71–90) | R-91 – R-98 (revisão do sistema de 10/10); **próximo livre: R-99** |
+| bloco 91–110 | riscos da `main` (continuação da 71–90) | R-91 – R-98 (revisão do sistema de 10/10); R-99, R-100 (PR #34) e R-101 (PR #36) reservados; R-102 (PR do R-102: revisão do PR #37, A6); R-103 – R-105 reservados pelo PR #38; **próximo livre: R-106** |
 | bloco 111–120 | próximo trilho | livre |
 
 ## HIGH
@@ -186,6 +186,7 @@ Três revisores independentes (pagamento ponta a ponta; acesso e dados pessoais;
 | R-96 | LOW | "Sair" não apaga as permissões de pedido (`src/lib/customer-session.ts:27-31`, `entrar/actions.ts:69-72`), e o checkout logado também emite a permissão portadora (`checkout/actions.ts:115`) → num computador compartilhado, `/pedido/<uuid>` do histórico ainda mostra nome, endereço e pagamento, e libera pagar/verificar, por até 90 dias; a sessão de consulta de orçamentos (24 h) também fica | revisão do sistema inteiro (10/10, `main` `a401ea6`), acesso A4 | permissão assinada e com prazo (R-71) | o logout apaga `infinity_orders` e revoga a sessão de consulta; o checkout logado não emite a permissão |
 | R-97 | LOW (latente, só com S3/R2) | CSP fixada no build: `next.config.ts:14` lê `S3_PUBLIC_URL` no `next build`, e o `Dockerfile:33-37` só repassa `NEXT_PUBLIC_SITE_URL` → com S3/R2, as fotos dos produtos são bloqueadas pelo navegador | revisão do sistema inteiro (10/10, `main` `a401ea6`), prontidão A5 (conferido no `routes-manifest.json`) | armazenamento local hoje | `ARG S3_PUBLIC_URL` no build da imagem, ou CSP em runtime |
 | R-98 | LOW | Ordem de subida no `docker-compose.prod.yml` (`:24-43`): `app` e `worker` não esperam o `migrate` terminar | revisão do sistema inteiro (10/10, `main` `a401ea6`), prontidão A7 | o `migrate` costuma terminar antes; a prontidão acusa migrations pendentes | `depends_on: migrate: condition: service_completed_successfully` |
+| R-102 | MEDIUM → **IMPLEMENTADO no PR do R-102 — validado localmente; CI pendente (fecha com CI verde e merge)** | **O pedido do orçamento podia sair com valores diferentes dos aprovados pelo cliente:** depois do "Aprovar", preço, quantidade, itens, desconto e frete continuavam editáveis e a conversão usava os valores ATUAIS (nenhuma foto do aceite); e o cliente podia aprovar sem ter visto valores mudados com a página aberta. O Checkout Pro cobrava o total novo (o cliente via antes de pagar, mas podia não perceber) | revisão independente do PR #37 (A6); `quotes.service.ts` (`assertEditable`, `respondToQuote`), `checkout.service.ts` (`placeOrderFromQuote`) | **correção:** valores travados no aceito (reabrir → reenviar → nova aprovação); foto `accepted_snapshot` na aprovação; conversão confere a foto (sem foto ou diferente → recusada); o cliente aprova o total que viu (`seenTotalCents`; sem ele, a action recusa) ([`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](../03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md)) | fecha com o merge (CI verde, revisões e aprovação visual da mensagem do painel) |
 
 ## Adicionados em 08/10/2026 (SEC-01 — acesso público a orçamento, PR #10)
 

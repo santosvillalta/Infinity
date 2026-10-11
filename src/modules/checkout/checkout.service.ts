@@ -370,6 +370,13 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
 
     const discountCents = Math.min(quote.discountCents, subtotalCents);
     const shippingCents = quote.shippingCents;
+    // R-102 (defesa em profundidade): o pedido sai EXATAMENTE com os valores que o cliente aprovou — sem a foto da aprovação
+    // (aceito antes desta versão) ou com qualquer diferença (itens, desconto, frete, total), nada é criado
+    const snap = quote.acceptedSnapshot as { totalCents?: number; discountCents?: number; shippingCents?: number; items?: { id: string; quantity: number; unitPriceCents: number | null }[] } | null;
+    const same = !!snap && snap.totalCents === subtotalCents - discountCents + shippingCents && snap.discountCents === discountCents && snap.shippingCents === shippingCents
+      && Array.isArray(snap.items) && snap.items.length === quote.items.length
+      && quote.items.every((qi) => snap.items!.some((si) => si.id === qi.id && si.quantity === qi.quantity && si.unitPriceCents === qi.unitPriceCents));
+    if (!same) throw new ValidationError("Os valores do orçamento não conferem com os aprovados pelo cliente. Reabra para análise e envie de novo para nova aprovação.", "status");
     const shippingStatus = shippingCents === 0 ? "free" : "quoted";
     const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
     const order = await tx.order.create({ data: {

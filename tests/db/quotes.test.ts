@@ -159,8 +159,12 @@ describe("Etapa 16 — orçamentos", () => {
 
   it("conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente", async () => {
     const r = await orcamentoPronto("converter@exemplo.com", 2);
+    // R-102: depois do aceite, negociar = reabrir, mudar, reenviar e o cliente aprovar de novo
+    await Q.changeQuoteStatus(atend, r.quoteId, "in_progress");
     await Q.updateQuoteItem(atend, (await Q.getQuote(atend, r.quoteId)).items[0].id, { unitPriceCents: 4000 }); // negociado
     await Q.updateQuoteTerms(atend, r.quoteId, { discountCents: 500, shippingCents: 2500, validUntil: futuro() });
+    await Q.changeQuoteStatus(atend, r.quoteId, "sent");
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: "converter@exemplo.com" }, { ip: "converter-2" });
     const reservadoAntes = (await getStock(pix)).reserved;
 
     await expect(Q.convertQuoteToOrder(estoque, r.quoteId, ENDERECO)).rejects.toThrow(ForbiddenError);
@@ -195,10 +199,10 @@ describe("Etapa 16 — orçamentos", () => {
     await expect(Q.convertQuoteToOrder(atend, naoAceito.quoteId, ENDERECO)).rejects.toThrow(/aceitos/);
 
     const comLivre = await orcamentoPronto("comlivre@exemplo.com");
-    await db.quote.update({ where: { id: comLivre.quoteId }, data: { status: "accepted" } });
-    const item = await Q.addQuoteItem(atend, comLivre.quoteId, { description: "Serviço avulso", quantity: 1, unitPriceCents: 1000 });
+    // item livre num orçamento aceito (dado montado no banco: com o R-102 o painel não muda itens de aceito)
+    const item = await db.quoteItem.create({ data: { quoteId: comLivre.quoteId, description: "Serviço avulso", quantity: 1, unitPriceCents: 1000, totalCents: 1000 } });
     await expect(Q.convertQuoteToOrder(atend, comLivre.quoteId, ENDERECO)).rejects.toThrow(/catálogo/);
-    await Q.removeQuoteItem(atend, item.id);
+    await db.quoteItem.delete({ where: { id: item.id } });
 
     const semPrecoQuote = await orcamentoPronto("sempreco@exemplo.com");
     await db.quoteItem.updateMany({ where: { quoteId: semPrecoQuote.quoteId }, data: { unitPriceCents: null, totalCents: null } });
