@@ -16,6 +16,7 @@ import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
+import { purgeAccessCodeFailures } from "@/modules/customers/customer-auth.service";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
 
@@ -33,6 +34,8 @@ export const JOBS: JobDef[] = [
   { name: "reconcile-refunds", lockKey: 22_008, everySeconds: 120, run: reconcileRefunds },
   // Checkout Pro: prazo das sessões, preferências desconhecidas e descoberta de cobranças (só consulta; sem sessões = nada)
   { name: "checkout-pro", lockKey: 22_009, everySeconds: 120, run: checkoutPro },
+  // R-88: tentativas erradas de código com mais de 2 dias (a janela do teto é de 24 h; só o HMAC do e-mail)
+  { name: "purge-access-code-failures", lockKey: 22_010, everySeconds: 86_400, run: () => purgeAccessCodeFailures() },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {

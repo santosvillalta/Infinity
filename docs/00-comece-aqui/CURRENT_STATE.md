@@ -80,7 +80,8 @@
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
 | R-83, R-85, R-86 | **corrigidos no código** (PR dos bloqueios de produção): prontidão com `FISCAL`, `BACKUP_RESTORE` e `ALERTS`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada BLOQUEADA na prontidão em produção (resíduo: a flag ainda liga a cobrança no app — R-86) | `FISCAL` só com o Stage 27; datas de backup e alertas só depois de fazer |
 | R-84 | **mitigado** (mesmo PR): `RUNTIME` na prontidão; Checkout Pro `homologation` só no servidor `APP_ENV=homologation`; scripts só em banco `_test` | resíduo: o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente com `NODE_ENV=development` (que deixa worker e scripts como "não produção"); só o `pnpm ops:readiness` rodado com o MESMO arquivo do worker denuncia |
-| R-87, R-88 | checkout sem login altera conta confirmada; sem teto de tentativas de código | decididos pelo dono (~20:05); PRs próprios (rito completo) |
+| R-87 | checkout sem login altera conta confirmada | decidido pelo dono (~20:05); 3 perguntas de detalhe enviadas ao dono; PR próprio (rito completo) |
+| R-88 | sem teto de tentativas de código | **corrigido** no PR #34 (teto de 10 erradas por e-mail e finalidade em 24 h, sem oráculo, também nos logins seguintes; teto diário de 20 códigos, com códigos de conta e de consulta em grupos separados); resíduo de bloqueio por terceiros aceito e reconfirmado pelo dono ("sim, com o botão no painel") |
 | R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) — texto do painel no PR do R-90 (aprovação visual) |
 | R-91 – R-98 | baixos da revisão do sistema | depois dos anteriores |
 | R-82 | acompanhamento da revisão do #25: ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria, testes de pedido/frete do checkout | PR de acompanhamento (toca autenticação: revisão independente) |
@@ -98,12 +99,14 @@ Situação detalhada, SHA e CI: página de cada PR.
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28, #29, #30, #31 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria; UI/UX; R-52; registro R-83 – R-98 | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
-| 3 | #32 | R-82: testes e rótulo da auditoria do #25 (autorizado) | revisão independente; CI |
-| 4 | este PR | bloqueios de produção: R-83, R-84, R-85, R-86 | revisão independente (`infinity-reviewer` + `infinity-financial-review`); CI |
-| 5 | (a abrir) | R-87, R-88 (decididos), R-90 (procedimento), R-89 (aprovação visual) | — |
-| 6 | (a abrir) | "Entrar com o Google" para clientes (pedido do dono, ~20:15; depois de R-87 e R-88) | rito completo; aprovação visual do botão |
-| 7 | (a abrir) | baixos R-91 – R-98 | — |
+| feito | #20, #21, #22, #11, #9, #10, #12, #13, #24, #26, #27, #25, #28, #29, #30, #31, #32, #33 | estado e regras; R-71; Dockerfile; skill visual; Checkout Pro; trilho do orçamento; acompanhamento do R-71; R-72 (texto só depois do envio); demonstração local; IP confiável (R-33/R-57); documentação por categoria; UI/UX; R-52; registro R-83 – R-98; R-82; bloqueios de produção (R-83 – R-86) | integrados em 10/10 (o #27 antes do #25 — ver § Referência) |
+| 5 | este PR (#34) | R-88: teto de tentativas erradas de código por e-mail e finalidade (24 h) e teto diário de códigos | conferência do delta sem BLOQUEANTE/ALTA; CI (texto aprovado e risco reconfirmado pelo dono, 10/10) |
+| 6 | #35 | aviso "nota fiscal sob pedido" na loja (pedido do dono, 10/10: MEI vendendo a pessoa física; só texto e tela, a trava FISCAL da prontidão não muda) | conferência do delta; aprovação visual |
+| 7 | (a abrir) | R-87: pedidos sem conta marcados; na conta, sem endereço, observação, nota fiscal e Pagar; **cancelamento, troca e devolução pelo site para quem comprou sem conta** (lei; decisão do dono, 10/10) | avaliação de esforço e risco ao dono; rito completo; aprovação visual |
+| 8 | (a abrir) | R-90 (texto do painel: cancelar e refazer); R-89 (aprovação visual) | aprovação visual |
+| 9 | (a abrir) | acompanhamento do R-73 (a–d) + R-73(e): não ENVIAR orçamento sem frete definido (decisão do dono, 10/10) | rito completo; aprovação visual |
+| 10 | (a abrir) | "Entrar com o Google" para clientes (pedido do dono, ~20:15; depois de R-87 e R-88) | rito completo; aprovação visual do botão |
+| 11 | (a abrir) | baixos R-91 – R-98; R-99/R-100 (conferência do #34; o R-99 com rito completo); botão "Liberar códigos deste e-mail" no painel (condição do dono no R-88); acabamento do #35 (título "Contato" × "Atendimento", espaçamento dos links no celular, teste do bloco da página de Atendimento, aviso no log quando a leitura do contato falha, corpo do e-mail em módulo puro); acompanhamentos das revisões | aprovação visual onde mudar a tela |
 | — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar R-41–R-43 → R-61–R-63 e restaurar o R-41 da `main`; migrations `ai_*` nas datas reservadas `20261023`–`20261027` (`START_HERE.md` §10). Trabalho em curso na branch `claude/infinity-ai-integration` (sessão IA IMPLEMENTAÇÃO, sem merge; entra depois da fila e com autorização do dono) |
 
 Branches remotas sem PR aberto e já integradas (podem ser apagadas quando o dono quiser): as dos PRs #1–#14, #16, #18, #20–#22, #24, #25, #26, #27 e #28.

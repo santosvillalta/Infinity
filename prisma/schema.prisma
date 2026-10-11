@@ -1657,6 +1657,18 @@ model QuoteViewerSession {
   @@map("quote_viewer_sessions")
 }
 
+/// R-88: tentativa ERRADA de código (teto por e-mail e finalidade em 24 h). Só o HMAC do e-mail — nunca o e-mail.
+model AccessCodeFailure {
+  id          BigInt   @id @default(autoincrement())
+  subjectHash String   @map("subject_hash") @db.Char(64)
+  purpose     String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([subjectHash, purpose, createdAt])
+  @@index([createdAt])
+  @@map("access_code_failures")
+}
+
 /// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo
 /// caminho grava no WAL e espera o flush: tempo uniforme sem reduzir durabilidade). Sempre vazia; não guarda dados.
 model AccessCodeVerifyMark {
