@@ -1,0 +1,1196 @@
+=== depois (ajustes do dono, F=2 e 'Como fazer a devolução') — unidade
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/after-sales/__tests__/after-sales-model.test.ts
+
+ ✓ src/modules/after-sales/__tests__/after-sales-model.test.ts (9 tests) 8ms
+stdout | config/__tests__/after-sales-withdrawal.test.ts
+
+ ✓ config/__tests__/after-sales-withdrawal.test.ts (5 tests) 6ms
+stdout | src/components/store/__tests__/return-card-public.test.ts
+
+ ✓ src/components/store/__tests__/return-card-public.test.ts (2 tests) 40ms
+stdout | src/components/store/__tests__/return-how-to.test.ts
+
+ ✓ src/components/store/__tests__/return-how-to.test.ts (1 test) 14ms
+
+ Test Files  4 passed (4)
+      Tests  17 passed (17)
+   Start at  09:45:53
+   Duration  3.75s (transform 289ms, setup 99ms, collect 1.56s, tests 68ms, environment 1ms, prepare 886ms)
+
+=== depois — banco (infinity_review_test, um arquivo por vez)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/customer-account.test.ts
+
+ ✓ tests/db/customer-account.test.ts (17 tests) 13749ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > cadastro cria conta PENDENTE; senha só como Argon2id; só entra depois de confirmar o e-mail 391ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 525ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 359ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 885ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 1054ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 1001ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 570ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 602ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 489ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1459ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 798ms
+   ✓ 24B.2 — IDOR e separação > cliente ≠ admin: identidade do cliente não carrega sessão do painel; credenciais não se cruzam 320ms
+   ✓ 24B.2 — IDOR e separação > sessão: logout revoga; expirada ou adulterada não vale 373ms
+   ✓ 24B.2 — nada sensível em log/auditoria > cadastro, login, recuperação e troca não escrevem e-mail, senha, hash nem código no console ou na auditoria 433ms
+stdout | tests/db/stage25-returns.test.ts
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 1: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 2: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 3: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 3: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 5 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 5: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 6: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 6: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 7: etiqueta de devolução disponível
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 8: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 9: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 10: análise da devolução concluída
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 11: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 12: análise da devolução concluída
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 13: análise da devolução concluída
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 14: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 15: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 16: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: devolução — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: devolução autorizada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: devolução recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 17: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 18: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 18: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 19: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 19: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 19: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > trigger do banco barra estorno além do pago mesmo sem o serviço
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > trigger do banco barra estorno além do pago mesmo sem o serviço
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 20 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > trigger do banco barra estorno além do pago mesmo sem o serviço
+prisma:error 
+Invalid `expect(db.paymentRefund.create()` invocation in
+<repo>\tests\db\stage25-returns.test.ts:220:35
+
+  217 it("trigger do banco barra estorno além do pago mesmo sem o serviço", async () => {
+  218   const o = await orderFor(A.id, A.email, "paid");
+  219   const p = await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } });
+→ 220   await expect(db.paymentRefund.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estorno ultrapassaria o valor pago (pago 7475, já estornado 0, novo 7476)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > RBAC: sem refunds.execute não estorna
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — estorno > RBAC: sem refunds.execute não estorna
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 21 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 22: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 22: cancelamento — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 22 cancelado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 22: cancelamento — concluída
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 23 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23: cancelamento — aprovada
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23: reembolso concluído
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23 estornado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 23: cancelamento — concluída
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 24 enviado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 24: reembolso iniciado
+
+stdout | tests/db/stage25-returns.test.ts > 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque
+[e-mail:dev] para=ana.25r@exemplo.com assunto=Pedido 24: reembolso concluído
+
+ ✓ tests/db/stage25-returns.test.ts (20 tests) 21066ms
+   ✓ 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque 812ms
+   ✓ 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução 553ms
+   ✓ 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada 1434ms
+   ✓ 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza 636ms
+   ✓ 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa 864ms
+   ✓ 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio 816ms
+   ✓ 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado 621ms
+   ✓ 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma 1095ms
+   ✓ 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido 861ms
+   ✓ 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write 740ms
+   ✓ 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável 811ms
+   ✓ 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real) 1553ms
+   ✓ 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque 1840ms
+   ✓ 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago 822ms
+   ✓ 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado) 534ms
+   ✓ 25.5 — estorno > trigger do banco barra estorno além do pago mesmo sem o serviço 447ms
+   ✓ 25.5 — estorno > RBAC: sem refunds.execute não estorna 482ms
+   ✓ 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op 366ms
+   ✓ 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu) 969ms
+   ✓ 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque 933ms
+stdout | tests/db/r87-guest-orders.test.ts
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: etiqueta de devolução disponível
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 10494ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 344ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 556ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 337ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 316ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 734ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 451ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 706ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 346ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 885ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1365ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 658ms
+stdout | tests/db/after-sales.test.ts
+
+ ✓ tests/db/after-sales.test.ts (10 tests) 9730ms
+   ✓ 24B.3 — cancelamento solicitado > cria para análise, SEM mexer em pedido, pagamento, envio ou estoque; e-mail uma vez; auditado 541ms
+   ✓ 24B.3 — cancelamento solicitado > pedido já postado/entregue não permite pedir cancelamento 436ms
+   ✓ 24B.3 — cancelamento solicitado > concorrência com a expedição: nunca nasce solicitação de cancelamento DEPOIS de o pedido ser postado 1867ms
+   ✓ 24B.3 — cancelamento solicitado > Cliente B não solicita nem enxerga nada do pedido de A; número do pedido não dá acesso 432ms
+   ✓ 24B.3 — cancelamento solicitado > mass assignment: status, aprovação, reembolso, estoque, nota interna vindos do cliente são recusados 367ms
+   ✓ 24B.3 — devolução solicitada > só depois de entregue; nenhum estoque volta; nenhum estorno; pedido de outra pessoa recusado 1101ms
+   ✓ 24B.3 — painel e histórico > transições válidas, concorrência otimista, auditoria com antes/depois; leitor não decide; cliente não vê nota interna 402ms
+   ✓ 24B.3 — visão do cliente > card traz a solicitação ativa sem N+1; detalhe traz elegibilidade, próxima informação e rastreio real 819ms
+stdout | tests/db/r87-delta-review.test.ts
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Seu código de acesso à Infinity
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 cancelado
+
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 6632ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 680ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1174ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 658ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 800ms
+stdout | tests/db/r103-withdraw-in-transit.test.ts
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12: devolução — solicitação recebida
+
+ ✓ tests/db/r103-withdraw-in-transit.test.ts (7 tests) 12577ms
+   ✓ R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 840ms
+   ✓ R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 756ms
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 1397ms
+   ✓ R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado 1801ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir" 505ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega 1628ms
+   ✓ R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 1429ms
+stdout | tests/db/stage25-tracking.test.ts
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > grava eventos normalizados, avança o ENVIO, não mexe no PEDIDO; re-sincronizar não duplica
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > grava eventos normalizados, avança o ENVIO, não mexe no PEDIDO; re-sincronizar não duplica
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > grava eventos normalizados, avança o ENVIO, não mexe no PEDIDO; re-sincronizar não duplica
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > falha do provider: mantém eventos e situação anteriores, grava só o CÓDIGO do erro
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > falha do provider: mantém eventos e situação anteriores, grava só o CÓDIGO do erro
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > falha do provider: mantém eventos e situação anteriores, grava só o CÓDIGO do erro
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > cooldown atômico: 5 chamadas simultâneas → UMA chamada ao provider
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > cooldown atômico: 5 chamadas simultâneas → UMA chamada ao provider
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > cooldown atômico: 5 chamadas simultâneas → UMA chamada ao provider
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > provider sem capacidade/inexistente: nada é chamado; motivo registrado
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > provider sem capacidade/inexistente: nada é chamado; motivo registrado
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > provider sem capacidade/inexistente: nada é chamado; motivo registrado
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > timeout: o serviço corta mesmo se o adapter não responder
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > timeout: o serviço corta mesmo se o adapter não responder
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > timeout: o serviço corta mesmo se o adapter não responder
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > sem código ou sem provider: nada acontece
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > sem código ou sem provider: nada acontece
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > expedição só aceita provider de rastreio disponível NESTE ambiente (ME não rastreia → recusado)
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > expedição só aceita provider de rastreio disponível NESTE ambiente (ME não rastreia → recusado)
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > botão do painel: exige orders.status, audita o resultado (sem código de rastreio no log)
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > botão do painel: exige orders.status, audita o resultado (sem código de rastreio no log)
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > botão do painel: exige orders.status, audita o resultado (sem código de rastreio no log)
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > job: sincroniza os vivos e respeita o cooldown na 2ª rodada
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > job: sincroniza os vivos e respeita o cooldown na 2ª rodada
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/stage25-tracking.test.ts > 25.2 — sincronização > job: sincroniza os vivos e respeita o cooldown na 2ª rodada
+[e-mail:dev] para=ana.25t@exemplo.com assunto=Pedido 9 enviado
+
+ ✓ tests/db/stage25-tracking.test.ts (9 tests) 12053ms
+   ✓ 25.2 — sincronização > grava eventos normalizados, avança o ENVIO, não mexe no PEDIDO; re-sincronizar não duplica 1075ms
+   ✓ 25.2 — sincronização > falha do provider: mantém eventos e situação anteriores, grava só o CÓDIGO do erro 769ms
+   ✓ 25.2 — sincronização > cooldown atômico: 5 chamadas simultâneas → UMA chamada ao provider 744ms
+   ✓ 25.2 — sincronização > provider sem capacidade/inexistente: nada é chamado; motivo registrado 790ms
+   ✓ 25.2 — sincronização > timeout: o serviço corta mesmo se o adapter não responder 985ms
+   ✓ 25.2 — sincronização > sem código ou sem provider: nada acontece 537ms
+   ✓ 25.2 — sincronização > expedição só aceita provider de rastreio disponível NESTE ambiente (ME não rastreia → recusado) 346ms
+   ✓ 25.2 — sincronização > botão do painel: exige orders.status, audita o resultado (sem código de rastreio no log) 414ms
+   ✓ 25.2 — sincronização > job: sincroniza os vivos e respeita o cooldown na 2ª rodada 638ms
+stdout | tests/db/stage25-concurrency.test.ts
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > cancelamento aberto bloqueia registrar expedição; pedido NÃO muda de status; mensagem clara
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > cancelamento aberto bloqueia registrar expedição; pedido NÃO muda de status; mensagem clara
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > cancelamento aberto bloqueia registrar expedição; pedido NÃO muda de status; mensagem clara
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 1: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 2: cancelamento — em análise
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 2: cancelamento — não aprovada
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > aprovada mantém o hold (aprovar ≠ executar cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > aprovada mantém o hold (aprovar ≠ executar cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > aprovada mantém o hold (aprovar ≠ executar cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 3: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > aprovada mantém o hold (aprovar ≠ executar cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 3: cancelamento — aprovada
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > etiqueta sem rastreio + cancelamento pedido depois: 'marcar como enviado' também é barrado
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > etiqueta sem rastreio + cancelamento pedido depois: 'marcar como enviado' também é barrado
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > etiqueta sem rastreio + cancelamento pedido depois: 'marcar como enviado' também é barrado
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 4: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > devolução em andamento NÃO segura expedição de outro pedido nem é hold (só cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > devolução em andamento NÃO segura expedição de outro pedido nem é hold (só cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — hold de expedição (cancelamento em andamento) > devolução em andamento NÃO segura expedição de outro pedido nem é hold (só cancelamento)
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > B) expedição vence: a solicitação esperava o lock, revalida e é RECUSADA
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > B) expedição vence: a solicitação esperava o lock, revalida e é RECUSADA
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > C) solicitação vence: a expedição esperava o lock, revalida e é BLOQUEADA pelo hold
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > C) solicitação vence: a expedição esperava o lock, revalida e é BLOQUEADA pelo hold
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > C') 'marcar como enviado' concorrente com a solicitação também revalida sob lock
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > C') 'marcar como enviado' concorrente com a solicitação também revalida sob lock
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 11: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 12 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 13 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 14 enviado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 15: cancelamento — solicitação recebida
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/stage25-concurrency.test.ts > 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada
+[e-mail:dev] para=ana.25c@exemplo.com assunto=Pedido 16: cancelamento — solicitação recebida
+
+ ✓ tests/db/stage25-concurrency.test.ts (9 tests) 13300ms
+   ✓ 25.1 — hold de expedição (cancelamento em andamento) > cancelamento aberto bloqueia registrar expedição; pedido NÃO muda de status; mensagem clara 705ms
+   ✓ 25.1 — hold de expedição (cancelamento em andamento) > em análise e aprovada mantêm o hold; recusada libera 738ms
+   ✓ 25.1 — hold de expedição (cancelamento em andamento) > aprovada mantém o hold (aprovar ≠ executar cancelamento) 567ms
+   ✓ 25.1 — hold de expedição (cancelamento em andamento) > etiqueta sem rastreio + cancelamento pedido depois: 'marcar como enviado' também é barrado 648ms
+   ✓ 25.1 — hold de expedição (cancelamento em andamento) > devolução em andamento NÃO segura expedição de outro pedido nem é hold (só cancelamento) 646ms
+   ✓ 25.1 — corrida cancelamento × expedição > B) expedição vence: a solicitação esperava o lock, revalida e é RECUSADA 516ms
+   ✓ 25.1 — corrida cancelamento × expedição > C) solicitação vence: a expedição esperava o lock, revalida e é BLOQUEADA pelo hold 621ms
+   ✓ 25.1 — corrida cancelamento × expedição > C') 'marcar como enviado' concorrente com a solicitação também revalida sob lock 702ms
+   ✓ 25.1 — corrida cancelamento × expedição > A) Promise.all repetido: SEMPRE exatamente um vence — nunca solicitação ativa + mercadoria postada 3981ms
+
+ Test Files  8 passed (8)
+      Tests  95 passed (95)
+   Start at  09:34:15
+   Duration  114.91s (transform 1.81s, setup 143ms, collect 10.48s, tests 99.60s, environment 2ms, prepare 1.91s)
+

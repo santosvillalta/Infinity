@@ -1,0 +1,85 @@
+# DEPOIS (mesmos testes, com o código) — vitest um arquivo por vez
+== src/components/admin/__tests__/date-shortcuts.test.ts (15:58:31)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/date-shortcuts.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > hoje, 7 e 30 dias, este mês e mês passado
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > perto da meia-noite vale o dia de Brasília, não o de UTC
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > janeiro: mês passado é dezembro do ano anterior
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > o 'hoje' dos atalhos é o dia da loja (toCivilDate), em qualquer hora
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  15:58:33
+   Duration  1.25s (transform 161ms, setup 94ms, collect 209ms, tests 118ms, environment 0ms, prepare 355ms)
+
+== status=0 (15:58:34)
+== src/components/admin/__tests__/date-shortcut-nav.test.ts (15:58:34)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/date-shortcut-nav.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > lista de pedidos: 'Todo o período' primeiro e marcado quando não há período; os filtros da tela vão junto
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > o atalho do período da tela fica marcado (e só ele)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > intervalo digitado que não é atalho (ou só 'De'): nenhum marcado
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > Financeiro: sem 'Todo o período' e com os MESMOS links de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > celular: alvo de toque de 40 px; o marcado não depende de hover
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  15:58:37
+   Duration  1.39s (transform 138ms, setup 53ms, collect 129ms, tests 508ms, environment 0ms, prepare 259ms)
+
+== status=0 (15:58:39)
+== src/components/admin/__tests__/orders-list-period.test.ts (15:58:39)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/orders-list-period.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:58:41
+   Duration  879ms (transform 75ms, setup 50ms, collect 60ms, tests 3ms, environment 0ms, prepare 267ms)
+
+== status=0 (15:58:43)
+
+# Lista de pedidos no banco (filtro De/Até pelo serviço, sem mudança)
+tests/db/orders.test.ts: 12 passed (12)
+
+# pnpm typecheck: sem erros · pnpm lint: 0 erros (5 avisos antigos, fora dos arquivos deste PR)
+
+# E2E local (build de produção deste head, servidor externo, banco _test recriado pelo reset.sh)
+main (fluxos-criticos, stage26c3 — abrem a lista de pedidos e o Financeiro): 33 passed
+
+# Navegador (build de produção, banco fictício de capturas, 1280 e 390 px)
+depois-pedidos-computador: atalhos=Todo o período | Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=Todo o período · De=vazio · Até=vazio
+depois-pedidos-este-mes-computador: atalhos=Todo o período | Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=Este mês · De=2026-10-01 · Até=2026-10-11
+depois-pedidos-este-mes-pagina2-computador: link da página 2 = /admin/pedidos?from=2026-10-01&to=2026-10-11&page=2
+depois-financeiro-computador: atalhos=Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=nenhum · De=2026-09-12 · Até=2026-10-11
+depois-pedidos-celular: atalhos=Todo o período | Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=Todo o período · De=vazio · Até=vazio
+depois-pedidos-este-mes-celular: atalhos=Todo o período | Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=Este mês · De=2026-10-01 · Até=2026-10-11
+depois-pedidos-este-mes-pagina2-celular: link da página 2 = /admin/pedidos?from=2026-10-01&to=2026-10-11&page=2
+depois-financeiro-celular: atalhos=Hoje | 7 dias | 30 dias | Este mês | Mês passado · marcado=nenhum · De=2026-09-12 · Até=2026-10-11
+Financeiro: capturas antes e depois idênticas (mesmo md5 no computador e no celular).

@@ -11,7 +11,8 @@ import { ATTENTION } from "@config/attention";
 import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 import { loadSessionUser } from "@/modules/auth/session-user";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { addImage, updateProduct } from "@/modules/products/products.service";
+import { publishAsLegacy } from "./helpers/legacy-publish";
 import { adjustStock, getStock } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
@@ -46,7 +47,7 @@ async function publish(sku: string, price: number) {
   await addImage(admin, p.id, { url: `/u/${sku}.jpg` });
   await updateProduct(admin, p.id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
   await adjustStock(admin, { productId: p.id, kind: "entrada", quantity: 1000, reason: "teste" });
-  await setProductStatus(admin, p.id, "active");
+  await publishAsLegacy(admin, p.id);                                            // marca provisória = dado anterior à regra
   return p.id;
 }
 async function comprar(productId: string, qty: number) {

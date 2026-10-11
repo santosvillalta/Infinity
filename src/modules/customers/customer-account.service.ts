@@ -21,11 +21,15 @@ import { returnView } from "@/modules/returns/return-view";
 import { getSetting } from "@/modules/settings/settings.service";
 import { REFUND_STATUS_LABEL, returnsConfig } from "@config/returns";
 import { TRACKING_EVENT_LABEL, type TrackingEventStatus } from "@config/logistics";
+import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
 
 const ORDER_SELECT = {
   id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, placedWithoutAccount: true,
   subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
-  items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true }, orderBy: { id: "asc" as const } },
+  // foto ATUAL do produto (mesma regra do painel, `order-thumbs`); nenhum CAMPO de id (produto/imagem) é lido nem sai no DTO —
+  // a URL é a pública da vitrine (`/uploads/products/<produto>/<arquivo>`), a mesma que qualquer visitante já vê
+  items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true,
+    product: { select: PRODUCT_THUMB_SELECT } }, orderBy: { id: "asc" as const } },
   // R-38: todas as tentativas do pedido (poucas) + a identidade do pagamento que o liquidou — o cliente vê ESSE, nunca "o mais recente"
   settledPaymentId: true,
   payments: { select: { ...CUSTOMER_PAYMENT_SELECT, method: true, amountCents: true, creationStatus: true }, orderBy: { createdAt: "desc" as const } },
@@ -55,7 +59,7 @@ function toInput(o: OrderRow): ViewInput {
 export type CustomerOrderSummaryDTO = ReturnType<typeof toSummary>;
 function toSummary(o: OrderRow) {
   const v = toInput(o);
-  const items = o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i) }));
+  const items = o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product) }));
   return {
     number: String(o.number), placedAt: o.placedAt, headline: headline(v), payment: paymentLabel(v), delivery: deliveryLabel(v),
     // R-87: pedido feito sem entrar na conta — quem paga é quem comprou (pela página do pedido); a conta não oferece "Pagar"
@@ -119,7 +123,7 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
   const hide = o.placedWithoutAccount;
   return {
     ...toSummary(o), id: o.id,
-    items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
+    items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), thumb: toThumb(i.product), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
     moreItems: 0,
     values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, totalCents: o.totalCents },
     shippingMethod: sel.displayName ?? null,

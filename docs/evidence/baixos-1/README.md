@@ -33,3 +33,11 @@ deste PR. O plano e os testes vieram antes do código (`6b779ed`).
 
 E2E não rodado localmente nesta rodada: a ação do checkout não mudou (só a função pura que ela chama e o retorno da corrida). O
 `conta.spec` (compra com a conta, sem `infinity_orders`) roda no CI.
+
+## Incorporação da `main` `ca4462a` (com o #53 e o #46), em 11/10
+- **Código, `src/lib/customer-session.ts`:** só os imports conflitaram — o #51 trouxe `revokeQuoteViewerSession`, `ORDERS_COOKIE` e
+  `QUOTE_VIEWER_COOKIE` (o "Sair" do R-96); a `main` trouxe o cookie de confirmação com o nome (R-104). Os dois ficaram.
+- **Registro:** MEDIUM 28 (o da `main`); LOW 36 (os 40 da `main` menos R-91, R-92, R-96 e R-98); a nota "Não entram" da `main`
+  mais os quatro deste PR.
+- `merge-main-ca4462a-after.log`: typecheck e lint sem erros; unidade 9/9; banco, um arquivo por vez, **140/140** (baixos, achado 6
+  e BAIXAs, checkout, R-71, R-87, conta, R-104, cobranças do Checkout Pro e R-89).

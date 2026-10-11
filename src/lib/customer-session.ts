@@ -8,6 +8,7 @@ import { customerAccount } from "@config/customer-account";
 import { resolveCustomerSession, revokeCustomerSession, revokeQuoteViewerSession, type ConfirmationTicket, type CustomerIdentity } from "@/modules/customers/customer-auth.service";
 import { ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { QUOTE_VIEWER_COOKIE } from "@/modules/quotes/quote-access";
+import { decodeConfirmationCookie, encodeConfirmationCookie, type ConfirmationCookie } from "@/lib/confirmation-cookie";
 
 const COOKIE = customerAccount.session.cookie;
 
@@ -52,17 +53,13 @@ export async function currentSessionToken(): Promise<string | undefined> {
 const CONFIRM = customerAccount.confirmation.cookie;
 
 export async function setConfirmationCookie(t: ConfirmationTicket) {
-  const value = `${t.token}.${Buffer.from(t.email).toString("base64url")}`;
+  const value = encodeConfirmationCookie(t);   // R-104: leva também o nome digitado no cadastro
   (await cookies()).set(CONFIRM, value, { httpOnly: true, sameSite: "lax", path: "/", expires: t.expiresAt, secure: process.env.NODE_ENV === "production" });
 }
 
-/** { token, email } do cookie (ou null). O e-mail só serve para exibir e localizar o código: sem o token certo, nada vale. */
-export async function readConfirmationCookie(): Promise<{ token: string; email: string } | null> {
-  const v = (await cookies()).get(CONFIRM)?.value ?? "";
-  const [token, enc] = v.split(".");
-  if (!token || !enc) return null;
-  const email = Buffer.from(enc, "base64url").toString("utf8");
-  return email.includes("@") && email.length <= 254 ? { token, email } : null;
+/** { token, email, name? } do cookie (ou null). O e-mail só serve para exibir e localizar o código: sem o token certo, nada vale. */
+export async function readConfirmationCookie(): Promise<ConfirmationCookie | null> {
+  return decodeConfirmationCookie((await cookies()).get(CONFIRM)?.value ?? "");
 }
 
 export async function clearConfirmationCookie() {

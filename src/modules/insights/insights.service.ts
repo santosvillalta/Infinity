@@ -22,6 +22,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { getStock } from "@/modules/inventory/inventory.service";
 import { pendingAfterSalesCount } from "@/modules/after-sales/after-sales.service";
 import { supportQueueSummary, waitingStaffCount } from "@/modules/support/support.service";
+import { nextActionFor } from "@/modules/orders/next-step";
 
 // ------------------------------------------------------------------ período
 const DAY = 86_400_000;
@@ -235,13 +236,6 @@ export type OpsRow = {
   paymentStatus: string | null; shipmentStatus: string | null; orderStatus: string; shipDeadline: Date | null; late: boolean; nextAction: string;
 };
 
-function nextActionFor(status: string, hasShipment: boolean, tracking: string | null, late: boolean): string {
-  if (status === "awaiting_payment") return "Aguardar pagamento";
-  if (status === "paid") return late ? "Despachar — prazo vencido" : "Separar e preparar";
-  if (status === "preparing") return !hasShipment ? "Registrar expedição" : !tracking ? "Postar e informar rastreio" : "Marcar como enviado";
-  if (status === "shipped") return "Acompanhar entrega";
-  return "Nenhuma";
-}
 
 export async function getOperations(user: SessionUser, raw: unknown) {
   requirePermission(user, "orders.read");

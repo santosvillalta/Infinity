@@ -1,5 +1,10 @@
 import { db, Prisma } from "@/lib/db";
 import type { ProductListFilter } from "./products.schema";
+import { PLACEHOLDER_MARKERS } from "@/lib/text";
+
+/** Produto com texto provisório num campo que o cliente vê (mesmos campos da regra de publicação; o checklist confere o texto exato). */
+const hasVisiblePlaceholder: Prisma.ProductWhereInput[] = PLACEHOLDER_MARKERS.flatMap((m) => { const c = { contains: `[${m}` };
+  return [{ name: c }, { shortDescription: c }, { technicalHtml: c }, { warrantyText: c }, { seoTitle: c }, { seoDescription: c }, { brand: { name: c } }, { offers: { some: { isActive: true, label: c } } }]; });
 
 /** Acesso ADMINISTRATIVO. Pode retornar tudo; quem chama já passou por requirePermission. */
 export const adminProductInclude = {
@@ -23,7 +28,8 @@ export async function listAdminProducts(f: ProductListFilter) {
     deletedAt: null,
     ...(f.status ? { status: f.status } : {}),
     ...(f.categoryId ? { categoryId: f.categoryId } : {}),
-    ...(f.needsReview !== undefined ? { needsReview: f.needsReview } : {}),
+    // "Só os que precisam de revisão" inclui produto com texto provisório visível (ex.: publicado antes da regra)
+    ...(f.needsReview === true ? { AND: [{ OR: [{ needsReview: true }, ...hasVisiblePlaceholder] }] } : f.needsReview === false ? { needsReview: false } : {}),
     ...(f.q ? { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { sku: { contains: f.q.toUpperCase() } }, { aliases: { some: { alias: { contains: f.q, mode: "insensitive" } } } }] } : {}),
   };
   const [items, total] = await Promise.all([

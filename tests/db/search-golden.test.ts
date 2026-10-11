@@ -10,7 +10,8 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { addImage, updateProduct } from "@/modules/products/products.service";
+import { publishAsLegacy } from "./helpers/legacy-publish";
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { searchProducts } from "@/modules/search/search.service";
 import { legacySearchIds } from "@/modules/search/legacy-search";
@@ -29,7 +30,7 @@ async function publish(s: string, attrs: { pitch?: number; ambiente?: string; te
   await addImage(admin, p.id, { url: `/uploads/${p.id}.jpg`, alt: "foto" });
   await updateProduct(admin, p.id, { weightGrams: 10, heightMm: 10, widthMm: 10, lengthMm: 10 });
   await recordMovement(admin, { productId: p.id, type: "in_", quantity: 50 });
-  await setProductStatus(admin, p.id, "active");
+  await publishAsLegacy(admin, p.id);                                            // marca provisória = dado anterior à regra
   for (const [slug, v] of Object.entries(attrs)) {
     const a = await db.attribute.findUniqueOrThrow({ where: { slug } });
     await db.productAttributeValue.create({ data: { productId: p.id, attributeId: a.id, ...(typeof v === "number" ? { valueNumber: v } : { valueText: v }) } });
