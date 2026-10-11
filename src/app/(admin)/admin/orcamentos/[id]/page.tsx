@@ -171,13 +171,13 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           {moves.includes("sent") && <p className="mt-2 text-xs text-ad-muted">Ao enviar, o cliente recebe um e-mail com o link do orçamento (sem valores; ele vê os valores com o código).</p>}
           {q.status === "sent" && <p className="mt-2 text-xs text-ad-muted">Aguardando resposta do cliente em /orcamento.</p>}
           {/* B-10: situação do aviso ao cliente e o WhatsApp com a mensagem pronta (nada é enviado sozinho) */}
-          {q.status === "sent" && <div className="mt-3 grid gap-2 border-t border-ad-border pt-3 text-sm" data-testid="aviso-cliente">
+          {q.status === "sent" && <div className="mt-3 grid gap-2 border-t border-ad-line pt-3 text-sm" data-testid="aviso-cliente">
             <p className={q.notice.state === "failed" ? "text-ad-danger" : "text-ad-muted"}>
               {q.notice.state === "sent" ? `Aviso por e-mail enviado em ${fmt(q.notice.at)}.`
                 : q.notice.state === "failed" ? "O aviso por e-mail falhou — avise pelo WhatsApp."
                 : "Aviso por e-mail não registrado para este envio."}</p>
             {wa.href
-              ? <a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-border px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a>
+              ? <a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a>
               : <p className="text-xs text-ad-warning">Avisar pelo WhatsApp: telefone não reconhecido para WhatsApp ({q.phone}).</p>}
           </div>}
         </Section>
