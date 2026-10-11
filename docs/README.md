@@ -57,6 +57,7 @@
 | | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |
 | | [`R-88_BOTAO_LIBERAR_CODIGOS.md`](05-seguranca/R-88_BOTAO_LIBERAR_CODIGOS.md) | botão "Liberar códigos deste e-mail" no painel (Atendimento): permissão, auditoria, cenários e rollback | referência |
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
+| | [`LOGIN_GOOGLE.md`](05-seguranca/LOGIN_GOOGLE.md) | "Entrar com o Google" na conta do cliente, atrás de uma chave desligada: fluxo, regras da conta (R-104/R-106 c), falhas, rollback; Apple planejada | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
