@@ -1,0 +1,21 @@
+=== lint (eslint) no 0a71f1a — revisão do delta, D-1
+
+> infinity-store@0.1.0 lint <repo>
+> eslint
+
+
+<repo>\src\app\(admin)\admin\pos-venda\actions.ts
+  11:10  warning  'ValidationError' is defined but never used  @typescript-eslint/no-unused-vars
+
+<repo>\src\lib\admin-redirect.ts
+  9:3  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
+
+<repo>\src\modules\payments\payments.service.ts
+  825:15  warning  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  825:31  warning  '_c' is assigned a value but never used   @typescript-eslint/no-unused-vars
+  825:47  warning  '_e' is assigned a value but never used   @typescript-eslint/no-unused-vars
+
+✖ 5 problems (0 errors, 5 warnings)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+
+exit 0

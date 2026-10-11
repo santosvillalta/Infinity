@@ -1,0 +1,196 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12: devolução — solicitação recebida
+
+ ❯ tests/db/r103-withdraw-in-transit.test.ts (7 tests | 1 failed) 14294ms
+   × R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 686ms
+     → expected 'Pedido 1 — desistência (devolução)\n\…' to contain 'Registramos sua desistência. Quando o…'
+   ✓ R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 520ms
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 984ms
+   ✓ R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado 2116ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir" 860ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega 2151ms
+   ✓ R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 1718ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+AssertionError: expected 'Pedido 1 — desistência (devolução)\n\…' to contain 'Registramos sua desistência. Quando o…'
+
+- Expected
++ Received
+
+- Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail.
++ Pedido 1 — desistência (devolução)
++
++ Solicitação recebida. Recebemos sua solicitação. Em breve ela entra em análise.
++
++ Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar.
++
++ Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.
++
++ Acompanhe em http://localhost:3240/meus-pedidos com o número do pedido (1) e um código enviado a este e-mail.
+
+ ❯ tests/db/r103-withdraw-in-transit.test.ts:55:21
+     53|     expect(r).toMatchObject({ status: "created", beforeDelivery: true …
+     54|     const m = mailer.sent.filter((x) => x.to === email).at(-1);
+     55|     expect(m?.text).toContain(TEXTO);
+       |                     ^
+     56|     expect(m?.text).not.toMatch(/recus/i);
+     57|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  06:24:39
+   Duration  22.11s (transform 3.01s, setup 165ms, collect 6.43s, tests 14.29s, environment 1ms, prepare 668ms)
+

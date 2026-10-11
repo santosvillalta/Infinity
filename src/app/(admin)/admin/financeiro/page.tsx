@@ -5,9 +5,7 @@ import { getKpis, getSeries, getChannelComparison, getProductPerformance, getPro
 import { Kpi, MiniBars, money, pct } from "@/components/admin/finance-ui";
 import { Section, Alert, btn, input } from "@/components/admin/ui";
 import { PageHeader } from "@/components/admin/ui";
-import Link from "next/link";
-import { dateShortcuts } from "@/components/admin/date-shortcuts";
-import { cn } from "@/components/admin/ui/cn";
+import { DateShortcutNav } from "@/components/admin/date-shortcut-nav";
 
 export const dynamic = "force-dynamic";
 // dia de Brasília (não o de UTC): "Até 11/10" lido como 23:59 de Brasília voltava ao campo como 12/10 e cada "Aplicar" somava um dia
@@ -29,9 +27,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   return (<div>
     <PageHeader title="Financeiro" description="Faturamento, custos, taxas, lucro e margem — site e Mercado Livre na mesma visão." />
     {/* atalhos de período (dias de Brasília); o formulário abaixo continua para qualquer intervalo */}
-    <nav aria-label="Período" className="mb-3 flex flex-wrap gap-1">{dateShortcuts().map((s) => { const on = sp.from === s.from && sp.to === s.to;
-      return <Link key={s.key} href={`/admin/financeiro?from=${s.from}&to=${s.to}&channel=${channel}&g=${granularity}`} aria-current={on ? "page" : undefined}
-        className={cn("inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8", on ? "bg-ad-accent font-medium text-ad-on-accent" : "text-ad-muted hover:bg-ad-subtle hover:text-ad-ink")}>{s.label}</Link>; })}</nav>
+    <DateShortcutNav path="/admin/financeiro" keep={{ channel, g: granularity }} from={sp.from} to={sp.to} />
     <form className="mb-4 flex flex-wrap items-end gap-2">
       <label className="text-sm">De<input type="date" name="from" defaultValue={iso(from)} className={input} /></label>
       <label className="text-sm">Até<input type="date" name="to" defaultValue={iso(to)} className={input} /></label>

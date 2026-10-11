@@ -62,7 +62,7 @@ Legenda: **PRONTO** (código + teste) · **RESSALVA** (funciona, com risco regis
 | | Payments | RESSALVA | **Só Checkout Pro** desde 10/10 (PR #9; decisão do dono): a loja cria a sessão (preferência) e o cliente paga na página do Mercado Pago; a cobrança direta fica desligada e é recusada no servidor. Falta a homologação real (R-06: contratos K1–K8 de `CHECKOUT_PRO.md`); produção bloqueada até K1/K6. R-37/R-38 integrados; R-40 (validade do Pix × reserva) |
 | | Refunds | PRONTO NA ARQUITETURA / RESSALVA | Checkout Pro: estorno **só no painel do Mercado Pago** (A-10); a loja lê e mostra (R-45). R-03 resolvido (26C.3); falta homologar com o MP real (R-06) |
 | | Reservations, InventoryMovements | PRONTO | concorrência e última unidade provadas |
-| | Shipments, Tracking, Returns | RESSALVA | fluxo provado com fixture; sem provider real de rastreio/etiqueta |
+| | Shipments, Tracking, Returns | RESSALVA | fluxo provado com fixture; sem provider real de rastreio/etiqueta. **Antes de ligar etiqueta reversa por provedor real:** R-105 (d) — a etiqueta aberta pela conta respeita a marca do pedido feito sem conta. **Antes de ligar o rastreio real:** R-108. Em produção, o frete de volta é manual: código de postagem pago pela loja, nunca cobrado do cliente (R-103) |
 | | Notifications | RESSALVA | R-07, R-11 |
 | | Support | PRONTO | outbox com reenvio; nota interna nunca ao cliente (`stage26-support`) |
 | | Audit | PRONTO | ações sensíveis auditadas; bloqueio auditado 1×/janela |

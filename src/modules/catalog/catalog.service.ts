@@ -40,7 +40,8 @@ async function toCard(p: Awaited<ReturnType<typeof listPublicProducts>>[number])
   const img = p.images.find((i) => i.isPrimary) ?? p.images[0] ?? null;
   return {
     id: p.id, sku: p.sku, name: p.name, slug: p.slug, imageUrl: img?.url ?? null, imageAlt: img?.alt ?? null,
-    categoryName: p.category?.name ?? null, brandName: p.brand?.name ?? null,
+    // marca provisória ([CONFIRMAR_MARCA_*]) não é marca: o cartão esconde, como a página do produto
+    categoryName: p.category?.name ?? null, brandName: realOrNull(p.brand?.name),
     fromPriceCents: best?.unitPriceCents ?? null, fromRegularCents: best?.regularPriceCents ?? null, onSale: best?.onSale ?? false,
     availability, quoteOnly: p.saleMode === "quote" || availability === "quote_only",
     purchasable: best !== null && p.saleMode !== "quote" && (availability === "in_stock" || availability === "low_stock" || availability === "backorder"),
@@ -217,7 +218,7 @@ export async function productPageView(slug: string): Promise<ProductPageView | n
   const baseUnit = BASE_UNIT_LABEL[p.baseUnit] ?? BASE_UNIT_LABEL.un;
   return {
     slug: p.slug, name: p.name, sku: p.sku,
-    category: p.category ? { name: p.category.name, slug: p.category.slug } : null, brandName: p.brand?.name ?? null,
+    category: p.category ? { name: p.category.name, slug: p.category.slug } : null, brandName: realOrNull(p.brand?.name),
     images: [...p.images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder).map((i) => ({ url: i.url, alt: i.alt })),
     shortDescription: realOrNull(p.shortDescription),
     description: p.descriptionHtml ? toParagraphs(p.descriptionHtml) : [], technical: p.technicalHtml ? toParagraphs(p.technicalHtml) : [],

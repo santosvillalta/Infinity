@@ -6,7 +6,7 @@
  * ordem). Sem foto → `url: null`: a tela mostra a ilustração da peça pela categoria (a mesma da loja).
  * Consultas: número constante por chamada (itens dos pedidos + produtos com categoria e a 1ª imagem), nunca uma por item.
  */
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 
 export type ProductThumb = { url: string | null; categoryName: string | null };
@@ -16,13 +16,17 @@ export type OrderPreview = { shown: OrderItemPreview[]; total: number; extra: nu
 
 const NO_PHOTO = (categoryName: string | null): ProductThumb => ({ url: null, categoryName });
 
+/** FONTE ÚNICA da foto de um item de pedido (painel e área do cliente): categoria + 1ª imagem pela regra da loja. */
+export const PRODUCT_THUMB_SELECT = { category: { select: { name: true } },
+  images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } } satisfies Prisma.ProductSelect;
+export const toThumb = (p: { category: { name: string } | null; images: { url: string }[] } | null): ProductThumb =>
+  p ? { url: p.images[0]?.url ?? null, categoryName: p.category?.name ?? null } : NO_PHOTO(null);
+
 async function readThumbs(productIds: string[]): Promise<Record<string, ProductThumb>> {
   const ids = [...new Set(productIds)];
   if (ids.length === 0) return {};
-  const rows = await db.product.findMany({ where: { id: { in: ids } },
-    select: { id: true, category: { select: { name: true } },
-      images: { select: { url: true }, orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 } } });
-  return Object.fromEntries(rows.map((r) => [r.id, { url: r.images[0]?.url ?? null, categoryName: r.category?.name ?? null }]));
+  const rows = await db.product.findMany({ where: { id: { in: ids } }, select: { id: true, ...PRODUCT_THUMB_SELECT } });
+  return Object.fromEntries(rows.map((r) => [r.id, toThumb(r)]));
 }
 
 async function itemsOf(orderIds: string[]) {

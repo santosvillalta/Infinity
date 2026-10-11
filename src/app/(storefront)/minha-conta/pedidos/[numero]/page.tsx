@@ -7,11 +7,12 @@ import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { REASONS, afterSalesConfig } from "@config/after-sales";
 import { DocumentsBlock, OrderSteps, OrderTimeline, StatusBadge, dateBR } from "@/components/store/account/order-ui";
-import { AfterSalesActions, SupportBox, TrackingBox } from "@/components/store/account/after-sales-ui";
+import { AfterSalesActions, ReturnHowTo, SupportBox, TrackingBox } from "@/components/store/account/after-sales-ui";
 import { PhotoUpload } from "@/components/store/account/photo-upload";
 import { ReturnCard } from "@/components/store/account/returns-ui";
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { NotAccessible } from "@/components/store/account/not-accessible";
+import { ItemThumb } from "@/components/store/account/item-thumb";
 import { openCaseForOrder } from "@/modules/support/support.service";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
@@ -101,8 +102,9 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section aria-labelledby="itens-t" className={card}>
         <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>
-        <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex justify-between gap-3 text-sm">
-          <span className="min-w-0"><span className="block font-medium">{i.name}</span><span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span>
+        <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex items-center justify-between gap-3 text-sm">
+          <ItemThumb thumb={i.thumb} size="md" />
+          <span className="min-w-0 flex-1"><span className="block font-medium">{i.name}</span><span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span>
             {i.quantity > 1 && <span className="block text-xs text-st-muted">{formatBRL(i.unitPriceCents)} por {i.packQty > 1 ? "pacote" : "unidade"}</span>}</span>
           <span className="shrink-0 tabular-nums">{formatBRL(i.totalCents)}</span></li>))}</ul>
         <dl className="mt-4 grid gap-1.5 border-t border-st-line pt-4 text-sm">
@@ -131,6 +133,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
         <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{r.typeLabel} · {r.reasonLabel}</span><StatusBadge label={r.statusLabel} tone={r.status === "rejected" ? "neutral" : r.status === "approved" || r.status === "completed" ? "success" : "info"} /></p>
         <p className="mt-1 text-st-muted">{r.statusHint}</p>
         <ol className="mt-2 grid gap-1 text-xs text-st-muted">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
+        {r.type === "return" && r.beforeDelivery && r.active && <div className="mt-1"><ReturnHowTo /></div>}
         {r.photos.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label="Fotos enviadas">{r.photos.map((p) => <li key={p.id}><a href={p.href} target="_blank" rel="noopener" className="block">
           {/* eslint-disable-next-line @next/next/no-img-element -- foto PRIVADA do próprio cliente, servida pela rota com dono */}
           <img src={p.href} alt="Foto enviada por você" className="h-16 w-16 rounded-lg object-cover" loading="lazy" /></a></li>)}</ul>}

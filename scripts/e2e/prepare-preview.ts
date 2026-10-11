@@ -16,7 +16,8 @@ async function main() {
   if (!dbName.endsWith("_test")) throw new Error(`Recusado: "${dbName}" não é um banco _test.`);
   const admin = { id: (await db.user.findFirstOrThrow({ where: { email: "admin@infinity.local" } })).id, email: "", name: "", roles: ["admin"], permissions: [...roles.admin] } as never;
   const rcv = await db.product.findUniqueOrThrow({ where: { sku: "RCV-DH7508" }, include: { offers: true } });
-  await db.product.update({ where: { id: rcv.id }, data: { needsReview: false, shortDescription: "Placa receptora para painéis de LED (dado de teste da prévia)." } });
+  // sem a marca provisória "[CONFIRMAR_MARCA_DH]": a regra de publicação não deixa produto com texto provisório ir para a loja
+  await db.product.update({ where: { id: rcv.id }, data: { needsReview: false, brandId: null, shortDescription: "Placa receptora para painéis de LED (dado de teste da prévia)." } });
   for (const o of rcv.offers) await setChannelPrice(admin, { channelCode: "site", offerId: o.id, regularPriceCents: 19750 });
   await updateProduct(admin, rcv.id, { weightGrams: 120, heightMm: 20, widthMm: 90, lengthMm: 140 });
   // idempotente: rodar de novo não soma estoque nem duplica foto

@@ -1,0 +1,48 @@
+=== antes (revisão do merge da main no PR #46, M-1) — código em 3ef66df
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r104-account-guest-data.test.ts
+
+ ❯ tests/db/r104-account-guest-data.test.ts (12 tests | 1 failed) 7754ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele 624ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados) 428ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda 389ms
+   × R-104 — a conta não herda os dados de quem comprou sem conta > M-1: cadastro → "Entrar" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo 413ms
+     → expected { …(3) } to match object { …(3) }
+(1 matching property omitted from actual)
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: nome inválido no comprovante apresentado ao login é descartado (não vira nome da conta) 412ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > R-106 (d): "Entrar" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem 447ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > B-3b/c: código errado (outra pessoa) não confirma nem apaga nada; clique duplo: a 2ª confirmação é recusada e a limpeza é auditada UMA vez 488ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > M-1: cadastro → "Entrar" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo
+AssertionError: expected { …(3) } to match object { …(3) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "email": "r104-login-antes@exemplo.com",
+-   "name": "Dona Real",
+    "token": "IcLmB1az5yoV3Q_f2V0in0cKOubOhgBHPmgJJDe1J4E",
+  }
+
+ ❯ tests/db/r104-account-guest-data.test.ts:114:16
+    112|     expect(l.status).toBe("unverified");
+    113|     const t2 = (l as { ticket: Auth.ConfirmationTicket }).ticket;
+    114|     expect(t2).toMatchObject({ token: t.token, email, name: "Dona Real…
+       |                ^
+    115|     expect((await Auth.confirmEmail({ code: lastCode(email, /Confirme/…
+    116|     expect(await row(email)).toMatchObject({ name: "Dona Real", phone:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+   Start at  10:16:16
+   Duration  12.17s (transform 1.44s, setup 71ms, collect 3.81s, tests 7.75s, environment 0ms, prepare 226ms)
+
