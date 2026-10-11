@@ -127,7 +127,7 @@ export default async function HomePage() {
                 // Número ainda não configurado no painel: nada inventado — o botão existe, desabilitado, e diz por quê.
                 : <span role="link" aria-disabled="true" className="st-btn st-btn-outline-light w-full cursor-not-allowed opacity-55 sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp em breve</span>}
             </div>
-            <p className="mt-4 text-sm text-[var(--st-band-muted)]">Você descreve o problema e recebe o retorno com os valores por e-mail.</p>
+            <p className="mt-4 text-sm text-[var(--st-band-muted)]">Você descreve o problema e recebe um aviso por e-mail quando o orçamento estiver pronto, com os valores no site.</p>
           </div>
           <LedPanelArt id="arte-manutencao" diagnostic className="mx-auto w-full max-w-md lg:max-w-none" />
         </div>

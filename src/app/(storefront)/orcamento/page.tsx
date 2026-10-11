@@ -19,11 +19,11 @@ export const metadata = { title: "Orçamento", robots: { index: false } };
 
 const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
 const CONTACT_HREF = "/institucional/contato";
-/** Só o que o sistema faz hoje: pedido → valores por e-mail → resposta do cliente na consulta. */
+/** Só o que o sistema faz hoje: pedido → aviso por e-mail quando estiver pronto (B-10; sem valores) → valores e resposta do cliente na consulta. */
 const HOW = [
   { t: "Liste os itens e as quantidades", d: "Produtos do catálogo ou peças que você descreve com suas palavras." },
   { t: "Informe seu contato", d: "Nome, e-mail e WhatsApp. Não pedimos CPF/CNPJ para orçar." },
-  { t: "Receba os valores por e-mail", d: "Depois, aprove ou recuse em “Acompanhar solicitação”, com o mesmo e-mail." },
+  { t: "Receba o aviso por e-mail", d: "Quando o orçamento ficar pronto, veja os valores e aprove ou recuse em “Acompanhar solicitação”, com o mesmo e-mail." },
 ];
 
 export default async function QuotePage({ searchParams }: { searchParams: Promise<{ produto?: string; numero?: string; assunto?: string; acompanhar?: string }> }) {
@@ -121,7 +121,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
         <h1 className="mt-3 max-w-3xl text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl">Orçamento de produtos e peças</h1>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-st-muted">{product
           ? <>Você está pedindo valores para <b className="font-semibold text-st-ink">{product.label}</b>. Confirme a quantidade e, se quiser, inclua outros itens.</>
-          : "Peça valores para produtos, peças e quantidades. A equipe da Infinity responde por e-mail — enviar o pedido não gera compra nem cobrança."}</p>
+          : "Peça valores para produtos, peças e quantidades. A equipe da Infinity avisa por e-mail quando o orçamento estiver pronto — enviar o pedido não gera compra nem cobrança."}</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
           <a href="#solicitar" className="st-btn st-btn-primary w-full sm:w-auto">Solicitar orçamento online<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
           {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>

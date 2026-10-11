@@ -47,7 +47,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
   // B-10: mensagem pronta para o WhatsApp — "atualizado" vem da situação do aviso deste envio, a mesma fonte do e-mail
   // (revisão do PR #55, MÉDIA-1: contar no histórico da tela, que tem 30 linhas, errava com muitas edições entre os envios)
-  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
+  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, email: q.email, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
   const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
   return (<div>
@@ -156,6 +156,8 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           {q.status === "accepted" && <p className="mb-2 text-sm text-ad-muted">Cliente aprovou — converta em pedido abaixo.</p>}
           {/* R-73(e): o envio exige o frete (o servidor recusa sem ele); o aviso evita a ida e volta */}
           {moves.includes("sent") && q.shippingCents == null && <p className="mb-2 text-xs text-ad-warning" data-testid="falta-frete">Falta definir o frete para enviar.</p>}
+          {/* B-10, decisão do dono (C1 — R-111): o destino do aviso à vista, para a equipe conferir o e-mail com o cliente antes de enviar */}
+          {moves.includes("sent") && quotePublicAccessOpen() && <p className="mb-2 rounded-lg bg-ad-subtle px-3 py-2 text-sm" data-testid="aviso-destino">O aviso vai para <b className="break-all font-semibold">{q.email}</b> — confira com o cliente.</p>}
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
               <form key={s} action={statusAction} className="grid"><H /><input type="hidden" name="status" value={s} />

@@ -39,3 +39,16 @@ A base passou para a `main` (`6803eb1`, sem conflito). Plano e testes vieram ant
 Capturas novas (computador e celular) com a coordenação, em `coordenacao/capturas/55/` (índice no `LEIA-ME.md` da pasta):
 painel enviado, reenvio "atualizado", aviso que falhou, telefone de outro país, os dois e-mails (texto novo "pode pedir") e,
 novas, a consulta fechada depois e antes do envio. Faltam as telas da ALTA-1 (R-111) e da MÉDIA-2, que dependem do dono.
+
+## Decisão do dono (C1, R-111) e textos da loja (MÉDIA-2), depois da `main` `ad53ffd` (#48)
+A `main` com o #48 foi incorporada antes (`dd6a2d5`; conflito só nas contagens do registro). Plano e testes vieram antes do
+código (`cdfb3eb`).
+
+| Arquivo | O que mostra |
+|---|---|
+| `c1-before.log` | Testes no código de `dd6a2d5`, sem a mitigação: falham a máscara do e-mail e a mensagem do WhatsApp (puro), o destino do aviso no painel e os textos da loja (estático). |
+| `c1-after.log` | typecheck e lint sem erros. Unidade e estático 22/22. Banco, um arquivo por vez, **143/143** (B-10, orçamentos, R-102, SEC-01 e SEC-01B). |
+
+Capturas refeitas, com as novas (destino do aviso, mensagem do WhatsApp com o e-mail mascarado e os textos da loja), em
+`coordenacao/capturas/55/` (índice no `LEIA-ME.md`). E2E não rodado localmente: os seletores dos E2E de orçamento não usam os
+textos trocados; o CI prova.

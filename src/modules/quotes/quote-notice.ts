@@ -41,10 +41,20 @@ export function customerWhatsappDigits(phone: string): string | null {
   return `55${d}`;
 }
 
+/**
+ * E-mail mascarado para a mensagem do WhatsApp (decisão do dono, C1 — R-111): primeira letra, `***` e o domínio inteiro
+ * (`j***@gmail.com`). O cliente nota um e-mail digitado errado sem o endereço completo ir na mensagem. Sem `@` válido → `null`.
+ */
+export function maskEmail(email: string): string | null {
+  const m = /^([^@\s])[^@\s]*@([^@\s]+)$/.exec((email ?? "").trim());
+  return m ? `${m[1]}***@${m[2]}` : null;
+}
+
 /** Mensagem pronta para a equipe mandar pelo WhatsApp dela (nada é enviado sozinho). `href` nulo → telefone não reconhecido. */
-export function quoteWhatsappNotice(q: { name: string; phone: string; number: string; updated: boolean; link: string; storeName: string }) {
+export function quoteWhatsappNotice(q: { name: string; phone: string; email: string; number: string; updated: boolean; link: string; storeName: string }) {
   const first = q.name.trim().split(/\s+/)[0] || "";
-  const text = `Olá${first ? `, ${first}` : ""}! Seu orçamento nº ${q.number} da ${q.storeName} ${q.updated ? "foi atualizado" : "está pronto"}. Para ver os valores e aprovar, acesse ${q.link} e confirme com o código que enviaremos para o seu e-mail.`;
+  const masked = maskEmail(q.email);
+  const text = `Olá${first ? `, ${first}` : ""}! Seu orçamento nº ${q.number} da ${q.storeName} ${q.updated ? "foi atualizado" : "está pronto"}. Para ver os valores e aprovar, acesse ${q.link} e confirme com o código que enviaremos para o seu e-mail${masked ? ` (${masked})` : ""}.`;
   const digits = customerWhatsappDigits(q.phone);
   return { text, href: digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null };
 }
