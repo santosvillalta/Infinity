@@ -63,3 +63,30 @@
   "Verificar devolução no Mercado Pago".
 - Capturas do painel, no computador e no celular: pedido pago com sessão vencida, pedido cancelado com pagamento tardio e
   cobrança retida.
+
+## Revisão independente (PR #53, SHA `b6a7068`) e correções
+A revisão (Opus 5.5, revisor + financeira) concluiu **CORREÇÃO OBRIGATÓRIA**: 2 MÉDIA, 5 BAIXA, nenhuma BLOQUEANTE ou ALTA.
+Escrito antes da correção. Os testes novos falham no código revisado (`docs/evidence/r101/review-before.log`).
+
+| Achado | Correção |
+|---|---|
+| **MÉDIA-1**: "Pedido já pago: esta sessão antiga não exige ação" aparecia mesmo com disputa aberta, segunda cobrança retida ou conta/ambiente divergente na sessão. A sessão que pagou continua `open`/`term_elapsed` (nada a encerra sem K2), então a frase aparecia em todo pedido pago. | 1. `checkoutSessionAction(estado, pedido, cobrançaPendente)`: a sessão com cobrança RETIDA (qualquer veredito que não seja "ligada") ou com disputa aberta (`sessionNeedsChargeAction`) diz **"Pedido já pago, mas esta sessão tem cobrança retida ou em disputa: siga a orientação de cada cobrança abaixo; disputa se acompanha e responde no painel do Mercado Pago, dentro do prazo de lá."**<br>2. `env_mismatch` com pedido pago manda revisar a configuração e o painel do Mercado Pago.<br>3. Sem pendência, a frase vira "esta sessão não exige ação", sem "antiga".<br>4. A cobrança ligada com disputa aberta ganha orientação própria. Antes, mostrava só "expedição bloqueada". |
+| **MÉDIA-2**: a cobrança retida por valor ou meio dizia "se não for aceitar, devolva": um "aceitar" que não existe. A cobrança retida nunca paga o pedido. | O texto diz que **a cobrança não paga o pedido** e que **não há como aceitá-la aqui**: não existe registro manual. Manda conferir e **devolver no painel do Mercado Pago**. E diz a consequência: **sem a devolução, o dinheiro fica retido**. Vai para o "sim" do dono, junto com as capturas. |
+| **BAIXA-3**: "aparece como exceção" é impreciso: valor, meio, conta ou ambiente divergente viram cobrança RETIDA | "aparece neste pedido (como exceção ou como cobrança retida)", tanto na linha do pedido cancelado quanto no rótulo do prazo vencido (R-90) |
+| **BAIXA-4**: pedido cancelado com cobrança retida e sem exceção ainda mostrava "Nenhuma ação de pagamento disponível" | A linha some também quando o bloco do Checkout Pro tem cobrança retida ou em disputa |
+| **BAIXA-5**: "no Checkout Pro, só pelo painel" sugeria outro caminho para a cobrança direta, que não existe na tela | "Devolva o pagamento pelo painel do Mercado Pago (a Infinity não estorna pagamento de pedido cancelado)…" |
+| **BAIXA-6**: conflito com a `main` (LOW 37, com o R-105) | Incorporada a `main`: LOW 36. O R-101 vai para a nota "Não entram". |
+| **BAIXA-7**: comentário e documento desatualizados; lista de status pagos repetida | Comentário de `checkoutSessionAction` atualizado. `CHECKOUT_PRO.md` §9.2 alinhado: devolver no painel do Mercado Pago e anotar na observação interna do pedido. `stockConsumedStatuses` reutilizado (fonte única). typecheck e lint com log (`review-checks.log`). |
+
+- **Impacto:** só textos e duas condições de exibição no painel do pedido. Nenhuma regra de dinheiro, estoque, pedido ou
+  acesso muda, nada é automatizado e não há migration.
+- **Rollback:** reverter o commit da correção. Os textos voltam aos do `b6a7068`; não há dado gravado a desfazer.
+- **Cenários de falha:**
+  - **Disputa num pedido já pago e entregue:** o bloco não diz mais "não exige ação" e manda acompanhar e responder no painel do Mercado Pago, dentro do prazo.
+  - **Segunda cobrança retida num pedido pago:** a linha da sessão manda seguir a orientação da cobrança, que é devolver. Sem contradição.
+  - **Conta ou ambiente divergente depois do pagamento:** manda revisar a configuração.
+  - **Retida por juros (K7):** não oferece "aceitar". Diz que a cobrança não paga o pedido e que, sem a devolução, o dinheiro fica retido. Isso evita o cenário de cobrança dupla.
+  - **Concorrência, resposta perdida, provedor fora, acesso de outra pessoa:** sem mudança, porque é só texto.
+- **Fica registrado como risco (R-110, LOW)**, fora do escopo, com resíduos que já existiam:
+  - a cobrança retida nunca sai da prontidão, mesmo depois de devolvida no Mercado Pago;
+  - a prontidão fala em "prazo vencido em pedido aguardando/cancelado", mas conta só os aguardando.

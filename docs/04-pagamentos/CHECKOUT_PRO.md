@@ -228,9 +228,12 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
      cancelar o pedido e o cliente refaz; *criação não confirmada* (`unknown` sem preferência) → hoje o pedido NÃO pode ser
      cancelado: o cliente refaz o pedido e o antigo fica parado e visível. Ação humana com prova e substituição automática
      só depois da homologação (K2) e de política aprovada para pagamentos tardios e cobranças adicionais.
-  2. *Cobrança RETIDA:* o painel do pedido diz o motivo (conta, ambiente, moeda, valor, meio, identidade, conflito). Conferir no
-     Mercado Pago; devolver por lá se não for devida; registrar a decisão. Nada é aplicado automaticamente.
-  3. *Disputa aberta:* não preparar/enviar (bloqueado); acompanhar no Mercado Pago; efeitos financeiros só com K4.
+  2. *Cobrança RETIDA:* o painel do pedido diz o motivo (conta, ambiente, moeda, valor, meio, identidade, conflito). A cobrança
+     retida **nunca paga o pedido** e não há como "aceitá-la" no sistema (revisão do PR #53). Conferir no Mercado Pago e
+     devolver por lá; anotar o que foi feito na "Observação interna" do pedido. Sem a devolução, o dinheiro fica retido. Nada
+     é aplicado automaticamente.
+  3. *Disputa aberta:* não preparar/enviar (bloqueado); acompanhar e responder no painel do Mercado Pago, dentro do prazo de lá
+     (o painel do pedido mostra essa orientação na cobrança e não diz "não exige ação"); efeitos financeiros só com K4.
   4. *Segunda aprovação:* exceção "Cobrança no Mercado Pago sem vínculo" já existente — estornar **no painel do Mercado Pago**
      (A-10: o servidor recusa estorno de Checkout Pro); no pedido, "Verificar devolução no Mercado Pago" consulta e reflete o
      estorno. Estorno externo total e a notificação real ainda não foram provados (R-45).

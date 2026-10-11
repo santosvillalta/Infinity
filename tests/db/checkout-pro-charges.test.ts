@@ -382,7 +382,8 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
     expect(elapsed).toMatch(/^Prazo vencido não prova que não haverá pagamento: /);          // sem código interno (aprovação do dono)
     expect(elapsed).not.toMatch(/\bK\d\b/);
     expect(elapsed).toMatch(/cancele este pedido \(o cliente recebe o e-mail de cancelamento\)/);
-    expect(elapsed).toMatch(/Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago\./);
+    // revisão do PR #53 (BAIXA-3): o pagamento tardio aparece como exceção OU como cobrança retida
+    expect(elapsed).toMatch(/Depois de cancelado, pagamento que chegar aparece neste pedido \(como exceção ou como cobrança retida\), com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago\./);
     expect(unknown).toMatch(/não pode ser cancelado enquanto a criação não for confirmada \(a verificação pode nunca confirmar\)/);
     expect(unknown).toMatch(new RegExp(`vence no prazo normal \\(${checkoutProConfig.termMinutes} min\\) e eles voltam ao estoque`));   // não "seguem separados"
     expect(unknown).not.toMatch(/cancele este pedido/);
@@ -394,12 +395,14 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
       expect(checkoutSessionAction(st, "awaiting_payment"), st).toBe(CHECKOUT_SESSION_STATE_LABEL[st].action);   // R-90, sem mudança
       for (const os of pago) {
         const a = checkoutSessionAction(st, os);
-        if (viva.includes(st)) { expect(a, `${st}/${os}`).toMatch(/^Pedido já pago: esta sessão antiga não exige ação\.$/); }
+        // revisão do PR #53 (MÉDIA-1): sem "antiga"; conta/ambiente divergente manda revisar a configuração
+        if (st === "env_mismatch") { expect(a, `${st}/${os}`).toMatch(/[Rr]evise a configuração e o painel do Mercado Pago/); }
+        else if (viva.includes(st)) { expect(a, `${st}/${os}`).toMatch(/^Pedido já pago: esta sessão não exige ação\.$/); }
         else expect(a, `${st}/${os}`).toBeUndefined();
       }
       const c = checkoutSessionAction(st, "cancelled");
       if (viva.includes(st)) {
-        expect(c, st).toMatch(/pagamento que chegar por esta sessão aparece como exceção, com o dinheiro preservado/);
+        expect(c, st).toMatch(/pagamento que chegar por esta sessão aparece neste pedido \(como exceção ou como cobrança retida\), com o dinheiro preservado/);
         expect(c, st).toMatch(/só no painel do Mercado Pago/);
         expect(c, st).not.toMatch(/cancele este pedido/i);
       } else expect(c, st).toBeUndefined();
@@ -417,7 +420,7 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
   });
   it("R-101 (b): a exceção de pagamento em pedido cancelado diz ONDE devolver (painel do Mercado Pago) e como encerrar", () => {
     const a = PAYMENT_EXCEPTION_LABEL.paid_on_cancelled_order.action;
-    expect(a).toMatch(/só pelo painel do Mercado Pago/);
+    expect(a).toMatch(/pelo painel do Mercado Pago \(a Infinity não estorna pagamento de pedido cancelado\)/);
     expect(a).toMatch(/Verificar devolução no Mercado Pago/);
     expect(a).toMatch(/só encerra com o valor devolvido/);
   });

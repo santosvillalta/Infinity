@@ -6,6 +6,7 @@
  * aprovação tardia pelo tratamento seguro existente. Plano, estados e contratos: docs/04-pagamentos/CHECKOUT_PRO.md.
  */
 import { checkoutConfig } from "./checkout";
+import { stockConsumedStatuses } from "./order-status";
 
 /** Estados da sessão — fonte única (serviço, SQL da migration 20261016120000, testes). */
 export const CHECKOUT_SESSION_STATES = ["creating", "open", "term_elapsed", "unknown", "env_mismatch", "failed", "closed_proven"] as const;
@@ -126,29 +127,37 @@ export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title:
   creating: { title: "Abrindo pagamento", action: "Criação em andamento ou interrompida — a verificação automática resolve; não ofereça outro pagamento." },
   open: { title: "Link de pagamento aberto" },
   // R-90 (decisão do dono, 10/10: "por ora, cancelar e refazer"; procedimento em docs/04-pagamentos/CHECKOUT_PRO.md §9)
-  term_elapsed: { title: "Prazo do link vencido", action: `Prazo vencido não prova que não haverá pagamento: use “${VERIFY_SESSION_BUTTON}”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.` },
+  term_elapsed: { title: "Prazo do link vencido", action: `Prazo vencido não prova que não haverá pagamento: use “${VERIFY_SESSION_BUTTON}”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece neste pedido (como exceção ou como cobrança retida), com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.` },
   unknown: { title: "Criação não confirmada", action: `Pode existir link pagável no Mercado Pago. Use “${VERIFY_SESSION_BUTTON}” e não ofereça outro pagamento. Este pedido não pode ser cancelado enquanto a criação não for confirmada (a verificação pode nunca confirmar): se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível. A reserva dos itens deste pedido vence no prazo normal (${checkoutProConfig.termMinutes} min) e eles voltam ao estoque.` },
   env_mismatch: { title: "Conta/ambiente divergente", action: "A preferência foi criada mas não confere com a conta/ambiente configurados — o link não foi entregue. Revise a configuração e o painel do Mercado Pago." },
   failed: { title: "Não criado (nada foi enviado)" },
   closed_proven: { title: "Encerrado (comprovado)" },
 };
 /**
- * Orientação da sessão no painel: só vale para pedido AGUARDANDO pagamento. Pedido pago, cancelado ou estornado mantém a
- * sessão no estado em que ficou (nada a "fecha" sem prova — K2), e mandar "cancele"/"refaça" ali levaria a cobrar de novo
- * (revisão do PR #36, MÉDIA-1).
+ * Orientação da sessão no painel. A orientação de cancelar/refazer (R-90) só vale para pedido AGUARDANDO pagamento: pedido
+ * pago, cancelado ou estornado mantém a sessão no estado em que ficou (nada a "fecha" sem prova — K2), e mandar
+ * "cancele"/"refaça" ali levaria a cobrar de novo (revisão do PR #36, MÉDIA-1). Fora de "aguardando", uma linha NEUTRA
+ * por situação (R-101 c) — e, no pedido pago, "não exige ação" só quando a sessão não tem cobrança retida nem disputa
+ * (`chargeAction`, de `sessionNeedsChargeAction`; revisão do PR #53, MÉDIA-1). Pedido estornado (nada decidido) fica sem linha.
  */
-export function checkoutSessionAction(state: string, orderStatus: string): string | undefined {
+export function checkoutSessionAction(state: string, orderStatus: string, chargeAction = false): string | undefined {
   if (orderStatus === "awaiting_payment") return (CHECKOUT_SESSION_STATE_LABEL as Record<string, { action?: string } | undefined>)[state]?.action;
-  // R-101 (c): fora de "aguardando pagamento", uma linha NEUTRA para a sessão que ainda pode receber pagamento — nunca a
-  // orientação de cancelar/refazer; pedido estornado (nada decidido) fica sem linha
   if (!(BLOCKING_SESSION_STATES as readonly string[]).includes(state)) return undefined;
-  if (PAID_ORDER_STATUSES.includes(orderStatus)) return SESSION_LINE_ORDER_PAID;
   if (orderStatus === "cancelled") return SESSION_LINE_ORDER_CANCELLED;
-  return undefined;
+  if (!(stockConsumedStatuses as readonly string[]).includes(orderStatus)) return undefined;   // pedido pago = estoque consumido (fonte única)
+  if (state === "env_mismatch") return SESSION_LINE_PAID_ENV_MISMATCH;
+  return chargeAction ? SESSION_LINE_PAID_CHARGE_ACTION : SESSION_LINE_ORDER_PAID;
 }
-const PAID_ORDER_STATUSES = ["paid", "preparing", "shipped", "delivered"];
-const SESSION_LINE_ORDER_PAID = "Pedido já pago: esta sessão antiga não exige ação.";
-const SESSION_LINE_ORDER_CANCELLED = "Pedido cancelado: pagamento que chegar por esta sessão aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.";
+/** Cobrança que pede ação da equipe: RETIDA (qualquer veredito que não seja "ligada") ou com disputa aberta (revisão do PR #53). */
+export function sessionNeedsChargeAction(observations: readonly { verdict: string; disputeOpen: boolean }[]): boolean {
+  return observations.some((o) => o.verdict !== "linked" || o.disputeOpen);
+}
+const SESSION_LINE_ORDER_PAID = "Pedido já pago: esta sessão não exige ação.";
+const SESSION_LINE_PAID_CHARGE_ACTION = "Pedido já pago, mas esta sessão tem cobrança retida ou em disputa: siga a orientação de cada cobrança abaixo; disputa se acompanha e responde no painel do Mercado Pago, dentro do prazo de lá.";
+const SESSION_LINE_PAID_ENV_MISMATCH = "Pedido já pago, mas esta sessão não confere com a conta/ambiente configurados: revise a configuração e o painel do Mercado Pago, e siga a orientação de cada cobrança abaixo.";
+const SESSION_LINE_ORDER_CANCELLED = "Pedido cancelado: pagamento que chegar por esta sessão aparece neste pedido (como exceção ou como cobrança retida), com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.";
+/** Cobrança ligada ao pedido com disputa aberta (contestação/mediação): nada é decidido aqui (revisão do PR #53). */
+export const CHECKOUT_CHARGE_DISPUTE_ACTION = "Disputa aberta no Mercado Pago: acompanhe e responda pelo painel do Mercado Pago, dentro do prazo de lá (disputa sem resposta pode virar perda do valor). Nada é decidido nem estornado aqui.";
 /** Rótulos do painel (cobrança observada). */
 export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
   linked: { title: "ligada ao pedido" },
@@ -157,7 +166,8 @@ export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; acti
   held_environment: { title: "RETIDA — ambiente (live_mode/is_test) diferente do esperado", action: "Confira a configuração (teste × produção). Nada foi aplicado ao pedido." },
   held_currency: { title: "RETIDA — moeda diferente de BRL", action: "Confira no painel do Mercado Pago. Nada foi aplicado ao pedido." },
   // R-101 (a): não existe registro manual de pagamento no pedido (CHECKOUT_PRO.md §9.1) — o texto não o promete
-  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7). Se não for aceitar, devolva por lá. Nada foi aplicado ao pedido e não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida." },
-  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Confira no painel do Mercado Pago e devolva por lá se não for aceitar. Nada foi aplicado ao pedido e não existe registro manual de pagamento." },
+  // revisão do PR #53 (MÉDIA-2): não existe "aceitar" — a cobrança retida nunca paga o pedido
+  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida). Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7) e devolva por lá. Sem a devolução, o dinheiro fica retido." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento). Confira no painel do Mercado Pago e devolva por lá. Sem a devolução, o dinheiro fica retido." },
   held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
 };
