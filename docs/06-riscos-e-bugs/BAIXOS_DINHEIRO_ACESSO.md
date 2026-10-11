@@ -49,13 +49,19 @@ de 24 h, também fica. O checkout feito COM a conta também emite essa permissã
 acesso.
 
 **Regra nova.**
-- "Sair" apaga a permissão de pedidos (`infinity_orders`), revoga a sessão de consulta de orçamentos e apaga o cookie dela.
+- "Sair" apaga a permissão de pedidos (`infinity_orders`) e o cookie da sessão de consulta de orçamentos.
+  - O cookie de consulta só vai para as páginas de `/orcamento`. Por isso, o "Sair" do cabeçalho ou de "Minha conta" normalmente
+    não o recebe e não revoga a sessão no banco.
+  - Apagar o cookie, com o `path` certo, é o que fecha o caso do computador compartilhado: sem o cookie, a sessão no servidor não
+    é usável e vence em 24 h. A revogação no banco só acontece quando o cookie chega (revisão do PR #51, achado 1).
 - O checkout feito com a conta não emite mais a permissão. O pedido abre pela sessão da conta.
 - **Efeito aceito:** quem comprou sem conta neste navegador, entrou e depois saiu, precisa do "Meus pedidos" (número + código
   por e-mail) para abrir o pedido de novo. É o lado seguro do computador compartilhado.
 
-**Teste antes.** A ação de sair, com cookies simulados, apaga a permissão de pedidos e revoga a sessão de consulta de
-orçamentos, que deixa de ser válida no banco. O checkout com a conta não grava a permissão. O E2E da conta cobre "sair e entrar".
+**Teste antes.** A ação de sair, com cookies simulados, apaga a permissão de pedidos e o cookie da consulta de orçamentos.
+Quando o cookie chega, também revoga a sessão de consulta no banco. Os cookies simulados não filtram por `path`, então o teste
+representa o "Sair" feito a partir de `/orcamento`. O checkout com a conta não grava a permissão. O E2E da conta cobre a compra
+com a conta.
 
 ## R-98 — ordem de subida no `docker-compose.prod.yml`
 **Problema.** `app` e `worker` não esperam o `migrate` terminar.
@@ -64,6 +70,24 @@ orçamentos, que deixa de ser válida no banco. O checkout com a conta não grav
 saudável.
 
 **Teste.** Um teste de configuração lê o arquivo e confere a condição nos dois serviços.
+
+## Revisão independente (PR #51, SHA `c6ef173`): PODE SEGUIR
+- **Corrigidos neste PR:**
+  - achado 1: o texto do R-96 sobre a revogação da consulta de orçamentos;
+  - achado 3: o `CHECKOUT_PRO.md` §7;
+  - achado 4: as mensagens conferidas nas asserções do R-92.
+- **Resíduos para a parte 2 dos baixos:**
+  - achado 2: merchant order sem gateway da sessão conta como "completa", raro: só com ambiente da sessão diferente do
+    configurado;
+  - achado 4: testes do R-92 para cobrança só observada, merchant order conhecida e recurso desconhecido com o gateway fora;
+  - achado 5: o teste do R-91 com espera real na trava (`raceOnOrderLock`) e a lista de estados vinda de
+    `BLOCKING_SESSION_STATES`;
+  - achado 7: a mesma corrida na cobrança direta (desligada);
+  - achado 8: o comentário do compose, `restart: "no"` no teste e a janela do R-98 no documento do R-99.
+- **Para quem fizer o merge do #38 (R-87) depois deste (achado 6):**
+  - o pedido feito sem conta e reenviado depois de entrar na conta (pedido devolvido como repetido) não abre pela sessão e fica
+    sem permissão;
+  - emitir a permissão também quando o pedido devolvido for repetido.
 
 ## Impacto e rollback
 - **Sem migration e sem mudança de tela.** As mensagens são as que já existiam.

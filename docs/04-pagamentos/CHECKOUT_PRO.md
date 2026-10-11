@@ -183,7 +183,9 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
   sessão; cobrança desconhecida com o Checkout Pro configurado → tenta o caminho da sessão (referência `INFS-…` ou merchant
   order da preferência) e, se não for do Checkout Pro **ou se não houver gateway de Checkout Pro utilizável**, segue o fluxo da
   cobrança direta exatamente como antes. `merchant_order` assinado → consulta a MO por id e descobre a sessão. Falha de
-  consulta → 500 e evento não processado (o reenvio do gateway reprocessa; efeito único).
+  consulta → 500 e evento não processado (o reenvio do gateway reprocessa; efeito único). R-92: recurso que a loja JÁ conhece
+  (cobrança ligada ou observada, merchant order observada) com o gateway do Checkout Pro indisponível, ou merchant order com
+  consulta incompleta (alguma cobrança não consultada) → também 500 e não processado, nunca 200 sem efeito.
 - **Retorno** (`/pedido/<id>/retorno-mp`): só para quem acessa o pedido (navegador que criou/comprovou, ou conta dona), com
   limite por pedido; ignora `status`/`external_reference`; `payment_id`/`preference_id` só como dicas de CONSULTA validada
   contra a sessão DESTE pedido; redireciona sempre para `/pedido/<id>?retorno=mp` (destino fixo).

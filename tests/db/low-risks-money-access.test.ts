@@ -81,7 +81,7 @@ describe("R-92 — notificação do Mercado Pago não é consumida sem efeito", 
     expect(await webhook(id)).toMatchObject({ accepted: true, processed: true });
     // credencial trocada/ausente: sem gateway utilizável (contrato K1 não provado neste teste, sem token)
     CS.setCheckoutProForTests({ gateway: null, env: ON, observed: SIM_OBSERVED, contracts: null });
-    await expect(webhook(id)).rejects.toThrow();
+    await expect(webhook(id)).rejects.toThrow(/checkout_pro_gateway_unavailable/);
     expect((await inbox(id)).at(-1)).toMatchObject({ processedAt: null });
     CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
     fake.set(id, { status: "approved", statusDetail: "accredited" });
@@ -94,7 +94,7 @@ describe("R-92 — notificação do Mercado Pago não é consumida sem efeito", 
     const id = fake.pay(o.pref, { method: "card" });
     const moId = fake.charges.get(id)!.merchantOrderId!;
     fake.chargeGetDown.add(id);
-    await expect(webhook(moId, "merchant_order")).rejects.toThrow();
+    await expect(webhook(moId, "merchant_order")).rejects.toThrow(/merchant_order_incomplete/);
     expect((await inbox(moId)).at(-1)).toMatchObject({ processedAt: null });
     fake.chargeGetDown.delete(id);
     expect(await webhook(moId, "merchant_order")).toMatchObject({ accepted: true, processed: true });
@@ -103,7 +103,7 @@ describe("R-92 — notificação do Mercado Pago não é consumida sem efeito", 
 });
 
 describe("R-96 — \"Sair\" apaga as permissões deste navegador", () => {
-  it("sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco)", async () => {
+  it("sair apaga a permissão de pedidos e o cookie da consulta de orçamentos; com o cookie presente (\"Sair\" a partir de /orcamento), revoga a sessão no banco", async () => {
     const o = await orderFor(A.id, A.email, "awaiting_payment");
     const viewer = randomBytes(32).toString("base64url");
     await db.quoteViewerSession.create({ data: { email: A.email, tokenHash: createHash("sha256").update(`quote_viewer|${viewer}`).digest("hex"), expiresAt: new Date(Date.now() + 3_600_000) } });
