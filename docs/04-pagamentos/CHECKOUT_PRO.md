@@ -291,8 +291,8 @@ preferência (aceito `[A-Za-z0-9-]`); se `collector_id` sempre vem (ausente = n�
 | `tests/db/checkout-pro-rollback.test.ts` (3) | 19 → 18 → 17 → 16 fail-closed (19 recusa com disputa aberta) e reaplicação |
 | `tests/e2e/checkout-pro.spec.ts` (4, suíte `checkout-pro`) | Checkout Pro LIGADO com gateway de TESTE: jornada desktop e celular (abrir, navegação ao Mercado Pago interceptada, retorno `approved` forjado com cobrança pendente não confirma, aprovação real confirma uma vez, replay); sessão incerta sem nova tentativa nem POST novo; painel |
 | `src/integrations/payments/mercadopago/__tests__/mp-checkout-pro.test.ts` (28) | corpo da preferência, sem retry, classificação, paginação/teto/lista incompleta, parsing estrito, minimização, hosts |
-| `src/components/store/__tests__/checkout-pro-box.test.ts` (11) | cliente nunca recebe "pagar de novo" com sessão incerta ou cobrança em andamento (R-89: viva × retida); link só quando entregue |
-| `tests/db/r89-no-second-charge.test.ts` (7) | R-89: com Pix pendente, cartão em análise ou cobrança retida, nem a página nem a reabertura entregam o link; sessão nova recusada |
+| `src/components/store/__tests__/checkout-pro-box.test.ts` (12) | cliente nunca recebe "pagar de novo" com sessão incerta ou cobrança em andamento (R-89: viva × retida); link só quando entregue |
+| `tests/db/r89-no-second-charge.test.ts` (8) | R-89: com Pix pendente, cartão em análise ou cobrança retida, nem a página nem a reabertura entregam o link; sessão nova recusada; com viva e retida juntas, vale a retida |
 
 **Mutações verificadas** (cada uma derruba ao menos um teste): guarda de regressão desligada; `charged_back → chargeback`;
 sem conferência de valor; sem conferência de conta; cobrança direta liberada com o Checkout Pro ligado; correlação ignorada;

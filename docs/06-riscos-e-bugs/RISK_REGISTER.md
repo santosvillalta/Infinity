@@ -19,7 +19,7 @@
 > Contagem acima: **todas as faixas** (original, trilho do orçamento R-51 – R-59, 71–90 e 91–110), recontada em 10/10 no PR de
 > documentação. Não entram os corrigidos ou fechados: R-03, R-05, R-12 (resolvido para o MP; o timeout do Resend fica com o
 > e-mail real, R-07 — convenção mantida desde 26C.3), R-27, R-33, R-37 (no código), R-38, R-56,
-> R-57, R-71, R-73, R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção), R-87 (implementado no PR #38; resíduo C aceito pelo dono; demais resíduos no R-105), R-88 (corrigido no PR do R-88; resíduo de bloqueio por terceiros aceito pelo dono) e R-99 (implementado no PR do R-99); saem da contagem com o merge e CI verde. Risco novo: some 1 na linha da severidade.
+> R-57, R-71, R-73, R-83, R-85, R-86 (corrigidos no PR dos bloqueios de produção), R-87 (implementado no PR #38; resíduo C aceito pelo dono; demais resíduos no R-105), R-88 (corrigido no PR do R-88; resíduo de bloqueio por terceiros aceito pelo dono) R-99 (implementado no PR do R-99) e R-89 (implementado no PR #49); saem da contagem com o merge e CI verde. Risco novo: some 1 na linha da severidade.
 
 ## Numeração de IDs — regra de coordenação (10/10/2026)
 
