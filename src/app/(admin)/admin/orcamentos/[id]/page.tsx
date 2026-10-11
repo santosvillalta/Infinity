@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, MessageCircle } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getQuote, canQuoteTransition } from "@/modules/quotes/quotes.service";
@@ -13,6 +13,10 @@ import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
 import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from "@config/maintenance";
 import { toCivilDate } from "@/lib/dates";
+import { env } from "@config/env";
+import { getSetting } from "@/modules/settings/settings.service";
+import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-notice";
+import { historyLabel } from "../labels";
 
 /** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
 const LOCKED = "cursor-not-allowed bg-ad-subtle text-ad-muted";
@@ -21,13 +25,6 @@ const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replac
 const NEXT: QuoteStatus[] = ["in_progress", "sent", "rejected", "expired"];
 const STEPS: { s: QuoteStatus; label: string }[] = [{ s: "new_", label: "Recebido" }, { s: "in_progress", label: "Em análise" }, { s: "sent", label: "Enviado" }, { s: "accepted", label: "Aceito" }, { s: "converted", label: "Virou pedido" }];
 const NEXT_LABEL: Partial<Record<QuoteStatus, string>> = { in_progress: "Começar análise", sent: "Marcar como enviado ao cliente", expired: "Marcar como expirado", rejected: "Recusar orçamento" };
-/** Histórico em linguagem humana (o código técnico fica no título, para quem precisa). */
-const HISTORY: Record<string, string> = {
-  "quote.requested": "Cliente pediu o orçamento", "quote.maintenance_requested": "Cliente pediu orçamento de manutenção", "quote.item.added": "Item adicionado",
-  "quote.item.updated": "Item alterado (quantidade/preço)", "quote.item.removed": "Item removido", "quote.terms.updated": "Condições alteradas (desconto, frete, validade, nota)",
-  "quote.converted": "Convertido em pedido", "quote.status.expired": "Expirou",
-};
-const historyLabel = (a: string) => HISTORY[a] ?? (a.startsWith("quote.status.") ? `Situação: ${quoteStatusLabels[a.slice(13)]?.label ?? a.slice(13)}` : a);
 
 /**
  * Orçamento (26A.3c — visual): etapas no topo, cliente, itens com total por linha, condições com resumo, próximos passos.
@@ -47,6 +44,10 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   // R-102: depois do "Aprovar" do cliente, valores travados (validade e nota interna continuam)
   const valuesEditable = editable && q.status !== "accepted";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
+  // B-10: mensagem pronta para o WhatsApp — "atualizado" quando o orçamento já tinha sido enviado antes deste envio
+  const sends = q.history.filter((h) => h.action === "quote.status.sent").length;
+  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, number: q.number, updated: sends > 1, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
+  const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 
   return (<div>
     <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: "Orçamentos", href: "/admin/orcamentos" }, { label: `#${q.number}` }]}
@@ -167,7 +168,18 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <Button type="submit" size="sm" variant="danger">Confirmar recusa</Button></form>
             </details>}
           </div>
+          {moves.includes("sent") && <p className="mt-2 text-xs text-ad-muted">Ao enviar, o cliente recebe um e-mail com o link do orçamento (sem valores; ele vê os valores com o código).</p>}
           {q.status === "sent" && <p className="mt-2 text-xs text-ad-muted">Aguardando resposta do cliente em /orcamento.</p>}
+          {/* B-10: situação do aviso ao cliente e o WhatsApp com a mensagem pronta (nada é enviado sozinho) */}
+          {q.status === "sent" && <div className="mt-3 grid gap-2 border-t border-ad-border pt-3 text-sm" data-testid="aviso-cliente">
+            <p className={q.notice.state === "failed" ? "text-ad-danger" : "text-ad-muted"}>
+              {q.notice.state === "sent" ? `Aviso por e-mail enviado em ${fmt(q.notice.at)}.`
+                : q.notice.state === "failed" ? "O aviso por e-mail falhou — avise pelo WhatsApp."
+                : "Aviso por e-mail não registrado para este envio."}</p>
+            {wa.href
+              ? <a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-border px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a>
+              : <p className="text-xs text-ad-warning">Avisar pelo WhatsApp: telefone não reconhecido para WhatsApp ({q.phone}).</p>}
+          </div>}
         </Section>
       </aside>
     </div>

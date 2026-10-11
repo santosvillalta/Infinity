@@ -29,6 +29,7 @@ import { customerAccount } from "@config/customer-account";
 import { quoteRequestLimits as QL, quoteRequestRate } from "@config/quotes";
 import { grantMatches, type QuoteAccess } from "./quote-access";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
+import { sendQuoteNoticeEmail } from "@/modules/notifications/notifications.service";
 
 /** Transições permitidas do orçamento (espelha o padrão da máquina de estados dos pedidos). */
 export const quoteTransitions: Record<QuoteStatus, readonly QuoteStatus[]> = {
@@ -252,6 +253,17 @@ export async function quoteCounters(user: SessionUser) {
   return Object.fromEntries(g.map((x) => [x.status, x._count._all])) as Partial<Record<QuoteStatus, number>>;
 }
 
+/** B-10: situação do aviso por e-mail do envio ATUAL (`sentAt`) — para o painel mostrar e oferecer o WhatsApp se falhou. */
+export type QuoteNoticeState = { state: "none" } | { state: "sent"; at: Date } | { state: "failed"; at: Date };
+async function quoteNoticeState(quoteId: string, sentAt: Date | null): Promise<QuoteNoticeState> {
+  if (!sentAt) return { state: "none" };
+  const iso = sentAt.toISOString();
+  const last = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: quoteId, action: { in: ["email.sent.quote_notice", "email.failed"] }, after: { path: ["sentAt"], equals: iso } },
+    orderBy: { createdAt: "desc" }, select: { action: true, createdAt: true } });
+  if (!last) return { state: "none" };
+  return last.action === "email.sent.quote_notice" ? { state: "sent", at: last.createdAt } : { state: "failed", at: last.createdAt };
+}
+
 export async function getQuote(user: SessionUser, quoteId: string) {
   requirePermission(user, "quotes.write");
   const q = await db.quote.findUnique({ where: { id: quoteId }, include: { items: { include: { offer: { select: { label: true, packQty: true } }, product: { select: { sku: true, name: true, status: true } } } }, convertedOrder: { select: { id: true, number: true, status: true } },
@@ -261,7 +273,7 @@ export async function getQuote(user: SessionUser, quoteId: string) {
   if (!q) throw new NotFoundError("Orçamento");
   const totals = await recalcQuote(quoteId);
   const history = await db.auditLog.findMany({ where: { entityType: "quote", entityId: quoteId }, orderBy: { createdAt: "desc" }, take: 30 });
-  return { ...q, number: String(q.number), totals, history, convertedOrder: q.convertedOrder ? { ...q.convertedOrder, number: String(q.convertedOrder.number) } : null };
+  return { ...q, number: String(q.number), totals, history, notice: await quoteNoticeState(quoteId, q.sentAt), convertedOrder: q.convertedOrder ? { ...q.convertedOrder, number: String(q.convertedOrder.number) } : null };
 }
 
 export const quoteItemInputSchema = z.object({
@@ -423,6 +435,8 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
     // R-73(e) (decisão do dono, 10/10): o cliente aprova sabendo o frete — nada de "a combinar" depois do "sim"
     if (quote.shippingCents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");
   }
+  // B-10: o aviso ao cliente é identificado por ESTE envio (`sentAt`); reenvio = já tinha sido enviado antes
+  const sentAt = new Date();
   await db.$transaction(async (tx) => {
     if (next === "sent") {
       // Revisão do PR #37 (A1): as checagens do envio valem SOB a trava do orçamento (a mesma do `updateQuoteTerms`) — outra
@@ -436,10 +450,15 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
       if (row.shipping_cents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");
     }
     // R-102: reabrir (→ em análise) apaga a foto dos valores aprovados; a próxima aprovação tira outra
-    const done = await tx.quote.updateMany({ where: { id: quoteId, status: quote.status }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}), ...(next === "in_progress" ? { acceptedSnapshot: Prisma.DbNull } : {}) } });
+    const done = await tx.quote.updateMany({ where: { id: quoteId, status: quote.status }, data: { status: next, ...(next === "sent" ? { sentAt } : {}), ...(next === "in_progress" ? { acceptedSnapshot: Prisma.DbNull } : {}) } });
     if (done.count !== 1) throw new ConflictError("O orçamento mudou enquanto a decisão era gravada (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
     await audit({ actorType: "user", actorId: user.id, action: `quote.status.${next}`, entityType: "quote", entityId: quoteId, before: { status: quote.status }, after: { status: next, note: note ?? null } }, tx);
   });
+  // B-10: aviso ao cliente DEPOIS de gravado o envio; falha do e-mail não desfaz nada (fica registrada e aparece no painel)
+  if (next === "sent") {
+    const notice = await sendQuoteNoticeEmail(quoteId, { sentAt, updated: quote.sentAt != null }).catch(() => ({ sent: false as const, reason: "falha no envio" }));
+    return { changed: true, status: next, notice };
+  }
   return { changed: true, status: next };
 }
 

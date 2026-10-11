@@ -33,6 +33,7 @@
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
+| | [`B-10_AVISO_ORCAMENTO_PRONTO.md`](03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md) | B-10: e-mail automático de "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp" no painel | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
 | | [`UIUX_RECOMENDACOES.md`](03-funcionalidades/UIUX_RECOMENDACOES.md) | recomendações da revisão de interface (lista de produtos, conta, Visão geral, packs, datas): impacto, falhas e rollback | referência |
