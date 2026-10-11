@@ -1,0 +1,16 @@
+◇ injected env (6) from .env.test // tip: ⌘ suppress logs { quiet: true }
+Running 11 tests using 1 worker
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+[1/11] tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece
+[2/11] tests\e2e\conta.spec.ts:96:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre)
+[3/11] tests\e2e\conta.spec.ts:114:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil
+[4/11] tests\e2e\conta.spec.ts:127:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos
+[5/11] tests\e2e\conta.spec.ts:161:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel
+[6/11] tests\e2e\conta.spec.ts:180:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar
+[7/11] tests\e2e\conta.spec.ts:252:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua
+[8/11] tests\e2e\conta.spec.ts:268:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel
+[9/11] tests\e2e\conta.spec.ts:278:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona
+[10/11] tests\e2e\conta.spec.ts:312:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis
+[11/11] tests\e2e\conta.spec.ts:324:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis
+  11 passed (56.4s)
+E2E=0

@@ -34,6 +34,8 @@
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
+| | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
+| | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
@@ -44,6 +46,8 @@
 | | [`R-33_R-57_IP_CONFIAVEL.md`](05-seguranca/R-33_R-57_IP_CONFIAVEL.md) | limites por IP só pela origem confiável (loja e login do painel) | referência |
 | | [`R-52_PRODUCAO_SEM_POLITICA_IP.md`](05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md) | produção não sobe sem a política de IP (`CLIENT_IP_SOURCE`) | referência |
 | | [`R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`](05-seguranca/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md) | texto de quem pediu o orçamento só depois do envio | referência |
+| | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |
+| | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |

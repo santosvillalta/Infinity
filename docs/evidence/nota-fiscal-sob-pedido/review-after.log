@@ -1,0 +1,133 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/orders.test.ts
+◇ injected env (7) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão
+[e-mail:dev] para=detalhe@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão
+[e-mail:dev] para=detalhe@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status
+[e-mail:dev] para=fluxo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status
+[e-mail:dev] para=fluxo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição inválida a partir de pedido não pago é recusada
+[e-mail:dev] para=naopago@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=semexpedir@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > falha no envio de e-mail não derruba a operação nem marca como enviado
+[e-mail:dev] para=falhaemail@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido e sai mesmo com as configurações da loja fora do ar (sem WhatsApp)
+[e-mail:dev] para=fiscal-config-fora@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=cancelar@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=cancelar@exemplo.com assunto=Pedido 11 cancelado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 12: reembolso iniciado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 12: reembolso concluído
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 12 estornado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=semestorno@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente
+[e-mail:dev] para=nota@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente
+[e-mail:dev] para=nota@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos
+[e-mail:dev] para=meus@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos
+[e-mail:dev] para=meus@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pedido 16 enviado
+
+ ✓ tests/db/orders.test.ts (12 tests) 8126ms
+   ✓ Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU 633ms
+   ✓ Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão 322ms
+   ✓ Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status 364ms
+   ✓ Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado 599ms
+   ✓ Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno 348ms
+   ✓ Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente 1091ms
+   ✓ Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente 311ms
+   ✓ Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos 306ms
+   ✓ Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou 392ms
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 20ms
+stdout | src/components/store/__tests__/fiscal-notice.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/components/store/__tests__/fiscal-notice.test.ts (3 tests) 16ms
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  21:52:44
+   Duration  13.90s (transform 1.02s, setup 57ms, collect 4.47s, tests 8.16s, environment 1ms, prepare 510ms)
+

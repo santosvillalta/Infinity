@@ -8,6 +8,7 @@ import { QUOTE_VIEWER_COOKIE, quoteViewerCookieOptions } from "@/modules/quotes/
 import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
 import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } from "@/modules/customers/customer-auth.service";
 import { trustedRequestIp } from "@/lib/request-ip";
+import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
 import { requestHasAllowedOrigin } from "@/lib/same-origin";
 import { seenValuesFrom } from "@/modules/quotes/quote-response-input";
 
@@ -53,7 +54,7 @@ export async function requestQuoteListCodeAction(email: string): Promise<QuoteLo
 export async function verifyQuoteListCodeAction(email: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!(await requestHasAllowedOrigin())) return { ok: false, error: BAD_ORIGIN };
   const r = await verifyQuoteListCode({ email: String(email ?? "").slice(0, 254), code: String(code ?? "").slice(0, 12) }, { ip: await trustedRequestIp() });
-  if (!r.ok) return { ok: false, error: r.reason === "limited" ? "Muitas tentativas. Aguarde alguns minutos e tente de novo." : r.reason === "closed" ? CLOSED : "Código inválido ou expirado." };
+  if (!r.ok) return { ok: false, error: r.reason === "limited" ? "Muitas tentativas. Aguarde alguns minutos e tente de novo." : r.reason === "closed" ? CLOSED : r.reason === "locked" ? CODE_LOCKED_MESSAGE : "Código inválido ou expirado." };
   (await cookies()).set(QUOTE_VIEWER_COOKIE, r.token, quoteViewerCookieOptions());
   return { ok: true };
 }

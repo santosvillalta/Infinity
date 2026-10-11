@@ -1,0 +1,33 @@
+== 1. banco descartável infinity_r99_rollback_test e migrations deste branch (4a02443)
+NOTICE:  database "infinity_r99_rollback_test" does not exist, skipping
+  Applying migration `20261028120000_access_code_failures`
+  Applying migration `20261028150000_customer_pending_signup`
+  The following migration(s) have been applied:
+  All migrations have been successfully applied.
+== 2. dado: conta confirmada com uma senha de cadastro alheio valendo
+  colunas customers.pending_signup_*: pending_signup_hash, pending_signup_until
+  registro da migration: 1
+  clientes (e-mail, tem senha): ensaio@exemplo.com true
+  marca valendo: t
+== 3. rollback (atômico) → colunas e registro somem; a conta e a senha dela ficam
+  saída do psql: 0
+  colunas customers.pending_signup_*: (não existem)
+  registro da migration: 0
+  clientes (e-mail, tem senha): ensaio@exemplo.com true
+== 4. rollback de novo (idempotente: IF EXISTS)
+  psql: NOTICE:  column "pending_signup_hash" of relation "customers" does not exist, skipping
+  psql: NOTICE:  column "pending_signup_until" of relation "customers" does not exist, skipping
+  saída do psql: 0
+  colunas customers.pending_signup_*: (não existem)
+  registro da migration: 0
+  clientes (e-mail, tem senha): ensaio@exemplo.com true
+== 5. reaplicar (migrate deploy) → colunas voltam vazias (a marca era temporária)
+  Applying migration `20261028150000_customer_pending_signup`
+  The following migration(s) have been applied:
+  All migrations have been successfully applied.
+  colunas customers.pending_signup_*: pending_signup_hash, pending_signup_until
+  registro da migration: 1
+  clientes (e-mail, tem senha): ensaio@exemplo.com true
+  marca depois de reaplicar: (vazia)
+== 6. banco descartável apagado
+  ok

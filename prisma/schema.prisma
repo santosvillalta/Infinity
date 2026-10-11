@@ -341,6 +341,10 @@ model Customer {
   emailVerifiedAt   DateTime?          @map("email_verified_at") @db.Timestamptz
   /// última troca/redefinição da senha (Argon2id em `passwordHash`)
   passwordChangedAt DateTime?          @map("password_changed_at") @db.Timestamptz
+  /// R-99: senha do ÚLTIMO cadastro com este e-mail (Argon2id), válida até `pendingSignupUntil` — o login com ela responde
+  /// "Falta confirmar seu e-mail", igual ao e-mail novo. Apagada ao confirmar, redefinir ou entrar com a senha certa.
+  pendingSignupHash  String?            @map("pending_signup_hash")
+  pendingSignupUntil DateTime?          @map("pending_signup_until") @db.Timestamptz
   /// 26A: última vez que o cliente abriu a LISTA do atendimento (apaga o indicador global; o "não lido" de cada conversa é separado)
   supportInboxSeenAt DateTime?         @map("support_inbox_seen_at") @db.Timestamptz
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
@@ -1657,6 +1661,18 @@ model QuoteViewerSession {
 
   @@index([email])
   @@map("quote_viewer_sessions")
+}
+
+/// R-88: tentativa ERRADA de código (teto por e-mail e finalidade em 24 h). Só o HMAC do e-mail — nunca o e-mail.
+model AccessCodeFailure {
+  id          BigInt   @id @default(autoincrement())
+  subjectHash String   @map("subject_hash") @db.Char(64)
+  purpose     String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([subjectHash, purpose, createdAt])
+  @@index([createdAt])
+  @@map("access_code_failures")
 }
 
 /// SEC-01: marca transitória — cada validação de código de orçamento insere e apaga uma linha na mesma transação (todo

@@ -13,6 +13,7 @@ import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
+import { FiscalNotice } from "@/components/store/fiscal-notice";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -67,6 +68,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <div className="flex justify-between gap-3"><dt>Entrega · {shipping?.displayName ?? "A combinar"}</dt><dd className="tabular-nums">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-semibold tabular-nums">{formatBRL(order.totalCents)}</dd></div>
       </dl>
+      <FiscalNotice whatsappUrl={contact.whatsappUrl} className="mt-4 border-t border-st-line pt-4" />
     </section>
 
     <section aria-labelledby="entrega-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
