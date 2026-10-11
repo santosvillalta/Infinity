@@ -132,7 +132,8 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
-2. **R-73 — frete antes do envio:** exigir o frete definido antes de ENVIAR o orçamento? (hoje só a conversão exige).
+2. ~~**R-73 — frete antes do envio**~~ — **decidido (10/10, ~22:00 UTC): "sim exigir o frete antes de enviar o orçamento"**;
+   implementado no PR do R-73(e) ([`R-73E_FRETE_ANTES_DO_ENVIO.md`](../03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md)).
 3. **B-10 — e-mail de "orçamento pronto":** criar o e-mail automático no envio, ou mudar o texto da tela que o promete.
 4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de
    teste (`RODAR_LOCAL.md`, integrado no PR #27).

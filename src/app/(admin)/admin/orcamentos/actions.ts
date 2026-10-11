@@ -6,6 +6,7 @@ import { fromDecimal } from "@/lib/money";
 import { addQuoteItem, updateQuoteItem, removeQuoteItem, updateQuoteTerms, changeQuoteStatus, convertQuoteToOrder } from "@/modules/quotes/quotes.service";
 import { seenQuoteStatus as seen } from "@/modules/quotes/quote-admin-input";
 import type { QuoteStatus } from "@/generated/prisma/enums";
+import { endOfStoreDay } from "@/lib/dates";
 
 const money = (v: FormDataEntryValue | null) => (v && String(v).trim() ? fromDecimal(String(v)) : null);
 const done = (id: string, r: { error?: string }) => { revalidatePath(`/admin/orcamentos/${id}`); revalidatePath("/admin/orcamentos"); redirect(`/admin/orcamentos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : "?ok=1"}`); };
@@ -26,7 +27,7 @@ export async function termsAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
   done(id, await runAdminAction(async (u) => {
     const valid = String(fd.get("validUntil") ?? "").trim();
-    await updateQuoteTerms(u, id, { discountCents: money(fd.get("discount")) ?? 0, shippingCents: money(fd.get("shipping")), validUntil: valid ? new Date(`${valid}T23:59:00-03:00`) : undefined, adminNotes: fd.get("adminNotes") || null }, seen(fd));
+    await updateQuoteTerms(u, id, { discountCents: money(fd.get("discount")) ?? 0, shippingCents: money(fd.get("shipping")), validUntil: valid ? endOfStoreDay(valid) : undefined, adminNotes: fd.get("adminNotes") || null }, seen(fd));
   }));
 }
 export async function statusAction(fd: FormData) {
