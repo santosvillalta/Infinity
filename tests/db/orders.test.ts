@@ -174,17 +174,21 @@ describe("Etapa 15 — pedidos", () => {
     expect((await sendOrderEmail(o.orderId, "order_placed")).sent).toBe(true);
   });
 
-  it("\"Pedido recebido\" leva a nota fiscal sob pedido e sai mesmo com as configurações da loja fora do ar (sem WhatsApp)", async () => {
-    const email = "fiscal-config-fora@exemplo.com";
-    contactDown.on = true;
+  it("\"Pedido recebido\" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp)", async () => {
+    const placed = (email: string) => mailer.sent.filter((x) => x.to === email && /recebido/.test(x.subject)).at(-1);
+    await updateSetting(admin, "store.whatsapp_number", "+55 11 91234-5678");
     try {
+      await novoPedido("fiscal-config-no-ar@exemplo.com", false);
+      expect(placed("fiscal-config-no-ar@exemplo.com")?.text).toContain("pelo WhatsApp (https://wa.me/5511912345678)");
+      contactDown.on = true;
+      const email = "fiscal-config-fora@exemplo.com";
       const o = await novoPedido(email, false);
-      const m = mailer.sent.filter((x) => x.to === email && /recebido/.test(x.subject)).at(-1);
+      const m = placed(email);
       expect(m?.text).toContain("Nota fiscal: emitimos quando você solicitar.");
       expect(m?.text).toContain("/institucional/contato");
-      expect(m?.text).not.toMatch(/WhatsApp|wa\.me/);
+      expect(m?.text).not.toMatch(/WhatsApp|wa\.me/);   // o número EXISTE nas configurações: só a falha de leitura o tira
       expect(await db.auditLog.count({ where: { entityId: o.orderId, action: "email.sent.order_placed" } })).toBe(1);
-    } finally { contactDown.on = false; }
+    } finally { contactDown.on = false; await updateSetting(admin, "store.whatsapp_number", "[CONFIGURAR_WHATSAPP]"); }
   });
 
   it("cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente", async () => {

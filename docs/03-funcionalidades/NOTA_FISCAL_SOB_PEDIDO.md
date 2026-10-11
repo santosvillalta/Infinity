@@ -54,12 +54,17 @@ achado:
 |---|---|---|---|
 | 1 | MÉDIA | no checkout, "página de Atendimento" abria na MESMA aba: o cliente perdia o pedido em andamento | **corrigido**: `FiscalNotice` com `newTab` no checkout (`target="_blank" rel="noopener"` + "(abre em nova aba)" para leitor de tela); na página do pedido, mesma aba. Teste do componente (`src/components/store/__tests__/fiscal-notice.test.ts`) e asserção no E2E do checkout |
 | 2 | MÉDIA | `storeContact()` fora do `try/catch` do envio: configurações fora do ar calavam o "Pedido recebido" sem rastro | **corrigido**: `storeContact().catch(() => null)` — o e-mail sai sem o WhatsApp, com a página de Atendimento. Teste de banco em `tests/db/orders.test.ts` (configurações lançando → e-mail enviado, sem WhatsApp, `email.sent.order_placed` uma vez) |
-| 3 | BAIXA | cobertura: colocação nas telas, fiação do e-mail, `esc` e HTML dos outros avisos sem teste | **corrigido**: E2E (aviso na revisão e na página do pedido), teste de banco (item 2), teste do `esc` com `&`, `"` e `<`, HTML dos outros avisos sem a linha |
+| 3 | BAIXA | cobertura: colocação nas telas, fiação do e-mail, `esc` e HTML dos outros avisos sem teste | **parcial**: E2E (aviso na revisão e na página do pedido), teste de banco com o WhatsApp configurado e com as configurações fora do ar, teste do `esc` com `&`, `"` e `<`, HTML dos outros avisos sem a linha. O bloco da página de Atendimento segue sem teste → PR dos baixos |
 | 4 | BAIXA | link do WhatsApp sem aviso de nova aba para leitor de tela; dois links próximos no celular | **corrigido** o aviso de nova aba; o espaçamento no celular fica para o PR dos baixos (muda a tela: aprovação do dono) |
 | 5 | BAIXA | o texto diz "página de Atendimento" e a página se chama "Contato" | **PR dos baixos** (título da página: aprovação do dono) |
 | 6 | BAIXA | bloco do Atendimento escrito à mão (só o final vem da fonte única); sem WhatsApp e sem e-mail, o visitante fica sem canal | **registrado**: no lançamento, ao menos WhatsApp ou e-mail configurado (`LAUNCH_READINESS.md`, G-SUPPORT) |
 | 7 | BAIXA | R-39 sem menção ao aviso; o conteúdo jurídico depende do dono/contador | **corrigido**: linha no R-39 (o aviso NÃO fecha o R-39; a trava `FISCAL` continua); a confirmação do Sebrae segue com o dono |
 | 8 | BAIXA | `orderEmailBody` no `notifications.service` faz o teste "sem banco" importar o banco; comentário do `seo.service` | comentário **corrigido**; mover o corpo do e-mail para módulo puro fica para o PR dos baixos |
+
+**Conferência do delta `a8f417b..f99cbce` (Sonnet 5.5):** APROVADO COM RISCO RESIDUAL DOCUMENTADO (comentário no PR #35).
+3 BAIXA: cobertura do caso com WhatsApp configurado (**corrigido**: teste de banco com o número configurado) e do bloco do
+Atendimento (PR dos baixos); a falha de leitura das configurações não deixa rastro (um aviso no log só com o nome do erro →
+PR dos baixos); os itens do PR dos baixos entram na fila do `CURRENT_STATE.md` no PR do R-88 (#34, item 11).
 
 Evidência: `docs/evidence/nota-fiscal-sob-pedido/review-before.log` (o teste de banco e o do componente falham no `a8f417b`)
 e `review-after.log` (19/19).
