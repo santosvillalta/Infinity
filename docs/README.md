@@ -60,7 +60,7 @@
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
-| | [`BAIXOS_PARTE_3.md`](06-riscos-e-bugs/BAIXOS_PARTE_3.md) | baixos, parte 3: sobras das revisões de #43, #48 e #49 (rodada 1) e de #51, #52 e #53 (rodada 2) | vivo até o merge |
+| | [`BAIXOS_PARTE_3.md`](06-riscos-e-bugs/BAIXOS_PARTE_3.md) | baixos, parte 3: sobras das revisões de #43, #48, #49 e #54 e da revisão do #57 (rodada 1) e de #51, #52 e #53 (rodada 2) | vivo até o merge |
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |

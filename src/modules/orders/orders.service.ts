@@ -152,7 +152,7 @@ export const REFUND_FULFILLMENT_BLOCK = "Há estorno do pagamento deste pedido q
 
 /**
  * Barreiras de EXPEDIÇÃO por dinheiro (R-38 e Checkout Pro) — LEITURA ÚNICA: `changeOrderStatus` e `registerShipment` (com o
- * pedido travado) e o topo do pedido no painel (`orderMoneyAttention`, só leitura) leem por aqui, para o botão do topo e o
+ * pedido travado) e o topo do pedido no painel (`orderMoneyAttention`, sem gravar; transação curta com limite de espera) leem por aqui, para o botão do topo e o
  * bloqueio nunca divergirem (revisão do PR #54, MÉDIA-1). Códigos das funções do banco; `null` = não barra.
  */
 export async function orderFulfillmentBlocks(tx: Tx | typeof db, orderId: string) {

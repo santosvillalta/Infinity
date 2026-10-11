@@ -94,7 +94,8 @@ registrada para depois. Só documentação.
   - **Por que não recusar o cancelamento agora:** sem o estado "retida resolvida" (R-112), uma retida já devolvida no
     Mercado Pago continua "retida" para sempre; recusar o cancelamento deixaria o pedido sem saída. A recusa (condição) fica
     para quando o R-112 fechar. Também evita mexer em `cancelOrderPayment`, que o #51 (aberto) altera.
-  - **Fecha** com o texto (este PR, "sim" do dono nas capturas) e a condição depois do R-112.
+  - **Fecha** com o texto (este PR, "sim" do dono nas capturas) e a **recusa estreita** (revisão do PR #57: recusar só com
+    retida que não esteja `refunded`, `rejected` nem `cancelled`), depois do merge do #51 — não precisa esperar o R-112.
 - **R-115 (resíduo 3, anterior ao #54):** o aviso A-10 "Estorne no painel do Mercado Pago" aparece também com disputa aberta.
   Se o Mercado Pago permite estornar um pagamento em mediação, e o que isso faz com o desfecho, é **DEPENDÊNCIA DE
   HOMOLOGAÇÃO**. **Fecha** na homologação (etapa 2), com o texto ajustado ao que o Mercado Pago fizer.

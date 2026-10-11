@@ -72,7 +72,7 @@ export const ADMIN_ACTIONS = {
   // externos que não se desfazem (e-mail ao cliente, cobrança Pix/boleto cancelada no gateway, reserva liberada) →
   // o registro não volta; o efeito se COMPENSA com um novo pedido.
   "cancellation.execute": { label: "Cancelar pedido não pago", cls: "sensitive", reversibility: "compensable", undo: "O pedido cancelado não volta (o cliente já foi avisado e a cobrança foi cancelada no gateway). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo.",
-    customer: "Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer.", operation: "Libera a reserva de estoque (mercadoria não saiu).", money: "Nenhum: o pedido não foi pago.", permission: "orders.status" },
+    customer: "Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer.", operation: "Libera a reserva de estoque (mercadoria não saiu).", money: "Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão).", permission: "orders.status" },
   "after_sales.decide": { label: "Decidir solicitação de pós-venda", cls: "sensitive", reversibility: "reversible_until", undo: "Pode reconsiderar enquanto nenhum efeito (estorno, devolução, cancelamento) tiver sido executado.",
     customer: "Cliente recebe e-mail com a decisão.", operation: "Nada é executado sozinho: cancelar/devolver/estornar são ações separadas.", money: "Nenhum direto.", permission: "orders.status" },
   // ------------------------------------------------------------------ atendimento

@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HELD_CHARGE_CANCEL } from "../checkout-pro";
+import { ADMIN_ACTIONS } from "../admin-actions";
 
 const pedido = readFileSync("src/app/(admin)/admin/pedidos/[id]/page.tsx", "utf8");
 const posVenda = readFileSync("src/app/(admin)/admin/pos-venda/[id]/page.tsx", "utf8");
@@ -38,5 +39,14 @@ describe("pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57)", (
     expect(posVenda).toMatch(/warning=\{heldCharge \? HELD_CHARGE_CANCEL\.notice : undefined\}/);
     expect(posVenda).toMatch(/description=\{heldCharge \? "Cancela a cobrança pendente e libera a reserva de estoque\." : "Cancela a cobrança pendente e libera a reserva de estoque\. Não envolve dinheiro\."\}/);
     expect(posVenda).toMatch(/\{heldCharge \? `Pedido ainda não pago: cancelar é uma ação da operação\. \$\{HELD_CHARGE_CANCEL\.notice\}` : "Pedido ainda não pago: cancelar é uma ação da operação \(não envolve dinheiro\)\."\}/);
+  });
+});
+
+describe("pós-venda — o painel de impacto do \"Executar cancelamento\" (achado na captura da revisão do #57)", () => {
+  it("\"No financeiro\" não diz mais só \"Nenhum: o pedido não foi pago\": avisa que a cobrança retida (se houver) não é devolvida por este botão", () => {
+    const money = ADMIN_ACTIONS["cancellation.execute"].money;
+    expect(money).not.toBe("Nenhum: o pedido não foi pago.");
+    expect(money).toMatch(/retida no Mercado Pago/);
+    expect(money).toMatch(/não é devolvida por este botão/);
   });
 });

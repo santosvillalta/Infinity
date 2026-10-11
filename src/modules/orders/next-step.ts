@@ -44,7 +44,8 @@ export type NextStepInput = {
 /**
  * Topo do pedido no painel. Lado seguro primeiro: pendência de DINHEIRO (exceção de pagamento, pagamento sem resultado
  * confirmado, disputa, cobrança retida, estorno sem resultado confirmado, barreira de estorno) e pedido de cancelamento do
- * cliente vêm ANTES de preparar/expedir — o topo manda conferir, nunca "aguardar" nem "seguir" por suposição. "Aguardando
+ * cliente vêm ANTES de preparar/expedir — o topo manda conferir (dois casos de resultado não confirmado ainda caem no texto
+ * normal: sessão do Checkout Pro `unknown`/`creating` e estorno `processing` recente — UIUX_FOTOS_CONTA_PROXIMA_ACAO.md). "Aguardando
  * pagamento" só informa — nenhum botão leva a cobrar de novo. Pedido encerrado sem pendência → `null`.
  */
 export function orderNextStep(o: NextStepInput): NextStep | null {
