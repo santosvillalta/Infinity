@@ -88,3 +88,14 @@ Pro continuam exigindo o frete). Comentário no PR #37. Destino:
   mesmo padrão (`toISOString().slice(0, 10)`, efeito menor: só o valor inicial do filtro) → PR dos baixos.
 - **Alinhamento de "Condições":** os campos alinhados pelo topo (a dica do frete fica embaixo e não empurra o campo). Captura
   nova desse trecho para o dono.
+
+## Conferência do delta `5ada89d..5757976` (Opus 5.5)
+Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (comentário no PR #37). Destino:
+
+| # | Achado | Destino |
+|---|---|---|
+| B1 | sobrava um recálculo do total FORA da trava (pré-checagem do envio): numa corrida recusada, o total guardado ficava com o frete antigo até a próxima abertura; e o teste do A1 esperava nesse recálculo, não no `FOR UPDATE` | **corrigido**: a pré-checagem ficou só de leitura; o teste do A1 passa a esperar na trava da linha (mutação: sem o `FOR UPDATE`, o teste falha — o orçamento chega a "enviado" sem frete) |
+| — | `getQuote` (abrir o orçamento no painel) também recalcula e grava o total fora da trava (anterior a este PR; sem efeito em dinheiro — a conversão recalcula sob trava) | **PR dos baixos** |
+| — | o fuso `-03:00` está fixo (`endOfStoreDay`): seguro sem horário de verão (desde 2019); se voltar, o teste de ida e volta falha e avisa | **limitação aceita**, registrada |
+| B2 | "Salvar condições" na altura do rótulo "Nota interna" no computador | captura conferida e aprovada pela coordenação; ajuste opcional no PR dos baixos |
+| B3 | o E2E alterado nunca rodou (CI parado) | condição do merge: CI verde |

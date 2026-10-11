@@ -399,9 +399,10 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
   if (opts.expectedFrom && opts.expectedFrom !== quote.status) throw new ConflictError("O orçamento mudou desde que você abriu a página (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
   if (!canQuoteTransition(quote.status, next)) throw new ConflictError(`Não é possível ir de "${quote.status}" para "${next}".`, "status");
   if (next === "sent") {
-    const totals = await recalcQuote(quoteId);
+    // pré-checagem SÓ DE LEITURA (resposta rápida); as checagens que valem — e o recálculo do total — são as de dentro da
+    // transação, sob a trava (conferência do delta do PR #37, B1: nada é gravado fora da trava)
     if (quote.items.length === 0) throw new ValidationError("Orçamento sem itens.", "items");
-    if (totals.pendingItems > 0) throw new ValidationError("Há itens sem preço definido.", "items");
+    if (quote.items.some((i) => i.unitPriceCents == null)) throw new ValidationError("Há itens sem preço definido.", "items");
     if (!quote.validUntil || quote.validUntil <= new Date()) throw new ValidationError("Defina uma validade futura antes de enviar.", "validUntil");
     // R-73(e) (decisão do dono, 10/10): o cliente aprova sabendo o frete — nada de "a combinar" depois do "sim"
     if (quote.shippingCents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");

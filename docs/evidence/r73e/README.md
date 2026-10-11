@@ -16,4 +16,4 @@ referência. Caminhos locais trocados por `<repo>`.
 - `review-before.log`: os testes novos rodando no `5ada89d` → **4 falhas**: a corrida das duas abas (o envio passava com o
   frete apagado), a auditoria do frete apagado (registrava o valor anterior) e os 2 da data (helper inexistente; o campo do
   painel usava o dia em UTC).
-- `review-after.log`: depois das correções → as 9 suítes de orçamento + os testes de data: **117/117**.
+- `review-after.log`: depois das correções → os 12 arquivos (9 suítes de orçamento + os testes de data): **117/117**.
