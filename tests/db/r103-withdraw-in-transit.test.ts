@@ -36,7 +36,7 @@ async function inTransit(email: string, customerId: string | null, delivered = f
   if (delivered) await changeOrderStatus(admin, o.orderId, "delivered");
   return o;
 }
-const desistir = (orderId: string, access = grant(orderId)) => AS.createAfterSalesRequestFromOrderLink(access, orderId, { type: "return", reason: "changed_mind" });
+const desistir = (orderId: string, access = grant(orderId), reason = "changed_mind") => AS.createAfterSalesRequestFromOrderLink(access, orderId, { type: "return", reason });
 
 beforeAll(async () => { await truncateAll(); await setupStore(); setEmailSenderForTests(mailer); });
 beforeEach(() => { mailer.sent.length = 0; });
@@ -61,6 +61,7 @@ describe("R-103 — desistir com o pedido a caminho", () => {
     const o = await inTransit(email, id);
     const [a, b] = await Promise.all([1, 2].map(() => AS.createAfterSalesRequest(id, { orderNumber: String(o.orderNumber), type: "return", reason: "changed_mind" })));
     expect(new Set([a.id, b.id]).size).toBe(1);
+    expect([a.beforeDelivery, b.beforeDelivery]).toEqual([true, true]);            // a que já existia também volta marcada
     expect(await db.afterSalesRequest.count({ where: { orderId: o.orderId, type: "return" } })).toBe(1);
   });
 
@@ -78,6 +79,45 @@ describe("R-103 — desistir com o pedido a caminho", () => {
     expect(await db.afterSalesRequest.count({ where: { orderId: o.orderId } })).toBe(0);
     const v = await AS.orderLinkAfterSalesView(grant(o.orderId), o.orderId);
     expect(v!.ret).toMatchObject({ allowed: true, beforeDelivery: true });       // continua podendo desistir com motivo válido
+    // os motivos de desistência são aceitos (cada pedido aceita uma devolução ativa: um pedido por motivo)
+    for (const reason of ["incompatible", "other"]) {
+      const p = await inTransit(`r103-motivo-${reason}@exemplo.com`, null);
+      expect(await desistir(p.orderId, grant(p.orderId), reason)).toMatchObject({ status: "created", beforeDelivery: true });
+    }
+  });
+
+  it("revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em \"Desistir\"", async () => {
+    const o = await inTransit("r103-estornado@exemplo.com", null);
+    // o estado que o estorno confirmado deixa (`reconcileOrderForPayment`: enviado → estornado); o envio continua "postado"
+    await db.order.update({ where: { id: o.orderId }, data: { status: "refunded" } });
+    const v = await AS.orderLinkAfterSalesView(grant(o.orderId), o.orderId);
+    expect(v!.ret.allowed).toBe(false);
+    expect(v!.ret.beforeDelivery).toBeFalsy();
+    expect(v!.cancel.reason ?? "").not.toMatch(/Desistir/);
+    await expect(desistir(o.orderId)).rejects.toThrow();
+    expect(await db.afterSalesRequest.count({ where: { orderId: o.orderId } })).toBe(0);
+  });
+
+  it("revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda \"enviado\") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega", async () => {
+    const troca = await inTransit("r103-rastreio-troca@exemplo.com", null);
+    const desist = await inTransit("r103-rastreio-desist@exemplo.com", null);
+    for (const o of [troca, desist]) await db.shipment.updateMany({ where: { orderId: o.orderId }, data: { status: "delivered", deliveredAt: new Date(Date.now() - 60_000) } });
+    const v = await AS.orderLinkAfterSalesView(grant(troca.orderId), troca.orderId);
+    expect(v!.ret).toMatchObject({ allowed: true }); expect(v!.ret.beforeDelivery).toBeFalsy();
+    const r1 = await desistir(troca.orderId, grant(troca.orderId), "exchange");
+    const r2 = await desistir(desist.orderId, grant(desist.orderId), "changed_mind");
+    expect([r1.beforeDelivery, r2.beforeDelivery]).toEqual([false, false]);
+    for (const email of ["r103-rastreio-troca@exemplo.com", "r103-rastreio-desist@exemplo.com"]) {
+      const m = mailer.sent.filter((x) => x.to === email).at(-1);
+      expect(m?.subject).not.toMatch(/desistência/i);
+      expect(m?.text).not.toContain(TEXTO);
+    }
+    for (const o of [troca, desist]) await changeOrderStatus(admin, o.orderId, "delivered");   // a equipe confirma depois
+    const list = await AS.listAfterSales(admin, {});
+    for (const id of [r1.id, r2.id]) {
+      expect(list.items.find((i) => i.id === id)).toMatchObject({ beforeDelivery: false });
+      expect(await AS.getAfterSales(admin, id)).toMatchObject({ beforeDelivery: false });
+    }
   });
 
   it("painel: \"pedida antes da entrega\" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada", async () => {

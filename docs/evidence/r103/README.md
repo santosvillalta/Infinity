@@ -17,3 +17,13 @@ Capturas (computador e celular) ficam com a coordenação, para a aprovação do
 4. confirmação com o texto definido;
 5. lista do painel com o selo "Pedida antes da entrega";
 6. detalhe com a nota da equipe.
+
+## Correções da revisão independente (PR #48, SHA `ecc11da`)
+| Arquivo | O que mostra |
+|---|---|
+| `review-before.log` | Testes novos dos achados M-1, M-2 e B-1, rodados no código revisado. **4 falham**: M-1 (pedido estornado com envio postado ainda oferece desistência) e M-2 (devolução normal depois da entrega pelo rastreio recebe o e-mail de desistência), no modelo e no banco. No banco, o caso M-1 foi refeito simulando direto o estado "estornado": o estorno manual de teste fica retido sem prova, que é o comportamento do R-38. |
+| `review-after.log` | Depois das correções, uma suíte por vez: modelo 9/9, R-103 7/7, R-87 19/19, delta do R-87 4/4, pós-venda 10/10, conta 17/17, devoluções 20/20, endurecimento 11/11. |
+| `review-e2e.log` | `pos-compra` + `conta` no build de produção local, 16/16. |
+
+As capturas da rodada 2 (formulário com "Fale com o atendimento"; painel com "estornar quando voltar" e a nota nova) ficam com
+a coordenação.

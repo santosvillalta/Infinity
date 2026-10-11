@@ -40,6 +40,7 @@ export function AfterSalesActions({ orderNumber, cancel, ret, reasons, submit: s
       <h3 id={`${fid}-t`} className="font-semibold">{withdraw ? WITHDRAW_IN_TRANSIT.title : `Solicitar ${kind}`}</h3>
       <p className="mt-1 text-sm text-st-muted">{withdraw ? WITHDRAW_IN_TRANSIT.intro : <>A solicitação vai para análise da nossa equipe. {open === "cancel" ? "Nada é cancelado ou estornado automaticamente." : "Não envie o produto antes de receber as instruções por e-mail."}</>}</p>
       {open === "return" && ret.note && <p className="mt-2 rounded-lg bg-st-soft px-3 py-2 text-sm">{ret.note}</p>}
+      {withdraw && <p className="mt-2 text-sm">{WITHDRAW_IN_TRANSIT.receivedHelp} <Link href="/institucional/contato" className="font-medium underline underline-offset-2">Fale com o atendimento</Link>.</p>}
       <fieldset className="mt-3"><legend className="text-sm font-medium">Motivo</legend>
         <div className="mt-2 grid gap-1">{reasons[open].filter((r) => !withdraw || (WITHDRAW_IN_TRANSIT.reasons as readonly string[]).includes(r.code)).map((r) => (<label key={r.code} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-st-soft">
           <input type="radio" name="reason" value={r.code} checked={reason === r.code} onChange={() => setReason(r.code)} className="h-4 w-4" />{r.label}</label>))}</div>

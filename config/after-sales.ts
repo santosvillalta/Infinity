@@ -40,7 +40,12 @@ export const WITHDRAW_IN_TRANSIT = {
   next: "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar.",
   emailType: "Desistência (devolução)",
   badge: "Pedida antes da entrega",
-  teamNote: "O cliente desistiu com o pedido a caminho. Se for possível, tente interceptar ou recusar a entrega com a transportadora; se não, autorize a devolução quando o pedido chegar.",
+  teamNote: "O cliente desistiu com o pedido a caminho. Confira no rastreio se ele já foi entregue. Se for possível, tente interceptar ou recusar a entrega com a transportadora; se não, autorize a devolução quando o pedido chegar, mandando ao cliente um código de postagem pago pela loja — nunca peça para ele pagar o frete de volta.",
+  /** Revisão do PR #48 (M-3): o dinheiro sai quando o produto volta — o mesmo que o cliente lê (nunca sem prova). */
+  withdrawalBadge: "Arrependimento — estornar quando voltar",
+  refundHint: "Desistência com o pedido a caminho: devolva o valor integral, inclusive o frete pago na compra, quando o produto voltar à loja ou a transportadora confirmar a devolução ao remetente (no Checkout Pro, pelo painel do Mercado Pago). Nada é estornado automaticamente.",
+  /** Revisão do PR #48 (M-4): sem a confirmação da entrega, quem já recebeu com defeito não deve virar "desistência". */
+  receivedHelp: "Já recebeu e o produto veio com defeito ou diferente do pedido?",
   cancelPosted: "O pedido já foi postado: use “Desistir da compra”.",
   /** Motivos de DESISTÊNCIA antes de receber: sem "chegou danificado"/"recebi um produto diferente" (só depois de receber) nem troca (não é desistência). */
   reasons: ["changed_mind", "incompatible", "other"],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterSalesBanner, canRequest, publicHistory, requestedBeforeDelivery, trackingUrl } from "../after-sales-model";
+import { afterSalesBanner, canRequest, firstDelivery, publicHistory, requestedBeforeDelivery, trackingUrl } from "../after-sales-model";
 import { nextInfo, steps, timeline, type ViewInput } from "@/modules/customers/order-view";
 
 const base = { shipmentStatus: null, deliveredAt: null, active: [] as { type: string; status: string }[] };
@@ -29,12 +29,29 @@ describe("elegibilidade (só quando dá para PEDIR — nunca aprova nada)", () =
     expect(canRequest("cancel", { ...base, status: "shipped" }).reason).toMatch(/Desistir da compra/);
     expect(canRequest("cancel", { ...base, status: "preparing", shipmentStatus: "posted" }).reason).toMatch(/Desistir da compra/);
   });
-  it("R-103: \"pedida antes da entrega\" é derivada — criada antes da data de entrega, ou pedido ainda não entregue", () => {
+  it("R-103 (revisão do PR #48, M-1): pedido estornado, cancelado ou não pago com envio postado NÃO oferece desistência", () => {
+    for (const status of ["refunded", "cancelled", "awaiting_payment"] as const) {
+      for (const shipmentStatus of ["posted", "in_transit"]) {
+        expect(canRequest("return", { ...base, status, shipmentStatus })).toMatchObject({ allowed: false });
+        expect(canRequest("return", { ...base, status, shipmentStatus }).beforeDelivery).toBeFalsy();
+        expect(canRequest("cancel", { ...base, status, shipmentStatus }).reason ?? "").not.toMatch(/Desistir/);
+      }
+    }
+  });
+  it("R-103: \"pedida antes da entrega\" é derivada — criada antes da PRIMEIRA data de entrega (envio ou pedido), só com motivo de desistência", () => {
     const d = (s: string) => new Date(s);
-    expect(requestedBeforeDelivery("return", d("2026-10-10T10:00:00Z"), null)).toBe(true);
-    expect(requestedBeforeDelivery("return", d("2026-10-10T10:00:00Z"), d("2026-10-12T10:00:00Z"))).toBe(true);
-    expect(requestedBeforeDelivery("return", d("2026-10-13T10:00:00Z"), d("2026-10-12T10:00:00Z"))).toBe(false);
-    expect(requestedBeforeDelivery("cancel", d("2026-10-10T10:00:00Z"), null)).toBe(false);
+    const req = (createdAt: string, reason = "changed_mind", type = "return") => ({ type, reason, createdAt: d(createdAt) });
+    expect(requestedBeforeDelivery(req("2026-10-10T10:00:00Z"), null)).toBe(true);
+    expect(requestedBeforeDelivery(req("2026-10-10T10:00:00Z"), d("2026-10-12T10:00:00Z"))).toBe(true);
+    expect(requestedBeforeDelivery(req("2026-10-13T10:00:00Z"), d("2026-10-12T10:00:00Z"))).toBe(false);
+    expect(requestedBeforeDelivery(req("2026-10-10T10:00:00Z", "changed_mind", "cancel"), null)).toBe(false);
+    // revisão do PR #48 (M-2): troca, danificado e produto diferente nunca são desistência a caminho
+    for (const reason of ["exchange", "damaged", "wrong_product"]) expect(requestedBeforeDelivery(req("2026-10-10T10:00:00Z", reason), null)).toBe(false);
+    // a entrega pelo rastreio (envio) vale mesmo que o pedido só seja marcado "entregue" depois
+    const envio = d("2026-10-11T10:00:00Z"); const pedido = d("2026-10-14T10:00:00Z");
+    expect(firstDelivery(pedido, envio)).toEqual(envio);
+    expect(firstDelivery(null, undefined)).toBeNull();
+    expect(requestedBeforeDelivery(req("2026-10-12T10:00:00Z"), firstDelivery(pedido, envio))).toBe(false);
   });
   it("já existe solicitação ativa do mesmo tipo → não mostra de novo", () => {
     expect(canRequest("cancel", { ...base, status: "paid", active: [{ type: "cancel", status: "under_review" }] }).allowed).toBe(false);

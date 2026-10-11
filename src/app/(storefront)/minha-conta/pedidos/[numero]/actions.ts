@@ -26,7 +26,7 @@ export async function requestAfterSalesAction(input: { orderNumber: string; type
     // R-103: desistência com o pedido a caminho → o texto definido; demais casos, a mensagem de sempre (no componente)
     if (r.beforeDelivery) {
       const next = afterSalesNextStep("return", { whatsappUrl: null, email: null, supportUrl: "" }, false, true).next;
-      return { ok: true, existing: r.status === "existing", message: r.status === "existing" ? `Você já tinha uma desistência registrada — ela continua valendo. ${next}` : `${next} A confirmação vai para o seu e-mail.` };
+      return { ok: true, existing: r.status === "existing", message: r.status === "existing" ? `Você já tinha uma desistência registrada — ela continua valendo. ${next}` : `${next} A confirmação vai para o e-mail da compra.` };
     }
     return { ok: true, existing: r.status === "existing" };
   } catch (e) {

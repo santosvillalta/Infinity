@@ -15,37 +15,65 @@ Pela lei, a pessoa tem 7 dias a partir do recebimento (CDC art. 49). Ela pode se
 de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, art. 5º §1º).
 
 ## Regra nova (opção A)
-- **Quando:** o pedido está a caminho. Isso vale quando o pedido está "enviado", ou quando o envio está postado ou em trânsito,
-  mesmo que o pedido ainda conste "em preparação". Não vale com o envio devolvido ou extraviado; nesses casos, o atendimento
-  cuida.
+- **Quando:** o pedido está a caminho.
+  - Vale quando o pedido está "enviado", ou quando o envio está postado ou em trânsito, mesmo que o pedido ainda conste "em
+    preparação".
+  - O pedido precisa estar pago, em preparação ou enviado. Pedido estornado, cancelado ou não pago nunca está "a caminho"
+    (revisão do PR #48, M-1).
+  - Não vale com o envio devolvido ou extraviado; nesses casos, o atendimento cuida.
 - **O que o cliente vê:**
   - na página do pedido (com ou sem conta) e em "Minha conta", o botão **"Desistir da compra"**;
   - o mesmo formulário da devolução (sem foto, texto opcional), mas só com motivos de desistência que fazem sentido antes de
     receber: "Desistência", "Não é compatível com meu equipamento" e "Outro motivo". Ficam de fora "Produto chegou danificado"
     e "Recebi um produto diferente" (só existem depois de receber) e "Quero trocar o produto" (troca não é desistência). O
     servidor recusa esses motivos com o pedido a caminho, mesmo que alguém chame a ação direto;
+  - abaixo dos motivos, a linha **"Já recebeu e o produto veio com defeito ou diferente do pedido? Fale com o atendimento."**,
+    com link (revisão do PR #48, M-4). Sem rastreio, o pedido só passa a "entregue" quando a equipe confirma a entrega; quem
+    já recebeu com defeito não deve virar "desistência";
   - confirmação na tela e por e-mail: **"Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo;
     a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar."**;
   - nada promete "recusar a entrega": ainda não se sabe a transportadora, e recusar pode gerar custo.
 - **No sistema:** a desistência é uma **solicitação de devolução** comum. Não há tipo novo nem migration. "Pedida antes da
-  entrega" é derivado: a solicitação foi criada antes da data de entrega do pedido, ou o pedido ainda não foi entregue.
+  entrega" é derivado: uma devolução com motivo de desistência, criada antes da **primeira** data de entrega conhecida, ou
+  ainda sem entrega. A primeira data é a do envio (rastreio) ou a do pedido (confirmada pela equipe), a mesma fonte da
+  elegibilidade (revisão do PR #48, M-2). Troca, "danificado" e "produto diferente" nunca recebem a marca.
 - **No painel (pós-venda):**
   - o selo **"Pedida antes da entrega"** aparece junto com o de arrependimento, que já existia (antes da entrega, conta como
     dentro do prazo);
-  - nota para a equipe: tentar interceptar ou recusar a entrega com a transportadora, quando for possível; se não, autorizar a
-    devolução quando o pedido chegar;
-  - logo abaixo, o aviso de arrependimento (que já existia) diz o resto: valor integral, inclusive o frete pago na compra; frete
-    de volta pela loja; **nada é estornado automaticamente.**
+  - nota para a equipe, só enquanto a solicitação está ativa:
+    - conferir no rastreio se o pedido já foi entregue;
+    - tentar interceptar ou recusar a entrega com a transportadora, quando for possível;
+    - se não, autorizar a devolução quando o pedido chegar, mandando ao cliente um **código de postagem pago pela loja**; nunca
+      pedir que ele pague o frete de volta;
+  - **quando estornar** (revisão do PR #48, M-3; decidido pelo lado seguro, e a coordenação ou o dono podem vetar):
+    - o selo vira **"Arrependimento — estornar quando voltar"**;
+    - o aviso diz: devolver o valor integral, inclusive o frete pago na compra, **quando o produto voltar à loja ou a
+      transportadora confirmar a devolução ao remetente**;
+    - é o mesmo momento que o cliente lê, e o dinheiro não sai sem prova;
+    - o "estornar logo" do R-87 continua valendo para as demais desistências;
+    - **nada é estornado automaticamente.**
 - **O cancelamento já postado** deixa de dizer "Fale com o atendimento" quando a desistência pelo site está disponível.
 
-## Frete de volta e valor integral (conferido)
-- **Etiqueta reversa:** é gerada pela conta da loja no provedor de logística (`createReturnShipment`), e o custo é da loja. Nada
-  é cobrado do cliente nem descontado do estorno. O envio manual também não cobra nada.
+## Frete de volta e valor integral (conferido; corrigido na revisão do PR #48, M-5)
+- **O código não cobra nada do cliente nem desconta do estorno.**
+- **Em produção, o envio de volta é manual.**
+  - Nenhum provedor real gera etiqueta reversa: o Melhor Envio tem `reverseLabel: false`. A geração pelo provedor
+    (`createReturnShipment` no modo `provider`) só funciona com o adaptador de teste.
+  - A equipe registra o envio reverso à mão.
+- **"Sem custo" depende de um procedimento da equipe**, que agora está escrito na nota do painel:
+  - mandar ao cliente um código de postagem pago pela loja (por exemplo, autorização de logística reversa ou etiqueta comprada
+    na conta da loja);
+  - nunca pedir que ele pague.
+- **Se o cliente pagar a postagem mesmo assim:** no Checkout Pro, o estorno do pedido não tem como incluir esse valor. O
+  ressarcimento é separado, fora do sistema, com revisão humana.
+- A exigência de etiqueta reversa para o lançamento é o **R-105**.
 - **Estorno:** no Checkout Pro, a única forma de pagamento em produção, o estorno é feito à mão no painel do Mercado Pago (R-45 /
   A-10). O aviso de arrependimento do painel passa a dizer **"valor integral, inclusive o frete pago na compra"**.
-- **Resíduo (cobrança direta, desligada):** o teto do estorno de devolução feito pelo sistema (`returnRefundCeiling`) conta só
-  os itens recebidos e deixa o frete de fora ("política não definida"). Na desistência, isso deixaria de devolver o frete de
-  ida. Registrado como **R-107** (LOW), para resolver antes de religar a cobrança direta.
+- **Resíduo (estorno pelo sistema):** o teto do estorno de devolução feito pelo sistema (`returnRefundCeiling`) conta só os
+  itens recebidos e deixa o frete de fora ("política não definida").
+  - O frete de ida só sai como ajuste manual (`refundPayment`, motivo `adjustment`), e o risco é esquecer esse segundo passo.
+  - Vale para a cobrança direta, que está desligada, e também se o A-10 for revertido (estorno pela Infinity).
+  - Registrado como **R-107** (LOW).
 
 ## O que NÃO muda
 - Cancelamento antes da postagem.
@@ -59,6 +87,9 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
 - Telas com texto novo: página do pedido, "Minha conta" e painel. Vão para aprovação do dono, com capturas.
 - E-mail da solicitação com o próximo passo novo para a desistência.
 - Sem migration. **Rollback:** reverter o PR. As desistências registradas continuam sendo devoluções comuns.
+  - Depois do rollback, o painel perde o selo "Pedida antes da entrega", que é derivado.
+  - A equipe identifica as desistências em aberto pelo motivo "Desistência" e pela data: criadas antes da entrega. A
+    auditoria `after_sales.created` guarda a situação do pedido na criação (`orderStatus: shipped`).
 
 ## Cenários de falha (regra do dono)
 - **Clique duplo:** a mesma regra de uma devolução ativa por pedido devolve a mesma solicitação.
@@ -66,6 +97,12 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
   durante a criação. Antes da entrega, conta como "pedida antes da entrega"; depois, vira devolução normal. As duas são
   permitidas.
 - **Envio devolvido ou extraviado:** o botão não aparece; o atendimento cuida.
+  - Hoje nenhum fluxo grava essas situações no envio.
+  - Na prática, quem fecha o caminho é o pedido estornado ou cancelado: sem botão e sem "Desistir" no cancelamento (M-1).
+- **Entregue pelo rastreio com o pedido ainda "enviado"** (a entrega automática do pedido vem desligada): vira devolução
+  normal, sem a marca e sem o e-mail de desistência. Continua assim depois que a equipe confirma a entrega (M-2).
+- **Já recebeu, mas a equipe ainda não confirmou a entrega:** a linha "Fale com o atendimento" no formulário, e a nota do painel
+  manda conferir o rastreio (M-4).
 - **Motivo fora da lista de desistência** (chamada direta, sem a tela): o servidor recusa ("Escolha um motivo da lista.") e
   nada é criado.
 - **Acesso de outra pessoa:** sem permissão do pedido, "pedido inexistente" (R-87).
@@ -87,21 +124,45 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
   - a caminho, motivo "danificado", "produto diferente" ou "troca" é recusado e nada é criado;
   - depois da entrega, a devolução não é marcada.
 
+## Revisão independente (PR #48, SHA `ecc11da`) e correções
+A revisão (Opus 5.5, reviewer + financial) concluiu PODE SEGUIR, sem BLOQUEANTE nem ALTA. Os testes novos foram escritos
+antes da correção e falharam no código revisado (`docs/evidence/r103/review-before.log`).
+
+| Achado | Correção |
+|---|---|
+| M-1: pedido estornado ou cancelado com envio postado voltava a mostrar "Desistir" | Exige pedido pago, em preparação ou enviado (testes de modelo e de banco) |
+| M-2: a marca usava só a data do pedido; com rastreio, devolução normal recebia o e-mail de desistência | Primeira data entre envio e pedido; só motivos de desistência (testes de modelo e de banco) |
+| M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Para desistência a caminho: "estornar quando voltar" (lado seguro; a coordenação pode vetar) |
+| M-4: quem já recebeu, mas não teve a entrega confirmada, aparece como "a caminho" | Linha "Fale com o atendimento" no formulário; a nota do painel manda conferir o rastreio |
+| M-5: o documento dava como certa uma etiqueta reversa que não existe em produção | Seção do frete reescrita; procedimento na nota da equipe; ligação com o R-105 |
+| B-1: asserção afrouxada; faltavam testes | `toEqual` com `beforeDelivery: false`; motivos aceitos; a solicitação existente volta marcada |
+| B-2: texto do R-107 | Corrigido (ajuste manual; também se o A-10 for revertido) |
+| B-3: a nota aparecia em solicitação encerrada | Só enquanto ativa (o selo continua, porque é histórico) |
+| B-4: "seu e-mail" na conta | "o e-mail da compra" |
+| B-5: `registerShipment` regride a situação do envio | **R-108** (LOW; resolver antes de ligar o rastreio real) |
+| B-6: a tela não se atualiza quando o cancelamento falha porque o pedido acabou de ser postado | PR dos baixos |
+| B-8: na conta, a desistência a caminho oferece envio de fotos | PR dos baixos (não faz mal) |
+| B-9: rollback | Seção "Impacto" |
+
 ## Como ficou (11/10/2026)
-- **Testes antes da correção** (`docs/evidence/r103/before.log`): o modelo falhou em 2 casos e o teste de banco em 3 de 4. O
-  motivo restrito foi acrescentado depois, ao revisar as capturas, e também falhou antes (`before-motivos.log`).
-- **Depois** (`after.log`):
-  - modelo 8/8;
-  - R-103 5/5;
-  - R-87 19/19 e delta do R-87 4/4;
-  - pós-venda 10/10;
-  - conta 17/17;
-  - devoluções 20/20;
-  - endurecimento 11/11;
-  - typecheck e lint limpos.
-- **E2E** (`e2e.log`): `pos-compra` + `conta`, 16/16, no build de produção local. Em "Minha conta" (cliente de teste), o pedido enviado mostra
-  "Desistir da compra" e não mostra "Solicitar cancelamento".
-- **Capturas** (servidor local de teste, computador e celular): topo do pedido enviado, botão, formulário, confirmação, lista
-  do painel com o selo e detalhe com a nota. Ficam com a coordenação para a aprovação do dono.
-- `tests/db/r87-guest-orders.test.ts`: uma asserção passou de `toEqual` para `toMatchObject`, porque a visão ganhou o campo
-  `beforeDelivery`. A regra testada não mudou.
+- **1ª rodada** (`before.log`, `before-motivos.log`, `after.log`, `e2e.log`):
+  - os testes escritos antes falharam no código antigo;
+  - depois: modelo 8/8, R-103 5/5, R-87 19/19, delta do R-87 4/4, pós-venda 10/10, conta 17/17, devoluções 20/20 e
+    endurecimento 11/11;
+  - E2E `pos-compra` + `conta`: 16/16;
+  - o motivo restrito foi acrescentado ao revisar as capturas e também falhou antes.
+- **Rodada da revisão** (`review-before.log`, `review-after.log`, `review-e2e.log`):
+  - os testes de M-1, M-2 e B-1 falharam no `ecc11da`;
+  - depois: modelo 9/9, R-103 7/7 e as demais suítes iguais;
+  - typecheck e lint limpos;
+  - E2E 16/16.
+- **Capturas** (servidor local de teste, computador e celular):
+  - topo do pedido enviado;
+  - botão "Desistir da compra";
+  - formulário com "Fale com o atendimento";
+  - confirmação;
+  - lista do painel com o selo;
+  - detalhe com a nota e o aviso "estornar quando voltar".
+  Ficam com a coordenação, para a aprovação do dono.
+- `tests/db/r87-guest-orders.test.ts`: a asserção da solicitação existente voltou a ser exata (`toEqual`), agora com
+  `beforeDelivery: false`.

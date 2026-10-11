@@ -19,8 +19,10 @@ export type Eligibility = { allowed: boolean; reason: string | null; note?: stri
 const NOT_SHIPPED = ["pending", "label_created"];
 /** Envio que não chega ao cliente (devolvido ao remetente, extraviado): o atendimento cuida — sem desistência pelo site. */
 const NOT_ARRIVING = ["returned", "lost"];
-/** R-103: a caminho = postado/em trânsito (ou pedido "enviado"), ainda não entregue e não perdido. */
-const inTransit = (o: EligibilityInput) => o.status !== "delivered" && o.shipmentStatus !== "delivered" && !NOT_ARRIVING.includes(o.shipmentStatus ?? "")
+/** Pedido em andamento (pago, em preparação ou enviado): estornado, cancelado ou não pago nunca está "a caminho" (revisão do PR #48, M-1). */
+const IN_PROGRESS = ["paid", "preparing", "shipped"];
+/** R-103: a caminho = postado/em trânsito (ou pedido "enviado"), pedido em andamento, ainda não entregue e não perdido. */
+const inTransit = (o: EligibilityInput) => IN_PROGRESS.includes(o.status) && o.shipmentStatus !== "delivered" && !NOT_ARRIVING.includes(o.shipmentStatus ?? "")
   && (o.status === "shipped" || (!!o.shipmentStatus && !NOT_SHIPPED.includes(o.shipmentStatus)));
 
 export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new Date()): Eligibility {
@@ -55,9 +57,21 @@ export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Dat
   return day(createdAt) - day(deliveredAt) <= afterSalesConfig.withdrawalDays * 86_400_000;
 }
 
-/** R-103: devolução criada antes da entrega (pedido ainda não entregue, ou criada antes da data de entrega). Derivado — sem coluna. */
-export function requestedBeforeDelivery(type: string, createdAt: Date, deliveredAt: Date | null): boolean {
-  return type === "return" && (!deliveredAt || createdAt.getTime() < deliveredAt.getTime());
+/**
+ * R-103 (revisão do PR #48, M-2): a data de entrega que vale para a marca é a PRIMEIRA conhecida — a do envio (rastreio) ou a do
+ * pedido (confirmada pela equipe, às vezes dias depois). Mesma fonte da elegibilidade.
+ */
+export function firstDelivery(...dates: (Date | null | undefined)[]): Date | null {
+  return dates.filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+}
+
+/**
+ * R-103: desistência pedida com o pedido a caminho = devolução com motivo de DESISTÊNCIA (nunca troca, danificado ou produto
+ * diferente — o servidor nem aceita esses a caminho), criada antes da primeira entrega (ou ainda sem entrega). Derivado — sem coluna.
+ */
+export function requestedBeforeDelivery(r: { type: string; reason: string; createdAt: Date }, deliveredAt: Date | null): boolean {
+  return r.type === "return" && (WITHDRAW_IN_TRANSIT.reasons as readonly string[]).includes(r.reason)
+    && (!deliveredAt || r.createdAt.getTime() < deliveredAt.getTime());
 }
 
 export type AfterSalesChannels = { whatsappUrl: string | null; email: string | null; supportUrl: string };
