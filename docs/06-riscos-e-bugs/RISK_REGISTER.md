@@ -48,8 +48,9 @@ Tabela escrita como "bloco NN–NN" de propósito: assim um `grep "^| R-"` encon
 | bloco 51–60 | trilho do orçamento (PR #10 → #12 → #13) | usa R-51 – R-59. O antigo R-50 desse trilho (cookie de pedido) é o **R-71** — a linha sai do trilho e as referências passam a R-71 |
 | bloco 61–70 | trilho de IA (PR #15 → #17 → #19 → #23) | **ao retomar:** renumerar R-41/R-42/R-43 → R-61/R-62/R-63 e desfazer a renumeração do patch do Next (volta a ser R-41) |
 | bloco 71–90 | riscos da `main` (novos, ou preexistentes achados em PR — regra 3) | R-71 (PR #20; corrigido no PR #21); R-72 (PR #13: pedido de orçamento público sem limite); R-73 (PR #13: frete a combinar pagável sem frete); R-74 – R-80 (PR de documentação de 10/10: achados baixos das revisões de #9, #21, #22, #24 e do trilho do orçamento); R-81 (PR #27: demonstração local não distingue token de teste de token real); B-10 (PR de documentação: e-mail de "orçamento pronto" prometido e não enviado); R-82 (PR #25: acompanhamento da revisão — testes e rótulo da auditoria); R-83 – R-90 (revisão do sistema de 10/10). **Faixa esgotada** |
-| bloco 91–110 | riscos da `main` (continuação da 71–90) | R-91 – R-98 (revisão do sistema de 10/10); R-99, R-100 (PR #34: conferência do delta, riscos preexistentes); R-101 (PR #36: revisão independente); R-102 (PR #43: revisão do PR #37, A6); reservados: R-103 – R-105 (PR #38), R-106 (PR #46), R-107, R-108 (PR #48); R-109 (PR #52), R-110 (PR #53: revisão independente); **próximo livre: R-111** |
-| bloco 111–120 | próximo trilho | livre |
+| bloco 91–110 | riscos da `main` (continuação da 71–90) | R-91 – R-98 (revisão do sistema de 10/10); R-99, R-100 (PR #34: conferência do delta, riscos preexistentes); R-101 (PR #36: revisão independente); R-102 (PR #43: revisão do PR #37, A6); reservados: R-103 – R-105 (PR #38), R-106 (PR #46), R-107, R-108 (PR #48); R-109 (PR #52), R-110 (PR #53: revisão independente); **bloco esgotado** |
+| bloco 111–130 | riscos da `main` (continuação da 91–110; decisão da coordenação, 11/10) | **próximo livre: R-111** |
+| bloco 131–140 | próximo trilho | livre |
 
 ## HIGH
 
