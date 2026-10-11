@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
-import { productThumbs } from "@/modules/orders/order-thumbs";
+import { orderProductThumbs } from "@/modules/orders/order-thumbs";
 import { ProductThumb } from "@/components/admin/product-thumb";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { NotFoundError } from "@/lib/errors";
@@ -33,7 +33,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
-  const thumbs = await productThumbs(user, o.items.map((i) => i.productId));   // foto atual do produto (só leitura; o pedido não muda)
+  const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
   const ship = o.shippingSelected as { displayName?: string; priceStatus?: string } | null;

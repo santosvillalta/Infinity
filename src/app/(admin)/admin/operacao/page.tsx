@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { getOperations } from "@/modules/insights/insights.service";
-import { productThumbs } from "@/modules/orders/order-thumbs";
+import { orderProductThumbs } from "@/modules/orders/order-thumbs";
 import { ProductThumb } from "@/components/admin/product-thumb";
 import { money } from "@/components/admin/finance-ui";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
@@ -16,7 +16,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const user = await requireCurrentUser();
   const sp = await searchParams;
   const { rows, filters: f, canSeeCost, hasMore } = await getOperations(user, sp);
-  const thumbs = await productThumbs(user, rows.flatMap((r) => r.items.map((i) => i.productId)));   // foto atual do produto (só leitura)
+  const thumbs = await orderProductThumbs(user, rows.map((r) => r.orderId));   // foto atual do produto (só leitura)
   const link = (filtro: string) => `/admin/operacao?filtro=${filtro}${f.uf ? `&uf=${f.uf}` : ""}`;
   return (<div>
     <PageHeader title="Operação de hoje" description="O que vendeu, para onde vai e o que falta fazer em cada pedido." />
