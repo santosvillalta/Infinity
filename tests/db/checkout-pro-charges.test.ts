@@ -381,7 +381,7 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
     expect(elapsed).toMatch(/cancele este pedido \(o cliente recebe o e-mail de cancelamento\)/);
     expect(elapsed).toMatch(/Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago\./);
     expect(unknown).toMatch(/não pode ser cancelado enquanto a criação não for confirmada \(a verificação pode nunca confirmar\)/);
-    expect(unknown).toMatch(new RegExp(`até ${checkoutProConfig.termMinutes} min`));   // a reserva do pedido antigo vence no prazo normal
+    expect(unknown).toMatch(new RegExp(`vence no prazo normal \\(${checkoutProConfig.termMinutes} min\\) e eles voltam ao estoque`));   // não "seguem separados"
     expect(unknown).not.toMatch(/cancele este pedido/);
   });
   it("R-90 (revisão do PR #36, MÉDIA-1): a orientação da sessão só aparece com o pedido AGUARDANDO pagamento", () => {
@@ -412,11 +412,12 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
   it("R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha", async () => {
     const o = await opened();
     expect(await CS.markElapsedCheckoutSessions(later(31))).toBeGreaterThanOrEqual(1);
-    fake.expireFails = true;
+    fake.expireFails = true; fake.chargeSearchDown = true; fake.moSearchDown = true;        // fim de vigência E consultas falham
     await cancelOrder(admin, o.orderId, "prazo do link vencido");
     expect((await orderOf(o.orderId)).status).toBe("cancelled");
     const s = await db.checkoutSession.findUniqueOrThrow({ where: { id: o.sessionId } });
-    expect(s.expireRequestCode).not.toBe("requested");                                      // nada declarado: a falha fica visível
+    expect(s.expireRequestCode).toBe("unknown_timeout");                                    // nada declarado: a falha fica registrada
+    fake.chargeSearchDown = false; fake.moSearchDown = false;
     await webhook(fake.pay(o.pref, { method: "pix" }));
     expect((await exceptions(o.orderId)).map((e) => e.kind)).toEqual(["paid_on_cancelled_order"]);
   });

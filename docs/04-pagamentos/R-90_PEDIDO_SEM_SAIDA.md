@@ -24,7 +24,7 @@ pedido, na caixa "Pagamento pelo Mercado Pago (Checkout Pro)":
 | Estado | Antes | Depois |
 |---|---|---|
 | Prazo do link vencido | "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." | "Prazo vencido não prova que não haverá pagamento (K2): use “Verificar no Mercado Pago”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago." |
-| Criação não confirmada | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago” e não ofereça outro pagamento. Este pedido não pode ser cancelado enquanto a criação não for confirmada (a verificação pode nunca confirmar): se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível. Os itens deste pedido seguem separados por até 30 min." |
+| Criação não confirmada | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago” e não ofereça outro pagamento. Este pedido não pode ser cancelado enquanto a criação não for confirmada (a verificação pode nunca confirmar): se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível. A reserva dos itens deste pedido vence no prazo normal (30 min) e eles voltam ao estoque." |
 
 **A orientação só aparece com o pedido "Aguardando pagamento"** (`checkoutSessionAction`, em `config/checkout-pro.ts`): a
 sessão continua no estado em que ficou mesmo depois que o pedido é pago ou cancelado (nada a "fecha" sem prova — K2), e mandar
@@ -51,8 +51,9 @@ estados e textos da loja não mudam.
 - **Cobrança pendente que o Mercado Pago não cancelou:** fica pendente (nada declarado sem prova). Coberto por teste
   existente.
 - **Criação não confirmada:** o cancelamento continua recusado (pode existir link pagável). Coberto por teste existente.
-- **Mercado Pago fora ao cancelar** (pedido de fim de vigência e consulta falham): o cancelamento segue, a falha do pedido de
-  fim de vigência fica registrada na sessão e um pagamento posterior vira `paid_on_cancelled_order`. Por isso o rótulo manda
+- **Mercado Pago fora ao cancelar** (pedido de fim de vigência e consultas de cobrança falham): o cancelamento segue, a falha
+  do pedido de fim de vigência fica registrada na sessão (`unknown_timeout`) e um pagamento posterior vira
+  `paid_on_cancelled_order`. Por isso o rótulo manda
   conferir pela referência ANTES de cancelar. Coberto por teste (revisão do PR #36).
 - **Pedido já pago ou cancelado com sessão vencida ou não confirmada:** a orientação não aparece (MÉDIA-1). Coberto por teste.
 - **Clique duplo / concorrência no cancelamento:** sem mudança (revalidação sob trava, R-37).
@@ -81,3 +82,14 @@ Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (2 MÉDIA; nenhum BLOQUE
 | 7 | BAIXA | RISK_REGISTER no passado ("corrigido") antes do merge | **ajustado** ("muda no PR #36; vale com o merge") |
 
 Evidência: `docs/evidence/r90/review-before.log` (3 falhas no `2e78435`) e `review-after.log` (86/86).
+
+## Conferência do delta `2e78435..3552d9a` (Sonnet 5.5)
+Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (comentário no PR #36). 5 BAIXA:
+
+| # | Achado | Destino |
+|---|---|---|
+| A | fora de "Aguardando pagamento" a função esconde TODO texto da sessão, inclusive `creating`/`env_mismatch` (a prontidão ainda conta essas sessões em pedido cancelado) | **registrado no R-101** (linha neutra para pedido fora de "aguardando": texto novo, aprovação do dono) |
+| B | a mitigação do R-101(b) citava o rótulo do R-90, que some justamente no pedido cancelado | **corrigido** no R-101 |
+| C | a ligação do painel com a função não tinha teste | **corrigido**: `config/__tests__/checkout-session-panel.test.ts` |
+| D | o teste "MP fora" só derrubava o fim de vigência e a asserção era frouxa | **corrigido**: consultas de cobrança também fora; `expireRequestCode` = `unknown_timeout` |
+| E | "seguem separados por até 30 min" engana num pedido parado por tempo indefinido; README da evidência descrevia mal as falhas | **corrigido**: "A reserva dos itens deste pedido vence no prazo normal (30 min) e eles voltam ao estoque." (captura nova para o dono); README corrigido |

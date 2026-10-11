@@ -11,7 +11,10 @@ Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco 
 referência. Caminhos locais trocados por `<repo>`.
 
 ## Revisão independente do PR #36 (MÉDIA-1, MÉDIA-2 e testes pedidos)
-- `review-before.log`: os testes do R-90 reforçados rodando no `2e78435` → **3 falhas** (textos sem "conferir pela referência"
-  e "devolução só no painel do MP"; `checkoutSessionAction` inexistente — a orientação aparecia em pedido pago ou cancelado). O
-  teste "Mercado Pago fora ao cancelar" passa nos dois: documenta o comportamento que o texto novo manda evitar.
+- `review-before.log`: os testes do R-90 reforçados rodando no `2e78435` → **3 falhas**: no teste dos textos, a primeira asserção
+  que quebra é a constante `VERIFY_SESSION_BUTTON`, que não existia (as expressões dos textos novos nem chegaram a rodar); nos
+  outros dois, `checkoutSessionAction` não existia (a orientação aparecia em pedido pago ou cancelado). O teste "Mercado Pago
+  fora ao cancelar" passa nos dois: documenta o comportamento que o texto novo manda evitar (conferência do delta, achado E).
 - `review-after.log`: depois da correção → `checkout-pro-charges`, `checkout-pro-sessions` e `checkout-pro-a10`: **86/86**.
+- `delta-after.log`: depois dos BAIXA A–E da conferência do delta → suítes do Checkout Pro + teste da ligação do painel:
+  **88/88**.
