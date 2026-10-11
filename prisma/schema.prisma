@@ -1223,6 +1223,8 @@ model Quote {
   discountCents  Int         @default(0) @map("discount_cents")
   shippingCents  Int?        @map("shipping_cents")
   totalCents     Int?        @map("total_cents")
+  /// R-102: foto dos valores APROVADOS pelo cliente (total, subtotal, desconto, frete, itens) — conferida na conversão
+  acceptedSnapshot Json?   @map("accepted_snapshot")
   validUntil     DateTime?   @map("valid_until") @db.Timestamptz
   adminNotes     String?     @map("admin_notes")
   sentAt         DateTime?   @map("sent_at") @db.Timestamptz

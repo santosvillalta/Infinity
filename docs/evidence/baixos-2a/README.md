@@ -26,3 +26,18 @@ O código entrou sem conflito.
 
 Na primeira passada, dois testes do R-99 estouraram o limite de 5 s. Esses testes vieram da `main` e o #52 não os altera.
 No momento, o executor de CI local estava a 100% de CPU. Com limites maiores, o R-99 dá **20/20**. É tempo, não lógica.
+
+## Incorporação da `main` `e7e4698` (#43, R-102), em 11/10
+Dois conflitos:
+- **Código, `quotes.service.ts`:** o #43 criou a conta única `computeQuoteTotals` (`quote-values.ts`), a mesma da página do
+  cliente e da impressão digital do aceite. O `recalcQuote` ficou igual ao da `main`; o `getQuote` continua só lendo (B7), agora
+  com o `computeQuoteTotals`; a `quoteTotals` deste PR foi apagada. Diferença para a `main` neste arquivo: só o `getQuote` (e o
+  comentário do `recalcQuote`).
+- **Registro de riscos:** a linha do R-73 ficou com o texto da `main` (A2 e R-102 decididos), mais o ponto que este PR corrigiu;
+  o R-102 (da `main`) e o R-109 (deste PR) entram os dois, em ordem. Contagens a partir da `main`: MEDIUM 30 (igual), LOW 38
+  (os 37 da `main` mais o R-109). A nota "Não entram" é a da `main`, que já traz o R-102. A linha do R-109 passou a citar o
+  `computeQuoteTotals`.
+
+`merge-main2-after.log`: typecheck e lint sem erros; orçamentos, um arquivo por vez: valores do orçamento 3, quotes 10 (com o
+B7), painel 8, R-102 21, correções 11, ações 3, Checkout Pro 2, R-73(e) 6, R-72 4, SEC-01 25, consulta por e-mail 13
+(**106/106**).

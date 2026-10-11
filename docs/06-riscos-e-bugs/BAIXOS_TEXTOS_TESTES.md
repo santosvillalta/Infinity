@@ -17,7 +17,8 @@
 - Não há cobrança errada, mas o cliente pode ver um total diferente do pedido.
 
 **Correção.**
-- `getQuote` só LÊ: calcula os totais com a mesma conta (`quoteTotals`, função pura) e não grava nada.
+- `getQuote` só LÊ: calcula os totais com a mesma conta (`computeQuoteTotals`, função pura de `quote-values.ts`, a mesma da
+  página do cliente e da impressão digital do R-102) e não grava nada.
 - As edições continuam recalculando e gravando sob a trava do orçamento (`recalcQuote`).
 - Teste escrito antes (`tests/db/quotes.test.ts`, B7): abrir a página não regrava o total nem os itens. Falha antes e passa
   depois.
@@ -25,8 +26,9 @@
 **Impacto e rollback.**
 - Sem migration e sem mudança de tela; o painel continua mostrando os totais calculados.
 - Rollback: reverter o PR.
-- Conflito previsto com o #43 (R-102), em `quotes.service.ts` e no `RISK_REGISTER.md`. No merge: o `getQuote` passa a usar o
-  `computeQuoteTotals` do #43, SEM gravar, e a `quoteTotals` deste PR é apagada (uma conta só).
+- Conflito com o #43 (R-102), em `quotes.service.ts` e no `RISK_REGISTER.md`, resolvido na incorporação da `main` `e7e4698`
+  (11/10): o `getQuote` usa o `computeQuoteTotals` do #43, SEM gravar, e a `quoteTotals` deste PR foi apagada (uma conta só).
+  O `recalcQuote` ficou igual ao da `main`.
 - Riscos residuais, sem movimento de dinheiro:
   - se o processo cair entre criar o orçamento e recalcular, o total gravado fica vazio até a próxima edição ou o envio;
   - o `getQuote` lê sem transação, então durante uma edição a tela pode mostrar uma mistura por um instante.
