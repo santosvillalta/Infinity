@@ -63,6 +63,9 @@ describe("CheckoutProBox", () => {
       const h = html(session, true, false, "held");
       expect(h).toMatch(/nossa equipe precisa conferir/);
       expect(h).toMatch(/Não pague de novo/);
+      // baixos parte 3 (D-3 do #49): trava o texto aprovado ("Identificamos…") e recusa o antigo, que prometia contato
+      expect(h).toMatch(/Identificamos um pagamento deste pedido/);
+      expect(h).not.toMatch(/Recebemos um pagamento|vamos falar com você/);
       expect(h).toMatch(/fale conosco/);
       expect(h).not.toMatch(/Verificar agora|confirmação aparece aqui|Pagar R\$|Continuar no Mercado Pago|mercadopago\.com\.br/);
     }

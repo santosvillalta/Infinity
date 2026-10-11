@@ -118,9 +118,59 @@ describe("R-89 — sem cobrança em andamento, o link continua (ou volta)", () =
     const id = fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
     await discover(o.sessionId);
     await noLink(o.orderId, o.sessionId);
-    fake.set(id, { status: "cancelled", statusDetail: "expired" });
+    fake.set(id, { status: "cancelled", statusDetail: "by_collector" });   // cancelado (baixos parte 3, N-5 do #49: antes simulava "expired")
     await discover(o.sessionId, 2);
     expect((await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } })).status).toBe("cancelled");
     await hasLink(o.orderId);
+  });
+});
+
+/**
+ * Baixos, parte 3 — B-4 da revisão do PR #49: casos que a revisão achou sem teste, no MESMO caminho de `chargeInProgress`.
+ * Testes de guarda (o código não muda): se algum falhar, é defeito de dinheiro — parar e corrigir com o rito completo.
+ */
+describe("baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento", () => {
+  for (const status of ["in_mediation", "charged_back", "authorized", "refunded"]) {
+    it(`cobrança RETIDA com situação "${status}" no Mercado Pago → continua retida (lado seguro), sem link`, async () => {
+      const o = await opened();
+      const id = fake.pay(o.pref, { method: "account_money", status, statusDetail: status });
+      await discover(o.sessionId);
+      expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", providerStatus: status });
+      await noLink(o.orderId, o.sessionId, "held");
+    });
+  }
+
+  it("cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "account_money" });
+    await discover(o.sessionId);
+    await db.checkoutChargeObservation.update({ where: { externalId: id }, data: { providerStatus: null } });
+    await noLink(o.orderId, o.sessionId, "held");
+  });
+
+  it("cobrança DIRETA (R-37, legado) viva com o Checkout Pro ligado → em andamento: nenhuma sessão nova, nenhum link", async () => {
+    const o = await orderFor(A.id, A.email, "awaiting_payment");
+    const total = (await db.order.findUniqueOrThrow({ where: { id: o.orderId }, select: { totalCents: true } })).totalCents;
+    await db.payment.create({ data: { orderId: o.orderId, gateway: "mercadopago", method: "pix", status: "pending", amountCents: total, creationStatus: "created", externalId: `direta-b4-${o.orderId}` } });
+    expect((await CS.getCheckoutProPublicState(o.orderId)).chargeInProgress).toBe("live");
+    await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/não pague de novo/i);
+    expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(0);
+  });
+
+  it("sessão FALHA que foi cobrada (failed_but_charged) → em andamento, com a auditoria; nenhuma sessão nova, nenhum link", async () => {
+    const o = await orderFor(A.id, A.email, "awaiting_payment");
+    fake.modes = ["not_sent"];                                                     // a criação da preferência "não saiu" → failed
+    const v = await CS.openCheckoutSession(o.orderId);
+    expect(v).toMatchObject({ state: "failed", checkoutUrl: null });
+    const { externalReference, amountCents } = await db.checkoutSession.findUniqueOrThrow({ where: { id: v.sessionId }, select: { externalReference: true, amountCents: true } });
+    const id = fake.pay(externalReference!, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer", amountCents });   // ...mas houve cobrança
+    // a descoberta periódica pula sessão `failed`; a cobrança chega pelo aviso do Mercado Pago (id da cobrança)
+    expect(await CC.discoverSessionCharges(v.sessionId, { trigger: "webhook", now: later(1), hintChargeIds: [id] })).toMatchObject({ linked: 1 });
+    expect(await db.auditLog.count({ where: { action: "checkout_session.failed_but_charged", entityId: v.sessionId } })).toBe(1);
+    const st = await CS.getCheckoutProPublicState(o.orderId);
+    expect(st.chargeInProgress).toBe("live");
+    expect(st.session?.checkoutUrl ?? null).toBeNull();
+    await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/não pague de novo/i);
+    expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(1);
   });
 });

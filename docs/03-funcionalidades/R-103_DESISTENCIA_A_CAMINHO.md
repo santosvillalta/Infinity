@@ -201,12 +201,15 @@ no mesmo commit do código (revisão do delta, B-7).
       (revisão do delta, B-6);
     - o estorno da devolução fica travado até ela ser marcada como **recebida**, e o produto não chegou. Por isso **não
       registre como recebido o que não chegou**: isso criaria um estorno sem prova;
-    - se a decisão for estornar, o caminho é o painel do Mercado Pago (Checkout Pro, A-10) ou o ajuste manual do pedido, com o
-      motivo escrito (revisão do delta, D-2).
+    - se a decisão for estornar, **hoje o caminho é só o painel do Mercado Pago** (Checkout Pro, A-10): o servidor recusa
+      qualquer estorno pelo painel da loja numa cobrança do Checkout Pro, inclusive o ajuste. O ajuste manual do pedido só
+      existe para pagamento fora do Checkout Pro (cobrança direta, desligada) ou se o A-10 for revertido. O motivo vai na
+      observação interna do pedido (revisão do delta, D-2; baixos parte 3, N-1 da conferência).
 - **Rollback:** reverter os commits dos ajustes, na ordem inversa: primeiro o das BAIXA da revisão (`0a71f1a`), depois o dos
-  ajustes do dono (`713c53c`); o segundo depende do primeiro. Os textos voltam a "estornar logo" ou ao texto neutro, e a
-  janela some. Não há dado gravado a desfazer (revisão do delta, D-3).
-- **Testes** (falham antes, passam depois):
+  ajustes do dono (`713c53c`); o das BAIXA depende do dos ajustes do dono. Os textos voltam a "estornar logo" ou ao texto
+  neutro, e a janela some. Não há dado gravado a desfazer (revisão do delta, D-3).
+- **Testes** (os do texto do dono falham antes e passam depois; na revisão do delta, B-1 e B-3 são de cobertura e já passavam
+  no código anterior, só o B-8 falha antes — `docs/evidence/r103/README.md`):
   - `config/__tests__/after-sales-withdrawal.test.ts`: selo e aviso por tipo, texto ao cliente e os 5 passos;
   - `src/components/store/__tests__/return-how-to.test.ts`: botão `type="button"`, `<dialog>` com título ligado, 5 passos e
     "Fechar";
