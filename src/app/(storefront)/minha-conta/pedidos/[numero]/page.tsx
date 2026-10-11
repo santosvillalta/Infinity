@@ -7,7 +7,7 @@ import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { REASONS, afterSalesConfig } from "@config/after-sales";
 import { DocumentsBlock, OrderSteps, OrderTimeline, StatusBadge, dateBR } from "@/components/store/account/order-ui";
-import { AfterSalesActions, SupportBox, TrackingBox } from "@/components/store/account/after-sales-ui";
+import { AfterSalesActions, ReturnHowTo, SupportBox, TrackingBox } from "@/components/store/account/after-sales-ui";
 import { PhotoUpload } from "@/components/store/account/photo-upload";
 import { ReturnCard } from "@/components/store/account/returns-ui";
 import { ReturnNotice } from "@/components/store/product/return-notice";
@@ -131,6 +131,7 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
         <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{r.typeLabel} · {r.reasonLabel}</span><StatusBadge label={r.statusLabel} tone={r.status === "rejected" ? "neutral" : r.status === "approved" || r.status === "completed" ? "success" : "info"} /></p>
         <p className="mt-1 text-st-muted">{r.statusHint}</p>
         <ol className="mt-2 grid gap-1 text-xs text-st-muted">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
+        {r.type === "return" && r.beforeDelivery && r.active && <div className="mt-1"><ReturnHowTo /></div>}
         {r.photos.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label="Fotos enviadas">{r.photos.map((p) => <li key={p.id}><a href={p.href} target="_blank" rel="noopener" className="block">
           {/* eslint-disable-next-line @next/next/no-img-element -- foto PRIVADA do próprio cliente, servida pela rota com dono */}
           <img src={p.href} alt="Foto enviada por você" className="h-16 w-16 rounded-lg object-cover" loading="lazy" /></a></li>)}</ul>}

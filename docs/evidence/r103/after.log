@@ -1,0 +1,25 @@
+=== src/modules/after-sales/__tests__/after-sales-model.test.ts
+ ✓ src/modules/after-sales/__tests__/after-sales-model.test.ts (8 tests) 11ms
+      Tests  8 passed (8)
+=== tests/db/r103-withdraw-in-transit.test.ts
+ ✓ tests/db/r103-withdraw-in-transit.test.ts (5 tests) 10832ms
+      Tests  5 passed (5)
+=== tests/db/r87-guest-orders.test.ts
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 16075ms
+      Tests  19 passed (19)
+=== tests/db/r87-delta.test.ts AUSENTE
+=== tests/db/after-sales.test.ts
+ ✓ tests/db/after-sales.test.ts (10 tests) 15573ms
+      Tests  10 passed (10)
+=== tests/db/customer-account.test.ts
+ ✓ tests/db/customer-account.test.ts (17 tests) 14186ms
+      Tests  17 passed (17)
+=== tests/db/stage25-returns.test.ts
+ ✓ tests/db/stage25-returns.test.ts (20 tests) 30282ms
+      Tests  20 passed (20)
+=== tests/db/hardening.test.ts
+ ✓ tests/db/hardening.test.ts (11 tests) 10088ms
+      Tests  11 passed (11)
+=== tests/db/r87-delta-review.test.ts
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 6027ms
+      Tests  4 passed (4)

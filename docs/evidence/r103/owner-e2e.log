@@ -1,0 +1,26 @@
+
+Running 16 tests using 1 worker
+
+  ok 1 tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO (7.1s)
+  ok 2 tests\e2e\conta.spec.ts:99:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (6.0s)
+  ok 3 tests\e2e\conta.spec.ts:117:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (2.4s)
+  ok 4 tests\e2e\conta.spec.ts:130:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (3.9s)
+  ok 5 tests\e2e\conta.spec.ts:164:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (3.2s)
+  ok 6 tests\e2e\conta.spec.ts:183:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (13.6s)
+  ok 7 tests\e2e\conta.spec.ts:255:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (2.7s)
+  ok 8 tests\e2e\conta.spec.ts:271:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (1.4s)
+  ok 9 tests\e2e\conta.spec.ts:281:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (5.4s)
+  ok 10 tests\e2e\conta.spec.ts:315:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (3.0s)
+  ok 11 tests\e2e\conta.spec.ts:327:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (5.2s)
+  ok 12 tests\e2e\pos-compra.spec.ts:57:7 › pós-compra — cliente › lista: cards entendidos em segundos (situação, pagamento, envio, itens, total, solicitação, ação certa) (5.7s)
+  ok 13 tests\e2e\pos-compra.spec.ts:71:7 › pós-compra — cliente › detalhes: aguardando pagamento, enviado com rastreio, enviado sem rastreio, entregue com documento — nada inventado (8.1s)
+  ok 14 tests\e2e\pos-compra.spec.ts:105:7 › pós-compra — cliente › solicitações: em análise visível sem nota interna; nova solicitação de cancelamento (clique duplo = uma); suporte contextual (11.9s)
+  ok 15 tests\e2e\pos-compra.spec.ts:150:7 › pós-compra — cliente › IDOR: outra conta não abre pedido, rastreio, documento nem solicitação da Elisa (5.5s)
+  ok 16 tests\e2e\pos-compra.spec.ts:168:7 › pós-compra — painel › fila de pós-venda com contador; detalhe com pedido, cliente, motivo, histórico; decidir não mexe no pedido (4.7s)
+
+  16 passed (1.6m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts\main\report
+
