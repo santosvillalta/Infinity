@@ -1,0 +1,154 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-review.test.ts
+◇ injected env (7) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/sec01-review.test.ts > Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação)
+prisma:error 
+Invalid `tx.auditLog.create()` invocation in
+<repo>\src\modules\audit\audit.service.ts:11:21
+
+   8 
+   9 /** Grava um registro de auditoria. Passe `tx` para gravar na MESMA transação da mutação (regra 14). */
+  10 export async function audit(input: AuditInput, tx: Db | Parameters<Parameters<Db["$transaction"]>[0]>[0] = db) {
+→ 11   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "auditoria indisponível", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-review.test.ts (30 tests) 12992ms
+   ✓ F1 — cota por orçamento só depois da autorização > muitas chamadas SEM prova (vários IPs) não bloqueiam o dono, que responde de outro IP 463ms
+   ✓ F1 — cota por orçamento só depois da autorização > a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado 387ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > emissões concorrentes para orçamentos distintos do mesmo e-mail deixam exatamente 1 código ativo (repetido) 2546ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > pedir × validar concorrentes: nunca há dois códigos ativos e o resultado é um dos dois serializados 1154ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > admin lê 'enviado'; cliente aceita; converte; admin retoma a decisão antiga → conflito, convertido e vínculo intactos 415ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > três execuções simultâneas do job → uma expiração, uma auditoria; resposta × expiração → um vencedor coerente 765ms
+   ✓ Durabilidade (revisão 7d191cc) — escrita uniforme sem afrouxar o commit > a marca transitória nunca acumula: após validações de todos os tipos, a tabela continua vazia 338ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre) 1014ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre 796ms
+stdout | tests/db/sec01-quote-access.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:363:40
+
+  360 it("banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)", async () => {
+  361   const q = await quoteSent("check@exemplo.com");
+  362   const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+→ 363   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (29d6cfdb-13b2-433b-af60-9084001052eb, check@exemplo.com, quote_access, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-16 01:42:33.572+00, null, 2026-10-11 01:42:33.578+00, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:364:40
+
+  361 const q = await quoteSent("check@exemplo.com");
+  362 const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+  363 await expect(db.customerAccessCode.create({ data: { ...base, purpose: "quote_access" } })).rejects.toThrow();
+→ 364 await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (f35968ac-60dc-4bd0-8099-5a37b9185b79, check@exemplo.com, password_reset, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-16 01:42:33.572+00, null, 2026-10-11 01:42:33.609+00, null, null, 8539c92d-0f75-45b0-8f2b-b437d4b3dbac)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 7240ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > replay / código reutilizado: uso único (2ª validação falha); pedir outro invalida o anterior 435ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > rate limit: pedir código (por e-mail e por IP) e validar (por IP); o dono em outro IP não fica trancado na validação 634ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > IDOR / orçamento de outra pessoa: a prova do orçamento A não abre nem responde o B (mesmo sabendo o id) 301ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > rate limit de accept/reject: por IP e por orçamento 373ms
+stdout | tests/db/quotes.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/quotes.test.ts (9 tests) 4507ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 363ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 763ms
+stdout | tests/db/quote-review-fixes.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 5038ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1126ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 631ms
+stdout | tests/db/quote-admin-flow.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 4450ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 349ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 357ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 345ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 468ms
+stdout | tests/db/quote-email-lookup.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:208:40
+
+  205 it("banco: quote_list nunca tem pedido nem orçamento (CHECKs)", async () => {
+  206   const q = await quote("check.lista@exemplo.com");
+  207   const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+→ 208   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (da9d15ad-7232-44bb-8994-628662e83678, check.lista@exemplo.com, quote_list, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-11 01:43:56.32+00, null, 2026-10-11 01:42:56.324+00, null, null, 8ddf7b90-8885-4dc9-a290-30e2e745ecdd)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.quoteViewerSession.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:209:40
+
+  206 const q = await quote("check.lista@exemplo.com");
+  207 const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+  208 await expect(db.customerAccessCode.create({ data: { ...base, quoteId: q.id } })).rejects.toThrow();
+→ 209 await expect(db.quoteViewerSession.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"quote_viewer_sessions\" violates check constraint \"quote_viewer_sessions_email_check\"", severity: "ERROR", detail: Some("Failing row contains (f6dbc232-e162-4994-a7f1-b2bcdb76b56c, MAIUSCULA@exemplo.com, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 2026-10-11 01:42:56.357+00, 2026-10-11 01:43:56.352+00, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 5334ms
+   ✓ SEC-01B — código só pelo e-mail > código certo → sessão que lista TODOS os orçamentos do e-mail, e só os dele (sem e-mail, notas ou custo) 354ms
+   ✓ SEC-01B — código só pelo e-mail > código errado, expirado, consumido (replay) e esgotado (5 tentativas) não abrem; só o último código vale 520ms
+   ✓ SEC-01B — código só pelo e-mail > código de um e-mail não vale para outro; código de ORÇAMENTO (quote_access) não abre a lista e vice-versa 378ms
+   ✓ SEC-01B — código só pelo e-mail > emissões concorrentes deixam 1 código ativo; limites por e-mail e por IP valem (compartilhados com pedido/orçamento) 572ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente 316ms
+stdout | tests/db/quote-checkout-pro.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 3193ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 627ms
+stdout | tests/db/r72-quote-pending-view.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/r72-quote-pending-view.test.ts (4 tests) 3193ms
+stdout | tests/db/stage26a-rules.test.ts
+◇ injected env (7) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/stage26a-rules.test.ts > 26A — precedência promoção × faixa × atacado (comportamento ATUAL, sem mudança) > com a promoção publicada: 5 un. passam a custar 90,00 (antes 80,00) — a promoção deixa a compra MAIS CARA; checkout cobra e grava a origem
+[e-mail:dev] para=regra-tier@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/stage26a-rules.test.ts (4 tests) 3212ms
+   ✓ 26A — precedência promoção × faixa × atacado (comportamento ATUAL, sem mudança) > com a promoção publicada: 5 un. passam a custar 90,00 (antes 80,00) — a promoção deixa a compra MAIS CARA; checkout cobra e grava a origem 447ms
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (4 tests) 3046ms
+
+ Test Files  10 passed (10)
+      Tests  110 passed (110)
+   Start at  22:42:09
+   Duration  63.56s (transform 1.32s, setup 119ms, collect 7.52s, tests 52.21s, environment 2ms, prepare 1.50s)
+

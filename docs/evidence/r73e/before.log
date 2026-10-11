@@ -1,0 +1,68 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts
+◇ injected env (7) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/r73e-quote-shipping-before-send.test.ts (4 tests | 2 failed) 6393ms
+   × R-73(e) — frete definido antes de enviar o orçamento > frete vazio: o envio é recusado (campo `shipping`) e nada muda — estado, data de envio e auditoria 183ms
+     → promise resolved "{ changed: true, status: 'sent' }" instead of rejecting
+   × R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível 155ms
+     → promise resolved "{ subtotalCents: 9950, …(4) }" instead of rejecting
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete vazio: o envio é recusado (campo `shipping`) e nada muda — estado, data de envio e auditoria
+AssertionError: promise resolved "{ changed: true, status: 'sent' }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "changed": true,
++   "status": "sent",
++ }
+
+ ❯ tests/db/r73e-quote-shipping-before-send.test.ts:51:56
+     49|   it("frete vazio: o envio é recusado (campo `shipping`) e nada muda —…
+     50|     const id = await emAnalise("r73e-vazio@exemplo.com");
+     51|     await expect(Q.changeQuoteStatus(atend, id, "sent")).rejects.toMat…
+       |                                                        ^
+     52|     expect(await quote(id)).toMatchObject({ status: "in_progress", sen…
+     53|     expect(await sentAudits(id)).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível
+AssertionError: promise resolved "{ subtotalCents: 9950, …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "discountCents": 0,
++   "pendingItems": 0,
++   "shippingCents": 0,
++   "subtotalCents": 9950,
++   "totalCents": 9950,
++ }
+
+ ❯ tests/db/r73e-quote-shipping-before-send.test.ts:69:72
+     67|     await Q.updateQuoteTerms(atend, id, { shippingCents: 1500 });
+     68|     await Q.changeQuoteStatus(atend, id, "sent");
+     69|     await expect(Q.updateQuoteTerms(atend, id, { shippingCents: null }…
+       |                                                                        ^
+     70|     expect((await quote(id)).shippingCents).toBe(1500);
+     71|     await Q.updateQuoteTerms(atend, id, { shippingCents: 1800 });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  22:14:13
+   Duration  9.73s (transform 865ms, setup 34ms, collect 2.88s, tests 6.39s, environment 0ms, prepare 170ms)
+

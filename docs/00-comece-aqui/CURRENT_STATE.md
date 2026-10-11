@@ -82,7 +82,7 @@
 | R-84 | **mitigado** (mesmo PR): `RUNTIME` na prontidão; Checkout Pro `homologation` só no servidor `APP_ENV=homologation`; scripts só em banco `_test` | resíduo: o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente com `NODE_ENV=development` (que deixa worker e scripts como "não produção"); só o `pnpm ops:readiness` rodado com o MESMO arquivo do worker denuncia |
 | R-87 | checkout sem login altera conta confirmada | decidido pelo dono (~20:05); 3 perguntas de detalhe enviadas ao dono; PR próprio (rito completo) |
 | R-88 | sem teto de tentativas de código | **corrigido** no PR #34 (teto de 10 erradas por e-mail e finalidade em 24 h, sem oráculo, também nos logins seguintes; teto diário de 20 códigos, com códigos de conta e de consulta em grupos separados); resíduo de bloqueio por terceiros aceito e reconfirmado pelo dono ("sim, com o botão no painel") |
-| R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) |
+| R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) — texto do painel no PR do R-90 (aprovação visual) |
 | R-91 – R-98 | baixos da revisão do sistema | depois dos anteriores |
 | R-82 | acompanhamento da revisão do #25: ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria, testes de pedido/frete do checkout | PR de acompanhamento (toca autenticação: revisão independente) |
 | R-35 | actions do CI por tag, não por SHA | hardening |
@@ -135,7 +135,8 @@ Tomadas em 10/10/2026, pelo dono, na sessão do arquiteto no Claude Code (regist
 Pendentes:
 1. **Fiscal**: conversa com o contador sobre MEI (obrigações de nota por tipo de cliente e limite de faturamento somando
    Mercado Livre + site) **antes** da 27A — define o tamanho do STAGE 27.
-2. **R-73 — frete antes do envio:** exigir o frete definido antes de ENVIAR o orçamento? (hoje só a conversão exige).
+2. ~~**R-73 — frete antes do envio**~~ — **decidido (10/10, ~22:00 UTC): "sim exigir o frete antes de enviar o orçamento"**;
+   implementado no PR do R-73(e) ([`R-73E_FRETE_ANTES_DO_ENVIO.md`](../03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md)).
 3. **B-10 — e-mail de "orçamento pronto":** criar o e-mail automático no envio, ou mudar o texto da tela que o promete.
 4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de
    teste (`RODAR_LOCAL.md`, integrado no PR #27).

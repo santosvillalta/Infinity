@@ -1,0 +1,45 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-charges.test.ts
+◇ injected env (7) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui; pagamento tardio do link antigo = exceção, pedido segue cancelado
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui; pagamento tardio do link antigo = exceção, pedido segue cancelado
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 cancelado
+
+ ❯ tests/db/checkout-pro-charges.test.ts (41 tests | 1 failed | 39 skipped) 3474ms
+   × 6 — pagamento tardio, cancelamento e prazo > R-90: rótulos do painel — sem "pagamento manual" (não existe); prazo vencido manda cancelar e pedido novo; criação não confirmada não cancela 10ms
+     → expected 'Prazo vencido não prova que não haver…' not to match /combine o pagamento manualmente|regi…/i
+   ✓ 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui; pagamento tardio do link antigo = exceção, pedido segue cancelado 550ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90: rótulos do painel — sem "pagamento manual" (não existe); prazo vencido manda cancelar e pedido novo; criação não confirmada não cancela
+AssertionError: expected 'Prazo vencido não prova que não haver…' not to match /combine o pagamento manualmente|regi…/i
+
+- Expected: 
+/combine o pagamento manualmente|registr\w* (o )?pagamento/i
+
++ Received: 
+"Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente."
+
+ ❯ tests/db/checkout-pro-charges.test.ts:376:21
+    374|     const elapsed = CHECKOUT_SESSION_STATE_LABEL.term_elapsed.action!;…
+    375|     for (const t of [elapsed, unknown]) {
+    376|       expect(t).not.toMatch(/combine o pagamento manualmente|registr\w…
+       |                     ^
+    377|       expect(t).toContain("Verificar no Mercado Pago");
+    378|       expect(t).toMatch(/pedido novo/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 39 skipped (41)
+   Start at  22:04:38
+   Duration  8.47s (transform 1.22s, setup 45ms, collect 4.42s, tests 3.47s, environment 0ms, prepare 188ms)
+
