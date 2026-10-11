@@ -11,3 +11,13 @@ em 11/10/2026, com banco de teste descartável (Postgres 16) e Mercado Pago SIMU
 | `e2e-orcamento-rerun.log` | O mesmo spec rodado de novo, sozinho: 2/2. A falha foi intermitente. |
 
 Cobertura do R-96 no E2E: `conta.spec` (compra feita com a conta, sem `infinity_orders`).
+
+## Achado 6 da revisão (R-96 × R-87), depois que o #38 entrou na `main`
+A `main` foi incorporada antes (`a5ac72a`). Na contagem, LOW ficou 33, e o R-91, o R-92, o R-96 e o R-98 entraram na nota
+"Não entram".
+
+| Arquivo | O que mostra |
+|---|---|
+| `b6-before.log` | `tests/db/r96-reused-guest-order.test.ts` no `a5ac72a`: **4/4 falham**. Não há função de decisão; `placeOrder` não diz se o pedido repetido foi feito sem conta; a ação usa `!loggedIn` sozinho. |
+| `b6-after.log` | typecheck e lint sem erros. Banco, um arquivo por vez, **70/70**: o teste novo, checkout, baixos, R-71, R-87, delta do R-87 e R-82. Unidade 10/10, incluindo a guarda de exportações do R-71 com a função pura nova. |
+| `b6-e2e.log` | Build de produção local, suíte `main`: checkout, endereço, Checkout Pro, conta e pós-compra, **26/26**. |
