@@ -1,0 +1,83 @@
+# Validade do orçamento — testes ANTES da correção (3 falhas pelos motivos certos)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ src/lib/__tests__/quote-validity-date.test.ts (3 tests | 1 failed) 102ms
+   × validade padrão: fim do dia civil N dias depois, no fuso da loja > de manhã, à noite e na virada UTC do dia, o vencimento é 23:59 em São Paulo do 7º dia 7ms
+     → endOfStoreDayAfter is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/quote-validity-date.test.ts > validade padrão: fim do dia civil N dias depois, no fuso da loja > de manhã, à noite e na virada UTC do dia, o vencimento é 23:59 em São Paulo do 7º dia
+TypeError: endOfStoreDayAfter is not a function
+ ❯ src/lib/__tests__/quote-validity-date.test.ts:34:17
+     32|   it("de manhã, à noite e na virada UTC do dia, o vencimento é 23:59 e…
+     33|     for (const [agora, dia] of [["2026-10-11T10:15:00-03:00", "2026-10…
+     34|       const v = endOfStoreDayAfter(7, new Date(agora));
+       |                 ^
+     35|       expect(v.toISOString()).toBe(endOfStoreDay(dia).toISOString());
+     36|       expect(toCivilDate(v)).toBe(dia);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  02:59:43
+   Duration  1.76s (transform 110ms, setup 66ms, collect 100ms, tests 102ms, environment 0ms, prepare 952ms)
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts (9 tests | 2 failed | 7 skipped) 4617ms
+   × Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido) 115ms
+     → expected '02:59' to be '23:59' // Object.is equality
+   × Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > o serviço recebe o dia digitado (AAAA-MM-DD) como o FIM desse dia em Brasília — nunca meia-noite UTC (≈27 h antes) 151ms
+     → expected '2026-10-21T00:00:00.000Z' to be '2026-10-22T02:59:00.000Z' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido)
+AssertionError: expected '02:59' to be '23:59' // Object.is equality
+
+Expected: "23:59"
+Received: "02:59"
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:156:22
+    154|     const q = await Q.requestQuote({ name: "Cliente Validade", email: …
+    155|     const vq = (await quote(q.quoteId)).validUntil!;
+    156|     expect(hhmm(vq)).toBe("23:59");
+       |                      ^
+    157|     const { requestMaintenance } = await import("@/modules/quotes/main…
+    158|     const m = await requestMaintenance({ issues: ["unknown"], contact:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > o serviço recebe o dia digitado (AAAA-MM-DD) como o FIM desse dia em Brasília — nunca meia-noite UTC (≈27 h antes)
+AssertionError: expected '2026-10-21T00:00:00.000Z' to be '2026-10-22T02:59:00.000Z' // Object.is equality
+
+Expected: "2026-10-22T02:59:00.000Z"
+Received: "2026-10-21T00:00:00.000Z"
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:168:29
+    166|     await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: dia });
+    167|     const v = (await quote(r.quoteId)).validUntil!;
+    168|     expect(v.toISOString()).toBe(new Date(`${dia}T23:59:00-03:00`).toI…
+       |                             ^
+    169|   });
+    170| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 skipped (9)
+   Start at  02:59:48
+   Duration  10.37s (transform 1.90s, setup 72ms, collect 4.81s, tests 4.62s, environment 0ms, prepare 428ms)
+

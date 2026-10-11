@@ -13,3 +13,9 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Validade do orçamento (conferência pedida pela coordenação, 11/10)
+- `validade-before.log`: 3 falhas — a validade padrão nascia no horário exato do pedido (ex.: 02:59 em vez de 23:59 em
+  Brasília) e o serviço gravava "AAAA-MM-DD" como meia-noite UTC (~27 h antes do fim do dia). O helper novo não existia.
+- `validade-after.log`: unidade 3/3, R-102 9/9, manutenção 17/17, orçamentos 9/9, admin-flow 8/8, R-73(e) 6/6, SEC-01 30/30.
+

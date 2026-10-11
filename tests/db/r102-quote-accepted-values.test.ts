@@ -146,3 +146,25 @@ describe("R-102 (A2) — frete 0 do orçamento: \"R$ 0,00\", nunca \"Grátis\"",
     expect(shippingPriceLabel({ priceCents: 0, priceStatus: "free" })).toBe("Grátis");
   });
 });
+
+// Conferência pedida pela coordenação (11/10): nenhum caminho faz o orçamento vencer antes do fim do dia de Brasília mostrado
+describe("Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição)", () => {
+  const hhmm = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(d);
+  it("pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido)", async () => {
+    const q = await Q.requestQuote({ name: "Cliente Validade", email: "r102-validade@exemplo.com", phone: "11999994444", items: [{ offerId: off100, quantity: 1 }] });
+    const vq = (await quote(q.quoteId)).validUntil!;
+    expect(hhmm(vq)).toBe("23:59");
+    const { requestMaintenance } = await import("@/modules/quotes/maintenance.service");
+    const m = await requestMaintenance({ issues: ["unknown"], contact: { name: "Maria Validade", phone: "(11) 98888-7777", email: "r102-manut@exemplo.com" } });
+    const vm = (await db.quote.findFirstOrThrow({ where: { number: BigInt(m.quoteNumber) } })).validUntil!;
+    expect(hhmm(vm)).toBe("23:59");
+  });
+  it("o serviço recebe o dia digitado (AAAA-MM-DD) como o FIM desse dia em Brasília — nunca meia-noite UTC (≈27 h antes)", async () => {
+    const r = await Q.requestQuote({ name: "Cliente Validade", email: "r102-validade2@exemplo.com", phone: "11999994444", items: [{ offerId: off100, quantity: 1 }] });
+    await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
+    const dia = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: dia });
+    const v = (await quote(r.quoteId)).validUntil!;
+    expect(v.toISOString()).toBe(new Date(`${dia}T23:59:00-03:00`).toISOString());
+  });
+});

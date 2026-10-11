@@ -54,6 +54,21 @@ depois do aceite, ou durante a visita do cliente). Corrigir antes do lançamento
 - **Rollback:** reverter o commit (sem migration).
 - **Teste antes:** `r102-quote-accepted-values.test.ts`, "R-102 (A2)" — falha no código anterior (o pedido guardava `free`).
 
+## Validade do orçamento: vence no FIM do dia de Brasília (conferência da coordenação, 11/10/2026)
+Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o cliente lê ("Responda até 20/10")?
+- **Painel (edição):** não. Já na `main`, a action grava o dia digitado como 23:59 de Brasília. O defeito da `main` era de
+  EXIBIÇÃO: o campo mostrava o dia em UTC, e salvar de novo empurrava a validade +1 dia. O #37 corrige (`toCivilDate`).
+- **Criação (pedido de orçamento e de manutenção):** sim, até esta correção. A validade padrão era "agora + N dias" no horário
+  exato do pedido, então o orçamento vencia nesse horário do último dia, até ~24 h antes do fim do dia mostrado. **Corrigido:**
+  `endOfStoreDayAfter(N)` (`src/lib/dates.ts`, ao lado do `endOfStoreDay` do #37) dá o fim do dia civil N dias depois, em São
+  Paulo; usado por `requestQuote` e `requestMaintenance`.
+- **Serviço (`updateQuoteTerms`):** um chamador que mande o dia como texto "AAAA-MM-DD" (não o painel; ex.: ferramenta futura)
+  receberia meia-noite UTC, ~27 h antes. **Corrigido:** o schema converte "AAAA-MM-DD" para o fim do dia em Brasília.
+- **Expiração (job), aprovação e conversão:** comparam `valid_until` com o instante atual; com a validade no fim do dia, ficam
+  coerentes com a tela. Sem mudança.
+- Orçamentos já criados (só dados de teste) mantêm a validade antiga. Rollback: reverter o commit (sem migration).
+- Testes antes: `src/lib/__tests__/quote-validity-date.test.ts` e `r102-quote-accepted-values.test.ts` ("Validade do orçamento").
+
 ## Impacto
 - **Equipe:** para corrigir um orçamento já aprovado, reabre e reenvia. Um passo a mais, que antes não existia (e por isso
   havia o risco).

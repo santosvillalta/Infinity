@@ -18,6 +18,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { publicOfferPrice } from "@/modules/pricing/pricing.service";
 import { getSetting } from "@/modules/settings/settings.service";
+import { CIVIL_DAY, endOfStoreDay, endOfStoreDayAfter } from "@/lib/dates";
 import { placeOrderFromQuote } from "@/modules/checkout/checkout.service";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -121,7 +122,7 @@ async function createRequestedQuote(input: QuoteRequest, lines: Prisma.QuoteItem
   const quote = await db.quote.create({ data: {
     customerId: customer?.id ?? null, name: input.name, email: input.email, phone: input.phone, company: input.company ?? null,
     document: input.document, zip: input.zip || null, message: input.message ?? null, source, status: "new_",
-    validUntil: new Date(Date.now() + validDays * 86_400_000), items: { createMany: { data: lines } },
+    validUntil: endOfStoreDayAfter(validDays), items: { createMany: { data: lines } },
   } });
   await recalcQuote(quote.id);
   await audit({ actorType: "customer", action: "quote.requested", entityType: "quote", entityId: quote.id,
@@ -358,7 +359,8 @@ export const quoteTermsSchema = z.object({
   discountCents: z.coerce.number().int().min(0).optional(),
   /** Frete informado manualmente: a Etapa 13 cota carrinho/checkout, não orçamento B2B. */
   shippingCents: z.coerce.number().int().min(0).optional().nullable(),
-  validUntil: z.coerce.date().optional().nullable(),
+  // dia digitado (AAAA-MM-DD) = FIM desse dia em Brasília — nunca meia-noite UTC, que venceria ~27 h antes do que o cliente lê
+  validUntil: z.preprocess((v) => (typeof v === "string" && CIVIL_DAY.test(v) ? endOfStoreDay(v) : v), z.coerce.date().optional().nullable()),
   adminNotes: z.string().trim().max(2000).optional().nullable(),
 });
 
