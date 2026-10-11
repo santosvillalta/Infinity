@@ -3,48 +3,32 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-11 ~01:30 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-11 ~02:40 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
 ## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
 
-### Estado (11/10, madrugada UTC) — retomar daqui
+### Estado (11/10, ~02:40 UTC) — retomar daqui
 - `main` = `a3d563c`. Worktree: `.claude/worktrees/dreamy-cohen-e8452d` (troca de branch entre os PRs; os revisores leem por SHA).
-- **⚠ CI DO GITHUB PARADO POR COBRANÇA** (desde ~00:40 UTC de 11/10): "recent account payments have failed or your spending
-  limit needs to be increased". Toda execução falha em 3 s, sem passos. Avisado à coordenação, com 2 opções:
-  1. o dono regulariza Billing & plans (recomendado);
-  2. prova local completa, o que muda a regra do §10 e exige autorização explícita.
-  **Nenhum merge sem CI verde.** Quando voltar: `gh run rerun <id>` (ou um commit vazio) nos heads abaixo.
-- **#34 (R-88)**, head `5fad00c`:
-  - conferência do delta `0ce6c26..db71aa4` (Opus 5.5): **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (ALTA fechada);
-  - seguimento só em texto e testes (`73e4231`, `5fad00c`):
-    - R-99 (MÉDIA, oráculo cadastro + login) e R-100 (BAIXA, tempo) registrados;
-    - teste da fronteira com finalidades mistas, com mutação: sem a trava falha 3/3;
-    - 26/26;
-  - risco reconfirmado pelo dono; **falta só CI verde → merge**.
-- **#35 (nota fiscal)**, head `d9dae84`:
-  - conferência do delta (Sonnet 5.5): **APROVADO COM RISCO RESIDUAL DOCUMENTADO**;
-  - aprovação visual do dono registrada no PR;
-  - **falta só CI verde → merge** (depois do #34).
-- **#36 (R-90)**, head `3552d9a`:
-  - revisão independente (Sonnet 5.5, as duas skills): CORREÇÃO OBRIGATÓRIA, 2 MÉDIA, corrigidas:
-    - orientação só com o pedido aguardando pagamento (`checkoutSessionAction`);
-    - texto manda conferir pela referência no painel do MP antes de cancelar e diz que a devolução é só no painel do MP;
-  - testes reforçados, incluindo "MP fora ao cancelar"; 86/86;
-  - R-101 registrado (rótulos de cobrança retida; aviso A-10 no pedido cancelado com pagamento tardio);
-  - conferência do delta `2e78435..3552d9a` rodando (Sonnet 5.5);
-  - capturas novas (3 casos × computador/celular) enviadas; **falta:** aprovação visual do dono, conferência e CI.
-- **5b — R-73(e)** (branch `claude/r73e-quote-shipping-before-send`, commit LOCAL `29f17fd` + docs, ainda sem push):
-  - o envio do orçamento recusa sem frete; depois do envio (enviado/aceito), o frete não volta a "a combinar";
-  - painel: dica "obrigatório para enviar · 0 = retirada…", resumo "não definido", aviso "Falta definir o frete para enviar";
-  - fixtures de 8 suítes de banco, E2E `orcamento-admin.spec.ts` e `quote-access-fixture.ts` ajustados;
-  - doc `docs/03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md`; teste antes: 2 falhas → 4/4; suítes de orçamento 110/110;
-  - capturas em `side-session-notes/.../capturas-r73e-frete-orcamento/`;
-  - **falta:** suíte completa local (rodando), push, PR, revisão (Opus 5.5 + financeira), aprovação visual, CI;
-  - ao integrar depois do #34: o `quoteSent` do teste do R-88 envia sem frete → acrescentar `shippingCents: 0`.
-- **R-87 + item legal:** avaliação enviada; aguarda 3 respostas do dono (troca como motivo; fotos pelo atendimento; antigos
-  marcados). Ordem: **#34 → #35 → R-87 → #36/R-89 → 5b → Google → baixos**.
+- **CI parado** (minutos do Actions; repo privado). O dono AUTORIZOU um runner self-hosted no PC dele. A coordenação monta o
+  runner e faz o PR do `ci.yml` (`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`). **NÃO mexer em `ci.yml`.** Quando
+  entrar, a coordenação fecha e reabre os PRs (evento novo, sem commit) e eu faço os merges com CI verde.
+- **Economia de CI:** um push por rodada de revisão; nada de commit WIP em branch com PR aberto.
+- **Ordem dos merges:** #34 → #35 → #38 (R-87) → #36 → #37.
+
+| PR | Head | Situação | Falta |
+|---|---|---|---|
+| #34 R-88 | `5fad00c` | conferência do delta APROVADA COM RISCO RESIDUAL; R-99/R-100 registrados; risco reconfirmado pelo dono | CI |
+| #35 nota fiscal | `d9dae84` | conferência APROVADA; aprovação visual registrada | CI |
+| #36 R-90 | `254b5c5` | conferência do delta APROVADA; "(K2)" removido ("sim, sem o K2"); R-101 registrado | OK do dono na frase nova da reserva (`unknown`); CI |
+| #37 R-73(e) | `5757976` | revisão: CORREÇÃO (A1, corrida); corrigido + bug de data do painel (BAIXA) + alinhamento; conferência do delta rodando | conferência; aprovação visual (capturas enviadas); CI. Perguntas ao dono: A2 (frete 0 "R$ 0,00"/"Grátis") e A6 (mudança depois do aceite) |
+| #38 R-87 | `e212486` | decisões "sim, sim, sim" + condições legais a–d; 12/12; suíte 1603/1610 (6 do Windows); revisão Opus 5.5 rodando | revisão; aprovação visual (20 capturas enviadas); CI |
+
+- **Ao integrar depois do #34:** o `quoteSent` do teste do R-88 envia orçamento sem frete (precisa de `shippingCents: 0` por
+  causa do #37); conflitos esperados só em documentação (RISK_REGISTER: R-99/R-100/R-101 e contagens; CURRENT_STATE).
+- **Acompanhamentos (PR dos baixos):** botão "Liberar códigos deste e-mail" no painel (R-88); R-99/R-100; R-101; filtro de
+  datas da tela Financeiro (mesmo padrão UTC do campo de validade); acabamento do #35; R-91–R-98.
 
 ### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
 - **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
