@@ -13,6 +13,11 @@ import { getCheckoutProPublicState } from "@/modules/payments/checkout-sessions.
 import { ReturnNotice } from "@/components/store/product/return-notice";
 import { formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { formatBRL } from "@/lib/money";
+import { orderLinkAfterSalesView } from "@/modules/after-sales/after-sales.service";
+import { AfterSalesActions } from "@/components/store/account/after-sales-ui";
+import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
+import { REASONS } from "@config/after-sales";
+import { requestOrderAfterSalesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -27,7 +32,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
-  const [order, contact, payment, checkoutPro] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id)]);
+  const [order, contact, payment, checkoutPro, pv] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
+    // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
+    inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id)]);
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
@@ -44,8 +51,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <p className="font-semibold">Acompanhe este pedido pela sua conta</p>
         <p className="mt-1 text-sm text-st-muted">Crie a conta com o mesmo e-mail da compra: este pedido aparece lá, com pagamento, envio e documentos, depois que você confirmar o e-mail.</p>
         <Link href="/criar-conta?voltar=/minha-conta/pedidos" className="st-btn st-btn-primary mt-3 min-h-11">Criar conta para acompanhar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>
-        {/* 24B.3: solicitar cancelamento/devolução exige a conta (senha + e-mail comprovado) — o acesso de visitante é só leitura */}
-        <p className="mt-3 text-sm text-st-muted">Cancelamento ou devolução são solicitados pela conta: <Link href="/entrar?voltar=/minha-conta/pedidos" className="underline underline-offset-4">entre</Link> com o e-mail da compra.</p>
+        {/* R-87 (lei): cancelamento, troca e devolução também por aqui, sem conta — pela permissão deste pedido */}
+        <p className="mt-3 text-sm text-st-muted">Cancelamento, troca ou devolução: você pode pedir <a href="#pos-venda" className="underline underline-offset-4">aqui mesmo, nesta página</a>, sem criar conta.</p>
       </div>}
     {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="underline" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
     {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
@@ -74,6 +81,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <p>{addr.recipient}</p>
       <p className="text-st-muted">{addr.street}, {addr.number}{addr.complement ? ` — ${addr.complement}` : ""} · {addr.district} · {addr.city}/{addr.state} · CEP {formatZipInput(addr.zip ?? "")}</p>
     </section>
+    {pv && (pv.requests.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id="pos-venda" aria-labelledby="pv-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-testid="pos-venda-pedido">
+      <h2 id="pv-t" className="text-lg font-semibold">Cancelamento, troca e devolução</h2>
+      <p className="mt-1 text-st-muted">Você pode desistir da compra em até 7 dias do recebimento, sem precisar justificar. A solicitação vai para análise da nossa equipe e a resposta chega no e-mail da compra.</p>
+      {pv.requests.length > 0 && <ul className="mt-3 grid gap-3">{pv.requests.map((r) => (<li key={r.id} className="rounded-xl border border-st-line p-4">
+        <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{r.typeLabel} · {r.reasonLabel}</span><StatusBadge label={r.statusLabel} tone={r.status === "rejected" ? "neutral" : r.status === "approved" || r.status === "completed" ? "success" : "info"} /></p>
+        <p className="mt-1 text-st-muted">{r.statusHint}</p>
+        <ol className="mt-2 grid gap-1 text-xs text-st-muted">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
+      </li>))}</ul>}
+      <div className="mt-4"><AfterSalesActions orderNumber={pv.orderNumber} cancel={pv.cancel} ret={pv.ret} reasons={{ cancel: REASONS.cancel, return: REASONS.return }} submit={requestOrderAfterSalesAction.bind(null, order.id)} /></div>
+    </section>}
     <div className="mt-4"><ReturnNotice policyHref="/institucional/trocas" /></div>
     <Link href="/c" className="mt-6 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
   </div>);

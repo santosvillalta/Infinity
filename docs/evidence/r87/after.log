@@ -1,0 +1,165 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/hardening.test.ts
+◇ injected env (7) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança
+[e-mail:dev] para=duplo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=corrida-wh@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=corrida-wh@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=duplo@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa)
+[e-mail:dev] para=expirou@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa)
+[e-mail:dev] para=expirou@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado
+[e-mail:dev] para=semsaldo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2)
+[e-mail:dev] para=dono@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2)
+[e-mail:dev] para=dono@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso
+[e-mail:dev] para=alheio@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão
+[e-mail:dev] para=rbac@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — varredura de vazamento nas respostas públicas > confirmação do pedido, estado do pagamento e consulta do cliente não trazem campo interno
+[e-mail:dev] para=vazamento@exemplo.com assunto=Pedido 10 recebido
+
+ ✓ tests/db/hardening.test.ts (11 tests) 6116ms
+   ✓ Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança 369ms
+   ✓ Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez) 542ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa) 389ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado 388ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2) 342ms
+   ✓ Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão 1085ms
+   ✓ Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado 414ms
+stdout | tests/db/r87-guest-orders.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/r87-guest-orders.test.ts (12 tests) 7313ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 317ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 407ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 332ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 826ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 536ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 395ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 427ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 306ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 397ms
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  23:21:06
+   Duration  20.14s (transform 1.71s, setup 45ms, collect 5.83s, tests 13.43s, environment 0ms, prepare 324ms)
+

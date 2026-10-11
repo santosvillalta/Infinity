@@ -1,0 +1,172 @@
+# R-87 — pedido feito sem entrar na conta: a conta nunca muda, e quem comprou pede cancelamento, troca e devolução pelo site
+
+> [Índice da documentação](../README.md) › **Segurança**
+
+> Achado A1 da revisão do sistema inteiro (`main` `a401ea6`, 10/10/2026). Decisões do dono (10 e 11/10/2026, pela
+> coordenação), ordem 7 da fila. Branch `claude/r87-guest-orders`. Escrito ANTES da implementação (regra do `CLAUDE.md`: toca
+> checkout, pedido, acesso e dados pessoais).
+
+## Problema
+1. **Checkout sem login com o e-mail de uma conta confirmada altera a conta:** sobrescreve nome, telefone e documento (sem
+   auditoria), salva o endereço de quem comprou como padrão e liga o carrinho de quem comprou à conta. O pedido aparece em
+   "Minha conta" da dona do e-mail com destinatário, endereço e observação de quem comprou, e ela passa no controle de "Pagar".
+   O mesmo vale para o pedido de orçamento: o pedido de orçamento é público (sem sessão), e a conversão também altera o
+   cliente ligado ao e-mail. Variante acidental: e-mail digitado errado expõe o endereço de quem errou.
+2. **Quem comprou sem conta não consegue desistir pelo site:** hoje a página do pedido diz "cancelamento ou devolução são
+   solicitados pela conta". A lei exige:
+   - o direito de arrependimento em 7 dias, sem justificativa (CDC art. 49);
+   - o exercício "pela mesma ferramenta utilizada para a contratação" (Decreto 7.962/2013, art. 5º §1º);
+   - a confirmação imediata do recebimento da manifestação (§4º).
+
+## Decisões do dono
+- **A:** marcar todos os pedidos feitos sem conta. Pedidos antigos sem registro claro também ficam marcados ("sim").
+- **A conta nunca é alterada** por um pedido feito sem entrar nela. Os dados ficam só no pedido.
+- **B revisada:** na conta, o pedido marcado aparece SEM endereço, observação, nota fiscal e botão Pagar. Os botões de
+  cancelamento, troca e devolução CONTINUAM.
+- **NOVO (lei):** quem comprou sem conta pede cancelamento (arrependimento), troca e devolução PELO SITE, sem conta, a
+  partir de duas portas:
+  - a permissão assinada do pedido (R-71: o navegador que comprou);
+  - a consulta com código em "Meus pedidos".
+  A confirmação é imediata na tela e por e-mail.
+- **Troca:** entra como motivo da devolução ("Quero trocar o produto"), combinada na análise. Não há tipo novo ("sim").
+- **Fotos de quem não tem conta:** vão pelo WhatsApp ou pelo e-mail nesta versão. Não há envio de arquivo sem conta ("sim").
+- **C (resíduo aceito):** quem prova o e-mail com o código em "Meus pedidos" vê o pedido inteiro, como hoje.
+
+### Condições legais da coordenação (não negociáveis)
+- **a)** Arrependimento em 7 dias SEM justificativa obrigatória. O envio funciona sem foto e sem texto livre. O motivo é
+  escolhido numa lista que tem "Desisti da compra" / "Desistência".
+- **b)** Foto nunca é obrigatória, nem para quem tem conta nem para quem não tem. **Conferido:** hoje a conta também não
+  exige foto. A foto é um envio separado e opcional DEPOIS da solicitação (`attachments.service.ts`). O texto livre é
+  opcional e o motivo vem de uma lista fechada.
+- **c)** A tela e o e-mail confirmam o recebimento e dizem o próximo passo. Sem WhatsApp configurado, o texto sobre fotos
+  cita só o e-mail ou a página de Atendimento, nunca um link quebrado.
+- **d)** No painel, a solicitação de arrependimento dentro dos 7 dias fica destacada para a equipe estornar logo (§3º). É só
+  um rótulo; o estorno não é automatizado.
+
+## Desenho
+### 1. Marca no pedido (migration `20261028130000_orders_placed_without_account`)
+- Coluna nova: `orders.placed_without_account boolean NOT NULL DEFAULT false`.
+- Checkout: fica `true` quando o pedido nasce sem sessão de cliente.
+- Pedido de orçamento: SEMPRE `true`, porque o pedido de orçamento é público e o cliente é ligado pelo e-mail.
+- **Pedidos antigos:** ficam `true`, exceto os que têm a auditoria `order.placed` com `actor_type = 'customer'` (prova de
+  sessão). Na dúvida, ficam marcados. A loja ainda não vendeu, então isso só afeta dados de teste.
+- Rollback: `docs/rollback/20261028130000_orders_placed_without_account.down.sql` (`DROP COLUMN`), sem efeito em outros
+  dados.
+
+### 2. A conta nunca é alterada (checkout e conversão de orçamento)
+Sem sessão, o checkout e a conversão de orçamento:
+- **não atualizam** cliente existente: nome, telefone e documento ficam como estão. Os dados de quem comprou vão para o
+  `customer_snapshot` e o `shipping_address` do pedido, como hoje;
+- **não gravam** endereço no cadastro (`addresses`);
+- **não ligam** o carrinho ao cliente (`carts.customer_id` continua vazio).
+Se não existe cliente com o e-mail, o cliente "visitante" é criado como hoje. Com sessão, nada muda.
+
+### 3. Acesso público ao pedido (`canAccessOrder`, fonte única)
+A sessão da conta só abre `/pedido/[id]` (e pagar, verificar, retorno do Mercado Pago) para pedido NÃO marcado. Pedido
+marcado exige a permissão assinada do pedido (R-71). Quem comprou paga pelo navegador da compra ou pela consulta com código.
+A dona da conta vê o pedido em "Minha conta", com as restrições da parte B.
+
+### 4. "Minha conta" (parte B revisada)
+Para pedido marcado, o servidor NÃO manda endereço, observação nem documentos fiscais. O download de documento desse pedido
+responde 404. A tela mostra o aviso "Pedido feito sem entrar na conta" e não mostra "Ver e pagar". Pós-venda,
+acompanhamento e rastreio continuam.
+
+### 5. Pós-venda de quem comprou sem conta (NOVO)
+- Na página do pedido, quem tem a permissão do pedido vê o mesmo formulário da conta (tipo, motivo da lista, texto
+  opcional) e o andamento das solicitações do pedido.
+- O serviço é o mesmo `createAfterSalesRequest`:
+  - mesma regra de quando pode pedir;
+  - 1 solicitação ativa por pedido e tipo (clique duplo reencontra a mesma);
+  - pedido travado (`FOR UPDATE`);
+  - mesmo limite por cliente;
+  - auditoria `after_sales.created` com `via: "order_link"`.
+- O cliente da solicitação é o do pedido. Nada é cancelado nem estornado sozinho: a equipe analisa, como hoje.
+- Troca: motivo novo da devolução, `exchange` → "Quero trocar o produto".
+
+### 6. Confirmação (tela e e-mail) — condição (c)
+- **Tela:** "Solicitação recebida." mais o próximo passo:
+  - cancelamento: "nossa equipe analisa e responde por e-mail";
+  - devolução: "não envie o produto antes das instruções por e-mail".
+  Para devolução, as fotos vão "pelo WhatsApp ou pelo e-mail" quando houver WhatsApp, ou "pelo e-mail (ou pela página de
+  Atendimento)" quando não houver.
+- **E-mail "solicitação recebida":** o mesmo próximo passo e o link para acompanhar:
+  - conta: `/minha-conta/pedidos/N`, só se o cliente tem senha e o pedido não é marcado;
+  - quem comprou sem conta: `/meus-pedidos`, com o número do pedido e um código.
+
+### 7. Painel — condição (d)
+Selo **"Arrependimento (7 dias) — estornar logo"** na lista e no detalhe do pós-venda quando:
+- for cancelamento antes da entrega; ou
+- for devolução pedida até 7 dias depois da entrega, ou sem data de entrega (lado seguro).
+A regra fica numa função pura testada (`withdrawalWindow`). O estorno segue pelos fluxos existentes; no Checkout Pro, pelo
+painel do Mercado Pago (A-10).
+
+### 8. Textos da loja (aprovação visual)
+- `checkout-flow.tsx:258` (sem cadastro): "Para pedir cancelamento, troca ou devolução, use a página do pedido neste
+  navegador ou **Meus pedidos** com o número do pedido e um código enviado ao seu e-mail."
+- Página do pedido: o bloco "Cancelamento ou devolução são solicitados pela conta" dá lugar ao formulário.
+- Conta: aviso do pedido marcado.
+
+## O que NÃO muda
+- Valores, estoque, reserva, cobrança, estorno e estados do pedido.
+- A regra de quando se pode pedir cancelamento ou devolução.
+- O pós-venda da conta.
+- O R-71 (permissão assinada).
+- A consulta com código.
+- A sessão e o cadastro.
+- O checkout com sessão.
+
+## Análise de impacto
+- **Dona da conta** (pedido de outra pessoa com o e-mail dela): vê que o pedido existe e foi "feito sem entrar na conta". Não
+  vê o endereço, a observação nem a nota fiscal, não paga e não tem os dados da conta alterados. Pode pedir cancelamento ou
+  devolução pela conta (B revisada).
+- **Quem comprou sem conta:** paga e acompanha como hoje. Agora também pede cancelamento, troca e devolução pela página do
+  pedido.
+- **Cliente com conta que comprou sem entrar** (esqueceu de entrar): o pedido aparece marcado na conta dele. Ele paga pelo
+  navegador da compra ou pela consulta com código.
+- **Equipe:** vê o selo de arrependimento e estorna logo.
+
+## Cenários de falha (regra do dono)
+- **Clique duplo / concorrência no pedido de pós-venda:** índice único parcial e `FOR UPDATE` no pedido, como na conta. O
+  segundo clique reencontra a mesma solicitação.
+- **Acesso de outra pessoa:**
+  - sem a permissão do pedido, a solicitação é recusada como "pedido inexistente";
+  - a permissão de outro pedido não serve;
+  - a sessão da dona do e-mail não abre `/pedido/[id]` de pedido marcado.
+- **Navegador compartilhado** (outra pessoa usa o navegador de quem comprou): a solicitação não cancela nada sozinha. O
+  e-mail vai para o e-mail da compra e a auditoria registra `via: "order_link"`.
+- **Muitas solicitações:** 1 ativa por pedido e tipo, mais o limite por cliente.
+- **E-mail fora:** a solicitação fica gravada e a falha do e-mail fica auditada (como hoje). A tela já confirmou.
+- **Corrida checkout × cadastro** (a conta nasce durante o checkout sem sessão): o checkout não atualiza o cliente
+  existente. O pedido fica marcado.
+
+## Rollback
+- **Código:** reverter o PR.
+- **Banco:** a coluna pode ficar (nada a lê depois da reversão) ou sair pelo SQL de rollback, sem efeito em outros dados.
+- Solicitações de pós-venda feitas por quem comprou sem conta continuam válidas: são as mesmas linhas da conta.
+
+## Testes (antes da implementação)
+`tests/db/r87-guest-orders.test.ts`, falhando no código atual:
+1. **Checkout sem sessão com o e-mail de uma conta confirmada:**
+   - nome, telefone e documento da conta intactos;
+   - nenhum endereço gravado;
+   - carrinho sem cliente;
+   - pedido marcado.
+2. **Checkout com sessão:** pedido não marcado, comportamento atual.
+3. **Conversão de orçamento:** pedido marcado; conta intacta.
+4. **Acesso:**
+   - a sessão da dona do e-mail não abre o pedido marcado (página, pagar, abrir o Checkout Pro); com a permissão do pedido,
+     abre;
+   - pedido não marcado continua abrindo pela sessão.
+5. **Minha conta:**
+   - o detalhe do pedido marcado vem sem endereço, observação e documentos;
+   - o download do documento responde nada;
+   - a elegibilidade de pós-venda continua.
+6. **Pós-venda pela permissão do pedido:**
+   - cria a solicitação com o cliente do pedido e auditoria `via: "order_link"`, sem foto e sem texto;
+   - clique duplo devolve a mesma;
+   - sem permissão ou com a permissão de outro pedido: "pedido inexistente";
+   - fora da regra (pedido enviado): recusado;
+   - o e-mail sai para o e-mail da compra, com o próximo passo e o link de "Meus pedidos".
+7. **Troca:** o motivo `exchange` é aceito na devolução.
+8. **Selo de arrependimento** (`withdrawalWindow`): todas as combinações de tipo, data de entrega e prazo.
+9. **Pedidos antigos:** o SQL de preenchimento marca os sem prova de sessão e deixa os com `order.placed` de cliente.

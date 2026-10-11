@@ -10,6 +10,7 @@ import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
+import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
@@ -88,7 +89,8 @@ export async function sendAccessCodeEmail(to: string, code: string, purpose: "lo
  * desfaz a solicitação. Sem nota interna no texto; sem destinatário no log.
  */
 export async function sendAfterSalesEmail(requestId: string) {
-  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true, order: { select: { number: true, customerSnapshot: true } } } });
+  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true,
+    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, customer: { select: { passwordHash: true } } } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const action = `email.sent.after_sales.${r.status}`;
   if (await db.auditLog.findFirst({ where: { entityType: "after_sales_request", entityId: r.id, action } })) return { sent: false, reason: "já enviado" };
@@ -98,8 +100,20 @@ export async function sendAfterSalesEmail(requestId: string) {
   const s = STATUS_PUBLIC[r.status as keyof typeof STATUS_PUBLIC];
   const n = String(r.order.number);
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const text = [`Pedido ${n} — ${tipo.toLowerCase()}`, "", `${s.label}. ${s.hint}`, "", "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.", "", `Acompanhe em ${site}/minha-conta/pedidos/${n}`].join("\n");
-  const html = `<p>Pedido <b>${n}</b> — ${tipo.toLowerCase()}</p><p><b>${s.label}.</b> ${s.hint}</p><p>Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.</p><p>Acompanhe em ${site}/minha-conta/pedidos/${n}</p>`;
+  // R-87: acompanhar pela conta só quando o pedido é DA conta (feito com ela e cliente com senha); senão, "Meus pedidos"
+  const inAccount = !r.order.placedWithoutAccount && !!r.order.customer.passwordHash;
+  const follow = inAccount ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
+  // R-87, condição (c): na confirmação, o próximo passo e (devolução) de onde mandar fotos — só canais configurados.
+  // Contato da loja por import dinâmico (o catálogo não entra na cadeia estática das notificações).
+  let steps: string[] = [];
+  if (r.status === "open") {
+    const contact = await import("@/modules/catalog/catalog.service").then((m) => m.storeContact()).catch(() => null);
+    const ns = afterSalesNextStep(r.type, { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: `${site}/institucional/contato` }, true);
+    steps = [ns.next, ...(ns.photos ? [ns.photos] : [])];
+  }
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const text = [`Pedido ${n} — ${tipo.toLowerCase()}`, "", `${s.label}. ${s.hint}`, ...steps.flatMap((x) => ["", x]), "", "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.", "", follow].join("\n");
+  const html = `<p>Pedido <b>${n}</b> — ${tipo.toLowerCase()}</p><p><b>${s.label}.</b> ${s.hint}</p>${steps.map((x) => `<p>${esc(x)}</p>`).join("")}<p>Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.</p><p>${esc(follow)}</p>`;
   const sender = getEmailSender();
   try {
     await sender.send({ to, subject: `Pedido ${n}: ${tipo.toLowerCase()} — ${s.label.toLowerCase()}`, text, html });

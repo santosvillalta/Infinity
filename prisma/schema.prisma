@@ -878,6 +878,9 @@ model Order {
   idempotencyKey    String?            @unique @map("idempotency_key")
   /// Origem do pedido: "site" (checkout) ou "quote" (orçamento convertido).
   source            String             @default("site")
+  /// R-87: feito SEM entrar na conta (checkout sem sessão ou orçamento). A sessão da conta não prova quem comprou: na conta,
+  /// sem endereço, observação, nota fiscal e Pagar; a página pública exige a permissão do pedido (R-71).
+  placedWithoutAccount Boolean         @default(false) @map("placed_without_account")
   quoteId           String?            @unique @map("quote_id") @db.Uuid
   notesCustomer     String?            @map("notes_customer")
   notesInternal     String?            @map("notes_internal")

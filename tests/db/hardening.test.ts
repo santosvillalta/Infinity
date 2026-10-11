@@ -144,7 +144,11 @@ describe("Etapa 21 — acesso a pedido público (IDOR)", () => {
     const o = await pedido("dono@exemplo.com");
     const dono = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).customerId;
     expect(await canAccessOrder(o.orderId, { ownedOrderIds: owned(o.orderId) })).toBe(true);
-    expect(await canAccessOrder(o.orderId, { customerId: dono })).toBe(true);
+    // R-87: pedido feito SEM entrar na conta — a sessão da dona do e-mail não prova quem comprou (só a permissão do pedido abre)
+    expect(await canAccessOrder(o.orderId, { customerId: dono })).toBe(false);
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, off100, 1);
+    const comConta = await placeOrder(t, dono, { ...DADOS, email: "dono@exemplo.com" });
+    expect(await canAccessOrder(comConta.orderId, { customerId: dono })).toBe(true);           // feito com a conta: a conta dona abre
     expect(await canAccessOrder(o.orderId, { customerId: crypto.randomUUID() })).toBe(false);  // outra conta
     // 24B.2: saber o e-mail da compra deixou de abrir o pedido (antes `?email=` mostrava nome/endereço/pagamento)
     expect(await canAccessOrder(o.orderId, { email: "dono@exemplo.com" } as never)).toBe(false);

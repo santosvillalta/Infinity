@@ -47,6 +47,12 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
       <p className="text-base">{o.nextInfo}</p>
     </header>
 
+    {/* R-87 (B revisada): pedido feito sem entrar na conta — a conta não prova quem comprou */}
+    {o.placedWithoutAccount && <div className="rounded-2xl border border-st-line-strong bg-st-soft p-4 text-sm" data-testid="pedido-sem-conta">
+      <p className="font-medium">Pedido feito sem entrar na conta, com o e-mail desta conta.</p>
+      <p className="mt-1 text-st-muted">Por segurança, o endereço, a observação e a nota fiscal não aparecem aqui, e o pagamento é feito por quem comprou, pela página do pedido. Cancelamento e devolução continuam disponíveis abaixo.</p>
+    </div>}
+
     {o.action && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400 bg-amber-50 p-4 text-amber-950 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100">
       <p className="flex items-start gap-2 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>{o.action.label}.</b> {o.action.hint}</span></p>
       <Link href={`/pedido/${o.id}`} className="st-btn st-btn-primary min-h-11">Ver e pagar</Link></div>}
@@ -106,13 +112,13 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
         <p className="mt-3 flex items-start gap-1.5 text-xs text-st-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />Nomes, embalagens e preços como estavam no momento da compra.</p>
       </section>
       <div className="grid content-start gap-6">
-        <section aria-labelledby="end-t" className={`${card} text-sm`}>
+        {a && <section aria-labelledby="end-t" className={`${card} text-sm`}>
           <h2 id="end-t" className="flex items-center gap-2 text-lg font-semibold"><MapPin className="h-5 w-5" aria-hidden />Endereço de entrega</h2>
           <p className="mt-2">{a.recipient}</p>
           <p className="text-st-muted">{a.street}, {a.number}{a.complement ? ` — ${a.complement}` : ""}<br />{a.district} · {a.city}/{a.state}<br />CEP {a.zip.replace(/^(\d{5})(\d{3})$/, "$1-$2")}</p>
           <p className="mt-2 text-xs text-st-muted">Endereço informado na compra. Para alterar, fale com o atendimento antes do envio.</p>
-        </section>
-        <DocumentsBlock docs={o.documents} />
+        </section>}
+        {!o.placedWithoutAccount && <DocumentsBlock docs={o.documents} />}
       </div>
     </div>
 

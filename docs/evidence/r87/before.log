@@ -1,0 +1,327 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-guest-orders.test.ts
+◇ injected env (7) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 11: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "placed_without_account" of relation "orders" does not exist`
+
+ ❯ tests/db/r87-guest-orders.test.ts (12 tests | 11 failed) 6321ms
+   × R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 300ms
+     → expected { name: 'Quem Comprou', …(2) } to deeply equal { name: 'Dona da Conta', …(2) }
+   × R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta) 208ms
+     → expected undefined to be false // Object.is equality
+   × R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 213ms
+     → expected undefined to be true // Object.is equality
+   × R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 377ms
+     → expected true to be false // Object.is equality
+   × R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 309ms
+     → expected { number: '6', …(34) } to match object { placedWithoutAccount: true, …(3) }
+(47 matching properties omitted from actual)
+   × R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 254ms
+     → createAfterSalesRequestFromOrderLink is not a function
+   × R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 510ms
+     → createAfterSalesRequestFromOrderLink is not a function
+   × R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 324ms
+     → createAfterSalesRequestFromOrderLink is not a function
+   × R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 1ms
+     → expected undefined to be 'Quero trocar o produto' // Object.is equality
+   × R-87 — selo de arrependimento no painel (condição d) > cancelamento antes da entrega: sempre; devolução até 7 dias da entrega; sem data de entrega: sim (lado seguro) 0ms
+     → withdrawalWindow is not a function
+   × R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 397ms
+     → 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "placed_without_account" of relation "orders" does not exist`
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+AssertionError: expected { name: 'Quem Comprou', …(2) } to deeply equal { name: 'Dona da Conta', …(2) }
+
+- Expected
++ Received
+
+  Object {
+    "document": "39053344705",
+-   "name": "Dona da Conta",
+-   "phone": "11911112222",
++   "name": "Quem Comprou",
++   "phone": "11933334444",
+  }
+
+ ❯ tests/db/r87-guest-orders.test.ts:63:68
+     61|     const o = await checkout(email, null);
+     62|     const c = await db.customer.findUniqueOrThrow({ where: { id } });
+     63|     expect({ name: c.name, phone: c.phone, document: c.document }).toE…
+       |                                                                    ^
+     64|     expect(await db.address.count({ where: { customerId: id } })).toBe…
+     65|     expect((await db.cart.findUniqueOrThrow({ where: { sessionToken: o…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ tests/db/r87-guest-orders.test.ts:75:35
+     73|     const email = "r87-logada@exemplo.com"; const id = await account(e…
+     74|     const o = await checkout(email, id);
+     75|     expect(await flag(o.orderId)).toBe(false);
+       |                                   ^
+     76|     expect(await db.address.count({ where: { customerId: id } })).toBe…
+     77|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ tests/db/r87-guest-orders.test.ts:87:38
+     85|     await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { cus…
+     86|     const conv = await Q.convertQuoteToOrder(admin, r.quoteId, { name:…
+     87|     expect(await flag(conv.orderId)).toBe(true);
+       |                                      ^
+     88|     const c = await db.customer.findUniqueOrThrow({ where: { id } });
+     89|     expect({ name: c.name, phone: c.phone, document: c.document }).toE…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/r87-guest-orders.test.ts:99:72
+     97|     const semConta = await checkout(email, null);
+     98|     const comConta = await checkout(email, id);
+     99|     expect(await canAccessOrder(semConta.orderId, { customerId: id }))…
+       |                                                                        ^
+    100|     await expect(openCheckoutSessionAs({ customerId: id }, semConta.or…
+    101|     expect(await canAccessOrder(semConta.orderId, grant(semConta.order…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+AssertionError: expected { number: '6', …(34) } to match object { placedWithoutAccount: true, …(3) }
+(47 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "address": null,
+-   "documents": Array [],
+-   "notes": null,
+-   "placedWithoutAccount": true,
++   "address": Object {
++     "city": "São Paulo",
++     "complement": null,
++     "district": "Centro",
++     "number": "77",
++     "recipient": "Quem Comprou",
++     "state": "SP",
++     "street": "Rua do Comprador",
++     "zip": "04567000",
++   },
++   "documents": Array [
++     Object {
++       "id": "763e2170-2b4a-4b40-83a7-5026b2113d32",
++       "isTestFixture": true,
++       "issuedAt": null,
++       "kind": "nfe_danfe",
++       "number": null,
++       "title": "DANFE",
++     },
++   ],
++   "notes": "deixar com o porteiro",
+  }
+
+ ❯ tests/db/r87-guest-orders.test.ts:113:15
+    111|     const d = await getCustomerOrderDetail(id, o.orderNumber);
+    112|     expect(d).not.toBeNull();
+    113|     expect(d).toMatchObject({ placedWithoutAccount: true, address: nul…
+       |               ^
+    114|     expect(JSON.stringify(d)).not.toMatch(/Rua do Comprador|porteiro|D…
+    115|     expect(d!.eligibility.cancel.allowed).toBe(true);                 …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+TypeError: createAfterSalesRequestFromOrderLink is not a function
+ ❯ tests/db/r87-guest-orders.test.ts:127:25
+    125|     const o = await checkout(email, null, "paid");
+    126|     const owner = (await db.order.findUniqueOrThrow({ where: { id: o.o…
+    127|     const r1 = await AS.createAfterSalesRequestFromOrderLink(grant(o.o…
+       |                         ^
+    128|     const r2 = await AS.createAfterSalesRequestFromOrderLink(grant(o.o…
+    129|     expect(r1.status).toBe("created"); expect(r2).toEqual({ status: "e…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+TypeError: createAfterSalesRequestFromOrderLink is not a function
+ ❯ tests/db/r87-guest-orders.test.ts:144:23
+    142|     const a = await checkout("r87-a@exemplo.com", null, "paid"); const…
+    143|     for (const access of [{}, grant(b.orderId), { customerId: (await d…
+    144|       await expect(AS.createAfterSalesRequestFromOrderLink(access, a.o…
+       |                       ^
+    145|     expect(await db.afterSalesRequest.count({ where: { orderId: a.orde…
+    146|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+TypeError: createAfterSalesRequestFromOrderLink is not a function
+ ❯ tests/db/r87-guest-orders.test.ts:150:21
+    148|   it("a regra de quando pode pedir continua: pedido enviado não aceita…
+    149|     const o = await checkout("r87-enviado@exemplo.com", null, "shipped…
+    150|     await expect(AS.createAfterSalesRequestFromOrderLink(grant(o.order…
+       |                     ^
+    151|   });
+    152| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+AssertionError: expected undefined to be 'Quero trocar o produto' // Object.is equality
+
+- Expected: 
+"Quero trocar o produto"
+
++ Received: 
+undefined
+
+ ❯ tests/db/r87-guest-orders.test.ts:154:70
+    152| 
+    153|   it("troca entra como motivo da devolução (\"Quero trocar o produto\"…
+    154|     expect(REASONS.return.find((r) => r.code === "exchange")?.label).t…
+       |                                                                      ^
+    155|     const email = "r87-troca@exemplo.com";
+    156|     const o = await checkout(email, null, "delivered");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — selo de arrependimento no painel (condição d) > cancelamento antes da entrega: sempre; devolução até 7 dias da entrega; sem data de entrega: sim (lado seguro)
+TypeError: withdrawalWindow is not a function
+ ❯ tests/db/r87-guest-orders.test.ts:175:12
+    173|   const day = 86_400_000; const now = new Date("2026-10-20T12:00:00Z");
+    174|   it("cancelamento antes da entrega: sempre; devolução até 7 dias da e…
+    175|     expect(withdrawalWindow("cancel", now, null)).toBe(true);
+       |            ^
+    176|     expect(withdrawalWindow("return", now, new Date(now.getTime() - 7 …
+    177|     expect(withdrawalWindow("return", now, new Date(now.getTime() - 7 …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+PrismaClientKnownRequestError: 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `42703`. Message: `column "placed_without_account" of relation "orders" does not exist`
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/r87-guest-orders.test.ts:187:5
+    185|     const email = "r87-antigos@exemplo.com"; const id = await account(…
+    186|     const logado = await checkout(email, id); const visitante = await …
+    187|     await db.$executeRawUnsafe(`UPDATE orders SET placed_without_accou…
+       |     ^
+    188|     const sql = readFileSync("prisma/migrations/20261028130000_orders_…
+    189|     const backfill = sql.slice(sql.indexOf("UPDATE"));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+ Test Files  1 failed (1)
+      Tests  11 failed | 1 passed (12)
+   Start at  22:54:49
+   Duration  21.99s (transform 3.68s, setup 143ms, collect 13.31s, tests 6.32s, environment 0ms, prepare 1.45s)
+

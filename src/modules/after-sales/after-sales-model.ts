@@ -31,6 +31,34 @@ export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new 
       : undefined };
 }
 
+/**
+ * R-87, condição (d): solicitação dentro do direito de arrependimento (CDC art. 49 — 7 dias do recebimento; antes da entrega,
+ * sempre). Sem data de entrega → dentro (lado seguro). Só DESTACA no painel para a equipe estornar logo (Decreto 7.962 art. 5º
+ * §3º); não decide nada nem estorna sozinho.
+ */
+export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Date | null): boolean {
+  if (!deliveredAt) return true;
+  return createdAt.getTime() - deliveredAt.getTime() <= afterSalesConfig.withdrawalDays * 86_400_000 && (type === "cancel" || type === "return");
+}
+
+export type AfterSalesChannels = { whatsappUrl: string | null; email: string | null; supportUrl: string };
+/**
+ * R-87, condição (c): confirmação = "recebida" + PRÓXIMO PASSO; na devolução, de onde mandar fotos (nunca obrigatórias). Só
+ * canais configurados: sem WhatsApp, cita o e-mail da loja ou a página de Atendimento — nunca um link vazio. `withUrls`:
+ * e-mail (endereços por extenso); a tela usa o texto sem endereço (o botão do WhatsApp e o rodapé já estão na página).
+ */
+export function afterSalesNextStep(type: string, ch: AfterSalesChannels, withUrls: boolean): { next: string; photos: string | null } {
+  const next = type === "cancel"
+    ? "Próximo passo: nossa equipe analisa a solicitação e responde por e-mail. Nada é cancelado ou estornado antes disso."
+    : "Próximo passo: nossa equipe analisa a solicitação e manda as instruções por e-mail. Não envie o produto antes disso.";
+  if (type !== "return") return { next, photos: null };
+  const wa = ch.whatsappUrl ? (withUrls ? `pelo WhatsApp (${ch.whatsappUrl})` : "pelo WhatsApp") : null;
+  const mail = ch.email ? `pelo e-mail ${ch.email}` : null;
+  const support = withUrls ? `pela página de Atendimento (${ch.supportUrl})` : "pela página de Atendimento";
+  const where = wa && mail ? `${wa} ou ${mail}` : wa ? `${wa} ou ${support}` : mail ?? support;
+  return { next, photos: `Fotos do produto ajudam na análise, mas não são obrigatórias: se quiser, mande ${where}, informando o número do pedido.` };
+}
+
 /** Frase de "o que está acontecendo" para o cliente a partir da solicitação ativa mais recente. */
 export function afterSalesBanner(r: { type: string; status: string } | null): { title: string; hint: string } | null {
   if (!r) return null;

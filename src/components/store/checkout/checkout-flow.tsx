@@ -255,7 +255,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
               <ul className="mt-2 grid gap-1.5 text-st-muted">
                 <li className="flex items-start gap-2"><Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>As atualizações chegam no <b className="font-medium text-st-ink">e-mail que você informar abaixo</b>: pedido recebido, pagamento aprovado, envio, entrega, cancelamento e reembolso.</span></li>
                 <li className="flex items-start gap-2"><Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para ver o pedido depois, use <b className="font-medium text-st-ink">Meus pedidos</b> com o número do pedido e um código que enviamos para o seu e-mail.</span></li>
-                <li className="flex items-start gap-2"><RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para pedir cancelamento ou devolução, é preciso <b className="font-medium text-st-ink">criar a conta com o mesmo e-mail</b>. O pedido aparece nela depois que você confirmar o e-mail.</span></li>
+                <li className="flex items-start gap-2"><RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para pedir cancelamento, troca ou devolução, use <b className="font-medium text-st-ink">a página do pedido</b> neste navegador ou <b className="font-medium text-st-ink">Meus pedidos</b> com o número do pedido e um código enviado ao seu e-mail. Não precisa criar conta.</span></li>
               </ul>
             </div>
           </div>}
