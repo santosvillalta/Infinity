@@ -1,4 +1,5 @@
 import { requireCurrentUser } from "@/lib/auth";
+import { toCivilDate } from "@/lib/dates";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getKpis, getSeries, getChannelComparison, getProductPerformance, getProductsWithoutSales } from "@/modules/finance/finance.service";
 import { Kpi, MiniBars, money, pct } from "@/components/admin/finance-ui";
@@ -6,7 +7,8 @@ import { Section, Alert, btn, input } from "@/components/admin/ui";
 import { PageHeader } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// dia de Brasília (não o de UTC): "Até 11/10" lido como 23:59 de Brasília voltava ao campo como 12/10 e cada "Aplicar" somava um dia
+const iso = (d: Date) => toCivilDate(d);
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; channel?: string; g?: string }> }) {
   const user = await requireCurrentUser(); requirePermission(user, "finance.read");

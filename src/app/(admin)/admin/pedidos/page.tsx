@@ -4,6 +4,7 @@ import { listOrders, orderCounters } from "@/modules/orders/orders.service";
 import { orderItemPreviews } from "@/modules/orders/order-thumbs";
 import { OrderProducts } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
+import { civilDayBounds } from "@/lib/dates";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
@@ -15,8 +16,12 @@ import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor }
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
+  // data impossível digitada na URL (ex.: 2026-02-30): avisa e lista sem o filtro de datas, em vez de erro
+  const dataOk = (s?: string) => { if (!s) return true; try { civilDayBounds(s); return true; } catch { return false; } };
+  const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
+  const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
-    listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),
+    listOrders(user, { q: sp.q, status: sp.status, from, to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),
     orderCounters(user),
   ]);
   const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
@@ -24,6 +29,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
     <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
+    {dataInvalida && <Feedback kind="warning">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
     {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
     {sp.estorno === "sem_confirmacao"
       ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
