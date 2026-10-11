@@ -17,9 +17,15 @@ referência. Caminhos locais trocados por `<repo>`.
   na auditoria; liberar o teto de envio). Os outros 5 testes novos já passavam (comportamento correto, sem prova antes).
 - `review-after.log`: depois da correção → **21/21**.
 
-## Revisão do delta `c8b077b..0ce6c26` (achado 1, ALTA, e testes pedidos)
-- `delta-before.log`: o arquivo de teste atualizado rodando no `0ce6c26` → **2 falhas**: "sem oráculo nos logins seguintes"
-  (4 logins carregando o bilhete devolvido; o alvo troca o bilhete a cada login) e "tetos separados" (códigos de consulta
-  travavam o código de confirmação). Os testes reescritos do achado 6 ("bilhete vencido", "fronteira") já passavam
-  (comportamento correto; agora provam o que dizem).
-- `delta-after.log`: depois da correção (tetos separados) e dos BAIXA 2 e 3 (desbloqueio) → **24/24**.
+## Revisão do delta `c8b077b..0ce6c26` (achado 1, ALTA, e testes pedidos) e conferência `0ce6c26..db71aa4`
+- `delta-before.log`: o arquivo de teste ATUAL (com as asserções do desbloqueio e os testes pedidos na conferência) rodando
+  sobre o código do serviço do `0ce6c26` → **4 falhas**, todas de asserções do delta:
+  - "sem oráculo nos logins seguintes": alvo `[novo, novo, novo, limited]` × controle `[novo, reaproveitou, …]`;
+  - "tetos separados" e a asserção nova do "sem oráculo de orçamento pelo login": códigos de consulta travavam o código de
+    confirmação;
+  - "desbloqueio antecipado": operador igual a uma finalidade era aceito.
+  Os demais testes novos já passavam (comportamento correto; agora provam o que dizem).
+- `delta-after.log`: depois das correções → **26/26**.
+- **Mutação** (conferência, achado 3): sem a trava por endereço na emissão (`lockIssueScope` em `issueCode`), o teste
+  "finalidades DIFERENTES ao mesmo tempo na fronteira" falhou nas 3 rodadas (21 códigos em vez de 20); com a trava, passa.
+  O teste antigo da fronteira (uma finalidade só) passava mesmo sem ela.

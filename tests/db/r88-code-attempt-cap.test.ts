@@ -409,6 +409,30 @@ describe("R-88 — teto diário de códigos por endereço", () => {
     expect(await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } })).toBe(customerAccount.code.maxIssuedPerWindow);
   });
 
+  it("os códigos de conta contam no teto das consultas: 20 \"esqueci minha senha\" travam a consulta de pedido", async () => {
+    const email = "r88-conta-trava-consulta@exemplo.com"; const numero = await guestOrder(email);
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "password_reset" } })).toBe(customerAccount.code.maxIssuedPerWindow);
+    reset(email); await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }); await flush();
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } })).toBe(0);
+  });
+
+  it("finalidades DIFERENTES ao mesmo tempo na fronteira: só a trava por endereço segura o teto (20)", async () => {
+    const email = "r88-fronteira-mista@exemplo.com"; const numero = await guestOrder(email); await quoteSent(email);
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 1; i++) { reset(email); await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }); }
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow - 1);   // 19
+    // consulta de pedido e lista de orçamentos têm travas de escopo DIFERENTES: sem a trava por endereço, as duas veriam 19
+    reset(email);
+    await Promise.all([
+      Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }), Auth.requestQuoteListCode({ email }, { ip: IP }),
+      Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }), Auth.requestQuoteListCode({ email }, { ip: IP }),
+    ]);
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow);
+  });
+
   it("emissões simultâneas na fronteira do teto não passam de 20", async () => {
     const email = "r88-fronteira@exemplo.com"; await register(email);   // 1 código de confirmação
     for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 2; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }

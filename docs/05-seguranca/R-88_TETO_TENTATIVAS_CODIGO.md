@@ -37,7 +37,7 @@ Por isso, uma tabela nova, **`access_code_failures`** (migration `20261028120000
 
 **Toda** tentativa errada que chega à etapa de conferir o código grava uma linha, exista ou não código, conta, pedido ou
 orçamento. A soma é das linhas de (`subject_hash`, `purpose`) nas últimas 24 h.
-- Teto `customerAccount.code.maxWrongPerDay = 10` (config, ajustável por mudança revisada).
+- Teto `customerAccount.code.maxWrongPerWindow = 10` (no plano, `maxWrongPerDay`; config, ajustável por mudança revisada).
 - Com a soma ≥ 10, a validação recusa **antes** de conferir o código, devolve o motivo novo `locked` e não grava mais nada
   (o bloqueio não se estende sozinho). A emissão de código novo para esse e-mail e finalidade também para, em silêncio nas
   telas de resposta neutra (abaixo).
@@ -49,8 +49,8 @@ orçamento. A soma é das linhas de (`subject_hash`, `purpose`) nas últimas 24 
   teto (a janela é de 24 h).
 
 ### 2. Teto diário de e-mails de código por endereço
-`customerAccount.code.maxIssuedPerDay = 20` códigos por endereço em 24 h, contados nas linhas de `customer_access_codes` (já
-existe o índice por e-mail e data). **Ajuste da revisão do delta (achado 1):** dois grupos —
+`customerAccount.code.maxIssuedPerWindow = 20` códigos por endereço em 24 h (no plano, `maxIssuedPerDay`), contados nas linhas
+de `customer_access_codes` (já existe o índice por e-mail e data). **Ajuste da revisão do delta (achado 1):** dois grupos —
 - códigos de **conta** (confirmar e-mail, redefinir senha): o teto conta só os de conta;
 - códigos de **consulta** (pedido, orçamento, lista de orçamentos): o teto conta todos (os de conta também).
 - Pior caso: até **40 e-mails de código por dia** por endereço (20 de conta + 20 de consulta). O dono foi avisado (10/10) e
@@ -132,7 +132,8 @@ alterado.
 - **Operacional:** desbloquear um cliente antes das 24 h = `pnpm ops:unlock-codes <e-mail> "<quem atendeu>" [finalidade]`
   (só com pedido do próprio cliente pelo WhatsApp e conferência de identidade). Apaga as tentativas erradas (linhas do
   `subject_hash` dele) **e os códigos já emitidos**. Para liberar também o envio, rode SEM finalidade. Apagar os
-  `verify_email` encerra o cadastro em andamento: o cliente entra com a senha (recebe código novo) ou refaz o cadastro.
+  `verify_email` encerra o cadastro em andamento: o cliente refaz o cadastro ou usa "Esqueci minha senha" (quem comprou sem
+  conta não tem senha gravada: a do cadastro só existia no código apagado).
 
 ## Testes (antes da correção)
 `tests/db/r88-code-attempt-cap.test.ts`, que falha no código atual:
@@ -191,9 +192,22 @@ Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (1 ALTA). Comentário no
 
 | # | Sev. | Achado | Destino |
 |---|---|---|---|
-| 1 | ALTA | o oráculo voltava a partir do 2º login: no teto, o bilhete devolvido ficava sem código, o login seguinte trocava o token e o 4º dava `limited` (alvo `[novo, novo, novo, limited]` × controle `[novo, reaproveitou, reaproveitou, reaproveitou]`) | **corrigido** (correção preferida do revisor): o teto dos códigos de conta conta só os de conta; o das consultas conta todos (pior caso de 40 e-mails/dia, dono avisado). Testes "sem oráculo nos logins seguintes" (alvo, controle, destinatário do orçamento N e chute) e "tetos separados" falham no `0ce6c26` (`delta-before.log`) e passam depois (`delta-after.log`, 24/24). Afirmações corrigidas: comentário do serviço, este documento, RISK_REGISTER e CURRENT_STATE |
+| 1 | ALTA | o oráculo voltava a partir do 2º login: no teto, o bilhete devolvido ficava sem código, o login seguinte trocava o token e o 4º dava `limited` (alvo `[novo, novo, novo, limited]` × controle `[novo, reaproveitou, reaproveitou, reaproveitou]`) | **corrigido** (correção preferida do revisor): o teto dos códigos de conta conta só os de conta; o das consultas conta todos (pior caso de 40 e-mails/dia, dono avisado). Testes "sem oráculo nos logins seguintes" (alvo, controle, destinatário do orçamento N e chute) e "tetos separados" falham no `0ce6c26` (`delta-before.log`) e passam depois (`delta-after.log`, 26/26 depois da conferência). Afirmações corrigidas: comentário do serviço, este documento, RISK_REGISTER e CURRENT_STATE |
 | 2 | BAIXA | desbloqueio: (a) "libera os dois tetos" só vale sem finalidade; (b) apagar os `verify_email` encerra o cadastro em andamento | **corrigido**: documentado aqui, no RISK_REGISTER e no script; o desbloqueio devolve `remainingCodes` e o script avisa quando ainda há códigos contando no envio e como o cliente retoma o cadastro |
 | 3 | BAIXA | o script aceitava o uso antigo (`<e-mail> [finalidade]`), pondo a finalidade no lugar do operador | **corrigido**: "quem atendeu" igual a uma finalidade ou com "@" é recusado (no serviço, com teste); uso atualizado aqui |
 | 4 | BAIXA | documentação desatualizada (texto da mensagem, rollback operacional, "o login mostra `limited`", velocidade do teto de envio) | **corrigido** neste documento e no RISK_REGISTER |
 | 5 | BAIXA | fila do `CURRENT_STATE.md` com duas linhas "5" | **corrigido**: fila renumerada com a ordem atual (#34 → #35 → R-87 → R-90/R-89 → R-73 → Google → baixos) |
 | 6 | BAIXA | dois testes provavam menos do que diziam ("código já vencido"; "fronteira") | **corrigido**: bilhete vencido num cadastro próprio; fronteira em 19 com 3 pedidos simultâneos disputando 1 vaga |
+
+## Conferência do delta `0ce6c26..db71aa4` (Opus 5.5)
+Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (comentário no PR #34). O achado ALTA anterior está fechado. Destino
+de cada achado:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| 1 | MÉDIA (preexistente, fora do delta) | cadastro com o e-mail de alguém + login com a senha escolhida revela se o e-mail já tem cadastro ou compra ("Falta confirmar" × "inválidos") | **registrado: R-99** (PR próprio, rito completo) |
+| 2 | BAIXA (plausível, não medido) | tempo do "esqueci minha senha" disputando a trava por endereço com o código de orçamento pode revelar o destinatário do orçamento N | **registrado: R-100** (mesma classe do R-55/R-95) |
+| 3 | BAIXA | o teste da fronteira usava uma finalidade só (passaria sem a trava por endereço) | **corrigido**: teste novo com consulta de pedido e lista de orçamentos ao mesmo tempo |
+| 4 | BAIXA | o teste "tetos separados" não provava que os códigos de conta contam no teto das consultas | **corrigido**: teste novo (20 "esqueci minha senha" travam a consulta de pedido) |
+| 5 | BAIXA | orientação depois do desbloqueio ("entra com a senha") não serve a quem comprou sem conta; imprecisões no RISK_REGISTER e no nome do teto | **corrigido** (serviço, script, este documento, RISK_REGISTER) |
+| 6 | BAIXA | `delta-before.log` rodou sem as asserções novas do desbloqueio | **corrigido**: refeito com o arquivo de teste atual sobre o código do `0ce6c26` (README da evidência) |

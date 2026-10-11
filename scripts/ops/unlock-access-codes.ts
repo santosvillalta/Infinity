@@ -4,7 +4,7 @@
  *   pnpm ops:unlock-codes cliente@exemplo.com "Nome de quem atendeu" [order_lookup|verify_email|password_reset|quote_access|quote_list]
  * Só com pedido do PRÓPRIO cliente (WhatsApp) e conferência de identidade. Apaga as tentativas erradas e os códigos já
  * emitidos. Para liberar também o ENVIO de códigos (teto diário), rode SEM finalidade. Depois de desbloquear `verify_email`
- * (ou todas), oriente o cliente a entrar com a senha (recebe código novo) ou refazer o cadastro. Auditado
+ * (ou todas), oriente o cliente a refazer o cadastro ou usar "Esqueci minha senha". Auditado
  * (`customer.access_codes_unlocked`) com quem atendeu e o id do cliente, sem o e-mail. "Quem atendeu" é um nome — nunca
  * uma finalidade nem um e-mail (recusado). Ver docs/05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md.
  */
@@ -20,7 +20,7 @@ async function main() {
   const r = await clearAccessCodeFailures(email, { purpose: purpose as Purpose | undefined, operator });
   console.log(`Desbloqueado (${purpose ?? "todas as finalidades"}): ${r.deletedFailures} tentativa(s) errada(s) e ${r.deletedCodes} código(s) apagados.`);
   if (r.remainingCodes > 0) console.log(`Atenção: ${r.remainingCodes} código(s) de outras finalidades ainda contam no teto diário de envio. Para liberar o envio, rode sem finalidade.`);
-  if (!purpose || purpose === "verify_email") console.log("Se o cliente estava confirmando o cadastro: ele entra com a senha (recebe código novo) ou refaz o cadastro.");
+  if (!purpose || purpose === "verify_email") console.log("Se o cliente estava confirmando o cadastro: ele refaz o cadastro ou usa \"Esqueci minha senha\".");
 }
 
 main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); }).finally(() => db.$disconnect());

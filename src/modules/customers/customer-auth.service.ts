@@ -132,8 +132,9 @@ async function wrongWithoutCode(email: string, purpose: Purpose): Promise<"inval
  * Desbloqueio ANTECIPADO (operação, `pnpm ops:unlock-codes`): só com pedido do próprio cliente (WhatsApp) e conferência de
  * identidade. Apaga as tentativas erradas E os códigos já emitidos do e-mail (de uma finalidade ou de todas) — nenhum código
  * antigo continua valendo. O teto diário de ENVIO só fica livre sem finalidade (com finalidade, os códigos das outras seguem
- * contando: `remainingCodes`). Apagar os `verify_email` encerra o cadastro em andamento: o cliente entra com a senha (recebe
- * código novo) ou refaz o cadastro. Auditado com o operador e o id do cliente (se houver conta), nunca com o e-mail.
+ * contando: `remainingCodes`). Apagar os `verify_email` encerra o cadastro em andamento: o cliente refaz o cadastro ou usa
+ * "Esqueci minha senha" (quem comprou sem conta não tem senha gravada — a do cadastro só existia no código apagado).
+ * Auditado com o operador e o id do cliente (se houver conta), nunca com o e-mail.
  */
 export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: Purpose; operator: string }) {
   const email = emailSchema.parse(rawEmail);
