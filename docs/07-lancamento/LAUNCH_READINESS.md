@@ -107,7 +107,7 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 | G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main` | **FECHADO / PASS** — run 36508494768 (commit `d8a5554`, 29/09/2026, 12m34s), todas as etapas verdes. Recomendação separada (não é critério deste gate): proteger o `main` com status check `ci / verify` obrigatório e fixar actions por SHA (R-35) |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) |
 | G-FISCAL | NF-e emitida para toda venda real (emissão manual no mínimo), Central Fiscal com XML/DANFE, cancelamento/devolução, homologação feita e idempotência provada (STAGE 27, `NEXT_STEPS.md`) | **Aberto** — não existe módulo fiscal (R-39); bloqueia a Fase 1 |
-| G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam |
+| G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam (ao menos WhatsApp ou e-mail configurado: o aviso "nota fiscal sob pedido" manda o visitante sem conta para esses canais — PR #35) |
 
 ## Backup / restore plan
 - Banco: `scripts/ops/backup.sh` diário (formato custom) + retenção; **adicionar**: criptografia (age/gpg) e envio offsite (bucket separado, credencial só de escrita).

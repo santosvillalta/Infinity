@@ -1,0 +1,23 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+◇ injected env (7) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ src/lib/__tests__/fiscal-notice.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/fiscal-notice.test.ts [ src/lib/__tests__/fiscal-notice.test.ts ]
+Error: Failed to load url ../fiscal-notice (resolved id: ../fiscal-notice) in <repo>/src/lib/__tests__/fiscal-notice.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  19:19:36
+   Duration  515ms (transform 54ms, setup 35ms, collect 0ms, tests 0ms, environment 0ms, prepare 155ms)
+

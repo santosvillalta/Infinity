@@ -36,7 +36,7 @@ let seq = 0;
 async function quoteSent(email: string) {
   const r = await Q.requestQuote({ name: "Cliente Orc", email, phone: "11999994444", items: [{ offerId: off100, quantity: 2 }] });
   await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
-  await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: futuro(), adminNotes: "margem interna 12%" });
+  await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: futuro(), adminNotes: "margem interna 12%" });
   await Q.changeQuoteStatus(admin, r.quoteId, "sent");
   return { id: r.quoteId, numero: r.quoteNumber };
 }

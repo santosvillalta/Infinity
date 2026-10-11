@@ -33,7 +33,7 @@ async function quote(email: string, status: "sent" | "new_" = "sent") {
   const r = await Q.requestQuote({ name: "Cliente Lista", email, phone: "11999994444", items: [{ offerId: off100, quantity: 2 }] });
   if (status === "sent") {
     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
-    await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: new Date(Date.now() + 5 * 86_400_000) });
+    await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: new Date(Date.now() + 5 * 86_400_000) });   // R-73(e)
     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
   }
   return { id: r.quoteId, numero: r.quoteNumber };
