@@ -32,7 +32,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
 
   return (<section aria-labelledby="pagamento-t" className="mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-payment-state={session ? `checkout-pro-${session.state}` : "checkout-pro-new"}>
     <h2 id="pagamento-t" className="mb-2 text-lg font-semibold">Pagamento</h2>
-    {returned && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5">Você voltou do Mercado Pago. A confirmação do pagamento é feita direto com o Mercado Pago e aparece aqui assim que chegar — não é preciso pagar de novo.</p>}
+    {returned && chargeInProgress !== "held" && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5">Você voltou do Mercado Pago. A confirmação do pagamento é feita direto com o Mercado Pago e aparece aqui assim que chegar — não é preciso pagar de novo.</p>}
     {(state.error || vState.error) && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{state.error ?? vState.error}</p>}
 
     {chargeInProgress ? (<div data-payment-state={`charge-in-progress-${chargeInProgress}`}>

@@ -79,6 +79,14 @@ describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entreg
     await noLink(o.orderId, o.sessionId, "held");
   });
 
+  it("conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não \"pode pagar pelo Pix\")", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
+    fake.pay(o.pref, { method: "account_money" });
+    await discover(o.sessionId);
+    await noLink(o.orderId, o.sessionId, "held");
+  });
+
   it("sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link", async () => {
     const o = await opened();
     fake.pay(o.pref, { method: "account_money" });

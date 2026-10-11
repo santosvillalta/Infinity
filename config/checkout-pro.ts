@@ -27,8 +27,8 @@ export const CHARGE_IN_PROGRESS_TEXT = {
     body: "Se você já pagou, não pague de novo: a confirmação aparece aqui assim que o Mercado Pago confirmar. Se gerou um Pix e ainda está com o código, pode pagar por ele; se não tiver mais o código ou precisar de ajuda,",
   },
   held: {
-    title: "Recebemos um pagamento deste pedido que a nossa equipe precisa conferir.",
-    body: "Não pague de novo: vamos falar com você pelos contatos informados no pedido. Se tiver dúvida,",
+    title: "Identificamos um pagamento deste pedido que a nossa equipe precisa conferir.",
+    body: "Não pague de novo. Se tiver dúvida,",
   },
 } as const;
 export type ChargeInProgress = keyof typeof CHARGE_IN_PROGRESS_TEXT;

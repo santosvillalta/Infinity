@@ -41,10 +41,14 @@ Enquanto houver cobrança em andamento:
 
     Abaixo, o botão **"Verificar agora"**, que já existia e só consulta o Mercado Pago.
   - **cobrança retida pela conferência** (só a equipe resolve; ela não vira confirmada sozinha):
-    > **Recebemos um pagamento deste pedido que a nossa equipe precisa conferir.** Não pague de novo: vamos falar com você
-    > pelos contatos informados no pedido. Se tiver dúvida, fale conosco.
+    > **Identificamos um pagamento deste pedido que a nossa equipe precisa conferir.** Não pague de novo. Se tiver dúvida, fale
+    > conosco.
 
-    Aqui não aparece "Verificar agora", porque consultar não muda nada.
+    Aqui não aparecem "Verificar agora", porque consultar não muda nada, nem o aviso de volta do Mercado Pago ("a confirmação
+    aparece aqui"). O texto não promete contato ativo, porque o procedimento do §9.2 do `CHECKOUT_PRO.md` não o prevê (conferência
+    do delta, N-3/N-4).
+  - **Com as duas ao mesmo tempo** (Pix pendente e cobrança retida), vale a **retida**: o dinheiro pode já ter saído, e só a
+    equipe resolve (conferência do delta, N-1).
 
   A loja não guarda o código Pix do Checkout Pro: ele fica com o cliente e com o Mercado Pago. Por isso o texto não promete
   mostrá-lo.
@@ -106,3 +110,21 @@ o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na 
   - Pix pendente que depois é cancelado no Mercado Pago, dentro do prazo da sessão → o link volta.
 - `tests/e2e/checkout-pro.spec.ts` (linhas 71–75 invertidas): com o Pix pendente, nada de "Continuar no Mercado Pago", e sim
   "não pague de novo" e "Verificar agora".
+
+## Revisões independentes (PR #49)
+- **Revisão (`03ae6cb`): PODE SEGUIR.**
+  - M-1: textos separados para cobrança viva e retida.
+  - M-2: a expiração do Pix ficou documentada.
+  - B-1, B-2 e B-6: corrigidas.
+  - B-3: resíduo registrado.
+- **Conferência do delta (`2218eac`): PODE SEGUIR.**
+  - N-1 (MÉDIA): com cobrança viva e retida ao mesmo tempo, vale a retida (teste).
+  - N-2: sem o aviso de volta do Mercado Pago ao lado da retida (teste).
+  - N-4: "Identificamos", em vez de "Recebemos".
+  - N-3: o texto não promete contato ativo.
+- **Para o PR dos baixos (BAIXAs):**
+  - B-4: testes de retida com situação nula, `in_mediation`, `charged_back` e `refunded`; de cobrança direta viva; de cobrança
+    ligada que fica retida; de sessão `failed` cobrada.
+  - B-5: "Verificar agora" sem sessão, em pedido antigo da cobrança direta.
+  - N-5: ressalva do prazo em "cartão recusado → o link volta", ressalva do K2 sobre o Pix e evidência de lint por rodada.
+  - Passar o "Continuar" por uma ação do servidor (resíduo da página já carregada).

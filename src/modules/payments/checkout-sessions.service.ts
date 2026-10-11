@@ -198,10 +198,11 @@ const CHARGE_NOT_IN_PROGRESS = ["rejected", "cancelled"];
  * entregue e nenhuma sessão nova é aberta — a página nunca convida a pagar de novo. Só lê o banco local.
  */
 export async function chargeInProgress(orderId: string, client: Prisma.TransactionClient | typeof db = db): Promise<ChargeInProgress | null> {
-  if (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) return "live";
+  // a RETIDA vem primeiro (conferência do delta do PR #49, N-1): com as duas, o dinheiro pode já ter saído e só a equipe resolve
   const held = await client.checkoutChargeObservation.findFirst({ where: { verdict: { not: "linked" },
     AND: [{ OR: [{ orderId }, { session: { orderId } }] }, { OR: [{ providerStatus: null }, { providerStatus: { notIn: CHARGE_NOT_IN_PROGRESS } }] }] }, select: { id: true } });
-  return held ? "held" : null;
+  if (held) return "held";
+  return (await client.payment.findFirst({ where: { orderId, ...LIVE_ATTEMPT }, select: { id: true } })) ? "live" : null;
 }
 
 /** Link só é entregue com sessão `open`, conferida, dentro do prazo e com host aceito. Fora disso: estado sem link. */
@@ -209,7 +210,7 @@ export function deliverableUrl(s: Pick<SessionRow, "state" | "envCheck" | "check
   return s.state === "open" && s.envCheck === "match" && s.checkoutUrl && now < s.termEndsAt && isAllowedCheckoutUrl(s.checkoutUrl) ? s.checkoutUrl : null;
 }
 /** `blocked` (R-89): cobrança em andamento → a sessão volta sem link. */
-const view = (s: SessionRow, reused: boolean, now = new Date(), blocked: unknown = false): CheckoutSessionView =>
+const view = (s: SessionRow, reused: boolean, now = new Date(), blocked: ChargeInProgress | null = null): CheckoutSessionView =>
   ({ sessionId: s.id, state: s.state as CheckoutSessionState, reused, checkoutUrl: blocked ? null : deliverableUrl(s, now), termEndsAt: s.termEndsAt });
 
 const BLOCKING: string[] = [...BLOCKING_SESSION_STATES];

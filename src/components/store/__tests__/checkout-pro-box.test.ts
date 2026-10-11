@@ -53,6 +53,11 @@ describe("CheckoutProBox", () => {
       expect(h).not.toMatch(/Pagar R\$|Continuar no Mercado Pago|mercadopago\.com\.br/);
     }
   });
+  it("R-89 (conferência do delta, N-2): voltando do Mercado Pago com cobrança RETIDA → sem o aviso \"a confirmação aparece aqui\"; só o texto da equipe", () => {
+    const h = html({ state: "open", checkoutUrl: null, termEndsAt: term }, true, true, "held");
+    expect(h).not.toMatch(/Você voltou do Mercado Pago|aparece aqui assim que chegar/);
+    expect(h).toMatch(/nossa equipe precisa conferir/);
+  });
   it("R-89: cobrança RETIDA pela conferência: 'a equipe precisa conferir; não pague de novo' + contato; sem 'Verificar agora' (só a equipe resolve) e sem link", () => {
     for (const session of sessoes) {
       const h = html(session, true, false, "held");

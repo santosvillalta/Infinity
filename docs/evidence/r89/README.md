@@ -27,3 +27,10 @@ As capturas (computador e celular, Pix pendente e antes do pagamento) ficam com 
 - `review-after.log`: bloco 11/11, R-89 7/7, ações 13, sessões 32, cobranças 43, R-37 32.
 - `review-e2e.log`: suíte `checkout-pro` 11/11.
 - Capturas (com a coordenação): cobrança viva (Pix pendente) e cobrança retida, no computador e no celular.
+
+## Conferência do delta (`2218eac`: PODE SEGUIR) — correções
+- `delta-before.log`: os testes novos falham no código do `2218eac`, já com a base atualizada:
+  - N-1: com Pix pendente e cobrança retida ao mesmo tempo, a tela dizia "viva";
+  - N-2: ao voltar do Mercado Pago com a cobrança retida, aparecia o aviso "a confirmação aparece aqui".
+- `delta-after.log`: bloco 12/12, R-89 8/8, ações 13, sessões 32, cobranças 43, R-37 32, R-87 19; typecheck limpo.
+- `delta-e2e.log`: `checkout-pro` 11/11. As capturas da cobrança retida foram refeitas com o texto novo ("Identificamos…").
