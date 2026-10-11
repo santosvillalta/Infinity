@@ -1,0 +1,53 @@
+=== antes — tests/db/quotes.test.ts (B7) e tests/db/production-blockers.test.ts (#33 BAIXA-3, só reorganização)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quotes.test.ts
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+ ❯ tests/db/quotes.test.ts (10 tests | 1 failed) 6717ms
+   × B7 (revisão do PR #37) — abrir o orçamento no painel não grava nada fora da trava > getQuote calcula os totais SEM gravar: o total e os itens gravados por uma edição (sob trava) não são sobrescritos por quem só abriu a página 249ms
+     → expected 9950 to be 123 // Object.is equality
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 422ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 344ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 457ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 1055ms
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/production-blockers.test.ts (13 tests) 4107ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 653ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 490ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/quotes.test.ts > B7 (revisão do PR #37) — abrir o orçamento no painel não grava nada fora da trava > getQuote calcula os totais SEM gravar: o total e os itens gravados por uma edição (sob trava) não são sobrescritos por quem só abriu a página
+AssertionError: expected 9950 to be 123 // Object.is equality
+
+- Expected
++ Received
+
+- 123
++ 9950
+
+ ❯ tests/db/quotes.test.ts:62:89
+     60|     const q = await Q.getQuote(atend, r.quoteId);
+     61|     expect(q.totals.totalCents).toBe(certo);                          …
+     62|     expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId …
+       |                                                                                         ^
+     63|     expect((await db.quoteItem.findMany({ where: { quoteId: r.quoteId …
+     64|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 22 passed (23)
+   Start at  08:55:26
+   Duration  15.04s (transform 1.02s, setup 58ms, collect 3.17s, tests 10.82s, environment 1ms, prepare 423ms)
+

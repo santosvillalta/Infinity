@@ -7,6 +7,8 @@
  *   --create-mode ok|exec_timeout|lost_before|not_sent
  *                                   falha injetada na PRÓXIMA criação de preferência do gateway de teste
  *   --state <orderId>               { orderStatus, payments[], sessions[], createCalls } para as asserções
+ *   --elapse <orderId>              a sessão ABERTA mais recente do pedido passa a "prazo vencido" (fato de relógio; o painel não
+ *                                   pode mandar cancelar pedido já pago — revisão do PR #36, BAIXA-C)
  *   --stuck-refund <orderId>        estorno `unknown` SEM id do gateway, de 2 h atrás (como o POST recusado com 401 da
  *                                   homologação local, A-5) no pagamento do pedido → { refundId }. Só dado de TESTE.
  *   --panel-refund <orderId> --cents <n>
@@ -57,6 +59,12 @@ async function main() {
     const r = await db.paymentRefund.create({ data: { orderId: stuck, paymentId: p.id, amountCents: 1_000, status: "unknown", mode: "gateway", reason: "adjustment",
       idempotencyKey: `e2e-a5-${stuck}`, failureCode: "http_401", lastReconcileCode: "not_found_yet", createdAt: at, updatedAt: at, nextReconcileAt: new Date(Date.now() + 3_600_000) } });
     return out({ refundId: r.id });
+  }
+  const elapse = arg("--elapse");
+  if (elapse) {
+    const s = await db.checkoutSession.findFirstOrThrow({ where: { orderId: elapse, state: "open" }, orderBy: { createdAt: "desc" }, select: { id: true } });
+    await db.checkoutSession.update({ where: { id: s.id }, data: { state: "term_elapsed" } });
+    return out({ sessionId: s.id });
   }
   const panel = arg("--panel-refund");
   if (panel) {
