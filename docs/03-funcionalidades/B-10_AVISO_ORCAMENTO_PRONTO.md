@@ -3,8 +3,9 @@
 > [Índice da documentação](../README.md) › **Funcionalidades**
 
 > Decisão do dono (11/10/2026, "B, sim"). Este documento foi escrito **antes** da implementação (regra do `CLAUDE.md`): o
-> aviso leva o cliente ao orçamento, ou seja, toca acesso e dados pessoais. A branch fica empilhada no PR #43 (R-102), que
-> mexe no mesmo fluxo de orçamento.
+> aviso leva o cliente ao orçamento, ou seja, toca acesso e dados pessoais. A branch nasceu empilhada no PR #43 (R-102); com
+> o #43 na `main`, a base passou a ser a `main` (11/10). As correções da revisão independente estão no fim, em
+> [Revisão independente](#revisão-independente-pr-55-sha-cd698b6-correções), também escritas antes do código.
 
 ## Problema (B-10, `BUG_TRIAGE.md`)
 A tela promete um aviso que o sistema não manda:
@@ -26,11 +27,18 @@ cliente, e hoje a equipe avisa à mão.
   - **nenhum valor** (itens, preços, frete, total);
   - **nenhum token**.
 - **Como o cliente vê os valores:** a página continua exigindo o código enviado ao mesmo e-mail, ou a conta com e-mail
-  comprovado (SEC-01B). O link sozinho não abre nada. Por isso, um e-mail digitado errado no pedido não expõe valores a
-  terceiros: no máximo o número do orçamento e a validade.
+  comprovado (SEC-01B). O link sozinho não abre nada: quem só vê o e-mail (encaminhado, por cima do ombro) não abre o
+  orçamento.
+  - **Mas o código vai para o mesmo endereço do aviso.** Se o e-mail foi digitado errado no pedido, o dono do endereço errado
+    recebe o aviso, pede o código, recebe o código e abre o orçamento inteiro. Ver
+    [E-mail digitado errado — impacto real (R-111)](#e-mail-digitado-errado--impacto-real-r-111).
 - **Destinatário:** o e-mail do orçamento (`quote.email`), o mesmo que recebe o código.
 - **Um aviso por envio:** cada envio grava `sentAt`, e o aviso é identificado por esse `sentAt`. Repetir a chamada, ou um
   trabalho atrasado, não manda de novo; um reenvio novo, com outro `sentAt`, manda.
+- **Limitação (BAIXA-5 da revisão):** o aviso sai só na passagem para "enviado". Mudar preço, quantidade, desconto ou frete de
+  um orçamento **já enviado**, sem reabrir, é permitido (só o aceito trava, R-102) e **não avisa ninguém**. O cliente vê os
+  valores atuais quando abre, e o R-102 garante que ele aprova o que viu (a impressão digital da página). Para avisar, a
+  equipe usa o botão do WhatsApp, que continua no painel enquanto o orçamento está enviado.
 - **O e-mail sai depois de gravado o envio:**
   - se o provedor de e-mail falhar, o orçamento **continua enviado**, porque o cliente pode consultar a qualquer hora;
   - a falha fica registrada (`email.failed`) e aparece no painel ("o aviso por e-mail falhou — avise pelo WhatsApp");
@@ -69,8 +77,9 @@ cliente, e hoje a equipe avisa à mão.
 - **Resposta perdida** (a equipe não vê a confirmação e tenta de novo): o orçamento já está enviado, e a segunda tentativa
   responde "sem mudança", sem aviso novo.
 - **Aviso repetido para o mesmo envio** (chamada repetida): identificado pelo `sentAt`, sai uma vez só.
-- **E-mail digitado errado no pedido:** o terceiro vê só número e validade; os valores exigem o código, que vai para o
-  mesmo endereço errado. Isso já é o comportamento de hoje com o código, sem exposição nova.
+- **E-mail digitado errado no pedido:** o terceiro recebe o aviso, pede o código (que chega a ele) e vê e pode aprovar ou
+  recusar o orçamento. É exposição nova de verdade (o aviso o convida). Ver
+  [E-mail digitado errado — impacto real (R-111)](#e-mail-digitado-errado--impacto-real-r-111).
 - **Acesso de outra pessoa:** o link não tem token; sem o código, a página não abre o orçamento.
 - **Telefone inválido ou de outro país:** sem botão, com o aviso no painel. A equipe usa o contato que tiver.
 
@@ -90,3 +99,88 @@ rollback, o texto da tela volta a prometer um e-mail que não sai (B-10 reaberto
   - a mesma chamada de aviso repetida (mesmo `sentAt`) não manda de novo;
   - provedor fora: o orçamento fica enviado, a falha fica registrada e nenhum erro sobe para a equipe.
 - Painel (estático): o botão usa o link pronto e só aparece com orçamento enviado; o histórico tem os rótulos novos.
+
+## E-mail digitado errado — impacto real (R-111)
+> Corrige o que este documento dizia antes ("no máximo o número e a validade", "sem exposição nova"): era falso (ALTA-1 da
+> revisão independente).
+
+- **Cenário:**
+  1. Maria pede um orçamento e digita `joaosilva@…` em vez de `joao.silva@…`. A equipe envia o orçamento.
+  2. O dono de `joaosilva@…` recebe "Seu orçamento N está pronto", com o link e a explicação do código.
+  3. Ele abre o link e informa o próprio e-mail, que é o do orçamento. O código chega a ele.
+  4. Ele vê o orçamento inteiro: nome, empresa, observações e itens descritos à mão (visíveis depois do envio, R-72), e também
+     quantidades, valores e frete.
+  5. Ele pode **aprovar ou recusar** o orçamento no lugar de Maria.
+- **Por quê:** o acesso por código prova que a pessoa recebe e-mails naquele endereço, e o endereço do pedido de orçamento
+  nunca é comprovado. Antes do B-10, o terceiro podia fazer o mesmo, em tese, mas nada o avisava; agora o aviso automático o
+  convida, com instruções.
+- **Mesma classe do R-72:** quem pede um orçamento com o e-mail de outra pessoa faz o sistema convidar essa pessoa a ver o
+  texto que ele escreveu, depois que a equipe envia.
+- **Consequência:** dados pessoais (nome, empresa, texto livre) e valores chegam a um terceiro, que ainda pode decidir pelo
+  cliente. Não há perda direta de dinheiro: aprovar não cobra nada, e o pedido do orçamento nasce aguardando pagamento.
+- **Mitigação: decisão do dono pendente** (o "B, sim" de 11/10 foi dado com a premissa errada "sem exposição nova"). A
+  recomendação levada ao dono pela coordenação:
+  - no painel, junto de "Marcar como enviado ao cliente", mostrar "O aviso vai para x@y — confira com o cliente" (a equipe já
+    fala com o cliente pelo WhatsApp e pega o erro de digitação antes de enviar);
+  - na mensagem do WhatsApp, citar o e-mail mascarado (`j***@gmail.com`), para o próprio cliente notar o erro;
+  - aceitar o risco que sobra.
+- **Registro:** R-111 (MEDIUM, dados pessoais) no `RISK_REGISTER.md`. Até a decisão, a mitigação não está no código.
+
+## Revisão independente (PR #55, SHA `cd698b6`): correções
+A revisão (`infinity-reviewer`) pediu **CORREÇÃO OBRIGATÓRIA**: ALTA-1, MÉDIA-1, MÉDIA-2 e cinco BAIXAs. Esta seção foi escrita
+antes do código das correções.
+
+- **ALTA-1 (e-mail digitado errado):** documento corrigido (seção acima) e risco R-111 registrado. A mitigação e o aceite
+  dependem do dono.
+- **MÉDIA-1 — "atualizado" tinha duas fontes.**
+  - Problema: o e-mail decidia por "já tinha sido enviado antes" (`sentAt` anterior); o painel contava `quote.status.sent`
+    nas 30 linhas mais recentes do histórico. Com muitas edições entre dois envios, o primeiro envio saía da janela e o
+    WhatsApp dizia "está pronto" enquanto o e-mail do mesmo envio tinha dito "foi atualizado".
+  - Regra: uma fonte só. A situação do aviso (`quoteNoticeState`) devolve também se o envio atual é reenvio, pelo **tipo
+    gravado na auditoria do aviso deste envio** — exatamente o que foi para o e-mail. Sem linha do aviso (falha antes de
+    gravar, ou envio anterior ao B-10): conta `quote.status.sent` no histórico inteiro, sem limite. O painel deixa de contar
+    no histórico da tela.
+  - Teste antes (banco): reenvio com mais de 30 linhas de histórico entre os envios → o painel diz "atualizado", igual ao
+    e-mail; e, sem a linha do aviso, a contagem sem limite também diz.
+- **MÉDIA-2 — textos da loja prometem "valores por e-mail":** depende do dono (a coordenação repassa). Até a decisão, o B-10
+  fica **parcialmente aberto** no `BUG_TRIAGE.md`: "Receba os valores por e-mail" (`/orcamento`) e "enviados por e-mail" (o
+  assistente de pedido) continuam.
+- **BAIXA-1 — e-mail aceito, auditoria falhou, painel dizia "falhou":**
+  - Regra: o envio e a auditoria têm `try` separados. Falha do provedor → `email.failed` (como antes). E-mail aceito pelo
+    provedor e falha só ao gravar a auditoria → **não** vira "falhou": o resultado é "enviado", o servidor registra a falha
+    no log (sem endereço) e o painel mostra "não registrado para este envio".
+  - Resíduo: sem a linha da auditoria, um reenvio manual futuro do mesmo envio mandaria de novo (não existe esse botão hoje).
+  - Teste antes (banco): um gatilho de teste faz a auditoria do sucesso falhar → resultado "enviado" e nenhuma linha
+    `email.failed`.
+- **BAIXA-2 — consulta fechada (`QUOTE_PUBLIC_ACCESS=closed`):**
+  - Regra: com o interruptor fechado, o link do aviso não abriria nada; por isso **nenhum e-mail sai**. Fica registrado
+    `email.skipped.quote_notice` (tipo, envio e motivo `consulta_fechada`), e o painel diz "Aviso por e-mail não enviado: a
+    consulta de orçamentos do site está fechada. Combine com o cliente diretamente." O botão do WhatsApp não aparece nesse
+    caso, porque a mensagem levaria o mesmo link.
+  - O serviço de avisos lê o interruptor direto do `env` (importar `customer-auth.service` criaria ciclo).
+  - Texto do e-mail: "a página **pode** pedir um código" (quem tem conta com e-mail comprovado não recebe pedido de código).
+  - Teste antes (banco): com o interruptor fechado, o envio não manda e-mail e registra o motivo; estático: o painel trata o
+    estado "não enviado". Puro: o texto diz "pode pedir".
+- **BAIXA-3 — evidência "antes" do reenvio:** o teste corrigido (enviado → expirado → em análise → enviado) roda no
+  `e18fd7e`; a seção do banco no `before.log` e o README da evidência são refeitos.
+- **BAIXA-4 — cobertura:** testes novos de "envio substituído" (reenviar e chamar o aviso com o `sentAt` antigo → nenhum
+  e-mail e nenhuma auditoria) e de "o envio não emite código de acesso" (nenhum `CustomerAccessCode` do orçamento depois do
+  envio).
+- **BAIXA-5 — editar valores de orçamento enviado não avisa:** limitação escrita em "Regra nova".
+
+**Impacto das correções.** Sem migration. Uma ação nova de auditoria (`email.skipped.quote_notice`) e o rótulo dela no
+histórico. No painel do orçamento enviado, muda só o texto da situação do aviso no caso "consulta fechada" (sem botão). No
+e-mail, "vai pedir" vira "pode pedir". Capturas novas para o "sim" do dono.
+
+**Rollback.** Reverter os commits das correções. Volta a contagem do painel no histórico de 30 linhas, o "falhou" depois de um
+e-mail aceito e o aviso com a consulta fechada.
+
+**Cenários de falha.**
+- **Provedor fora:** igual a antes (orçamento continua enviado, `email.failed`, painel oferece o WhatsApp).
+- **Banco instável depois do envio aceito:** o e-mail saiu; o painel diz "não registrado", nunca "falhou" (BAIXA-1).
+- **Interruptor fechado:** nenhum e-mail; motivo no painel e no histórico (BAIXA-2).
+- **Reenvio com histórico longo:** "atualizado" no e-mail e no WhatsApp (MÉDIA-1).
+- **Chamada atrasada de um envio já substituído:** nada sai, nada é gravado (BAIXA-4).
+- **Clique duplo, concorrência, resposta perdida:** sem mudança (a trava do envio decide; um aviso por `sentAt`).
+- **Acesso de outra pessoa:** sem mudança no acesso (link sem token, código no e-mail do orçamento); o caso do e-mail
+  digitado errado é o R-111.

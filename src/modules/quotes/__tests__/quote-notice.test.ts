@@ -33,6 +33,16 @@ describe("e-mail do aviso", () => {
     expect(m.text).not.toMatch(/R\$/);
   });
 
+  it("revisão do PR #55 (BAIXA-2): a página PODE pedir o código — quem tem conta com e-mail comprovado não recebe o pedido", () => {
+    for (const updated of [false, true]) {
+      const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+      for (const body of [m.text, m.html]) {
+        expect(body).toContain("a página pode pedir um código");
+        expect(body).not.toContain("vai pedir");
+      }
+    }
+  });
+
   it("html escapa o nome da loja (vem das configurações)", () => {
     const m = quoteNoticeEmail({ number: "1", validUntil: validade, updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "A&B <Loja>" });
     expect(m.html).toContain("A&amp;B &lt;Loja&gt;");
