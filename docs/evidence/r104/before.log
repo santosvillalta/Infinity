@@ -1,0 +1,146 @@
+# R-104 — teste escrito ANTES, no código do PR #38 (397fd90)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/r104-account-guest-data.test.ts (6 tests | 5 failed) 10217ms
+   × R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele 993ms
+     → expected { …(7) } to match object { Object (name, phone, ...) }
+(2 matching properties omitted from actual)
+   × R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados) 1116ms
+     → expected { …(7) } to match object { name: 'Quem Comprou', …(4) }
+(2 matching properties omitted from actual)
+   × R-104 — a conta não herda os dados de quem comprou sem conta > alguém cria a conta com o e-mail da dona e não confirma; a dona se cadastra e confirma → o nome é o DELA 460ms
+     → expected 'Intruso' to be 'Dona Real' // Object.is equality
+   × R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda 1469ms
+     → expected { …(7) } to match object { name: 'Quem Comprou', …(2) }
+(4 matching properties omitted from actual)
+   × R-104 — a conta não herda os dados de quem comprou sem conta > cookie de confirmação: leva token, e-mail e nome; o antigo (token.e-mail) continua sendo lido; nome inválido é ignorado 4ms
+     → Cannot find module '@/lib/confirmation-cookie' imported from '<repo>/tests/db/r104-account-guest-data.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele
+AssertionError: expected { …(7) } to match object { Object (name, phone, ...) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "document": null,
+-   "documentType": null,
++   "document": "52998224725",
++   "documentType": "cpf",
+    "isGuest": false,
+-   "name": "Dona Real",
+-   "phone": null,
++   "name": "Quem Comprou",
++   "phone": "11933334444",
+  }
+
+ ❯ tests/db/r104-account-guest-data.test.ts:71:30
+     69|     const r = await Auth.confirmEmail({ code: lastCode(email, /Confirm…
+     70|     expect(r.ok).toBe(true);
+     71|     expect(await row(email)).toMatchObject({ name: "Dona Real", phone:…
+       |                              ^
+     72|     expect(await Acc.getAccountOverview((await row(email)).id)).toMatc…
+     73|     const order = await db.order.findUniqueOrThrow({ where: { id: o.or…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados)
+AssertionError: expected { …(7) } to match object { name: 'Quem Comprou', …(4) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "document": null,
+-   "documentType": null,
++   "document": "52998224725",
++   "documentType": "cpf",
+    "isGuest": false,
+    "name": "Quem Comprou",
+-   "phone": null,
++   "phone": "11933334444",
+  }
+
+ ❯ tests/db/r104-account-guest-data.test.ts:85:30
+     83|     expect(await Auth.requestPasswordReset({ email }, { ip: IP })).toE…
+     84|     expect(await Auth.resetPassword({ email, code: lastCode(email, /Re…
+     85|     expect(await row(email)).toMatchObject({ name: "Quem Comprou", pho…
+       |                              ^
+     86|   });
+     87| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > alguém cria a conta com o e-mail da dona e não confirma; a dona se cadastra e confirma → o nome é o DELA
+AssertionError: expected 'Intruso' to be 'Dona Real' // Object.is equality
+
+Expected: "Dona Real"
+Received: "Intruso"
+
+ ❯ tests/db/r104-account-guest-data.test.ts:93:37
+     91|     const ticket = await signUp(email, "Dona Real");
+     92|     expect((await Auth.confirmEmail({ code: lastCode(email, /Confirme/…
+     93|     expect((await row(email)).name).toBe("Dona Real");
+       |                                     ^
+     94|   });
+     95| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda
+AssertionError: expected { …(7) } to match object { name: 'Quem Comprou', …(2) }
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "document": null,
++   "document": "52998224725",
+    "name": "Quem Comprou",
+-   "phone": null,
++   "phone": "11933334444",
+  }
+
+ ❯ tests/db/r104-account-guest-data.test.ts:102:30
+    100|     const r = await Auth.confirmEmail({ code: lastCode(email, /Confirm…
+    101|     expect(r.ok).toBe(true);
+    102|     expect(await row(email)).toMatchObject({ name: "Quem Comprou", pho…
+       |                              ^
+    103|   });
+    104| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > cookie de confirmação: leva token, e-mail e nome; o antigo (token.e-mail) continua sendo lido; nome inválido é ignorado
+Error: Cannot find module '@/lib/confirmation-cookie' imported from '<repo>/tests/db/r104-account-guest-data.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/r104-account-guest-data.test.ts:113:68
+    111| 
+    112|   it("cookie de confirmação: leva token, e-mail e nome; o antigo (toke…
+    113|     const { decodeConfirmationCookie, encodeConfirmationCookie } = awa…
+       |                                                                    ^
+    114|     const t = { token: "tok_ABC-123", email: "dona@exemplo.com", name:…
+    115|     expect(decodeConfirmationCookie(encodeConfirmationCookie(t))).toEq…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 1 passed (6)
+   Start at  03:38:41
+   Duration  14.99s (transform 1.39s, setup 60ms, collect 3.87s, tests 10.22s, environment 0ms, prepare 466ms)
+

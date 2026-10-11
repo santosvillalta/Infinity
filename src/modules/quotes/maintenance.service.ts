@@ -14,6 +14,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
+import { endOfStoreDayAfter } from "@/lib/dates";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import { AFFECTED_MODULES, ISSUE_CODES, issueByCode, maintenanceLimits, PANEL_ENVIRONMENTS } from "@config/maintenance";
 import { hitPublicQuoteAttempt, hitPublicQuoteRequest, peekPublicQuoteRequest, publicQuoteRefused, recalcQuote } from "./quotes.service";
@@ -113,7 +114,7 @@ async function createMaintenance(input: MaintenanceRequest, clean: ReturnType<ty
       const q = await tx.quote.create({ data: {
         kind: "maintenance", source: "site", status: "new_", customerId: customer?.id ?? null,
         name: input.contact.name, email: input.contact.email, phone: input.contact.phone, message: input.details ?? null,
-        validUntil: new Date(Date.now() + validDays * 86_400_000),
+        validUntil: endOfStoreDayAfter(validDays),
         items: { create: [{ description: maintenanceLimits.quoteItemDescription, quantity: 1, unitPriceCents: null, totalCents: null }] },
         issues: { createMany: { data: input.issues.map((c) => ({ issueCode: c, groupCode: issueByCode(c)!.group })) } },
         ...(hasPanel ? { maintenance: { create: { panelModel: panel.model ?? null, brand: panel.brand ?? null, pitch: panel.pitch ?? null, environment: panel.environment ?? null, affectedModules: panel.affectedModules ?? null } } } : {}),

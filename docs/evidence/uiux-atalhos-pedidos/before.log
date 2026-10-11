@@ -1,0 +1,435 @@
+# ANTES (main e7e4698 + testes novos do item 2, sem o código) — vitest um arquivo por vez
+== src/components/admin/__tests__/date-shortcuts.test.ts (15:53:57)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/date-shortcuts.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > hoje, 7 e 30 dias, este mês e mês passado
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > perto da meia-noite vale o dia de Brasília, não o de UTC
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > janeiro: mês passado é dezembro do ano anterior
+ × src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+   → periodHref is not a function
+ × src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+   → periodHref is not a function
+ × src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+   → periodHref is not a function
+ × src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+   → periodHref is not a function
+ × src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+   → periodHref is not a function
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > o 'hoje' dos atalhos é o dia da loja (toCivilDate), em qualquer hora
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+TypeError: periodHref is not a function
+ ❯ src/components/admin/__tests__/date-shortcuts.test.ts:29:12
+     27| describe("periodHref: link com período mantendo os outros filtros", ()…
+     28|   it("período primeiro, depois os filtros da tela (vazios ficam de for…
+     29|     expect(periodHref("/admin/pedidos", { from: "2026-10-01", to: "202…
+       |            ^
+     30|       .toBe("/admin/pedidos?from=2026-10-01&to=2026-10-11&q=ana&status…
+     31|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+TypeError: periodHref is not a function
+ ❯ src/components/admin/__tests__/date-shortcuts.test.ts:33:12
+     31|   });
+     32|   it("sem período (Todo o período): só os filtros; sem nada: o caminho…
+     33|     expect(periodHref("/admin/pedidos", null, { status: "paid" })).toB…
+       |            ^
+     34|     expect(periodHref("/admin/pedidos", null, {})).toBe("/admin/pedido…
+     35|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+TypeError: periodHref is not a function
+ ❯ src/components/admin/__tests__/date-shortcuts.test.ts:37:12
+     35|   });
+     36|   it("só De ou só Até: leva o que houver (paginação)", () => {
+     37|     expect(periodHref("/admin/pedidos", { from: "2026-10-01", to: unde…
+       |            ^
+     38|   });
+     39|   it("busca com espaço e & é codificada (nunca vira outro parâmetro)",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+TypeError: periodHref is not a function
+ ❯ src/components/admin/__tests__/date-shortcuts.test.ts:40:12
+     38|   });
+     39|   it("busca com espaço e & é codificada (nunca vira outro parâmetro)",…
+     40|     expect(periodHref("/admin/pedidos", null, { q: "ana & bia" })).toB…
+       |            ^
+     41|   });
+     42|   it("Financeiro: o mesmo link de antes (from, to, channel, g)", () =>…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+TypeError: periodHref is not a function
+ ❯ src/components/admin/__tests__/date-shortcuts.test.ts:43:12
+     41|   });
+     42|   it("Financeiro: o mesmo link de antes (from, to, channel, g)", () =>…
+     43|     expect(periodHref("/admin/financeiro", { from: "2026-10-05", to: "…
+       |            ^
+     44|       .toBe("/admin/financeiro?from=2026-10-05&to=2026-10-11&channel=a…
+     45|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+   Start at  15:54:09
+   Duration  2.76s (transform 223ms, setup 132ms, collect 182ms, tests 77ms, environment 0ms, prepare 1.25s)
+
+== status=1 (15:54:12)
+== src/components/admin/__tests__/date-shortcut-nav.test.ts (15:54:12)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/date-shortcut-nav.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ↓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > lista de pedidos: 'Todo o período' primeiro e marcado quando não há período; os filtros da tela vão junto
+ ↓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > o atalho do período da tela fica marcado (e só ele)
+ ↓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > intervalo digitado que não é atalho (ou só 'De'): nenhum marcado
+ ↓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > Financeiro: sem 'Todo o período' e com os MESMOS links de antes (from, to, channel, g)
+ ↓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > celular: alvo de toque de 40 px; o marcado não depende de hover
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/date-shortcut-nav.test.ts [ src/components/admin/__tests__/date-shortcut-nav.test.ts ]
+Error: Failed to load url ../date-shortcut-nav (resolved id: ../date-shortcut-nav) in <repo>/src/components/admin/__tests__/date-shortcut-nav.test.ts. Does the file exist?
+ ❯ loadAndTransform ../quirky-hugle-10bdcb/node_modules/.pnpm/vite@5.4.21_@_37rcji7xd3oaazympp4vkrxape/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 skipped (5)
+   Start at  15:54:16
+   Duration  1.79s (transform 383ms, setup 326ms, collect 529ms, tests 14ms, environment 0ms, prepare 405ms)
+
+== status=1 (15:54:18)
+== src/components/admin/__tests__/orders-list-period.test.ts (15:54:18)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/components/admin/__tests__/orders-list-period.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ × src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+   → expected 'import Link from "next/link";\r\nimpo…' to match /<DateShortcutNav path="\/admin\…/admin\
+ × src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+   → expected 'import Link from "next/link";\r\nimpo…' to match /periodHref\("\/admin\/pedidos",…/admin\
+ × src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+   → expected 'import { requireCurrentUser } from "@…' to match /<DateShortcutNav path="\/admin\…/admin\
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /<DateShortcutNav path="\/admin\…/admin\
+
+- Expected: 
+/<DateShortcutNav path="\/admin\/pedidos" keep=\{keep\} from=\{from\} to=\{to\} allLabel="Todo o período" \/>/
+
++ Received: 
+"import Link from \"next/link\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { listOrders, orderCounters } from \"@/modules/orders/orders.service\";
+import { orderItemPreviews } from \"@/modules/orders/order-thumbs\";
+import { OrderProducts } from \"@/components/admin/product-thumb\";
+import { formatBRL } from \"@/lib/money\";
+import { civilDayBounds } from \"@/lib/dates\";
+import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from \"@/components/admin/ui\";
+import { unconfirmedRefundCount } from \"@/modules/payments/refunds.service\";
+import { unconfirmedPaymentCount } from \"@/modules/payments/payment-creation.service\";
+import { openPaymentExceptionCount } from \"@/modules/payments/payment-exceptions.service\";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from \"@config/labels\";
+
+
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireCurrentUser();
+  const sp = await searchParams;
+  // data impossível digitada na URL (ex.: 2026-02-30): avisa e lista sem o filtro de datas, em vez de erro
+  const dataOk = (s?: string) => { if (!s) return true; try { civilDayBounds(s); return true; } catch { return false; } };
+  const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
+  const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
+  const [{ items, total, page, pageSize }, counters] = await Promise.all([
+    listOrders(user, { q: sp.q, status: sp.status, from, to, page: sp.page, estorno: sp.estorno === \"sem_confirmacao\" ? sp.estorno : undefined, pagamento: sp.pagamento === \"sem_confirmacao\" || sp.pagamento === \"excecao\" ? sp.pagamento : undefined }),
+    orderCounters(user),
+  ]);
+  const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+  const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (<div>
+    <PageHeader title=\"Pedidos\" description={`${total} pedido(s) no período selecionado.`} />
+    {dataInvalida && <Feedback kind=\"warning\">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
+    {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
+    {sp.estorno === \"sem_confirmacao\"
+      ? <Feedback kind=\"warning\">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : semConfirmacao > 0 && <Feedback kind=\"warning\">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className=\"underline\" href=\"/admin/pedidos?estorno=sem_confirmacao\">Ver pedidos</Link></Feedback>}
+    {/* R-37: dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo) */}
+    {sp.pagamento === \"excecao\"
+      ? <Feedback kind=\"error\">Mostrando só pedidos com pagamento que exige ação (recebido sem estoque, em pedido cancelado ou sem vínculo). Abra cada um e resolva. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : excecoes > 0 && <Feedback kind=\"error\">{excecoes} pagamento(s) recebido(s) que exigem ação — não prepare nem envie esses pedidos sem resolver. <Link className=\"underline\" href=\"/admin/pedidos?pagamento=excecao\">Abrir pedidos que exigem ação</Link></Feedback>}
+    {/* R-37: cobrança possivelmente criada no Mercado Pago sem a resposta ter chegado */}
+    {sp.pagamento === \"sem_confirmacao\"
+      ? <Feedback kind=\"warning\">Mostrando só pedidos com cobrança de resultado não confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : cobrancasSemConfirmacao > 0 && <Feedback kind=\"warning\">{cobrancasSemConfirmacao} cobrança(s) com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className=\"underline\" href=\"/admin/pedidos?pagamento=sem_confirmacao\">Ver pedidos</Link></Feedback>}
+    <FilterTabs current={sp.status}
+      items={[{ label: \"Todos\", href: \"/admin/pedidos\" },
+        ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
+    <form><Toolbar>
+      <FieldLabel label=\"Buscar\" className=\"w-full max-w-xs\"><Input name=\"q\" defaultValue={sp.q} placeholder=\"Número, cliente, e-mail ou código\" /></FieldLabel>
+      {sp.status && <input type=\"hidden\" name=\"status\" value={sp.status} />}
+      <FieldLabel label=\"De\"><Input name=\"from\" type=\"date\" defaultValue={sp.from} /></FieldLabel>
+      <FieldLabel label=\"Até\"><Input name=\"to\" type=\"date\" defaultValue={sp.to} /></FieldLabel>
+      <Button type=\"submit\" variant=\"secondary\">Filtrar</Button>
+    </Toolbar></form>
+    <Card className=\"p-4\"><DataTable caption=\"Pedidos\"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
+      {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
+        return (<TR key={o.id}>
+          <TD label=\"Nº\" m=\"title\"><Link href={`/admin/pedidos/${o.id}`} className=\"font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300\">#{o.number}</Link></TD>
+          <TD label=\"Data\" m=\"meta\"><span className=\"text-xs\">{o.placedAt.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" })}</span></TD>
+          <TD label=\"Cliente\" m=\"meta\">{c.name}<span className=\"block text-xs text-slate-500\">{c.email}</span></TD>
+          <TD label=\"Produtos\" m=\"wide\"><OrderProducts preview={previews[o.id]} /></TD>
+          <TD label=\"Total\">{formatBRL(o.totalCents)}</TD>
+          <TD label=\"Pagamento\">{p ? <span className=\"text-xs\">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : \"—\"}</TD>
+          <TD label=\"Envio\"><span className=\"text-xs\">{s?.trackingCode ?? (s ? \"Preparando\" : \"—\")}</span></TD>
+          <TD label=\"Situação\" m=\"badge\"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
+    </TBody></DataTable>
+    {items.length === 0 && <EmptyState title=\"Nenhum pedido por aqui\"
+      description={sp.q || sp.status || sp.from ? \"Tente outro filtro ou período.\" : \"Quando um cliente finalizar a compra na loja, o pedido aparece aqui.\"} />}
+    </Card>
+    {pages > 1 && <div className=\"mt-3 flex gap-2 text-sm\">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? \"\"}&status=${sp.status ?? \"\"}${sp.estorno === \"sem_confirmacao\" ? \"&estorno=sem_confirmacao\" : \"\"}${sp.pagamento === \"sem_confirmacao\" || sp.pagamento === \"excecao\" ? `&pagamento=${sp.pagamento}` : \"\"}&page=${n}`} className={n === page ? \"font-bold\" : \"underline\"}>{n}</Link>)}</div>}
+  </div>);
+}
+"
+
+ ❯ src/components/admin/__tests__/orders-list-period.test.ts:14:20
+     12| describe("lista de pedidos × período", () => {
+     13|   it("faixa de atalhos compartilhada, com 'Todo o período' e os filtro…
+     14|     expect(orders).toMatch(/<DateShortcutNav path="\/admin\/pedidos" k…
+       |                    ^
+     15|     expect(orders).toMatch(/const keep = \{ q: sp\.q, status: sp\.stat…
+     16|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /periodHref\("\/admin\/pedidos",…/admin\
+
+- Expected: 
+/periodHref\("\/admin\/pedidos", \{ from, to \}, \{ \.\.\.keep, page: String\(n\) \}\)/
+
++ Received: 
+"import Link from \"next/link\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { listOrders, orderCounters } from \"@/modules/orders/orders.service\";
+import { orderItemPreviews } from \"@/modules/orders/order-thumbs\";
+import { OrderProducts } from \"@/components/admin/product-thumb\";
+import { formatBRL } from \"@/lib/money\";
+import { civilDayBounds } from \"@/lib/dates\";
+import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from \"@/components/admin/ui\";
+import { unconfirmedRefundCount } from \"@/modules/payments/refunds.service\";
+import { unconfirmedPaymentCount } from \"@/modules/payments/payment-creation.service\";
+import { openPaymentExceptionCount } from \"@/modules/payments/payment-exceptions.service\";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor } from \"@config/labels\";
+
+
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireCurrentUser();
+  const sp = await searchParams;
+  // data impossível digitada na URL (ex.: 2026-02-30): avisa e lista sem o filtro de datas, em vez de erro
+  const dataOk = (s?: string) => { if (!s) return true; try { civilDayBounds(s); return true; } catch { return false; } };
+  const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
+  const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
+  const [{ items, total, page, pageSize }, counters] = await Promise.all([
+    listOrders(user, { q: sp.q, status: sp.status, from, to, page: sp.page, estorno: sp.estorno === \"sem_confirmacao\" ? sp.estorno : undefined, pagamento: sp.pagamento === \"sem_confirmacao\" || sp.pagamento === \"excecao\" ? sp.pagamento : undefined }),
+    orderCounters(user),
+  ]);
+  const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+  const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return (<div>
+    <PageHeader title=\"Pedidos\" description={`${total} pedido(s) no período selecionado.`} />
+    {dataInvalida && <Feedback kind=\"warning\">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
+    {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
+    {sp.estorno === \"sem_confirmacao\"
+      ? <Feedback kind=\"warning\">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : semConfirmacao > 0 && <Feedback kind=\"warning\">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className=\"underline\" href=\"/admin/pedidos?estorno=sem_confirmacao\">Ver pedidos</Link></Feedback>}
+    {/* R-37: dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo) */}
+    {sp.pagamento === \"excecao\"
+      ? <Feedback kind=\"error\">Mostrando só pedidos com pagamento que exige ação (recebido sem estoque, em pedido cancelado ou sem vínculo). Abra cada um e resolva. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : excecoes > 0 && <Feedback kind=\"error\">{excecoes} pagamento(s) recebido(s) que exigem ação — não prepare nem envie esses pedidos sem resolver. <Link className=\"underline\" href=\"/admin/pedidos?pagamento=excecao\">Abrir pedidos que exigem ação</Link></Feedback>}
+    {/* R-37: cobrança possivelmente criada no Mercado Pago sem a resposta ter chegado */}
+    {sp.pagamento === \"sem_confirmacao\"
+      ? <Feedback kind=\"warning\">Mostrando só pedidos com cobrança de resultado não confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className=\"underline\" href=\"/admin/pedidos\">Ver todos</Link></Feedback>
+      : cobrancasSemConfirmacao > 0 && <Feedback kind=\"warning\">{cobrancasSemConfirmacao} cobrança(s) com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className=\"underline\" href=\"/admin/pedidos?pagamento=sem_confirmacao\">Ver pedidos</Link></Feedback>}
+    <FilterTabs current={sp.status}
+      items={[{ label: \"Todos\", href: \"/admin/pedidos\" },
+        ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
+    <form><Toolbar>
+      <FieldLabel label=\"Buscar\" className=\"w-full max-w-xs\"><Input name=\"q\" defaultValue={sp.q} placeholder=\"Número, cliente, e-mail ou código\" /></FieldLabel>
+      {sp.status && <input type=\"hidden\" name=\"status\" value={sp.status} />}
+      <FieldLabel label=\"De\"><Input name=\"from\" type=\"date\" defaultValue={sp.from} /></FieldLabel>
+      <FieldLabel label=\"Até\"><Input name=\"to\" type=\"date\" defaultValue={sp.to} /></FieldLabel>
+      <Button type=\"submit\" variant=\"secondary\">Filtrar</Button>
+    </Toolbar></form>
+    <Card className=\"p-4\"><DataTable caption=\"Pedidos\"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
+      {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
+        return (<TR key={o.id}>
+          <TD label=\"Nº\" m=\"title\"><Link href={`/admin/pedidos/${o.id}`} className=\"font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300\">#{o.number}</Link></TD>
+          <TD label=\"Data\" m=\"meta\"><span className=\"text-xs\">{o.placedAt.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" })}</span></TD>
+          <TD label=\"Cliente\" m=\"meta\">{c.name}<span className=\"block text-xs text-slate-500\">{c.email}</span></TD>
+          <TD label=\"Produtos\" m=\"wide\"><OrderProducts preview={previews[o.id]} /></TD>
+          <TD label=\"Total\">{formatBRL(o.totalCents)}</TD>
+          <TD label=\"Pagamento\">{p ? <span className=\"text-xs\">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : \"—\"}</TD>
+          <TD label=\"Envio\"><span className=\"text-xs\">{s?.trackingCode ?? (s ? \"Preparando\" : \"—\")}</span></TD>
+          <TD label=\"Situação\" m=\"badge\"><StatusBadge value={o.status} dict={orderStatusLabels} /></TD></TR>); })}
+    </TBody></DataTable>
+    {items.length === 0 && <EmptyState title=\"Nenhum pedido por aqui\"
+      description={sp.q || sp.status || sp.from ? \"Tente outro filtro ou período.\" : \"Quando um cliente finalizar a compra na loja, o pedido aparece aqui.\"} />}
+    </Card>
+    {pages > 1 && <div className=\"mt-3 flex gap-2 text-sm\">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? \"\"}&status=${sp.status ?? \"\"}${sp.estorno === \"sem_confirmacao\" ? \"&estorno=sem_confirmacao\" : \"\"}${sp.pagamento === \"sem_confirmacao\" || sp.pagamento === \"excecao\" ? `&pagamento=${sp.pagamento}` : \"\"}&page=${n}`} className={n === page ? \"font-bold\" : \"underline\"}>{n}</Link>)}</div>}
+  </div>);
+}
+"
+
+ ❯ src/components/admin/__tests__/orders-list-period.test.ts:18:20
+     16|   });
+     17|   it("a paginação leva De / Até (os válidos) e os outros filtros", () …
+     18|     expect(orders).toMatch(/periodHref\("\/admin\/pedidos", \{ from, t…
+       |                    ^
+     19|     expect(orders).not.toMatch(/href=\{`\?q=/);                       …
+     20|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+AssertionError: expected 'import { requireCurrentUser } from "@…' to match /<DateShortcutNav path="\/admin\…/admin\
+
+- Expected: 
+/<DateShortcutNav path="\/admin\/financeiro" keep=\{\{ channel, g: granularity \}\} from=\{sp\.from\} to=\{sp\.to\} \/>/
+
++ Received: 
+"import { requireCurrentUser } from \"@/lib/auth\";
+import { toCivilDate } from \"@/lib/dates\";
+import { requirePermission } from \"@/modules/auth/rbac\";
+import { getKpis, getSeries, getChannelComparison, getProductPerformance, getProductsWithoutSales } from \"@/modules/finance/finance.service\";
+import { Kpi, MiniBars, money, pct } from \"@/components/admin/finance-ui\";
+import { Section, Alert, btn, input } from \"@/components/admin/ui\";
+import { PageHeader } from \"@/components/admin/ui\";
+import Link from \"next/link\";
+import { dateShortcuts } from \"@/components/admin/date-shortcuts\";
+import { cn } from \"@/components/admin/ui/cn\";
+
+export const dynamic = \"force-dynamic\";
+// dia de Brasília (não o de UTC): \"Até 11/10\" lido como 23:59 de Brasília voltava ao campo como 12/10 e cada \"Aplicar\" somava um dia
+const iso = (d: Date) => toCivilDate(d);
+
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; channel?: string; g?: string }> }) {
+  const user = await requireCurrentUser(); requirePermission(user, \"finance.read\");
+  const sp = await searchParams;
+  const from = sp.from ? new Date(`${sp.from}T00:00:00-03:00`) : new Date(Date.now() - 29 * 86_400_000);
+  const to = sp.to ? new Date(`${sp.to}T23:59:59-03:00`) : new Date();
+  const channel = ([\"all\", \"site\", \"mercado_livre\"] as const).find((c) => c === sp.channel) ?? \"all\";   // só valores conhecidos (vão para links e filtros)
+  const granularity = sp.g === \"week\" ? \"week\" : \"day\";
+  const period = { from, to, channel };
+  const [kpis, serie, canais, perf, semVenda] = await Promise.all([
+    getKpis(user, period), getSeries(user, period, granularity), getChannelComparison(user, period),
+    getProductPerformance(user, period), getProductsWithoutSales(user, period, 20),
+  ]);
+
+  return (<div>
+    <PageHeader title=\"Financeiro\" description=\"Faturamento, custos, taxas, lucro e margem — site e Mercado Livre na mesma visão.\" />
+    {/* atalhos de período (dias de Brasília); o formulário abaixo continua para qualquer intervalo */}
+    <nav aria-label=\"Período\" className=\"mb-3 flex flex-wrap gap-1\">{dateShortcuts().map((s) => { const on = sp.from === s.from && sp.to === s.to;
+      return <Link key={s.key} href={`/admin/financeiro?from=${s.from}&to=${s.to}&channel=${channel}&g=${granularity}`} aria-current={on ? \"page\" : undefined}
+        className={cn(\"inline-flex min-h-10 items-center rounded-lg px-3 text-sm sm:min-h-8\", on ? \"bg-ad-accent font-medium text-ad-on-accent\" : \"text-ad-muted hover:bg-ad-subtle hover:text-ad-ink\")}>{s.label}</Link>; })}</nav>
+    <form className=\"mb-4 flex flex-wrap items-end gap-2\">
+      <label className=\"text-sm\">De<input type=\"date\" name=\"from\" defaultValue={iso(from)} className={input} /></label>
+      <label className=\"text-sm\">Até<input type=\"date\" name=\"to\" defaultValue={iso(to)} className={input} /></label>
+      <label className=\"text-sm\">Canal<select name=\"channel\" defaultValue={channel} className={input}><option value=\"all\">Todos</option><option value=\"site\">Site</option><option value=\"mercado_livre\">Mercado Livre</option></select></label>
+      <label className=\"text-sm\">Agrupar<select name=\"g\" defaultValue={granularity} className={input}><option value=\"day\">Por dia</option><option value=\"week\">Por semana</option></select></label>
+      <button className={btn}>Aplicar</button>
+    </form>
+
+    {kpis.missingCostLines > 0 && <Alert kind=\"warn\">{kpis.missingCostLines} venda(s) do período sem custo cadastrado — lucro e margem ficam indisponíveis até o custo ser informado.</Alert>}
+
+    <div className=\"grid gap-3 md:grid-cols-4\">
+      <Kpi label=\"Faturamento\" value={money(kpis.revenueCents)} hint={`${kpis.ordersCount} pedido(s) · ${kpis.itemsCount} item(ns)`} />
+      <Kpi label=\"Custo dos produtos\" value={money(kpis.costCents)} warn={kpis.costCents === null} />
+      <Kpi label=\"Tarifas do canal\" value={money(kpis.channelFeeCents)} hint={`gateway ${money(kpis.gatewayFeeCents)}`} />
+      <Kpi label=\"Frete pago pela loja\" value={money(kpis.shippingCostCents)} />
+      <Kpi label=\"Imposto\" value={money(kpis.taxCents)} hint={`alíquota ${kpis.taxRatePercent}% (configurável)`} />
+      <Kpi label=\"Lucro líquido\" value={money(kpis.profitCents)} warn={kpis.profitCents === null} />
+      <Kpi label=\"Margem\" value={pct(kpis.marginRatio)} />
+      <Kpi label=\"Ticket médio\" value={money(kpis.avgTicketCents)} hint=\"faturamento ÷ pedidos\" />
+    </div>
+
+    <Section title={granularity === \"week\" ? \"Faturamento por semana (segunda a domingo)\" : \"Faturamento por dia\"}>
+      <MiniBars points={serie.map((s) => ({ label: s.bucket, value: s.revenueCents }))} />
+      <table className=\"mt-4 w-full text-sm\"><thead><tr className=\"text-left opacity-70\"><th>Período</th><th>Pedidos</th><th>Faturamento</th><th>Custo</th><th>Taxas</th><th>Frete</th><th>Lucro</th><th>Margem</th></tr></thead><tbody>
+        {serie.map((s) => (<tr key={s.bucket} className=\"border-t border-black/5\"><td className=\"py-1\">{s.bucket}</td><td>{s.ordersCount}</td><td>{money(s.revenueCents)}</td>
+          <td>{money(s.costCents)}</td><td>{money(s.feeCents)}</td><td>{money(s.shippingCents)}</td><td>{money(s.profitCents)}</td><td>{pct(s.marginRatio)}</td></tr>))}
+        {serie.length === 0 && <tr><td colSpan={8} className=\"py-2 opacity-60\">Sem vendas no período.</td></tr>}
+      </tbody></table>
+    </Section>
+
+    <Section title=\"Comparação entre canais\">
+      <table className=\"w-full text-sm\"><thead><tr className=\"text-left opacity-70\"><th>Canal</th><th>Pedidos</th><th>Faturamento</th><th>Custo</th><th>Taxas</th><th>Lucro</th><th>Margem</th><th>Ticket</th></tr></thead><tbody>
+        {canais.map((c) => (<tr key={c.channel} className=\"border-t border-black/5\"><td className=\"py-1\">{c.channel === \"site\" ? \"Site\" : \"Mercado Livre\"}</td><td>{c.ordersCount}</td>
+          <td>{money(c.revenueCents)}</td><td>{money(c.costCents)}</td><td>{money(c.feeCents)}</td><td>{money(c.profitCents)}</td><td>{pct(c.marginRatio)}</td><td>{money(c.avgTicketCents)}</td></tr>))}
+        {canais.length === 0 && <tr><td colSpan={8} className=\"py-2 opacity-60\">Sem vendas no período.</td></tr>}
+      </tbody></table>
+    </Section>
+
+    <div className=\"grid gap-4 md:grid-cols-2\">
+      <Section title=\"Mais vendidos (por faturamento)\">
+        <ol className=\"space-y-1 text-sm\">{perf.topByRevenue.map((p) => (<li key={p.productId} className=\"flex justify-between gap-2\"><span><span className=\"font-mono text-xs opacity-60\">{p.sku}</span> {p.name}</span><span>{money(p.revenueCents)}</span></li>))}
+          {perf.topByRevenue.length === 0 && <li className=\"opacity-60\">Sem vendas.</li>}</ol>
+      </Section>
+      <Section title=\"Margem por produto\">
+        <div className=\"text-sm\"><b>Melhores</b><ul className=\"mt-1 space-y-1\">{perf.topByMargin.map((p) => <li key={p.productId} className=\"flex justify-between\"><span>{p.sku}</span><span>{pct(p.marginRatio)}</span></li>)}</ul></div>
+        <div className=\"mt-3 text-sm\"><b>Menores</b><ul className=\"mt-1 space-y-1\">{perf.worstByMargin.map((p) => <li key={p.productId} className=\"flex justify-between\"><span>{p.sku}</span><span>{pct(p.marginRatio)}</span></li>)}</ul></div>
+      </Section>
+    </div>
+
+    <Section title=\"Produtos ativos sem venda no período\">
+      <p className=\"text-sm\">{semVenda.length === 0 ? \"Todos os produtos ativos venderam no período.\" : semVenda.map((p) => p.sku).join(\", \")}</p>
+    </Section>
+  </div>);
+}
+"
+
+ ❯ src/components/admin/__tests__/orders-list-period.test.ts:22:21
+     20|   });
+     21|   it("Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcaç…
+     22|     expect(finance).toMatch(/<DateShortcutNav path="\/admin\/financeir…
+       |                     ^
+     23|     expect(finance).not.toMatch(/dateShortcuts\(\)\.map/);
+     24|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  15:54:20
+   Duration  1.47s (transform 95ms, setup 96ms, collect 79ms, tests 19ms, environment 0ms, prepare 409ms)
+
+== status=1 (15:54:22)

@@ -1,0 +1,68 @@
+# Revisão do PR #46 — testes novos no 964ea9a (antes)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:184:35
+
+  181 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  182 if (!existing) {
+  183   await db.$transaction(async (tx) => {
+→ 184     const c = await tx.customer.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "22021", message: "invalid byte sequence for encoding \"UTF8\": 0x00", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ❯ tests/db/r104-account-guest-data.test.ts (9 tests | 1 failed | 6 skipped) 3725ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > B-3b/c: código errado (outra pessoa) não confirma nem apaga nada; clique duplo: a 2ª confirmação é recusada e a limpeza é auditada UMA vez 504ms
+   × R-104 — a conta não herda os dados de quem comprou sem conta > B-4: nome com caractere de controle é recusado no cadastro (antes de gastar o código) e ignorado no cookie; emoji vale 98ms
+     → 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:184:35
+
+  181 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  182 if (!existing) {
+  183   await db.$transaction(async (tx) => {
+→ 184     const c = await tx.customer.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "22021", message: "invalid byte sequence for encoding \"UTF8\": 0x00", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > B-4: nome com caractere de controle é recusado no cadastro (antes de gastar o código) e ignorado no cookie; emoji vale
+PrismaClientUnknownRequestError: 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:184:35
+
+  181 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  182 if (!existing) {
+  183   await db.$transaction(async (tx) => {
+→ 184     const c = await tx.customer.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "22021", message: "invalid byte sequence for encoding \"UTF8\": 0x00", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ src/modules/customers/customer-auth.service.ts:184:17
+    182|   if (!existing) {
+    183|     await db.$transaction(async (tx) => {
+    184|       const c = await tx.customer.create({ data: { email: email.data, …
+       |                 ^
+    185|       await audit({ actorType: "customer", actorId: c.id, action: "cus…
+    186|     }).catch((e) => { if (!(e instanceof Prisma.PrismaClientKnownReque…
+ ❯ Proxy._transactionWithCallback node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Module.signUp src/modules/customers/customer-auth.service.ts:183:5
+ ❯ tests/db/r104-account-guest-data.test.ts:149:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed | 6 skipped (9)
+   Start at  04:13:49
+   Duration  8.16s (transform 1.13s, setup 68ms, collect 3.74s, tests 3.73s, environment 0ms, prepare 279ms)
+

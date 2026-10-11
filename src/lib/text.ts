@@ -3,7 +3,16 @@
  * - Marcadores de pendência ([CONFIGURAR_…], [CONFIRMAR…], [TITULO_INCOMPLETO]) nunca chegam ao cliente.
  * - Conteúdo vira parágrafos de TEXTO: o React escapa tudo, então nenhum HTML/script editado no painel executa.
  */
-const PLACEHOLDER = /\[(CONFIGURAR|CONFIRMAR|TITULO_INCOMPLETO)[^\]]*\]/;
+/** Marcadores de pendência — FONTE ÚNICA (loja, facetas, publicação e a fila de revisão do painel). */
+export const PLACEHOLDER_MARKERS = ["CONFIGURAR", "CONFIRMAR", "TITULO_INCOMPLETO"] as const;
+const PLACEHOLDER = new RegExp(`\\[(${PLACEHOLDER_MARKERS.join("|")})[^\\]]*\\]`);
+
+/** O primeiro marcador de pendência no texto (ex.: "[CONFIRMAR_MARCA_DH]"), ou null. Colchete comum ("[100 un]") não conta. */
+export function findPlaceholder(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const m = PLACEHOLDER.exec(v);
+  return m ? m[0] : null;
+}
 
 export function isRealText(v: unknown): v is string {
   return typeof v === "string" && v.trim() !== "" && !PLACEHOLDER.test(v);
@@ -20,4 +29,10 @@ export function toParagraphs(v: unknown): string[] {
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   return plain.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+}
+
+/** Caractere de controle (NUL, quebras, ESC…): nome digitado não pode ter (R-104, revisão do PR #46 — o banco recusa NUL). */
+const CONTROL = new RegExp("[\u0000-\u001f\u007f]");
+export function hasControlChars(v: string): boolean {
+  return CONTROL.test(v);
 }

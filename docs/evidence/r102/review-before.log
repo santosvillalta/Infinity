@@ -1,0 +1,49 @@
+# Revisão do PR #43 — testes novos com src/config do ab87e5c (antes das correções)
+=== tests/db/r102-quote-accepted-values.test.ts (src/config do ab87e5c)
+   × R-102 — o cliente aprova o total que VIU > o campo dos valores vistos só aceita a impressão digital (64 hex); o formulário a manda 10ms
+     → seenValuesFrom is not a function
+   × R-102 — o cliente aprova o total que VIU > revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada 212ms
+     → quoteValuesFingerprintOf is not a function
+   × R-102 — o cliente aprova o total que VIU > revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa 271ms
+     → promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B1: o painel não marca "aceito" (só o cliente aprova, pelo site) 222ms
+     → promise resolved "{ changed: true, status: 'accepted' }" instead of rejecting
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto 208ms
+     → quoteValuesFingerprintOf is not a function
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado 206ms
+     → quoteValuesFingerprintOf is not a function
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise) 207ms
+     → quoteValuesFingerprintOf is not a function
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto 215ms
+     → quoteValuesFingerprintOf is not a function
+   × R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido) 208ms
+     → quoteValuesFingerprintOf is not a function
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova o total que VIU > o campo dos valores vistos só aceita a impressão digital (64 hex); o formulário a manda
+TypeError: seenValuesFrom is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova o total que VIU > revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada
+TypeError: quoteValuesFingerprintOf is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova o total que VIU > revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa
+AssertionError: promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+- [Error: rejected promise]
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B1: o painel não marca "aceito" (só o cliente aprova, pelo site)
+AssertionError: promise resolved "{ changed: true, status: 'accepted' }" instead of rejecting
+- [Error: rejected promise]
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto
+TypeError: quoteValuesFingerprintOf is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+TypeError: quoteValuesFingerprintOf is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise)
+TypeError: quoteValuesFingerprintOf is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+TypeError: quoteValuesFingerprintOf is not a function
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+TypeError: quoteValuesFingerprintOf is not a function
+      Tests  9 failed | 8 skipped (17)
+=== tests/db/quote-actions.test.ts (src/config do ab87e5c)
+   × R-102 — loja: "Aprovar" exige os valores que a página mostrou > sem o campo (página antiga) ou com valor que não é impressão digital → recusa sem chamar o serviço; o orçamento continua como está 85ms
+     → expected { …(2) } to deeply equal { error: StringMatching{…}, …(1) }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/quote-actions.test.ts > R-102 — loja: "Aprovar" exige os valores que a página mostrou > sem o campo (página antiga) ou com valor que não é impressão digital → recusa sem chamar o serviço; o orçamento continua como está
+AssertionError: expected { …(2) } to deeply equal { error: StringMatching{…}, …(1) }
+      Tests  1 failed | 2 skipped (3)

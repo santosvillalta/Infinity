@@ -7,6 +7,7 @@ import { AlertCircle, ArrowRight, Check, CircleDot, ClipboardList, Clock, Credit
 import { formatBRL } from "@/lib/money";
 import type { CustomerOrderSummaryDTO, CustomerOrderDetailDTO } from "@/modules/customers/customer-account.service";
 import type { Tone } from "@/modules/customers/order-view";
+import { ItemThumb } from "./item-thumb";
 
 const TONE: Record<Tone, string> = {
   neutral: "bg-st-soft text-st-ink",
@@ -57,9 +58,10 @@ export function OrderCard({ o, headingLevel = 3 }: { o: CustomerOrderSummaryDTO;
 
     <div className="border-t border-st-line px-4 py-4 sm:px-5">
       <p className="mb-2 flex items-center gap-1.5 text-xs text-st-muted"><Package className="h-3.5 w-3.5" aria-hidden />{o.itemsCount} {o.itemsCount === 1 ? "item" : "itens"}</p>
-      <ul className="grid gap-2">{o.items.map((i, n) => (<li key={n} className="text-sm">
-        <span className="block font-medium leading-snug">{i.name}</span>
-        <span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span></li>))}</ul>
+      <ul className="grid gap-3">{o.items.map((i, n) => (<li key={n} className="flex items-center gap-3 text-sm">
+        <ItemThumb thumb={i.thumb} />
+        <span className="min-w-0"><span className="block font-medium leading-snug">{i.name}</span>
+        <span className="block text-st-muted">{i.qty}{i.units ? ` · ${i.units}` : ""}</span></span></li>))}</ul>
       {o.moreItems > 0 && <p className="mt-2 text-sm text-st-muted">+ {o.moreItems} {o.moreItems === 1 ? "item" : "itens"}</p>}
     </div>
 

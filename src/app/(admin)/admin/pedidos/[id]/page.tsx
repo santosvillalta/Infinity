@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
-import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
+import { getOrder, orderMoneyAttention, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
 import { orderProductThumbs } from "@/modules/orders/order-thumbs";
 import { ProductThumb } from "@/components/admin/product-thumb";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
@@ -9,6 +9,8 @@ import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { canTransition } from "@config/order-status";
 import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from "@/components/admin/ui";
+import { orderNextStep } from "@/modules/orders/next-step";
+import { NextStepAction } from "@/components/admin/next-step-action";
 import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.service";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
@@ -49,17 +51,24 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
+  const anchor = "scroll-mt-20 focus:outline-none";   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
   const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   // revisão do PR #53: cobrança retida ou em disputa no bloco do Checkout Pro — a tela não diz "não exige ação"/"Nenhuma ação"
   const cpChargeAction = cpSessions.some((cs) => sessionNeedsChargeAction(cs.chargeObservations));
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
+  // topo: a PRÓXIMA AÇÃO (mesma regra da Operação de hoje; lado seguro primeiro), DEPOIS das leituras: pendências de dinheiro
+  // (disputa, cobrança retida, estorno sem resultado confirmado, barreira de estorno) lidas com os MESMOS predicados do serviço
+  // (revisão do PR #54, MÉDIA-1). A situação do pedido fica só no cartão "Pedido"
+  const money = await orderMoneyAttention(user, o.id);
+  const step = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
+    openExceptions: openExceptions.length, cancelHold: hold, ...money });
 
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
       description={`Feito em ${o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
-      actions={<StatusBadge value={o.status} dict={orderStatusLabels} />} />
-    {pv.length > 0 && <Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert>}
+      actions={<NextStepAction step={step} canWrite={canWrite} />} />
+    {pv.length > 0 && <div id="solicitacao" tabIndex={-1} role="region" aria-label="Solicitação do cliente" className={anchor}><Alert kind="warn">Este pedido tem {pv.length === 1 ? "uma solicitação" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as "cancel" | "return"]} (${STATUS_PUBLIC[r.status as "open"].label.toLowerCase()})`).join(", ")}. {pv.map((r) => <Link key={r.id} className="underline" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert></div>}
     {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
     <div className="mb-4 grid gap-2 sm:grid-cols-3" aria-label="Situação do pedido, do pagamento e do envio">
       <Card className="p-3"><p className="text-xs text-slate-500">Pedido</p><StatusBadge value={o.status} dict={orderStatusLabels} /></Card>
@@ -70,7 +79,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     {erro && <Alert kind="error">{erro}</Alert>}{ok && <Alert kind="ok">Atualizado.</Alert>}{aviso && !erro && <Alert kind="warn">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind="ok">{msg}</Alert>}
 
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
-    {cpSessions.length > 0 && <section aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className="mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
+    {cpSessions.length > 0 && <section id="mercadopago" tabIndex={-1} aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className={`mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700 ${anchor}`}>
       <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
       {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status, sessionNeedsChargeAction(cs.chargeObservations, openExceptions.length));
         return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
@@ -88,9 +97,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     </section>}
 
     {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
-    {openExceptions.map((e) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
+    {openExceptions.map((e, i) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
       const d = e.detail as { items?: { sku: string; name: string; quantity: number; available: number }[]; externalId?: string; amountCents?: number | null };
-      return (<section key={e.id} role="alert" aria-label={L.title} data-payment-exception={e.kind} className="mb-4 rounded-lg border-2 border-ad-danger bg-ad-danger-bg p-4 text-sm">
+      return (<section key={e.id} id={i === 0 ? "excecoes" : undefined} tabIndex={i === 0 ? -1 : undefined} role="alert" aria-label={L.title} data-payment-exception={e.kind} className={`mb-4 rounded-lg border-2 border-ad-danger bg-ad-danger-bg p-4 text-sm ${anchor}`}>
         <p className="font-semibold text-ad-danger">{L.title}</p>
         <p className="mt-1">{L.action}</p>
         {d.items && d.items.length > 0 && <ul className="mt-2 list-disc pl-5" aria-label="Itens sem estoque">{d.items.map((i) => <li key={i.sku}><span className="font-mono">{i.sku}</span> {i.name}: faltam {i.quantity - i.available} de {i.quantity} (disponível {i.available} na aprovação)</li>)}</ul>}
@@ -130,7 +139,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       </div>
     </Section>
 
-    <Section title="Pagamento">
+    <Section title="Pagamento" anchorId="pagamento">
       {payment ? (<p className="text-sm" data-payment-creation={payment.creationStatus}>{labelFor(paymentMethodLabels, payment.method).label} · {unconfirmed ? <b>Resultado ainda não confirmado</b> : payment.creationStatus === "failed" ? "Cobrança não criada — nada foi cobrado" : labelFor(paymentStatusLabels, payment.status).label}{payment.installments > 1 ? ` · ${payment.installments}×` : ""}{payment.cardLast4 ? ` · final ${payment.cardLast4}` : ""}
         {o.canSeeCost && payment.gatewayFeeCents != null && <span className="block text-xs opacity-60">taxa do gateway {formatBRL(payment.gatewayFeeCents)}</span>}</p>) : <p className="text-sm opacity-60">Sem pagamento registrado.</p>}
       {/* R-37: a cobrança pode existir no Mercado Pago sem a resposta ter chegado — só a CONSULTA resolve; nada de cobrar de novo */}
@@ -157,7 +166,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
     </Section>
 
-    <Section title="Expedição">
+    <Section title="Expedição" anchorId="expedicao">
       {shipment ? <p className="mb-3 text-sm">{shipment.provider} · {shipment.serviceName} · {shipment.trackingCode ?? "sem rastreio"} · {labelFor(shipmentStatusLabels, shipment.status).label}
         {o.canSeeCost && shipment.costCents != null && <span className="block text-xs opacity-60">custo real do envio {formatBRL(shipment.costCents)}</span>}
         <span className="block text-xs opacity-70">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : "Sem rastreio automático."}</span></p> : <p className="mb-3 text-sm opacity-60">Ainda não expedido.</p>}
@@ -176,7 +185,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <button className={btnGhost}>Salvar expedição</button></form>}
     </Section>
 
-    {canWrite && <Section title="Situação">
+    {canWrite && <Section title="Situação" anchorId="situacao">
       {stockBlocked ? <p className="text-sm text-ad-danger">{STOCK_EXCEPTION_BLOCK}</p> :
       <div className="flex flex-wrap gap-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
         <form key={s} action={changeStatusAction}><H /><input type="hidden" name="status" value={s} />{s === "delivered"

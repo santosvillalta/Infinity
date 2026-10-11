@@ -61,13 +61,18 @@ export function FieldLabel({ label, hint, children, className }: { label: string
 export function Card({ className, children, as: Tag = "div", ...aria }: { className?: string; children: React.ReactNode; as?: "div" | "section"; "aria-labelledby"?: string }) {
   return <Tag {...aria} className={cn("rounded-xl border border-ad-line bg-ad-raised shadow-[var(--ad-shadow)]", className)}>{children}</Tag>;
 }
-/** `landmark`: vira `<section>` nomeada pelo título (região navegável por leitor de tela) — só em blocos principais de painel. */
-export function Section({ title, description, actions, children, className, landmark = false }: { title: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; landmark?: boolean }) {
-  const headingId = useId();
+/**
+ * `landmark`: vira `<section>` nomeada pelo título (região navegável por leitor de tela) — só em blocos principais de painel.
+ * `anchorId`: destino de link interno da página (`#anchorId`, ex.: "Próxima ação" do pedido) — o TÍTULO recebe o id e é
+ * focável (`tabIndex={-1}`): ao seguir o link, o foco chega nele e o leitor de tela anuncia a seção. Sem mudança visual.
+ */
+export function Section({ title, description, actions, children, className, landmark = false, anchorId }: { title: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string; landmark?: boolean; anchorId?: string }) {
+  const generatedId = useId();
+  const headingId = anchorId ?? generatedId;
   return (
     <Card className={cn("mt-6", className)} {...(landmark ? { as: "section" as const, "aria-labelledby": headingId } : {})}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
-        <div className="min-w-0"><h2 id={landmark ? headingId : undefined} className="text-[15px] font-semibold tracking-tight">{title}</h2>{description && <p className="mt-0.5 text-xs text-ad-muted">{description}</p>}</div>
+        <div className="min-w-0"><h2 id={landmark || anchorId ? headingId : undefined} tabIndex={anchorId ? -1 : undefined} className={cn("text-[15px] font-semibold tracking-tight", anchorId && "scroll-mt-24 focus:outline-none")}>{title}</h2>{description && <p className="mt-0.5 text-xs text-ad-muted">{description}</p>}</div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       <div className="px-4 pb-4 pt-2 sm:px-5 sm:pb-5">{children}</div>
