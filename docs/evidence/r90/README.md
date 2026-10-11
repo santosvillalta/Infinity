@@ -9,3 +9,9 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Revisão independente do PR #36 (MÉDIA-1, MÉDIA-2 e testes pedidos)
+- `review-before.log`: os testes do R-90 reforçados rodando no `2e78435` → **3 falhas** (textos sem "conferir pela referência"
+  e "devolução só no painel do MP"; `checkoutSessionAction` inexistente — a orientação aparecia em pedido pago ou cancelado). O
+  teste "Mercado Pago fora ao cancelar" passa nos dois: documenta o comportamento que o texto novo manda evitar.
+- `review-after.log`: depois da correção → `checkout-pro-charges`, `checkout-pro-sessions` e `checkout-pro-a10`: **86/86**.

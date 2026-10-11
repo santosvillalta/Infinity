@@ -118,17 +118,29 @@ export const checkoutProConfig = {
   },
 } as const;
 
+/** Nome do botão de consulta da sessão no painel — os rótulos citam o MESMO texto (R-90, revisão do PR #36). */
+export const VERIFY_SESSION_BUTTON = "Verificar no Mercado Pago";
+
 /** Rótulos do painel (sessão). O texto de ação diz o que a equipe faz — nada é automático. */
 export const CHECKOUT_SESSION_STATE_LABEL: Record<CheckoutSessionState, { title: string; action?: string }> = {
   creating: { title: "Abrindo pagamento", action: "Criação em andamento ou interrompida — a verificação automática resolve; não ofereça outro pagamento." },
   open: { title: "Link de pagamento aberto" },
   // R-90 (decisão do dono, 10/10: "por ora, cancelar e refazer"; procedimento em docs/04-pagamentos/CHECKOUT_PRO.md §9)
-  term_elapsed: { title: "Prazo do link vencido", action: "Prazo vencido não prova que não haverá pagamento (K2): use “Verificar no Mercado Pago”. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido e peça um pedido novo. Pagamento que chegar depois aparece como exceção, com o dinheiro preservado." },
-  unknown: { title: "Criação não confirmada", action: "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago” e não ofereça outro pagamento. Este pedido não pode ser cancelado até a verificação: se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível." },
+  term_elapsed: { title: "Prazo do link vencido", action: `Prazo vencido não prova que não haverá pagamento (K2): use “${VERIFY_SESSION_BUTTON}”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.` },
+  unknown: { title: "Criação não confirmada", action: `Pode existir link pagável no Mercado Pago. Use “${VERIFY_SESSION_BUTTON}” e não ofereça outro pagamento. Este pedido não pode ser cancelado enquanto a criação não for confirmada (a verificação pode nunca confirmar): se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível. Os itens deste pedido seguem separados por até ${checkoutProConfig.termMinutes} min.` },
   env_mismatch: { title: "Conta/ambiente divergente", action: "A preferência foi criada mas não confere com a conta/ambiente configurados — o link não foi entregue. Revise a configuração e o painel do Mercado Pago." },
   failed: { title: "Não criado (nada foi enviado)" },
   closed_proven: { title: "Encerrado (comprovado)" },
 };
+/**
+ * Orientação da sessão no painel: só vale para pedido AGUARDANDO pagamento. Pedido pago, cancelado ou estornado mantém a
+ * sessão no estado em que ficou (nada a "fecha" sem prova — K2), e mandar "cancele"/"refaça" ali levaria a cobrar de novo
+ * (revisão do PR #36, MÉDIA-1).
+ */
+export function checkoutSessionAction(state: string, orderStatus: string): string | undefined {
+  if (orderStatus !== "awaiting_payment") return undefined;
+  return (CHECKOUT_SESSION_STATE_LABEL as Record<string, { action?: string } | undefined>)[state]?.action;
+}
 /** Rótulos do painel (cobrança observada). */
 export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
   linked: { title: "ligada ao pedido" },
