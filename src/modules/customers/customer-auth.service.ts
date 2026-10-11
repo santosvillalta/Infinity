@@ -29,6 +29,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { sendAccessCodeEmail, sendAccountSecurityEmail } from "@/modules/notifications/notifications.service";
 import { customerPasswordError } from "./password-policy";
 import { hasControlChars } from "@/lib/text";
+import { decodeOAuthStateCookie, encodeOAuthStateCookie, type OAuthStateCookie } from "./google-oauth";
 
 const C = customerAccount;
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
@@ -43,6 +44,8 @@ export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
 export type Session = { token: string; expiresAt: Date };
+/** Caminhos que comprovam o e-mail e transformam a linha em conta (auditoria `via`). */
+type VerifiedVia = "confirmation" | "password_reset" | "google";
 /** vínculo do navegador com a confirmação pendente (vai para cookie httpOnly) */
 /** `name` (R-104): o nome digitado no cadastro — vai no cookie e vale na confirmação (quem provou o e-mail escolheu). */
 export type ConfirmationTicket = { token: string; email: string; expiresAt: Date; name?: string };
@@ -95,10 +98,10 @@ function newTicket(email: string, name?: string): ConfirmationTicket {
 
 /**
  * R-104: a linha de VISITANTE (criada por uma compra sem conta) guarda telefone e documento de QUEM COMPROU, que pode não ser
- * a dona do e-mail. Quando ela vira conta (confirmação do cadastro ou redefinição de senha), esses dados saem — o pedido
+ * a dona do e-mail. Quando ela vira conta (confirmação do cadastro, redefinição de senha ou login com o Google), esses dados saem — o pedido
  * continua com os dele (`customerSnapshot`). A auditoria registra QUAIS campos, nunca os valores.
  */
-async function clearInheritedGuestData(tx: Prisma.TransactionClient, c: { id: string; isGuest: boolean; phone: string | null; document: string | null }, via: "confirmation" | "password_reset") {
+async function clearInheritedGuestData(tx: Prisma.TransactionClient, c: { id: string; isGuest: boolean; phone: string | null; document: string | null }, via: VerifiedVia) {
   if (!c.isGuest) return {};
   const fields = [c.phone ? "phone" : null, c.document ? "document" : null].filter((f): f is string => !!f);
   if (fields.length) await audit({ actorType: "customer", actorId: c.id, action: "customer.guest_data_cleared", entityType: "customer", entityId: c.id, after: { fields, via } }, tx);
@@ -248,7 +251,7 @@ async function consumeCode(tx: Prisma.TransactionClient, email: string, purpose:
 }
 
 /** 1ª comprovação do e-mail: conta ativa, pedidos que já estavam no cadastro deste e-mail passam a aparecer (auditado). */
-async function markVerified(tx: Prisma.TransactionClient, customerId: string, via: "confirmation" | "password_reset") {
+async function markVerified(tx: Prisma.TransactionClient, customerId: string, via: VerifiedVia) {
   const orders = await tx.order.count({ where: { customerId } });
   await audit({ actorType: "customer", actorId: customerId, action: "customer.email_verified", entityType: "customer", entityId: customerId, after: { ordersLinked: orders, via } }, tx);
 }
@@ -401,6 +404,59 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
     await markVerified(tx, c.id, "confirmation");
     return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
   });
+}
+
+// ---------------------------------------------------------------- e-mail comprovado por provedor externo (Google)
+/**
+ * "Entrar com o Google": o cookie do state/nonce/PKCE é assinado com o segredo do servidor (o mesmo dos códigos), aqui —
+ * o segredo continua só nos módulos de permissão e de código (guarda do R-71).
+ */
+export const sealGoogleState = (p: OAuthStateCookie) => encodeOAuthStateCookie(p, secret());
+export const openGoogleState = (v: string | null | undefined) => decodeOAuthStateCookie(v, secret());
+
+export type VerifiedSignIn = { ok: true; customerId: string; session: Session; created: boolean } | { ok: false; reason: "invalid" };
+
+/**
+ * "Entrar com o Google" (docs/05-seguranca/LOGIN_GOOGLE.md §3): o provedor COMPROVOU o e-mail. Conta comprovada → só a sessão
+ * (nada muda). Linha de visitante ou cadastro não confirmado → vira conta como na confirmação: R-104 (sem telefone e documento
+ * de quem comprou — R-106 c), nome de quem provou o e-mail, marca do R-99 apagada e confirmações pendentes sem valor (a senha
+ * de um cadastro alheio nunca vira a senha da conta). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
+ * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
+ */
+export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
+  const email = emailSchema.safeParse(i.email);
+  if (!email.success) return { ok: false, reason: "invalid" };
+  const typed = nameSchema.safeParse(i.name ?? "");
+  const local = email.data.split("@")[0]!.slice(0, 120);
+  const name = typed.success ? typed.data : nameSchema.safeParse(local).success ? local : email.data.slice(0, 120);
+  const attempt = () => db.$transaction(async (tx): Promise<VerifiedSignIn> => {
+    await tx.$queryRaw`SELECT id FROM customers WHERE email = ${email.data} FOR UPDATE`;
+    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true, isGuest: true, phone: true, document: true } });
+    const now = new Date();
+    if (c?.deletedAt) return { ok: false, reason: "invalid" };
+    let id: string; let created = false;
+    if (!c) {
+      id = (await tx.customer.create({ data: { email: email.data, name, isGuest: false, emailVerifiedAt: now }, select: { id: true } })).id;
+      created = true;
+      await markVerified(tx, id, via);
+    } else if (!c.emailVerifiedAt) {
+      id = c.id;
+      const cleared = await clearInheritedGuestData(tx, c, via);
+      await tx.customer.update({ where: { id }, data: { emailVerifiedAt: now, isGuest: false, name, pendingSignupHash: null, pendingSignupUntil: null, ...cleared } });
+      // confirmações pendentes (de qualquer navegador) deixam de valer: nenhuma senha de cadastro alheio entra depois
+      await tx.customerAccessCode.updateMany({ where: { email: email.data, purpose: "verify_email", consumedAt: null }, data: { consumedAt: now } });
+      await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
+      await markVerified(tx, id, via);
+    } else id = c.id;
+    await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created } }, tx);
+    return { ok: true, customerId: id, session: await createSession(tx, id), created };
+  });
+  try { return await attempt(); }
+  catch (e) {
+    // corrida: outra volta criou a mesma conta entre a leitura e a criação (e-mail único) → segue como conta existente
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return attempt();
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------- recuperação / redefinição

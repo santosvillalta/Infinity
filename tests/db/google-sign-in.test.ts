@@ -57,7 +57,7 @@ beforeAll(async () => {
 beforeEach(() => {
   idp = new FakeIdp(); G.setIdentityProviderForTests(idp);
   env.CUSTOMER_GOOGLE_SIGNIN = "on";
-  Auth.resetCustomerAuthLimitsForTests(IP); G.resetGoogleSignInLimitsForTests();
+  Auth.resetCustomerAuthLimitsForTests(IP); G.resetGoogleSignInLimitsForTests(IP);
 });
 afterEach(() => { env.CUSTOMER_GOOGLE_SIGNIN = "off"; });
 afterAll(async () => { G.setIdentityProviderForTests(null); setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
