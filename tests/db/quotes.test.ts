@@ -12,6 +12,9 @@ import { setEmailSenderForTests } from "@/modules/notifications/notifications.se
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Q from "@/modules/quotes/quotes.service";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000a", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const atend: SessionUser = { ...admin, roles: ["atendimento"], permissions: [...roles.atendimento] };
 const estoque: SessionUser = { ...admin, roles: ["estoque"], permissions: [...roles.estoque] };
@@ -27,7 +30,7 @@ async function orcamentoPronto(email: string, quantity = 2) {
   await Q.updateQuoteTerms(atend, r.quoteId, { shippingCents: 0, validUntil: futuro() });   // R-73(e): frete antes do envio
   await Q.changeQuoteStatus(atend, r.quoteId, "sent");
   const numero = String((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).number);
-  await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: `helper-${r.quoteId}` });
+  await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, { customerEmail: email }, { ip: `helper-${r.quoteId}` });
   return { ...r, numero };
 }
 
@@ -133,19 +136,19 @@ describe("Etapa 16 — orçamentos", () => {
     const acesso = { customerEmail: "cliente@exemplo.com" };   // conta com e-mail comprovado (o código está em sec01-quote-access.test.ts)
     expect(await Q.findCustomerQuote({ quoteNumber: numero }, {})).toBeNull();
     expect(await Q.findCustomerQuote({ quoteNumber: numero }, { customerEmail: "outro@exemplo.com" })).toBeNull();
-    await expect(Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acesso, { ip: IP })).rejects.toThrow(/aguardando sua resposta/);
+    await expect(Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, acesso, { ip: IP })).rejects.toThrow(/aguardando sua resposta/);
     await Q.changeQuoteStatus(atend, r.quoteId, "sent");
     const visao = await Q.findCustomerQuote({ quoteNumber: numero }, { customerEmail: "CLIENTE@exemplo.com" });
     expect(visao).not.toBeNull();
     const json = JSON.stringify(visao);
     for (const k of ["adminNotes", "margem apertada", "unitCostSnapshot", "customerId", "email"]) expect(json).not.toContain(k);
     expect(visao!.totalCents).toBe(9950);
-    expect(await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acesso, { ip: IP })).toEqual({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, acesso, { ip: IP })).toEqual({ status: "accepted", changed: true });
     await expect(Q.respondToQuote({ quoteId: r.quoteId, accept: false }, acesso, { ip: IP })).rejects.toThrow(/aguardando/);
     // expirado não aceita
     const r2 = await orcamentoPronto("expirado@exemplo.com");
     await db.quote.update({ where: { id: r2.quoteId }, data: { status: "sent", validUntil: new Date(Date.now() - 1000) } });
-    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true }, { customerEmail: "expirado@exemplo.com" }, { ip: IP })).rejects.toThrow(/expirou/);
+    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true, seenValues: await seen(r2.quoteId) }, { customerEmail: "expirado@exemplo.com" }, { ip: IP })).rejects.toThrow(/expirou/);
   });
 
   it("expiração automática marca orçamentos vencidos e é idempotente", async () => {
@@ -164,7 +167,7 @@ describe("Etapa 16 — orçamentos", () => {
     await Q.updateQuoteItem(atend, (await Q.getQuote(atend, r.quoteId)).items[0].id, { unitPriceCents: 4000 }); // negociado
     await Q.updateQuoteTerms(atend, r.quoteId, { discountCents: 500, shippingCents: 2500, validUntil: futuro() });
     await Q.changeQuoteStatus(atend, r.quoteId, "sent");
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: "converter@exemplo.com" }, { ip: "converter-2" });
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, { customerEmail: "converter@exemplo.com" }, { ip: "converter-2" });
     const reservadoAntes = (await getStock(pix)).reserved;
 
     await expect(Q.convertQuoteToOrder(estoque, r.quoteId, ENDERECO)).rejects.toThrow(ForbiddenError);
@@ -212,7 +215,7 @@ describe("Etapa 16 — orçamentos", () => {
     const semFrete = await orcamentoPronto("semfrete@exemplo.com");
     // orçamento ANTIGO, enviado antes do R-73(e) com o frete "a combinar" (hoje o envio exige o frete): só por dado legado
     await db.quote.update({ where: { id: semFrete.quoteId }, data: { shippingCents: null } });
-    await expect(Q.convertQuoteToOrder(atend, semFrete.quoteId, ENDERECO)).rejects.toThrow(/Defina o frete/);
+    await expect(Q.convertQuoteToOrder(atend, semFrete.quoteId, ENDERECO)).rejects.toThrow(/sem frete: reabra para análise/);
     expect(await db.order.count({ where: { quoteId: semFrete.quoteId } })).toBe(0);
 
     // valor acima do limite do banco é recusado com mensagem clara (não estoura o tipo)

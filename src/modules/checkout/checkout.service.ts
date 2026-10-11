@@ -22,6 +22,7 @@ import { checkoutConfig } from "@config/checkout";
 import { ReservationStatus } from "@/generated/prisma/enums";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
 import { packagesForCart, quoteShipping, resolveSelectedOption, PROVISIONAL_OPTION, optionId } from "@/modules/shipping/shipping.service";
+import { quoteValuesFingerprint } from "@/modules/quotes/quote-values";
 
 type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
@@ -345,7 +346,7 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     if (quote.items.some((i) => i.unitPriceCents == null)) throw new CheckoutBlockedError(["Há itens sem preço definido no orçamento."]);
     if (quote.items.some((i) => !i.offerId)) throw new CheckoutBlockedError(["Itens sem produto do catálogo precisam ser cadastrados antes da conversão."]);
     // R-73: com o Checkout Pro como única forma de pagamento, frete "a combinar" viraria pedido pago SEM o frete — define antes
-    if (quote.shippingCents == null) throw new CheckoutBlockedError(["Defina o frete do orçamento antes de converter (use 0 se o frete ficar por conta do cliente ou for retirada)."]);
+    if (quote.shippingCents == null) throw new CheckoutBlockedError(["O orçamento está sem frete: reabra para análise, defina o frete (0 se for retirada ou por conta do cliente) e envie de novo para o cliente aprovar."]);
     const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
 
     const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
@@ -372,8 +373,10 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     const shippingCents = quote.shippingCents;
     // R-102 (defesa em profundidade): o pedido sai EXATAMENTE com os valores que o cliente aprovou — sem a foto da aprovação
     // (aceito antes desta versão) ou com qualquer diferença (itens, desconto, frete, total), nada é criado
-    const snap = quote.acceptedSnapshot as { totalCents?: number; discountCents?: number; shippingCents?: number; items?: { id: string; quantity: number; unitPriceCents: number | null }[] } | null;
-    const same = !!snap && snap.totalCents === subtotalCents - discountCents + shippingCents && snap.discountCents === discountCents && snap.shippingCents === shippingCents
+    const snap = quote.acceptedSnapshot as { totalCents?: number; discountCents?: number; shippingCents?: number; fingerprint?: string; items?: { id: string; quantity: number; unitPriceCents: number | null }[] } | null;
+    // revisão do PR #43 (M2): também a impressão digital (descrição, produto e opção de cada item), não só números
+    const fingerprint = quoteValuesFingerprint({ discountCents: quote.discountCents, shippingCents: quote.shippingCents, items: quote.items });
+    const same = !!snap && snap.fingerprint === fingerprint && snap.totalCents === subtotalCents - discountCents + shippingCents && snap.discountCents === discountCents && snap.shippingCents === shippingCents
       && Array.isArray(snap.items) && snap.items.length === quote.items.length
       && quote.items.every((qi) => snap.items!.some((si) => si.id === qi.id && si.quantity === qi.quantity && si.unitPriceCents === qi.unitPriceCents));
     if (!same) throw new ValidationError("Os valores do orçamento não conferem com os aprovados pelo cliente. Reabra para análise e envie de novo para nova aprovação.", "status");

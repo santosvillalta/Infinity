@@ -7,6 +7,7 @@ import { getQuote, canQuoteTransition } from "@/modules/quotes/quotes.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { Section, Alert, Button, Input, Select, FieldLabel, Badge, PageHeader, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { ConfirmButton } from "@/components/admin/confirm-button";
 import { addItemAction, updateItemAction, removeItemAction, termsAction, statusAction, convertAction } from "../actions";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
@@ -40,7 +41,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const editable = !["converted", "rejected"].includes(q.status);
   const H = () => <><input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="from" value={q.status} /></>;
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
-  const ended = q.status === "rejected" || q.status === "expired" || q.status === "accepted";   // R-102: aceito também reabre
+  const ended = q.status === "rejected" || q.status === "expired";
+  // R-102: aceito também reabre (só para mudar valores) — com confirmação, porque apaga a aprovação do cliente
+  const reopenable = ended || q.status === "accepted";
   // R-102: depois do "Aprovar" do cliente, valores travados (validade e nota interna continuam)
   const valuesEditable = editable && q.status !== "accepted";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
@@ -98,13 +101,13 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             : <p className="text-sm text-ad-muted">Nenhuma foto enviada.</p>}
         </Section>}
 
-        <Section title="Itens" description={editable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
+        <Section title="Itens" description={valuesEditable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
           {q.items.length === 0 ? <EmptyState title="Nenhum item ainda" description={editable ? "Adicione produtos do catálogo ou itens livres abaixo." : undefined} />
             : <ul className="grid gap-2">{q.items.map((i) => (<li key={i.id} className="rounded-lg border border-ad-line p-3" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? "warning" : "success"})` }}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0"><p className="break-words font-medium">{i.description}</p>{i.product && <p className="font-mono text-xs text-ad-muted">{i.product.sku}</p>}</div>
                 <p className="text-right">{i.totalCents != null ? <span className="font-semibold tabular-nums">{formatBRL(i.totalCents)}</span> : <Badge tone="warning">sem preço</Badge>}
-                  {!editable && i.unitPriceCents != null && <span className="block text-xs text-ad-muted">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
+                  {!valuesEditable && i.unitPriceCents != null && <span className="block text-xs text-ad-muted">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
               </div>
               {valuesEditable && <div className="mt-2 flex flex-wrap items-end gap-2">
                 <form action={updateItemAction} className="flex flex-wrap items-end gap-2"><H /><input type="hidden" name="itemId" value={i.id} />
@@ -147,13 +150,16 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Próximo passo" className="mt-0">
-          {moves.length === 0 && <p className="text-sm text-ad-muted">{q.status === "converted" ? "Orçamento já virou pedido." : q.status === "accepted" ? "Cliente aceitou — converta em pedido abaixo." : "Nenhuma ação disponível."}</p>}
+          {moves.length === 0 && <p className="text-sm text-ad-muted">{q.status === "converted" ? "Orçamento já virou pedido." : "Nenhuma ação disponível."}</p>}
+          {q.status === "accepted" && <p className="mb-2 text-sm text-ad-muted">Cliente aprovou — converta em pedido abaixo.</p>}
           {/* R-73(e): o envio exige o frete (o servidor recusa sem ele); o aviso evita a ida e volta */}
           {moves.includes("sent") && q.shippingCents == null && <p className="mb-2 text-xs text-ad-warning" data-testid="falta-frete">Falta definir o frete para enviar.</p>}
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
-              <form key={s} action={statusAction}><H /><input type="hidden" name="status" value={s} />
-                <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && ended ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button></form>))}
+              <form key={s} action={statusAction} className="grid"><H /><input type="hidden" name="status" value={s} />
+                {s === "in_progress" && q.status === "accepted"
+                  ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
+                  : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
             {moves.includes("rejected") && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-lg border border-ad-danger/40 px-4 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-9">Recusar orçamento…</summary>
               <form action={statusAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><H /><input type="hidden" name="status" value="rejected" />

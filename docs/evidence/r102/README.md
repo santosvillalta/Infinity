@@ -1,6 +1,6 @@
 # R-102 — evidências
 
-- `before.log`: `tests/db/r102-quote-accepted-values.test.ts`, escrito ANTES, sobre o código do PR #37 (`5757976`) → **6 de 6
+- `before.log`: `tests/db/r102-quote-accepted-values.test.ts`, escrito ANTES, sobre o código do PR #37 então (`5757976`; a base atual do PR é o `65a96fc`, que só muda a checagem do envio e documentos) → **6 de 6
   falham**: no orçamento aceito, preço, quantidade, itens, desconto e frete mudavam; não havia como reabrir um aceito; não
   havia foto do aceite; a conversão usava os valores atuais sem conferir; a aprovação passava com o total visto antigo; a
   action não exigia o total visto.
@@ -19,3 +19,12 @@ referência. Caminhos locais trocados por `<repo>`.
   Brasília) e o serviço gravava "AAAA-MM-DD" como meia-noite UTC (~27 h antes do fim do dia). O helper novo não existia.
 - `validade-after.log`: unidade 3/3, R-102 9/9, manutenção 17/17, orçamentos 9/9, admin-flow 8/8, R-73(e) 6/6, SEC-01 30/30.
 
+## Revisão independente do PR #43 (M1, M2, B1–B9)
+- `review-before.log`: os testes novos rodando com `src` e `config` do `ab87e5c` (testes deste commit) → **10 falhas** pelos
+  motivos certos: o serviço aprovava sem os valores vistos, o painel marcava "aceito", a impressão digital não existia
+  (troca com o mesmo total passava), a action aceitava o campo antigo do total.
+- `review-after.log`: só as suítes afetadas, uma por vez — impressão digital 2/2, validade 3/3, R-102 17/17, ações 3/3,
+  admin-flow 8/8, checkout-pro 2/2, email-lookup 13/13, review-fixes 11/11, quotes 9/9, R-73(e) 6/6, SEC-01 25/25 e 30/30,
+  R-72 4/4, manutenção 17/17, checkout 13/13. Duas expectativas antigas mudaram de propósito (2ª rodada no fim do arquivo):
+  a corrida "edição × aprovação" agora aceita os dois desfechos certos (a aprovação com valores antigos é recusada) e a
+  mensagem da conversão sem frete.

@@ -80,11 +80,11 @@ Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o client
 ## Cenários de falha (regra do dono)
 - **Clique duplo no "Aprovar":** a aprovação já é idempotente (sob `FOR UPDATE`); a foto é gravada uma vez.
 - **Concorrência — equipe edita enquanto o cliente aprova:** a edição e a aprovação disputam a mesma trava do orçamento.
-  - Se a edição vence, o total visto difere e a aprovação é recusada.
+  - Se a edição vence, os valores vistos (impressão digital) diferem e a aprovação é recusada.
   - Se a aprovação vence, a edição em "aceito" é recusada.
 - **Equipe edita enquanto converte:** a conversão trava o orçamento e confere a foto. Edição em "aceito" é recusada de
   qualquer forma.
-- **Página antiga em cache:** sem o total visto, a aprovação é recusada (lado seguro).
+- **Página antiga em cache:** sem os valores vistos, a aprovação é recusada — na action e no serviço (lado seguro).
 - **Acesso de outra pessoa:** sem mudança (permissões do SEC-01 e `quotes.write`).
 
 ## Rollback
@@ -98,8 +98,8 @@ Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o client
 - reabrir → editar → enviar → aprovar de novo → a conversão sai com os valores novos;
 - a aprovação grava a foto; o pedido convertido tem exatamente os valores da foto;
 - foto divergente (simulada no banco) ou ausente → conversão recusada, nada criado;
-- total visto diferente do atual (a equipe mudou com a página aberta), ou ausente → aprovação recusada, o orçamento continua
-  "enviado".
+- valores vistos diferentes dos atuais (a equipe mudou com a página aberta), ou ausentes → aprovação recusada, o orçamento
+  continua "enviado". Revisão do PR #43: inclusive com o TOTAL igual (quantidade e preço trocados).
 
 ## Como ficou (implementação)
 - `quotes.service.ts`:
@@ -107,12 +107,35 @@ Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o client
   - em `updateQuoteTerms`, só a MUDANÇA de desconto ou frete é recusada (o formulário reenvia os mesmos valores ao salvar a
     validade ou a nota);
   - transição "aceito → em análise", que apaga a foto;
-  - `respondToQuote` grava `accepted_snapshot` (recalculado sob a trava) e confere o `seenTotalCents`.
-- `checkout.service.ts` (conversão): confere a foto e recusa sem ela ou com qualquer diferença.
-- Cliente: o formulário de aprovação manda o total visto (`quote-lookup.tsx`, `quote-card.tsx`). A action pública
-  (`orcamento/actions.ts`) recusa sem ele, usando `seenTotalFrom` (`src/modules/quotes/quote-response-input.ts`).
-- Painel: no orçamento aceito, itens sem edição, desconto e frete só leitura (com aparência de bloqueado), o aviso "O cliente
-  já aprovou: itens, desconto e frete não mudam…" e o botão "Reabrir para análise".
+  - `respondToQuote` EXIGE os valores vistos (`seenValues`), recalcula sob a trava, confere a impressão digital
+    (`quote-values.ts`: itens com descrição, produto, opção, quantidade e preço; desconto; frete) e grava `accepted_snapshot`
+    (com a impressão); a auditoria do aceite guarda os valores aprovados;
+  - o painel não marca "aceito" (`changeQuoteStatus` recusa): só o cliente aprova, pelo site.
+- `checkout.service.ts` (conversão): confere a foto (impressão digital e números) e recusa sem ela ou com qualquer diferença.
+- Cliente: o formulário de aprovação manda a impressão digital dos valores que a página mostra (`quote-lookup.tsx`,
+  `quote-card.tsx`, `valuesSeen` do DTO). A action pública (`orcamento/actions.ts`) recusa sem ela, usando `seenValuesFrom`
+  (`src/modules/quotes/quote-response-input.ts`).
+- Painel: no orçamento aceito, itens sem edição (mostra quantidade × preço), desconto e frete só leitura (com aparência de
+  bloqueado), o aviso "O cliente já aprovou: itens, desconto e frete não mudam…", "Cliente aprovou — converta em pedido
+  abaixo" e "Reabrir para análise" como ação secundária COM confirmação (apaga a aprovação do cliente).
 - A2: `placeOrderFromQuote` grava o frete do orçamento como `quoted` (inclusive 0) → "R$ 0,00" na página do pedido e na conta.
 - Testes antigos que editavam orçamento aceito ou marcavam "aceito" direto no banco passaram a aceitar pelo serviço (grava a
   foto) e a reabrir e reenviar para mudar valores (`quote-admin-flow`, `quote-checkout-pro`, `quote-review-fixes`, `quotes`).
+
+## Revisão independente (11/10/2026, Opus 5.5, SHA `ab87e5c`, skills de acesso e financeira)
+Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (2 MÉDIA; nenhum BLOQUEANTE/ALTA; trava, foto, conversão e A2 corretos).
+Comentário no PR #43. Destino:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| M1 | MÉDIA | o aceito entrou em `ended` só para trocar o rótulo: faixa "Orçamento expirado", etapas cinza, itens sem quantidade × preço, "Reabrir" como ação principal e sem confirmação | **corrigido**: aceito fora de `ended`; rótulo por `reopenable`; itens mostram quantidade × preço; "Cliente aprovou — converta em pedido abaixo"; "Reabrir para análise" secundário com confirmação; E2E do painel aceito |
+| M2 | MÉDIA | "aprova o que viu" conferia só o total (troca de item ou de quantidade × preço com o mesmo total passava) | **corrigido (opção preferida)**: impressão digital de todos os valores (`quote-values.ts`) na página, na aprovação (sob a trava) e na foto conferida pela conversão; teste com o total igual |
+| B1 | BAIXA | o painel podia marcar "aceito" sem foto | **corrigido**: `changeQuoteStatus` recusa "aceito" (só o cliente aprova) |
+| B2 | BAIXA | no serviço, os valores vistos eram opcionais | **corrigido**: obrigatórios para aprovar (os testes antigos passam a enviar) |
+| B3 | BAIXA | a auditoria do aceite não guardava os valores; reabrir apaga a foto | **corrigido**: a auditoria do aceite guarda os valores aprovados |
+| B4 | BAIXA | testes faltando (divergência por item e desconto; action sem o campo; corridas; reabrir de expirado; E2E do painel aceito) | **corrigido**: todos esses testes |
+| B5 | BAIXA | textos desatualizados (cabeçalho e comentários do serviço, mensagem da conversão, R-73, comentário/no-op do `quote-admin-flow`, SHA do `before.log`) | **corrigido** |
+| B6 | BAIXA | item sem preço em orçamento enviado prendia o cliente em "página desatualizada" | **corrigido** pela impressão digital (sempre presente; o serviço responde com a regra certa) |
+| B7 | BAIXA (anterior) | `getQuote` recalcula e grava o total sem a trava | **fila dos baixos** (lado seguro: a aprovação recalcula sob a trava) |
+| B8 | BAIXA (coordenação) | trilho da Infinity AI: transições sem "aceito → em análise" e `changeQuoteStatusTx` que não apaga a foto nem recusa "aceito" | **anotado para a coordenação**: portar no rebase da IA (pausada) e decidir se a IA pode reabrir orçamento aceito |
+| B9 | informativo | rollback sem `BEGIN/COMMIT`; pedidos de orçamento antigos continuam "Grátis" | **corrigido** (`BEGIN/COMMIT`); "Grátis" antigo já documentado (A2) |

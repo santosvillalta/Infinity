@@ -19,6 +19,9 @@ import * as CS from "@/modules/payments/checkout-sessions.service";
 import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
 import { RefundMP } from "./helpers/fake-mp-refunds";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000007f2", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const ACCOUNT = "123456";
 const SIM_OBSERVED = { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } };   // K6 SIMULADO
@@ -61,7 +64,7 @@ describe("orçamento aceito → pedido → Checkout Pro → pago", () => {
     await Q.updateQuoteItem(admin, item.id, { unitPriceCents: 4500 }, { expectedFrom: "in_progress" });                // preço NEGOCIADO
     await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 500, shippingCents: 1990, validUntil: new Date(Date.now() + 5 * 86_400_000) }, { expectedFrom: "in_progress" });
     await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: "cp-aceite-1" });   // R-102: o aceite grava a foto que a conversão confere
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, { customerEmail: email }, { ip: "cp-aceite-1" });   // R-102: o aceite grava a foto que a conversão confere
     const quote = await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } });
     expect(quote.totalCents).toBe(2 * 4500 - 500 + 1990);
 
@@ -107,7 +110,7 @@ describe("orçamento aceito → pedido → Checkout Pro → pago", () => {
     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress", undefined, { expectedFrom: "accepted" });
     await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 3200 }, { expectedFrom: "in_progress" });
     await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: "cp-aceite-2" });
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, { customerEmail: email }, { ip: "cp-aceite-2" });
     const quote = await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } });
     const conv = await Q.convertQuoteToOrder(admin, r.quoteId, endereco(email));
     const order = await db.order.findUniqueOrThrow({ where: { id: conv.orderId } });

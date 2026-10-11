@@ -16,7 +16,7 @@ import { recordMovement } from "@/modules/inventory/inventory.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Q from "@/modules/quotes/quotes.service";
-import { seenTotalFrom } from "@/modules/quotes/quote-response-input";
+import { seenValuesFrom } from "@/modules/quotes/quote-response-input";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000a", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
@@ -35,8 +35,9 @@ async function enviado(email: string) {
   await Q.changeQuoteStatus(admin, r.quoteId, "sent");
   return r.quoteId;
 }
-const aprovar = async (id: string, email: string, seenTotalCents?: number) =>
-  Q.respondToQuote({ quoteId: id, accept: true, seenTotalCents: seenTotalCents ?? (await quote(id)).totalCents! }, { customerEmail: email }, { ip: `r102-${++n}` });
+/** O cliente aprova os valores que a página mostrou (impressão digital); sem `seenValues`, os valores atuais. */
+const aprovar = async (id: string, email: string, seenValues?: string) =>
+  Q.respondToQuote({ quoteId: id, accept: true, seenValues: seenValues ?? (await Q.quoteValuesFingerprintOf(id))! }, { customerEmail: email }, { ip: `r102-${++n}` });
 async function aceito(email: string) { const id = await enviado(email); await aprovar(id, email); return id; }
 
 beforeAll(async () => {
@@ -108,7 +109,7 @@ describe("R-102 — valores travados depois do aceite", () => {
 describe("R-102 — o cliente aprova o total que VIU", () => {
   it("a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado", async () => {
     const email = "r102-visto@exemplo.com"; const id = await enviado(email);
-    const visto = (await quote(id)).totalCents!;
+    const visto = (await Q.quoteValuesFingerprintOf(id))!;
     await Q.updateQuoteTerms(admin, id, { discountCents: 0 }, { expectedFrom: "sent" });           // muda enquanto o cliente olha
     await expect(aprovar(id, email, visto)).rejects.toThrow(/mudaram desde que você abriu a página/);
     expect((await quote(id)).status).toBe("sent");
@@ -116,14 +117,88 @@ describe("R-102 — o cliente aprova o total que VIU", () => {
     expect(await aprovar(id, email)).toMatchObject({ status: "accepted" });                        // com o total atual, aprova
   });
 
-  it("a action pública exige o total visto: sem ele (página antiga), recusa sem chamar o serviço", () => {
-    expect(seenTotalFrom(null)).toBeNull(); expect(seenTotalFrom("")).toBeNull(); expect(seenTotalFrom("12,50")).toBeNull();
-    expect(seenTotalFrom("-1")).toBeNull(); expect(seenTotalFrom("11450")).toBe(11450);
-    const action = readFileSync("src/app/(storefront)/orcamento/actions.ts", "utf8");
-    expect(action).toMatch(/seenTotalFrom\(fd\.get\("seenTotalCents"\)\)/);
-    expect(action).toMatch(/if \(accept && seen == null\) return \{ error: /);
+  it("o campo dos valores vistos só aceita a impressão digital (64 hex); o formulário a manda", () => {
+    expect(seenValuesFrom(null)).toBeNull(); expect(seenValuesFrom("")).toBeNull(); expect(seenValuesFrom("11450")).toBeNull();
+    expect(seenValuesFrom("g".repeat(64))).toBeNull(); expect(seenValuesFrom("a".repeat(64))).toBe("a".repeat(64));
     const form = readFileSync("src/components/store/quote-lookup.tsx", "utf8");
-    expect(form).toMatch(/<input type="hidden" name="seenTotalCents" value=\{/);
+    expect(form).toMatch(/<input type="hidden" name="seenValues" value=\{seenValues\} \/>/);
+  });
+
+  it("revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada", async () => {
+    const email = "r102-mesmo-total@exemplo.com"; const id = await enviado(email);
+    const visto = (await Q.quoteValuesFingerprintOf(id))!; const total = (await quote(id)).totalCents;
+    const item = await db.quoteItem.findFirstOrThrow({ where: { quoteId: id } });
+    await Q.updateQuoteItem(admin, item.id, { quantity: 1, unitPriceCents: 9950 }, { expectedFrom: "sent" });   // 2 × 49,75 → 1 × 99,50
+    expect((await quote(id)).totalCents).toBe(total);                                                              // o total não muda
+    await expect(aprovar(id, email, visto)).rejects.toThrow(/mudaram desde que você abriu a página/);
+    expect((await quote(id)).status).toBe("sent");
+  });
+
+  it("revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa", async () => {
+    const email = "r102-sem-visto@exemplo.com"; const id = await enviado(email);
+    await expect(Q.respondToQuote({ quoteId: id, accept: true }, { customerEmail: email }, { ip: "r102-sv" })).rejects.toThrow(/página está desatualizada/);
+    expect((await quote(id)).status).toBe("sent");
+    expect(await Q.respondToQuote({ quoteId: id, accept: false }, { customerEmail: email }, { ip: "r102-sv2" })).toMatchObject({ status: "rejected" });
+  });
+});
+
+describe("R-102 — revisão do PR #43: painel, auditoria, foto e concorrência", () => {
+  it("B1: o painel não marca \"aceito\" (só o cliente aprova, pelo site)", async () => {
+    const id = await enviado("r102-painel-aceita@exemplo.com");
+    await expect(Q.changeQuoteStatus(admin, id, "accepted", undefined, { expectedFrom: "sent" })).rejects.toThrow(/Só o cliente aprova/);
+    expect((await quote(id)).status).toBe("sent");
+  });
+
+  it("B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto", async () => {
+    const email = "r102-auditoria@exemplo.com"; const id = await aceito(email);
+    await Q.changeQuoteStatus(admin, id, "in_progress", undefined, { expectedFrom: "accepted" });
+    expect(await snap(id)).toBeNull();
+    const a = await db.auditLog.findFirstOrThrow({ where: { entityType: "quote", entityId: id, action: "quote.status.accepted" } });
+    expect(a.after).toMatchObject({ approved: { totalCents: 11450, discountCents: 500, shippingCents: 2000, items: [{ quantity: 2, unitPriceCents: 4975 }] } });
+  });
+
+  it("B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado", async () => {
+    for (const [email, tamper] of [
+      ["r102-div-preco@exemplo.com", (id: string) => db.$executeRaw`UPDATE quote_items SET unit_price_cents = unit_price_cents + 1 WHERE quote_id = ${id}::uuid`],
+      ["r102-div-desconto@exemplo.com", (id: string) => db.$executeRaw`UPDATE quotes SET discount_cents = 400 WHERE id = ${id}::uuid`],
+    ] as const) {
+      const id = await aceito(email);
+      await tamper(id);
+      await expect(Q.convertQuoteToOrder(admin, id, { name: "Cliente R102", email, phone: "11999994444", address: ADDR })).rejects.toThrow(/não conferem com os aprovados/);
+      expect(await db.order.count({ where: { quoteId: id } })).toBe(0);
+    }
+  });
+
+  it("B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise)", async () => {
+    const id = await aceito("r102-expirado@exemplo.com");
+    await Q.changeQuoteStatus(admin, id, "expired", undefined, { expectedFrom: "accepted" });
+    expect(await snap(id)).not.toBeNull();
+    await Q.changeQuoteStatus(admin, id, "in_progress", undefined, { expectedFrom: "expired" });
+    expect(await snap(id)).toBeNull();
+  });
+
+  it("B4: edição × aprovação ao mesmo tempo — nunca \"aceito\" com valores diferentes da foto", async () => {
+    for (let k = 0; k < 4; k++) {
+      const email = `r102-corrida-${k}@exemplo.com`; const id = await enviado(email);
+      const visto = (await Q.quoteValuesFingerprintOf(id))!;
+      await Promise.allSettled([Q.updateQuoteTerms(admin, id, { discountCents: 100 + k }, { expectedFrom: "sent" }), aprovar(id, email, visto)]);
+      const q = await quote(id); const s = await snap(id);
+      if (q.status === "accepted") expect(s).toMatchObject({ discountCents: q.discountCents, totalCents: q.totalCents });
+      else { expect(q.status).toBe("sent"); expect(s).toBeNull(); }
+    }
+  });
+
+  it("B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)", async () => {
+    for (let k = 0; k < 3; k++) {
+      const email = `r102-conv-reabre-${k}@exemplo.com`; const id = await aceito(email);
+      await Promise.allSettled([
+        Q.convertQuoteToOrder(admin, id, { name: "Cliente R102", email, phone: "11999994444", address: ADDR }),
+        Q.changeQuoteStatus(admin, id, "in_progress", undefined, { expectedFrom: "accepted" }),
+      ]);
+      const q = await quote(id); const orders = await db.order.count({ where: { quoteId: id } });
+      if (q.status === "converted") expect(orders).toBe(1);
+      else { expect(q.status).toBe("in_progress"); expect(orders).toBe(0); expect(await snap(id)).toBeNull(); }
+    }
   });
 });
 

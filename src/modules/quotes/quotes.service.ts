@@ -5,12 +5,15 @@
  *  - preços de itens de catálogo são sugeridos pelo servidor (pricing) e podem ser ajustados pelo
  *    administrador (preço negociado) — sempre em centavos inteiros e sempre recalculados aqui;
  *  - estados: new_ → in_progress → sent → accepted|rejected|expired → converted; recusado/expirado podem voltar a
- *    em análise (26A: decisão sem efeito externo; histórico preservado). Só `converted` é terminal;
+ *    em análise (26A: decisão sem efeito externo; histórico preservado). Aceito também volta a em análise, só para mudar
+ *    valores (R-102: valores travados no aceito; reabrir apaga a foto da aprovação e o cliente aprova de novo). Só o
+ *    cliente aprova (pelo site). Só `converted` é terminal;
  *  - conversão em pedido reutiliza `checkout.placeOrderFromQuote` (reserva, snapshots, idempotência da Etapa 12);
  *  - custos, margens e dados internos nunca saem na visão pública;
  *  - RBAC (`quotes.write`) e auditoria em toda mutação administrativa.
  */
 import { createHash } from "node:crypto";
+import { quoteValuesFingerprint } from "./quote-values";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -290,7 +293,7 @@ const STALE_EDIT = "O orçamento mudou desde que você abriu a página (o client
  * Trava a linha do orçamento na transação da edição e confere estado e editabilidade. Mesma trava de `respondToQuote`:
  * aprovação/recusa do cliente, troca de estado e edição esperam uma pela outra. Assim uma tela antiga ("enviado") não
  * altera itens, preços ou condições de um orçamento que o cliente já aprovou — vira conflito; recarregada, a equipe
- * vê o estado atual e decide (o domínio continua permitindo ajustar orçamento aceito, conscientemente).
+ * vê o estado atual e decide. R-102: no aceito, valores travados (`assertValuesEditable`) — para mudar, reabrir e reenviar.
  */
 async function lockQuoteForEdit(tx: Prisma.TransactionClient, quoteId: string, opts: QuoteEditOpts) {
   const id = z.string().uuid().safeParse(quoteId);
@@ -410,6 +413,9 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
   if (quote.status === next) return { changed: false, status: next };
   if (opts.expectedFrom && opts.expectedFrom !== quote.status) throw new ConflictError("O orçamento mudou desde que você abriu a página (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
   if (!canQuoteTransition(quote.status, next)) throw new ConflictError(`Não é possível ir de "${quote.status}" para "${next}".`, "status");
+  // revisão do PR #43 (B1): a aprovação é do CLIENTE, pelo site (`respondToQuote`, que tira a foto dos valores). Pelo painel,
+  // "aceito" sem foto viraria um orçamento que não converte, com mensagem enganosa
+  if (next === "accepted") throw new ConflictError("Só o cliente aprova o orçamento, pelo site (botão Aprovar orçamento).", "status");
   if (next === "sent") {
     // pré-checagem SÓ DE LEITURA (resposta rápida); as checagens que valem — e o recálculo do total — são as de dentro da
     // transação, sob a trava (conferência do delta do PR #37, B1: nada é gravado fora da trava)
@@ -460,7 +466,7 @@ export async function expireQuotes(now: Date = new Date()) {
 const PUBLIC_QUOTE_SELECT = {
   id: true, number: true, status: true, createdAt: true, sentAt: true, validUntil: true, message: true,
   discountCents: true, shippingCents: true, totalCents: true, name: true, company: true, kind: true,
-  items: { select: { description: true, quantity: true, unitPriceCents: true, totalCents: true, productId: true } },
+  items: { select: { id: true, description: true, quantity: true, unitPriceCents: true, totalCents: true, productId: true, offerId: true } },
   convertedOrder: { select: { id: true, number: true } },
 } as const;
 type PublicQuoteRow = Prisma.QuoteGetPayload<{ select: typeof PUBLIC_QUOTE_SELECT }>;
@@ -481,7 +487,9 @@ function publicQuoteView(q: PublicQuoteRow) {
   return {
     ...rest, number: String(q.number), textsVisible,
     message: textsVisible ? q.message : null, name: textsVisible ? q.name : null, company: textsVisible ? q.company : null,
-    items: q.items.map(({ productId, ...i }) => ({ ...i, fromCatalog: productId != null, description: showItem(productId) ? i.description : null })),
+    // R-102 (revisão do PR #43, M2): impressão digital dos valores que esta página mostra — vai junto do "Aprovar"
+    valuesSeen: quoteValuesFingerprint({ discountCents: q.discountCents, shippingCents: q.shippingCents, items: q.items }),
+    items: q.items.map(({ productId, id, offerId, ...i }) => { void id; void offerId; return { ...i, fromCatalog: productId != null, description: showItem(productId) ? i.description : null }; }),
     convertedOrder: q.convertedOrder ? { id: q.convertedOrder.id, number: String(q.convertedOrder.number) } : null,
   };
 }
@@ -549,11 +557,21 @@ export class QuoteAccessClosedError extends DomainError { constructor() { super(
  * Limites: por IP (só de origem confiável; sem ele, não há chave por IP) para qualquer chamada; por orçamento SÓ depois da
  * autorização (F1) — tentativas sem prova nunca consomem a cota do dono.
  */
+/** Impressão digital dos valores ATUAIS do orçamento (mesma regra da página do cliente). `null` = id inválido ou inexistente. */
+export async function quoteValuesFingerprintOf(quoteId: string, tx: Prisma.TransactionClient = db): Promise<string | null> {
+  if (!z.string().uuid().safeParse(quoteId).success) return null;
+  const q = await tx.quote.findUnique({ where: { id: quoteId }, select: { discountCents: true, shippingCents: true,
+    items: { select: { id: true, description: true, productId: true, offerId: true, quantity: true, unitPriceCents: true } } } });
+  return q ? quoteValuesFingerprint(q) : null;
+}
+const PAGE_OUTDATED = "Esta página está desatualizada. Veja a situação atual do orçamento e aprove de novo.";
+
 /**
- * `seenTotalCents` (R-102): o total que a página do cliente MOSTROU no clique. A action pública sempre manda (sem ele, recusa
- * antes de chegar aqui); se vier diferente do total atual, a aprovação é recusada — o cliente aprova o que viu.
+ * `seenValues` (R-102; revisão do PR #43, M2 e B2): a impressão digital dos valores que a página do cliente MOSTROU no
+ * clique (itens, quantidades, preços, desconto e frete). OBRIGATÓRIA para aprovar — sem ela, recusa; diferente dos valores
+ * atuais (recalculados sob a trava), recusa. O cliente aprova exatamente o que viu.
  */
-export async function respondToQuote(params: { quoteId: unknown; accept: boolean; seenTotalCents?: number | null }, access: QuoteAccess, ctx: { ip: string | null }) {
+export async function respondToQuote(params: { quoteId: unknown; accept: boolean; seenValues?: string | null }, access: QuoteAccess, ctx: { ip: string | null }) {
   if (!quotePublicAccessOpen()) throw new QuoteAccessClosedError();
   if (ctx.ip && !respondIp.hit(`orcamento-responder-ip:${ctx.ip}`).allowed) throw new QuoteRateLimitedError();
   const id = z.string().uuid().safeParse(params.quoteId);
@@ -572,16 +590,20 @@ export async function respondToQuote(params: { quoteId: unknown; accept: boolean
     // R-102: na aprovação, a FOTO dos valores (recalculados sob a trava) — é ela que a conversão confere
     let acceptedSnapshot: Prisma.InputJsonValue | undefined;
     if (next === "accepted") {
+      if (!params.seenValues) throw new ConflictError(PAGE_OUTDATED, "total");
       const totals = await recalcQuote(quote.id, tx);
-      if (params.seenTotalCents != null && params.seenTotalCents !== totals.totalCents)
+      const fingerprint = await quoteValuesFingerprintOf(quote.id, tx);
+      if (fingerprint !== params.seenValues)
         throw new ConflictError("Os valores deste orçamento mudaram desde que você abriu a página. Confira e aprove de novo.", "total");
-      const items = await tx.quoteItem.findMany({ where: { quoteId: quote.id }, orderBy: { id: "asc" }, select: { id: true, quantity: true, unitPriceCents: true } });
-      acceptedSnapshot = { totalCents: totals.totalCents, subtotalCents: totals.subtotalCents, discountCents: totals.discountCents, shippingCents: totals.shippingCents,
-        items: items.map((i) => ({ id: i.id, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), acceptedAt: new Date().toISOString() };
+      const items = await tx.quoteItem.findMany({ where: { quoteId: quote.id }, orderBy: { id: "asc" }, select: { id: true, description: true, offerId: true, quantity: true, unitPriceCents: true } });
+      acceptedSnapshot = { totalCents: totals.totalCents, subtotalCents: totals.subtotalCents, discountCents: totals.discountCents, shippingCents: totals.shippingCents, fingerprint,
+        items: items.map((i) => ({ id: i.id, description: i.description, offerId: i.offerId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })), acceptedAt: new Date().toISOString() };
     }
     const changed = await tx.quote.updateMany({ where: { id: quote.id, status: "sent" }, data: { status: next, ...(acceptedSnapshot ? { acceptedSnapshot } : {}) } });
     if (changed.count !== 1) throw new ConflictError("Este orçamento não está aguardando sua resposta.", "status");
-    await audit({ actorType: "customer", action: `quote.status.${next}`, entityType: "quote", entityId: quote.id, before: { status: "sent" }, after: { status: next, by: "customer", via } }, tx);
+    // revisão do PR #43 (B3): a auditoria guarda os valores aprovados — reabrir apaga a foto, o histórico continua provando
+    await audit({ actorType: "customer", action: `quote.status.${next}`, entityType: "quote", entityId: quote.id, before: { status: "sent" },
+      after: { status: next, by: "customer", via, ...(acceptedSnapshot ? { approved: acceptedSnapshot } : {}) } }, tx);
     return { status: next, changed: true as const };
   });
 }
