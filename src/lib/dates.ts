@@ -20,6 +20,16 @@ export function toCivilDate(date: Date, timeZone = STORE_TIMEZONE): CivilDate {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` as CivilDate;
 }
 
+/**
+ * Fim do dia civil `YYYY-MM-DD` no fuso da loja (23:59 em São Paulo). Validade do orçamento: o dia digitado vale até o fim
+ * dele para o cliente; o campo do painel mostra de volta com `toCivilDate`. Mesma conta de `civilDayBounds` (fonte única do
+ * dia da loja), arredondada ao minuto como o #37 grava. Dia que não existe (30/02) vira data inválida — o serviço recusa —,
+ * nunca outro dia.
+ */
+export function endOfStoreDay(civil: string): Date {
+  try { return new Date(civilDayBounds(civil).end.getTime() - 59_999); } catch { return new Date(NaN); }
+}
+
 /** Segunda-feira da semana que contém `date`, como data civil no fuso da loja. Equivale a `A - WEEKDAY(A,2) + 1` da planilha. */
 export function weekStart(date: Date, timeZone = STORE_TIMEZONE): CivilDate {
   const { y, m, d } = localParts(date, timeZone);

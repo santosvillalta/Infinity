@@ -31,10 +31,12 @@
 | **Funcionalidades** | [`admin-produtos.md`](03-funcionalidades/admin-produtos.md) · [`admin-precos.md`](03-funcionalidades/admin-precos.md) · [`admin-estoque.md`](03-funcionalidades/admin-estoque.md) · [`auth-admin.md`](03-funcionalidades/auth-admin.md) | painel: catálogo, preços, estoque, acesso | referência |
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
+| | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
+| | [`R-90_PEDIDO_SEM_SAIDA.md`](04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md) | R-90: texto do painel para link vencido ou criação não confirmada ("cancelar e refazer") | vivo |
 | **Segurança** | [`SECURITY_BASELINE.md`](05-seguranca/SECURITY_BASELINE.md) · [`SECURITY_HARDENING_PLAN.md`](05-seguranca/SECURITY_HARDENING_PLAN.md) · [`THREAT_MODEL_ADMIN.md`](05-seguranca/THREAT_MODEL_ADMIN.md) | base, plano de endurecimento e modelo de ameaças | referência |
 | | [`REVERSIBILITY_POLICY.md`](05-seguranca/REVERSIBILITY_POLICY.md) | ações irreversíveis do painel | vivo |
 | | [`R-71_ACESSO_PEDIDO.md`](05-seguranca/R-71_ACESSO_PEDIDO.md) · [`SEC-01_ORCAMENTO_PUBLICO.md`](05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md) · [`SEC-01B_ORCAMENTOS_POR_EMAIL.md`](05-seguranca/SEC-01B_ORCAMENTOS_POR_EMAIL.md) | correções de acesso público (pedido e orçamento) | referência |

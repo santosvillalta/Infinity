@@ -92,9 +92,10 @@ describe("orçamento aceito → pedido → Checkout Pro → pago", () => {
     const email = "orcamento.frete@exemplo.com";
     const r = await Q.requestQuote({ name: "Cliente Frete", email, phone: "(11) 98888-7777", items: [{ offerId: off100, quantity: 1 }], idempotencyKey: crypto.randomUUID() });
     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress", undefined, { expectedFrom: "new_" });
-    await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: null, validUntil: new Date(Date.now() + 5 * 86_400_000) }, { expectedFrom: "in_progress" });   // "a combinar"
+    await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: 1000, validUntil: new Date(Date.now() + 5 * 86_400_000) }, { expectedFrom: "in_progress" });
     await Q.changeQuoteStatus(admin, r.quoteId, "sent", undefined, { expectedFrom: "in_progress" });
-    await db.quote.update({ where: { id: r.quoteId }, data: { status: "accepted" } });
+    // orçamento ANTIGO, enviado antes do R-73(e) com o frete "a combinar" (hoje o envio exige o frete): só existe por dado legado
+    await db.quote.update({ where: { id: r.quoteId }, data: { status: "accepted", shippingCents: null } });
     // sem frete definido NÃO vira pedido (antes: pedido pagável só com a mercadoria — com o Checkout Pro como única forma
     // de pagamento, o frete nunca seria cobrado)
     await expect(Q.convertQuoteToOrder(admin, r.quoteId, endereco(email))).rejects.toThrow(/frete/i);

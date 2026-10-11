@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { weekStart, weekStartFromCivil, toCivilDate, civilDayBounds } from "../dates";
+import { weekStart, weekStartFromCivil, toCivilDate, civilDayBounds, endOfStoreDay } from "../dates";
 
 describe("weekStart — semana começa na segunda-feira (regra da planilha)", () => {
   it("reproduz Semana Ref das 11 linhas da planilha", () => {
@@ -51,5 +51,17 @@ describe("civilDayBounds em fuso com horário de verão (revisão do #42)", () =
     expect(civilDayBounds("2026-03-08", "America/New_York").start.toISOString()).toBe("2026-03-08T05:00:00.000Z");   // EST (−5) à meia-noite
     expect(civilDayBounds("2026-11-01", "America/New_York").start.toISOString()).toBe("2026-11-01T04:00:00.000Z");   // EDT (−4) à meia-noite
     expect(civilDayBounds("2026-03-08", "America/New_York").end.toISOString()).toBe("2026-03-09T03:59:59.999Z");     // já em EDT
+  });
+});
+
+describe("endOfStoreDay (validade do orçamento, #37) usa a mesma conta de civilDayBounds", () => {
+  it("mesmo instante gravado pelo #37: 23:59 do dia em São Paulo, 1 minuto antes do fim do dia", () => {
+    for (const day of ["2026-10-16", "2026-12-31", "2027-01-01", "2028-02-29"]) {
+      expect(endOfStoreDay(day).toISOString()).toBe(new Date(`${day}T23:59:00-03:00`).toISOString());
+      expect(endOfStoreDay(day).getTime()).toBe(civilDayBounds(day).end.getTime() - 59_999);
+    }
+  });
+  it("dia que não existe não vira outro dia em silêncio (30/02 virava 02/03): data inválida, recusada na gravação", () => {
+    for (const bad of ["2026-02-30", "2026-02-31", "2026-13-01", "16/10/2026"]) expect(Number.isNaN(endOfStoreDay(bad).getTime())).toBe(true);
   });
 });
