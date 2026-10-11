@@ -21,6 +21,7 @@ import { cancelOrderPayment, refundPayment } from "@/modules/payments/payments.s
 import { orderRefundTargetId, unconfirmedRefundWhere } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionWhere, openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
+import { chargeInProgress } from "@/modules/payments/checkout-sessions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
@@ -131,7 +132,7 @@ export async function lockOrder(tx: Tx, orderId: string) {
  * estornado/contestado, com estorno concluído e efeitos pendentes, ou com exposição de estorno ≥ valor pago. Cobrança
  * adicional não liquidante não conta. Chamar com o pedido travado.
  */
-export async function refundFulfillmentBlock(tx: Tx, orderId: string) {
+export async function refundFulfillmentBlock(tx: Tx | typeof db, orderId: string) {
   const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${orderId}::uuid) AS v`;
   return r?.v ?? null;
 }
@@ -140,12 +141,39 @@ export async function refundFulfillmentBlock(tx: Tx, orderId: string) {
  * pedido com disputa aberta no Mercado Pago (in_mediation/charged_back — efeitos só com contrato K4) ou que deixou de passar
  * na validação numa consulta posterior. Sem cobranças de sessão, devolve sempre nulo (checkout atual inalterado).
  */
-export async function checkoutChargeFulfillmentBlock(tx: Tx, orderId: string) {
+export async function checkoutChargeFulfillmentBlock(tx: Tx | typeof db, orderId: string) {
   const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT checkout_charge_fulfillment_block(${orderId}::uuid) AS v`;
   return r?.v ?? null;
 }
 export const CHECKOUT_CHARGE_FULFILLMENT_BLOCK = "O pagamento deste pedido está em disputa no Mercado Pago (ou deixou de passar na conferência). A preparação e o envio ficam bloqueados até a revisão.";
 export const REFUND_FULFILLMENT_BLOCK = "Há estorno do pagamento deste pedido que ainda não foi concluído no sistema (ou pode ter devolvido o valor inteiro). A preparação e o envio ficam bloqueados até a conciliação do estorno.";
+
+/**
+ * Barreiras de EXPEDIÇÃO por dinheiro (R-38 e Checkout Pro) — LEITURA ÚNICA: `changeOrderStatus` e `registerShipment` (com o
+ * pedido travado) e o topo do pedido no painel (`orderMoneyAttention`, só leitura) leem por aqui, para o botão do topo e o
+ * bloqueio nunca divergirem (revisão do PR #54, MÉDIA-1). Códigos das funções do banco; `null` = não barra.
+ */
+export async function orderFulfillmentBlocks(tx: Tx | typeof db, orderId: string) {
+  const refund = await refundFulfillmentBlock(tx, orderId);
+  const checkoutCharge = await checkoutChargeFulfillmentBlock(tx, orderId);
+  return { refund, checkoutCharge };
+}
+
+/**
+ * Topo do pedido no painel ("Próxima ação"): pendências de DINHEIRO com os MESMOS predicados do serviço — as barreiras de
+ * expedição (`orderFulfillmentBlocks`), o estorno sem resultado confirmado (`unconfirmedRefundWhere`, o mesmo do filtro
+ * "Estorno sem confirmação" da lista) e a cobrança RETIDA do Checkout Pro (`chargeInProgress`, R-89: a mesma regra que não
+ * deixa o cliente pagar de novo). Só leitura; nada consulta o Mercado Pago. Formato = entrada de `orderNextStep`.
+ */
+export async function orderMoneyAttention(user: SessionUser, orderId: string) {
+  requirePermission(user, "orders.read");
+  const [blocks, refundUnconfirmed, charge] = await Promise.all([
+    orderFulfillmentBlocks(db, orderId),
+    db.order.count({ where: { id: orderId, refunds: { some: unconfirmedRefundWhere() } } }),
+    chargeInProgress(orderId),
+  ]);
+  return { heldCharge: charge === "held", chargeBlock: blocks.checkoutCharge, refundBlock: blocks.refund, refundUnconfirmed: refundUnconfirmed > 0 };
+}
 
 export async function shippingHold(tx: Tx, orderId: string) {
   return tx.afterSalesRequest.findFirst({ where: { orderId, type: "cancel", status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, status: true } });
@@ -164,9 +192,13 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
     if (!canTransition(order.status, next)) throw new ConflictError(`Não é possível ir de “${orderStatusLabels[order.status]?.label ?? order.status}” para “${orderStatusLabels[next]?.label ?? next}”.`, "status");
     // R-37: pagamento recebido SEM estoque alocado — não prepara nem envia até a resolução (trigger no banco = 2ª barreira)
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "status");
-    // R-38: estorno do pagamento LIQUIDANTE ainda não convergiu (efeitos pendentes / possivelmente total) — não prepara nem envia
-    if ((next === "preparing" || next === "shipped") && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "status");
-    if ((next === "preparing" || next === "shipped") && (await checkoutChargeFulfillmentBlock(tx, orderId))) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "status");
+    // R-38: estorno do pagamento LIQUIDANTE ainda não convergiu (efeitos pendentes / possivelmente total) — não prepara nem envia;
+    // Checkout Pro: cobrança em disputa ou que deixou de passar na conferência. A MESMA leitura do topo do pedido no painel.
+    if (next === "preparing" || next === "shipped") {
+      const blocks = await orderFulfillmentBlocks(tx, orderId);
+      if (blocks.refund) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "status");
+      if (blocks.checkoutCharge) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "status");
+    }
     if (next === "shipped") {
       const shipment = await tx.shipment.findFirst({ where: { orderId } });
       if (!shipment) throw new ValidationError("Registre a expedição (transportadora e rastreio) antes de marcar como enviado.", "shipment");
@@ -222,8 +254,11 @@ export async function registerShipment(user: SessionUser, orderId: string, raw: 
     if (await openStockExceptionFor(tx, orderId)) throw new ConflictError(STOCK_EXCEPTION_BLOCK, "shipment");
     // R-38: com ou sem rastreio — expedição de pedido cujo estorno ainda não convergiu fica bloqueada (o banco repete a regra
     // para a postagem). Correção de dado de envio JÁ expedido continua permitida (a mercadoria já saiu).
-    if (order.status !== "shipped" && (await refundFulfillmentBlock(tx, orderId))) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "shipment");
-    if (order.status !== "shipped" && (await checkoutChargeFulfillmentBlock(tx, orderId))) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "shipment");
+    if (order.status !== "shipped") {
+      const blocks = await orderFulfillmentBlocks(tx, orderId);
+      if (blocks.refund) throw new ConflictError(REFUND_FULFILLMENT_BLOCK, "shipment");
+      if (blocks.checkoutCharge) throw new ConflictError(CHECKOUT_CHARGE_FULFILLMENT_BLOCK, "shipment");
+    }
     // HOLD: enquanto a mercadoria não saiu, cancelamento em andamento impede a expedição (correção de dado de
     // envio já expedido continua permitida — ali não há mais o que segurar)
     if (order.status !== "shipped" && (await shippingHold(tx, orderId))) throw new ConflictError(SHIPPING_HOLD_MESSAGE, "shipment");

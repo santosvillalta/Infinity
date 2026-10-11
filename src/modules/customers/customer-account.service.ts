@@ -26,7 +26,8 @@ import { PRODUCT_THUMB_SELECT, toThumb } from "@/modules/orders/order-thumbs";
 const ORDER_SELECT = {
   id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, placedWithoutAccount: true,
   subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
-  // foto ATUAL do produto (mesma regra do painel, `order-thumbs`); o id do produto não é lido nem sai no DTO
+  // foto ATUAL do produto (mesma regra do painel, `order-thumbs`); nenhum CAMPO de id (produto/imagem) é lido nem sai no DTO —
+  // a URL é a pública da vitrine (`/uploads/products/<produto>/<arquivo>`), a mesma que qualquer visitante já vê
   items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true,
     product: { select: PRODUCT_THUMB_SELECT } }, orderBy: { id: "asc" as const } },
   // R-38: todas as tentativas do pedido (poucas) + a identidade do pagamento que o liquidou — o cliente vê ESSE, nunca "o mais recente"
