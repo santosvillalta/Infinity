@@ -31,17 +31,19 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       </Toolbar></form>
       <Card className="p-4">
         <DataTable caption="Produtos do catálogo">
-          <THead><TH>Produto</TH><TH>Código</TH><TH>Categoria</TH><TH>Opções de venda</TH><TH>Situação</TH><TH>Ações</TH></THead>
+          <THead><TH>Produto</TH><TH className="max-xl:hidden">Código</TH><TH className="max-xl:hidden">Categoria</TH><TH className="max-xl:hidden">Opções de venda</TH><TH>Situação</TH><TH>Ações</TH></THead>
           <TBody>{items.map((p) => (
             <TR key={p.id}>
               <TD label="Produto" m="title"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
-                {p.needsReview && <Badge tone="warning">Revisar</Badge>}</TD>
-              <TD label="Código" m="meta"><span className="font-mono text-xs">{p.sku}</span></TD>
-              <TD label="Categoria">{p.category?.name ?? "—"}</TD>
-              <TD label="Opções de venda">{p.offers.map((o) => o.label).join(", ") || "—"}</TD>
+                {p.needsReview && <Badge tone="warning">Revisar</Badge>}
+                {/* telas médias (notebook, zoom do Windows): código, categoria e opções numa linha sob o nome, para as ações caberem numa linha */}
+                <span className="mt-0.5 hidden text-xs text-ad-muted md:block xl:hidden"><span className="font-mono">{p.sku}</span> · {p.category?.name ?? "sem categoria"} · {p.offers.map((o) => o.label).join(", ") || "sem opções de venda"}</span></TD>
+              <TD label="Código" m="meta" className="max-xl:hidden"><span className="font-mono text-xs">{p.sku}</span></TD>
+              <TD label="Categoria" className="max-xl:hidden">{p.category?.name ?? "—"}</TD>
+              <TD label="Opções de venda" className="max-xl:hidden">{p.offers.map((o) => o.label).join(", ") || "—"}</TD>
               <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
-              <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 xl:flex-nowrap">
+              <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 md:flex-nowrap md:whitespace-nowrap">
                 {/* prévia UI/UX: ordem fixa em todas as linhas (consultas → destaque → publicação) e destaque com texto, não só ☆ */}
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=venda`}>Preço</ButtonLink>
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=estoque`}>Estoque</ButtonLink>

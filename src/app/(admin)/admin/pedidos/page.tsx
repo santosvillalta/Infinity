@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { listOrders, orderCounters } from "@/modules/orders/orders.service";
+import { orderItemPreviews } from "@/modules/orders/order-thumbs";
+import { OrderProducts } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
@@ -18,6 +20,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     orderCounters(user),
   ]);
   const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+  const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
     <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
@@ -43,13 +46,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <FieldLabel label="Até"><Input name="to" type="date" defaultValue={sp.to} /></FieldLabel>
       <Button type="submit" variant="secondary">Filtrar</Button>
     </Toolbar></form>
-    <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Itens</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
+    <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
       {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
         return (<TR key={o.id}>
           <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
           <TD label="Data" m="meta"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
           <TD label="Cliente" m="meta">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
-          <TD label="Itens">{o._count.items}</TD>
+          <TD label="Produtos" m="wide"><OrderProducts preview={previews[o.id]} /></TD>
           <TD label="Total">{formatBRL(o.totalCents)}</TD>
           <TD label="Pagamento">{p ? <span className="text-xs">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : "—"}</TD>
           <TD label="Envio"><span className="text-xs">{s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>
