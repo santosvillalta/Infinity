@@ -13,8 +13,8 @@ vi.mock("@/app/(storefront)/pedido/[id]/actions", () => ({ openCheckoutProAction
 const { CheckoutProBox } = await import("../checkout-pro-box");
 
 const URL_MP = "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1";
-const html = (session: Parameters<typeof CheckoutProBox>[0]["session"], enabled = true, returned = false) => renderToStaticMarkup(createElement(CheckoutProBox,
-  { orderId: "00000000-0000-4000-8000-000000000001", session, enabled, whatsappUrl: "https://wa.me/550000000000", totalCents: 12_345, returned, lastAttemptFailed: false }));
+const html = (session: Parameters<typeof CheckoutProBox>[0]["session"], enabled = true, returned = false, chargeInProgress = false) => renderToStaticMarkup(createElement(CheckoutProBox,
+  { orderId: "00000000-0000-4000-8000-000000000001", session, enabled, whatsappUrl: "https://wa.me/550000000000", totalCents: 12_345, returned, lastAttemptFailed: false, chargeInProgress }));
 const term = new Date("2026-10-02T12:30:00Z");
 
 describe("CheckoutProBox", () => {
@@ -41,6 +41,16 @@ describe("CheckoutProBox", () => {
       expect(h).toMatch(/fale conosco/);
     });
   }
+  it("R-89: cobrança EM ANDAMENTO (com ou sem sessão, mesmo que viesse um link): nada de 'Continuar' nem 'Pagar'; 'não pague de novo', 'Verificar agora' e contato", () => {
+    for (const session of [null, { state: "open", checkoutUrl: null, termEndsAt: term }, { state: "open", checkoutUrl: URL_MP, termEndsAt: term }]) {
+      const h = html(session, true, false, true);
+      expect(h).toMatch(/Já existe um pagamento deste pedido em andamento no Mercado Pago/);
+      expect(h).toMatch(/Se você já pagou, não pague de novo/);
+      expect(h).toMatch(/Verificar agora/);
+      expect(h).toMatch(/fale conosco/);
+      expect(h).not.toMatch(/Pagar R\$|Continuar no Mercado Pago|mercadopago\.com\.br/);
+    }
+  });
   it("desligado e sem sessão: mensagem neutra (sem pagamento online), sem botão", () => {
     const h = html(null, false);
     expect(h).toMatch(/ainda não está ativo/);

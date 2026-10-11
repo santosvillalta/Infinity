@@ -1,0 +1,456 @@
+=== src/components/store/__tests__/checkout-pro-box.test.ts (antes)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+
+stdout | src/components/store/__tests__/checkout-pro-box.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/components/store/__tests__/checkout-pro-box.test.ts (10 tests | 1 failed) 105ms
+   × CheckoutProBox > R-89: cobrança EM ANDAMENTO (com ou sem sessão, mesmo que viesse um link): nada de 'Continuar' nem 'Pagar'; 'não pague de novo', 'Verificar agora' e contato 12ms
+     → expected '<section aria-labelledby="pagamento-t…' to match /Já existe um pagamento deste pedido e…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/store/__tests__/checkout-pro-box.test.ts > CheckoutProBox > R-89: cobrança EM ANDAMENTO (com ou sem sessão, mesmo que viesse um link): nada de 'Continuar' nem 'Pagar'; 'não pague de novo', 'Verificar agora' e contato
+AssertionError: expected '<section aria-labelledby="pagamento-t…' to match /Já existe um pagamento deste pedido e…/
+
+- Expected: 
+/Já existe um pagamento deste pedido em andamento no Mercado Pago/
+
++ Received: 
+"<section aria-labelledby=\"pagamento-t\" class=\"mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm\" data-payment-state=\"checkout-pro-new\"><h2 id=\"pagamento-t\" class=\"mb-2 text-lg font-semibold\">Pagamento</h2><form class=\"grid gap-3\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><input type=\"hidden\" name=\"orderId\" value=\"00000000-0000-4000-8000-000000000001\"/><p>Você será levado à página segura do Mercado Pago para pagar com cartão de crédito (à vista ou parcelado) ou Pix, conforme disponível. Os dados do cartão são digitados lá, não nesta loja.</p><button class=\"st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-lock h-4 w-4\" aria-hidden=\"true\"><rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"></rect><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"></path></svg>Pagar R$ 123,45 com Mercado Pago</button></form></section><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var c=a.target,d=a.submitter,e=c.action,b=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(e=f,b=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===e&&(a.preventDefault(),b?(a=document.createElement(\"input\"),a.name=b.name,a.value=b.value,b.parentNode.insertBefore(a,b),b=new FormData(c),a.parentNode.removeChild(a)):b=new FormData(c),a=c.ownerDocument||c,(a.$$reactFormReplay=a.$$reactFormReplay||[]).push(c,d,b))}});</script>"
+
+ ❯ src/components/store/__tests__/checkout-pro-box.test.ts:47:17
+     45|     for (const session of [null, { state: "open", checkoutUrl: null, t…
+     46|       const h = html(session, true, false, true);
+     47|       expect(h).toMatch(/Já existe um pagamento deste pedido em andame…
+       |                 ^
+     48|       expect(h).toMatch(/Se você já pagou, não pague de novo/);
+     49|       expect(h).toMatch(/Verificar agora/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  06:44:56
+   Duration  1.69s (transform 185ms, setup 71ms, collect 722ms, tests 105ms, environment 0ms, prepare 335ms)
+
+=== tests/db/r89-no-second-charge.test.ts (antes)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+
+stdout | tests/db/r89-no-second-charge.test.ts
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+prisma:error 
+Invalid `db.checkoutSession.update()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+
+  83 const o = await opened();
+  84 fake.pay(o.pref, { method: "account_money" });
+  85 await discover(o.sessionId);
+→ 86 await db.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_closed_ck\"", severity: "ERROR", detail: Some("Failing row contains (8346f689-c440-4411-b4d5-c04208570376, aa962189-6135-4d40-8dae-0b2a3e2495b7, teste-cp, closed_proven, 7475, {credit_card,pix}, cps-8346f689-c440-4411-b4d5-c04208570376, INFS-4-8346f689-c440-4411-b4d5-c04208570376, 123456-pref-9000004, https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-11 10:15:11.45+00, null, null, 0, null, null, null, 2026-10-11 09:45:11.557+00, 2026-10-11 09:45:11.658538+00, 2026-10-11 09:51:11.602+00, 2026-10-11 09:46:11.602+00, 1, ok:0/1, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 7 recebido
+
+ ❯ tests/db/r89-no-second-charge.test.ts (7 tests | 7 failed) 8489ms
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 773ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 688ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 589ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 583ms
+     → 
+Invalid `db.checkoutSession.update()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+
+  83 const o = await opened();
+  84 fake.pay(o.pref, { method: "account_money" });
+  85 await discover(o.sessionId);
+→ 86 await db.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_closed_ck\"", severity: "ERROR", detail: Some("Failing row contains (8346f689-c440-4411-b4d5-c04208570376, aa962189-6135-4d40-8dae-0b2a3e2495b7, teste-cp, closed_proven, 7475, {credit_card,pix}, cps-8346f689-c440-4411-b4d5-c04208570376, INFS-4-8346f689-c440-4411-b4d5-c04208570376, 123456-pref-9000004, https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-11 10:15:11.45+00, null, null, 0, null, null, null, 2026-10-11 09:45:11.557+00, 2026-10-11 09:45:11.658538+00, 2026-10-11 09:51:11.602+00, 2026-10-11 09:46:11.602+00, 1, ok:0/1, null, null)."), column: None, hint: None }), transient: false })
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 566ms
+     → expected undefined to be false // Object.is equality
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 497ms
+     → expected undefined to be false // Object.is equality
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta 596ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000001"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:62:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000002"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:70:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000003"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:79:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+PrismaClientUnknownRequestError: 
+Invalid `db.checkoutSession.update()` invocation in
+C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+
+  83 const o = await opened();
+  84 fake.pay(o.pref, { method: "account_money" });
+  85 await discover(o.sessionId);
+→ 86 await db.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_closed_ck\"", severity: "ERROR", detail: Some("Failing row contains (8346f689-c440-4411-b4d5-c04208570376, aa962189-6135-4d40-8dae-0b2a3e2495b7, teste-cp, closed_proven, 7475, {credit_card,pix}, cps-8346f689-c440-4411-b4d5-c04208570376, INFS-4-8346f689-c440-4411-b4d5-c04208570376, 123456-pref-9000004, https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-11 10:15:11.45+00, null, null, 0, null, null, null, 2026-10-11 09:45:11.557+00, 2026-10-11 09:45:11.658538+00, 2026-10-11 09:51:11.602+00, 2026-10-11 09:46:11.602+00, 1, ok:0/1, null, null)."), column: None, hint: None }), transient: false })
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/r89-no-second-charge.test.ts:86:5
+     84|     fake.pay(o.pref, { method: "account_money" });
+     85|     await discover(o.sessionId);
+     86|     await db.checkoutSession.update({ where: { id: o.sessionId }, data…
+       |     ^
+     87|     await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/n…
+     88|     expect(await db.checkoutSession.count({ where: { orderId: o.orderI…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ hasLink tests/db/r89-no-second-charge.test.ts:42:31
+     40|   const st = await CS.getCheckoutProPublicState(orderId);
+     41|   expect(st.session?.checkoutUrl).toBeTruthy();
+     42|   expect(st.chargeInProgress).toBe(false);
+       |                               ^
+     43| }
+     44| 
+ ❯ tests/db/r89-no-second-charge.test.ts:98:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ hasLink tests/db/r89-no-second-charge.test.ts:42:31
+     40|   const st = await CS.getCheckoutProPublicState(orderId);
+     41|   expect(st.session?.checkoutUrl).toBeTruthy();
+     42|   expect(st.chargeInProgress).toBe(false);
+       |                               ^
+     43| }
+     44| 
+ ❯ tests/db/r89-no-second-charge.test.ts:105:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000007"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:112:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  06:45:00
+   Duration  13.61s (transform 1.46s, setup 44ms, collect 4.28s, tests 8.49s, environment 0ms, prepare 241ms)
+
+=== tests/db/r89-no-second-charge.test.ts (antes; teste 4 com a prova de encerramento exigida pelo banco)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+
+stdout | tests/db/r89-no-second-charge.test.ts
+◇ injected env (6) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 7 recebido
+
+ ❯ tests/db/r89-no-second-charge.test.ts (7 tests | 7 failed) 7812ms
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 620ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 546ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 458ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 542ms
+     → promise resolved "{ …(5) }" instead of rejecting
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 580ms
+     → expected undefined to be false // Object.is equality
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 403ms
+     → expected undefined to be false // Object.is equality
+   × R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta 517ms
+     → expected 'https://www.mercadopago.com.br/checko…' to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000001"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:62:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000002"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:70:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000003"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:79:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+AssertionError: promise resolved "{ …(5) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "checkoutUrl": "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000005",
++   "reused": false,
++   "sessionId": "97b10c25-df00-4118-9265-a0427c45054b",
++   "state": "open",
++   "termEndsAt": 2026-10-11T10:15:55.594Z,
++ }
+
+ ❯ tests/db/r89-no-second-charge.test.ts:87:51
+     85|     await discover(o.sessionId);
+     86|     await db.checkoutSession.update({ where: { id: o.sessionId }, data…
+     87|     await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/n…
+       |                                                   ^
+     88|     expect(await db.checkoutSession.count({ where: { orderId: o.orderI…
+     89|     expect((await CS.getCheckoutProPublicState(o.orderId)).chargeInPro…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ hasLink tests/db/r89-no-second-charge.test.ts:42:31
+     40|   const st = await CS.getCheckoutProPublicState(orderId);
+     41|   expect(st.session?.checkoutUrl).toBeTruthy();
+     42|   expect(st.chargeInProgress).toBe(false);
+       |                               ^
+     43| }
+     44| 
+ ❯ tests/db/r89-no-second-charge.test.ts:98:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected: 
+false
+
++ Received: 
+undefined
+
+ ❯ hasLink tests/db/r89-no-second-charge.test.ts:42:31
+     40|   const st = await CS.getCheckoutProPublicState(orderId);
+     41|   expect(st.session?.checkoutUrl).toBeTruthy();
+     42|   expect(st.chargeInProgress).toBe(false);
+       |                               ^
+     43| }
+     44| 
+ ❯ tests/db/r89-no-second-charge.test.ts:105:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta
+AssertionError: expected 'https://www.mercadopago.com.br/checko…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=123456-pref-9000008"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:33:43
+     31| async function noLink(orderId: string, sessionId: string) {
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+       |                                           ^
+     34|   expect(st.chargeInProgress).toBe(true);
+     35|   const again = await CS.openCheckoutSession(orderId);
+ ❯ tests/db/r89-no-second-charge.test.ts:112:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  06:45:45
+   Duration  12.77s (transform 1.51s, setup 64ms, collect 3.91s, tests 7.81s, environment 0ms, prepare 344ms)
+

@@ -1,0 +1,118 @@
+/**
+ * R-89 — a página do pedido não convida a pagar de novo com uma cobrança EM ANDAMENTO (Pix pendente, cartão em análise,
+ * cobrança aprovada retida pela conferência). Banco `_test`, serviços reais, Mercado Pago SIMULADO. Ver
+ * docs/04-pagamentos/R-89_SEM_SEGUNDA_COBRANCA.md.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { customer, orderFor, setupStore } from "./helpers/stage25";
+import { FakeCheckoutPro, type Pref } from "./helpers/fake-checkout-pro";
+import { RefundMP } from "./helpers/fake-mp-refunds";
+import * as Pay from "@/modules/payments/payments.service";
+import * as CS from "@/modules/payments/checkout-sessions.service";
+import * as CC from "@/modules/payments/checkout-charges.service";
+
+const A = { id: "", email: "r89.cliente@exemplo.com" };
+const ACCOUNT = "123456";
+const SIM_OBSERVED = { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } };   // K6 SIMULADO
+const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: ACCOUNT };
+let fake: FakeCheckoutPro;
+const later = (min: number) => new Date(Date.now() + min * 60_000);
+
+/** Pedido aguardando pagamento + sessão aberta (com link) no Mercado Pago simulado. */
+async function opened() {
+  const o = await orderFor(A.id, A.email, "awaiting_payment");
+  const v = await CS.openCheckoutSession(o.orderId);
+  expect(v).toMatchObject({ state: "open" }); expect(v.checkoutUrl).toBeTruthy();
+  return { ...o, sessionId: v.sessionId, pref: fake.prefs.at(-1)! as Pref };
+}
+const discover = (sessionId: string, min = 1) => CC.discoverSessionCharges(sessionId, { trigger: "manual", now: later(min) });
+/** O que a página do pedido recebe e o que "Pagar/Continuar" devolve — nenhum dos dois pode trazer o link. */
+async function noLink(orderId: string, sessionId: string) {
+  const st = await CS.getCheckoutProPublicState(orderId);
+  expect(st.session?.checkoutUrl ?? null).toBeNull();
+  expect(st.chargeInProgress).toBe(true);
+  const again = await CS.openCheckoutSession(orderId);
+  expect(again).toMatchObject({ sessionId, checkoutUrl: null });
+  expect(await db.checkoutSession.count({ where: { orderId } })).toBe(1);   // nenhuma sessão nova
+}
+async function hasLink(orderId: string) {
+  const st = await CS.getCheckoutProPublicState(orderId);
+  expect(st.session?.checkoutUrl).toBeTruthy();
+  expect(st.chargeInProgress).toBe(false);
+}
+
+beforeAll(async () => { await truncateAll(); await setupStore(); A.id = await customer(A.email); }, 120_000);
+beforeEach(() => {
+  fake = new FakeCheckoutPro();
+  CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
+  Pay.setGatewayForTests(new RefundMP()); Pay.setCheckoutProObservableForTests(true);
+});
+afterAll(async () => {
+  CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
+  await truncateAll(); await db.$disconnect();
+});
+
+describe("R-89 — cobrança em andamento: o link do Mercado Pago não é entregue", () => {
+  it("Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era \"Continuar… não gera outro\")", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
+    await discover(o.sessionId);
+    expect((await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } })).status).toBe("pending");
+    await noLink(o.orderId, o.sessionId);
+  });
+
+  it("cartão EM ANÁLISE: idem", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "card", status: "in_process", statusDetail: "pending_contingency" });
+    await discover(o.sessionId);
+    expect((await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } })).status).toBe("in_analysis");
+    await noLink(o.orderId, o.sessionId);
+  });
+
+  it("cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "account_money" });
+    await discover(o.sessionId);
+    expect(await db.checkoutChargeObservation.findUniqueOrThrow({ where: { externalId: id } })).toMatchObject({ verdict: "held_method", paymentId: null });
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
+    await noLink(o.orderId, o.sessionId);
+  });
+
+  it("sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "account_money" });
+    await discover(o.sessionId);
+    await db.checkoutSession.update({ where: { id: o.sessionId }, data: { state: "closed_proven", closedEvidence: "teste R-89 (simulado)" } });
+    await expect(CS.openCheckoutSession(o.orderId)).rejects.toThrow(/não pague de novo/);
+    expect(await db.checkoutSession.count({ where: { orderId: o.orderId } })).toBe(1);
+    expect((await CS.getCheckoutProPublicState(o.orderId)).chargeInProgress).toBe(true);
+  });
+});
+
+describe("R-89 — sem cobrança em andamento, o link continua (ou volta)", () => {
+  it("cartão RECUSADO: o link continua", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "card", status: "rejected", statusDetail: "cc_rejected_insufficient_amount" });
+    await discover(o.sessionId);
+    await hasLink(o.orderId);
+  });
+
+  it("cobrança retida mas RECUSADA no Mercado Pago: o link continua", async () => {
+    const o = await opened();
+    fake.pay(o.pref, { method: "account_money", status: "rejected", statusDetail: "cc_rejected_other_reason" });
+    await discover(o.sessionId);
+    await hasLink(o.orderId);
+  });
+
+  it("Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta", async () => {
+    const o = await opened();
+    const id = fake.pay(o.pref, { method: "pix", status: "pending", statusDetail: "pending_waiting_transfer" });
+    await discover(o.sessionId);
+    await noLink(o.orderId, o.sessionId);
+    fake.set(id, { status: "cancelled", statusDetail: "expired" });
+    await discover(o.sessionId, 2);
+    expect((await db.payment.findFirstOrThrow({ where: { orderId: o.orderId } })).status).toBe("cancelled");
+    await hasLink(o.orderId);
+  });
+});

@@ -62,7 +62,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
     {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}
     {order.status === "awaiting_payment" && (checkoutPro.enabled || checkoutPro.session)
-      ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} />
+      ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} chargeInProgress={checkoutPro.chargeInProgress} />
       : <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />}
 
     <section aria-labelledby="itens-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">

@@ -16,6 +16,15 @@ export type CheckoutSessionState = (typeof CHECKOUT_SESSION_STATES)[number];
  */
 export const BLOCKING_SESSION_STATES = ["creating", "open", "term_elapsed", "unknown", "env_mismatch"] as const satisfies readonly CheckoutSessionState[];
 
+/**
+ * R-89: cobrança do pedido em andamento (Pix gerado, cartão em análise, cobrança retida pela conferência) — o cliente não
+ * recebe link nem convite para pagar de novo. Texto aprovado pelo dono antes de ir para produção (captura no PR do R-89).
+ */
+export const CHARGE_IN_PROGRESS_TEXT = {
+  title: "Já existe um pagamento deste pedido em andamento no Mercado Pago.",
+  body: "Se você já pagou, não pague de novo: a confirmação aparece aqui assim que o Mercado Pago confirmar. Se gerou um Pix e ainda não pagou, use o mesmo código Pix. Se precisar de ajuda,",
+} as const;
+
 export const CHECKOUT_PRO_METHODS = ["credit_card", "pix"] as const;
 export type CheckoutProMethod = (typeof CHECKOUT_PRO_METHODS)[number];
 export type ExpectedEnvironment = "homologation" | "production";

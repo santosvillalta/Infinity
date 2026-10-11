@@ -3,6 +3,7 @@ import { useActionState, useEffect } from "react";
 import { Clock, ExternalLink, Loader2, Lock, MessageCircle, RefreshCw } from "lucide-react";
 import { openCheckoutProAction, verifyCheckoutProAction, type CheckoutProState } from "@/app/(storefront)/pedido/[id]/actions";
 import { formatBRL } from "@/lib/money";
+import { CHARGE_IN_PROGRESS_TEXT } from "@config/checkout-pro";
 
 export type CheckoutProSession = { state: string; checkoutUrl: string | null; termEndsAt: Date } | null;
 
@@ -10,12 +11,14 @@ export type CheckoutProSession = { state: string; checkoutUrl: string | null; te
  * Checkout Pro — pagamento na página do Mercado Pago (cartão à vista/parcelado e Pix; boleto fora). O valor é SEMPRE o do
  * pedido (servidor) e nenhum dado de cartão passa pela loja. Regras de exibição:
  *  - sem sessão → "Pagar com Mercado Pago" (abre a sessão no servidor e NAVEGA para o link devolvido);
+ *  - cobrança EM ANDAMENTO (R-89: Pix gerado, cartão em análise, cobrança retida) → nenhum link nem "Pagar": "se já pagou, não
+ *    pague de novo" + "Verificar agora" + contato (vem antes de tudo — mesmo que chegasse um link);
  *  - sessão aberta com link válido → "Continuar no Mercado Pago" (mesmo link; nunca outra sessão);
  *  - qualquer outra sessão (criação não confirmada, prazo vencido, conferência pendente) → "estamos confirmando", sem botão de
  *    pagar de novo: substituição automática de sessão incerta não existe (a equipe atende — docs/04-pagamentos/CHECKOUT_PRO.md §8);
  *  - voltar do Mercado Pago (`?retorno=mp`) nunca confirma nada: só a consulta do servidor muda a situação.
  */
-export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCents, returned, lastAttemptFailed }: { orderId: string; session: CheckoutProSession; enabled: boolean; whatsappUrl: string | null; totalCents: number; returned: boolean; lastAttemptFailed: boolean }) {
+export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCents, returned, lastAttemptFailed, chargeInProgress = false }: { orderId: string; session: CheckoutProSession; enabled: boolean; whatsappUrl: string | null; totalCents: number; returned: boolean; lastAttemptFailed: boolean; chargeInProgress?: boolean }) {
   const [state, open, opening] = useActionState<CheckoutProState, FormData>(openCheckoutProAction, {});
   const [vState, verify, verifying] = useActionState<CheckoutProState, FormData>(verifyCheckoutProAction, {});
   // link devolvido pelo servidor (já validado: https + host do Mercado Pago) → navegação, não envio de formulário
@@ -31,7 +34,12 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
     {returned && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5">Você voltou do Mercado Pago. A confirmação do pagamento é feita direto com o Mercado Pago e aparece aqui assim que chegar — não é preciso pagar de novo.</p>}
     {(state.error || vState.error) && <p role="alert" className="mb-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">{state.error ?? vState.error}</p>}
 
-    {session?.checkoutUrl ? (<div>
+    {chargeInProgress ? (<div data-payment-state="charge-in-progress">
+        <p role="status" className="flex items-start gap-2 font-medium"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{CHARGE_IN_PROGRESS_TEXT.title}</p>
+        <p className="mt-1 text-st-muted">{CHARGE_IN_PROGRESS_TEXT.body}{contact ? <> {contact}.</> : " fale conosco pelos contatos da loja."}</p>
+        {verifyForm}
+      </div>)
+    : session?.checkoutUrl ? (<div>
         <p className="mb-3">Seu pagamento está aberto no Mercado Pago (cartão em até 12x ou Pix, conforme disponível). Continue de onde parou — é o mesmo pagamento, não gera outro.</p>
         <a href={session.checkoutUrl} rel="noopener noreferrer" className="st-btn st-btn-primary min-h-12 w-full sm:w-auto"><ExternalLink className="h-4 w-4" aria-hidden />Continuar no Mercado Pago</a>
         <p className="mt-2 text-xs text-st-muted">Itens separados até {until}.</p>
