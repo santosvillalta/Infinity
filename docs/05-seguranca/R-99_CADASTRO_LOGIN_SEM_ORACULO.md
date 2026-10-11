@@ -28,13 +28,26 @@ A sugestão era o login conferir também a senha pendente do código de confirma
     as respostas ficam iguais sem esse custo.
 
 ## Regra nova (desenho Y)
-- **Cadastro com e-mail que já tem linha** (visitante, não confirmado ou confirmado): grava na linha a **senha do último
-  cadastro**, resumida pelo mesmo algoritmo de senha (Argon2id), com validade de **60 minutos** (a do comprovante de
-  confirmação). Colunas novas `customers.pending_signup_hash` e `pending_signup_until`. Nada mais muda:
+- **Todo cadastro** (e-mail novo, visitante, não confirmado ou confirmado) grava na linha a **senha do último cadastro**:
+  - resumida pelo mesmo algoritmo de senha (Argon2id);
+  - com validade de **60 minutos**, a do comprovante de confirmação;
+  - nas colunas novas `customers.pending_signup_hash` e `pending_signup_until`.
+- **A conta nova nasce sem senha utilizável** (conferência do delta do PR #47, ALTA-A, decisão da coordenação). A senha
+  escolhida fica só na marca e no código, e a confirmação a aplica, como já fazia pelo código.
+  - Antes, a senha do 1º cadastro virava a senha da conta, sem prazo e sem ser trocada por um cadastro seguinte. Nos outros
+    casos valia só a do último cadastro, por 60 min.
+  - "Dois cadastros e login com a 1ª senha", ou "login depois de 60 min", separavam o e-mail novo dos demais.
+  - Condições da coordenação (11/10):
+    - confirmar aplica a senha do **último** cadastro (o código mais novo invalida os anteriores);
+    - **nenhuma conta já existente perde a senha**: a mudança vale só para conta nova não confirmada. As contas não
+      confirmadas criadas antes continuam com o caminho antigo, porque quem testa o e-mail não sabe a senha delas;
+    - **sem migration de dados**: nada apaga a senha de contas já criadas.
+- O resto não muda:
   - visitante e não confirmado continuam recebendo o código;
   - a conta confirmada continua recebendo só o aviso, sem código e sem nada contando no teto.
 - **Login:**
-  - se a senha bate com a da conta, faz o que já fazia;
+  - se a senha bate com a da conta, faz o que já fazia. Conta não confirmada com senha só existe se foi criada antes desta
+    mudança;
   - se não bate, mas bate com a senha do último cadastro (dentro da validade), responde **"Falta confirmar seu e-mail"**,
     igual ao e-mail novo.
 - **Regra única de "Falta confirmar"** (revisão independente do PR #47; ajudante `awaitingConfirmation`). Vale nos dois
@@ -50,8 +63,8 @@ A sugestão era o login conferir também a senha pendente do código de confirma
   falsa).
   - O trabalho de banco ainda difere em milissegundos: a conta confirmada não abre a transação de emissão.
   - É a mesma classe do R-95 (tempo), que continua aberto.
-- **Limite de login por IP+e-mail:** só zera quando a sessão é criada. Antes, o login com a senha do cadastro zerava o limite
-  da conta de outra pessoa.
+- **Limite de login por IP+e-mail:** só o login com senha que abre a sessão o zera; a confirmação por código e a redefinição
+  não zeram. Antes, o login com a senha do cadastro zerava o limite da conta de outra pessoa.
 - **Limpeza:**
   - confirmar o e-mail, redefinir a senha ou entrar com a senha certa apagam a senha do último cadastro;
   - a limpeza diária (`purgeAccessCodeFailures`) apaga a que venceu.
@@ -69,6 +82,11 @@ A sugestão era o login conferir também a senha pendente do código de confirma
 - **Migration** `20261028150000_customer_pending_signup` (aditiva: duas colunas nulas). **Rollback:** reverter o PR e
   `DROP COLUMN` das duas, sem efeito em outros dados.
 - **Login:** cerca de +100 ms (uma conferência de senha a mais, sempre).
+- **Efeito da conta nova sem senha utilizável (ALTA-A; decisão da coordenação):** quem se cadastra e não confirma em 60 min
+  passa a ver "E-mail ou senha inválidos" ao tentar entrar, em vez de "Falta confirmar".
+  - Resolve cadastrando de novo (recebe outro código) ou por "Esqueci minha senha".
+  - Depois de 60 min ele já precisava de um código novo, porque o comprovante dura 60 min e o código dura 10 min.
+  - Nenhuma tela muda.
 - **Efeito colateral (documentado conforme as condições da coordenação para o desenho Y, 11/10; o dono pode vetar):** a dona
   de uma conta confirmada que esquece que tem conta, se cadastra de novo e tenta entrar com a senha nova vê "Falta confirmar
   seu e-mail. Enviamos um novo código.", e nenhum código chega.
@@ -128,6 +146,33 @@ A igualdade entre os casos, que é o que o R-88 protege, continua testada.
 - **Custo:** cada login custa duas conferências Argon2id, dentro dos limites do R-52.
 - **Janela do R-98:** se o app subir antes do `migrate`, o login de cliente falha até a migration terminar.
 - **Texto da tela:** "Enviamos um novo código" mesmo quando nenhum sai. Vai para o PR dos baixos, com aprovação do dono.
+- **Botão "Enviar outro código"** (conferência do delta, BAIXA-C): o login que reaproveita o código conta no mesmo limite
+  de reenvio.
+  - Quem entrou 3 vezes em 15 min lê "Você já pediu vários códigos", tendo recebido um só.
+  - É o custo da regra única. Vai para o PR dos baixos, junto com o texto acima.
+
+## Conferência do delta (PR #47, SHA `48c1f6e`) e correções
+A conferência resolveu a ALTA-1, as MÉDIAs 2 e 3 e as BAIXAs 7 e 8, e deu como documentadas as BAIXAs 4 e 9. Ela também
+achou a **ALTA-A**, que já existia desde o 1º commit.
+
+Os testes foram escritos antes da correção, sempre levando o comprovante **real** de cada cadastro (T1…Tn), porque foi o
+comprovante nulo que deixou a ALTA-1 passar:
+- ALTA-A nos quatro casos: "cadastro com P1, cadastro com P2, login com P1" e "login depois de 60 min";
+- controle com e-mail inexistente;
+- "confirmar aplica a senha do último cadastro";
+- BAIXA-D.
+
+Os da ALTA-A falharam contra o serviço do `48c1f6e` (`docs/evidence/r99/y-before.log`); no e-mail novo, o comprovante
+seguia valendo depois do prazo. Todos passam depois (`y-after.log`).
+
+| Achado | Correção |
+|---|---|
+| ALTA-A: com dois cadastros, ou depois de 60 min, o e-mail novo respondia "Falta confirmar" e os outros, "inválido" | A conta nova nasce sem senha utilizável; só a marca de 60 min vale, em todos os casos |
+| BAIXA-B: corrida entre a conferência do teto e a emissão podia dar `locked` só nos casos com linha | O resultado da emissão não muda a resposta (`unverified`); o `confirmEmail` mostra o bloqueio |
+| BAIXA-C: o reaproveitamento consome a cota do "Enviar outro código" | Documentado (resíduo; PR dos baixos) |
+| BAIXA-D: o texto prometia mais que o código, e o reset do caminho bom não tinha teste | Texto corrigido; teste com duas rodadas de 9 erradas e a senha certa |
+| BAIXA-E: título desatualizado no teste do R-88 | Título e comentário (quem vigia a separação dos tetos) |
+| BAIXA-F: o rollback não dizia que o worker também escreve as colunas | Comentário do `.down.sql`: app e worker na versão anterior antes do `DROP` |
 
 ## Como ficou (implementação)
 - Migration `20261028150000_customer_pending_signup` (`pending_signup_hash`, `pending_signup_until`) e rollback em

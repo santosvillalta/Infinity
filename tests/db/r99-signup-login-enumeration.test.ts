@@ -136,11 +136,11 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
     return c;
   }
   /** `n` logins com E/P levando o comprovante que voltou (o cookie); só o IP é zerado — os limites por e-mail são o que se observa. */
-  async function sequencia(email: string, ticket: ConfirmationTicket | null, n = 4) {
+  async function sequencia(email: string, ticket: ConfirmationTicket | null, n = 4, password = OUTRO) {
     const out: string[] = []; let t = ticket;
     for (let i = 0; i < n; i++) {
       Auth.resetCustomerAuthLimitsForTests(IP);
-      const r = await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP, ticket: t });
+      const r = await Auth.logInWithPassword({ email, password }, { ip: IP, ticket: t });
       if (r.status !== "unverified") { out.push(r.status); continue; }
       out.push(t && r.ticket.token === t.token ? "mesmo" : "novo");
       t = r.ticket;
@@ -231,6 +231,56 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
     await flush();
     expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, r.ticket, { ip: IP })).toMatchObject({ ok: true });
     expect((await login(email, OUTRO)).status).toBe("ok");
+  });
+
+  it("conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos", async () => {
+    const c = await casos("r99-dois"); const P2 = "segunda senha de quem testa";
+    const out: Record<string, { p1T1: string[]; p1T2: string[]; p2T2: string[] }> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      const t1 = await signUp(email, OUTRO); const t2 = await signUp(email, P2);
+      out[nome] = { p1T1: await sequencia(email, t1, 1), p1T2: await sequencia(email, t2, 2), p2T2: await sequencia(email, t2, 1, P2) };
+    }
+    const igual = { p1T1: ["invalid"], p1T2: ["invalid", "invalid"], p2T2: ["mesmo"] };   // só a senha do ÚLTIMO cadastro leva a "Falta confirmar"
+    expect(out).toEqual({ novo: igual, visitante: igual, outro: igual, conta: igual });
+  });
+
+  it("conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá \"inválido\" nos quatro casos (inclusive o e-mail novo)", async () => {
+    const c = await casos("r99-prazo");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      const t = await signUp(email, OUTRO);
+      await db.$executeRaw`UPDATE customers SET pending_signup_until = now() - interval '1 minute' WHERE email = ${email}`;
+      out[nome] = await sequencia(email, t, 2);
+    }
+    todos(out, ["invalid", "invalid"]);
+  });
+
+  it("controle: e-mail inexistente (nunca cadastrado) com comprovante REAL no formato → \"inválido\" sempre, duas conferências por login, nada criado", async () => {
+    const email = "r99-inexistente@exemplo.com";
+    const real = await signUp("r99-outro-navegador@exemplo.com", OUTRO);          // token real, de outro cadastro
+    calls.n = 0;
+    expect(await sequencia(email, { ...real, email }, 4)).toEqual(["invalid", "invalid", "invalid", "invalid"]);
+    expect(calls.n).toBe(8);
+    expect(await db.customer.count({ where: { email } })).toBe(0);
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(0);
+  });
+
+  it("conta nova: confirmar aplica a senha do ÚLTIMO cadastro (a do 1º não vale depois)", async () => {
+    const email = "r99-ultimo@exemplo.com"; const P2 = "segunda senha de quem cria";
+    await signUp(email, OUTRO); const t2 = await signUp(email, P2);
+    expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, t2, { ip: IP })).toMatchObject({ ok: true });
+    expect((await login(email, P2)).status).toBe("ok");
+    expect((await login(email, OUTRO)).status).toBe("invalid");
+  });
+
+  it("conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada)", async () => {
+    const email = "r99-zera@exemplo.com";
+    await confirmedAccount(email); reset(email);
+    const max = customerAccount.rate.loginPerIpEmail.max;
+    for (let rodada = 0; rodada < 2; rodada++) {
+      for (let i = 0; i < max - 1; i++) expect((await Auth.logInWithPassword({ email, password: `palpite errado ${i}` }, { ip: IP })).status).toBe("invalid");
+      expect((await Auth.logInWithPassword({ email, password: DONA }, { ip: IP })).status).toBe("ok");   // 2ª rodada: só passa porque a 1ª zerou
+    }
   });
 
   it("limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo)", async () => {

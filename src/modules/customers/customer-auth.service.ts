@@ -243,7 +243,9 @@ export type SignupResult = { status: "sent"; ticket: ConfirmationTicket } | Inva
 
 /**
  * Cadastro. Resposta IGUAL exista ou não conta com o e-mail ("enviamos um código"):
- *  - e-mail novo → conta pendente (não verificada) + código preso a este navegador;
+ *  - e-mail novo → conta pendente (não verificada) SEM senha utilizável + código preso a este navegador (R-99, conferência do
+ *    delta do PR #47, ALTA-A: a senha escolhida fica só na marca de 60 min e no código, como em qualquer linha — a confirmação
+ *    a aplica);
  *  - e-mail sem conta confirmada (compra como visitante ou cadastro não confirmado) → só o código, com a senha escolhida
  *    guardada NO CÓDIGO (a conta só recebe a senha ao confirmar);
  *  - conta já confirmada → nenhum código; e-mail avisando "você já tem conta" (entrar / esqueci minha senha).
@@ -264,15 +266,19 @@ export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<
   const ticket = newTicket(email.data);
   const existing = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
   if (existing?.deletedAt) return { status: "sent", ticket };
-  // R-99: linha que já existe (visitante, não confirmada ou confirmada) guarda a senha deste cadastro por 60 min — o login com
-  // ela responde "Falta confirmar seu e-mail", igual ao e-mail novo (a conta nova nasce com a senha; ver `logInWithPassword`)
-  if (existing) await db.customer.update({ where: { id: existing.id }, data: { pendingSignupHash: pending, pendingSignupUntil: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } });
+  // R-99: TODA linha (nova, visitante, não confirmada ou confirmada) guarda a senha deste cadastro por 60 min, e só ela — o login
+  // com ela responde "Falta confirmar seu e-mail" do mesmo jeito em todos os casos, e só enquanto vale (ver `logInWithPassword`)
+  const mark = { pendingSignupHash: pending, pendingSignupUntil: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) };
+  if (existing) await db.customer.update({ where: { id: existing.id }, data: mark });
   if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
   if (!existing) {
     await db.$transaction(async (tx) => {
-      const c = await tx.customer.create({ data: { email: email.data, name: name.data, passwordHash: pending, isGuest: false, emailVerifiedAt: null }, select: { id: true } });
+      const c = await tx.customer.create({ data: { email: email.data, name: name.data, passwordHash: null, ...mark, isGuest: false, emailVerifiedAt: null }, select: { id: true } });
       await audit({ actorType: "customer", actorId: c.id, action: "customer.account_created", entityType: "customer", entityId: c.id, after: { verified: false } }, tx);
-    }).catch((e) => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e; });   // corrida com outro cadastro: segue neutro
+    }).catch(async (e) => {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      await db.customer.updateMany({ where: { email: email.data, deletedAt: null }, data: mark });   // corrida com outro cadastro: o último vale, neutro
+    });
   }
   await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: pending });
   return { status: "sent", ticket };
@@ -299,7 +305,9 @@ async function awaitingConfirmation(email: string, presented: { token?: unknown;
   const ticket: ConfirmationTicket = keep ? { token: presented!.token as string, email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } : newTicket(email);
   const binding = sessionTokenHash(ticket.token);
   const live = await db.customerAccessCode.findFirst({ where: { email, purpose: "verify_email", bindingHash: binding, consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
-  if (!live && pendingPasswordHash && (await issueCode(email, "verify_email", { binding, pendingPasswordHash })) === "locked") return { status: "locked" };
+  // conferência do delta do PR #47 (BAIXA-B): o resultado da emissão não muda a resposta — `locked` aqui só numa corrida com a
+  // 10ª errada (a conferência acima já passou), que a conta confirmada (sem emissão) nunca veria; o `confirmEmail` mostra o bloqueio
+  if (!live && pendingPasswordHash) await issueCode(email, "verify_email", { binding, pendingPasswordHash });
   return { status: "unverified", ticket };
 }
 
@@ -324,7 +332,8 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
   // confirmado: o código leva a senha do cadastro (como no cadastro). Conta confirmada: nenhum código nem e-mail (e o
   // comprovante não confirma nada — a conta já é confirmada)
   if (!(ok && c.passwordHash)) return awaitingConfirmation(email.data, ctx.ticket, c.emailVerifiedAt ? null : c.pendingSignupHash);
-  // senha certa de conta não confirmada (R-88: o teto que decide só conta códigos de CONTA — revisão do delta do PR #34)
+  // senha certa de conta não confirmada — só contas criadas ANTES do R-99 (a conta nova nasce sem senha utilizável). R-88: o
+  // teto que decide só conta códigos de CONTA (revisão do delta do PR #34)
   if (!c.emailVerifiedAt) return awaitingConfirmation(email.data, ctx.ticket, c.passwordHash);
   // R-99 (revisão do PR #47, MÉDIA-3): o limite de login por IP+e-mail só zera quando a sessão é criada
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));

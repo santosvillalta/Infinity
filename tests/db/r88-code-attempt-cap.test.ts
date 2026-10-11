@@ -387,7 +387,9 @@ describe("R-88 — teto diário de códigos por endereço", () => {
       reset(e); await Auth.requestQuoteAccessCode({ quoteNumber: n, email: e }, { ip: IP }); await flush();
       out[e] = await loginSequence(e);
     }
-    // R-99 (revisão do PR #47): todo login que dá "Falta confirmar" conta no limite de reenvio — o 4º em 15 min é limitado
+    // R-99 (revisão do PR #47): todo login que dá "Falta confirmar" conta no limite de reenvio — o 4º em 15 min é limitado.
+    // Como o comprovante agora é mantido com ou sem código, quem vigia a SEPARAÇÃO dos tetos (consulta × conta) são os testes
+    // "tetos separados" e "sem oráculo de orçamento pelo login" — esta sequência vigia a igualdade entre os casos
     expect(out[alvo]).toEqual(["novo", "reaproveitou", "reaproveitou", "limited"]);
     expect(out[controle]).toEqual(out[alvo]);
     expect(out[dono]).toEqual(out[alvo]);
@@ -465,7 +467,7 @@ describe("R-88 — login de conta não confirmada não emite código a cada vez"
     expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, s.ticket, { ip: IP })).toMatchObject({ ok: true });
   });
 
-  it("bilhete de outro e-mail, token inválido ou código já vencido/usado: não reaproveita (emite novo)", async () => {
+  it("bilhete de outro e-mail ou token inválido: não reaproveita (emite novo)", async () => {
     const email = "r88-bilhete@exemplo.com"; reset(email);
     const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
     if (s.status !== "sent") throw new Error("cadastro falhou");

@@ -31,3 +31,24 @@ referência. Caminhos locais trocados por `<repo>`.
   - O rollback é atômico e apaga só as duas colunas e o registro da migration; a conta e a senha dela ficam.
   - É idempotente: rodar de novo não falha.
   - Reaplicar devolve as colunas vazias.
+
+## Conferência do delta (SHA `48c1f6e`): ALTA-A e a opção (Y), aprovada pela coordenação
+- `y-before.log`: os testes novos rodados contra o **serviço do `48c1f6e`**. Todos levam o comprovante real de cada cadastro:
+  - "cadastro com P1, cadastro com P2, login com P1" e "login depois de 60 min", nos quatro casos;
+  - controle com e-mail inexistente;
+  - "confirmar aplica a senha do último cadastro";
+  - limite de login zerado pelo login que abre sessão.
+  - **A ALTA-A falha**: o e-mail novo responde "Falta confirmar" (`mesmo`) e os outros três, `invalid`. Também falha a
+    expectativa nova da conta (a conta nova nasce sem senha utilizável).
+- `y-after.log`, com a correção:
+  - R-99 **18/18**;
+  - R-88 26/26;
+  - conta 17/17;
+  - login 5/5 e 12/12;
+  - SEC-01 30/30;
+  - unitários 342/342;
+  - typecheck limpo.
+- `y-e2e.log`: E2E da conta **11/11** no build de produção local com a (Y): criar conta, confirmar, entrar, esquecer e
+  redefinir.
+- **Sem migration de dados**, e nenhuma conta existente perde a senha. O ensaio de rollback (`rollback.log`) continua válido:
+  a migration não mudou, e o `.down.sql` só ganhou um comentário (app **e worker** na versão anterior antes do `DROP`).
