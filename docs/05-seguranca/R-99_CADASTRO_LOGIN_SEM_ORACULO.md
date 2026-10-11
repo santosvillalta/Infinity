@@ -73,8 +73,9 @@ A sugestão era o login conferir também a senha pendente do código de confirma
 
 ## O que NÃO muda
 - Telas e textos.
-- A resposta para o e-mail novo ("enviamos um código", depois "Falta confirmar"). A diferença é interna: a conta nova não tem
-  senha utilizável até confirmar.
+- As mensagens do e-mail novo ("enviamos um código", depois "Falta confirmar"). O que muda é QUANDO o "Falta confirmar"
+  aparece: como nos outros casos, só com a senha do último cadastro e só por 60 min. Sem confirmar a tempo, ou depois de um 2º
+  cadastro, a 1ª senha passa a dar "E-mail ou senha inválidos" (ver o efeito acima) (2ª conferência do delta, BAIXA-M).
 - O cadastro, que continua respondendo igual em todos os casos.
 - Os tetos do R-88. O limite de reenvio é o mesmo (3 a cada 15 min), mas agora conta todo login que dá "Falta confirmar";
   antes, o reaproveitamento não contava.

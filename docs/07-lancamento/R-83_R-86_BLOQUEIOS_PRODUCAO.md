@@ -21,8 +21,8 @@
 ## Correção
 ### Regras puras, numa fonte só (`src/lib/runtime-env.ts`, sem dependências)
 - `clientIpPolicyValid(env)` (a regra que o R-52 já usa na subida) e `productionSecretsError(env)`: `AUTH_SECRET` com pelo
-  menos 32 caracteres e fora da lista de valores públicos conhecidos (os de exemplo do repositório); `APP_ENCRYPTION_KEY` em
-  base64 com pelo menos 32 bytes. A prontidão passa a usar estas funções e `isProductionRuntime` em vez de cópias próprias
+  menos 32 caracteres, fora da lista de valores públicos conhecidos (os de exemplo do repositório) e não trivial (menos de 10
+  caracteres diferentes); `APP_ENCRYPTION_KEY` em base64 com pelo menos 32 bytes, também não trivial. A prontidão passa a usar estas funções e `isProductionRuntime` em vez de cópias próprias
   (achado 4 da revisão do #30).
 
 ### R-85 — segredos na subida
@@ -129,7 +129,7 @@ Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** — nenhum BLOQUEANTE nem 
 | 1 | MÉDIA | `HOMOLOGACAO_R06.md` §11.2 dizia `CHECKOUT_PRO` WARNING "nunca BLOCKED" | **corrigido**: BLOCKED é o correto no servidor de homologação; proibido `staging-demo`/`e2e`/`test`/`development` ali (§2.2 e §11.2) |
 | 2 | BAIXA | `CHECKOUT_PRO.md` §5 sem a regra nova | **corrigido** |
 | 3 | BAIXA | R-86 bloqueia só a prontidão; o texto podia ser lido como trava no app | **texto corrigido** (CURRENT_STATE, LAUNCH_READINESS) e **resíduo registrado** no R-86 |
-| 4 | BAIXA | regra olhava o valor bruto; o app usa o aparado (chave com `\n` no fim era recusada) | **corrigido**: as duas regras aparam o valor; teste novo (`review-fixes.log`: antes falha, depois 11/11) |
+| 4 | BAIXA | regra olhava o valor bruto; o app usa o aparado em `config/env.ts` (o Auth.js lê o cru, que nunca é mais fraco que o aparado) (chave com `\n` no fim era recusada) | **corrigido**: as duas regras aparam o valor; teste novo (`review-fixes.log`: antes falha, depois 11/11) |
 | 5 | BAIXA | valores triviais e segredos fixos dos testes não eram recusados | **corrigido em parte**: valor trivial (menos de 10 caracteres diferentes) é recusado; os segredos dos testes viram **resíduo** no R-85; as chaves fixas dos testes passaram a ser aleatórias |
 | 6 | BAIXA | resíduo do R-84 impreciso (o `server.js` força `NODE_ENV=production`) | **resíduo corrigido** no R-84 e no CURRENT_STATE |
 | 7 | BAIXA | `CHECKOUT_PRO` mostra o mesmo texto quando abre e quando recusa | **PR dos baixos (fila, item 7)**: muda texto da tela Status (aprovação do dono) |

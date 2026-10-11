@@ -136,6 +136,12 @@ test.describe.serial("Checkout Pro ligado — jornada do cliente e painel", () =
     await expect(sec.locator("[data-charge-verdict='linked']")).toHaveCount(1);
     await expect(sec.getByRole("button", { name: "Verificar no Mercado Pago" })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/painel-pedido-checkout-pro.png`, fullPage: true });
+    // R-90 (revisão do PR #36, BAIXA-C): pedido JÁ PAGO com a sessão de prazo vencido — a página usa a regra que só orienta
+    // cancelar com o pedido aguardando pagamento (nunca "cancele este pedido" num pedido pago)
+    fx("--elapse", paidOrders[0]!);
+    await page.reload();
+    await expect(sec.locator("[data-checkout-session-state='term_elapsed']")).toHaveCount(1);
+    await expect(sec).not.toContainText(/cancele este pedido/i);
     await ctx.close();
   });
 

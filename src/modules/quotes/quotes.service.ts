@@ -209,20 +209,29 @@ export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null 
  * Recalcula os totais SEMPRE no servidor: soma dos itens com preço, menos desconto, mais frete informado.
  * Item sem preço mantém o orçamento como "incompleto" (total parcial mais o que falta precificar).
  */
-export async function recalcQuote(quoteId: string, tx: Prisma.TransactionClient | typeof db = db) {
-  const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { items: true } });
-  if (!quote) throw new NotFoundError("Orçamento");
+/** Totais do orçamento SEM gravar (a mesma conta do `recalcQuote`) — leitura do painel (B7). */
+function quoteTotals(quote: { discountCents: number; shippingCents: number | null; items: { unitPriceCents: number | null; quantity: number }[] }) {
   let subtotal = 0; let pending = 0;
   for (const i of quote.items) {
     if (i.unitPriceCents == null) { pending += 1; continue; }
-    const total = lineTotal(i.unitPriceCents, i.quantity);
-    if (i.totalCents !== total) await tx.quoteItem.update({ where: { id: i.id }, data: { totalCents: total } });
-    subtotal += total;
+    subtotal += lineTotal(i.unitPriceCents, i.quantity);
   }
   const discount = Math.min(quote.discountCents, subtotal);
   const total = subtotal - discount + (quote.shippingCents ?? 0);
-  await tx.quote.update({ where: { id: quoteId }, data: { totalCents: pending > 0 ? null : total } });
   return { subtotalCents: subtotal, discountCents: discount, shippingCents: quote.shippingCents ?? 0, totalCents: pending > 0 ? null : total, pendingItems: pending };
+}
+
+export async function recalcQuote(quoteId: string, tx: Prisma.TransactionClient | typeof db = db) {
+  const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { items: true } });
+  if (!quote) throw new NotFoundError("Orçamento");
+  for (const i of quote.items) {
+    if (i.unitPriceCents == null) continue;
+    const total = lineTotal(i.unitPriceCents, i.quantity);
+    if (i.totalCents !== total) await tx.quoteItem.update({ where: { id: i.id }, data: { totalCents: total } });
+  }
+  const t = quoteTotals(quote);
+  await tx.quote.update({ where: { id: quoteId }, data: { totalCents: t.totalCents } });
+  return t;
 }
 
 // ------------------------------------------------------------------ administração
@@ -256,7 +265,9 @@ export async function getQuote(user: SessionUser, quoteId: string) {
     issues: { select: { issueCode: true, groupCode: true } }, maintenance: true,
     attachments: { select: { id: true, kind: true, contentType: true, sizeBytes: true, createdAt: true }, orderBy: { createdAt: "asc" } } } });
   if (!q) throw new NotFoundError("Orçamento");
-  const totals = await recalcQuote(quoteId);
+  // B7 (revisão do PR #37): só LÊ — gravar aqui, fora da trava, podia regravar um total velho por cima de uma edição
+  // concorrente (o cliente vê o total gravado); as edições recalculam e gravam sob a trava do orçamento
+  const totals = quoteTotals(q);
   const history = await db.auditLog.findMany({ where: { entityType: "quote", entityId: quoteId }, orderBy: { createdAt: "desc" }, take: 30 });
   return { ...q, number: String(q.number), totals, history, convertedOrder: q.convertedOrder ? { ...q.convertedOrder, number: String(q.convertedOrder.number) } : null };
 }

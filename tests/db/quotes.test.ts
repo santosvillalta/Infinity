@@ -49,6 +49,21 @@ beforeAll(async () => {
 });
 afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
 
+describe("B7 (revisão do PR #37) — abrir o orçamento no painel não grava nada fora da trava", () => {
+  it("getQuote calcula os totais SEM gravar: o total e os itens gravados por uma edição (sob trava) não são sobrescritos por quem só abriu a página", async () => {
+    const r = await Q.requestQuote({ ...ENDERECO, email: "b7@exemplo.com", items: [{ offerId: off100, quantity: 2 }] });
+    await Q.changeQuoteStatus(atend, r.quoteId, "in_progress");
+    const certo = (await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).totalCents;
+    // o que outra aba gravou sob trava (aqui, um valor marcador): abrir a página não pode regravar por cima
+    await db.quote.update({ where: { id: r.quoteId }, data: { totalCents: 123 } });
+    await db.quoteItem.updateMany({ where: { quoteId: r.quoteId }, data: { totalCents: 7 } });
+    const q = await Q.getQuote(atend, r.quoteId);
+    expect(q.totals.totalCents).toBe(certo);                                                // a tela mostra a conta certa
+    expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).totalCents).toBe(123);
+    expect((await db.quoteItem.findMany({ where: { quoteId: r.quoteId } })).map((i) => i.totalCents)).toEqual([7]);
+  });
+});
+
 describe("Etapa 16 — orçamentos", () => {
   it("solicitação pública: preço vem do servidor, valores enviados pelo cliente são ignorados; item sem preço fica pendente", async () => {
     const r = await Q.requestQuote({ ...ENDERECO, email: "pub@exemplo.com", company: "Infinity Cliente",
