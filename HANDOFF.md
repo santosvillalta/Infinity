@@ -3,42 +3,40 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-11 (depois do limite de uso) · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-11 ~01:30 UTC · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
 ## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
 
-### Estado (10/10 → 11/10, retomado depois do limite de uso) — retomar daqui
-- `main` = `a3d563c` (#30–#33 integrados). Worktree do Arquiteto local: `.claude/worktrees/dreamy-cohen-e8452d`.
-- **PR #34 (R-88)**, head **`db71aa4`** (enviado):
-  - tetos separados (códigos de conta contam só os de conta) corrigem o achado 1 (ALTA) da revisão do delta: o oráculo
-    aparecia a partir do 2º login;
-  - BAIXA 2–6 da revisão do delta;
-  - teste diferencial: falha no `0ce6c26` e passa depois (24/24); suítes vizinhas 121/121;
-  - documentação: doc do R-88 (tabela da revisão do delta), RISK_REGISTER, CURRENT_STATE (fila renumerada 5–11);
-  - **risco reconfirmado pelo dono: "sim, com o botão no painel"** (registrado no PR pela coordenação). Botão "Liberar
-    códigos deste e-mail" no painel, com auditoria, = PR de acompanhamento (fila dos baixos, aprovação visual). O dono foi
-    avisado do pior caso de 40 e-mails de código/dia e não se opôs;
-  - **falta:** a nova conferência do delta `0ce6c26..db71aa4` (Opus 5.5, rodando; comentário no PR) e o CI verde → merge.
-- **PR #35 (nota fiscal sob pedido)**, head **`f99cbce`** (enviado):
-  - MÉDIA-1 corrigida: `newTab` no checkout + "(abre em nova aba)" para leitor de tela;
-  - MÉDIA-2 corrigida: `storeContact().catch(() => null)` + teste de banco;
-  - BAIXA 3, 4 (parte), 6, 7 e 8 (comentário) corrigidas; BAIXA 5, espaçamento no celular e mover `orderEmailBody` → fila
-    dos baixos;
-  - evidência: `review-before` com 3 falhas e `review-after` 19/19;
-  - **aprovação visual do dono REGISTRADA no PR** ("sim"; cobre a MÉDIA-1);
-  - **falta:** a conferência do delta `a8f417b..f99cbce` (Sonnet 5.5, rodando) e o CI verde → merge.
-- **R-87 + item legal:** a avaliação de esforço e risco foi ENVIADA à coordenação
-  (`side-session-notes/.../R-87_avaliacao_esforco_risco.md`). Ela leva 3 perguntas ao dono:
-  - troca como motivo da devolução (recomendado);
-  - fotos de visitante pelo atendimento (recomendado);
-  - pedidos antigos sem registro marcados como "sem conta".
-  Começa depois das respostas. Ordem combinada: **#34 → #35 → R-87 (legal) → R-90/R-89 → 5b (R-73) → Google → baixos**.
-  Se as respostas demorarem, adiantar o R-90.
-- **Observação a registrar** (pré-existente, não é do #34): no cadastro com o e-mail de quem comprou como visitante, o login
-  devolve "inválido" (cliente sem senha); numa conta criada pelo atacante, devolve "não confirmado". Isso é um oráculo de
-  "este e-mail já comprou?". Avaliar e registrar no RISK_REGISTER no PR dos baixos.
+### Estado (11/10, madrugada UTC) — retomar daqui
+- `main` = `a3d563c`. Worktree: `.claude/worktrees/dreamy-cohen-e8452d` (troca de branch entre os PRs; os revisores leem por SHA).
+- **⚠ CI DO GITHUB PARADO POR COBRANÇA** (desde ~00:40 UTC de 11/10): "recent account payments have failed or your spending
+  limit needs to be increased". Toda execução falha em 3 s, sem passos. Avisado à coordenação, com 2 opções:
+  1. o dono regulariza Billing & plans (recomendado);
+  2. prova local completa, o que muda a regra do §10 e exige autorização explícita.
+  **Nenhum merge sem CI verde.** Quando voltar: `gh run rerun <id>` (ou um commit vazio) nos heads abaixo.
+- **#34 (R-88)**, head `5fad00c`:
+  - conferência do delta `0ce6c26..db71aa4` (Opus 5.5): **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (ALTA fechada);
+  - seguimento só em texto e testes (`73e4231`, `5fad00c`):
+    - R-99 (MÉDIA, oráculo cadastro + login) e R-100 (BAIXA, tempo) registrados;
+    - teste da fronteira com finalidades mistas, com mutação: sem a trava falha 3/3;
+    - 26/26;
+  - risco reconfirmado pelo dono; **falta só CI verde → merge**.
+- **#35 (nota fiscal)**, head `d9dae84`:
+  - conferência do delta (Sonnet 5.5): **APROVADO COM RISCO RESIDUAL DOCUMENTADO**;
+  - aprovação visual do dono registrada no PR;
+  - **falta só CI verde → merge** (depois do #34).
+- **#36 (R-90)**, head `2e78435`:
+  - só texto dos rótulos `term_elapsed`/`unknown` em `config/checkout-pro.ts`;
+  - doc `docs/04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md`;
+  - testes do texto (falha antes) e do procedimento; 84/84;
+  - revisão independente rodando (Sonnet 5.5, as duas skills);
+  - capturas do painel: pedidos de TESTE nº 15 (prazo vencido) e 16 (não confirmada) no `infinity_store_test`, script
+    `scratchpad/shots-r90.cjs`;
+  - **falta:** aprovação visual do dono, revisão e CI.
+- **R-87 + item legal:** avaliação enviada; aguarda 3 respostas do dono (troca como motivo; fotos pelo atendimento; antigos
+  marcados). Ordem: **#34 → #35 → R-87 → #36/R-89 → 5b → Google → baixos**.
 
 ### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
 - **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
