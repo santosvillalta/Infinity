@@ -1,0 +1,16 @@
+◇ injected env (6) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+Running 11 tests using 1 worker
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+[1/11] tests\e2e\checkout-pro.spec.ts:52:9 › Checkout Pro ligado — jornada do cliente e painel › desktop: pagar → Mercado Pago (destino controlado) → retorno 'approved' com cobrança PENDENTE não confirma → aprovação real confirma UMA vez
+[2/11] tests\e2e\checkout-pro.spec.ts:52:9 › Checkout Pro ligado — jornada do cliente e painel › celular: pagar → Mercado Pago (destino controlado) → retorno 'approved' com cobrança PENDENTE não confirma → aprovação real confirma UMA vez
+[3/11] tests\e2e\checkout-pro.spec.ts:99:7 › Checkout Pro ligado — jornada do cliente e painel › sessão INCERTA (criação com resposta perdida): sem nova tentativa, sem POST novo — desktop e celular
+[4/11] tests\e2e\checkout-pro.spec.ts:129:7 › Checkout Pro ligado — jornada do cliente e painel › painel: sessão do Checkout Pro e cobrança ligada visíveis no pedido (com 'Verificar no Mercado Pago')
+[5/11] tests\e2e\checkout-pro.spec.ts:149:9 › Checkout Pro ligado — jornada do cliente e painel › A-5 painel (desktop): estorno 'unknown' sem id do gateway continua reservado; só a análise é registrada, sem liberar o valor
+[6/11] tests\e2e\checkout-pro.spec.ts:149:9 › Checkout Pro ligado — jornada do cliente e painel › A-5 painel (celular): estorno 'unknown' sem id do gateway continua reservado; só a análise é registrada, sem liberar o valor
+[7/11] tests\e2e\checkout-pro.spec.ts:180:9 › Checkout Pro ligado — jornada do cliente e painel › A-10 painel (desktop): sem estorno pela Infinity; estorno do Mercado Pago listado; motivo opcional
+[8/11] tests\e2e\checkout-pro.spec.ts:180:9 › Checkout Pro ligado — jornada do cliente e painel › A-10 painel (celular): sem estorno pela Infinity; estorno do Mercado Pago listado; motivo opcional
+[9/11] tests\e2e\checkout-pro.spec.ts:206:7 › Checkout Pro ligado — jornada do cliente e painel › A-10 pós-venda (desktop e celular): cancelamento aprovado de pedido pago pelo Checkout Pro — só a orientação, sem botão de estorno
+[10/11] tests\e2e\checkout-pro.spec.ts:233:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › desktop: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago
+[11/11] tests\e2e\checkout-pro.spec.ts:233:9 › A-2 — etapa de pagamento do checkout com o Checkout Pro ligado › celular: sem Pix/Boleto na etapa de pagamento; revisão e pedido levam ao Mercado Pago
+  11 passed (1.0m)
+E2E=0

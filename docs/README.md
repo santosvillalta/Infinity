@@ -61,6 +61,7 @@
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | | [`BAIXOS_DINHEIRO_ACESSO.md`](06-riscos-e-bugs/BAIXOS_DINHEIRO_ACESSO.md) | PR dos baixos (parte 1): R-91, R-92, R-96, R-98 — cancelar × abrir Checkout Pro, notificação sem efeito, "Sair" e permissões, ordem de subida | vivo |
+| | [`BAIXOS_TEXTOS_TESTES.md`](06-riscos-e-bugs/BAIXOS_TEXTOS_TESTES.md) | PR dos baixos (parte 2a): B7 (orçamento aberto no painel não grava fora da trava), textos e testes das revisões dos PRs #33, #36, #37, #47 | vivo |
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |

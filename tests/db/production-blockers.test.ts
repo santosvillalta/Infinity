@@ -107,7 +107,7 @@ describe("R-85 — segredos na subida", () => {
     expect(err({ ...PROD, APP_ENV: "staging-demo", AUTH_SECRET: "curto" })).toBeNull();
   });
 
-  it("revisão do PR #33: valor trivial é recusado; espaço ou quebra de linha nas pontas não (o app usa o valor aparado)", () => {
+  it("revisão do PR #33: valor trivial é recusado", () => {
     const err = fn<(e: Record<string, string>) => string | null>("productionSecretsError");
     for (const [env, name] of [
       [{ AUTH_SECRET: "a".repeat(32) }, "AUTH_SECRET"],
@@ -119,9 +119,14 @@ describe("R-85 — segredos na subida", () => {
       expect(msg).toContain("valor trivial");
       for (const v of Object.values(env)) expect(msg).not.toContain(v);
     }
-    // o `config/env.ts` apara o valor: recusar a chave com "\n" no fim levaria a trocar a chave e perder os tokens cifrados
+  });
+  it("revisão do PR #33: espaço ou quebra de linha nas pontas NÃO recusa (o `config/env.ts` usa o valor aparado)", () => {
+    const err = fn<(e: Record<string, string>) => string | null>("productionSecretsError");
+    // recusar a chave com "\n" no fim levaria a trocar a chave e perder os tokens cifrados
     expect(err({ ...PROD, APP_ENCRYPTION_KEY: `${KEY}\n`, AUTH_SECRET: ` ${SECRET}\n` })).toBeNull();
-    // 200 chaves e segredos como os do `openssl rand -base64 32` passam
+  });
+  it("revisão do PR #33: 200 chaves e segredos como os do `openssl rand -base64 32` passam", () => {
+    const err = fn<(e: Record<string, string>) => string | null>("productionSecretsError");
     for (let i = 0; i < 200; i++) expect(err({ ...PROD, AUTH_SECRET: randomBytes(32).toString("base64"), APP_ENCRYPTION_KEY: randomBytes(32).toString("base64") })).toBeNull();
   });
 
