@@ -21,7 +21,7 @@
 - **Não é despublicado nem alterado** automaticamente.
 - Aparece em **"Só os que precisam de revisão"** (`listAdminProducts`), com o selo **"Texto provisório"** na lista.
 - Na página do produto, o checklist mostra o item "Texto definitivo" pendente, com o campo e o texto.
-- O que a loja já escondia continua escondido: marca provisória fora das facetas, da busca e da página.
+- **2ª camada na loja:** o cartão da vitrine (`catalog.service`) passou a esconder a marca provisória com o mesmo `realOrNull` da página do produto (antes mostrava "Marca [CONFIRMAR_MARCA_DH]"). Facetas, busca e página já escondiam.
 
 ## Impacto
 - Fixture do E2E `prepare-preview`: a placa de teste DH7508 passa a ser publicada sem a marca provisória.

@@ -11,6 +11,7 @@ import type { SessionUser } from "@/modules/auth/rbac";
 import * as P from "@/modules/products/products.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { ValidationError } from "@/lib/errors";
+import { catalogListing } from "@/modules/catalog/catalog.service";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000000d1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 let dh = ""; let novastar = "";
@@ -89,5 +90,19 @@ describe("produto já na loja", () => {
     const fila = await P.listProducts(admin, { needsReview: true, pageSize: 100 });
     expect(fila.items.map((p) => p.id)).toContain(id);
     expect(fila.items.map((p) => p.sku)).not.toContain("PH-OK");                                   // sem marcador e revisado: fora da fila
+  });
+});
+
+describe("vitrine: 2ª camada", () => {
+  it("cartão de produto antigo publicado com marca provisória NÃO mostra a marca (como a página do produto)", async () => {
+    const id = await pronto("PH-VITRINE", { brandId: novastar, name: "Placa vitrine PH" });
+    await P.setProductStatus(admin, id, "active");
+    await db.product.update({ where: { id }, data: { brandId: dh } });                          // dado anterior à regra
+    const card = (await catalogListing({ q: "Placa vitrine PH", page: 1, pageSize: 50 })).items.find((c) => c.id === id);
+    expect(card).toBeTruthy();
+    expect(card!.brandName).toBeNull();
+    await db.product.update({ where: { id }, data: { brandId: novastar } });
+    const real = (await catalogListing({ q: "Placa vitrine PH", page: 1, pageSize: 50 })).items.find((c) => c.id === id);
+    expect(real!.brandName).toBe("Novastar");                                                     // marca real continua aparecendo
   });
 });
