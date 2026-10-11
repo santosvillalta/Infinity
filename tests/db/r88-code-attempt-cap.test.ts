@@ -387,7 +387,8 @@ describe("R-88 — teto diário de códigos por endereço", () => {
       reset(e); await Auth.requestQuoteAccessCode({ quoteNumber: n, email: e }, { ip: IP }); await flush();
       out[e] = await loginSequence(e);
     }
-    expect(out[alvo]).toEqual(["novo", "reaproveitou", "reaproveitou", "reaproveitou"]);
+    // R-99 (revisão do PR #47): todo login que dá "Falta confirmar" conta no limite de reenvio — o 4º em 15 min é limitado
+    expect(out[alvo]).toEqual(["novo", "reaproveitou", "reaproveitou", "limited"]);
     expect(out[controle]).toEqual(out[alvo]);
     expect(out[dono]).toEqual(out[alvo]);
     expect(out[chute]).toEqual(out[alvo]);
@@ -479,7 +480,7 @@ describe("R-88 — login de conta não confirmada não emite código a cada vez"
     }
   });
 
-  it("bilhete com o código VENCIDO (e ainda o último emitido): o login no mesmo navegador emite outro", async () => {
+  it("bilhete com o código VENCIDO (e ainda o último emitido): o login no mesmo navegador emite outro, preso ao MESMO bilhete (R-99)", async () => {
     const email = "r88-bilhete-vencido@exemplo.com"; reset(email);
     const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
     if (s.status !== "sent") throw new Error("cadastro falhou");
@@ -487,8 +488,12 @@ describe("R-88 — login de conta não confirmada não emite código a cada vez"
     const vivo = await db.customerAccessCode.findFirstOrThrow({ where: { email, purpose: "verify_email", consumedAt: null } });
     await db.customerAccessCode.update({ where: { id: vivo.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     Auth.resetCustomerAuthLimitsForTests(IP, email);
+    const antes = mails(email, /Confirme/).length;
     const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: s.ticket });
-    expect(r.status === "unverified" && r.ticket.token !== s.ticket.token).toBe(true);
+    expect(r).toMatchObject({ status: "unverified", ticket: { token: s.ticket.token } });   // o comprovante válido é mantido
+    await flush();
+    expect(mails(email, /Confirme/).length).toBe(antes + 1);                              // e um código novo vai preso a ele
+    expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, s.ticket, { ip: IP })).toMatchObject({ ok: true });
   });
 
   it("outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio)", async () => {

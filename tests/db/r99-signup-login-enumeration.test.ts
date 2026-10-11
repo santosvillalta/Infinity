@@ -17,6 +17,7 @@ vi.mock("@/lib/password", async (orig) => {
 const { db, truncateAll } = await import("./setup");
 const { runSeed } = await import("../../prisma/seed/seed");
 const { roles } = await import("@config/roles");
+const { customerAccount } = await import("@config/customer-account");
 const { setChannelPrice } = await import("@/modules/pricing/pricing.service");
 const { addImage, setProductStatus, updateProduct } = await import("@/modules/products/products.service");
 const { recordMovement } = await import("@/modules/inventory/inventory.service");
@@ -27,6 +28,7 @@ const { setEmailSenderForTests } = await import("@/modules/notifications/notific
 const Auth = await import("@/modules/customers/customer-auth.service");
 import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import type { SessionUser } from "@/modules/auth/rbac";
+import type { ConfirmationTicket } from "@/modules/customers/customer-auth.service";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-000000000990", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const IP = "198.51.100.99";
@@ -107,10 +109,142 @@ describe("R-99 — cadastro com a senha P + login com P: a MESMA resposta para t
     await flush();
     expect(await db.customerAccessCode.count({ where: { email } })).toBe(antes.codigos);
     expect(sent.filter((m) => m.to === email).length).toBe(antes.emails);
-    if (r.status === "unverified") expect(await Auth.confirmEmail({ code: "123456" }, r.ticket, { ip: IP })).toEqual({ ok: false, reason: "invalid" });
+    if (r.status === "unverified") {
+      // nenhum código preso ao comprovante devolvido, e pedir reenvio com ele não emite nada
+      const binding = (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes WHERE email = ${email} AND consumed_at IS NULL`)[0]!.n;
+      expect(binding).toBe(0);
+      reset(email); expect(await Auth.resendConfirmation(r.ticket)).toEqual({ status: "sent" }); await flush();
+      expect(await db.customerAccessCode.count({ where: { email } })).toBe(antes.codigos);
+      expect(sent.filter((m) => m.to === email).length).toBe(antes.emails);
+    }
     expect((await login(email, DONA)).status).toBe("ok");
   });
 
+});
+
+/**
+ * Revisão independente do PR #47 (SHA e947721): o 1º login de outro navegador ficou igual, mas no MESMO navegador do cadastro
+ * (o fluxo normal) a conta confirmada trocava o comprovante a cada login e chegava ao limite antes (ALTA-1); o teto de envio
+ * cheio por "esqueci minha senha" fazia o mesmo com qualquer linha existente (MÉDIA-2); e o login com a senha do cadastro
+ * zerava o limite de login por IP+e-mail da conta alheia (MÉDIA-3). Regra única nos dois caminhos que dão "Falta confirmar".
+ */
+describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login", () => {
+  type Casos = { novo: string; visitante: string; outro: string; conta: string };
+  async function casos(prefixo: string): Promise<Casos> {
+    const c: Casos = { novo: `${prefixo}-novo@exemplo.com`, visitante: `${prefixo}-visitante@exemplo.com`, outro: `${prefixo}-outro@exemplo.com`, conta: `${prefixo}-conta@exemplo.com` };
+    await guestOrder(c.visitante); await signUp(c.outro, DONA, "Outra Pessoa"); await confirmedAccount(c.conta);
+    return c;
+  }
+  /** `n` logins com E/P levando o comprovante que voltou (o cookie); só o IP é zerado — os limites por e-mail são o que se observa. */
+  async function sequencia(email: string, ticket: ConfirmationTicket | null, n = 4) {
+    const out: string[] = []; let t = ticket;
+    for (let i = 0; i < n; i++) {
+      Auth.resetCustomerAuthLimitsForTests(IP);
+      const r = await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP, ticket: t });
+      if (r.status !== "unverified") { out.push(r.status); continue; }
+      out.push(t && r.ticket.token === t.token ? "mesmo" : "novo");
+      t = r.ticket;
+    }
+    return out;
+  }
+  const todos = (o: Record<string, string[]>, esperado: string[]) => expect(o).toEqual({ novo: esperado, visitante: esperado, outro: esperado, conta: esperado });
+
+  it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado)", async () => {
+    const c = await casos("r99-seq");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) out[nome] = await sequencia(email, await signUp(email, OUTRO));
+    todos(out, ["mesmo", "mesmo", "mesmo", "limited"]);
+  });
+
+  it("navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência", async () => {
+    const c = await casos("r99-nav");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) { await signUp(email, OUTRO); out[nome] = await sequencia(email, null); }
+    todos(out, ["novo", "mesmo", "mesmo", "limited"]);
+  });
+
+  it("reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite)", async () => {
+    const c = await casos("r99-reenvio");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      const t = await signUp(email, OUTRO);
+      expect(await Auth.resendConfirmation(t)).toEqual({ status: "sent" });
+      out[nome] = await sequencia(email, t, 3);
+    }
+    todos(out, ["mesmo", "mesmo", "limited"]);
+  });
+
+  it("MÉDIA-2: teto de envio cheio por 20 \"esqueci minha senha\" → cadastro + logins no mesmo navegador dão a mesma sequência", async () => {
+    const c = await casos("r99-teto");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      for (let i = 0; i < customerAccount.code.maxIssuedPerWindow; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+      await flush();
+      out[nome] = await sequencia(email, await signUp(email, OUTRO));
+    }
+    todos(out, ["mesmo", "mesmo", "mesmo", "limited"]);
+  });
+
+  it("clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos", async () => {
+    const c = await casos("r99-duplo");
+    const out: Record<string, string[]> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      const t = await signUp(email, OUTRO);
+      const rs = await Promise.all([1, 2].map(() => Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP, ticket: t })));
+      out[nome] = rs.map((r) => (r.status === "unverified" ? (r.ticket.token === t.token ? "mesmo" : "novo") : r.status));
+    }
+    todos(out, ["mesmo", "mesmo"]);
+  });
+
+  it("10 códigos errados e depois o login com P → \"travado\" nos quatro casos, sem emitir código", async () => {
+    const c = await casos("r99-erradas");
+    const out: Record<string, string> = {};
+    for (const [nome, email] of Object.entries(c)) {
+      const t = await signUp(email, OUTRO);
+      for (let i = 0; i < customerAccount.code.maxWrongPerWindow; i++) { Auth.resetCustomerAuthLimitsForTests(IP); await Auth.confirmEmail({ code: "000000" }, t, { ip: IP }); }
+      const antes = await db.customerAccessCode.count({ where: { email } });
+      reset(email); out[nome] = (await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP, ticket: t })).status;
+      expect(await db.customerAccessCode.count({ where: { email } })).toBe(antes);
+    }
+    expect(out).toEqual({ novo: "locked", visitante: "locked", outro: "locked", conta: "locked" });
+  });
+
+  it("MÉDIA-3: o login com P (\"Falta confirmar\") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia", async () => {
+    const c = await casos("r99-limite");
+    const out: Record<string, string> = {};
+    for (const nome of ["novo", "conta"] as const) {
+      const email = c[nome];
+      await signUp(email, OUTRO);
+      const max = customerAccount.rate.loginPerIpEmail.max;
+      for (let i = 0; i < max - 1; i++) await Auth.logInWithPassword({ email, password: `palpite errado ${i}` }, { ip: IP });
+      expect((await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP })).status).toBe("unverified");   // o 10º: ainda passa
+      out[nome] = (await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP })).status;               // o 11º: limitado
+    }
+    expect(out).toEqual({ novo: "limited", conta: "limited" });
+  });
+
+  it("quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro", async () => {
+    const email = "r99-ponta@exemplo.com";
+    await guestOrder(email); await signUp(email, OUTRO);
+    const r = await login(email, OUTRO);
+    if (r.status !== "unverified") throw new Error(`esperava unverified: ${r.status}`);
+    await flush();
+    expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, r.ticket, { ip: IP })).toMatchObject({ ok: true });
+    expect((await login(email, OUTRO)).status).toBe("ok");
+  });
+
+  it("limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo)", async () => {
+    const email = "r99-purga@exemplo.com"; const viva = "r99-purga-viva@exemplo.com";
+    await confirmedAccount(email); await signUp(email, OUTRO);
+    await confirmedAccount(viva); await signUp(viva, OUTRO);
+    await db.$executeRaw`UPDATE customers SET pending_signup_until = now() - interval '1 minute' WHERE email = ${email}`;
+    await Auth.purgeAccessCodeFailures();
+    expect(await pendingCols(email)).toEqual({ h: null, u: null });
+    expect((await pendingCols(viva))!.h).not.toBeNull();                  // a que ainda vale fica
+  });
+});
+
+describe("R-99 — validade e limpeza", () => {
   it("validade: depois de 60 minutos, a senha do cadastro não vale mais (\"inválido\", como antes)", async () => {
     const email = "r99-vencido@exemplo.com";
     await confirmedAccount(email);

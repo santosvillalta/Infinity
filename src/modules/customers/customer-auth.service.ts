@@ -158,7 +158,10 @@ export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: P
 }
 /** Limpeza diária (worker): a janela é de 24 h; linhas com mais de 2 dias não servem para nada. */
 export async function purgeAccessCodeFailures() {
-  return { deleted: await db.$executeRaw`DELETE FROM access_code_failures WHERE created_at < now() - interval '2 days'` };
+  const deleted = await db.$executeRaw`DELETE FROM access_code_failures WHERE created_at < now() - interval '2 days'`;
+  // R-99 (revisão do PR #47, BAIXA-7): a senha de cadastro vencida não fica guardada sem prazo
+  const signupMarksCleared = await db.$executeRaw`UPDATE customers SET pending_signup_hash = NULL, pending_signup_until = NULL WHERE pending_signup_until < now()`;
+  return { deleted, signupMarksCleared };
 }
 
 /**
@@ -278,7 +281,29 @@ export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<
 // ---------------------------------------------------------------- login
 export type LoginResult = { status: "ok"; customerId: string; session: Session } | { status: "unverified"; ticket: ConfirmationTicket } | { status: "invalid" } | { status: "limited" } | { status: "locked" };
 
-/** `ctx.ticket`: a confirmação pendente que ESTE navegador já tem (cookie), para reaproveitar o código (R-88). */
+/**
+ * R-99 (revisão independente do PR #47, ALTA-1 e MÉDIA-2): os DOIS caminhos que respondem "Falta confirmar seu e-mail" (senha
+ * de conta não confirmada e senha do último cadastro) seguem a MESMA regra, exista ou não conta, código ou teto cheio:
+ *  1. o teto de erradas do R-88 decide primeiro (`locked`, sem emitir);
+ *  2. SEMPRE conta no limite de reenvio por e-mail (3 a cada 15 min), reaproveitando ou não;
+ *  3. o comprovante válido que ESTE navegador apresentou (mesmo e-mail) é mantido — só sem ele sai um novo;
+ *  4. código novo só sem código vivo preso ao comprovante e com a conta não confirmada (`pendingPasswordHash` nulo = conta
+ *     confirmada: nenhum código nem e-mail). `capped` responde igual a `issued`.
+ * Assim a resposta e o comprovante dependem só dos limites e das erradas, iguais para qualquer e-mail. O trabalho de banco
+ * ainda difere em milissegundos (sem `issueCode` para a conta confirmada) — classe do R-95.
+ */
+async function awaitingConfirmation(email: string, presented: { token?: unknown; email?: unknown } | null | undefined, pendingPasswordHash: string | null): Promise<LoginResult> {
+  if (await wrongCapReached(db, email, "verify_email")) return { status: "locked" };
+  if (!L.resendEmail.hit(K.resendEmail(email)).allowed) return { status: "limited" };
+  const keep = !!presented && validToken(presented.token) && presented.email === email;
+  const ticket: ConfirmationTicket = keep ? { token: presented!.token as string, email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } : newTicket(email);
+  const binding = sessionTokenHash(ticket.token);
+  const live = await db.customerAccessCode.findFirst({ where: { email, purpose: "verify_email", bindingHash: binding, consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
+  if (!live && pendingPasswordHash && (await issueCode(email, "verify_email", { binding, pendingPasswordHash })) === "locked") return { status: "locked" };
+  return { status: "unverified", ticket };
+}
+
+/** `ctx.ticket`: a confirmação pendente que ESTE navegador já tem (cookie), mantida enquanto valer (R-88, R-99). */
 export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; ticket?: { token?: unknown; email?: unknown } | null }): Promise<LoginResult> {
   const r = raw as { email?: unknown; password?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const password = rawPassword(r?.password);
@@ -295,43 +320,14 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
   const pendingLive = alive && !!c?.pendingSignupHash && !!c.pendingSignupUntil && c.pendingSignupUntil > new Date();
   const okPending = pendingLive ? await verifyPassword(c!.pendingSignupHash!, password) : await spendPasswordTime(password);
   if (!(ok && c?.passwordHash) && !(okPending && c)) return { status: "invalid" };
+  // R-99: a senha do ÚLTIMO cadastro (não a da conta) → "Falta confirmar seu e-mail", como o e-mail novo. Visitante ou não
+  // confirmado: o código leva a senha do cadastro (como no cadastro). Conta confirmada: nenhum código nem e-mail (e o
+  // comprovante não confirma nada — a conta já é confirmada)
+  if (!(ok && c.passwordHash)) return awaitingConfirmation(email.data, ctx.ticket, c.emailVerifiedAt ? null : c.pendingSignupHash);
+  // senha certa de conta não confirmada (R-88: o teto que decide só conta códigos de CONTA — revisão do delta do PR #34)
+  if (!c.emailVerifiedAt) return awaitingConfirmation(email.data, ctx.ticket, c.passwordHash);
+  // R-99 (revisão do PR #47, MÉDIA-3): o limite de login por IP+e-mail só zera quando a sessão é criada
   if (ip) L.loginIpEmail.reset(K.loginIpEmail(ip, email.data));
-  if (!(ok && c.passwordHash)) {
-    // R-99: a senha do ÚLTIMO cadastro (não a da conta) → "Falta confirmar seu e-mail", como o e-mail novo, com os mesmos
-    // limites. Visitante ou não confirmado: código novo com a senha do cadastro guardada nele (como no cadastro). Conta
-    // confirmada: nenhum código nem e-mail (e o comprovante não confirma nada — a conta já é confirmada)
-    if (await wrongCapReached(db, email.data, "verify_email")) return { status: "locked" };
-    const t = ctx.ticket;
-    if (t && validToken(t.token) && t.email === email.data) {
-      const live = await db.customerAccessCode.findFirst({ where: { email: email.data, purpose: "verify_email", bindingHash: sessionTokenHash(t.token),
-        consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
-      if (live) return { status: "unverified", ticket: { token: t.token, email: email.data, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } };
-    }
-    if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
-    const ticket = newTicket(email.data);
-    if (!c.emailVerifiedAt && (await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.pendingSignupHash! })) === "locked") return { status: "locked" };
-    return { status: "unverified", ticket };
-  }
-  if (!c.emailVerifiedAt) {
-    // só quem acertou a senha chega aqui. R-88: no teto de erradas, nenhum código vale — avisa em vez de emitir
-    if (await wrongCapReached(db, email.data, "verify_email")) return { status: "locked" };
-    // mesmo navegador com o código ainda válido: reaproveita (nenhum e-mail novo a cada login)
-    const t = ctx.ticket;
-    if (t && validToken(t.token) && t.email === email.data) {
-      const live = await db.customerAccessCode.findFirst({ where: { email: email.data, purpose: "verify_email", bindingHash: sessionTokenHash(t.token),
-        consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
-      if (live) return { status: "unverified", ticket: { token: t.token, email: email.data, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } };
-    }
-    // sem código vivo preso a ESTE navegador (outro navegador, código vencido/usado ou não emitido no teto): novo código, com
-    // o limite de reenvio por e-mail. O teto que decide aqui só conta códigos de conta (`issueCode`), que quem sabe a senha
-    // já conhece — a sequência de logins não revela pedido nem orçamento (revisão do delta do PR #34, achado 1)
-    if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
-    const ticket = newTicket(email.data);
-    const issued = await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });
-    // `locked` já foi visto acima (a soma não depende de existir código); `capped` responde IGUAL a `issued` — sem oráculo
-    if (issued === "locked") return { status: "locked" };
-    return { status: "unverified", ticket };
-  }
   // R-99: quem entrou com a senha da conta apaga a senha de um cadastro alheio que estivesse valendo
   if (c.pendingSignupHash) await db.customer.update({ where: { id: c.id }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
   const session = await createSession(db, c.id);
