@@ -1,4 +1,5 @@
-# Etapa 22 · 26C.2 — portão de qualidade antes de qualquer versão. Máquina Linux limpa → install (lockfile) → Postgres
+# Etapa 22 · 26C.2 — portão de qualidade antes de qualquer versão. Máquina Linux (limpa no GitHub; no runner do PC do dono
+# o contêiner persiste entre jobs, ver docs/00-comece-aqui/CI_LOCAL.md) → install (lockfile) → Postgres
 # efêmero do job → migrations (mesmo comando da produção) → typecheck → lint → Vitest → build → E2E hermético (cada
 # suíte recria o banco e as fixtures e sobe o build de produção) → artefatos se o E2E falhar.
 # Nenhum serviço externo real: sem credenciais de integração (a config do Playwright recusa rodar se houver uma).
@@ -15,7 +16,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # onde roda: máquina do GitHub (padrão) ou o runner do PC do dono quando a variável do repositório CI_RUNNER estiver
+    # definida (ex.: infinity-local). Os passos são os mesmos nos dois. Ver docs/00-comece-aqui/CI_LOCAL.md.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     services:
       postgres:
@@ -23,12 +26,12 @@ jobs:
         # Docker Hub) — evita o rate limit de pull anônimo do Docker Hub, que derrubava o job em "Initialize containers"
         image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
-        ports: ["5432:5432"]
+        ports: ["55432:5432"]      # porta pouco usada: no runner do PC do dono, a 5432 é a do banco de desenvolvimento
         options: >-
           --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       # banco EFÊMERO do job; o sufixo _test é exigido pelas travas destrutivas (truncateAll, reset.sh, playwright.config)
-      DATABASE_URL: postgresql://infinity:infinity@localhost:5432/infinity_store_test
+      DATABASE_URL: postgresql://infinity:infinity@localhost:55432/infinity_store_test
       APP_ENV: test
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
       # senha FICTÍCIA do admin do seed (= E2E_STAFF.admin em scripts/e2e/accounts.ts) — nunca valor real
@@ -56,7 +59,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - name: Vitest (unitários + banco _test)
-        run: pnpm test
+        # prazos maiores que o padrão (5 s por teste, 10 s por hook): no runner do PC do dono o Docker é dividido com as
+        # outras sessões, e testes de concorrência estouravam o prazo sem falhar de verdade. O prazo só limita a espera;
+        # nenhuma asserção muda.
+        # (pnpm test recusa opções desconhecidas; o script "test" é exatamente "vitest run")
+        run: pnpm exec vitest run --testTimeout=30000 --hookTimeout=60000
       - name: Build de produção (sem acesso ao banco)
         run: DATABASE_URL=postgresql://nobody:nobody@127.0.0.1:1/none pnpm build
       - run: pnpm exec playwright install --with-deps chromium

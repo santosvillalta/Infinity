@@ -319,13 +319,5 @@ export async function homeCategories(slugs: readonly string[]) {
   return slugs.flatMap((s) => { const r = bySlug.get(s); return r ? [{ name: r.name, slug: r.slug, hasProducts: r._count.products > 0 }] : []; });
 }
 
-/** Texto público de contato/WhatsApp — sempre de settings, nunca hard-coded (item 11). */
-export async function storeContact() {
-  const [name, whatsapp, email, legalName, cnpj, address] = await Promise.all([getSetting("store.name", "Infinity Technology"), getSetting<string>("store.whatsapp_number", ""), getSetting<string>("store.email", ""),
-    getSetting<string>("store.legal_name", ""), getSetting<string>("store.cnpj", ""), getSetting<string>("store.address", "")]);
-  const configured = (v: string) => !!v && !v.startsWith("[CONFIGURAR");
-  const digits = configured(whatsapp) ? whatsapp.replace(/\D/g, "") : null;
-  // dados legais só aparecem quando preenchidos no painel (Etapa 23B) — nunca um valor inventado
-  return { name, whatsappDigits: digits, whatsappUrl: digits ? `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}` : null, email: configured(email) ? email : null,
-    legalName: configured(legalName) ? legalName : null, cnpj: configured(cnpj) ? cnpj : null, address: configured(address) ? address : null };
-}
+/** Texto público de contato/WhatsApp — fonte única em `@/modules/settings/store-contact` (reexportada aqui). */
+export { storeContact } from "@/modules/settings/store-contact";

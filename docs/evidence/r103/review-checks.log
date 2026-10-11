@@ -1,0 +1,22 @@
+=== typecheck (pnpm tsc --noEmit), depois do merge da base 25b7eac
+TSC=0
+=== lint (pnpm lint)
+✖ 5 problems (0 errors, 5 warnings)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+LINT=0
+=== src/modules/after-sales/__tests__/after-sales-model.test.ts (depois do merge da base)
+      Tests  9 passed (9)
+=== tests/db/r103-withdraw-in-transit.test.ts (depois do merge da base)
+      Tests  7 passed (7)
+=== tests/db/r87-guest-orders.test.ts (depois do merge da base)
+      Tests  19 passed (19)
+=== tests/db/r87-delta-review.test.ts (depois do merge da base)
+      Tests  4 passed (4)
+=== tests/db/after-sales.test.ts (depois do merge da base)
+      Tests  10 passed (10)
+=== tests/db/customer-account.test.ts (depois do merge da base)
+      Tests  17 passed (17)
+=== tests/db/stage25-returns.test.ts (depois do merge da base)
+      Tests  20 passed (20)
+=== avisos do lint (0 erros): todos em arquivos que este PR não altera
+src/app/(admin)/admin/pos-venda/actions.ts; src/lib/admin-redirect.ts; src/modules/payments/payments.service.ts

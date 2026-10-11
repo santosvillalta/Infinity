@@ -66,7 +66,8 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
   - nunca pedir que ele pague.
 - **Se o cliente pagar a postagem mesmo assim:** no Checkout Pro, o estorno do pedido não tem como incluir esse valor. O
   ressarcimento é separado, fora do sistema, com revisão humana.
-- A exigência de etiqueta reversa para o lançamento é o **R-105**.
+- Quando houver etiqueta reversa por provedor real, vale o **R-105 (d)**: a etiqueta aberta pela conta precisa respeitar a
+  marca do pedido feito sem conta. Está registrado no `LAUNCH_READINESS.md`.
 - **Estorno:** no Checkout Pro, a única forma de pagamento em produção, o estorno é feito à mão no painel do Mercado Pago (R-45 /
   A-10). O aviso de arrependimento do painel passa a dizer **"valor integral, inclusive o frete pago na compra"**.
 - **Resíduo (estorno pelo sistema):** o teto do estorno de devolução feito pelo sistema (`returnRefundCeiling`) conta só os
@@ -134,7 +135,7 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
 | M-2: a marca usava só a data do pedido; com rastreio, devolução normal recebia o e-mail de desistência | Primeira data entre envio e pedido; só motivos de desistência (testes de modelo e de banco) |
 | M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Para desistência a caminho: "estornar quando voltar" (lado seguro; a coordenação pode vetar) |
 | M-4: quem já recebeu, mas não teve a entrega confirmada, aparece como "a caminho" | Linha "Fale com o atendimento" no formulário; a nota do painel manda conferir o rastreio |
-| M-5: o documento dava como certa uma etiqueta reversa que não existe em produção | Seção do frete reescrita; procedimento na nota da equipe; ligação com o R-105 |
+| M-5: o documento dava como certa uma etiqueta reversa que não existe em produção | Seção do frete reescrita; procedimento na nota da equipe; menção ao R-105 (d) |
 | B-1: asserção afrouxada; faltavam testes | `toEqual` com `beforeDelivery: false`; motivos aceitos; a solicitação existente volta marcada |
 | B-2: texto do R-107 | Corrigido (ajuste manual; também se o A-10 for revertido) |
 | B-3: a nota aparecia em solicitação encerrada | Só enquanto ativa (o selo continua, porque é histórico) |
@@ -152,9 +153,11 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
   - E2E `pos-compra` + `conta`: 16/16;
   - o motivo restrito foi acrescentado ao revisar as capturas e também falhou antes.
 - **Rodada da revisão** (`review-before.log`, `review-after.log`, `review-e2e.log`):
-  - os testes de M-1, M-2 e B-1 falharam no `ecc11da`;
+  - os testes de M-1 e M-2 falharam no `ecc11da`. No M-2, a prova do comportamento é o teste de banco; o de modelo falha também
+    porque a função mudou de assinatura. Os testes do B-1 (motivos aceitos, solicitação existente marcada) são de cobertura e
+    passaram, como esperado;
   - depois: modelo 9/9, R-103 7/7 e as demais suítes iguais;
-  - typecheck e lint limpos;
+  - typecheck e lint limpos (`docs/evidence/r103/review-checks.log`);
   - E2E 16/16.
 - **Capturas** (servidor local de teste, computador e celular):
   - topo do pedido enviado;

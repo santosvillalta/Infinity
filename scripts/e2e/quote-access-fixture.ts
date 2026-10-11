@@ -1,6 +1,6 @@
 /**
  * SEC-01 — apoio do E2E de acesso a orçamento. SÓ banco `_test`, nunca produção.
- * `send <número>`: põe preço nos itens e marca o orçamento como ENVIADO (validade futura) — o que o atendimento faria no
+ * `send <número>`: põe preço nos itens e frete 0 e marca o orçamento como ENVIADO (validade futura) — o que o atendimento faria no
  * painel — para o cliente poder aceitar/recusar. `state <número>`: imprime o estado e quantas respostas foram auditadas.
  */
 import { db } from "@/lib/db";
@@ -15,7 +15,7 @@ async function main() {
   if (mode === "send") {
     for (const i of q.items) await db.quoteItem.update({ where: { id: i.id }, data: { unitPriceCents: 1000, totalCents: 1000 * i.quantity } });
     const total = q.items.reduce((s, i) => s + 1000 * i.quantity, 0);
-    await db.quote.update({ where: { id: q.id }, data: { status: "sent", sentAt: new Date(), totalCents: total, validUntil: new Date(Date.now() + 5 * 86_400_000) } });
+    await db.quote.update({ where: { id: q.id }, data: { status: "sent", sentAt: new Date(), totalCents: total, shippingCents: 0, validUntil: new Date(Date.now() + 5 * 86_400_000) } });   // R-73(e): enviado sempre com frete
   } else if (mode !== "state") throw new Error("modo inválido");
   const [cur, accepted, rejected] = await Promise.all([
     db.quote.findUniqueOrThrow({ where: { id: q.id }, select: { status: true } }),
