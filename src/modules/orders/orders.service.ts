@@ -130,7 +130,9 @@ export async function lockOrder(tx: Tx, orderId: string) {
 /**
  * R-38 — barreira de cumprimento financeiro (mesma função do banco, `order_refund_fulfillment_block`): pagamento LIQUIDANTE
  * estornado/contestado, com estorno concluído e efeitos pendentes, ou com exposição de estorno ≥ valor pago. Cobrança
- * adicional não liquidante não conta. Chamar com o pedido travado.
+ * adicional não liquidante não conta. A função TRAVA a linha do pagamento (`FOR UPDATE`) por instantes, para se serializar
+ * com a reserva de estorno: o serviço chama com o pedido travado; a leitura da página (`orderMoneyAttention`) chama numa
+ * transação curta com limite de espera (baixos parte 3, BAIXA-A do #54).
  */
 export async function refundFulfillmentBlock(tx: Tx | typeof db, orderId: string) {
   const [r] = await tx.$queryRaw<{ v: string | null }[]>`SELECT order_refund_fulfillment_block(${orderId}::uuid) AS v`;
@@ -163,12 +165,18 @@ export async function orderFulfillmentBlocks(tx: Tx | typeof db, orderId: string
  * Topo do pedido no painel ("Próxima ação"): pendências de DINHEIRO com os MESMOS predicados do serviço — as barreiras de
  * expedição (`orderFulfillmentBlocks`), o estorno sem resultado confirmado (`unconfirmedRefundWhere`, o mesmo do filtro
  * "Estorno sem confirmação" da lista) e a cobrança RETIDA do Checkout Pro (`chargeInProgress`, R-89: a mesma regra que não
- * deixa o cliente pagar de novo). Só leitura; nada consulta o Mercado Pago. Formato = entrada de `orderNextStep`.
+ * deixa o cliente pagar de novo). Não grava nada e não consulta o Mercado Pago; a barreira de estorno trava a linha do
+ * pagamento por instantes. Formato = entrada de `orderNextStep`.
  */
 export async function orderMoneyAttention(user: SessionUser, orderId: string) {
   requirePermission(user, "orders.read");
   const [blocks, refundUnconfirmed, charge] = await Promise.all([
-    orderFulfillmentBlocks(db, orderId),
+    // baixos parte 3 (BAIXA-A do #54): transação curta com limite de espera — com a linha do pagamento presa por outra
+    // transação, a página falha (erro) em vez de ficar esperando; nunca mostra "Separar e preparar" por suposição
+    db.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL lock_timeout = '3s'`;   // SET não aceita parâmetro: texto fixo, sem entrada externa
+      return orderFulfillmentBlocks(tx, orderId);
+    }, { timeout: 10_000, maxWait: 5_000 }),
     db.order.count({ where: { id: orderId, refunds: { some: unconfirmedRefundWhere() } } }),
     chargeInProgress(orderId),
   ]);

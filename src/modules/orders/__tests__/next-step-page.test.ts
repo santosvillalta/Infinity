@@ -77,9 +77,10 @@ describe("baixos parte 3 — R-114 (resíduo 2 da conferência do #54): cancelar
 describe("baixos parte 3 — BAIXA-F do #54: Section com anchorId (renderização real)", () => {
   it("o id vai para o TÍTULO, focável (tabIndex=-1); sem anchorId, o título não ganha id nem tabIndex", async () => {
     const { Section } = await import("@/components/admin/ui");
-    const com = renderToStaticMarkup(createElement(Section, { title: "Pagamento", anchorId: "pagamento" }, createElement("p", null, "x")));
+    type SectionProps = React.ComponentProps<typeof Section>;   // os filhos vão como argumento (regra do lint)
+    const com = renderToStaticMarkup(createElement(Section, { title: "Pagamento", anchorId: "pagamento" } as SectionProps, createElement("p", null, "x")));
     expect(com).toMatch(/<h2 id="pagamento" tabindex="-1"[^>]*>Pagamento<\/h2>/);
-    const sem = renderToStaticMarkup(createElement(Section, { title: "Pagamento" }, createElement("p", null, "x")));
+    const sem = renderToStaticMarkup(createElement(Section, { title: "Pagamento" } as SectionProps, createElement("p", null, "x")));
     expect(sem).toMatch(/<h2 class="[^"]*">Pagamento<\/h2>/);
     expect(sem).not.toMatch(/tabindex/);
   });

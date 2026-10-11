@@ -148,8 +148,10 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       </Alert>}
       {canWrite && <div className="mt-3 grid gap-3 md:grid-cols-2">
         {o.status === "awaiting_payment" && !unconfirmed && <form action={cancelAction} className="space-y-1"><H />
-          <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>
-          <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message="Cancelar este pedido? A reserva de estoque será liberada.">Cancelar pedido</ConfirmButton></div></form>}
+          {/* baixos parte 3 (R-114): com cobrança RETIDA (a mesma leitura do topo), cancelar não devolve esse dinheiro */}
+          {money.heldCharge ? <p className="text-xs font-medium text-ad-warning"><b>Cancelar</b> = desistir do pedido e liberar a reserva de estoque. Há uma cobrança retida deste pedido no Mercado Pago (veja o bloco do Mercado Pago): cancelar não devolve esse dinheiro. Se for o caso, devolva pelo painel do Mercado Pago.</p>
+            : <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>}
+          <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message={money.heldCharge ? "Cancelar este pedido? A reserva de estoque será liberada. A cobrança retida no Mercado Pago NÃO é devolvida por aqui." : "Cancelar este pedido? A reserva de estoque será liberada."}>Cancelar pedido</ConfirmButton></div></form>}
         {/* A-10: pagamento do Checkout Pro não tem estorno pela Infinity — só a orientação (o servidor também recusa) */}
         {summary?.refundChannel === "provider_panel" && (payment?.status === "approved" || payment?.status === "partially_refunded") && <CheckoutProRefundNotice />}
         {canRefund && summary && summary.refundChannel === "infinity" && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
