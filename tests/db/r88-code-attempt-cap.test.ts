@@ -220,6 +220,12 @@ describe("R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois
     const cliente = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true } });
     expect(log.entityId).toBe(cliente.id);   // quem foi desbloqueado, pelo id (nunca o e-mail)
     await expect(Auth.clearAccessCodeFailures(email, { operator: "" })).rejects.toThrow();   // sem operador, nada
+    // uso antigo (`<e-mail> [finalidade]`) ou e-mail no lugar do nome: recusado, nada apagado (revisão do delta, achado 3)
+    await expect(Auth.clearAccessCodeFailures(email, { operator: "order_lookup" })).rejects.toThrow();
+    await expect(Auth.clearAccessCodeFailures(email, { operator: email })).rejects.toThrow();
+    expect(await r.verify("123456")).toEqual({ ok: false, reason: "locked" });
+    // com finalidade, os códigos das outras seguem no teto de envio — o script avisa (achado 2a)
+    expect(out.remainingCodes).toBeGreaterThan(0);
   });
 
   it("desbloqueio também libera o teto diário de envio (revisão do PR #34)", async () => {
@@ -332,8 +338,8 @@ describe("R-88 — teto diário de códigos por endereço", () => {
     }
     expect(out[alvo]).toEqual({ status: "unverified", ticketEmail: alvo });
     expect(out[controle]).toEqual({ status: "unverified", ticketEmail: controle });
-    // e nada passa do teto: o alvo tinha 20 (19 + o do orçamento) e o login não emitiu o 21º
-    expect(await db.customerAccessCode.count({ where: { email: alvo } })).toBe(customerAccount.code.maxIssuedPerWindow);
+    // tetos separados (revisão do delta): os códigos de CONTA param em 20, com ou sem o código de orçamento
+    expect(await db.customerAccessCode.count({ where: { email: alvo, purpose: { in: ["verify_email", "password_reset"] } } })).toBe(customerAccount.code.maxIssuedPerWindow);
   });
 
   it("sem oráculo de destinatário pelo login: \"este e-mail é o do orçamento N?\" dá a mesma resposta", async () => {
@@ -349,15 +355,68 @@ describe("R-88 — teto diário de códigos por endereço", () => {
     expect(out[chute]).toEqual({ status: "unverified", ticketEmail: chute });
   });
 
-  it("emissões simultâneas na fronteira do teto não passam de 20", async () => {
-    const email = "r88-fronteira@exemplo.com"; await register(email);
-    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 3; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+  /**
+   * Revisão do delta (achado 1, ALTA): o 1º login ficou igual, mas a partir do 2º o oráculo voltava — com o teto cheio por
+   * códigos de orçamento, o bilhete devolvido não tinha código preso e cada login trocava o token (e o 4º dava `limited`),
+   * enquanto sem orçamento o login reaproveitava. Agora o teto que decide os códigos de CONTA conta só os de conta.
+   */
+  async function loginSequence(email: string) {
+    const out: string[] = []; let ticket: Auth.ConfirmationTicket | undefined;
+    for (let i = 0; i < 4; i++) {
+      Auth.resetCustomerAuthLimitsForTests(IP);   // só o IP: o limite de reenvio por e-mail faz parte do comportamento observado
+      const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket });
+      if (r.status !== "unverified") { out.push(r.status); continue; }
+      out.push(ticket && r.ticket.token === ticket.token ? "reaproveitou" : "novo");
+      ticket = r.ticket;
+    }
+    return out;
+  }
+
+  it("sem oráculo nos logins seguintes: 4 logins carregando o bilhete devolvido dão a MESMA sequência", async () => {
+    const alvo = "r88-seq-alvo@exemplo.com"; const controle = "r88-seq-controle@exemplo.com";
+    const dono = "r88-seq-dest@exemplo.com"; const chute = "r88-seq-chute@exemplo.com";
+    await quoteSent(alvo); const n = await quoteSent(dono);
+    const out: Record<string, string[]> = {};
+    for (const e of [alvo, controle]) {
+      await attackerPrefill(e);
+      reset(e); await Auth.requestQuoteListCode({ email: e }, { ip: IP }); await flush();
+      out[e] = await loginSequence(e);
+    }
+    for (const e of [dono, chute]) {
+      await attackerPrefill(e);
+      reset(e); await Auth.requestQuoteAccessCode({ quoteNumber: n, email: e }, { ip: IP }); await flush();
+      out[e] = await loginSequence(e);
+    }
+    expect(out[alvo]).toEqual(["novo", "reaproveitou", "reaproveitou", "reaproveitou"]);
+    expect(out[controle]).toEqual(out[alvo]);
+    expect(out[dono]).toEqual(out[alvo]);
+    expect(out[chute]).toEqual(out[alvo]);
+  });
+
+  it("tetos separados: códigos de consulta não travam os de conta; os de conta contam no teto das consultas", async () => {
+    const email = "r88-tetos@exemplo.com"; const numero = await guestOrder(email);
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow; i++) { reset(email); await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }); }
     await flush();
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } })).toBe(customerAccount.code.maxIssuedPerWindow);
+    // a conta (o cliente cria agora) ainda recebe o código de confirmação
     reset(email);
-    await Promise.all(Array.from({ length: 6 }, () => Auth.requestPasswordReset({ email }, { ip: IP })));
-    // o limite em memória de "pedir" é de 3 a cada 15 min; zera e dispara de novo para forçar a corrida no banco
+    const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
+    if (s.status !== "sent") throw new Error("cadastro falhou");
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "verify_email" } })).toBe(1);
+    // e a consulta continua no teto (conta tudo)
+    reset(email); await Auth.requestOrderLookupCode({ email, orderNumber: numero }, { ip: IP }); await flush();
+    expect(await db.customerAccessCode.count({ where: { email, purpose: "order_lookup" } })).toBe(customerAccount.code.maxIssuedPerWindow);
+  });
+
+  it("emissões simultâneas na fronteira do teto não passam de 20", async () => {
+    const email = "r88-fronteira@exemplo.com"; await register(email);   // 1 código de confirmação
+    for (let i = 0; i < customerAccount.code.maxIssuedPerWindow - 2; i++) { reset(email); await Auth.requestPasswordReset({ email }, { ip: IP }); }
+    await flush();
+    expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow - 1);   // 19
+    // 3 pedidos simultâneos (o limite em memória deixa passar 3) disputam UMA vaga no banco
     reset(email);
-    await Promise.all(Array.from({ length: 6 }, () => { reset(email); return Auth.requestPasswordReset({ email }, { ip: IP }); }));
+    await Promise.all(Array.from({ length: 3 }, () => Auth.requestPasswordReset({ email }, { ip: IP })));
     await flush();
     expect(await db.customerAccessCode.count({ where: { email } })).toBe(customerAccount.code.maxIssuedPerWindow);
   });
@@ -394,8 +453,15 @@ describe("R-88 — login de conta não confirmada não emite código a cada vez"
       expect(r.status).toBe("unverified");
       if (r.status === "unverified") expect(r.ticket.token).not.toBe(s.ticket.token);
     }
-    // o código preso ao bilhete original vence: o login no mesmo navegador emite outro
-    await db.customerAccessCode.updateMany({ where: { email, purpose: "verify_email" }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  });
+
+  it("bilhete com o código VENCIDO (e ainda o último emitido): o login no mesmo navegador emite outro", async () => {
+    const email = "r88-bilhete-vencido@exemplo.com"; reset(email);
+    const s = await Auth.signUp({ name: "Cliente R88", email, password: SENHA, confirm: SENHA }, { ip: IP });
+    if (s.status !== "sent") throw new Error("cadastro falhou");
+    await flush();
+    const vivo = await db.customerAccessCode.findFirstOrThrow({ where: { email, purpose: "verify_email", consumedAt: null } });
+    await db.customerAccessCode.update({ where: { id: vivo.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     Auth.resetCustomerAuthLimitsForTests(IP, email);
     const r = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: s.ticket });
     expect(r.status === "unverified" && r.ticket.token !== s.ticket.token).toBe(true);

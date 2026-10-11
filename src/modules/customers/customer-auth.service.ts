@@ -37,7 +37,8 @@ const nameSchema = z.string().trim().min(2).max(120);
 /** senha como veio (sem trim: espaços contam); o teto evita Argon2id sobre entradas gigantes */
 const rawPassword = (v: unknown) => (typeof v === "string" && v.length <= C.password.maxLength * 4 ? v : "");
 
-export type Purpose = "order_lookup" | "verify_email" | "password_reset" | "quote_access" | "quote_list";
+export const PURPOSES = ["order_lookup", "verify_email", "password_reset", "quote_access", "quote_list"] as const;
+export type Purpose = (typeof PURPOSES)[number];
 export type RequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "order" } | { status: "limited" };
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
 export type Session = { token: string; expiresAt: Date };
@@ -129,13 +130,17 @@ async function wrongWithoutCode(email: string, purpose: Purpose): Promise<"inval
 }
 /**
  * Desbloqueio ANTECIPADO (operação, `pnpm ops:unlock-codes`): só com pedido do próprio cliente (WhatsApp) e conferência de
- * identidade. Apaga as tentativas erradas E os códigos já emitidos do e-mail (de uma finalidade ou de todas) — assim libera
- * também o teto diário de envio, e nenhum código antigo continua valendo. Auditado com o operador e o id do cliente (se
- * houver conta), nunca com o e-mail.
+ * identidade. Apaga as tentativas erradas E os códigos já emitidos do e-mail (de uma finalidade ou de todas) — nenhum código
+ * antigo continua valendo. O teto diário de ENVIO só fica livre sem finalidade (com finalidade, os códigos das outras seguem
+ * contando: `remainingCodes`). Apagar os `verify_email` encerra o cadastro em andamento: o cliente entra com a senha (recebe
+ * código novo) ou refaz o cadastro. Auditado com o operador e o id do cliente (se houver conta), nunca com o e-mail.
  */
 export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: Purpose; operator: string }) {
   const email = emailSchema.parse(rawEmail);
-  const operator = z.string().trim().min(1).max(80).parse(o.operator);
+  // revisão do delta do PR #34 (achado 3): o uso antigo (`<e-mail> [finalidade]`) punha a finalidade no lugar do operador
+  const operator = z.string().trim().min(1).max(80)
+    .refine((v) => !(PURPOSES as readonly string[]).includes(v) && !v.includes("@"), "operador inválido: o nome de quem atendeu (nunca uma finalidade nem um e-mail)")
+    .parse(o.operator);
   const subject = failureSubject(email); const purpose = o.purpose;
   return db.$transaction(async (tx) => {
     await lockIssueScope(tx, email);
@@ -146,7 +151,8 @@ export async function clearAccessCodeFailures(rawEmail: string, o: { purpose?: P
     const customer = await tx.customer.findUnique({ where: { email }, select: { id: true } });
     await audit({ actorType: "system", action: "customer.access_codes_unlocked", entityType: "customer", entityId: customer?.id ?? null,
       after: { operator, purpose: purpose ?? "all", deletedFailures, deletedCodes } }, tx);
-    return { deletedFailures, deletedCodes };
+    const remainingCodes = await tx.customerAccessCode.count({ where: { email, createdAt: { gt: new Date(Date.now() - C.code.capWindowHours * 3_600_000) } } });
+    return { deletedFailures, deletedCodes, remainingCodes };
   });
 }
 /** Limpeza diária (worker): a janela é de 24 h; linhas com mais de 2 dias não servem para nada. */
@@ -157,8 +163,8 @@ export async function purgeAccessCodeFailures() {
 /**
  * Emite um código (invalida os anteriores do mesmo e-mail/finalidade) e envia por e-mail. R-88: não emite (nem envia) se o
  * (e-mail, finalidade) está no teto de erradas (`locked`) ou se o endereço já recebeu `maxIssuedPerWindow` códigos na janela
- * (`capped`). NINGUÉM mostra `capped`: o teto soma todas as finalidades, inclusive códigos de orçamento e pedido, que só
- * existem quando há orçamento/pedido — mostrar "limitado" revelaria isso (revisão do PR #34, achado 1). Sem emitir, a
+ * (`capped`). NINGUÉM mostra `capped` (telas neutras e login respondem igual), e o teto dos códigos de CONTA não enxerga os de
+ * pedido/orçamento, que só existem quando há pedido/orçamento (revisão do PR #34, achado 1, e do delta). Sem emitir, a
  * transação ainda grava e apaga uma marca (como a validação uniforme do SEC-01): o commit espera o flush do WAL do mesmo jeito.
  */
 async function issueCode(email: string, purpose: Purpose, o: { orderId?: string; orderNumber?: string; quoteId?: string; quoteNumber?: string; binding?: string; pendingPasswordHash?: string } = {}): Promise<"issued" | "locked" | "capped"> {
@@ -168,8 +174,15 @@ async function issueCode(email: string, purpose: Purpose, o: { orderId?: string;
     await lockIssueScope(tx, email);
     await lockCodeScope(tx, email, purpose);
     const locked = await wrongCapReached(tx, email, purpose);
-    const [issued] = await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
-      WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
+    // Revisão do delta do PR #34 (achado 1, ALTA): códigos de CONTA (confirmar e-mail, redefinir senha) contam só os de conta —
+    // os de pedido/orçamento só existem quando há pedido/orçamento, e quem sabe a senha de uma conta não confirmada veria a
+    // diferença nos logins seguintes. Códigos de consulta contam todos (o envio total fica em até 2 × o teto por endereço).
+    const account = purpose === "verify_email" || purpose === "password_reset";
+    const [issued] = account
+      ? await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
+          WHERE email = ${email} AND purpose IN ('verify_email', 'password_reset') AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`
+      : await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM customer_access_codes
+          WHERE email = ${email} AND created_at > now() - (${C.code.capWindowHours}::int * interval '1 hour')`;
     if (locked || issued!.n >= C.code.maxIssuedPerWindow) {
       const [mark] = await tx.$queryRaw<{ id: bigint }[]>`INSERT INTO access_code_verify_marks DEFAULT VALUES RETURNING id`;
       await tx.$executeRaw`DELETE FROM access_code_verify_marks WHERE id = ${mark!.id}`;
@@ -285,7 +298,9 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
         consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
       if (live) return { status: "unverified", ticket: { token: t.token, email: email.data, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } };
     }
-    // outro navegador (o código anterior está preso ao que o pediu): novo código, com o limite de reenvio por e-mail
+    // sem código vivo preso a ESTE navegador (outro navegador, código vencido/usado ou não emitido no teto): novo código, com
+    // o limite de reenvio por e-mail. O teto que decide aqui só conta códigos de conta (`issueCode`), que quem sabe a senha
+    // já conhece — a sequência de logins não revela pedido nem orçamento (revisão do delta do PR #34, achado 1)
     if (!L.resendEmail.hit(K.resendEmail(email.data)).allowed) return { status: "limited" };
     const ticket = newTicket(email.data);
     const issued = await issueCode(email.data, "verify_email", { binding: sessionTokenHash(ticket.token), pendingPasswordHash: c.passwordHash });

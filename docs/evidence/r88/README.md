@@ -16,3 +16,10 @@ referência. Caminhos locais trocados por `<repo>`.
   "sem oráculo pelo login" (A1/A2 da sonda do revisor: `limited` × `unverified`) e os dois do desbloqueio (operador/cliente
   na auditoria; liberar o teto de envio). Os outros 5 testes novos já passavam (comportamento correto, sem prova antes).
 - `review-after.log`: depois da correção → **21/21**.
+
+## Revisão do delta `c8b077b..0ce6c26` (achado 1, ALTA, e testes pedidos)
+- `delta-before.log`: o arquivo de teste atualizado rodando no `0ce6c26` → **2 falhas**: "sem oráculo nos logins seguintes"
+  (4 logins carregando o bilhete devolvido; o alvo troca o bilhete a cada login) e "tetos separados" (códigos de consulta
+  travavam o código de confirmação). Os testes reescritos do achado 6 ("bilhete vencido", "fronteira") já passavam
+  (comportamento correto; agora provam o que dizem).
+- `delta-after.log`: depois da correção (tetos separados) e dos BAIXA 2 e 3 (desbloqueio) → **24/24**.
