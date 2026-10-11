@@ -5,7 +5,7 @@
 > PR dos baixos, parte 2a, da fila da coordenação (11/10/2026). Base: `main` (`71e129e`). Reúne as BAIXAs pendentes das revisões
 > dos PRs já integrados (#33, #36, #37, #47) e o B7. Nada muda na tela.
 >
-> Ficam para a parte 2b, com capturas e o "sim" do dono: os textos de painel do R-101 e os itens A/E do #36. Ficam para depois do
+> Ficam para a parte 2b, com capturas e o "sim" do dono: os textos de painel do R-101 e o item A do #36 (o E já estava corrigido na `main`). Ficam para depois do
 > merge dos PRs de origem: R-105, R-107, R-108 e as BAIXAs de #43, #48, #49 e #51.
 
 ## B7 — abrir o orçamento no painel gravava o total fora da trava (revisão do PR #37, BAIXA-2)
@@ -25,8 +25,13 @@
 **Impacto e rollback.**
 - Sem migration e sem mudança de tela; o painel continua mostrando os totais calculados.
 - Rollback: reverter o PR.
-- Conflito previsto com o #43 (R-102), que também mexe nesse cálculo (`computeQuoteTotals`): quem fizer o merge mantém a leitura
-  sem gravação.
+- Conflito previsto com o #43 (R-102), em `quotes.service.ts` e no `RISK_REGISTER.md`. No merge: o `getQuote` passa a usar o
+  `computeQuoteTotals` do #43, SEM gravar, e a `quoteTotals` deste PR é apagada (uma conta só).
+- Riscos residuais, sem movimento de dinheiro:
+  - se o processo cair entre criar o orçamento e recalcular, o total gravado fica vazio até a próxima edição ou o envio;
+  - o `getQuote` lê sem transação, então durante uma edição a tela pode mostrar uma mistura por um instante.
+- Problema anterior registrado: **R-109** (LOW). O desconto gravado pode passar do subtotal na tela do cliente; nada é cobrado a
+  mais.
 
 ## Revisão do PR #33 (bloqueios de produção)
 1. O Auth.js lê o `AUTH_SECRET` cru; o `config/env.ts` usa o aparado. Corrigido o comentário (`runtime-env.ts`) e a tabela do
@@ -37,7 +42,8 @@
    cada prova isolada.
 4. Itens 7 a 9 do PR #33 sem ID: ficam com a coordenação (fila do `CURRENT_STATE.md`).
 5. "Container `tools`" e o qualificador do R-86: ficam com a coordenação (`CURRENT_STATE.md` e `LAUNCH_READINESS.md`).
-6. O teste do R-52 usa segredo de teste aleatório (itens 7 e 8).
+6. O teste do R-52 usa segredo de teste aleatório (item 7; numeração da revisão do delta do #33). O item 8 está só em parte: os
+   segredos fixos de `production-blockers.test.ts` e `ops.test.ts` continuam e ficam como resíduo do R-85.
 
 ## Revisão do PR #36 (R-90)
 - B (texto do R-101), D (teste do "Mercado Pago fora") e E (README da evidência) já estavam corrigidos na `main`.
@@ -58,4 +64,6 @@
 ## Cenários de falha (regra do dono)
 - **Concorrência (B7):** abrir a página não grava. A corrida entre "abrir" e "salvar" deixa de existir; "salvar × salvar"
   continua serializado pela trava.
-- **Resposta perdida, clique duplo, provedor fora, acesso de outra pessoa:** sem mudança.
+- **Duplicidade e clique duplo:** abrir a página várias vezes não grava nada. As edições continuam idempotentes como antes.
+- **Atraso:** sem efeito, porque abrir a página não depende de prazo.
+- **Resposta perdida, provedor fora, acesso de outra pessoa:** sem mudança.

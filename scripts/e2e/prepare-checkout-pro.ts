@@ -7,7 +7,7 @@
  *   --create-mode ok|exec_timeout|lost_before|not_sent
  *                                   falha injetada na PRÓXIMA criação de preferência do gateway de teste
  *   --state <orderId>               { orderStatus, payments[], sessions[], createCalls } para as asserções
- *   --elapse <orderId>              a sessão mais recente do pedido passa a "prazo vencido" (fato de relógio; o painel não
+ *   --elapse <orderId>              a sessão ABERTA mais recente do pedido passa a "prazo vencido" (fato de relógio; o painel não
  *                                   pode mandar cancelar pedido já pago — revisão do PR #36, BAIXA-C)
  *   --stuck-refund <orderId>        estorno `unknown` SEM id do gateway, de 2 h atrás (como o POST recusado com 401 da
  *                                   homologação local, A-5) no pagamento do pedido → { refundId }. Só dado de TESTE.

@@ -206,10 +206,9 @@ export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null 
 }
 
 /**
- * Recalcula os totais SEMPRE no servidor: soma dos itens com preço, menos desconto, mais frete informado.
- * Item sem preço mantém o orçamento como "incompleto" (total parcial mais o que falta precificar).
+ * Totais do orçamento SEM gravar, SEMPRE no servidor: soma dos itens com preço, menos desconto, mais frete informado. Item sem
+ * preço mantém o orçamento como "incompleto" (total parcial mais o que falta precificar). Leitura do painel (B7).
  */
-/** Totais do orçamento SEM gravar (a mesma conta do `recalcQuote`) — leitura do painel (B7). */
 function quoteTotals(quote: { discountCents: number; shippingCents: number | null; items: { unitPriceCents: number | null; quantity: number }[] }) {
   let subtotal = 0; let pending = 0;
   for (const i of quote.items) {
@@ -221,6 +220,7 @@ function quoteTotals(quote: { discountCents: number; shippingCents: number | nul
   return { subtotalCents: subtotal, discountCents: discount, shippingCents: quote.shippingCents ?? 0, totalCents: pending > 0 ? null : total, pendingItems: pending };
 }
 
+/** Recalcula e GRAVA os totais (itens e orçamento) — chamado pelas edições, sob a trava do orçamento. */
 export async function recalcQuote(quoteId: string, tx: Prisma.TransactionClient | typeof db = db) {
   const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { items: true } });
   if (!quote) throw new NotFoundError("Orçamento");

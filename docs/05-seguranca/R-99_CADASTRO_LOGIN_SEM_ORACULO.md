@@ -75,7 +75,7 @@ A sugestão era o login conferir também a senha pendente do código de confirma
 - Telas e textos.
 - As mensagens do e-mail novo ("enviamos um código", depois "Falta confirmar"). O que muda é QUANDO o "Falta confirmar"
   aparece: como nos outros casos, só com a senha do último cadastro e só por 60 min. Sem confirmar a tempo, ou depois de um 2º
-  cadastro, a 1ª senha passa a dar "E-mail ou senha inválidos" (ver o efeito acima) (2ª conferência do delta, BAIXA-M).
+  cadastro, a 1ª senha passa a dar "E-mail ou senha inválidos" (ver o efeito em "Impacto", abaixo) (2ª conferência do delta, BAIXA-M).
 - O cadastro, que continua respondendo igual em todos os casos.
 - Os tetos do R-88. O limite de reenvio é o mesmo (3 a cada 15 min), mas agora conta todo login que dá "Falta confirmar";
   antes, o reaproveitamento não contava.
@@ -180,8 +180,8 @@ seguia valendo depois do prazo. Todos passam depois (`y-after.log`).
 
 **2ª conferência do delta (SHA `a7696a0`): PODE SEGUIR.** A ALTA-A está fechada, e as condições da coordenação foram
 cumpridas. As BAIXAs entraram no mesmo PR:
-- **G:** a conta não confirmada antiga, criada com senha antes da (Y), virou um 5º caso (`legado`) em todos os testes que
-  comparam os casos. Há também um teste completo da dona antiga: ela entra, confirma e entra de novo.
+- **G:** a conta não confirmada antiga, criada com senha antes da (Y), virou um 5º caso (`legado`) nas comparações de sequência e no teste de custo
+  (o teste da MÉDIA-3 compara só e-mail novo × conta). Há também um teste completo da dona antiga: ela entra, confirma e entra de novo.
 - **H:** textos deste documento e um comentário do serviço.
 - **I:** teste da corrida de dois cadastros simultâneos do e-mail novo. A corrida da BAIXA-B (a 10ª errada entre a
   conferência e a emissão) não tem teste determinístico; está correta por leitura e por construção, porque o resultado da
