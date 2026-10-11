@@ -5,7 +5,8 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { addImage, updateProduct } from "@/modules/products/products.service";
+import { publishAsLegacy } from "./helpers/legacy-publish";
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { catalogListing } from "@/modules/catalog/catalog.service";
 import { FORBIDDEN_PUBLIC_KEYS } from "@/modules/products/products.public-repo";
@@ -24,7 +25,7 @@ async function publish(sku: string, priceCents: number) {
   await addImage(admin, p.id, { url: `/uploads/${p.id}.jpg`, alt: "foto" });
   await updateProduct(admin, p.id, { weightGrams: 100, heightMm: 10, widthMm: 100, lengthMm: 100 });
   await recordMovement(admin, { productId: p.id, type: "in_", quantity: STOCK });
-  await setProductStatus(admin, p.id, "active");
+  await publishAsLegacy(admin, p.id);                                            // marca provisória = dado anterior à regra
   ids[sku] = p.id;
 }
 async function setAttr(sku: string, slug: string, v: { text?: string; num?: number }) {

@@ -1,0 +1,381 @@
+# ANTES da correção (PR #54, MÉDIA-1/BAIXA-1/3/4) — testes novos escritos antes do código; head 350f606 + testes
+# vitest um arquivo por vez (--no-file-parallelism --testTimeout=30000 --hookTimeout=60000), banco _test local
+== src/modules/orders/__tests__/next-step.test.ts (15:15:28)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/modules/orders/__tests__/next-step.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > segue a Operação de hoje e leva à seção certa
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > aguardando pagamento: só informa (sem botão que leve a cobrar de novo)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > lado seguro: exceção, pagamento não confirmado e cancelamento pedido vêm antes de preparar/expedir
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > pedido encerrado: sem próxima ação
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > a Operação de hoje continua com os mesmos textos (fonte única)
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > cobrança RETIDA: no pedido aguardando não é 'Aguardar pagamento'; no pago não é 'Separar e preparar'
+   → expected { label: 'Aguardar pagamento', …(1) } to deeply equal { …(2) }
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > disputa aberta ou cobrança que deixou de passar na conferência: nunca 'Separar e preparar' nem 'Marcar como enviado'
+   → expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > estorno sem resultado confirmado: nunca 'Separar e preparar', 'Registrar expedição' nem 'Marcar como enviado'
+   → expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > barreira de estorno do R-38: vale no pedido pago ou em preparação (onde barra); no estornado não pede nada
+   → expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > ordem: exceção e pagamento não confirmado primeiro; disputa antes da retida; dinheiro antes do cancelamento pedido
+   → expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+ × src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > BAIXA-3: o nome acessível do botão diz que ele leva à seção (o texto visível vem primeiro)
+   → nextStepLinkLabel is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > cobrança RETIDA: no pedido aguardando não é 'Aguardar pagamento'; no pago não é 'Separar e preparar'
+AssertionError: expected { label: 'Aguardar pagamento', …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+-   "label": "Conferir a cobrança retida no Mercado Pago",
+-   "target": "mercadopago",
++   "label": "Aguardar pagamento",
++   "target": null,
+  }
+
+ ❯ src/modules/orders/__tests__/next-step.test.ts:53:86
+     51| 
+     52|   it("cobrança RETIDA: no pedido aguardando não é 'Aguardar pagamento'…
+     53|     expect(orderNextStep({ ...base, status: "awaiting_payment", heldCh…
+       |                                                                                      ^
+     54|     expect(orderNextStep({ ...base, status: "paid", heldCharge: true }…
+     55|     // dinheiro possivelmente recebido em pedido já cancelado: antes n…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > disputa aberta ou cobrança que deixou de passar na conferência: nunca 'Separar e preparar' nem 'Marcar como enviado'
+AssertionError: expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+-   "label": "Resolver a disputa no Mercado Pago",
+-   "target": "mercadopago",
++   "label": "Separar e preparar",
++   "target": "situacao",
+  }
+
+ ❯ src/modules/orders/__tests__/next-step.test.ts:60:89
+     58| 
+     59|   it("disputa aberta ou cobrança que deixou de passar na conferência: …
+     60|     expect(orderNextStep({ ...base, status: "paid", chargeBlock: "prov…
+       |                                                                                         ^
+     61|     expect(orderNextStep({ ...base, status: "preparing", hasShipment: …
+     62|     expect(orderNextStep({ ...base, status: "delivered", chargeBlock: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > estorno sem resultado confirmado: nunca 'Separar e preparar', 'Registrar expedição' nem 'Marcar como enviado'
+AssertionError: expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+-   "label": "Conferir o estorno sem resultado confirmado",
+-   "target": "pagamento",
++   "label": "Separar e preparar",
++   "target": "situacao",
+  }
+
+ ❯ src/modules/orders/__tests__/next-step.test.ts:67:81
+     65| 
+     66|   it("estorno sem resultado confirmado: nunca 'Separar e preparar', 'R…
+     67|     expect(orderNextStep({ ...base, status: "paid", refundUnconfirmed:…
+       |                                                                                 ^
+     68|     expect(orderNextStep({ ...base, status: "preparing", refundUnconfi…
+     69|     expect(orderNextStep({ ...base, status: "preparing", hasShipment: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > barreira de estorno do R-38: vale no pedido pago ou em preparação (onde barra); no estornado não pede nada
+AssertionError: expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+-   "label": "Conferir o estorno antes de expedir",
+-   "target": "pagamento",
++   "label": "Separar e preparar",
++   "target": "situacao",
+  }
+
+ ❯ src/modules/orders/__tests__/next-step.test.ts:74:95
+     72| 
+     73|   it("barreira de estorno do R-38: vale no pedido pago ou em preparaçã…
+     74|     expect(orderNextStep({ ...base, status: "paid", refundBlock: "refu…
+       |                                                                                               ^
+     75|     expect(orderNextStep({ ...base, status: "preparing", hasShipment: …
+     76|     expect(orderNextStep({ ...base, status: "refunded", refundBlock: "…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > ordem: exceção e pagamento não confirmado primeiro; disputa antes da retida; dinheiro antes do cancelamento pedido
+AssertionError: expected { label: 'Separar e preparar', …(1) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+-   "label": "Resolver a disputa no Mercado Pago",
+-   "target": "mercadopago",
++   "label": "Separar e preparar",
++   "target": "situacao",
+  }
+
+ ❯ src/modules/orders/__tests__/next-step.test.ts:82:116
+     80|     expect(orderNextStep({ ...base, openExceptions: 1, heldCharge: tru…
+     81|     expect(orderNextStep({ ...base, status: "awaiting_payment", paymen…
+     82|     expect(orderNextStep({ ...base, chargeBlock: "provider_dispute", h…
+       |                                                                                                                    ^
+     83|     expect(orderNextStep({ ...base, status: "preparing", refundUnconfi…
+     84|     expect(orderNextStep({ ...base, status: "preparing", heldCharge: t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > BAIXA-3: o nome acessível do botão diz que ele leva à seção (o texto visível vem primeiro)
+TypeError: nextStepLinkLabel is not a function
+ ❯ src/modules/orders/__tests__/next-step.test.ts:88:12
+     86| 
+     87|   it("BAIXA-3: o nome acessível do botão diz que ele leva à seção (o t…
+     88|     expect(nextStepLinkLabel({ label: "Separar e preparar", target: "s…
+       |            ^
+     89|     expect(nextStepLinkLabel({ label: dispute.label, target: "mercadop…
+     90|     expect([...NEXT_STEP_TARGETS].sort()).toEqual(["excecoes", "expedi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 5 passed (11)
+   Start at  15:15:37
+   Duration  1.98s (transform 147ms, setup 115ms, collect 117ms, tests 19ms, environment 0ms, prepare 1.06s)
+
+== status=1 (15:15:40)
+== tests/db/order-next-step-money.test.ts (15:15:44)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/order-next-step-money.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 1 recebido
+
+ × tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento' 496ms
+   → orderMoneyAttention is not a function
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+ × tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira 546ms
+   → orderMoneyAttention is not a function
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+ × tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar' 579ms
+   → orderMoneyAttention is not a function
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+ × tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela 909ms
+   → orderMoneyAttention is not a function
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+ × tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos 644ms
+   → orderMoneyAttention is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento'
+TypeError: orderMoneyAttention is not a function
+ ❯ tests/db/order-next-step-money.test.ts:58:18
+     56|     expect((await orderOf(o.orderId)).status).toBe("awaiting_payment");
+     57|     expect(await CS.chargeInProgress(o.orderId)).toBe("held");        …
+     58|     expect(await orderMoneyAttention(admin, o.orderId)).toMatchObject(…
+       |                  ^
+     59|     expect(await topOf(o.orderId)).toEqual({ label: "Conferir a cobran…
+     60|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+TypeError: orderMoneyAttention is not a function
+ ❯ tests/db/order-next-step-money.test.ts:68:18
+     66|     fake.set(id, { status: "in_mediation" }); await webhook(id);
+     67|     expect((await orderOf(o.orderId)).status).toBe("paid");
+     68|     expect(await orderMoneyAttention(admin, o.orderId)).toMatchObject(…
+       |                  ^
+     69|     expect(await topOf(o.orderId)).toEqual({ label: "Resolver a disput…
+     70|     await expect(changeOrderStatus(admin, o.orderId, "preparing")).rej…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+TypeError: orderMoneyAttention is not a function
+ ❯ tests/db/order-next-step-money.test.ts:87:20
+     85|     it("parcial: manda conferir o estorno, nunca 'Separar e preparar'"…
+     86|       const o = await paidWithUnknownRefund(() => 700);
+     87|       expect(await orderMoneyAttention(admin, o.orderId)).toMatchObjec…
+       |                    ^
+     88|       expect(await topOf(o.orderId)).toEqual({ label: "Conferir o esto…
+     89|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+TypeError: orderMoneyAttention is not a function
+ ❯ tests/db/order-next-step-money.test.ts:92:20
+     90|     it("pode ter devolvido tudo: a barreira do R-38 aparece na leitura…
+     91|       const o = await paidWithUnknownRefund((total) => total);
+     92|       expect(await orderMoneyAttention(admin, o.orderId)).toMatchObjec…
+       |                    ^
+     93|       expect(await topOf(o.orderId)).toEqual({ label: "Conferir o esto…
+     94|       await expect(changeOrderStatus(admin, o.orderId, "preparing")).r…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+TypeError: orderMoneyAttention is not a function
+ ❯ tests/db/order-next-step-money.test.ts:101:18
+     99|     const o = await opened();
+    100|     await webhook(fake.pay(o.pref));
+    101|     expect(await orderMoneyAttention(admin, o.orderId)).toEqual({ held…
+       |                  ^
+    102|     expect(await topOf(o.orderId)).toEqual({ label: "Separar e prepara…
+    103|     const semPermissao: SessionUser = { ...admin, id: "00000000-0000-4…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  15:15:45
+   Duration  13.97s (transform 2.08s, setup 35ms, collect 6.89s, tests 6.61s, environment 0ms, prepare 144ms)
+
+== status=1 (15:16:00)
+== tests/db/account-order-photos.test.ts (15:16:00)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/account-order-photos.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/account-order-photos.test.ts
+[e-mail:dev] para=dona.foto@exemplo.com assunto=Pedido 1 recebido
+
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > lista (Meus pedidos e Minha conta) e detalhe: foto principal atual, com a categoria para a ilustração
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > nenhum CAMPO de id sai (do produto ou da imagem); a URL é a pública da vitrine, que já contém o caminho da foto
+stdout | tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > pedido feito SEM entrar na conta (R-87): mostra a foto na conta; endereço e afins continuam escondidos
+[e-mail:dev] para=dona.foto@exemplo.com assunto=Pedido 2 recebido
+
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > pedido feito SEM entrar na conta (R-87): mostra a foto na conta; endereço e afins continuam escondidos
+ ✓ tests/db/account-order-photos.test.ts > foto dos produtos nos pedidos do cliente > sem foto: url nula (a tela mostra a ilustração pela categoria); pedido de outra pessoa continua inacessível
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:16:01
+   Duration  10.51s (transform 1.56s, setup 33ms, collect 5.79s, tests 4.26s, environment 0ms, prepare 136ms)
+
+== status=0 (15:16:12)
+
+# next-step-page.test.ts (reorganizado para cada caso aparecer: import do componente no beforeAll)
+== src/modules/orders/__tests__/next-step-page.test.ts (15:16:33)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | src/modules/orders/__tests__/next-step-page.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ × src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > a próxima ação é calculada depois do Promise.all, com as pendências de dinheiro do serviço
+   → expected -1 to be greater than 5037
+ × src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > cada destino do botão existe na página como alvo focável (título da seção ou a própria seção)
+   → NEXT_STEP_TARGETS is not iterable
+ ↓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > com permissão de mudar o pedido: link para a seção, com nome acessível que diz que só leva até lá
+ ↓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > sem permissão de mudar o pedido (sem orders.status): só o texto, sem link
+ ↓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > 'Aguardar pagamento' só informa, mesmo com permissão; pedido encerrado sem nada
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction)
+Error: Cannot find module '@/components/admin/next-step-action' imported from '<repo>/src/modules/orders/__tests__/next-step-page.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ src/modules/orders/__tests__/next-step-page.test.ts:43:49
+     41|   type Mod = typeof import("@/components/admin/next-step-action");
+     42|   let NextStepAction: Mod["NextStepAction"];
+     43|   beforeAll(async () => { ({ NextStepAction } = await import("@/compon…
+       |                                                 ^
+     44|   const html = (step: Parameters<Mod["NextStepAction"]>[0]["step"], ca…
+     45| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { code: 'ERR_MODULE_NOT_FOUND' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > a próxima ação é calculada depois do Promise.all, com as pendências de dinheiro do serviço
+AssertionError: expected -1 to be greater than 5037
+ ❯ src/modules/orders/__tests__/next-step-page.test.ts:25:19
+     23|     const step = page.indexOf("orderNextStep(");
+     24|     expect(all).toBeGreaterThan(0);
+     25|     expect(money).toBeGreaterThan(all);
+       |                   ^
+     26|     expect(step).toBeGreaterThan(money);
+     27|     expect(page).toMatch(/orderNextStep\(\{[^)]*\.\.\.money \}\)/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > cada destino do botão existe na página como alvo focável (título da seção ou a própria seção)
+TypeError: NEXT_STEP_TARGETS is not iterable
+ ❯ src/modules/orders/__tests__/next-step-page.test.ts:31:21
+     29| 
+     30|   it("cada destino do botão existe na página como alvo focável (título…
+     31|     for (const t of NEXT_STEP_TARGETS) {
+       |                     ^
+     32|       const anchored = new RegExp(`anchorId="${t}"`).test(page);
+     33|       const own = new RegExp(`id=(?:"${t}"|\\{[^}]*"${t}")[^>]*tabInde…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 skipped (5)
+   Start at  15:16:35
+   Duration  556ms (transform 60ms, setup 37ms, collect 106ms, tests 11ms, environment 0ms, prepare 152ms)
+
+== status=1 (15:16:35)

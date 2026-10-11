@@ -5,6 +5,8 @@ import { orderItemPreviews } from "@/modules/orders/order-thumbs";
 import { OrderProducts } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
 import { civilDayBounds } from "@/lib/dates";
+import { DateShortcutNav } from "@/components/admin/date-shortcut-nav";
+import { periodHref } from "@/components/admin/date-shortcuts";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
@@ -20,8 +22,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const dataOk = (s?: string) => { if (!s) return true; try { civilDayBounds(s); return true; } catch { return false; } };
   const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
   const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
+  // filtros da tela que os atalhos de período e a paginação mantêm (só valores conhecidos vão para os links)
+  const keep = { q: sp.q, status: sp.status, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined };
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
-    listOrders(user, { q: sp.q, status: sp.status, from, to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),
+    listOrders(user, { ...keep, from, to, page: sp.page }),
     orderCounters(user),
   ]);
   const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
@@ -45,6 +49,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <FilterTabs current={sp.status}
       items={[{ label: "Todos", href: "/admin/pedidos" },
         ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
+    {/* atalhos de período (dias de Brasília; o serviço interpreta as datas); o formulário abaixo continua para qualquer intervalo */}
+    <DateShortcutNav path="/admin/pedidos" keep={keep} from={from} to={to} allLabel="Todo o período" />
     <form><Toolbar>
       <FieldLabel label="Buscar" className="w-full max-w-xs"><Input name="q" defaultValue={sp.q} placeholder="Número, cliente, e-mail ou código" /></FieldLabel>
       {sp.status && <input type="hidden" name="status" value={sp.status} />}
@@ -67,6 +73,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     {items.length === 0 && <EmptyState title="Nenhum pedido por aqui"
       description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
     </Card>
-    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}${sp.estorno === "sem_confirmacao" ? "&estorno=sem_confirmacao" : ""}${sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? `&pagamento=${sp.pagamento}` : ""}&page=${n}`} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
+    {/* a paginação leva o período (De / Até válidos) e os outros filtros — antes a página 2 perdia o período */}
+    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={periodHref("/admin/pedidos", { from, to }, { ...keep, page: String(n) })} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
   </div>);
 }

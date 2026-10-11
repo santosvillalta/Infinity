@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
-import { listProducts, productListOverview } from "@/modules/products/products.service";
+import { listProducts, productListOverview, visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
 import { ProductThumb } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
@@ -47,7 +47,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <ProductThumb thumb={{ url: img?.url ?? null, categoryName: p.category?.name ?? null }} />
                 <span className="min-w-0"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
-                {p.needsReview && <Badge tone="warning">Revisar</Badge>}
+                {(() => { const prov = visiblePlaceholders({ name: p.name, shortDescription: p.shortDescription, technicalHtml: p.technicalHtml, warrantyText: p.warrantyText,
+                  seoTitle: p.seoTitle, seoDescription: p.seoDescription, brandName: p.brand?.name, offerLabels: p.offers.map((x) => x.label) });
+                  // texto provisório também pede revisão (o cliente veria); o título diz o campo e o texto
+                  return (p.needsReview || prov.length > 0) && <span title={prov.length ? `Texto provisório: ${placeholderSentence(prov)}` : undefined}><Badge tone="warning">{prov.length ? "Texto provisório" : "Revisar"}</Badge></span>; })()}
                 <span className="mt-0.5 hidden text-xs text-ad-muted md:block"><span className="font-mono">{p.sku}</span> · {p.category?.name ?? "sem categoria"}</span>
                 <span className="hidden text-xs text-ad-muted md:block xl:hidden">{price} · {stock}</span></span></span></TD>
               <TD label="Código" m="meta" className="md:hidden"><span className="font-mono text-xs">{p.sku}</span></TD>
