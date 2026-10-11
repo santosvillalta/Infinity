@@ -9,7 +9,8 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
-import { addImage, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { addImage, updateProduct } from "@/modules/products/products.service";
+import { publishAsLegacy } from "./helpers/legacy-publish";
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { resolveRange } from "@/modules/insights/insights.service";
 import { getInsights } from "@/modules/insights/engine.service";
@@ -37,7 +38,7 @@ async function publish(s: string) {
   await addImage(admin, p.id, { url: `/uploads/${p.id}.jpg`, alt: "foto" });
   await updateProduct(admin, p.id, { weightGrams: 10, heightMm: 10, widthMm: 10, lengthMm: 10 });
   await recordMovement(admin, { productId: p.id, type: "in_", quantity: 50 });
-  await setProductStatus(admin, p.id, "active");
+  await publishAsLegacy(admin, p.id);                                            // marca provisória = dado anterior à regra
   id[s] = p.id;
 }
 const bySubject = (q: string) => found.filter((i) => i.subject === q);

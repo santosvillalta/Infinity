@@ -79,10 +79,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       </div>
       <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         {checklist.map((c) => (
-          <li key={c.key} className="flex items-center gap-2">
+          <li key={c.key} className="flex flex-wrap items-center gap-x-2">
             <span aria-hidden="true" className={c.ok ? "text-emerald-700" : c.required ? "text-red-700" : "text-amber-700"}>{c.ok ? "✓" : c.required ? "✕" : "!"}</span>
             <span>{c.label}<span className="sr-only">{c.ok ? ": ok" : c.required ? ": pendente, obrigatório" : ": recomendado"}</span></span>
             {!c.ok && <Link href={`?aba=${c.tab}`} className="text-xs text-sky-800 underline underline-offset-2 dark:text-sky-300">{c.required ? "resolver" : "recomendado"}</Link>}
+            {/* texto provisório: diz qual campo e qual texto o cliente veria */}
+            {!c.ok && c.key === "placeholder" && <span className="basis-full pl-5 text-xs text-amber-800 dark:text-amber-300">{c.hint}</span>}
           </li>
         ))}
       </ul>
