@@ -71,6 +71,10 @@ A dona da conta vê o pedido em "Minha conta", com as restrições da parte B.
 Para pedido marcado, o servidor NÃO manda endereço, observação nem documentos fiscais. O download de documento desse pedido
 responde 404. A tela mostra o aviso "Pedido feito sem entrar na conta" e não mostra "Ver e pagar". Pós-venda,
 acompanhamento e rastreio continuam.
+- Revisão do PR #38 (M-1): no pedido marcado aguardando pagamento, a conta mostra "Pagar este pedido", que NÃO paga pela
+  sessão — leva a "Meus pedidos" com o número preenchido; o pagamento abre só depois da consulta com o código enviado ao
+  e-mail da compra (permissão do pedido). A decisão B do dono dizia "sem botão Pagar": mostrar este rótulo ao dono na
+  aprovação visual (alternativa sugerida pela revisão: "Pagar com o código do e-mail").
 
 ### 5. Pós-venda de quem comprou sem conta (NOVO)
 - Na página do pedido, quem tem a permissão do pedido vê o mesmo formulário da conta (tipo, motivo da lista, texto
@@ -192,10 +196,29 @@ intactos). Comentário no PR #38. Destino:
 | B | BAIXA | cupom de uso único consumido pela compra sem conta com o e-mail da dona; o limite de pós-venda por cliente pode ser gasto por quem usa o e-mail de outra pessoa; o pós-venda pelo cookie vale também em pedido feito com a conta (navegador compartilhado; auditoria atribui à dona) | **resíduo registrado** (abaixo) |
 | B | BAIXA | conflitos com o #35 (página do pedido, checkout, notificações) | **anotado**: o #35 entra antes; resolver no merge (código, não só documentação) |
 
-### Resíduos aceitos (BAIXA)
+### Resíduos (BAIXA) — registrados como **R-105** no `RISK_REGISTER` (aceite do dono pendente, pela coordenação)
 - Cupom de uso único: a compra sem conta com o e-mail de uma conta consome o uso do cupom dessa conta (o pedido é do cliente
   ligado ao e-mail).
 - Limite de pós-venda por cliente (10/h): quem usa o e-mail de outra pessoa pode gastá-lo; a solicitação ativa por pedido e
   tipo continua única.
 - Pós-venda pelo cookie também em pedido feito com a conta (o navegador da compra é a prova); a auditoria registra
   `via: order_link`.
+- Etiqueta reversa pela conta: a rota `/minha-conta/devolucoes/etiqueta/[id]` não olha a marca. Hoje só existe etiqueta de
+  teste, sem endereço; com provedor REAL, ela traria nome e endereço de quem comprou para a sessão da conta. **Antes de ligar
+  provedor real de etiqueta reversa**, a rota da conta deve excluir o pedido marcado (a etiqueta sai pela página do pedido).
+- NF-e (R-39): quem comprou sem conta não tem caminho no site para a DANFE do pedido marcado (a conta não a mostra).
+- Dados antigos de TESTE que o código anterior sobrescreveu não são restaurados (a loja ainda não vendeu).
+
+## Conferência do delta `e212486..89df803` (11/10/2026, Opus 5.5, skills de acesso e financeira)
+Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR, restrita ao D-1**; M-1 a M-5 aprovados; nenhum BLOQUEANTE/ALTA. Comentário
+no PR #38. Destino:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| D-1 | MÉDIA | o E2E `conta.spec.ts` ainda clicava em "Criar conta para acompanhar este pedido" (o M-3 trocou o texto) | **corrigido**: o teste clica em "Criar conta para os próximos pedidos" e confere que o pedido aparece MARCADO na conta ("Feito sem entrar na conta.") |
+| B-1 | BAIXA | "estornar logo" decidido pelo status do pedido: pedido cancelado com pagamento tardio (`paid_on_cancelled_order`) perdia o destaque | **corrigido**: decidido pelo PAGAMENTO (aprovado ou estornado em parte), na lista e no detalhe; teste com o pagamento tardio |
+| B-2 | BAIXA | página pública: "fale com o atendimento logo abaixo" sem atendimento abaixo; estornos não apareciam | **corrigido**: na página do pedido, "…no e-mail da compra. Se preferir, fale com o atendimento" (link para a página de Atendimento); estornos da devolução e fora dela, como na conta (só situação, valor e data). Entra na aprovação visual |
+| B-3 | BAIXA | registro do R-87 desatualizado; resíduos sem registro e sem dono; rollback sem log; "6 falhas" | **corrigido**: linha do R-87 com o estado honesto (implementado, validado localmente, CI pendente) e o "Pagar" pelo código; resíduos no **R-105** (aceite do dono pendente); `docs/evidence/r87/rollback.log` (ensaio num banco descartável); "7 falhas"; R-103 a R-105 sob o título da revisão do PR #38 |
+| B-4 | BAIXA | a migration mudou depois de aplicada em bancos locais (versão do `e212486`) | **anotado** no README da evidência e no PR: banco local ou de demonstração que aplicou a versão do `e212486` deve ser recriado. Homologação e produção nunca a aplicaram |
+| B-5 | BAIXA | testes de texto (regex) em vez de comportamento; e-mail do M-2 nunca visto falhando; sem teste do e-mail de estorno nem da rota da etiqueta | **corrigido**: `tests/db/r87-delta-review.test.ts` (logado → código → permissão → Checkout Pro abre; rota da etiqueta com cabeçalhos e 404 sem acesso, só a conta, outro pedido e etiqueta cancelada); e-mails de devolução e estorno num teste próprio, visto falhando no `e212486` |
+| nota | — | "Pagar este pedido" na conta × decisão B ("sem botão Pagar") | **para o dono** na aprovação visual (o botão não paga: leva à consulta com código) |

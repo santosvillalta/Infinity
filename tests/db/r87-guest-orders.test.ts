@@ -1,7 +1,7 @@
 /**
  * R-87 — pedido feito sem entrar na conta (decisões do dono, 10 e 11/10/2026): a conta nunca é alterada; o pedido fica
- * marcado; na conta, sem endereço, observação, nota fiscal e Pagar (pós-venda continua); a sessão da dona do e-mail não abre
- * a página pública do pedido marcado; quem comprou sem conta pede cancelamento, troca e devolução pela permissão do pedido
+ * marcado; na conta, sem endereço, observação e nota fiscal, e "Pagar" só pela consulta com código (pós-venda continua); a
+ * sessão da dona do e-mail não abre a página pública do pedido marcado; quem comprou sem conta pede cancelamento, troca e devolução pela permissão do pedido
  * (R-71), com confirmação por e-mail. Ver docs/05-seguranca/R-87_PEDIDO_SEM_CONTA.md.
  */
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import * as AS from "@/modules/after-sales/after-sales.service";
 import { withdrawalWindow } from "@/modules/after-sales/after-sales-model";
 import { REASONS } from "@config/after-sales";
 import { readReturnLabelForOrder } from "@/modules/returns/returns.service";
-import { sendReturnEmail } from "@/modules/notifications/notifications.service";
+import { sendRefundEmail, sendReturnEmail } from "@/modules/notifications/notifications.service";
 import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
@@ -232,7 +232,7 @@ describe("R-87 — revisão do PR #38: caminhos que travavam", () => {
     expect(readFileSync("src/app/(storefront)/pedido/[id]/page.tsx", "utf8")).not.toMatch(/com pagamento, envio e documentos/);
   });
 
-  it("M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos", async () => {
+  it("M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve", async () => {
     const email = "r87-devolucao@exemplo.com"; const id = await account(email);
     const a = await checkout(email, null, "delivered"); const b = await checkout(email, null, "delivered");
     const label = async (orderId: string) => {
@@ -249,9 +249,22 @@ describe("R-87 — revisão do PR #38: caminhos que travavam", () => {
     expect(await readReturnLabelForOrder(grant(a.orderId), a.orderId, lb.sh.id)).toBeNull();        // etiqueta de OUTRO pedido
     expect(await readReturnLabelForOrder(grant(b.orderId), a.orderId, la.sh.id)).toBeNull();        // permissão de outro pedido
     expect(await readReturnLabelForOrder({ customerId: id }, a.orderId, la.sh.id)).toBeNull();      // só a sessão, pedido marcado
+  });
+
+  // conferência do delta (B-5): o e-mail separado do teste da etiqueta, para ser visto falhando no código antigo (`e212486`)
+  it("M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta", async () => {
+    const email = "r87-emails@exemplo.com"; const id = await account(email);
+    const o = await checkout(email, null, "delivered");
+    const req = await AS.createAfterSalesRequestFromOrderLink(grant(o.orderId), o.orderId, { type: "return", reason: "changed_mind" });
+    const rc = await db.returnCase.create({ data: { orderId: o.orderId, afterSalesRequestId: req.id, customerId: id, status: "authorized" } });
+    const p = await db.payment.findFirstOrThrow({ where: { orderId: o.orderId, status: "approved" } });
+    const rf = await db.paymentRefund.create({ data: { paymentId: p.id, orderId: o.orderId, returnCaseId: rc.id, amountCents: 1000, status: "manual_pending", mode: "manual",
+      reason: "return", idempotencyKey: `r87-emails-${rc.id}` } });
     mailer.sent.length = 0;
-    await sendReturnEmail(la.rc.id, "label_ready");
-    const m = mailer.sent.filter((x) => x.to === email).at(-1);
-    expect(m?.text).toContain("/meus-pedidos"); expect(m?.text).not.toContain("/minha-conta/");
+    await sendReturnEmail(rc.id, "label_ready");
+    await sendRefundEmail(rf.id, "requested");
+    const ms = mailer.sent.filter((x) => x.to === email);
+    expect(ms).toHaveLength(2);
+    for (const m of ms) { expect(m.text).toContain("/meus-pedidos"); expect(m.text).not.toContain("/minha-conta/"); }
   });
 });

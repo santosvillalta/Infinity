@@ -83,7 +83,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <p>{addr.recipient}</p>
       <p className="text-st-muted">{addr.street}, {addr.number}{addr.complement ? ` — ${addr.complement}` : ""} · {addr.district} · {addr.city}/{addr.state} · CEP {formatZipInput(addr.zip ?? "")}</p>
     </section>
-    {pv && (pv.requests.length > 0 || pv.returns.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id="pos-venda" aria-labelledby="pv-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-testid="pos-venda-pedido">
+    {pv && (pv.requests.length > 0 || pv.returns.length > 0 || pv.otherRefunds.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id="pos-venda" aria-labelledby="pv-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-testid="pos-venda-pedido">
       <h2 id="pv-t" className="text-lg font-semibold">Cancelamento, troca e devolução</h2>
       <p className="mt-1 text-st-muted">Você pode desistir da compra em até 7 dias do recebimento, sem precisar justificar. A solicitação vai para análise da nossa equipe e a resposta chega no e-mail da compra.</p>
       {pv.requests.length > 0 && <ul className="mt-3 grid gap-3">{pv.requests.map((r) => (<li key={r.id} className="rounded-xl border border-st-line p-4">
@@ -92,7 +92,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <ol className="mt-2 grid gap-1 text-xs text-st-muted">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
       </li>))}</ul>}
       {/* revisão do PR #38 (M-2): devolução autorizada — etapa, instruções e etiqueta também aqui (sem conta, sem impasse) */}
-      {pv.returns.length > 0 && <div className="mt-4 grid gap-3"><h3 className="text-base font-semibold">Devolução</h3>{pv.returns.map((r) => <ReturnCard key={r.id} r={r} instructions={pv.returnInstructions} />)}</div>}
+      {pv.returns.length > 0 && <div className="mt-4 grid gap-3"><h3 className="text-base font-semibold">Devolução</h3>{pv.returns.map((r) => <ReturnCard key={r.id} r={r} instructions={pv.returnInstructions} supportHref="/institucional/contato" />)}</div>}
+      {pv.otherRefunds.length > 0 && <ul className="mt-4 grid gap-1" aria-label="Reembolso">{pv.otherRefunds.map((x, n) => <li key={n} className="font-medium">{x.label}: {formatBRL(x.amountCents)} <span className="font-normal text-st-muted">· {dateBR(x.at, true)}</span></li>)}</ul>}
       <div className="mt-4"><AfterSalesActions orderNumber={pv.orderNumber} cancel={pv.cancel} ret={pv.ret} reasons={{ cancel: REASONS.cancel, return: REASONS.return }} submit={requestOrderAfterSalesAction.bind(null, order.id)} /></div>
     </section>}
     <div className="mt-4"><ReturnNotice policyHref="/institucional/trocas" /></div>
