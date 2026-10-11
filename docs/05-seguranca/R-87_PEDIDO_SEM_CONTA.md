@@ -45,11 +45,12 @@
 
 ## Desenho
 ### 1. Marca no pedido (migration `20261028130000_orders_placed_without_account`)
-- Coluna nova: `orders.placed_without_account boolean NOT NULL DEFAULT false`.
+- Coluna nova: `orders.placed_without_account boolean NOT NULL DEFAULT true` (padrão MARCADO, lado seguro — revisão do PR #38,
+  M-5: pedido criado por código antigo na janela do deploy, ou por caminho futuro que esqueça o campo, nasce "sem conta").
 - Checkout: fica `true` quando o pedido nasce sem sessão de cliente.
 - Pedido de orçamento: SEMPRE `true`, porque o pedido de orçamento é público e o cliente é ligado pelo e-mail.
-- **Pedidos antigos:** ficam `true`, exceto os que têm a auditoria `order.placed` com `actor_type = 'customer'` (prova de
-  sessão). Na dúvida, ficam marcados. A loja ainda não vendeu, então isso só afeta dados de teste.
+- **Pedidos antigos:** ficam `true` (padrão), exceto os que têm a auditoria `order.placed` com `actor_type = 'customer'` (prova
+  de sessão) e não são de orçamento. Na dúvida, ficam marcados. A loja ainda não vendeu, então isso só afeta dados de teste.
 - Rollback: `docs/rollback/20261028130000_orders_placed_without_account.down.sql` (`DROP COLUMN`), sem efeito em outros
   dados.
 
@@ -170,3 +171,31 @@ painel do Mercado Pago (A-10).
 7. **Troca:** o motivo `exchange` é aceito na devolução.
 8. **Selo de arrependimento** (`withdrawalWindow`): todas as combinações de tipo, data de entrega e prazo.
 9. **Pedidos antigos:** o SQL de preenchimento marca os sem prova de sessão e deixa os com `order.placed` de cliente.
+
+## Revisão independente (11/10/2026, Opus 5.5, SHA `e212486`, skills de acesso e financeira)
+Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (4 MÉDIA obrigatórias; nenhum BLOQUEANTE/ALTA; pagamento, estorno e estoque
+intactos). Comentário no PR #38. Destino:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| M-1 | MÉDIA | quem está logado não tinha caminho para pagar pedido marcado (incl. todo pedido de orçamento): `/pedido` → `/meus-pedidos` → conta, sem "Pagar" | **corrigido**: "Meus pedidos" não redireciona quem está logado (atalho para a conta + consulta com código); `?numero=` preenche o número; a conta mostra "Pagar este pedido" no pedido marcado aguardando pagamento; o cartão do orçamento convertido leva o número |
+| M-2 | MÉDIA | devolução sem conta travava depois de autorizada (e-mails e etiqueta só na conta) | **corrigido**: a página do pedido mostra a devolução (etapa, instruções, etiqueta) com a permissão do pedido; etiqueta por rota própria (`/pedido/[id]/devolucao/etiqueta/[sid]`, só devolução DESTE pedido); e-mails de devolução e estorno com a mesma regra de link (conta × "Meus pedidos") |
+| M-3 | MÉDIA | página do pedido prometia a conta "com pagamento, envio e documentos" | **corrigido**: texto novo ("Acompanhe este pedido… em outro aparelho, Meus pedidos com o número e um código"); "Criar conta" só para quem não está logado; "Meus pedidos" explica a marca |
+| M-4 | MÉDIA | rollback não atômico | **corrigido**: `BEGIN` + `LOCK TABLE … SHARE ROW EXCLUSIVE` antes da checagem + `COMMIT`; testado no banco de teste |
+| M-5 | MÉDIA | padrão `DEFAULT false` liberava em vez de bloquear | **corrigido**: `DEFAULT true`; preenchimento invertido (desmarca só com prova de sessão e fora de orçamento); teste |
+| M-6 | MÉDIA (lei, anterior) | não há como desistir pelo site entre a postagem e a entrega | **registrado: R-103** |
+| M-7 | MÉDIA (dados, anterior) | a conta pode nascer com nome, telefone e CPF de quem comprou sem conta (a linha de visitante é herdada) | **registrado: R-104** |
+| B | BAIXA | selo: prazo em milissegundos (perdia o 7º dia); "estornar logo" em troca e em pedido não pago | **corrigido**: dias do calendário da loja; troca fora; "estornar logo" só com pedido pago (senão "Arrependimento (7 dias)") |
+| B | BAIXA | "Enviamos a confirmação" mesmo com o e-mail falhando | **corrigido**: "A confirmação vai para o e-mail da compra." |
+| B | BAIXA | `customerOwnsOrder` sem a marca (código morto) | **removido** |
+| B | BAIXA | teste do preenchimento sem o ramo do orçamento; sem teste do rollback | **corrigido** (ramo do orçamento; rollback atômico conferido por teste de texto e executado no banco de teste) |
+| B | BAIXA | cupom de uso único consumido pela compra sem conta com o e-mail da dona; o limite de pós-venda por cliente pode ser gasto por quem usa o e-mail de outra pessoa; o pós-venda pelo cookie vale também em pedido feito com a conta (navegador compartilhado; auditoria atribui à dona) | **resíduo registrado** (abaixo) |
+| B | BAIXA | conflitos com o #35 (página do pedido, checkout, notificações) | **anotado**: o #35 entra antes; resolver no merge (código, não só documentação) |
+
+### Resíduos aceitos (BAIXA)
+- Cupom de uso único: a compra sem conta com o e-mail de uma conta consome o uso do cupom dessa conta (o pedido é do cliente
+  ligado ao e-mail).
+- Limite de pós-venda por cliente (10/h): quem usa o e-mail de outra pessoa pode gastá-lo; a solicitação ativa por pedido e
+  tipo continua única.
+- Pós-venda pelo cookie também em pedido feito com a conta (o navegador da compra é a prova); a auditoria registra
+  `via: order_link`.

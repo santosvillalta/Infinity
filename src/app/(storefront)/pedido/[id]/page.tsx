@@ -18,6 +18,7 @@ import { AfterSalesActions } from "@/components/store/account/after-sales-ui";
 import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { REASONS } from "@config/after-sales";
 import { requestOrderAfterSalesAction } from "./actions";
+import { ReturnCard } from "@/components/store/account/returns-ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -48,9 +49,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     {inAccount
       ? <Link href={`/minha-conta/pedidos/${order.number}`} className="st-btn st-btn-secondary mt-4 min-h-11"><UserRound className="h-4 w-4" aria-hidden />Acompanhar na minha conta<ArrowRight className="h-4 w-4" aria-hidden /></Link>
       : <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
-        <p className="font-semibold">Acompanhe este pedido pela sua conta</p>
-        <p className="mt-1 text-sm text-st-muted">Crie a conta com o mesmo e-mail da compra: este pedido aparece lá, com pagamento, envio e documentos, depois que você confirmar o e-mail.</p>
-        <Link href="/criar-conta?voltar=/minha-conta/pedidos" className="st-btn st-btn-primary mt-3 min-h-11">Criar conta para acompanhar este pedido<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+        {/* revisão do PR #38 (M-3): nada de prometer "pagamento, envio e documentos" na conta — pedido feito sem conta aparece lá marcado */}
+        <p className="font-semibold">Acompanhe este pedido</p>
+        <p className="mt-1 text-sm text-st-muted">Esta página fica disponível neste navegador. Em outro aparelho, abra pelo <Link href={`/meus-pedidos?numero=${order.number}`} className="underline underline-offset-4">Meus pedidos</Link>, com o número do pedido e um código enviado ao e-mail da compra.</p>
+        {!me && <Link href="/criar-conta?voltar=/minha-conta/pedidos" className="st-btn st-btn-secondary mt-3 min-h-11">Criar conta para os próximos pedidos<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
         {/* R-87 (lei): cancelamento, troca e devolução também por aqui, sem conta — pela permissão deste pedido */}
         <p className="mt-3 text-sm text-st-muted">Cancelamento, troca ou devolução: você pode pedir <a href="#pos-venda" className="underline underline-offset-4">aqui mesmo, nesta página</a>, sem criar conta.</p>
       </div>}
@@ -81,7 +83,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <p>{addr.recipient}</p>
       <p className="text-st-muted">{addr.street}, {addr.number}{addr.complement ? ` — ${addr.complement}` : ""} · {addr.district} · {addr.city}/{addr.state} · CEP {formatZipInput(addr.zip ?? "")}</p>
     </section>
-    {pv && (pv.requests.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id="pos-venda" aria-labelledby="pv-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-testid="pos-venda-pedido">
+    {pv && (pv.requests.length > 0 || pv.returns.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id="pos-venda" aria-labelledby="pv-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm" data-testid="pos-venda-pedido">
       <h2 id="pv-t" className="text-lg font-semibold">Cancelamento, troca e devolução</h2>
       <p className="mt-1 text-st-muted">Você pode desistir da compra em até 7 dias do recebimento, sem precisar justificar. A solicitação vai para análise da nossa equipe e a resposta chega no e-mail da compra.</p>
       {pv.requests.length > 0 && <ul className="mt-3 grid gap-3">{pv.requests.map((r) => (<li key={r.id} className="rounded-xl border border-st-line p-4">
@@ -89,6 +91,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         <p className="mt-1 text-st-muted">{r.statusHint}</p>
         <ol className="mt-2 grid gap-1 text-xs text-st-muted">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
       </li>))}</ul>}
+      {/* revisão do PR #38 (M-2): devolução autorizada — etapa, instruções e etiqueta também aqui (sem conta, sem impasse) */}
+      {pv.returns.length > 0 && <div className="mt-4 grid gap-3"><h3 className="text-base font-semibold">Devolução</h3>{pv.returns.map((r) => <ReturnCard key={r.id} r={r} instructions={pv.returnInstructions} />)}</div>}
       <div className="mt-4"><AfterSalesActions orderNumber={pv.orderNumber} cancel={pv.cancel} ret={pv.ret} reasons={{ cancel: REASONS.cancel, return: REASONS.return }} submit={requestOrderAfterSalesAction.bind(null, order.id)} /></div>
     </section>}
     <div className="mt-4"><ReturnNotice policyHref="/institucional/trocas" /></div>

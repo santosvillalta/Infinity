@@ -19,6 +19,11 @@ import { sendAfterSalesEmail } from "@/modules/notifications/notifications.servi
 import { ACTIVE_AFTER_SALES, AFTER_SALES_STATUSES, AFTER_SALES_TRANSITIONS, AFTER_SALES_TYPES, afterSalesConfig, reasonLabel, REASONS, STATUS_PUBLIC, TYPE_LABEL,
   type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { canRequest, publicHistory, withdrawalWindow } from "./after-sales-model";
+import { trackingEventsFor } from "@/modules/shipping/tracking.service";
+import { getReturnForCustomer } from "@/modules/returns/returns.service";
+import { returnView } from "@/modules/returns/return-view";
+import { getSetting } from "@/modules/settings/settings.service";
+import { returnsConfig } from "@config/returns";
 
 const limiter = createRateLimiter(afterSalesConfig.rate.perCustomer);
 export function resetAfterSalesLimiterForTests(customerId: string) { limiter.reset(`pos-venda:${customerId}`); }
@@ -90,15 +95,22 @@ export async function createAfterSalesRequestFromOrderLink(access: OrderAccess, 
   return createAfterSalesRequest(o.customerId, { ...input, orderNumber: String(o.number) }, "order_link");
 }
 
-export type OrderLinkAfterSalesView = { orderNumber: string; cancel: ReturnType<typeof canRequest>; ret: ReturnType<typeof canRequest>; requests: CustomerAfterSalesDTO[] };
+export type OrderLinkAfterSalesView = { orderNumber: string; cancel: ReturnType<typeof canRequest>; ret: ReturnType<typeof canRequest>; requests: CustomerAfterSalesDTO[];
+  returns: ReturnType<typeof returnView>[]; returnInstructions: string | null };
 /** O que a página PÚBLICA do pedido mostra de pós-venda a quem tem a permissão do pedido (R-87). Sem acesso → null. */
 export async function orderLinkAfterSalesView(access: OrderAccess, orderId: string): Promise<OrderLinkAfterSalesView | null> {
   if (!z.string().uuid().safeParse(orderId).success || !(await canAccessOrder(orderId, access))) return null;
   const o = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { id: true, number: true, status: true, customerId: true, deliveredAt: true,
     shipments: { select: { status: true, deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
-  const requests = await listCustomerAfterSales(o.customerId, o.id);
+  const [requests, returns, instructions] = await Promise.all([listCustomerAfterSales(o.customerId, o.id), getReturnForCustomer(o.customerId, o.id),
+    getSetting<string>(returnsConfig.instructionsSettingKey, "")]);
   const elig = { status: o.status, shipmentStatus: o.shipments[0]?.status ?? null, deliveredAt: o.shipments[0]?.deliveredAt ?? o.deliveredAt, active: requests.filter((r) => r.active) };
-  return { orderNumber: String(o.number), cancel: canRequest("cancel", elig), ret: canRequest("return", elig), requests };
+  // Revisão do PR #38 (M-2): a devolução autorizada (etapa, instruções, etiqueta) também aparece aqui — sem conta, sem impasse
+  const publicReturns = await Promise.all(returns.map(async (rc) => returnView(rc, {
+    events: rc.shipment ? await trackingEventsFor({ kind: "return", id: rc.shipment.id }, 20) : [],
+    labelHref: (sid) => `/pedido/${o.id}/devolucao/etiqueta/${sid}` })));
+  return { orderNumber: String(o.number), cancel: canRequest("cancel", elig), ret: canRequest("return", elig), requests,
+    returns: publicReturns, returnInstructions: instructions.trim() ? instructions.trim().slice(0, 1000) : null };
 }
 
 export type CustomerAfterSalesDTO = { id: string; type: AfterSalesType; typeLabel: string; status: AfterSalesStatus; statusLabel: string; statusHint: string;
@@ -158,7 +170,9 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
     counts: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), acao: action, devolucao: returns } as Partial<Record<AfterSalesStatus | "acao" | "devolucao", number>>,
     items: rows.map((r) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
       // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo
-      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt),
+      withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
+      // "estornar logo" só com dinheiro recebido (pedido não pago não tem o que estornar)
+      paid: !["awaiting_payment", "cancelled"].includes(r.order.status),
       order: { ...r.order, number: String(r.order.number), customerName: String((r.order.customerSnapshot as { name?: string }).name ?? "") } })) };
 }
 
@@ -175,7 +189,8 @@ export async function getAfterSales(user: SessionUser, id: string) {
   const actors = new Map((await db.user.findMany({ where: { id: { in: history.map((h) => h.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return { ...r, order: { ...r.order, number: String(r.order.number) },
     // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo (sem automação de estorno)
-    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt),
+    withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
+    paid: !["awaiting_payment", "cancelled"].includes(r.order.status),
     history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? actors.get(h.actorId) ?? "—" : "Sistema" })) };
 }
 

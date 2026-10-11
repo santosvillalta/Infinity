@@ -118,7 +118,7 @@ export async function requestOrderAfterSalesAction(orderId: string, input: { ord
     revalidatePath(`/pedido/${orderId}`);
     const contact = await storeContact().catch(() => null);
     const ns = afterSalesNextStep(String(input.type), { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: "/institucional/contato" }, false);
-    const head = r.status === "existing" ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação recebida. Enviamos a confirmação para o e-mail da compra.";
+    const head = r.status === "existing" ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação recebida. A confirmação vai para o e-mail da compra.";
     return { ok: true, existing: r.status === "existing", message: [head, ns.next, ns.photos].filter(Boolean).join(" ") };
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, error: "Confira as opções escolhidas." };

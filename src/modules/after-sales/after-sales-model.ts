@@ -5,6 +5,7 @@
  *  - devolução: pedido entregue. Qualquer prazo é informativo — a decisão é de uma pessoa, na análise.
  */
 import { ACTIVE_AFTER_SALES, afterSalesConfig, STATUS_PUBLIC, TRACKING_LINKS, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { toCivilDate } from "@/lib/dates";
 
 export type EligibilityInput = {
   status: "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
@@ -33,12 +34,15 @@ export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new 
 
 /**
  * R-87, condição (d): solicitação dentro do direito de arrependimento (CDC art. 49 — 7 dias do recebimento; antes da entrega,
- * sempre). Sem data de entrega → dentro (lado seguro). Só DESTACA no painel para a equipe estornar logo (Decreto 7.962 art. 5º
- * §3º); não decide nada nem estorna sozinho.
+ * sempre). Conta em DIAS do calendário da loja (o 7º dia vale inteiro — revisão do PR #38). Sem data de entrega → dentro (lado
+ * seguro). Troca não é arrependimento. Só DESTACA no painel para a equipe estornar logo (Decreto 7.962 art. 5º §3º); não
+ * decide nada nem estorna sozinho.
  */
-export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Date | null): boolean {
+export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Date | null, reason?: string): boolean {
+  if ((type !== "cancel" && type !== "return") || reason === "exchange") return false;
   if (!deliveredAt) return true;
-  return createdAt.getTime() - deliveredAt.getTime() <= afterSalesConfig.withdrawalDays * 86_400_000 && (type === "cancel" || type === "return");
+  const day = (d: Date) => Date.parse(`${toCivilDate(d)}T00:00:00Z`);
+  return day(createdAt) - day(deliveredAt) <= afterSalesConfig.withdrawalDays * 86_400_000;
 }
 
 export type AfterSalesChannels = { whatsappUrl: string | null; email: string | null; supportUrl: string };

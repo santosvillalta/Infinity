@@ -142,11 +142,6 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
   };
 }
 
-/** Dono do pedido? (usado pela página /pedido/[id] e pelo pagamento). */
-export async function customerOwnsOrder(customerId: string, orderId: string) {
-  return !!(await db.order.findFirst({ where: { id: orderId, customerId }, select: { id: true } }));
-}
-
 /**
  * Documento para download: o documento tem de ser de um pedido DESTE cliente, feito com a conta (R-87: pedido feito sem entrar
  * na conta não entrega nota fiscal à conta). Outro caso → null (404 genérico).

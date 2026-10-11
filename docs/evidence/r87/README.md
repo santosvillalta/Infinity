@@ -14,3 +14,11 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Revisão independente do PR #38 (M-1 a M-5 e BAIXA de código)
+- `review-before.log`: os testes reforçados rodando no `e212486` → **7 falhas**: selo (dias do calendário e troca), preenchimento
+  (ramo do orçamento e lógica invertida), padrão da coluna (`DEFAULT true`), rollback atômico, "Meus pedidos" redirecionando
+  quem está logado, texto "com pagamento, envio e documentos" e a devolução sem conta (etiqueta e e-mail).
+- `review-after.log`: depois das correções, suíte por suíte (R-87, `hardening`, pós-venda, conta, pedidos, orçamento → Checkout
+  Pro, devoluções, anexos, concorrência, estornos). No Windows, rodar muitas suítes de banco num só processo estoura os 5 s
+  dos testes (a máquina fica sem fôlego); uma por vez, todas passam. O CI Linux é a referência.

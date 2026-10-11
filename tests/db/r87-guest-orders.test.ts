@@ -18,6 +18,9 @@ import { getCustomerDocument, getCustomerOrderDetail, listCustomerOrderSummaries
 import * as AS from "@/modules/after-sales/after-sales.service";
 import { withdrawalWindow } from "@/modules/after-sales/after-sales-model";
 import { REASONS } from "@config/after-sales";
+import { readReturnLabelForOrder } from "@/modules/returns/returns.service";
+import { sendReturnEmail } from "@/modules/notifications/notifications.service";
+import { getPrivateFileStorage } from "@/modules/storage/storage.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
@@ -174,9 +177,15 @@ describe("R-87 — selo de arrependimento no painel (condição d)", () => {
   it("cancelamento antes da entrega: sempre; devolução até 7 dias da entrega; sem data de entrega: sim (lado seguro)", () => {
     expect(withdrawalWindow("cancel", now, null)).toBe(true);
     expect(withdrawalWindow("return", now, new Date(now.getTime() - 7 * day))).toBe(true);
-    expect(withdrawalWindow("return", now, new Date(now.getTime() - 7 * day - 60_000))).toBe(false);
+    expect(withdrawalWindow("return", now, new Date(now.getTime() - 8 * day))).toBe(false);                 // 8º dia do calendário
     expect(withdrawalWindow("return", now, null)).toBe(true);
     expect(withdrawalWindow("cancel", now, new Date(now.getTime() - 8 * day))).toBe(false);
+  });
+  it("revisão do PR #38: o prazo conta em DIAS do calendário (o 7º dia vale inteiro) e a troca não é arrependimento", () => {
+    const entrega = new Date("2026-10-10T09:00:00-03:00");
+    expect(withdrawalWindow("return", new Date("2026-10-17T22:00:00-03:00"), entrega)).toBe(true);    // 7º dia, de noite
+    expect(withdrawalWindow("return", new Date("2026-10-18T00:30:00-03:00"), entrega)).toBe(false);   // 8º dia
+    expect(withdrawalWindow("return", new Date("2026-10-11T10:00:00-03:00"), entrega, "exchange")).toBe(false);
   });
 });
 
@@ -184,11 +193,65 @@ describe("R-87 — pedidos antigos (preenchimento da migration)", () => {
   it("marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente", async () => {
     const email = "r87-antigos@exemplo.com"; const id = await account(email);
     const logado = await checkout(email, id); const visitante = await checkout(email, null);
-    await db.$executeRawUnsafe(`UPDATE orders SET placed_without_account = false WHERE id IN ('${logado.orderId}', '${visitante.orderId}')`);
+    const orcamento = await checkout(email, id);                                              // vira "de orçamento" abaixo
+    await db.$executeRawUnsafe(`UPDATE orders SET source = 'quote' WHERE id = '${orcamento.orderId}'`);
+    await db.$executeRawUnsafe(`UPDATE orders SET placed_without_account = true WHERE id IN ('${logado.orderId}', '${visitante.orderId}', '${orcamento.orderId}')`);
     const sql = readFileSync("prisma/migrations/20261028130000_orders_placed_without_account/migration.sql", "utf8");
     const at = sql.indexOf("UPDATE"); const backfill = sql.slice(at, sql.indexOf(";", at) + 1);   // só o preenchimento
     await db.$executeRawUnsafe(backfill);
     expect(await flag(logado.orderId)).toBe(false);
     expect(await flag(visitante.orderId)).toBe(true);
+    expect(await flag(orcamento.orderId)).toBe(true);                                       // orçamento: sempre marcado
+  });
+
+  it("revisão do PR #38 (M-5): o padrão da coluna é MARCADO (lado seguro) — pedido criado por caminho que esqueça o campo nasce marcado", async () => {
+    const [col] = await db.$queryRaw<{ d: string }[]>`SELECT column_default AS d FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'placed_without_account'`;
+    expect(col!.d).toBe("true");
+    expect(readFileSync("prisma/schema.prisma", "utf8")).toMatch(/placedWithoutAccount Boolean\s+@default\(true\)/);
+  });
+
+  it("revisão do PR #38 (M-4): o rollback é atômico e trava a tabela antes de conferir as trocas", () => {
+    const sql = readFileSync("docs/rollback/20261028130000_orders_placed_without_account.down.sql", "utf8");
+    expect(sql).toMatch(/^BEGIN;/m); expect(sql).toMatch(/^COMMIT;/m);
+    expect(sql.indexOf("LOCK TABLE \"after_sales_requests\"")).toBeGreaterThan(-1);
+    expect(sql.indexOf("LOCK TABLE")).toBeLessThan(sql.indexOf("RAISE EXCEPTION"));
+  });
+});
+
+describe("R-87 — revisão do PR #38: caminhos que travavam", () => {
+  it("M-1: quem está logado chega à consulta com código (Meus pedidos não redireciona; número preenchido) e a conta oferece \"Pagar\" pelo código", async () => {
+    const page = readFileSync("src/app/(storefront)/meus-pedidos/page.tsx", "utf8");
+    expect(page).not.toMatch(/redirect\(/);
+    expect(page).toMatch(/<GuestLookup [^>]*initialNumber=/);
+    const conta = readFileSync("src/app/(storefront)/minha-conta/pedidos/[numero]/page.tsx", "utf8");
+    expect(conta).toMatch(/href=\{`\/meus-pedidos\?numero=\$\{o\.number\}`\}/);
+    expect(readFileSync("src/components/store/quote-card.tsx", "utf8")).toMatch(/\/meus-pedidos\?numero=/);
+  });
+
+  it("M-3: a página do pedido não promete \"pagamento, envio e documentos\" na conta", () => {
+    expect(readFileSync("src/app/(storefront)/pedido/[id]/page.tsx", "utf8")).not.toMatch(/com pagamento, envio e documentos/);
+  });
+
+  it("M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos", async () => {
+    const email = "r87-devolucao@exemplo.com"; const id = await account(email);
+    const a = await checkout(email, null, "delivered"); const b = await checkout(email, null, "delivered");
+    const label = async (orderId: string) => {
+      const req = await AS.createAfterSalesRequestFromOrderLink(grant(orderId), orderId, { type: "return", reason: "changed_mind" });
+      const rc = await db.returnCase.create({ data: { orderId, afterSalesRequestId: req.id, customerId: id, status: "authorized" } });
+      const key = `teste/r87-etiqueta-${rc.id}.pdf`; await getPrivateFileStorage().put(key, Buffer.from("%PDF-1.4 etiqueta"));
+      const sh = await db.returnShipment.create({ data: { returnCaseId: rc.id, provider: "Correios (teste)", source: "test_fixture", idempotencyKey: `r87-${rc.id}`, labelStorageKey: key, labelContentType: "application/pdf" } });
+      return { rc, sh };
+    };
+    const la = await label(a.orderId); const lb = await label(b.orderId);
+    const view = await AS.orderLinkAfterSalesView(grant(a.orderId), a.orderId);
+    expect(view!.returns[0]!.shipment).toMatchObject({ labelHref: `/pedido/${a.orderId}/devolucao/etiqueta/${la.sh.id}` });
+    expect((await readReturnLabelForOrder(grant(a.orderId), a.orderId, la.sh.id))?.contentType).toBe("application/pdf");
+    expect(await readReturnLabelForOrder(grant(a.orderId), a.orderId, lb.sh.id)).toBeNull();        // etiqueta de OUTRO pedido
+    expect(await readReturnLabelForOrder(grant(b.orderId), a.orderId, la.sh.id)).toBeNull();        // permissão de outro pedido
+    expect(await readReturnLabelForOrder({ customerId: id }, a.orderId, la.sh.id)).toBeNull();      // só a sessão, pedido marcado
+    mailer.sent.length = 0;
+    await sendReturnEmail(la.rc.id, "label_ready");
+    const m = mailer.sent.filter((x) => x.to === email).at(-1);
+    expect(m?.text).toContain("/meus-pedidos"); expect(m?.text).not.toContain("/minha-conta/");
   });
 });

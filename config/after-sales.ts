@@ -25,6 +25,8 @@ export const TYPE_LABEL: Record<AfterSalesType, string> = { cancel: "Cancelament
 
 /** R-87 (d): destaque do painel para o arrependimento em 7 dias (CDC art. 49; Decreto 7.962 art. 5º §3º). Só aviso. */
 export const WITHDRAWAL_BADGE = "Arrependimento (7 dias) — estornar logo";
+/** Mesmo destaque quando o pedido ainda não foi pago (nada a estornar — revisão do PR #38). */
+export const WITHDRAWAL_BADGE_UNPAID = "Arrependimento (7 dias)";
 export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao aprovar, devolva o valor integral sem demora (no Checkout Pro, pelo painel do Mercado Pago). Nada é estornado automaticamente.";
 
 /** O que o CLIENTE lê (sem nota interna). */
