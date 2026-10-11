@@ -76,7 +76,11 @@ export async function openCheckoutProAction(_prev: CheckoutProState, fd: FormDat
     revalidatePath(`/pedido/${orderId}`);
     return { url: v.checkoutUrl, state: v.state };
   } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
+    if (e instanceof DomainError) {
+      // R-89 (revisão do PR #49, B-2): recusa por cobrança em andamento → a página passa a mostrar esse estado (sem link)
+      if (/^[0-9a-f-]{36}$/i.test(orderId)) revalidatePath(`/pedido/${orderId}`);
+      return { error: e.message };
+    }
     console.error("[pagamento:checkout-pro]", (e as Error).name);   // sem dados do cliente no log
     if (/^[0-9a-f-]{36}$/i.test(orderId)) revalidatePath(`/pedido/${orderId}`);   // a página passa a mostrar a sessão, se ela existir
     return { error: CHECKOUT_PRO_UNCERTAIN };

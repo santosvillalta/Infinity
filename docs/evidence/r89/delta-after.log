@@ -1,0 +1,22 @@
+=== typecheck: ver TSC acima (0)
+=== src/components/store/__tests__/checkout-pro-box.test.ts
+ ✓ src/components/store/__tests__/checkout-pro-box.test.ts (12 tests) 129ms
+      Tests  12 passed (12)
+=== tests/db/r89-no-second-charge.test.ts
+ ✓ tests/db/r89-no-second-charge.test.ts (8 tests) 11201ms
+      Tests  8 passed (8)
+=== tests/db/checkout-pro-actions.test.ts
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 12944ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-sessions.test.ts
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 15682ms
+      Tests  32 passed (32)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (43 tests) 39443ms
+      Tests  43 passed (43)
+=== tests/db/r37-payment-creation.test.ts
+ ✓ tests/db/r37-payment-creation.test.ts (32 tests) 20639ms
+      Tests  32 passed (32)
+=== tests/db/r87-guest-orders.test.ts
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 16633ms
+      Tests  19 passed (19)

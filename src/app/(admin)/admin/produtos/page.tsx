@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
-import { listProducts } from "@/modules/products/products.service";
+import { listProducts, productListOverview } from "@/modules/products/products.service";
+import { ProductThumb } from "@/components/admin/product-thumb";
+import { formatBRL } from "@/lib/money";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
 import { quickProductAction } from "./actions";
@@ -14,6 +16,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const canWrite = user.permissions.includes("products.write");
   const qs = (() => { const u = new URLSearchParams(); for (const k of ["q", "status", "review", "page"]) if (sp[k]) u.set(k, sp[k]!); const t = u.toString(); return t ? `?${t}` : ""; })();
   const { items, total, page, pageSize } = await listProducts(user, { q: sp.q, status: sp.status, needsReview: sp.review === "1" ? true : undefined, page: sp.page });
+  const overview = await productListOverview(user, items.map((p) => p.id));      // preço na loja e estoque disponível (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <div>
@@ -31,17 +34,27 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       </Toolbar></form>
       <Card className="p-4">
         <DataTable caption="Produtos do catálogo">
-          <THead><TH>Produto</TH><TH className="md:max-xl:hidden">Código</TH><TH className="md:max-xl:hidden">Categoria</TH><TH className="md:max-xl:hidden">Opções de venda</TH><TH>Situação</TH><TH>Ações</TH></THead>
-          <TBody>{items.map((p) => (
+          {/* computador: código e categoria vão sob o nome (as colunas ficam só no cartão do celular), abrindo espaço para
+              preço e estoque; telas médias: preço e estoque também sob o nome, para as ações caberem numa linha */}
+          <THead><TH>Produto</TH><TH className="md:hidden">Código</TH><TH className="md:hidden">Categoria</TH><TH className="md:hidden">Opções de venda</TH><TH className="md:max-xl:hidden">Preço</TH><TH className="md:max-xl:hidden">Disponível</TH><TH>Situação</TH><TH>Ações</TH></THead>
+          <TBody>{items.map((p) => { const o = overview[p.id]; const img = p.images[0];
+            // fora da loja (rascunho, arquivado): o preço é o configurado, não o que um cliente vê
+            const price = o?.price ? `${formatBRL(o.price.cents)} · ${o.price.offerLabel}${o.offers > 1 ? ` (+${o.offers - 1})` : ""}${p.status === "active" ? "" : " · configurado"}` : o ? "sem preço" : "—";
+            const stock = o?.available != null ? `${o.available.toLocaleString("pt-BR")} disponíve${o.available === 1 ? "l" : "is"}` : "—";   // null = não deu para ler
+            return (
             <TR key={p.id}>
-              <TD label="Produto" m="title"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
+              <TD label="Produto" m="title"><span className="flex items-center gap-3">
+                <ProductThumb thumb={{ url: img?.url ?? null, categoryName: p.category?.name ?? null }} />
+                <span className="min-w-0"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
                 {p.needsReview && <Badge tone="warning">Revisar</Badge>}
-                {/* telas médias (notebook, zoom do Windows): código, categoria e opções numa linha sob o nome; a partir de 900 px as ações cabem numa linha (abaixo, com o menu aberto, podem quebrar em vez de a tabela rolar de lado) */}
-                <span className="mt-0.5 hidden text-xs text-ad-muted md:block xl:hidden"><span className="font-mono">{p.sku}</span> · {p.category?.name ?? "sem categoria"} · {p.offers.map((o) => o.label).join(", ") || "sem opções de venda"}</span></TD>
-              <TD label="Código" m="meta" className="md:max-xl:hidden"><span className="font-mono text-xs">{p.sku}</span></TD>
-              <TD label="Categoria" className="md:max-xl:hidden">{p.category?.name ?? "—"}</TD>
-              <TD label="Opções de venda" className="md:max-xl:hidden">{p.offers.map((o) => o.label).join(", ") || "—"}</TD>
+                <span className="mt-0.5 hidden text-xs text-ad-muted md:block"><span className="font-mono">{p.sku}</span> · {p.category?.name ?? "sem categoria"}</span>
+                <span className="hidden text-xs text-ad-muted md:block xl:hidden">{price} · {stock}</span></span></span></TD>
+              <TD label="Código" m="meta" className="md:hidden"><span className="font-mono text-xs">{p.sku}</span></TD>
+              <TD label="Categoria" className="md:hidden">{p.category?.name ?? "—"}</TD>
+              <TD label="Opções de venda" className="md:hidden">{p.offers.map((x) => x.label).join(", ") || "—"}</TD>
+              <TD label="Preço" className="md:max-xl:hidden"><span className={o?.price ? "tabular-nums" : "text-xs text-ad-muted"}>{price}</span>{o?.price?.onSale && <Badge tone="info">promoção</Badge>}</TD>
+              <TD label="Disponível" className="md:max-xl:hidden"><span className="tabular-nums">{stock}</span></TD>
               <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
               <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 min-[900px]:flex-nowrap min-[900px]:whitespace-nowrap">
                 {/* prévia UI/UX: ordem fixa em todas as linhas (consultas → destaque → publicação) e destaque com texto, não só ☆ */}
@@ -51,7 +64,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 {p.status !== "active" && p.status !== "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="publish" /><Button size="sm" variant="secondary" type="submit">Publicar</Button></form>}
                 {p.status === "active" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="unpublish" /><ConfirmButton variant="secondary" message={`Tirar “${p.name}” da loja?`}>Tirar da loja</ConfirmButton></form>}
               </div>}</TD>
-            </TR>))}</TBody>
+            </TR>); })}</TBody>
         </DataTable>
         {items.length === 0 && <EmptyState title="Nenhum produto encontrado"
           description={sp.q || sp.status ? "Tente outro termo ou remova os filtros." : "Cadastre seu primeiro produto para começar a montar o catálogo."}
