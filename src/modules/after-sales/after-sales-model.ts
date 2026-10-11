@@ -47,8 +47,8 @@ export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new 
 /**
  * R-87, condição (d): solicitação dentro do direito de arrependimento (CDC art. 49 — 7 dias do recebimento; antes da entrega,
  * sempre). Conta em DIAS do calendário da loja (o 7º dia vale inteiro — revisão do PR #38). Sem data de entrega → dentro (lado
- * seguro). Troca não é arrependimento. Só DESTACA no painel para a equipe estornar logo (Decreto 7.962 art. 5º §3º); não
- * decide nada nem estorna sozinho.
+ * seguro). Troca não é arrependimento. Só DESTACA no painel para a equipe estornar (cancelamento: logo; devolução: quando o
+ * produto voltar — decisão do dono de 11/10, R-103); não decide nada nem estorna sozinho.
  */
 export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Date | null, reason?: string): boolean {
   if ((type !== "cancel" && type !== "return") || reason === "exchange") return false;

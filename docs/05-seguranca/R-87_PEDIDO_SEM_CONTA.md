@@ -105,6 +105,10 @@ Selo **"Arrependimento (7 dias) — estornar logo"** na lista e no detalhe do p�
 A regra fica numa função pura testada (`withdrawalWindow`). O estorno segue pelos fluxos existentes; no Checkout Pro, pelo
 painel do Mercado Pago (A-10).
 
+> **Atualização (R-103, decisão do dono de 11/10, F = opção 2):** na **devolução** por arrependimento o selo passa a ser
+> "Arrependimento (7 dias) — estornar quando o produto voltar"; o cancelamento continua "estornar logo". Ver
+> [`R-103_DESISTENCIA_A_CAMINHO.md`](../03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md).
+
 ### 8. Textos da loja (aprovação visual)
 - `checkout-flow.tsx:258` (sem cadastro): "Para pedir cancelamento, troca ou devolução, use a página do pedido neste
   navegador ou **Meus pedidos** com o número do pedido e um código enviado ao seu e-mail."

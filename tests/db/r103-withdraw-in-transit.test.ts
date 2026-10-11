@@ -18,7 +18,8 @@ import { ConsoleEmailSender } from "@/integrations/email/console/console-sender"
 const mailer = new ConsoleEmailSender();
 const ADDR = { zip: "04567-000", street: "Rua do Comprador", number: "77", district: "Centro", city: "São Paulo", state: "SP" };
 const grant = (orderId: string) => ({ ownedOrderIds: parseOwnedOrders(addOwnedOrder(undefined, orderId)) });
-const TEXTO = "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail.";   // coordenação, 11/10: sem prazo de estorno até o dono decidir (M-3)
+// decisão do dono (11/10, F = opção 2): o estorno sai QUANDO O PRODUTO VOLTAR — o texto diz isso
+const TEXTO = "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor integral é devolvido assim que o produto voltar à loja; a equipe confirma o estorno por e-mail.";
 
 /** Conta CONFIRMADA (com senha). */
 async function account(email: string) {
@@ -54,6 +55,9 @@ describe("R-103 — desistir com o pedido a caminho", () => {
     const m = mailer.sent.filter((x) => x.to === email).at(-1);
     expect(m?.text).toContain(TEXTO);
     expect(m?.text).not.toMatch(/recus/i);
+    // ajuste do dono (a): a solicitação vista pelo cliente sabe que é desistência A CAMINHO (para o "Como fazer a devolução")
+    const depois = await AS.orderLinkAfterSalesView(grant(o.orderId), o.orderId);
+    expect(depois!.requests.find((x) => x.id === r.id)).toMatchObject({ type: "return", active: true, beforeDelivery: true });
   });
 
   it("pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação", async () => {

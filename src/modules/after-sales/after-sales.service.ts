@@ -121,22 +121,27 @@ export async function orderLinkAfterSalesView(access: OrderAccess, orderId: stri
     otherRefunds: refunds.filter((x) => !x.returnCaseId && x.status !== "failed").map((x) => ({ amountCents: x.amountCents, label: REFUND_STATUS_LABEL[x.status]?.public ?? "", at: x.createdAt })) };
 }
 
-/** Dinheiro na loja (conferência do delta do PR #38, B-1): aprovado ou estornado só em parte. Decide o "estornar logo" do painel. */
+/** Dinheiro na loja (conferência do delta do PR #38, B-1): aprovado ou estornado só em parte. Decide o selo de estorno do painel. */
 const MONEY_HELD: ("approved" | "partially_refunded")[] = ["approved", "partially_refunded"];
 
 export type CustomerAfterSalesDTO = { id: string; type: AfterSalesType; typeLabel: string; status: AfterSalesStatus; statusLabel: string; statusHint: string;
-  reasonLabel: string; createdAt: Date; active: boolean; history: { at: Date; label: string }[] };
+  reasonLabel: string; createdAt: Date; active: boolean; history: { at: Date; label: string }[];
+  /** R-103: desistência pedida com o pedido a caminho (a tela mostra "Como fazer a devolução"). */
+  beforeDelivery: boolean };
 
 /** Solicitações do PRÓPRIO pedido (dono no where). Sem nota interna, sem autor, sem texto interno. */
 export async function listCustomerAfterSales(customerId: string, orderId: string): Promise<CustomerAfterSalesDTO[]> {
   const rows = await db.afterSalesRequest.findMany({ where: { orderId, customerId }, orderBy: { createdAt: "desc" }, take: 20,
     select: { id: true, type: true, status: true, reason: true, createdAt: true } });
   if (!rows.length) return [];
+  const delivery = await db.order.findUnique({ where: { id: orderId }, select: { deliveredAt: true, shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
+  const delivered = firstDelivery(delivery?.shipments[0]?.deliveredAt, delivery?.deliveredAt);
   const audits = await db.auditLog.findMany({ where: { entityType: "after_sales_request", entityId: { in: rows.map((r) => r.id) }, action: { startsWith: "after_sales." } },
     orderBy: { createdAt: "asc" }, select: { entityId: true, action: true, createdAt: true, after: true } });
   return rows.map((r) => ({ id: r.id, type: r.type as AfterSalesType, typeLabel: TYPE_LABEL[r.type as AfterSalesType], status: r.status as AfterSalesStatus,
     statusLabel: STATUS_PUBLIC[r.status as AfterSalesStatus].label, statusHint: STATUS_PUBLIC[r.status as AfterSalesStatus].hint, reasonLabel: reasonLabel(r.type, r.reason),
-    createdAt: r.createdAt, active: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status), history: publicHistory(audits.filter((a) => a.entityId === r.id)) }));
+    createdAt: r.createdAt, active: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status), history: publicHistory(audits.filter((a) => a.entityId === r.id)),
+    beforeDelivery: requestedBeforeDelivery(r, delivered) }));
 }
 
 // ------------------------------------------------------------------ painel
@@ -182,11 +187,11 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
   return { filter: f, total, page: f.page, pages: Math.max(1, Math.ceil(total / size)),
     counts: { ...Object.fromEntries(counts.map((c) => [c.status, c._count._all])), acao: action, devolucao: returns } as Partial<Record<AfterSalesStatus | "acao" | "devolucao", number>>,
     items: rows.map(({ order: { payments, shipments, ...order }, ...r }) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
-      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo
+      // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo: `withdrawalBadge`)
       withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, order.deliveredAt, r.reason),
       // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
       beforeDelivery: requestedBeforeDelivery(r, firstDelivery(shipments[0]?.deliveredAt, order.deliveredAt)),
-      // "estornar logo" só com dinheiro na loja: pagamento aprovado (inclusive em pedido cancelado com pagamento tardio)
+      // selo de estorno só com dinheiro na loja: pagamento aprovado (inclusive em pedido cancelado com pagamento tardio)
       paid: payments.length > 0,
       order: { ...order, number: String(order.number), customerName: String((order.customerSnapshot as { name?: string }).name ?? "") } })) };
 }
@@ -204,7 +209,7 @@ export async function getAfterSales(user: SessionUser, id: string) {
   const actors = new Map((await db.user.findMany({ where: { id: { in: history.map((h) => h.actorId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const paid = (await db.payment.count({ where: { orderId: r.order.id, status: { in: MONEY_HELD } } })) > 0;
   return { ...r, order: { ...r.order, number: String(r.order.number) },
-    // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo (sem automação de estorno)
+    // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar (selo pelo tipo; sem automação de estorno)
     withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
     beforeDelivery: requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt)),
     paid,

@@ -31,9 +31,10 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
     com link (revisão do PR #48, M-4). Sem rastreio, o pedido só passa a "entregue" quando a equipe confirma a entrega; quem
     já recebeu com defeito não deve virar "desistência";
   - confirmação na tela e por e-mail: **"Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo;
-    a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail."**.
-    A coordenação corrigiu o texto em 11/10: a versão anterior, "depois que o produto voltar", marcava um momento do estorno
-    que o dono ainda não decidiu (ver M-3);
+    a equipe envia as instruções por e-mail. O valor integral é devolvido assim que o produto voltar à loja; a equipe confirma
+    o estorno por e-mail."** (decisão do dono, 11/10, F = opção 2; ver "Ajustes do dono");
+  - no formulário e no cartão da solicitação (enquanto ativa), o botão **"Como fazer a devolução"**, que abre uma janela com o
+    passo a passo (ver "Ajustes do dono");
   - nada promete "recusar a entrega": ainda não se sabe a transportadora, e recusar pode gerar custo.
 - **No sistema:** a desistência é uma **solicitação de devolução** comum. Não há tipo novo nem migration. "Pedida antes da
   entrega" é derivado: uma devolução com motivo de desistência, criada antes da **primeira** data de entrega conhecida, ou
@@ -47,13 +48,16 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
     - tentar interceptar ou recusar a entrega com a transportadora, quando for possível;
     - se não, autorizar a devolução quando o pedido chegar, mandando ao cliente um **código de postagem pago pela loja**; nunca
       pedir que ele pague o frete de volta;
-  - **quando estornar** (revisão do PR #48, M-3; **decisão do dono, pendente**). Até a decisão, vale a orientação da
-    coordenação (11/10):
-    - o painel mantém **"Arrependimento (7 dias) — estornar logo"** e o aviso "ao aprovar, devolva o valor integral, inclusive
-      o frete pago na compra, sem demora". O Decreto 7.962/2013, art. 5º §3º, manda comunicar de imediato a administradora do
-      cartão ou a instituição de pagamento para a transação não ser lançada ou ser estornada;
-    - o texto ao cliente não marca momento ("a equipe confirma o estorno por e-mail");
-    - se o dono decidir estornar só depois que o produto voltar, os dois textos mudam juntos;
+  - **quando estornar** (revisão do PR #48, M-3; **decisão do dono, 11/10: F = opção 2, estornar quando o produto voltar**):
+    - em toda **devolução** por arrependimento (a caminho ou depois de receber), o painel mostra **"Arrependimento (7 dias) —
+      estornar quando o produto voltar"** e o aviso "devolva o valor integral, inclusive o frete pago na compra, assim que o
+      produto voltar à loja";
+    - o **cancelamento** por arrependimento (antes de postar, nada a voltar) continua **"estornar logo"**;
+    - o texto ao cliente diz o mesmo momento ("assim que o produto voltar à loja");
+    - **risco aceito pelo dono:** a coordenação recomendou a opção 1 (estornar logo), pelo Decreto 7.962/2013, art. 5º §3º, que
+      manda comunicar de imediato a administradora do cartão ou a instituição de pagamento para a transação não ser lançada ou
+      ser estornada. O dono escolheu a opção 2 e aceitou o risco legal (registrado no R-103 do `RISK_REGISTER.md`, sem número
+      novo);
     - **nada é estornado automaticamente.**
 - **O cancelamento já postado** deixa de dizer "Fale com o atendimento" quando a desistência pelo site está disponível.
 
@@ -136,7 +140,7 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
 |---|---|
 | M-1: pedido estornado ou cancelado com envio postado voltava a mostrar "Desistir" | Exige pedido pago, em preparação ou enviado (testes de modelo e de banco) |
 | M-2: a marca usava só a data do pedido; com rastreio, devolução normal recebia o e-mail de desistência | Primeira data entre envio e pedido; só motivos de desistência (testes de modelo e de banco) |
-| M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Na 1ª correção virou "estornar quando voltar". A coordenação **vetou** (Decreto 7.962 art. 5º §3º; decisão do dono, pendente): o painel mantém "estornar logo", e o texto ao cliente ficou neutro ("a equipe confirma o estorno por e-mail") |
+| M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Na 1ª correção virou "estornar quando voltar". A coordenação **vetou** (Decreto 7.962 art. 5º §3º) até a decisão do dono, e o texto ao cliente ficou neutro. **Decisão do dono (11/10): F = opção 2**: na devolução, painel e cliente dizem "quando o produto voltar"; o cancelamento continua "estornar logo" (ver "Ajustes do dono") |
 | M-4: quem já recebeu, mas não teve a entrega confirmada, aparece como "a caminho" | Linha "Fale com o atendimento" no formulário; a nota do painel manda conferir o rastreio |
 | M-5: o documento dava como certa uma etiqueta reversa que não existe em produção | Seção do frete reescrita; procedimento na nota da equipe; menção ao R-105 (d) |
 | B-1: asserção afrouxada; faltavam testes | `toEqual` com `beforeDelivery: false`; motivos aceitos; a solicitação existente volta marcada |
@@ -147,6 +151,57 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
 | B-6: a tela não se atualiza quando o cancelamento falha porque o pedido acabou de ser postado | PR dos baixos |
 | B-8: na conta, a desistência a caminho oferece envio de fotos | PR dos baixos (não faz mal) |
 | B-9: rollback | Seção "Impacto" |
+
+## Ajustes do dono (aprovação "com ajustes", 11/10/2026)
+Escrito antes da implementação destes ajustes, com os testes que falham antes (`docs/evidence/r103/owner-before.log`).
+
+- **(a) "Como fazer a devolução".** Um botão de verdade (não depende de passar o mouse) abre uma janela nativa (`<dialog>`
+  com `showModal`): o navegador prende o foco, fecha com Esc e devolve o foco ao botão. Ela tem título ligado
+  (`aria-labelledby`), lista numerada e o botão "Fechar"; tocar fora da janela também fecha. Passos:
+  1. Receba o pedido normalmente.
+  2. Aguarde o e-mail da nossa equipe com as instruções e o código de postagem pago pela loja — você não paga o frete de volta.
+  3. Embale o produto com todos os itens, de preferência na embalagem original.
+  4. Poste no local indicado no e-mail, usando o código de postagem.
+  5. Quando o produto voltar à loja, devolvemos o valor integral, inclusive o frete pago na compra, e confirmamos o estorno por
+     e-mail.
+
+  O texto não cita transportadora (ainda não se sabe qual). Aparece em dois lugares:
+  - no formulário de desistência a caminho;
+  - no cartão da solicitação, enquanto ela está ativa e é uma devolução pedida antes da entrega. Vale na página do pedido
+    (com ou sem conta) e em "Minha conta".
+
+  Para isso, a lista de solicitações do cliente (`listCustomerAfterSales`) passa a trazer `beforeDelivery`. Ele é calculado
+  pela mesma regra do painel (`requestedBeforeDelivery` com a primeira data de entrega). O campo só diz "desistência a
+  caminho" e não expõe dado novo.
+- **(b) Decisão F = opção 2: estornar quando o produto voltar.**
+  - Os selos e avisos passam a depender do **tipo** (`withdrawalBadge(tipo, pago)` e `withdrawalHint(tipo)` em
+    `config/after-sales.ts`):
+    - devolução por arrependimento: "estornar quando o produto voltar";
+    - cancelamento: "estornar logo";
+    - sem pagamento aprovado: só "Arrependimento (7 dias)".
+  - O texto ao cliente (tela e e-mail) diz "O valor integral é devolvido assim que o produto voltar à loja; a equipe confirma o
+    estorno por e-mail.".
+  - **Risco aceito pelo dono:** a coordenação recomendou a opção 1 pelo Decreto 7.962 art. 5º §3º. Está registrado na linha do
+    R-103 do `RISK_REGISTER.md`.
+- **Impacto:**
+  - só textos e uma janela de ajuda;
+  - nenhuma mudança em pagamento, estorno, estoque, pedido, acesso ou banco, e nenhuma migration;
+  - o painel continua só destacando: nada é estornado sozinho.
+- **Cenários de falha:**
+  - **Navegador sem `<dialog>`** (muito antigo): o botão não abre a janela. O formulário, a confirmação e o e-mail continuam
+    com o texto, e o atendimento continua na página. Todos os navegadores atuais têm `<dialog>`.
+  - **Clique duplo no botão:** `showModal` numa janela já aberta não faz nada.
+  - **Solicitação recusada ou encerrada:** a janela some do cartão (só aparece enquanto ativa).
+  - **Devolução depois da entrega ou troca:** não mostra a janela, porque os passos são os da desistência a caminho.
+  - **Acesso de outra pessoa:** inalterado; a lista continua exigindo a conta dona ou a permissão do pedido.
+- **Rollback:** reverter o commit dos ajustes. Os textos voltam a "estornar logo" ou ao texto neutro, e a janela some. Não há
+  dado gravado a desfazer.
+- **Testes** (falham antes, passam depois):
+  - `config/__tests__/after-sales-withdrawal.test.ts`: selo e aviso por tipo, texto ao cliente e os 5 passos;
+  - `src/components/store/__tests__/return-how-to.test.ts`: botão `type="button"`, `<dialog>` com título ligado, 5 passos e
+    "Fechar";
+  - `tests/db/r103-withdraw-in-transit.test.ts`: e-mail com o texto novo, e a solicitação vista pelo cliente volta com
+    `beforeDelivery: true`.
 
 ## Como ficou (11/10/2026)
 - **1ª rodada** (`before.log`, `before-motivos.log`, `after.log`, `e2e.log`):
@@ -171,5 +226,10 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
   - detalhe com a nota e o aviso de arrependimento ("estornar logo").
   A rodada 3 refez as capturas depois do veto do M-3: texto neutro na confirmação; painel com "estornar logo".
   Ficam com a coordenação, para a aprovação do dono.
+- **Rodada 4: ajustes do dono** (`owner-before.log`, `owner-after.log`, `owner-e2e.log`):
+  - incorpora a `main` com o #38;
+  - pop-up "Como fazer a devolução" e decisão F = opção 2;
+  - capturas novas: formulário com o botão, janela aberta, confirmação, cartão da solicitação, selo e aviso do painel;
+    computador e celular.
 - `tests/db/r87-guest-orders.test.ts`: a asserção da solicitação existente voltou a ser exata (`toEqual`), agora com
   `beforeDelivery: false`.

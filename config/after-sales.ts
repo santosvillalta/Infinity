@@ -28,6 +28,17 @@ export const WITHDRAWAL_BADGE = "Arrependimento (7 dias) — estornar logo";
 /** Mesmo destaque quando não há pagamento aprovado no pedido (nada a estornar — revisão do PR #38; decidido pelo PAGAMENTO). */
 export const WITHDRAWAL_BADGE_UNPAID = "Arrependimento (7 dias)";
 export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao aprovar, devolva o valor integral, inclusive o frete pago na compra, sem demora (no Checkout Pro, pelo painel do Mercado Pago). O frete de volta é da loja. Nada é estornado automaticamente.";
+/**
+ * R-103, decisão do dono (11/10/2026, F = opção 2; a coordenação recomendou a 1 citando o Decreto 7.962 art. 5º §3º e o dono
+ * aceitou o risco): na DEVOLUÇÃO por arrependimento (a caminho ou depois de receber), o estorno é feito QUANDO O PRODUTO VOLTAR.
+ * O cancelamento (antes de postar, nada a voltar) continua "estornar logo".
+ */
+export const WITHDRAWAL_BADGE_RETURN = "Arrependimento (7 dias) — estornar quando o produto voltar";
+export const WITHDRAWAL_HINT_RETURN = "Devolução por arrependimento: devolva o valor integral, inclusive o frete pago na compra, assim que o produto voltar à loja (decisão do dono, 11/10) — no Checkout Pro, pelo painel do Mercado Pago. O frete de volta é da loja. Nada é estornado automaticamente.";
+/** Selo do painel para o arrependimento em aberto, pelo TIPO e pelo dinheiro na loja (sem pagamento aprovado, nada a estornar). */
+export const withdrawalBadge = (type: string, paid: boolean) => (!paid ? WITHDRAWAL_BADGE_UNPAID : type === "return" ? WITHDRAWAL_BADGE_RETURN : WITHDRAWAL_BADGE);
+/** Aviso do painel (só com dinheiro na loja), pelo tipo. */
+export const withdrawalHint = (type: string) => (type === "return" ? WITHDRAWAL_HINT_RETURN : WITHDRAWAL_HINT);
 
 /**
  * R-103 (decisões da coordenação, 11/10/2026): desistir pelo site com o pedido A CAMINHO — vira devolução "pedida antes da
@@ -37,7 +48,21 @@ export const WITHDRAW_IN_TRANSIT = {
   button: "Desistir da compra",
   title: "Desistir da compra",
   intro: "O pedido já está a caminho. Você pode desistir agora: quando ele chegar, é só devolvê-lo sem custo — a equipe envia as instruções por e-mail.",
-  next: "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail.",
+  // decisão do dono (11/10, F = opção 2): o estorno sai quando o produto voltar — o texto diz isso
+  next: "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor integral é devolvido assim que o produto voltar à loja; a equipe confirma o estorno por e-mail.",
+  /** Ajuste do dono (11/10): "Como fazer a devolução" — janela com o passo a passo (pedido a caminho). */
+  howTo: {
+    button: "Como fazer a devolução",
+    title: "Como fazer a devolução",
+    steps: [
+      "Receba o pedido normalmente.",
+      "Aguarde o e-mail da nossa equipe com as instruções e o código de postagem pago pela loja — você não paga o frete de volta.",
+      "Embale o produto com todos os itens, de preferência na embalagem original.",
+      "Poste no local indicado no e-mail, usando o código de postagem.",
+      "Quando o produto voltar à loja, devolvemos o valor integral, inclusive o frete pago na compra, e confirmamos o estorno por e-mail.",
+    ],
+    close: "Fechar",
+  },
   emailType: "Desistência (devolução)",
   badge: "Pedida antes da entrega",
   teamNote: "O cliente desistiu com o pedido a caminho. Confira no rastreio se ele já foi entregue. Se for possível, tente interceptar ou recusar a entrega com a transportadora; se não, autorize a devolução quando o pedido chegar, mandando ao cliente um código de postagem pago pela loja — nunca peça para ele pagar o frete de volta.",
