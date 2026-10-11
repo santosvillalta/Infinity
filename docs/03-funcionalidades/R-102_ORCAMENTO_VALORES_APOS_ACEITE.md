@@ -76,7 +76,7 @@ Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o client
 - **Equipe:** para corrigir um orçamento já aprovado, reabre e reenvia. Um passo a mais, que antes não existia (e por isso
   havia o risco).
 - **Cliente:** aprova de novo quando algo mudou. Nunca paga um valor diferente do que aprovou.
-- **Migration** `20261028140000_quote_accepted_snapshot`: coluna `accepted_snapshot jsonb` (nula). Orçamentos já aceitos
+- **Migration** `20261028160000_quote_accepted_snapshot`: coluna `accepted_snapshot jsonb` (nula). Orçamentos já aceitos
   antes desta versão (só dados de teste: a produção nunca rodou) ficam sem foto e precisam ser reabertos e reenviados para
   converter. É o lado seguro.
 
@@ -93,7 +93,7 @@ Pergunta: algum caminho faz o orçamento vencer antes do fim do dia que o client
 ## Rollback
 - **Código:** reverter o PR.
 - **Banco:** a coluna pode ficar (nada a lê depois da reversão) ou sair pelo SQL de rollback
-  `docs/rollback/20261028140000_quote_accepted_snapshot.down.sql` (`DROP COLUMN`), sem efeito em outros dados.
+  `docs/rollback/20261028160000_quote_accepted_snapshot.down.sql` (`DROP COLUMN`), sem efeito em outros dados.
 
 ## Testes (antes da implementação)
 `tests/db/r102-quote-accepted-values.test.ts`, falhando no código atual:
@@ -152,6 +152,18 @@ Comentário no PR #43. Destino:
 | D4 | a confirmação do "Reabrir" só existe no navegador (sem JavaScript, reabre); "Marcar como expirado" no aceito sem confirmação | **fila dos baixos** (mesmo padrão de Estornar e Cancelar pedido; o servidor não precisa de nada para segurança) |
 | D5 | lacunas de teste | **corrigido em parte**: conversão com divergência só da impressão e com foto sem a chave; impressão da página = do servidor. A corrida edição × aprovação já confere desconto e total com a foto |
 | D6 | textos (regra 4 do doc, documentação de `respondToQuote` no lugar errado, títulos "total que VIU", chamada sem efeito no `sec01-review`) | **corrigido** |
-| I1 | validade às 23:59:00 (o último minuto já conta como vencido); fuso -03:00 fixo | **anotado** (sem horário de verão desde 2019; a mudança de fuso seria uma decisão nova) |
+| I1 | validade às 23:59:00 (o último minuto já conta como vencido); fuso -03:00 fixo | **anotado**; desde o #42 (já na `main`), o deslocamento vem do fuso da loja (`civilDayBounds`, America/Sao_Paulo), e não mais de -03:00 fixo — a conta do R-102 (`endOfStoreDayAfter`) passa por ele (testes `quote-validity-date` e `dates`) |
 | I2 | só o cliente aprova: aprovação por telefone ou WhatsApp não pode ser registrada pelo painel | **para o dono** (pela coordenação), junto do B8 |
 | I3 | a conversão usa o `packQty` e o rótulo atuais da oferta | resíduo antigo, sem mudança |
+
+## Ordem da migration (revisão do merge `d77fafb`, P-1)
+A migration nasceu como `20261028140000_quote_accepted_snapshot`. Enquanto isso, a `main` recebeu a `…130000` (R-87) e a
+`…150000` (R-99). Pela regra do `START_HERE.md` §10, a migration de um PR tem de ficar depois da última da `main` e de todo PR
+aberto. Por isso ela foi **renomeada para `20261028160000_quote_accepted_snapshot`** antes do merge. Nenhum PR aberto usa
+migration depois da `…150000`.
+
+- O conteúdo não mudou, só o comentário com o caminho do rollback.
+- O rollback foi renomeado junto: `docs/rollback/20261028160000_quote_accepted_snapshot.down.sql`.
+- A produção nunca rodou nenhuma das duas versões.
+- Banco local de teste que já tinha aplicado a `…140000`: recriar o esquema e rodar `prisma migrate deploy` (o CI começa
+  sempre de banco vazio).

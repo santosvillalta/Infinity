@@ -38,7 +38,7 @@ referência. Caminhos locais trocados por `<repo>`.
   desfazia o recálculo e o cliente ficaria preso — por isso a correção final calcula o total dos itens na página.
 
 
-## Incorporação da `main` com o #38 (R-87), o #49, o #50 e o #41, em 11/10
+## Incorporação da `main` com o #38 (R-87), o #42, o #49, o #50 e o #41, em 11/10
 Houve conflito de código em `checkout.service.ts`, na conversão do orçamento em pedido. Ficaram as três regras juntas:
 - **R-102:** todas as conferências do pedido contra a foto do aceite (impressão digital, total, desconto, frete e itens).
 - **R-102 A2, decisão do dono:** o frete do orçamento é sempre `quoted`.
@@ -56,3 +56,12 @@ No registro de riscos, a nota "Não entram" passa a listar R-87, R-88, R-99, R-8
   depois do ajuste, R-87 19/19;
 - unidade 384/384;
 - lint sem erros.
+
+## P-1 da revisão do merge `d77fafb`: a migration foi renomeada para `20261028160000`
+- `p1-migration-order-after.log`:
+  - banco de teste recriado do zero;
+  - `migrate status` sem pendências (41 migrations), aplicadas na ordem `…130000` (R-87), `…150000` (R-99), `…160000`
+    (R-102);
+  - R-102, Checkout Pro do orçamento, fluxo do painel, R-87 e checkout: **63/63**, um arquivo por vez.
+- O conteúdo da migration não mudou, só o comentário com o caminho do rollback, que foi renomeado junto. Detalhes em
+  `R-102_ORCAMENTO_VALORES_APOS_ACEITE.md` § "Ordem da migration".
