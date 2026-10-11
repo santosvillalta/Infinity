@@ -24,6 +24,9 @@ import { addQuoteGrant } from "@/modules/quotes/quote-access";
 import { rateLimitIpKey, resolveClientIp, type ClientIpPolicy } from "@/lib/client-ip";
 import { isAllowedOrigin } from "@/lib/same-origin";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005e3", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const ENDERECO = { name: "Cliente Revisao", email: "x@exemplo.com", phone: "11999994444", address: { zip: "01001-000", street: "Rua A", number: "1", district: "Centro", city: "São Paulo", state: "SP" } };
 const sent: EmailMessage[] = [];
@@ -100,13 +103,13 @@ describe("F1 — cota por orçamento só depois da autorização", () => {
     const q = await quoteSent("f1@exemplo.com"); const c = await prove(q.numero, "f1@exemplo.com");
     for (let k = 0; k < customerAccount.rate.quoteRespondPerQuote.max * 3; k++)
       await expect(Q.respondToQuote({ quoteId: q.id, accept: k % 2 === 0 }, {}, { ip: ip() })).rejects.toThrow(/não encontrado/);
-    expect(await Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() })).toEqual({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() })).toEqual({ status: "accepted", changed: true });
   });
   it("a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado", async () => {
     const q = await quoteSent("f1b@exemplo.com"); const c = await prove(q.numero, "f1b@exemplo.com");
     Q.resetQuoteRespondLimitsForTests(null, q.id);
-    for (let k = 0; k < customerAccount.rate.quoteRespondPerQuote.max; k++) await Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() });
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    for (let k = 0; k < customerAccount.rate.quoteRespondPerQuote.max; k++) await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() });
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     const atacante = ip(); Q.resetQuoteRespondLimitsForTests(atacante);
     for (let k = 0; k < customerAccount.rate.quoteRespondPerIp.max; k++) await Q.respondToQuote({ quoteId: q.id, accept: false }, {}, { ip: atacante }).catch(() => undefined);
     await expect(Q.respondToQuote({ quoteId: q.id, accept: false }, {}, { ip: atacante })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
@@ -153,8 +156,8 @@ describe("F4 — escritores do estado não sobrescrevem decisão mais nova", () 
   it("admin lê 'enviado'; cliente aceita; converte; admin retoma a decisão antiga → conflito, convertido e vínculo intactos", async () => {
     const q = await quoteSent("f4@exemplo.com"); const c = await prove(q.numero, "f4@exemplo.com");
     const visto = await status(q.id);                                          // o que a tela do admin mostrou
-    await Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() });
-    await Q.updateQuoteTerms(admin, q.id, { shippingCents: 0 }, { expectedFrom: "accepted" });   // R-73: frete definido antes de converter
+    await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() });
+    // R-73(e): o frete já foi definido antes do envio; depois do aceite os valores ficam travados (R-102)
     const conv = await Q.convertQuoteToOrder(admin, q.id, ENDERECO);
     for (const next of ["rejected", "expired", "in_progress"] as const)
       await expect(Q.changeQuoteStatus(admin, q.id, next, undefined, { expectedFrom: visto })).rejects.toThrow(/mudou|Não é possível/);
@@ -176,7 +179,7 @@ describe("F4 — escritores do estado não sobrescrevem decisão mais nova", () 
   });
   it("conversão concorrente com recusa: a recusa entra antes → conversão desfeita inteira (sem pedido, sem reserva)", async () => {
     const q = await quoteSent("f4c@exemplo.com"); const c = await prove(q.numero, "f4c@exemplo.com");
-    await Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() });
+    await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() });
     const r = await interleave(q.id, () => Q.convertQuoteToOrder(admin, q.id, ENDERECO), `UPDATE quotes SET status = 'rejected' WHERE id = '${q.id}'`);
     expect(r.ok).toBe(false); expect(await status(q.id)).toBe("rejected");
     expect(await db.order.count({ where: { quoteId: q.id } })).toBe(0);
@@ -189,7 +192,7 @@ describe("F4 — escritores do estado não sobrescrevem decisão mais nova", () 
     const q2 = await quoteSent("f4y@exemplo.com"); const c2 = await prove(q2.numero, "f4y@exemplo.com");
     await db.quote.update({ where: { id: q2.id }, data: { validUntil: new Date(Date.now() + 300) } });
     await new Promise((r) => setTimeout(r, 400));
-    const [resp] = await Promise.allSettled([Q.respondToQuote({ quoteId: q2.id, accept: true }, access(c2), { ip: ip() }), Q.expireQuotes()]);
+    const [resp] = await Promise.allSettled([Q.respondToQuote({ quoteId: q2.id, accept: true, seenValues: await seen(q2.id) }, access(c2), { ip: ip() }), Q.expireQuotes()]);
     expect(resp.status).toBe("rejected");
     expect(await status(q2.id)).toBe("expired");
     expect(await audits(q2.id, "quote.status.expired") + await audits(q2.id, "quote.status.accepted")).toBe(1);
@@ -211,7 +214,7 @@ describe("F5 — interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed) mantém o 
     expect(await Auth.verifyQuoteAccessCode({ quoteNumber: q.numero, email: "f5@exemplo.com", code }, { ip: ip() })).toEqual({ ok: false, reason: "closed" });
     expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, access(c))).toBeNull();
     expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, { customerEmail: "f5@exemplo.com" })).toBeNull();
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteAccessClosedError);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteAccessClosedError);
     expect(await status(q.id)).toBe("sent");
     expect(await Q.changeQuoteStatus(admin, q.id, "rejected")).toMatchObject({ changed: true });   // painel não depende do interruptor
     env.QUOTE_PUBLIC_ACCESS = "open";
@@ -276,7 +279,7 @@ describe("R2 — o código e a permissão valem só para o destinatário ATUAL",
       if (v.ok) {   // a validação leu o destinatário antes da troca: a permissão fica presa ao e-mail antigo e não abre nada
         const grant = addQuoteGrant("", v.quoteId, v.recipient);
         expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, access(grant))).toBeNull();
-        await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(grant), { ip: ip() })).rejects.toThrow(/não encontrado/);
+        await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(grant), { ip: ip() })).rejects.toThrow(/não encontrado/);
       }
       expect(await status(q.id)).toBe("sent");
     }
@@ -285,7 +288,7 @@ describe("R2 — o código e a permissão valem só para o destinatário ATUAL",
     const q = await quoteSent("antigo3@exemplo.com"); const velho = await prove(q.numero, "antigo3@exemplo.com");
     await db.quote.update({ where: { id: q.id }, data: { email: "novo3@exemplo.com" } });
     expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, access(velho))).toBeNull();
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(velho), { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(velho), { ip: ip() })).rejects.toThrow(/não encontrado/);
     const novo = await prove(q.numero, "novo3@exemplo.com");
     expect(await Q.respondToQuote({ quoteId: q.id, accept: false }, access(novo), { ip: ip() })).toMatchObject({ status: "rejected" });
   });
@@ -385,12 +388,12 @@ describe("Notificação, auditoria, sessões e limites compartilhados", () => {
     await db.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION sec01_fail_audit() RETURNS trigger AS $$ BEGIN IF NEW.entity_id = '${q.id}' AND NEW.action = 'quote.status.accepted' THEN RAISE EXCEPTION 'auditoria indisponível'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
     await db.$executeRawUnsafe(`CREATE TRIGGER sec01_fail_audit BEFORE INSERT ON audit_logs FOR EACH ROW EXECUTE FUNCTION sec01_fail_audit()`);
     try {
-      await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() })).rejects.toThrow();
+      await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() })).rejects.toThrow();
       expect(await status(q.id)).toBe("sent");
     } finally {
       await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS sec01_fail_audit ON audit_logs`); await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS sec01_fail_audit()`);
     }
-    expect(await Q.respondToQuote({ quoteId: q.id, accept: true }, access(c), { ip: ip() })).toMatchObject({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() })).toMatchObject({ status: "accepted", changed: true });
   });
   it("conta: sem e-mail comprovado ou com sessão revogada/expirada não dá acesso; comprovada e ativa dá", async () => {
     const email = "conta.real@exemplo.com"; const q = await quoteSent(email);

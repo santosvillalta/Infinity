@@ -61,5 +61,5 @@ secrets.json
 # Template da demonstração local (docker-compose.demo.yml); o .env.demo preenchido continua ignorado
 !.env.demo.example
 
-# grafo local de navegação do código (graphify) — gerado na máquina, nunca versionado
+# grafo local do graphify (gerado; nunca versionar — incidente do PR #38)
 graphify-out/

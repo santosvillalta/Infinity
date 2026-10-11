@@ -1,0 +1,18 @@
+=== src/components/store/__tests__/checkout-pro-box.test.ts
+ ✓ src/components/store/__tests__/checkout-pro-box.test.ts (11 tests) 51ms
+      Tests  11 passed (11)
+=== tests/db/r89-no-second-charge.test.ts
+ ✓ tests/db/r89-no-second-charge.test.ts (7 tests) 5898ms
+      Tests  7 passed (7)
+=== tests/db/checkout-pro-actions.test.ts
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 8665ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-sessions.test.ts
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 13514ms
+      Tests  32 passed (32)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (43 tests) 28150ms
+      Tests  43 passed (43)
+=== tests/db/r37-payment-creation.test.ts
+ ✓ tests/db/r37-payment-creation.test.ts (32 tests) 18888ms
+      Tests  32 passed (32)

@@ -20,6 +20,9 @@ import * as Auth from "@/modules/customers/customer-auth.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { addQuoteGrant, grantMatches, quoteCookieOptions, QUOTES_COOKIE } from "@/modules/quotes/quote-access";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005e1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const IP = "198.51.100.61";
 const sent: EmailMessage[] = [];
@@ -195,7 +198,7 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
   it("accept autorizado: muda para aceito, audita (via código) sem e-mail/IP/código no log", async () => {
     const q = await quoteSent("aceita@exemplo.com");
     const cookie = await proveAccess(q.numero, "aceita@exemplo.com");
-    expect(await Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() })).toEqual({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() })).toEqual({ status: "accepted", changed: true });
     expect(await status(q.id)).toBe("accepted");
     const log = await db.auditLog.findFirstOrThrow({ where: { entityType: "quote", entityId: q.id, action: "quote.status.accepted" } });
     expect(log).toMatchObject({ actorType: "customer", before: { status: "sent" }, after: { status: "accepted", by: "customer", via: "code" } });
@@ -225,27 +228,27 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
     const a = await quoteSent("idor.a@exemplo.com"); const b = await quoteSent("idor.b@exemplo.com");
     const cookieA = await proveAccess(a.numero, "idor.a@exemplo.com");
     expect(await Q.findCustomerQuote({ quoteNumber: b.numero }, access(cookieA))).toBeNull();
-    await expect(Q.respondToQuote({ quoteId: b.id, accept: true }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: b.id, accept: true, seenValues: await seen(b.id) }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
     await expect(Q.respondToQuote({ quoteId: b.id, accept: false }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
     expect(await status(b.id)).toBe("sent");
     // id inexistente e id inválido: a mesma resposta de "sem acesso"
-    await expect(Q.respondToQuote({ quoteId: "00000000-0000-4000-8000-000000000000", accept: true }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
-    await expect(Q.respondToQuote({ quoteId: "1 OR 1=1", accept: true }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: "00000000-0000-4000-8000-000000000000", accept: true, seenValues: await seen("00000000-0000-4000-8000-000000000000") }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: "1 OR 1=1", accept: true, seenValues: await seen("1 OR 1=1") }, access(cookieA), { ip: ip() })).rejects.toThrow(/não encontrado/);
     // conta logada de OUTRO e-mail também não serve
-    await expect(Q.respondToQuote({ quoteId: b.id, accept: true }, { customerEmail: "idor.a@exemplo.com" }, { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: b.id, accept: true, seenValues: await seen(b.id) }, { customerEmail: "idor.a@exemplo.com" }, { ip: ip() })).rejects.toThrow(/não encontrado/);
   });
 
   it("conta com e-mail comprovado igual ao do orçamento acessa e responde sem código (via conta)", async () => {
     const q = await quoteSent("conta.orc@exemplo.com");
     expect(await Q.findCustomerQuote({ quoteNumber: q.numero }, { customerEmail: "Conta.Orc@exemplo.com" })).not.toBeNull();
-    expect(await Q.respondToQuote({ quoteId: q.id, accept: true }, { customerEmail: "conta.orc@exemplo.com" }, { ip: ip() })).toMatchObject({ status: "accepted" });
+    expect(await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, { customerEmail: "conta.orc@exemplo.com" }, { ip: ip() })).toMatchObject({ status: "accepted" });
     expect((await db.auditLog.findFirstOrThrow({ where: { entityId: q.id, action: "quote.status.accepted" } })).after).toMatchObject({ via: "account" });
   });
 
   it("clique duplo: duas respostas iguais simultâneas → uma transição, uma auditoria, ambas veem 'aceito'", async () => {
     const q = await quoteSent("duplo@exemplo.com");
     const cookie = await proveAccess(q.numero, "duplo@exemplo.com");
-    const rs = await Promise.all([1, 2].map(() => Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() })));
+    const rs = await Promise.all([1, 2].map(async () => Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() })));
     expect(rs.map((r) => r.status)).toEqual(["accepted", "accepted"]);
     expect(rs.filter((r) => r.changed)).toHaveLength(1);
     expect(await audits(q.id, "quote.status.accepted")).toBe(1);
@@ -254,7 +257,7 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
   it("duas abas: uma aceita e a outra (ainda vendo 'aguardando') tenta recusar → recusado; estado e auditoria íntegros", async () => {
     const q = await quoteSent("duas.abas@exemplo.com");
     const cookie = await proveAccess(q.numero, "duas.abas@exemplo.com");
-    const rs = await Promise.allSettled([Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() }), Q.respondToQuote({ quoteId: q.id, accept: false }, access(cookie), { ip: ip() })]);
+    const rs = await Promise.allSettled([Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() }), Q.respondToQuote({ quoteId: q.id, accept: false }, access(cookie), { ip: ip() })]);
     expect(rs.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(rs.find((r) => r.status === "rejected")).toMatchObject({ reason: { message: expect.stringMatching(/aguardando sua resposta/) } });
     const final = await status(q.id);
@@ -275,9 +278,9 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
     const q = await quoteSent("estado@exemplo.com");
     const cookie = await proveAccess(q.numero, "estado@exemplo.com");
     await db.quote.update({ where: { id: q.id }, data: { validUntil: new Date(Date.now() - 1000) } });
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() })).rejects.toThrow(/expirou/);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() })).rejects.toThrow(/expirou/);
     await db.quote.update({ where: { id: q.id }, data: { status: "in_progress", validUntil: futuro() } });
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() })).rejects.toThrow(/aguardando sua resposta/);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() })).rejects.toThrow(/aguardando sua resposta/);
     expect(await status(q.id)).toBe("in_progress");
   });
 
@@ -285,11 +288,11 @@ describe("SEC-01 — aceitar / recusar só com acesso válido", () => {
     const q = await quoteSent("limite.resp@exemplo.com");
     const cookie = await proveAccess(q.numero, "limite.resp@exemplo.com");
     const i = ip(); Q.resetQuoteRespondLimitsForTests(i, q.id);
-    for (let n = 0; n < customerAccount.rate.quoteRespondPerQuote.max; n++) await Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() });
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    for (let n = 0; n < customerAccount.rate.quoteRespondPerQuote.max; n++) await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() });
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: ip() })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     const j = ip(); Q.resetQuoteRespondLimitsForTests(j);
-    for (let n = 0; n < customerAccount.rate.quoteRespondPerIp.max; n++) await Q.respondToQuote({ quoteId: "00000000-0000-4000-8000-000000000000", accept: true }, {}, { ip: j }).catch(() => undefined);
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, access(cookie), { ip: j })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
+    for (let n = 0; n < customerAccount.rate.quoteRespondPerIp.max; n++) await Q.respondToQuote({ quoteId: "00000000-0000-4000-8000-000000000000", accept: true, seenValues: await seen("00000000-0000-4000-8000-000000000000") }, {}, { ip: j }).catch(() => undefined);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(cookie), { ip: j })).rejects.toBeInstanceOf(Q.QuoteRateLimitedError);
     expect(await audits(q.id, "quote.status.accepted")).toBe(1);
   });
 });

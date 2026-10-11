@@ -20,3 +20,10 @@ export function todoView(badges: Record<string, NavBadge> | null): TodoView {
   const items = TODO_QUEUES.flatMap((q) => (badges[q.href]?.count ? [{ ...q, ...badges[q.href] }] : []));
   return items.length ? { kind: "itens", items } : { kind: "em-dia" };
 }
+
+/** Linhas de "Outros pontos de atenção" sem o que a faixa JÁ mostra: some só a linha com o mesmo destino e a mesma
+ *  contagem de um item exibido. Faixa com erro ou sem aquela fila → a linha fica (nada escondido por suposição). */
+export function withoutStripDuplicates<T extends { href: string; count: number }>(view: TodoView, rows: T[]): T[] {
+  if (view.kind !== "itens") return rows;
+  return rows.filter((r) => !view.items.some((i) => i.href === r.href && i.count === r.count));
+}
