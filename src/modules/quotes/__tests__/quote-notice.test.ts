@@ -54,7 +54,7 @@ describe("WhatsApp do cliente", () => {
 
   it("mensagem pronta: primeiro nome, número do orçamento, link e o código; nenhum valor; link wa.me codificado", () => {
     const w = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", number: "1234", updated: false, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
-    expect(w.text).toBe("Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviamos para o seu e-mail.");
+    expect(w.text).toBe("Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail.");
     expect(w.href).toBe(`https://wa.me/5511955556666?text=${encodeURIComponent(w.text)}`);
     expect(w.text).not.toMatch(/R\$/);
     const u = quoteWhatsappNotice({ name: "Maria Souza", phone: "(11) 95555-6666", number: "1234", updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });

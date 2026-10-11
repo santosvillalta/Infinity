@@ -40,7 +40,7 @@ cliente, e hoje a equipe avisa à mão.
   - mostra o botão **"Avisar pelo WhatsApp"**, um link `https://wa.me/55DDDNÚMERO?text=…` que abre o WhatsApp da equipe com a
     mensagem pronta;
   - a mensagem é "Olá, Nome! Seu orçamento nº N da Infinity Technology está pronto [foi atualizado]. Para ver os valores e
-    aprovar, acesse LINK e confirme com o código que enviamos para o seu e-mail.";
+    aprovar, acesse LINK e confirme com o código que enviaremos para o seu e-mail.";
   - a mensagem também não leva valores;
   - é um link comum, que funciona no celular e não depende de passar o mouse;
   - nada é enviado sozinho: quem manda a mensagem é a equipe, no WhatsApp dela;
