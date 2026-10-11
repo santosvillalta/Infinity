@@ -1,0 +1,18 @@
+=== config/__tests__/checkout-session-panel.test.ts
+ ✓ config/__tests__/checkout-session-panel.test.ts (3 tests) 5ms
+      Tests  3 passed (3)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (45 tests) 33216ms
+      Tests  45 passed (45)
+=== tests/db/checkout-pro-sessions.test.ts
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 15979ms
+      Tests  32 passed (32)
+=== tests/db/checkout-pro-a10.test.ts
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 12095ms
+      Tests  11 passed (11)
+=== tests/db/r37-payment-creation.test.ts
+ ✓ tests/db/r37-payment-creation.test.ts (32 tests) 21194ms
+      Tests  32 passed (32)
+=== tests/db/payments.test.ts
+ ✓ tests/db/payments.test.ts (16 tests) 13726ms
+      Tests  16 passed (16)

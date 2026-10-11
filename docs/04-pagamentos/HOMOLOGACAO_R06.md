@@ -97,7 +97,7 @@ documentação, simulação e homologação"):
 |---|---|
 | `DATABASE_URL` | o banco próprio de homologação |
 | `NEXT_PUBLIC_SITE_URL`, `AUTH_URL` | `https://<host-de-homologação>` (mesma origem) |
-| `AUTH_SECRET`, `APP_ENCRYPTION_KEY` | gerados SÓ para este ambiente (`openssl rand -base64 32`, um para cada); segredo ausente, curto ou de exemplo **não sobe** (R-85) |
+| `AUTH_SECRET`, `APP_ENCRYPTION_KEY` | gerados SÓ para este ambiente (`openssl rand -base64 32`, um para cada); segredo ausente, curto, de exemplo ou trivial (menos de 10 caracteres diferentes) **não sobe** (R-85) |
 | `MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` | credenciais de **TESTE** da aplicação de homologação no MP (*Dados da integração → Testes → Credenciais de teste*; o token de teste começa com `APP_USR`, como o de produção — D8) |
 | `MP_WEBHOOK_SECRET` | assinatura secreta configurada no painel do MP para a URL de homologação |
 | `PAYMENT_GATEWAY_TIMEOUT_MS` | vazio (20 s); só H-08/H-14 usam outro valor, e só durante o cenário |

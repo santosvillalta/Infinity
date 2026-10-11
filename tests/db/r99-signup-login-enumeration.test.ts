@@ -87,9 +87,10 @@ afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await 
 
 describe("R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail", () => {
   it("e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → \"Falta confirmar\", com duas conferências de senha", async () => {
-    const casos: Record<string, string> = { novo: "r99-novo@exemplo.com", visitante: "r99-visitante@exemplo.com", outro: "r99-outro@exemplo.com", conta: "r99-conta@exemplo.com" };
+    const casos: Record<string, string> = { novo: "r99-novo@exemplo.com", visitante: "r99-visitante@exemplo.com", outro: "r99-outro@exemplo.com", legado: "r99-legado@exemplo.com", conta: "r99-conta@exemplo.com" };
     await guestOrder(casos.visitante!);
     await signUp(casos.outro!, DONA, "Outra Pessoa");               // cadastro de outra pessoa, nunca confirmado
+    await legacyUnconfirmed(casos.legado!);                         // conta não confirmada de ANTES da (Y), com senha (BAIXA-J)
     await confirmedAccount(casos.conta!);
     const respostas: Record<string, string> = {}; const custo: Record<string, number> = {};
     for (const [nome, email] of Object.entries(casos)) {
@@ -98,8 +99,8 @@ describe("R-99 — cadastro com a senha P + login com P: a MESMA resposta para t
       respostas[nome] = (await login(email, OUTRO)).status;
       custo[nome] = calls.n;
     }
-    expect(respostas).toEqual({ novo: "unverified", visitante: "unverified", outro: "unverified", conta: "unverified" });
-    expect(custo).toEqual({ novo: 2, visitante: 2, outro: 2, conta: 2 });
+    expect(respostas).toEqual({ novo: "unverified", visitante: "unverified", outro: "unverified", legado: "unverified", conta: "unverified" });
+    expect(custo).toEqual({ novo: 2, visitante: 2, outro: 2, legado: 2, conta: 2 });
     calls.n = 0; expect((await login("r99-ninguem@exemplo.com", OUTRO)).status).toBe("invalid"); expect(calls.n).toBe(2);   // sem cadastro: inválido, mesmo custo
   });
 
@@ -275,11 +276,15 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
   it("conta não confirmada ANTIGA (criada com senha antes da mudança): a dona entra com a senha dela → \"Falta confirmar\" + código; confirma e entra", async () => {
     const email = "r99-legado-dona@exemplo.com";
     await legacyUnconfirmed(email);
+    const antes = (await db.customer.findUniqueOrThrow({ where: { email } })).passwordHash;
+    await signUp(email, OUTRO);                                                           // cadastro ALHEIO no meio (BAIXA-K)
+    expect((await db.customer.findUniqueOrThrow({ where: { email } })).passwordHash).toBe(antes);   // só a marca muda
     const r = await login(email, DONA);
     if (r.status !== "unverified") throw new Error(`esperava unverified: ${r.status}`);
     await flush();
     expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, r.ticket, { ip: IP })).toMatchObject({ ok: true });
     expect((await login(email, DONA)).status).toBe("ok");
+    expect((await login(email, OUTRO)).status).toBe("invalid");                           // a senha do cadastro alheio não vale
   });
 
   it("corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem \"enviado\", uma linha só, e só UMA das senhas leva a \"Falta confirmar\" (como numa linha existente)", async () => {

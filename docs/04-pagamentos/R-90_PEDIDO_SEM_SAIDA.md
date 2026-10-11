@@ -64,6 +64,9 @@ Em `tests/db/checkout-pro-charges.test.ts`, seção 6:
   pedido novo; criação não confirmada: não pode ser cancelado, pedido novo) — **falha antes**;
 - o procedimento que o rótulo manda é possível: sessão com prazo vencido → o cancelamento conclui (pede o fim da vigência);
   pagamento posterior do link antigo → `paid_on_cancelled_order`, pedido continua cancelado.
+- acrescentados na revisão do PR #36: a orientação da sessão só aparece com o pedido aguardando pagamento (MÉDIA-1); com o
+  Mercado Pago fora ao cancelar, o cancelamento segue e o pedido de fim de vigência fica registrado como falha
+  (`unknown_timeout`).
 
 Ação humana com prova (conferir o pagamento pelo número no Mercado Pago e aplicar ao pedido) fica para depois da homologação,
 com revisão financeira (RISK_REGISTER, R-90).

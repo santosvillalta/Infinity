@@ -1,0 +1,36 @@
+=== tests/db/quotes.test.ts
+ ✓ tests/db/quotes.test.ts (10 tests) 5830ms
+      Tests  10 passed (10)
+=== tests/db/quote-admin-flow.test.ts
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 5399ms
+      Tests  8 passed (8)
+=== tests/db/quote-actions.test.ts
+ ✓ tests/db/quote-actions.test.ts (2 tests) 2875ms
+      Tests  2 passed (2)
+=== tests/db/quote-review-fixes.test.ts
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 6074ms
+      Tests  11 passed (11)
+=== tests/db/r72-quote-pending-view.test.ts
+ ✓ tests/db/r72-quote-pending-view.test.ts (4 tests) 3644ms
+      Tests  4 passed (4)
+=== tests/db/r73e-quote-shipping-before-send.test.ts
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (6 tests) 4667ms
+      Tests  6 passed (6)
+=== tests/db/quote-checkout-pro.test.ts
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 4485ms
+      Tests  2 passed (2)
+=== tests/db/sec01-quote-access.test.ts
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 9963ms
+      Tests  25 passed (25)
+=== tests/db/production-blockers.test.ts
+ ✓ tests/db/production-blockers.test.ts (13 tests) 4094ms
+      Tests  13 passed (13)
+=== src/lib/__tests__/r52-production-ip-policy.test.ts
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (11 tests) 12ms
+      Tests  11 passed (11)
+=== tests/db/r99-signup-login-enumeration.test.ts
+ ✓ tests/db/r99-signup-login-enumeration.test.ts (20 tests) 30387ms
+      Tests  20 passed (20)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (43 tests) 26481ms
+      Tests  43 passed (43)

@@ -1,0 +1,736 @@
+=== depois (conferência do delta do PR #53) + main 9f5b0d1 — typecheck
+exit 0
+=== lint (config, painel do pedido)
+exit 0
+=== unidade e estático
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/r101-panel-texts-review.test.ts
+
+ ✓ config/__tests__/r101-panel-texts-review.test.ts (8 tests) 13ms
+stdout | config/__tests__/checkout-session-panel.test.ts
+
+ ✓ config/__tests__/checkout-session-panel.test.ts (4 tests) 7ms
+stdout | config/__tests__/roles.test.ts
+
+ ✓ config/__tests__/roles.test.ts (3 tests) 10ms
+stdout | config/__tests__/order-status.test.ts
+
+ ✓ config/__tests__/order-status.test.ts (2 tests) 6ms
+stdout | config/__tests__/env.test.ts
+
+ ✓ config/__tests__/env.test.ts (3 tests) 7ms
+
+ Test Files  5 passed (5)
+      Tests  20 passed (20)
+   Start at  13:00:01
+   Duration  4.50s (transform 264ms, setup 146ms, collect 655ms, tests 43ms, environment 2ms, prepare 1.60s)
+
+=== banco (infinity_review_test, um arquivo por vez; limites maiores — o executor de CI local está ocupado)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-charges.test.ts
+
+stdout | tests/db/checkout-pro-charges.test.ts > 1 — cartão aprovado e Pix > cartão parcelado aprovado → webhook consulta POR ID, valida e cria UMA cobrança ligada; pedido pago e estoque baixado uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 1 — cartão aprovado e Pix > cartão parcelado aprovado → webhook consulta POR ID, valida e cria UMA cobrança ligada; pedido pago e estoque baixado uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 1 — cartão aprovado e Pix > Pix pendente → pendente; depois aprovado pela descoberta periódica (sem webhook) → pago
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 1 — cartão aprovado e Pix > Pix pendente → pendente; depois aprovado pela descoberta periódica (sem webhook) → pago
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > DUAS aprovações: a 2ª abre exceção visível (order_already_paid), sem estorno automático e sem baixa em dobro
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > DUAS aprovações: a 2ª abre exceção visível (order_already_paid), sem estorno automático e sem baixa em dobro
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA (determinística): intervalo mínimo já ocupado → a verificação manual NÃO consulta; 3 consultas, uma linha, uma liquidação
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA (determinística): intervalo mínimo já ocupado → a verificação manual NÃO consulta; 3 consultas, uma linha, uma liquidação
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta recebedora → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > moeda → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > valor (K7) → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: saldo em conta (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: débito (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > ambiente: live_mode divergente do homologado → retida, nenhum pagamento, pedido aguardando, pendência no readiness
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta/ambiente divergente numa cobrança → a sessão deixa de entregar link (env_mismatch) e continua bloqueando
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > homologação SEM valor homologado de K6: cobrança aceita (registrado como ok_homologation_…); produção exige o valor
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 3 — validação: divergência retém SEM efeito (nunca por valor/data) > homologação SEM valor homologado de K6: cobrança aceita (registrado como ok_homologation_…); produção exige o valor
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 4 — retorno do navegador nunca confirma > retorno com payment_id de cobrança de OUTRO pedido → nada; preference_id de outro pedido → não correlacionado
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 4 — retorno do navegador nunca confirma > retorno com payment_id de cobrança de OUTRO pedido → nada; preference_id de outro pedido → não correlacionado
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 4 — retorno do navegador nunca confirma > retorno de 'aprovado' com cobrança ainda PENDENTE no gateway → continua pendente (só a consulta decide)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 4 — retorno do navegador nunca confirma > retorno com id malformado e sem sessão → nenhuma consulta externa
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 4 — retorno do navegador nunca confirma > limite de frequência por pedido nas ações do cliente
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > busca de pagamentos fora do ar / incompleta → inconclusiva (nada concluído); a próxima rodada encontra
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > busca de pagamentos fora do ar / incompleta → inconclusiva (nada concluído); a próxima rodada encontra
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 24 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > consulta POR ID falha para uma cobrança → as outras seguem; a falhada entra na próxima rodada
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > consulta POR ID falha para uma cobrança → as outras seguem; a falhada entra na próxima rodada
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 25 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > webhook: consulta falha → 500 e evento NÃO processado; o reenvio do gateway processa (efeito único)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > webhook: consulta falha → 500 e evento NÃO processado; o reenvio do gateway processa (efeito único)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 26 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > queda entre gravar a cobrança e aplicar a situação → a descoberta seguinte liquida (uma vez)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > queda entre gravar a cobrança e aplicar a situação → a descoberta seguinte liquida (uma vez)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 27 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > sessão unknown (resposta perdida): a cobrança paga é encontrada pela REFERÊNCIA mesmo antes de achar a preferência; nenhum 2º POST
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > sessão unknown (resposta perdida): a cobrança paga é encontrada pela REFERÊNCIA mesmo antes de achar a preferência; nenhum 2º POST
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 28 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > aprovação DEPOIS da reserva vencida e sem estoque → pago com paid_without_stock; expedição bloqueada
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > cancelamento: pede fim da vigência e cancela a cobrança pendente no gateway, status só pela consulta; aprovação posterior = exceção
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 30 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > cancelamento: pede fim da vigência e cancela a cobrança pendente no gateway, status só pela consulta; aprovação posterior = exceção
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 30 cancelado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > cancelamento: cobrança pendente que o gateway NÃO cancelou fica pendente (nada é declarado sem prova)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 31 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > cancelamento: cobrança pendente que o gateway NÃO cancelou fica pendente (nada é declarado sem prova)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 31 cancelado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > cancelamento recusado com sessão de criação não confirmada (pode existir link pagável)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 32 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > conferência do delta do PR #53 (MÉDIA-A): pedido pago com exceção ABERTA (2ª aprovação; Pix tardio sem estoque) — a linha da sessão não diz "não exige ação"
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 33 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > conferência do delta do PR #53 (MÉDIA-A): pedido pago com exceção ABERTA (2ª aprovação; Pix tardio sem estoque) — a linha da sessão não diz "não exige ação"
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 33 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > conferência do delta do PR #53 (MÉDIA-A): pedido pago com exceção ABERTA (2ª aprovação; Pix tardio sem estoque) — a linha da sessão não diz "não exige ação"
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 34 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui (estoque devolvido); pagamento tardio do link antigo = exceção, pagamento preservado, nenhum estorno, sessão segue vencida
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 35 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui (estoque devolvido); pagamento tardio do link antigo = exceção, pagamento preservado, nenhum estorno, sessão segue vencida
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 35 cancelado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 36 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 36 cancelado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 37 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 37 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha)
+prisma:error 
+Invalid `expect(db.order.update()` invocation in
+<repo>\tests\db\checkout-pro-charges.test.ts:495:27
+
+  492 expect(await db.payment.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: "approved" });
+  493 expect(await obs(id)).toMatchObject({ disputeOpen: true, providerStatus: "in_mediation" });
+  494 await expect(changeOrderStatus(admin, o.orderId, "preparing")).rejects.toThrow(CHECKOUT_CHARGE_FULFILLMENT_BLOCK);   // 1ª barreira (serviço)
+→ 495 await expect(db.order.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "pedido 37: expedição bloqueada — cobrança do Mercado Pago em disputa ou sem validação (provider_dispute)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 38 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 38 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 39 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 39 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 39: reembolso iniciado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 39: reembolso concluído
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 39: reembolso iniciado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 39: reembolso concluído
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > PROVA insuficiente: gateway diz 'refunded' com valor divergente → retida (sem efeito de estorno)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 40 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > PROVA insuficiente: gateway diz 'refunded' com valor divergente → retida (sem efeito de estorno)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 40 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > TRABALHADOR ANTIGO × observação nova: efeitos do estorno pausados após ler a obrigação; disputa chega no meio → sem chargeback, efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 41 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 7 — disputa, estorno, prova e trabalhador antigo > TRABALHADOR ANTIGO × observação nova: efeitos do estorno pausados após ler a obrigação; disputa chega no meio → sem chargeback, efeitos uma vez
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 41 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > merchant_order ASSINADO → consulta a MO por id e descobre as cobranças da preferência (sem usar o corpo)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 42 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > merchant_order ASSINADO → consulta a MO por id e descobre as cobranças da preferência (sem usar o corpo)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 42 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > revisão do PR #9: sessão `creating` antiga (processo caiu no POST, mas a preferência saiu e foi paga) → o job a põe na descoberta e a cobrança é ligada
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 43 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > revisão do PR #9: sessão `creating` antiga (processo caiu no POST, mas a preferência saiu e foi paga) → o job a põe na descoberta e a cobrança é ligada
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 43 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 44 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 44 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 9 — fluxo da cobrança direta preservado com o Checkout Pro configurado > produção sem K1 (sem gateway de Checkout Pro): webhook de cobrança direta ainda não ligada segue o fluxo R-37 (sem 500)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 45 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 9 — fluxo da cobrança direta preservado com o Checkout Pro configurado > produção sem K1 (sem gateway de Checkout Pro): webhook de cobrança direta ainda não ligada segue o fluxo R-37 (sem 500)
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 45 aprovado
+
+ ✓ tests/db/checkout-pro-charges.test.ts (46 tests) 39534ms
+   ✓ 1 — cartão aprovado e Pix > cartão parcelado aprovado → webhook consulta POR ID, valida e cria UMA cobrança ligada; pedido pago e estoque baixado uma vez 1018ms
+   ✓ 1 — cartão aprovado e Pix > Pix pendente → pendente; depois aprovado pela descoberta periódica (sem webhook) → pago 731ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez 910ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > DUAS aprovações: a 2ª abre exceção visível (order_already_paid), sem estorno automático e sem baixa em dobro 891ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação 1003ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA (determinística): intervalo mínimo já ocupado → a verificação manual NÃO consulta; 3 consultas, uma linha, uma liquidação 1126ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta recebedora → retida, nenhum pagamento, pedido aguardando, pendência no readiness 814ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > moeda → retida, nenhum pagamento, pedido aguardando, pendência no readiness 886ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > valor (K7) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 711ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: saldo em conta (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 768ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: débito (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 614ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > ambiente: live_mode divergente do homologado → retida, nenhum pagamento, pedido aguardando, pendência no readiness 587ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta/ambiente divergente numa cobrança → a sessão deixa de entregar link (env_mismatch) e continua bloqueando 446ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível 1431ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > homologação SEM valor homologado de K6: cobrança aceita (registrado como ok_homologation_…); produção exige o valor 514ms
+   ✓ 4 — retorno do navegador nunca confirma > retorno com payment_id de cobrança de OUTRO pedido → nada; preference_id de outro pedido → não correlacionado 721ms
+   ✓ 4 — retorno do navegador nunca confirma > retorno de 'aprovado' com cobrança ainda PENDENTE no gateway → continua pendente (só a consulta decide) 410ms
+   ✓ 4 — retorno do navegador nunca confirma > limite de frequência por pedido nas ações do cliente 599ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > busca de pagamentos fora do ar / incompleta → inconclusiva (nada concluído); a próxima rodada encontra 584ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > consulta POR ID falha para uma cobrança → as outras seguem; a falhada entra na próxima rodada 634ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > webhook: consulta falha → 500 e evento NÃO processado; o reenvio do gateway processa (efeito único) 464ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > queda entre gravar a cobrança e aplicar a situação → a descoberta seguinte liquida (uma vez) 438ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > sessão unknown (resposta perdida): a cobrança paga é encontrada pela REFERÊNCIA mesmo antes de achar a preferência; nenhum 2º POST 646ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > aprovação DEPOIS da reserva vencida e sem estoque → pago com paid_without_stock; expedição bloqueada 800ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento: pede fim da vigência e cancela a cobrança pendente no gateway, status só pela consulta; aprovação posterior = exceção 921ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento: cobrança pendente que o gateway NÃO cancelou fica pendente (nada é declarado sem prova) 640ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento recusado com sessão de criação não confirmada (pode existir link pagável) 323ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > conferência do delta do PR #53 (MÉDIA-A): pedido pago com exceção ABERTA (2ª aprovação; Pix tardio sem estoque) — a linha da sessão não diz "não exige ação" 1355ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui (estoque devolvido); pagamento tardio do link antigo = exceção, pagamento preservado, nenhum estorno, sessão segue vencida 722ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha 730ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha) 1170ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado) 1548ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez 2413ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > PROVA insuficiente: gateway diz 'refunded' com valor divergente → retida (sem efeito de estorno) 916ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > TRABALHADOR ANTIGO × observação nova: efeitos do estorno pausados após ler a obrigação; disputa chega no meio → sem chargeback, efeitos uma vez 1104ms
+   ✓ 8 — notificação de merchant order, prontidão e job > merchant_order ASSINADO → consulta a MO por id e descobre as cobranças da preferência (sem usar o corpo) 555ms
+   ✓ 8 — notificação de merchant order, prontidão e job > revisão do PR #9: sessão `creating` antiga (processo caiu no POST, mas a preferência saiu e foi paga) → o job a põe na descoberta e a cobrança é ligada 470ms
+   ✓ 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO 560ms
+   ✓ 8 — notificação de merchant order, prontidão e job > job registrado no worker (trava própria) e sem sessões devidas não consulta o gateway 2778ms
+   ✓ 9 — fluxo da cobrança direta preservado com o Checkout Pro configurado > produção sem K1 (sem gateway de Checkout Pro): webhook de cobrança direta ainda não ligada segue o fluxo R-37 (sem 500) 693ms
+stdout | tests/db/checkout-pro-sessions.test.ts
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta
+prisma:error 
+Invalid `tx.payment.create()` invocation in
+<repo>\src\modules\payments\payments.service.ts:464:38
+
+  461 if (stock.shortfall.length) throw new StockUnavailableForPaymentError();
+  462 if (stock.reacquired.length) await audit({ actorType: "system", action: "order.stock.reacquired_for_payment", entityType: "order", entityId: order.id, after: { items: stock.reacquired } }, tx);
+  463 const id = randomUUID();
+→ 464 const payment = await tx.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 20 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 21 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 22 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 23 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > Checkout Pro LIGADO: a cobrança direta fica indisponível (sem fallback que gere outra cobrança)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 24 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 25 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_conflicts_live_payment`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só)
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 26 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 27 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 28 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pagamento do pedido 28 aprovado
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+[e-mail:dev] para=ana.cps@exemplo.com assunto=Pedido 29 recebido
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_methods_check"
+DETAIL: Failing row contains (cb7fbe1b-f98d-4065-99ec-993b287e264f, ec59ebda-9bc3-49fa-a2b9-354665762282, x, creating, 100, {pix,boleto}, 9eeeb7a7-bc29-4399-aa16-c5e677a45cc7, 26646fac-c19d-4874-9887-057548, null, null, homologation, 1, null, null, null, null, 2026-10-11 16:01:06.725064+00, null, null, 0, null, null, null, 2026-10-11 16:01:06.725064+00, 2026-10-11 16:01:06.725064+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_must_start_creating`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23505`. Message: `duplicate key value violates unique constraint "checkout_sessions_one_blocking_uq"`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_open_ck"
+DETAIL: Failing row contains (3dd4f16d-0b11-42a1-bfc5-cc7c8b3ce5f2, ec59ebda-9bc3-49fa-a2b9-354665762282, x, open, 100, {pix}, c758b6eb-e1b1-4524-a4d3-273db51f98ba, 88277fec-8737-49e2-9d70-f43ed3, p-3dd4f16d-0b11-42a1-bfc5-cc7c8b3ce5f2, https://x, homologation, 1, null, null, mismatch, null, 2026-10-11 16:01:06.737089+00, null, null, 0, null, null, null, 2026-10-11 16:01:06.737089+00, 2026-10-11 16:01:06.768078+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition creating -> closed_proven`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition unknown -> failed`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_identity_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_preference_immutable`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition open -> unknown`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_invalid_transition term_elapsed -> open`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: new row for relation "checkout_sessions" violates check constraint "checkout_sessions_closed_ck"
+DETAIL: Failing row contains (3dd4f16d-0b11-42a1-bfc5-cc7c8b3ce5f2, ec59ebda-9bc3-49fa-a2b9-354665762282, x, closed_proven, 100, {pix}, c758b6eb-e1b1-4524-a4d3-273db51f98ba, 88277fec-8737-49e2-9d70-f43ed3, p-3dd4f16d-0b11-42a1-bfc5-cc7c8b3ce5f2, https://x, homologation, 1, null, null, match, null, 2026-10-11 16:01:06.737089+00, null, null, 0, null, null, null, 2026-10-11 16:01:06.737089+00, 2026-10-11 16:01:06.931017+00, null, null, 0, null, null, null).`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `prisma.$executeRawUnsafe()` invocation:
+
+
+Raw query failed. Code: `23514`. Message: `ERROR: checkout_session_delete_forbidden`
+
+stdout | tests/db/checkout-pro-sessions.test.ts > 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados
+prisma:error 
+Invalid `sqlError(db.payment.create()` invocation in
+<repo>\tests\db\checkout-pro-sessions.test.ts:450:38
+
+  447 expect(await upd(`state = 'closed_proven'`)).toMatch(/checkout_sessions_closed_ck/);
+  448 expect(await sqlError(db.$executeRawUnsafe(`DELETE FROM checkout_sessions WHERE id = '${s.id}'`))).toMatch(/checkout_session_delete_forbidden/);
+  449 // pagamento direto inserido por fora do serviço também é barrado enquanto a sessão bloqueia
+→ 450 expect(await sqlError(db.payment.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "payment_blocked_by_checkout_session", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 14927ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway 344ms
+   ✓ 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora 339ms
+   ✓ 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo 330ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST 338ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita 329ms
+   ✓ 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova) 396ms
+   ✓ 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre 386ms
+   ✓ 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 331ms
+   ✓ 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta 1033ms
+   ✓ 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda 439ms
+   ✓ 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre 396ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu) 317ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST 387ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha) 483ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra 358ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link 565ms
+   ✓ 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado 390ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 868ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 413ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros 383ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger 315ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só) 305ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST 309ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado 300ms
+   ✓ 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados 505ms
+stdout | tests/db/checkout-pro-a10.test.ts
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4: reembolso concluído
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — concluída
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 10669ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 679ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado 851ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado 595ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo 716ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto 651ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite 724ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST 820ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui 1098ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5 951ms
+stdout | tests/db/checkout-pro-actions.test.ts
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pelo cookie do navegador: abre e devolve o link do Mercado Pago (host aceito)
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > limite de frequência por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > criação com resultado INCERTO (resposta perdida): sem erro, sem link, estado 'unknown' — nunca 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+prisma:error 
+Invalid `tx.checkoutSession.update()` invocation in
+<repo>\src\modules\payments\checkout-sessions.service.ts:348:30
+
+  345 if (pref.externalReference !== s.external_reference) check = { check: "mismatch", detail: `reference_mismatch,${check.detail}` };
+  346 if (check.check === "match" && !isAllowedCheckoutUrl(pref.checkoutUrl)) check = { check: "unverified", detail: pref.checkoutUrl ? "checkout_url_not_allowed" : "checkout_url_missing" };
+  347 const ok = check.check === "match";
+→ 348 await tx.checkoutSession.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"checkout_sessions\" violates check constraint \"checkout_sessions_preference_id_check\"", severity: "ERROR", detail: Some("Failing row contains (54d69a27-b67f-46e5-9000-8bee7db54131, 5fa5cf98-9e4c-4279-a524-9309c4fa1e5d, teste-cp, open, 7475, {credit_card,pix}, cps-54d69a27-b67f-46e5-9000-8bee7db54131, INFS-6-54d69a27-b67f-46e5-9000-8bee7db54131, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..., https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1234..., homologation, 123456, 123456, null, match, ok, 2026-10-11 16:31:30.479+00, null, null, 0, null, null, null, 2026-10-11 16:01:30.638+00, 2026-10-11 16:01:30.661029+00, 2026-10-11 16:06:30.583+00, null, 0, null, null, null)."), column: None, hint: None }), transient: false })
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado'
+[pagamento:checkout-pro] PrismaClientUnknownRequestError
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 7 recebido
+
+stderr | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro
+[pagamento:checkout-pro:analytics] Error
+
+stdout | tests/db/checkout-pro-actions.test.ts > openCheckoutProAction — acesso e respostas > reaproveitamento: segunda chamada devolve o MESMO link, sem POST novo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > verifyCheckoutProAction > dono verifica (só consulta); sem acesso → não encontrado; limite por pedido
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > sem acesso / id forjado → /meus-pedidos, sem nenhuma consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout-pro-actions.test.ts > rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO
+[e-mail:dev] para=duda.cpa@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 21890ms
+   ✓ openCheckoutProAction — acesso e respostas > dono pelo cookie do navegador: abre e devolve o link do Mercado Pago (host aceito) 649ms
+   ✓ openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado 1112ms
+   ✓ openCheckoutProAction — acesso e respostas > limite de frequência por pedido 963ms
+   ✓ openCheckoutProAction — acesso e respostas > criação com resultado INCERTO (resposta perdida): sem erro, sem link, estado 'unknown' — nunca 'nada foi cobrado' 603ms
+   ✓ openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado' 815ms
+   ✓ openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro 571ms
+   ✓ openCheckoutProAction — acesso e respostas > reaproveitamento: segunda chamada devolve o MESMO link, sem POST novo 622ms
+   ✓ verifyCheckoutProAction > dono verifica (só consulta); sem acesso → não encontrado; limite por pedido 672ms
+   ✓ 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo 951ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > sem acesso / id forjado → /meus-pedidos, sem nenhuma consulta 534ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada 1964ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta 3318ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO 694ms
+
+ Test Files  4 passed (4)
+      Tests  102 passed (102)
+   Start at  13:00:06
+   Duration  98.09s (transform 2.55s, setup 97ms, collect 8.22s, tests 87.02s, environment 1ms, prepare 1.06s)
+
