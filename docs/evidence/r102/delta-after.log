@@ -1,0 +1,127 @@
+# Conferência do delta do PR #43 — depois; só as suítes afetadas, uma por vez
+=== src/modules/quotes/__tests__/quote-values.test.ts
+ ✓ src/modules/quotes/__tests__/quote-values.test.ts (3 tests) 10ms
+      Tests  3 passed (3)
+=== src/lib/__tests__/quote-validity-date.test.ts
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (3 tests) 29ms
+      Tests  3 passed (3)
+=== tests/db/r102-quote-accepted-values.test.ts
+ ✓ tests/db/r102-quote-accepted-values.test.ts (21 tests) 11033ms
+   ✓ R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam 345ms
+   ✓ R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 342ms
+   ✓ R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos 509ms
+   ✓ R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado 579ms
+   ✓ R-102 — o cliente aprova os valores que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado 504ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado 519ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto 796ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido) 643ms
+   ✓ Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido) 442ms
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão 441ms
+      Tests  21 passed (21)
+=== tests/db/quote-actions.test.ts
+ ✓ tests/db/quote-actions.test.ts (3 tests) 3545ms
+      Tests  3 passed (3)
+=== tests/db/quote-admin-flow.test.ts
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 6883ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 586ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 384ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 400ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 474ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 479ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 557ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 442ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 761ms
+      Tests  8 passed (8)
+=== tests/db/quote-checkout-pro.test.ts
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 4787ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 886ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento 528ms
+      Tests  2 passed (2)
+=== tests/db/quote-email-lookup.test.ts
+→ 211   await expect(db.customerAccessCode.create(
+→ 212 await expect(db.quoteViewerSession.create(
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 6854ms
+   ✓ SEC-01B — código só pelo e-mail > resposta neutra: e-mail com e sem orçamento recebem a MESMA resposta; só quem tem orçamento recebe e-mail 326ms
+   ✓ SEC-01B — código só pelo e-mail > código certo → sessão que lista TODOS os orçamentos do e-mail, e só os dele (sem e-mail, notas ou custo) 440ms
+   ✓ SEC-01B — código só pelo e-mail > código errado, expirado, consumido (replay) e esgotado (5 tentativas) não abrem; só o último código vale 602ms
+   ✓ SEC-01B — código só pelo e-mail > código de um e-mail não vale para outro; código de ORÇAMENTO (quote_access) não abre a lista e vice-versa 470ms
+   ✓ SEC-01B — código só pelo e-mail > emissões concorrentes deixam 1 código ativo; limites por e-mail e por IP valem (compartilhados com pedido/orçamento) 778ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente 420ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > sair revoga no servidor; sessão expirada, token inválido ou adulterado não valem 309ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > trocar o e-mail do orçamento tira o orçamento da sessão antiga (lista, ver e responder) 322ms
+      Tests  13 passed (13)
+=== tests/db/quote-review-fixes.test.ts
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 6080ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1211ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado 344ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 872ms
+      Tests  11 passed (11)
+=== tests/db/quotes.test.ts
+ ✓ tests/db/quotes.test.ts (9 tests) 5389ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 325ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 379ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 970ms
+      Tests  9 passed (9)
+=== tests/db/r73e-quote-shipping-before-send.test.ts
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (6 tests) 4260ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia 376ms
+      Tests  6 passed (6)
+=== tests/db/sec01-quote-access.test.ts
+→ 366   await expect(db.customerAccessCode.create(
+→ 367 await expect(db.customerAccessCode.create(
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 7974ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > replay / código reutilizado: uso único (2ª validação falha); pedir outro invalida o anterior 458ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > excesso de tentativas: 5 erros derrubam o código (nem o certo passa depois) 333ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > rate limit: pedir código (por e-mail e por IP) e validar (por IP); o dono em outro IP não fica trancado na validação 783ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > IDOR / orçamento de outra pessoa: a prova do orçamento A não abre nem responde o B (mesmo sabendo o id) 382ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > rate limit de accept/reject: por IP e por orçamento 594ms
+      Tests  25 passed (25)
+=== tests/db/sec01-review.test.ts
+→ 11   await tx.auditLog.create(
+ ✓ tests/db/sec01-review.test.ts (30 tests) 13467ms
+   ✓ F1 — cota por orçamento só depois da autorização > muitas chamadas SEM prova (vários IPs) não bloqueiam o dono, que responde de outro IP 462ms
+   ✓ F1 — cota por orçamento só depois da autorização > a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado 526ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > emissões concorrentes para orçamentos distintos do mesmo e-mail deixam exatamente 1 código ativo (repetido) 2968ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > pedir × validar concorrentes: nunca há dois códigos ativos e o resultado é um dos dois serializados 1226ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > três execuções simultâneas do job → uma expiração, uma auditoria; resposta × expiração → um vencedor coerente 770ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre) 959ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre 754ms
+   ✓ Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação) 327ms
+      Tests  30 passed (30)
+=== tests/db/r72-quote-pending-view.test.ts
+ ✓ tests/db/r72-quote-pending-view.test.ts (4 tests) 3215ms
+      Tests  4 passed (4)
+=== tests/db/maintenance.test.ts
+ ✓ tests/db/maintenance.test.ts (17 tests) 2935ms
+      Tests  17 passed (17)
+=== tests/db/checkout.test.ts
+ ✓ tests/db/checkout.test.ts (13 tests) 7571ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 420ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 367ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 317ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 410ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 579ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 350ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 442ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 330ms
+   ✓ Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro 313ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 578ms
+      Tests  13 passed (13)
+
+## lint: sem erros · typecheck: sem erros · build: compila (só o EPERM de link simbólico do Windows)
+
+## E2E de orçamento
+◇ injected env (5) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+Running 7 tests using 1 worker
+
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+  ok 1 tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas (36.3s)
+  ok 2 tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin (15.4s)
+  ok 3 tests\e2e\orcamento-admin.spec.ts:161:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos (8.0s)
+  ok 4 tests\e2e\orcamento-solicitar.spec.ts:20:5 › entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e edição pela revisão (7.8s)
+  ok 5 tests\e2e\orcamento-solicitar.spec.ts:98:5 › entrada por produto: contexto visível, sem pedir descrição de novo (2.3s)
+  ok 6 tests\e2e\orcamento-solicitar.spec.ts:111:5 › resposta perdida no envio: dados ficam, nova tentativa não duplica o pedido (4.0s)
+  ok 7 tests\e2e\orcamento-solicitar.spec.ts:133:5 › relatos de conserto acima do limite das observações: erro claro antes do envio, nada é apagado (2.2s)
+
+  7 passed (1.3m)

@@ -1,0 +1,180 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/after-sales/__tests__/after-sales-model.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/modules/after-sales/__tests__/after-sales-model.test.ts (8 tests | 2 failed) 23ms
+   × elegibilidade (só quando dá para PEDIR — nunca aprova nada) > R-103: pedido a caminho → desistência pelo site (devolução pedida ANTES da entrega) 13ms
+     → expected { allowed: false, …(1) } to match object { allowed: true, beforeDelivery: true }
+(1 matching property omitted from actual)
+   × elegibilidade (só quando dá para PEDIR — nunca aprova nada) > R-103: "pedida antes da entrega" é derivada — criada antes da data de entrega, ou pedido ainda não entregue 0ms
+     → requestedBeforeDelivery is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/after-sales/__tests__/after-sales-model.test.ts > elegibilidade (só quando dá para PEDIR — nunca aprova nada) > R-103: pedido a caminho → desistência pelo site (devolução pedida ANTES da entrega)
+AssertionError: expected { allowed: false, …(1) } to match object { allowed: true, beforeDelivery: true }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "allowed": true,
+-   "beforeDelivery": true,
++   "allowed": false,
+  }
+
+ ❯ src/modules/after-sales/__tests__/after-sales-model.test.ts:23:96
+     21|   });
+     22|   it("R-103: pedido a caminho → desistência pelo site (devolução pedid…
+     23|     expect(canRequest("return", { ...base, status: "shipped", shipment…
+       |                                                                                                ^
+     24|     expect(canRequest("return", { ...base, status: "shipped" })).toMat…
+     25|     expect(canRequest("return", { ...base, status: "preparing", shipme…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/after-sales/__tests__/after-sales-model.test.ts > elegibilidade (só quando dá para PEDIR — nunca aprova nada) > R-103: "pedida antes da entrega" é derivada — criada antes da data de entrega, ou pedido ainda não entregue
+TypeError: requestedBeforeDelivery is not a function
+ ❯ src/modules/after-sales/__tests__/after-sales-model.test.ts:34:12
+     32|   it("R-103: \"pedida antes da entrega\" é derivada — criada antes da …
+     33|     const d = (s: string) => new Date(s);
+     34|     expect(requestedBeforeDelivery("return", d("2026-10-10T10:00:00Z")…
+       |            ^
+     35|     expect(requestedBeforeDelivery("return", d("2026-10-10T10:00:00Z")…
+     36|     expect(requestedBeforeDelivery("return", d("2026-10-13T10:00:00Z")…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  04:43:58
+   Duration  890ms (transform 161ms, setup 66ms, collect 263ms, tests 23ms, environment 0ms, prepare 255ms)
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts
+◇ injected env (6) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 5 enviado
+
+ ❯ tests/db/r103-withdraw-in-transit.test.ts (4 tests | 3 failed) 6617ms
+   × R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 704ms
+     → expected { allowed: false, …(1) } to match object { allowed: true, beforeDelivery: true }
+(1 matching property omitted from actual)
+   × R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 553ms
+     → A devolução pode ser solicitada depois que o pedido é entregue.
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 1083ms
+   × R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 529ms
+     → A devolução pode ser solicitada depois que o pedido é entregue.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+AssertionError: expected { allowed: false, …(1) } to match object { allowed: true, beforeDelivery: true }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "allowed": true,
+-   "beforeDelivery": true,
++   "allowed": false,
+  }
+
+ ❯ tests/db/r103-withdraw-in-transit.test.ts:50:20
+     48|     const o = await inTransit(email, null);
+     49|     const v = await AS.orderLinkAfterSalesView(grant(o.orderId), o.ord…
+     50|     expect(v!.ret).toMatchObject({ allowed: true, beforeDelivery: true…
+       |                    ^
+     51|     expect(v!.cancel.allowed).toBe(false);
+     52|     const r = await desistir(o.orderId);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+DomainError: A devolução pode ser solicitada depois que o pedido é entregue.
+ ❯ src/modules/after-sales/after-sales.service.ts:59:27
+     57|     if (same) return { status: "existing" as const, id: same.id };    …
+     58|     const e = canRequest(i.type, { status: o.status as never, shipment…
+     59|     if (!e.allowed) throw new ConflictError(e.reason ?? "Não é possíve…
+       |                           ^
+     60|     if (!limiter.hit(`pos-venda:${customerId}`).allowed) throw new Val…
+     61|     try {
+ ❯ Proxy._transactionWithCallback node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Module.createAfterSalesRequest src/modules/after-sales/after-sales.service.ts:46:18
+ ❯ tests/db/r103-withdraw-in-transit.test.ts:62:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+DomainError: A devolução pode ser solicitada depois que o pedido é entregue.
+ ❯ src/modules/after-sales/after-sales.service.ts:59:27
+     57|     if (same) return { status: "existing" as const, id: same.id };    …
+     58|     const e = canRequest(i.type, { status: o.status as never, shipment…
+     59|     if (!e.allowed) throw new ConflictError(e.reason ?? "Não é possíve…
+       |                           ^
+     60|     if (!limiter.hit(`pos-venda:${customerId}`).allowed) throw new Val…
+     61|     try {
+ ❯ Proxy._transactionWithCallback node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ createAfterSalesRequest src/modules/after-sales/after-sales.service.ts:46:18
+ ❯ tests/db/r103-withdraw-in-transit.test.ts:75:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  04:44:01
+   Duration  11.24s (transform 1.41s, setup 40ms, collect 4.08s, tests 6.62s, environment 0ms, prepare 168ms)
+

@@ -120,6 +120,10 @@ export async function requestOrderAfterSalesAction(orderId: string, input: { ord
       try { await recordServerEvent(await analyticsContext({ create: false }), { type: "after_sales_submitted", meta: { type: String(input.type), reason: String(input.reason) } }); } catch { /* não bloqueia */ }
     }
     revalidatePath(`/pedido/${orderId}`);
+    // R-103: desistência com o pedido a caminho → o texto definido ("Registramos sua desistência…") + onde chega a confirmação
+    if (r.beforeDelivery) return { ok: true, existing: r.status === "existing", message: r.status === "existing"
+      ? `Você já tinha uma desistência registrada — ela continua valendo. ${afterSalesNextStep("return", { whatsappUrl: null, email: null, supportUrl: "" }, false, true).next}`
+      : `${afterSalesNextStep("return", { whatsappUrl: null, email: null, supportUrl: "" }, false, true).next} A confirmação vai para o e-mail da compra.` };
     const contact = await storeContact().catch(() => null);
     const ns = afterSalesNextStep(String(input.type), { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: "/institucional/contato" }, false);
     const head = r.status === "existing" ? "Você já tinha uma solicitação em andamento — ela continua valendo." : "Solicitação recebida. A confirmação vai para o e-mail da compra.";

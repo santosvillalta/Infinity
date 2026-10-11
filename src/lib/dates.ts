@@ -30,6 +30,14 @@ export function endOfStoreDay(civil: string): Date {
   try { return new Date(civilDayBounds(civil).end.getTime() - 59_999); } catch { return new Date(NaN); }
 }
 
+/** Dia civil digitado (`AAAA-MM-DD`). */
+export const CIVIL_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Validade padrão: FIM do dia civil `days` dias depois de `now`, no fuso da loja (nunca o horário exato do pedido). */
+export function endOfStoreDayAfter(days: number, now = new Date()): Date {
+  return endOfStoreDay(toCivilDate(new Date(now.getTime() + days * 86_400_000)));
+}
+
 /** Segunda-feira da semana que contém `date`, como data civil no fuso da loja. Equivale a `A - WEEKDAY(A,2) + 1` da planilha. */
 export function weekStart(date: Date, timeZone = STORE_TIMEZONE): CivilDate {
   const { y, m, d } = localParts(date, timeZone);

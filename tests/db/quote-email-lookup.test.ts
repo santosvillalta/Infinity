@@ -20,6 +20,9 @@ import * as Auth from "@/modules/customers/customer-auth.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { addQuoteGrant } from "@/modules/quotes/quote-access";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005e4", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const sent: EmailMessage[] = [];
 const flush = async () => { await Auth.settleQuoteCodeIssuesForTests(); await new Promise((r) => setTimeout(r, 30)); };
@@ -142,9 +145,9 @@ describe("SEC-01B — sessão de consulta: autorização, revogação, IDOR", ()
   it("responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente", async () => {
     const meu = await quote("responde@exemplo.com"); const alheio = await quote("alheio@exemplo.com");
     const acc = await viewer(await session("responde@exemplo.com"));
-    expect(await Q.respondToQuote({ quoteId: meu.id, accept: true }, acc, { ip: ip() })).toEqual({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: meu.id, accept: true, seenValues: await seen(meu.id) }, acc, { ip: ip() })).toEqual({ status: "accepted", changed: true });
     expect((await db.auditLog.findFirstOrThrow({ where: { entityId: meu.id, action: "quote.status.accepted" } })).after).toMatchObject({ via: "email" });
-    await expect(Q.respondToQuote({ quoteId: alheio.id, accept: true }, acc, { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: alheio.id, accept: true, seenValues: await seen(alheio.id) }, acc, { ip: ip() })).rejects.toThrow(/não encontrado/);
     expect(await Q.findCustomerQuote({ quoteNumber: alheio.numero }, acc)).toBeNull();
     expect((await db.quote.findUniqueOrThrow({ where: { id: alheio.id } })).status).toBe("sent");
   });
@@ -165,7 +168,7 @@ describe("SEC-01B — sessão de consulta: autorização, revogação, IDOR", ()
     const q = await quote("antes@exemplo.com"); const acc = await viewer(await session("antes@exemplo.com"));
     await db.quote.update({ where: { id: q.id }, data: { email: "depois@exemplo.com" } });
     expect((await Q.listCustomerQuotes(acc)).map((x) => x.id)).not.toContain(q.id);
-    await expect(Q.respondToQuote({ quoteId: q.id, accept: true }, acc, { ip: ip() })).rejects.toThrow(/não encontrado/);
+    await expect(Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, acc, { ip: ip() })).rejects.toThrow(/não encontrado/);
   });
 
   it("conta com e-mail comprovado lista sem código; interruptor fechado esvazia tudo e recusa código e sessão", async () => {

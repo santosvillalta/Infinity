@@ -85,7 +85,8 @@ describe("R-87 — checkout sem entrar na conta nunca altera a conta", () => {
     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
     await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: new Date(Date.now() + 5 * 86_400_000) });
     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: "r87" });
+    // R-102 (merge com o #43): o aceite leva a impressão digital dos valores que a página mostrou
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: (await Q.quoteValuesFingerprintOf(r.quoteId)) ?? undefined }, { customerEmail: email }, { ip: "r87" });
     const conv = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Quem Pediu", email, phone: "11955556666", address: ADDR });
     expect(await flag(conv.orderId)).toBe(true);
     const c = await db.customer.findUniqueOrThrow({ where: { id } });
@@ -129,7 +130,7 @@ describe("R-87 — pós-venda de quem comprou sem conta (pela permissão do pedi
     const owner = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).customerId;
     const r1 = await AS.createAfterSalesRequestFromOrderLink(grant(o.orderId), o.orderId, { type: "cancel", reason: "changed_mind" });
     const r2 = await AS.createAfterSalesRequestFromOrderLink(grant(o.orderId), o.orderId, { type: "cancel", reason: "changed_mind" });
-    expect(r1.status).toBe("created"); expect(r2).toEqual({ status: "existing", id: r1.id });
+    expect(r1.status).toBe("created"); expect(r2).toEqual({ status: "existing", id: r1.id, beforeDelivery: false });
     const req = await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r1.id } });
     expect(req).toMatchObject({ orderId: o.orderId, customerId: owner, type: "cancel", details: null });
     const log = await db.auditLog.findFirstOrThrow({ where: { action: "after_sales.created", entityId: r1.id } });

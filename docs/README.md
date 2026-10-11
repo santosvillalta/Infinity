@@ -32,6 +32,7 @@
 | | [`carrinho.md`](03-funcionalidades/carrinho.md) · [`loja-publica.md`](03-funcionalidades/loja-publica.md) | loja: carrinho e páginas públicas | referência |
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
+| | [`R-102_ORCAMENTO_VALORES_APOS_ACEITE.md`](03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md) | R-102: o pedido do orçamento sai com os valores que o cliente aprovou | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
 | | [`FOTOS_PEDIDOS_PAINEL.md`](03-funcionalidades/FOTOS_PEDIDOS_PAINEL.md) | fotos dos produtos nos pedidos do painel, 404 do painel: impacto, falhas e rollback | referência |
 | | [`UIUX_RECOMENDACOES.md`](03-funcionalidades/UIUX_RECOMENDACOES.md) | recomendações da revisão de interface (lista de produtos, conta, Visão geral, packs, datas): impacto, falhas e rollback | referência |
@@ -47,6 +48,7 @@
 | | [`R-33_R-57_IP_CONFIAVEL.md`](05-seguranca/R-33_R-57_IP_CONFIAVEL.md) | limites por IP só pela origem confiável (loja e login do painel) | referência |
 | | [`R-87_PEDIDO_SEM_CONTA.md`](05-seguranca/R-87_PEDIDO_SEM_CONTA.md) | pedido feito sem entrar na conta: a conta nunca muda; cancelamento, troca e devolução pelo site sem conta (lei) | vivo |
 | | [`R-104_CONTA_NAO_HERDA_DADOS.md`](05-seguranca/R-104_CONTA_NAO_HERDA_DADOS.md) | R-104: a conta nova não herda nome, telefone e CPF de quem comprou sem conta com o mesmo e-mail | vivo |
+| | [`R-103_DESISTENCIA_A_CAMINHO.md`](03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md) | R-103: desistir pelo site com o pedido a caminho (vira devolução "pedida antes da entrega") | vivo |
 | | [`R-52_PRODUCAO_SEM_POLITICA_IP.md`](05-seguranca/R-52_PRODUCAO_SEM_POLITICA_IP.md) | produção não sobe sem a política de IP (`CLIENT_IP_SOURCE`) | referência |
 | | [`R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md`](05-seguranca/R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md) | texto de quem pediu o orçamento só depois do envio | referência |
 | | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |

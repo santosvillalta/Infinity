@@ -7,11 +7,15 @@ import { getQuote, canQuoteTransition } from "@/modules/quotes/quotes.service";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { Section, Alert, Button, Input, Select, FieldLabel, Badge, PageHeader, StatusBadge, EmptyState } from "@/components/admin/ui";
+import { ConfirmButton } from "@/components/admin/confirm-button";
 import { addItemAction, updateItemAction, removeItemAction, termsAction, statusAction, convertAction } from "../actions";
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
 import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from "@config/maintenance";
 import { toCivilDate } from "@/lib/dates";
+
+/** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
+const LOCKED = "cursor-not-allowed bg-ad-subtle text-ad-muted";
 
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const NEXT: QuoteStatus[] = ["in_progress", "sent", "rejected", "expired"];
@@ -38,6 +42,10 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const H = () => <><input type="hidden" name="quoteId" value={q.id} /><input type="hidden" name="from" value={q.status} /></>;
   const stepIdx = STEPS.findIndex((x) => x.s === q.status);
   const ended = q.status === "rejected" || q.status === "expired";
+  // R-102: aceito também reabre (só para mudar valores) — com confirmação, porque apaga a aprovação do cliente
+  const reopenable = ended || q.status === "accepted";
+  // R-102: depois do "Aprovar" do cliente, valores travados (validade e nota interna continuam)
+  const valuesEditable = editable && q.status !== "accepted";
   const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
 
   return (<div>
@@ -93,15 +101,15 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             : <p className="text-sm text-ad-muted">Nenhuma foto enviada.</p>}
         </Section>}
 
-        <Section title="Itens" description={editable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
+        <Section title="Itens" description={valuesEditable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
           {q.items.length === 0 ? <EmptyState title="Nenhum item ainda" description={editable ? "Adicione produtos do catálogo ou itens livres abaixo." : undefined} />
             : <ul className="grid gap-2">{q.items.map((i) => (<li key={i.id} className="rounded-lg border border-ad-line p-3" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? "warning" : "success"})` }}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0"><p className="break-words font-medium">{i.description}</p>{i.product && <p className="font-mono text-xs text-ad-muted">{i.product.sku}</p>}</div>
                 <p className="text-right">{i.totalCents != null ? <span className="font-semibold tabular-nums">{formatBRL(i.totalCents)}</span> : <Badge tone="warning">sem preço</Badge>}
-                  {!editable && i.unitPriceCents != null && <span className="block text-xs text-ad-muted">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
+                  {!valuesEditable && i.unitPriceCents != null && <span className="block text-xs text-ad-muted">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
               </div>
-              {editable && <div className="mt-2 flex flex-wrap items-end gap-2">
+              {valuesEditable && <div className="mt-2 flex flex-wrap items-end gap-2">
                 <form action={updateItemAction} className="flex flex-wrap items-end gap-2"><H /><input type="hidden" name="itemId" value={i.id} />
                   <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={i.quantity} className="w-24" /></FieldLabel>
                   <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" defaultValue={brl(i.unitPriceCents)} placeholder="0,00" className="w-32" /></FieldLabel>
@@ -109,7 +117,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <form action={removeItemAction}><H /><input type="hidden" name="itemId" value={i.id} /><Button type="submit" size="sm" variant="ghost">Remover</Button></form>
               </div>}
             </li>))}</ul>}
-          {editable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
+          {valuesEditable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
             <FieldLabel label="Produto"><Select name="offerId"><option value="">— item livre —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.product.sku} · {o.product.name} ({o.label})</option>)}</Select></FieldLabel>
             <FieldLabel label="Descrição"><Input name="description" placeholder="só para item livre" /></FieldLabel>
             <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
@@ -118,9 +126,11 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Condições">
+          {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
+          {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
-            <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
+            <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
@@ -140,13 +150,16 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Próximo passo" className="mt-0">
-          {moves.length === 0 && <p className="text-sm text-ad-muted">{q.status === "converted" ? "Orçamento já virou pedido." : q.status === "accepted" ? "Cliente aceitou — converta em pedido abaixo." : "Nenhuma ação disponível."}</p>}
+          {moves.length === 0 && <p className="text-sm text-ad-muted">{q.status === "converted" ? "Orçamento já virou pedido." : "Nenhuma ação disponível."}</p>}
+          {q.status === "accepted" && <p className="mb-2 text-sm text-ad-muted">Cliente aprovou — converta em pedido abaixo.</p>}
           {/* R-73(e): o envio exige o frete (o servidor recusa sem ele); o aviso evita a ida e volta */}
           {moves.includes("sent") && q.shippingCents == null && <p className="mb-2 text-xs text-ad-warning" data-testid="falta-frete">Falta definir o frete para enviar.</p>}
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
-              <form key={s} action={statusAction}><H /><input type="hidden" name="status" value={s} />
-                <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && ended ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button></form>))}
+              <form key={s} action={statusAction} className="grid"><H /><input type="hidden" name="status" value={s} />
+                {s === "in_progress" && q.status === "accepted"
+                  ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
+                  : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
             {moves.includes("rejected") && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-lg border border-ad-danger/40 px-4 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-9">Recusar orçamento…</summary>
               <form action={statusAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><H /><input type="hidden" name="status" value="rejected" />

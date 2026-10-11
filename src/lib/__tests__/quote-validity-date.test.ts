@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { endOfStoreDay, toCivilDate } from "../dates";
+import { endOfStoreDay, endOfStoreDayAfter, toCivilDate } from "../dates";
 
 describe("validade do orçamento: dia digitado ↔ dia mostrado no painel", () => {
   it("ida e volta: o dia salvo é o dia mostrado (fim do dia em São Paulo)", () => {
@@ -23,5 +23,17 @@ describe("validade do orçamento: dia digitado ↔ dia mostrado no painel", () =
     expect(page).toMatch(/defaultValue=\{q\.validUntil \? toCivilDate\(q\.validUntil\) : ""\}/);
     expect(page).not.toMatch(/validUntil\.toISOString\(\)/);
     expect(actions).toMatch(/validUntil: valid \? endOfStoreDay\(valid\) : undefined/);
+  });
+});
+
+// Conferência pedida pela coordenação (11/10): a validade PADRÃO (criada com o pedido de orçamento) era "agora + N dias" num
+// horário exato — o cliente lia "Responda até 18/10" e o orçamento vencia às 10:15 do dia 18. Agora: fim do dia, em São Paulo.
+describe("validade padrão: fim do dia civil N dias depois, no fuso da loja", () => {
+  it("de manhã, à noite e na virada UTC do dia, o vencimento é 23:59 em São Paulo do 7º dia", () => {
+    for (const [agora, dia] of [["2026-10-11T10:15:00-03:00", "2026-10-18"], ["2026-10-11T23:30:00-03:00", "2026-10-18"], ["2026-10-11T00:05:00-03:00", "2026-10-18"]] as const) {
+      const v = endOfStoreDayAfter(7, new Date(agora));
+      expect(v.toISOString()).toBe(endOfStoreDay(dia).toISOString());
+      expect(toCivilDate(v)).toBe(dia);
+    }
   });
 });
