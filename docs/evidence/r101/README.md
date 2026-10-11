@@ -27,3 +27,20 @@ Capturas (computador e celular) ficam com a coordenação, para o "sim" do dono:
 - **B:** pedido cancelado com pagamento tardio (exceção);
 - **G:** pedido cancelado com cobrança retida, sem "Nenhuma ação";
 - **E:** pedido aguardando com retida por valor (K7), sem "aceitar".
+
+## Conferência do delta (SHA `7738bee`): correções
+A `main` nova foi incorporada (`f4ca4fd`, com o #41, o #49/R-89 e o #50).
+
+| Arquivo | O que mostra |
+|---|---|
+| `delta-before.log` | Testes novos no `7738bee`. **Falham:**<br>- MÉDIA-A: o teste de banco com a 2ª aprovação e o Pix tardio sem estoque ainda lia "não exige ação"; a exceção aberta não contava como pendência; o teste estático também falha;<br>- BAIXA-B: "se estiver aprovada";<br>- BAIXA-C: "não devolva duas vezes";<br>- BAIXA-F: nenhum outro "aceit…". |
+| `delta-after.log` | Depois, já com a `main` nova:<br>- typecheck e lint sem erros;<br>- `config` 20/20;<br>- banco, um arquivo por vez, com limites maiores (o executor de CI local estava ocupado): cobranças, A-10, ações e sessões do Checkout Pro, **102/102**. |
+
+Capturas da versão **corrigida**, no computador e no celular, ficam com a coordenação:
+- **A:** pago sem pendência;
+- **D:** pago com disputa;
+- **F:** pago com 2ª cobrança retida;
+- **H:** pago com 2ª aprovação, que abre exceção; caso novo da MÉDIA-A;
+- **B:** cancelado com pagamento tardio;
+- **G:** cancelado com retida;
+- **E:** aguardando com retida por valor.
