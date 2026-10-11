@@ -1,0 +1,47 @@
+=== src/modules/after-sales/__tests__/after-sales-model.test.ts
+ ✓ src/modules/after-sales/__tests__/after-sales-model.test.ts (9 tests) 9ms
+      Tests  9 passed (9)
+=== tests/db/r103-withdraw-in-transit.test.ts
+ ✓ tests/db/r103-withdraw-in-transit.test.ts (7 tests) 11896ms
+   ✓ R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 961ms
+   ✓ R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 620ms
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 980ms
+   ✓ R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado 1742ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir" 483ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega 1632ms
+   ✓ R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 1301ms
+      Tests  7 passed (7)
+=== tests/db/r87-guest-orders.test.ts
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 10909ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 346ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 300ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 614ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 433ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 431ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 592ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 452ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 814ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 357ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 878ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1457ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 550ms
+      Tests  19 passed (19)
+=== tests/db/r87-delta-review.test.ts
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 6018ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 456ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1117ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 610ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 796ms
+      Tests  4 passed (4)
+=== tests/db/after-sales.test.ts
+ ✓ tests/db/after-sales.test.ts (10 tests) 9085ms
+   ✓ 24B.3 — cancelamento solicitado > cria para análise, SEM mexer em pedido, pagamento, envio ou estoque; e-mail uma vez; auditado 437ms
+   ✓ 24B.3 — cancelamento solicitado > clique duplo / envios simultâneos → UMA solicitação 323ms
+   ✓ 24B.3 — cancelamento solicitado > pedido já postado/entregue não permite pedir cancelamento 430ms
+   ✓ 24B.3 — cancelamento solicitado > concorrência com a expedição: nunca nasce solicitação de cancelamento DEPOIS de o pedido ser postado 1373ms
+   ✓ 24B.3 — cancelamento solicitado > Cliente B não solicita nem enxerga nada do pedido de A; número do pedido não dá acesso 305ms
+   ✓ 24B.3 — devolução solicitada > só depois de entregue; nenhum estoque volta; nenhum estorno; pedido de outra pessoa recusado 1098ms
+   ✓ 24B.3 — painel e histórico > transições válidas, concorrência otimista, auditoria com antes/depois; leitor não decide; cliente não vê nota interna 414ms
+   ✓ 24B.3 — painel e histórico > falha de e-mail não desfaz a solicitação nem a decisão; nada de PII/texto do cliente no console 318ms
+   ✓ 24B.3 — visão do cliente > card traz a solicitação ativa sem N+1; detalhe traz elegibilidade, próxima informação e rastreio real 762ms
+      Tests  10 passed (10)

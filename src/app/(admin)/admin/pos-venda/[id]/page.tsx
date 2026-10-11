@@ -89,10 +89,10 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
       <div className="grid min-w-0 grid-cols-1 content-start gap-4">
         <Section title="Solicitação">
           <p className="flex flex-wrap items-center gap-2 text-sm">Situação: <Badge tone={status === "open" ? "warning" : status === "under_review" ? "info" : status === "approved" ? "success" : "neutral"}>{STATUS_PUBLIC[status].label}</Badge>
-            {r.withdrawal && <Badge tone="danger">{!r.paid ? WITHDRAWAL_BADGE_UNPAID : r.beforeDelivery ? WITHDRAW_IN_TRANSIT.withdrawalBadge : WITHDRAWAL_BADGE}</Badge>}
+            {r.withdrawal && <Badge tone="danger">{r.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}
             {r.beforeDelivery && <Badge tone="warning">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</p>
           {r.beforeDelivery && (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300" data-testid="desistencia-a-caminho">{WITHDRAW_IN_TRANSIT.teamNote}</p>}
-          {r.withdrawal && r.paid && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{r.beforeDelivery ? WITHDRAW_IN_TRANSIT.refundHint : WITHDRAWAL_HINT}</p>}
+          {r.withdrawal && r.paid && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{WITHDRAWAL_HINT}</p>}
           <p className="mt-2 text-sm"><span className="text-slate-500">Mensagem do cliente:</span> {r.details ? <span className="whitespace-pre-wrap break-words">{r.details}</span> : <span className="text-slate-500">(não escreveu)</span>}</p>
           {r.internalNote && <p className="mt-2 text-sm"><span className="text-slate-500">Nota interna (não vai ao cliente):</span> {r.internalNote}</p>}
         </Section>

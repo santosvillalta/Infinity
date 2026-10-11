@@ -18,7 +18,7 @@ import { ConsoleEmailSender } from "@/integrations/email/console/console-sender"
 const mailer = new ConsoleEmailSender();
 const ADDR = { zip: "04567-000", street: "Rua do Comprador", number: "77", district: "Centro", city: "São Paulo", state: "SP" };
 const grant = (orderId: string) => ({ ownedOrderIds: parseOwnedOrders(addOwnedOrder(undefined, orderId)) });
-const TEXTO = "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar.";
+const TEXTO = "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail.";   // coordenação, 11/10: sem prazo de estorno até o dono decidir (M-3)
 
 /** Conta CONFIRMADA (com senha). */
 async function account(email: string) {

@@ -25,5 +25,8 @@ Capturas (computador e celular) ficam com a coordenação, para a aprovação do
 | `review-after.log` | Depois das correções, uma suíte por vez: modelo 9/9, R-103 7/7, R-87 19/19, delta do R-87 4/4, pós-venda 10/10, conta 17/17, devoluções 20/20, endurecimento 11/11. |
 | `review-e2e.log` | `pos-compra` + `conta` no build de produção local, 16/16. |
 
-As capturas da rodada 2 (formulário com "Fale com o atendimento"; painel com "estornar quando voltar" e a nota nova) ficam com
+Veto do M-3 pela coordenação (rodada 3): o painel voltou a "estornar logo", e a confirmação ao cliente ficou neutra ("a
+equipe confirma o estorno por e-mail"). Logs: `m3-before.log` (o teste do texto falha antes) e `m3-after.log`.
+
+As capturas da rodada 3 (formulário com "Fale com o atendimento"; confirmação neutra; painel com "estornar logo" e a nota nova) ficam com
 a coordenação.

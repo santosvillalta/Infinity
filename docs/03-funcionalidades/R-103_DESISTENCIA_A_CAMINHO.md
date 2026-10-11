@@ -31,7 +31,9 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
     com link (revisão do PR #48, M-4). Sem rastreio, o pedido só passa a "entregue" quando a equipe confirma a entrega; quem
     já recebeu com defeito não deve virar "desistência";
   - confirmação na tela e por e-mail: **"Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo;
-    a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar."**;
+    a equipe envia as instruções por e-mail. O valor é devolvido integralmente; a equipe confirma o estorno por e-mail."**.
+    A coordenação corrigiu o texto em 11/10: a versão anterior, "depois que o produto voltar", marcava um momento do estorno
+    que o dono ainda não decidiu (ver M-3);
   - nada promete "recusar a entrega": ainda não se sabe a transportadora, e recusar pode gerar custo.
 - **No sistema:** a desistência é uma **solicitação de devolução** comum. Não há tipo novo nem migration. "Pedida antes da
   entrega" é derivado: uma devolução com motivo de desistência, criada antes da **primeira** data de entrega conhecida, ou
@@ -45,12 +47,13 @@ de ser possível pelo mesmo meio da compra, isto é, pelo site (Decreto 7.962, a
     - tentar interceptar ou recusar a entrega com a transportadora, quando for possível;
     - se não, autorizar a devolução quando o pedido chegar, mandando ao cliente um **código de postagem pago pela loja**; nunca
       pedir que ele pague o frete de volta;
-  - **quando estornar** (revisão do PR #48, M-3; decidido pelo lado seguro, e a coordenação ou o dono podem vetar):
-    - o selo vira **"Arrependimento — estornar quando voltar"**;
-    - o aviso diz: devolver o valor integral, inclusive o frete pago na compra, **quando o produto voltar à loja ou a
-      transportadora confirmar a devolução ao remetente**;
-    - é o mesmo momento que o cliente lê, e o dinheiro não sai sem prova;
-    - o "estornar logo" do R-87 continua valendo para as demais desistências;
+  - **quando estornar** (revisão do PR #48, M-3; **decisão do dono, pendente**). Até a decisão, vale a orientação da
+    coordenação (11/10):
+    - o painel mantém **"Arrependimento (7 dias) — estornar logo"** e o aviso "ao aprovar, devolva o valor integral, inclusive
+      o frete pago na compra, sem demora". O Decreto 7.962/2013, art. 5º §3º, manda comunicar de imediato a administradora do
+      cartão ou a instituição de pagamento para a transação não ser lançada ou ser estornada;
+    - o texto ao cliente não marca momento ("a equipe confirma o estorno por e-mail");
+    - se o dono decidir estornar só depois que o produto voltar, os dois textos mudam juntos;
     - **nada é estornado automaticamente.**
 - **O cancelamento já postado** deixa de dizer "Fale com o atendimento" quando a desistência pelo site está disponível.
 
@@ -133,7 +136,7 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
 |---|---|
 | M-1: pedido estornado ou cancelado com envio postado voltava a mostrar "Desistir" | Exige pedido pago, em preparação ou enviado (testes de modelo e de banco) |
 | M-2: a marca usava só a data do pedido; com rastreio, devolução normal recebia o e-mail de desistência | Primeira data entre envio e pedido; só motivos de desistência (testes de modelo e de banco) |
-| M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Para desistência a caminho: "estornar quando voltar" (lado seguro; a coordenação pode vetar) |
+| M-3: o painel dizia "estornar logo", e o cliente lia "depois que o produto voltar" | Na 1ª correção virou "estornar quando voltar". A coordenação **vetou** (Decreto 7.962 art. 5º §3º; decisão do dono, pendente): o painel mantém "estornar logo", e o texto ao cliente ficou neutro ("a equipe confirma o estorno por e-mail") |
 | M-4: quem já recebeu, mas não teve a entrega confirmada, aparece como "a caminho" | Linha "Fale com o atendimento" no formulário; a nota do painel manda conferir o rastreio |
 | M-5: o documento dava como certa uma etiqueta reversa que não existe em produção | Seção do frete reescrita; procedimento na nota da equipe; menção ao R-105 (d) |
 | B-1: asserção afrouxada; faltavam testes | `toEqual` com `beforeDelivery: false`; motivos aceitos; a solicitação existente volta marcada |
@@ -165,7 +168,8 @@ antes da correção e falharam no código revisado (`docs/evidence/r103/review-b
   - formulário com "Fale com o atendimento";
   - confirmação;
   - lista do painel com o selo;
-  - detalhe com a nota e o aviso "estornar quando voltar".
+  - detalhe com a nota e o aviso de arrependimento ("estornar logo").
+  A rodada 3 refez as capturas depois do veto do M-3: texto neutro na confirmação; painel com "estornar logo".
   Ficam com a coordenação, para a aprovação do dono.
 - `tests/db/r87-guest-orders.test.ts`: a asserção da solicitação existente voltou a ser exata (`toEqual`), agora com
   `beforeDelivery: false`.

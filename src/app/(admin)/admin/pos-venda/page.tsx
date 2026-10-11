@@ -40,7 +40,7 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
           <TD label="Situação" m="wide"><span className="flex flex-wrap gap-1"><Badge tone={TONE[i.status as AfterSalesStatus]}>{STATUS_PUBLIC[i.status as AfterSalesStatus].label}</Badge>
             {i.returnStatus && <Badge tone={RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.tone ?? "neutral"}>{`Devolução: ${RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.label ?? i.returnStatus}`}</Badge>}
             {i.needsAction && <Badge tone="warning">Precisa de ação</Badge>}
-            {i.withdrawal && <Badge tone="danger">{!i.paid ? WITHDRAWAL_BADGE_UNPAID : i.beforeDelivery ? WITHDRAW_IN_TRANSIT.withdrawalBadge : WITHDRAWAL_BADGE}</Badge>}
+            {i.withdrawal && <Badge tone="danger">{i.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}
             {i.beforeDelivery && <Badge tone="warning">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</span></TD>
         </TR>))}</TBody>
       </DataTable>}
