@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Servidor de produção (build já feito) só para CAPTURAS — banco de TESTE do Arquiteto local, adapters de teste (como o E2E).
+cd "C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d" || exit 2
+exec env NODE_ENV=production APP_ENV=e2e NEXT_TELEMETRY_DISABLED=1 \
+  LOGISTICS_PROVIDER_MODE=fixture PAYMENT_GATEWAY_MODE=fixture EMAIL_TRANSPORT=outbox ADDRESS_LOOKUP_PROVIDER=fixture \
+  DATABASE_URL="postgresql://infinity:infinity@localhost:5442/infinity_store_test" \
+  AUTH_SECRET="$(openssl rand -base64 32)" APP_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+  AUTH_URL="http://localhost:3241" NEXT_PUBLIC_SITE_URL="http://localhost:3241" AUTH_TRUST_HOST=true \
+  node node_modules/next/dist/bin/next start -p 3241 -H 127.0.0.1

@@ -1,13 +1,257 @@
-# HANDOFF — sessão "Arquiteto" (local desde 10/10 ~20:35 UTC; antes, na nuvem)
+# HANDOFF — sessão "Arquiteto"
 
-> Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
-> qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
+> Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Pasta `handoff/` = scripts de apoio;
+> `handoff/arq-local/` = scripts do Arquiteto local (captura, banco de E2E, edição de arquivos).
 >
-> **Última atualização:** 2026-10-11 ~02:40 UTC · **Arquiteto LOCAL** (computador do dono, worktree
-> `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
-> (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
+> **Última atualização:** 2026-10-11 ~17:50 UTC (14:50 em Brasília). O Arquiteto local (worktree `.claude/worktrees/dreamy-cohen-e8452d`)
+> foi **encerrado a pedido do dono, para economizar tokens**. Um **Arquiteto novo** assume daqui. Ele é coordenado pela sessão local
+> "Arquiteto chat continuidade" (id `local_a3b4cd34-01e5-4af4-894c-514722393ad6`).
+> Tudo abaixo de "HISTÓRICO" é registro antigo: vale o que está nesta primeira parte.
 
-## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
+## ⇢ PARA O ARQUITETO NOVO — COMECE AQUI
+
+### 1. Quem faz o quê
+- **A coordenação faz TODOS os merges**:
+  - trava do merge: revisão sem BLOQUEANTE nem ALTA, CI verde no runner `infinity-pc` e o "sim" do dono quando há tela;
+  - a coordenação também publica no painel do dono. O Arquiteto **não** publica lá; só reporta cada marco à coordenação.
+- **O Arquiteto faz:** código, testes, documentação, evidência, capturas e as revisões por subagente.
+- **Contato com a coordenação:** `SendMessage` para `local_a3b4cd34-01e5-4af4-894c-514722393ad6`. A última mensagem de cada turno é
+  repassada automaticamente.
+- **O dono (Eduardo):** é leigo em tecnologia. Responder em português do Brasil, em linguagem simples.
+
+### 2. `main` e PRs (11/10, ~17:50 UTC)
+`main` = **`e7e4698`**: o #43 (R-102) acabou de entrar. Antes dele já tinham entrado o #38 (R-87), o #41, o #47 (R-99), o #49
+(R-89) e o #50 (R-88).
+
+**#48 — R-103, desistir pelo site com o pedido a caminho**
+- Branch `claude/r103-withdraw-in-transit`, head `2828d94`.
+- Situação: as conferências de `713c53c` e de `2828d94` deram **PODE SEGUIR**. Os ajustes do dono estão feitos:
+  - pop-up "Como fazer a devolução";
+  - decisão **F=2**: estornar a devolução quando o produto voltar; o cancelamento continua "estornar logo".
+- Falta:
+  - CI verde em `2828d94` (o CI do head anterior não vale);
+  - "sim" do dono nas capturas `capturas-pr48-ajustes-dono` (a coordenação já conferiu);
+  - BAIXA de texto N-1 e N-2 da última conferência (comentário no PR), que vão para o PR de baixos;
+  - B-5: dois textos ao cliente que o dono decide (registrados no doc do R-103).
+
+**#46 — R-104, a conta não herda os dados de quem comprou sem conta**
+- Branch `claude/r104-account-guest-data`, head `7648c3f`. A coordenação incorporou a `main` em `18a69f1`; o `7648c3f` vem depois.
+- Situação:
+  - a revisão do merge `3ef66df` achou a M-1 (interação R-99 × R-104), corrigida em `bf3f234`, com conferência **PODE SEGUIR**;
+  - a B-1 (só texto) foi corrigida em `7648c3f`.
+- Falta:
+  - incorporar a `main` nova se o GitHub acusar conflito (o #43 entrou depois);
+  - CI;
+  - **aceite do dono para o R-106 (d)**: no login antes do código, num navegador sem o cookie do cadastro, o nome digitado se perde.
+
+**#53 — R-101, textos do painel sobre dinheiro**
+- Branch `claude/r101-panel-texts`, head `2a50315`.
+- Situação: foram três conferências.
+  - A 1ª e a 2ª pediram correção (MÉDIA-1, MÉDIA-2, depois MÉDIA-A); está tudo corrigido.
+  - A 3ª, em `8e9ca2c`, deu **PODE SEGUIR** com 6 BAIXA. A coordenação pediu para corrigir já; estão corrigidas em `1afa37f` e
+    `2a50315`, junto com a numeração nova.
+- Falta, nesta ordem:
+  1. Incorporar a `main` nova: **está em CONFLITO depois do #43**, provavelmente só `RISK_REGISTER.md`. Na nota "Não entram"
+     devem aparecer R-87, R-88, R-99, R-89, R-102 e R-101. LOW = a contagem da `main` − R-101 + R-110.
+  2. **Conferência curta do delta `8e9ca2c..head`** (Sonnet basta; skills reviewer e financial).
+  3. CI.
+  4. "Sim" do dono: capturas A, B, D, G e H em `capturas-r101-revisao`; E e F novas em
+     `C:\Users\evo\Downloads\infinity\coordenacao\capturas\pr53\`.
+     A coordenação está segurando a aprovação até essas capturas chegarem; **avise que estão lá**.
+
+**#52 — baixos, parte 2a**
+- Branch `claude/low-risks-docs-tests`, head `5e3d3db`.
+- Situação: a conferência do merge `fa73e5e` deu **PODE SEGUIR** com 5 BAIXA. A numeração já está alinhada (bloco 111–130).
+- Falta:
+  - **incorporar a `main`** (CONFLITO depois do #43; provavelmente só `RISK_REGISTER.md`);
+  - CI;
+  - as 5 BAIXA (comentário no PR), que vão para o próximo PR de baixos.
+
+**#51 — baixos, parte 1 (R-91, R-92, R-96, R-98 e o achado 6, R-96 × R-87)**
+- Branch `claude/low-risks-money-access`, head `aa4e83e`.
+- Situação: a conferência do delta `4cf38e4..aa4e83e` deu **PODE SEGUIR** com 3 BAIXA:
+  - BAIXA-1: no 2º caminho de pedido repetido (`checkout.service.ts`, por volta da linha 305, a corrida), falta o `withoutAccount`;
+  - BAIXA-2: pedido da conta repetido depois de a sessão acabar ganha permissão portadora; corrigir junto com a BAIXA-1 ou
+    registrar como resíduo do R-96;
+  - BAIXA-3: o texto do R-96 não cita a exceção.
+- Falta: **incorporar a `main`** (CONFLITO), CI e as BAIXA (agora ou no PR de baixos).
+
+**#55 — B-10, e-mail "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp"**
+- Branch `claude/b10-quote-ready-notice`, head `cd698b6`.
+- **A base era a branch do #43, que já entrou: trocar a base para `main` e incorporar a `main`.**
+- A revisão (Opus) deu **CORREÇÃO OBRIGATÓRIA**. Comentário: https://github.com/santosvillalta/Infinity/pull/55#issuecomment-6111685090
+- **ALTA-1:**
+  - Problema: o doc diz que um e-mail digitado errado expõe "só número e validade". É falso: o terceiro pede o código, que chega
+    a ele, e vê e aprova o orçamento.
+  - Fazer: corrigir o doc; registrar o risco (R-111, bloco novo, ou acréscimo ao R-72); pedir o **aceite do dono**.
+  - Recomendado: mostrar "O aviso vai para x@y" ao lado do botão de envio.
+- **MÉDIA-1:**
+  - Problema: "atualizado" tem duas fontes. O e-mail usa `sentAt != null`; o WhatsApp conta `quote.status.sent` no histórico, que
+    tem `take: 30`.
+  - Fazer: usar uma fonte só (o `kind` gravado na auditoria do aviso, ou uma contagem sem `take`), com teste.
+- **MÉDIA-2:**
+  - Problema: a loja ainda diz "Receba os valores por e-mail" (`orcamento/page.tsx`) e "enviados por e-mail" (wizard), mas o aviso
+    não leva valores.
+  - Fazer: mudar os textos, com aprovação visual do dono, ou deixar o B-10 parcialmente aberto no `BUG_TRIAGE`.
+- **BAIXA-1 a 5:**
+  - try único para envio e auditoria;
+  - `QUOTE_PUBLIC_ACCESS=closed`;
+  - evidência;
+  - testes de "envio substituído" e de "o envio não emite código";
+  - mudar valores de orçamento já enviado não avisa.
+- Depois: novas capturas e uma conferência independente.
+- Capturas atuais (antes da correção): `capturas-b10-aviso-orcamento`.
+
+> Pastas de capturas: `C:\Users\evo\AppData\Roaming\Claude\side-session-notes\local_a3b4cd34-01e5-4af4-894c-514722393ad6\`
+> (pasta de notas da coordenação), salvo quando a coordenação indicar outra.
+
+### 3. Fila, em ordem (acordada com a coordenação; um item de cada vez, um push por PR)
+1. **#53:**
+   - incorporar a `main` (resolver o `RISK_REGISTER`);
+   - conferência curta do delta `8e9ca2c..head`;
+   - avisar a coordenação: as capturas E e F estão em `coordenacao\capturas\pr53`.
+2. **#52:** incorporar a `main`, depois CI.
+3. **#51:** incorporar a `main` e, se der, as BAIXA-1 e 2, com teste antes; depois a conferência.
+4. **#46:** incorporar a `main` se houver conflito; o aceite do R-106 (d) fica com a coordenação e o dono.
+5. **#48:** só esperar CI e "sim" (nada a fazer, salvo pedido).
+6. **B-10 (#55):** trocar a base para `main`, corrigir ALTA-1, MÉDIA-1, MÉDIA-2 e as BAIXA, fazer capturas novas e pedir conferência.
+7. **"Entrar com o Google"** atrás de uma chave DESLIGADA:
+   - aplica a mesma limpeza do R-104 (`clearInheritedGuestData`): é o R-106 (c);
+   - teste antes;
+   - depende do #46 na `main`;
+   - depois: o login com a Apple.
+8. **Baixos restantes**, num PR de baixos (parte 3):
+   - #43 F1: orientação do doc para banco local que aplicou a migration `…140000`;
+   - #48 N-1, N-2, N-3;
+   - #51 BAIXA-1 a 3, se não forem feitas no item 3;
+   - #52 BAIXA 1 a 5;
+   - #49 B-4, B-5, N-5;
+   - R-110 (resíduos de prontidão do R-101);
+   - política de modelos no `START_HERE.md` §10.
+9. **Bateria final:** regressão e revisão do sistema, com a rodada **Fable 5.1** (só dinheiro e segurança: Checkout Pro, estorno,
+   estoque, login e contas, dados pessoais). Depois, o relatório final vai para a coordenação publicar.
+
+### 4. Convenções (obrigatórias)
+- **Rito do `CLAUDE.md`** para tudo que toca dinheiro, pedido, estoque, acesso ou dados pessoais:
+  1. doc com impacto, cenários de falha e rollback **antes** do código;
+  2. **teste antes** (falha antes, passa depois), com o log "antes" na evidência;
+  3. **revisão independente por subagente**, nunca o autor, lendo por SHA e publicando o resultado como comentário no PR:
+     - Opus com as skills `.agents/skills/infinity-reviewer` e `infinity-financial-review` quando há dinheiro, pedido, estoque
+       ou webhook;
+     - só reviewer quando é acesso ou dados pessoais;
+     - Sonnet para deltas pequenos ou só de texto.
+- **Evidência** em `docs/evidence/<tema>/`:
+  - logs sem caminhos locais (trocar por `<repo>`/`<local>`) e só e-mails `@exemplo.com`;
+  - os `*.log` estão no `.gitignore`: use `git add -f`.
+- **Capturas** de toda tela ou e-mail novo, no computador (1280 px) e no celular (390 px), na pasta de notas da coordenação ou onde
+  ela indicar. Mudança visual só entra com o "sim" do dono (é a coordenação quem pede).
+- **Um push por PR por rodada.** Sem commit de trabalho em andamento em branch com PR aberto.
+- **Localmente, só as suítes afetadas**, um arquivo de cada vez (`--no-file-parallelism`). O CI do runner é a prova da suíte inteira.
+  Com o runner local ocupado (container `infinity-ci-runner` a 100% de CPU), use `--testTimeout=30000 --hookTimeout=60000`.
+  Há testes do R-99 e o E2E `orcamento-acesso` que estouram o tempo por carga, não por lógica.
+- **Merge da `main` no PR:** o conflito de código é do dono do PR (o Arquiteto); o de texto, às vezes, a coordenação resolve.
+  Em `RISK_REGISTER.md`, contar a partir da `main` e pôr o risco implementado na nota "Não entram".
+- **Numeração de riscos** (decisão da coordenação, 11/10):
+  - o bloco 91–110 acabou (R-109 no #52, R-110 no #53);
+  - a `main` continua no **bloco 111–130**: **próximo livre R-111**;
+  - o próximo trilho fica no bloco 131–140.
+- **Migrations:**
+  - o timestamp tem de ser **posterior** à última da `main` e de todo PR aberto (`START_HERE.md` §10);
+  - hoje a última é `20261028160000_quote_accepted_snapshot` (R-102), então a próxima é **`20261028170000` ou depois**;
+  - `20261023`–`20261027` estão reservadas à Infinity AI.
+- **Nunca** fazer commit de `graphify-out/`, nem mexer em `.github/workflows/ci.yml`.
+- **Credenciais de teste:** só em `scripts/e2e/accounts.ts` (ler dali, nunca repetir em chat). Seed: `admin@infinity.local`.
+- Não usar o painel do dono (artifact) e não trocar o checkout da pasta principal do repositório.
+- Encerrar só os processos que você mesmo subiu. Nunca duas suítes no mesmo banco ao mesmo tempo.
+- `rm` de variável sempre com `"${VAR:?}"`.
+
+### 5. Ambiente local (Windows 11, computador do dono)
+- **Worktree do Arquiteto:** `.claude/worktrees/dreamy-cohen-e8452d`, hoje na branch `claude/r103-withdraw-in-transit` (#48), limpo.
+  - Para outro PR: `git checkout` do branch, ou `--detach <sha>` quando o branch está aberto em outro worktree.
+  - Depois de trocar de branch: `pnpm prisma generate`; `rm -rf .next/types`.
+- **Postgres de teste:** container `infinity-arqlocal-pg`, porta **5442**, usuário e senha `infinity`. Bancos:
+  - `infinity_store_test`: E2E; zerado por `handoff/arq-local/e2e-reset-local.sh`;
+  - `infinity_review_test`: testes de banco (`DATABASE_URL=postgresql://infinity:infinity@localhost:5442/infinity_review_test`);
+    falta aplicar a migration `…160000`, que entrou com o #43: `prisma migrate deploy` antes;
+  - `infinity_r102_test`: criado para o #43; **pode ser apagado** (`DROP DATABASE`).
+  - As portas 5436, 5437, 5440 e 5441 são de outras sessões: não mexer.
+- **E2E e capturas:** só em `127.0.0.1`, portas **3240–3259**.
+  - Configurações em `.claude/launch.json` (porta 3241), usadas pelo `preview_start`:
+    - `arq-e2e-3241`: suíte main;
+    - `arq-status-3241`: captura parecida com produção;
+    - `arq-cp-3241`: Checkout Pro com o gateway de teste.
+  - A `launch.json` fica fora do git. Ela chama `start-*-server.sh` na pasta de rascunho da sessão encerrada. As cópias estão em
+    `handoff/arq-local/`.
+  - Se a pasta antiga sumir, aponte a `launch.json` para as cópias e ajuste no `start-cp-server.sh` a pasta do `cp-fixture`.
+  - O `AUTH_SECRET` desses scripts é gerado na hora (`openssl rand`); não há segredo fixo.
+  - Build: `DATABASE_URL=postgresql://none:none@127.0.0.1:1/none NEXT_PUBLIC_SITE_URL=http://localhost:3241 pnpm build`. O
+    `EPERM` na etapa `standalone` é normal no Windows: o build compila mesmo assim.
+  - E2E: `E2E_BASE_URL=http://localhost:3241 NEXT_PUBLIC_SITE_URL=http://localhost:3241 E2E_SUITE=main pnpm exec playwright test <specs>`.
+  - Capturas: scripts em `handoff/arq-local/` (`shots-*.cjs` e fixtures `cap-*.ts`), rodados com
+    `NODE_PATH=<worktree>/node_modules node <script> <saída> <worktree> [dir-do-fixture]`.
+- **Python:** `C:/Users/evo/AppData/Roaming/uv/python/cpython-3.14-windows-x86_64-none/python.exe -X utf8`; não há `python` no PATH.
+  - Para editar preservando CRLF, use `handoff/arq-local/edhelp.py`. Ele aceita caminho longo (prefixo `\\?\`).
+  - **Armadilha:** o heredoc do Bash desta ferramenta come barras invertidas (`\\.` vira `\.`). Para texto com barra invertida,
+    use a ferramenta Write ou Edit.
+  - Caminho com mais de 260 caracteres falha no Python sem o prefixo.
+- **Worktrees da pasta de rascunho da sessão encerrada.** Todos estão limpos e com tudo enviado, e podem ser removidos:
+  - `m43x`: detached, #43 já integrado;
+  - `m46`: branch #46;
+  - `m51`: branch #51;
+  - `m52`: detached, #52;
+  - `m53`: branch #53;
+  - `mb10`: branch B-10;
+  - `merge-wt`;
+  - `handoff-wt`: detached, este arquivo.
+  - Os da coordenação (`ci-wt`, `demo-wt`, `m34`, `m38`, `m40`, `m41`, `m43`, e um outro `m46`, na pasta de rascunho
+    `2937730d…`) **não são seus**. Também não mexer em `quirky-hugle-10bdcb`.
+- **⚠ Antes de remover um desses worktrees:** vários têm `node_modules` como **junção** (atalho) para o
+  `node_modules` do worktree principal.
+  - Remova a junção primeiro: `cmd //c rmdir "<worktree>\node_modules"`, sem `/s`.
+  - Depois: `git worktree remove --force <worktree>`.
+  - Apagar recursivamente sem tirar a junção pode apagar o `node_modules` verdadeiro.
+  - Alguns também têm cópias de `src/generated` e `.env.test`, que o git ignora.
+
+### 6. Decisões do dono que afetam o código
+- **R-103, F = opção 2 (11/10):**
+  - na **devolução** por arrependimento, o estorno sai **quando o produto voltar**;
+  - painel: "Arrependimento (7 dias) — estornar quando o produto voltar". Cliente: "O valor integral é devolvido assim que o
+    produto voltar à loja";
+  - o **cancelamento** continua "estornar logo";
+  - o risco legal (Decreto 7.962 art. 5º §3º) foi **aceito pelo dono**, contra a recomendação da coordenação;
+  - pop-up "Como fazer a devolução" com 5 passos.
+- **R-102 (#43, na `main`):**
+  - depois do "Aprovar" do cliente, os valores travam;
+  - a conversão em pedido confere a foto do aceite (impressão digital, total, desconto, frete e itens);
+  - reabrir apaga a aprovação.
+- **A2:** frete 0 do orçamento aparece como "R$ 0,00" (`quoted`), nunca "Grátis".
+- **A6:** é o próprio R-102. O cliente só aprova vendo os valores; o aceite exige `seenValues`, a impressão digital da página.
+- **I2:** só o cliente aprova, pelo site. O painel não registra aprovação por telefone nem por WhatsApp (o "aceito" pelo painel é
+  recusado).
+- **R-99, desenho Y:**
+  - todo cadastro guarda na linha a senha do último cadastro (`pending_signup_hash` e `pending_signup_until`, 60 min);
+  - a conta nova nasce **sem senha utilizável**;
+  - o login com essa senha responde "Falta confirmar seu e-mail" igual para todo e-mail.
+- **R-73(e):** o orçamento só é enviado com o frete definido (valor ou retirada).
+- **B-10 ("B, sim"):** e-mail automático de "orçamento pronto/atualizado" e botão "Avisar pelo WhatsApp". Está no PR #55, que
+  precisa de correção; a ALTA-1 exige um aceite novo do dono.
+- **Política de modelos:** Opus 5.5 no normal, Sonnet 5.5 em revisões simples, **Fable 5.1 só na revisão final** de dinheiro e
+  segurança.
+
+### 7. Riscos e pendências do dono, para lembrar
+- **Aceite pendente:**
+  - R-106 (d), do #46;
+  - a ALTA-1 do B-10: e-mail digitado errado leva um terceiro ao orçamento.
+- **Para o dono decidir:** os textos do B-5 do #48.
+- **Resíduos abertos:**
+  - R-110: a cobrança retida nunca sai da prontidão, e o texto da prontidão diz mais do que o SQL conta;
+  - R-105, R-106 (a, b, c), R-107 e R-108.
+
+---
+
+# HISTÓRICO (registro das sessões anteriores — não é o estado atual)
+
+## (histórico) Arquiteto local — estado em 11/10 ~08:00 UTC
 
 ### Estado (11/10, ~08:00 UTC) — retomar daqui
 - `main` = `4954df2` (#36 e #37 integrados pela coordenação; #39: CI no runner `infinity-pc`). **A coordenação faz os merges**
@@ -139,7 +383,7 @@ Toda mudança VISUAL: parar, capturas (computador e celular) e aprovação do do
 
 ---
 
-## ⇢ ESTADO EXATO NA TROCA DE SESSÃO (10/10/2026, ~20:35 UTC) — LEIA PRIMEIRO
+## (histórico) Estado na troca de sessão (10/10/2026, ~20:35 UTC)
 A sessão da nuvem parou a pedido do dono (economia). Uma sessão LOCAL continua. **Esta seção vale mais que o resto do arquivo**
 (o que vem depois é histórico). Confira os SHAs no GitHub antes de agir.
 
