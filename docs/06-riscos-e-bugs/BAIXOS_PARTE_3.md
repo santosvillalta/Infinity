@@ -3,8 +3,9 @@
 > [Índice da documentação](../README.md) › **Riscos e bugs**
 
 > PR dos baixos, parte 3, da fila da coordenação (11/10/2026). Base: `main` `ad53ffd` (com o #48). Escrito ANTES dos testes e
-> dos textos (regra do `CLAUDE.md`). **Esta rodada não muda código de produção:** só documentação e testes de guarda. Os itens
-> que dependem de PRs ainda abertos (#51, #52, #53) entram numa segunda rodada, depois do merge deles.
+> dos textos (regra do `CLAUDE.md`). A parte de #43, #48 e #49 só muda documentação e testes de guarda; a do #54 muda o
+> texto do cartão "Cancelar" com cobrança retida e a leitura do topo do pedido (limite de espera). Os itens que dependem de
+> PRs ainda abertos (#51, #52, #53) entram numa segunda rodada, depois do merge deles.
 
 ## Rodada 1 (agora, sobre a `main`)
 
@@ -73,6 +74,55 @@ resultado é o mesmo; unificar é limpeza, não risco.
 Novo `docs/07-lancamento/POS_LANCAMENTO.md` (backlog pós-lançamento), com link no índice: a etiqueta de envio fica MANUAL no
 lançamento; a integração com serviços de frete (gerar etiqueta no painel, rastreio automático, etiqueta de devolução) fica
 registrada para depois. Só documentação.
+
+### #54 — conferência do delta `350f606..c23eb0c` (acrescentado em 11/10, depois do merge do #54; escrito antes do código)
+**Registro no `RISK_REGISTER.md`** (bloco 111–130; R-111 é do #55), dono: Arquiteto:
+- **R-112 (BAIXA-B):** cobrança retida sem desfecho prende o topo "Próxima ação" (`next-step.ts`): só `rejected`/`cancelled`
+  encerram a retida; não existe "retida resolvida". O topo fica em "Conferir a cobrança retida…" para sempre (lado seguro;
+  Situação e Expedição continuam disponíveis). **Fecha** quando houver o estado "retida resolvida" por decisão humana
+  registrada e auditada, lido pelo R-89 e pelo topo, ou com o registro aceito como limitação pelo dono.
+- **R-113 (BAIXA-E):** a "Operação de hoje" (`insights.service.ts`) ainda diz "Separar e preparar"/"Despachar…" num pedido
+  pago com disputa, retida ou estorno sem confirmação, enquanto o topo do pedido manda conferir. O serviço barra preparar e
+  expedir. **Fecha** quando a lista ler as pendências de dinheiro pela mesma função do topo (`orderMoneyAttention`), ou com a
+  diferença aceita e documentada.
+- **R-114 (resíduo 2, anterior ao #54):** "Cancelar pedido" é aceito com cobrança RETIDA aprovada, e o cartão diz "não
+  envolve devolver dinheiro". A equipe pode cancelar achando que não há dinheiro e esquecer de devolver ao cliente.
+  - **Correção nesta parte (texto, com teste antes):** com cobrança retida (`money.heldCharge`, a mesma leitura do topo), o
+    cartão diz que há uma cobrança retida no Mercado Pago, que cancelar **não** devolve esse dinheiro e que a devolução, se
+    for o caso, é pelo painel do Mercado Pago; a confirmação do botão diz o mesmo. Sem retida, o texto continua igual.
+  - **Por que não recusar o cancelamento agora:** sem o estado "retida resolvida" (R-112), uma retida já devolvida no
+    Mercado Pago continua "retida" para sempre; recusar o cancelamento deixaria o pedido sem saída. A recusa (condição) fica
+    para quando o R-112 fechar. Também evita mexer em `cancelOrderPayment`, que o #51 (aberto) altera.
+  - **Fecha** com o texto (este PR, "sim" do dono nas capturas) e a condição depois do R-112.
+- **R-115 (resíduo 3, anterior ao #54):** o aviso A-10 "Estorne no painel do Mercado Pago" aparece também com disputa aberta.
+  Se o Mercado Pago permite estornar um pagamento em mediação, e o que isso faz com o desfecho, é **DEPENDÊNCIA DE
+  HOMOLOGAÇÃO**. **Fecha** na homologação (etapa 2), com o texto ajustado ao que o Mercado Pago fizer.
+
+**Correções nesta parte:**
+- **BAIXA-A:** a leitura do topo (`orderMoneyAttention`) chama a barreira de estorno do banco, que faz `FOR UPDATE` na linha
+  do pagamento, sem limite de espera; os comentários dizem "chamar com o pedido travado" e "só leitura".
+  - Regra: a leitura do topo roda numa transação curta com `SET LOCAL lock_timeout` (3 s). Se a linha estiver presa por uma
+    transação longa, a página falha (erro), nunca mostra "Separar e preparar" por suposição (falha fechada). Os comentários
+    passam a dizer a verdade (a barreira trava a linha do pagamento por instantes; o serviço chama com o pedido travado; a
+    página chama com limite de espera).
+  - Teste antes: com a linha do pagamento travada por outra transação, `orderMoneyAttention` falha em poucos segundos em
+    vez de esperar a trava (hoje espera até a outra transação terminar).
+  - Cenários: concorrência (a outra transação termina → a página volta a abrir); provedor fora (não se aplica: só banco);
+    clique duplo/resposta perdida (não se aplica: só leitura).
+- **BAIXA-C:** o doc do #54 promete que "resultado não confirmado" nunca cai no texto normal, mas dois casos caem: sessão do
+  Checkout Pro `unknown`/`creating` em pedido aguardando ("Aguardar pagamento", sem botão; o serviço recusa cancelar e o
+  bloco do Mercado Pago manda verificar) e estorno parcial `processing` com menos de 10 min ("Separar e preparar"; o valor
+  está reservado e o serviço permite preparar). Nenhum move dinheiro errado. Correção: o doc passa a dizer o que vale (sem
+  mudança de tela nesta parte).
+- **BAIXA-D:** números e frases do doc e da evidência do #54: "23 suítes (359 testes)" → 323; "nenhuma chave `id`" → "nenhum
+  campo de id do produto ou da imagem; o `thumb` só tem `url` e `categoryName`"; as capturas são da árvore de trabalho
+  equivalente ao `c23eb0c` (feitas antes do commit).
+- **BAIXA-F:** `rejects.toThrow()` genérico vira asserção da classe do erro de permissão; um teste de renderização do
+  `Section` com `anchorId` (o `id` vai para o título, com `tabIndex={-1}`; sem `anchorId`, nada muda).
+
+**Impacto:** uma tela muda (o cartão "Cancelar" com cobrança retida) — capturas para o "sim" do dono. A leitura do topo ganha
+uma transação curta. Sem migration. **Rollback:** reverter o commit; volta o texto antigo do cartão e a leitura sem limite
+de espera.
 
 ## Rodada 2 (depois do merge de #51, #52 e #53)
 - **#51 — resíduos da revisão `c6ef173`** (achados 2, 4, 5, 7 e 8): merchant order sem gateway da sessão contada como
