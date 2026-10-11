@@ -3,14 +3,14 @@ import { ArrowRight, CheckCircle2, AlertTriangle, TrendingDown, Info, Truck, Rec
 import { requireCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
-import { getOverview, getOperations, getNavBadges, periodInput, resolveRange, PRESETS, PRESET_LABEL, type PeriodInput } from "@/modules/insights/insights.service";
+import { getOverview, getNavBadges, periodInput, resolveRange, PRESETS, PRESET_LABEL, type PeriodInput } from "@/modules/insights/insights.service";
 import { getBusinessOverview, type Reading } from "@/modules/insights/business-overview.service";
 import { getAttentionSummary, PRIORITY_LABEL } from "@/modules/attention/attention.service";
 import { STATE_LABEL } from "@config/attention";
 import { money, pct } from "@/components/admin/finance-ui";
 import { PageHeader, Section, Card, Feedback, EmptyState, ButtonLink, Badge, Select, Button, inputClass } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
-import { todoView, type NavBadge } from "@/components/admin/todo-model";
+import { todoView, withoutStripDuplicates, type NavBadge } from "@/components/admin/todo-model";
 import { SeverityBadge, Delta, qs } from "@/components/admin/insights-ui";
 import { TrendChart, BarChart, RankBars, SplitBar, FunnelChart } from "@/components/admin/charts";
 
@@ -101,9 +101,12 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   let erroPeriodo: string | null = null;
   try { resolveRange(f); } catch (e) { if (!(e instanceof ValidationError)) throw e; erroPeriodo = e.message; f = periodInput.parse({}); }
   const [ov, bo] = await Promise.all([getOverview(user, f), getBusinessOverview(user, f)]);
-  const ops = user.permissions.includes("orders.read") ? await getOperations(user, { filtro: "a_enviar" }) : null;
+  // a lista "Operação de hoje" saiu daqui: a faixa do topo leva à fila (/admin/operacao) com a mesma contagem
+  const canOrders = user.permissions.includes("orders.read");
   const todo = await getNavBadges(user).catch(() => null);                 // null = não deu para ler (≠ "nada pendente")
   const k = ov.kpis;
+  // sem repetir a faixa "Para fazer agora": some só o que ela mostra com o mesmo destino e a mesma contagem (todo-model)
+  const others = withoutStripDuplicates(todoView(todo), ov.attention.filter((a) => a.count > 0));
   const d = (m: string) => `/admin/indicadores/${m}${qs(f)}`;
   const att = k ? await getAttentionSummary(user, {}) : null;
   const products = k ? await db.product.findMany({ where: { deletedAt: null, status: "active" }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 300 }) : [];
@@ -201,10 +204,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           </li>))}</ul>
       </Section> : null)}
 
-      <Section landmark title="Precisa de atenção" description="Ordenado do mais urgente. Cada linha leva à lista correspondente.">
-        {ov.attention.length === 0 ? <EmptyState title="Nada para mostrar com o seu acesso" /> : (
+      {/* sem repetir a faixa "Para fazer agora": saem as filas que ela já mostra e as linhas zeradas */}
+      <Section landmark title="Outros pontos de atenção" description="Ordenado do mais urgente. Cada linha leva à lista correspondente.">
+        {others.length === 0 ? <EmptyState title="Nada além das filas do topo" description="Quando houver despacho atrasado, estoque no mínimo ou produto incompleto, aparece aqui." /> : (
           <ul className="divide-y divide-ad-line">
-            {ov.attention.map((a) => (
+            {others.map((a) => (
               <li key={a.key}>
                 <Link href={a.href} className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2 hover:bg-ad-subtle/60">
                   <span><span className="font-semibold tabular-nums">{a.count}</span> {a.label}<span className="block text-xs text-ad-muted">{a.hint}</span></span>
@@ -214,19 +218,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           </ul>)}
       </Section>
 
-      {ops && <Section landmark title="Operação de hoje" description="Pedidos pagos que ainda precisam sair." actions={<ButtonLink href="/admin/operacao" size="sm" variant="secondary">Abrir operação</ButtonLink>}>
-        {ops.rows.length === 0 ? <EmptyState title="Nenhum pedido para despachar" description="Quando um pedido for pago, ele aparece aqui com a próxima ação." /> : (
-          <ul className="divide-y divide-ad-line text-sm">
-            {ops.rows.slice(0, 5).map((r) => (
-              <li key={r.orderId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span><Link href={`/admin/pedidos/${r.orderId}`} className="font-medium underline-offset-2 hover:underline">#{r.number}</Link>{" "}
-                  {r.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")} <span className="text-ad-muted">· {r.city ?? "—"}/{r.uf ?? "—"}</span></span>
-                <span className="flex items-center gap-2">{r.late && <SeverityBadge s="acao" />}<Badge>{r.nextAction}</Badge></span>
-              </li>))}
-          </ul>)}
-      </Section>}
-
-      {!k && !ops && <Card className="mt-4 p-4 text-sm">Use o menu ao lado para suas tarefas do dia.</Card>}
+      {!k && !canOrders && <Card className="mt-4 p-4 text-sm">Use o menu ao lado para suas tarefas do dia.</Card>}
     </div>
   );
 }

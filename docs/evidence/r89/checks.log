@@ -1,0 +1,5 @@
+=== lint
+LINT=0
+=== build (Windows: o passo standalone falha por symlink EPERM; a compilação conclui)
+ ✓ Compiled successfully in 57s
+ ✓ Generating static pages (18/18)
