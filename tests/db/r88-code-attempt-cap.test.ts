@@ -49,7 +49,7 @@ async function guestOrder(email: string) {
 async function quoteSent(email: string) {
   const r = await Q.requestQuote({ name: "Cliente R88", email, phone: "11999994444", items: [{ offerId: off100, quantity: 2 }] });
   await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
-  await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: futuro() });
+  await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: futuro(), shippingCents: 0 }); // R-73(e): só envia com frete definido
   await Q.changeQuoteStatus(admin, r.quoteId, "sent");
   return r.quoteNumber;
 }
