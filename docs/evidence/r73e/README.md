@@ -11,3 +11,9 @@
 
 Ambiente: Windows 11 (Git Bash), Node 22, Postgres 16 em container local (banco `infinity_store_test`). O CI Linux é a
 referência. Caminhos locais trocados por `<repo>`.
+
+## Revisão independente do PR #37 (A1, A5 e a data da validade)
+- `review-before.log`: os testes novos rodando no `5ada89d` → **4 falhas**: a corrida das duas abas (o envio passava com o
+  frete apagado), a auditoria do frete apagado (registrava o valor anterior) e os 2 da data (helper inexistente; o campo do
+  painel usava o dia em UTC).
+- `review-after.log`: depois das correções → as 9 suítes de orçamento + os testes de data: **117/117**.

@@ -367,7 +367,7 @@ export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: 
   return db.$transaction(async (tx) => {
     const status = await lockQuoteForEdit(tx, quoteId, opts);
     if (input.shippingCents === null && SHIPPING_LOCKED.includes(status))
-      throw new ValidationError("O orçamento já foi enviado: o frete não pode voltar a \"a combinar\". Informe o valor, ou 0 se for retirada ou por conta do cliente.", "shipping");
+      throw new ValidationError("Com o orçamento enviado, o frete não pode ficar em branco: informe o valor, ou 0 se for retirada ou por conta do cliente.", "shipping");
     const before = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
     const totals = await recalcQuote(quoteId, tx);
     if (input.discountCents != null && input.discountCents > totals.subtotalCents) throw new ValidationError("Desconto maior que o valor dos itens.", "discountCents");
@@ -379,7 +379,7 @@ export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: 
     } });
     const after = await recalcQuote(quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.terms.updated", entityType: "quote", entityId: quoteId,
-      before: { discountCents: before.discountCents, shippingCents: before.shippingCents, validUntil: before.validUntil }, after: { discountCents: input.discountCents ?? before.discountCents, shippingCents: input.shippingCents ?? before.shippingCents, totalCents: after.totalCents } }, tx);
+      before: { discountCents: before.discountCents, shippingCents: before.shippingCents, validUntil: before.validUntil }, after: { discountCents: input.discountCents ?? before.discountCents, shippingCents: input.shippingCents !== undefined ? input.shippingCents : before.shippingCents, totalCents: after.totalCents } }, tx);
     return after;
   });
 }
@@ -407,6 +407,17 @@ export async function changeQuoteStatus(user: SessionUser, quoteId: string, next
     if (quote.shippingCents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");
   }
   await db.$transaction(async (tx) => {
+    if (next === "sent") {
+      // Revisão do PR #37 (A1): as checagens do envio valem SOB a trava do orçamento (a mesma do `updateQuoteTerms`) — outra
+      // aba que apague o frete, a validade ou um preço no meio do caminho espera ou é vista aqui; o total é recalculado aqui
+      const [row] = await tx.$queryRaw<{ status: string; shipping_cents: number | null; valid_until: Date | null }[]>`
+        SELECT status::text AS status, shipping_cents, valid_until FROM quotes WHERE id = ${quoteId}::uuid FOR UPDATE`;
+      if (!row || row.status !== quote.status) throw new ConflictError("O orçamento mudou enquanto a decisão era gravada (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
+      if ((await tx.quoteItem.count({ where: { quoteId } })) === 0) throw new ValidationError("Orçamento sem itens.", "items");
+      if ((await recalcQuote(quoteId, tx)).pendingItems > 0) throw new ValidationError("Há itens sem preço definido.", "items");
+      if (!row.valid_until || row.valid_until <= new Date()) throw new ValidationError("Defina uma validade futura antes de enviar.", "validUntil");
+      if (row.shipping_cents == null) throw new ValidationError(SHIPPING_REQUIRED, "shipping");
+    }
     const done = await tx.quote.updateMany({ where: { id: quoteId, status: quote.status }, data: { status: next, ...(next === "sent" ? { sentAt: new Date() } : {}) } });
     if (done.count !== 1) throw new ConflictError("O orçamento mudou enquanto a decisão era gravada (o cliente ou outra pessoa agiu antes). Recarregue e confira.", "status");
     await audit({ actorType: "user", actorId: user.id, action: `quote.status.${next}`, entityType: "quote", entityId: quoteId, before: { status: quote.status }, after: { status: next, note: note ?? null } }, tx);

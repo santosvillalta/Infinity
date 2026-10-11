@@ -11,6 +11,7 @@ import { addItemAction, updateItemAction, removeItemAction, termsAction, statusA
 import type { QuoteStatus } from "@/generated/prisma/enums";
 import { quoteStatusLabels } from "@config/labels";
 import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from "@config/maintenance";
+import { toCivilDate } from "@/lib/dates";
 
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const NEXT: QuoteStatus[] = ["in_progress", "sent", "rejected", "expired"];
@@ -117,10 +118,10 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>
 
         <Section title="Condições">
-          <form action={termsAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end"><H />
+          <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} /></FieldLabel>
-            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? q.validUntil.toISOString().slice(0, 10) : ""} disabled={!editable} /></FieldLabel>
+            <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
         </Section>

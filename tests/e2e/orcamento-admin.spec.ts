@@ -94,6 +94,7 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await expect(a.getByText(/^−\sR\$\s20,00$/)).toBeVisible();                            // resumo do painel
   // R-73(e): sem frete o envio é recusado — o painel avisa antes e o servidor explica; com 0 (retirada) envia
   await expect(a.getByTestId("falta-frete")).toHaveText("Falta definir o frete para enviar.");
+  await expect(a.getByText("não definido", { exact: true })).toBeVisible();                // resumo: frete vazio
   await expect(a.getByText("obrigatório para enviar · 0 = retirada ou por conta do cliente")).toBeVisible();
   await a.getByRole("button", { name: "Marcar como enviado ao cliente" }).click();
   await expect(a.getByText(/Defina o frete antes de enviar: o valor, ou 0 se for retirada ou por conta do cliente/)).toBeVisible();
@@ -117,6 +118,7 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await expect(c.getByRole("heading", { name: `Orçamento #${numero}` })).toBeVisible();
   await expect(c.getByText("Total sem frete")).toHaveCount(0);                             // R-73(e): o cliente vê o frete antes de aprovar
   await expect(c.getByText("A combinar", { exact: true })).toHaveCount(0);
+  await expect(c.locator("dt", { hasText: /^Frete$/ }).locator("xpath=following-sibling::dd[1]")).toHaveText(/^R\$\s0,00$/);   // o frete do envio
   await expect(c.getByText(/^−\sR\$\s20,00$/)).toBeVisible();
   await expect(c.getByText(/^R\$\s1\.580,00$/)).toBeVisible();
   await expect(c.getByText("Como enviadas no pedido")).toBeVisible();

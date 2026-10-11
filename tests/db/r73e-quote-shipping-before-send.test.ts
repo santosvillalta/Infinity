@@ -29,6 +29,7 @@ async function emAnalise(email: string) {
 }
 const quote = (id: string) => db.quote.findUniqueOrThrow({ where: { id }, select: { status: true, sentAt: true, shippingCents: true } });
 const sentAudits = (id: string) => db.auditLog.count({ where: { entityType: "quote", entityId: id, action: "quote.status.sent" } });
+const blockedBy = async (pid: number) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`)[0]!.n;
 
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -74,6 +75,38 @@ describe("R-73(e) — frete definido antes de enviar o orçamento", () => {
     expect((await quote(id)).status).toBe("accepted");
     await expect(Q.updateQuoteTerms(atend, id, { shippingCents: null }, { expectedFrom: "accepted" })).rejects.toMatchObject({ field: "shipping" });
     expect((await quote(id)).shippingCents).toBe(1800);
+  });
+
+  it("revisão do PR #37 (A1): duas abas — a outra apaga o frete ENQUANTO o envio espera a trava → o envio é recusado; nunca \"enviado\" sem frete", async () => {
+    const id = await emAnalise("r73e-corrida@exemplo.com");
+    await Q.updateQuoteTerms(atend, id, { shippingCents: 1200 });
+    // a "outra aba" segura a linha do orçamento (como o updateQuoteTerms faz) e só grava depois que o envio já leu e está esperando
+    let locked!: () => void; const isLocked = new Promise<void>((r) => (locked = r));
+    let release!: () => void; const mayRelease = new Promise<void>((r) => (release = r));
+    let holderPid = 0;
+    const holder = db.$transaction(async (tx) => {
+      holderPid = (await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`)[0]!.pid;
+      await tx.$queryRaw`SELECT id FROM quotes WHERE id = ${id}::uuid FOR UPDATE`; locked(); await mayRelease;
+      await tx.quote.update({ where: { id }, data: { shippingCents: null } });             // a outra aba apaga o frete
+    }, { timeout: 20_000 });
+    await isLocked;
+    const send = Q.changeQuoteStatus(atend, id, "sent").then((v) => ({ ok: true as const, v }), (e: Error & { field?: string }) => ({ ok: false as const, e }));
+    for (let k = 0; k < 250 && (await blockedBy(holderPid)) === 0; k++) await new Promise((r) => setTimeout(r, 20));
+    expect(await blockedBy(holderPid), "o envio precisa estar esperando a trava do orçamento").toBeGreaterThan(0);
+    release(); await holder;
+    const r = await send;
+    expect(r.ok, "o envio não pode passar com o frete apagado").toBe(false);
+    if (!r.ok) expect(r.e).toMatchObject({ field: "shipping" });
+    expect(await quote(id)).toMatchObject({ status: "in_progress", sentAt: null, shippingCents: null });
+    expect(await sentAudits(id)).toBe(0);
+  });
+
+  it("revisão do PR #37 (A5): apagar o frete fica na auditoria como apagado (não como o valor anterior)", async () => {
+    const id = await emAnalise("r73e-auditoria@exemplo.com");
+    await Q.updateQuoteTerms(atend, id, { shippingCents: 700 });
+    await Q.updateQuoteTerms(atend, id, { shippingCents: null });
+    const log = await db.auditLog.findFirstOrThrow({ where: { entityType: "quote", entityId: id, action: "quote.terms.updated" }, orderBy: { createdAt: "desc" } });
+    expect(log.after).toMatchObject({ shippingCents: null });
   });
 
   it("antes do envio, apagar o frete continua possível (o orçamento ainda está em análise)", async () => {
