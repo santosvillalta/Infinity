@@ -15,7 +15,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # onde roda: máquina do GitHub (padrão) ou o runner do PC do dono quando a variável do repositório CI_RUNNER estiver
+    # definida (ex.: infinity-local). Os passos são os mesmos nos dois. Ver docs/00-comece-aqui/CI_LOCAL.md.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     services:
       postgres:
