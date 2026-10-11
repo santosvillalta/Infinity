@@ -14,7 +14,7 @@ const actorCtx = (u: Actor) => ({ actorType: "user" as const, actorId: u.id });
 /**
  * Texto provisório ([CONFIRMAR_…], [CONFIGURAR_…], [TITULO_INCOMPLETO]) nos campos que o CLIENTE vê. Regra de publicação:
  * produto com marcador aqui não vai para a loja (`publicationChecklist`) e, se já está nela, não recebe marcador novo
- * (`updateProduct`). A descrição longa fica de fora de propósito: a loja nunca a exibe com marcador (`toParagraphs`) e o
+ * (`updateProduct`, `addOffer`/`updateOffer` e, na marca, `updateBrand`). A descrição longa fica de fora de propósito: a loja nunca a exibe com marcador (`toParagraphs`) e o
  * catálogo inicial a preenche com [CONFIGURAR_DESCRICAO] — ela continua como item recomendado do checklist.
  */
 type VisibleText = { name?: string | null; shortDescription?: string | null; technicalHtml?: string | null; warrantyText?: string | null;
@@ -28,6 +28,16 @@ export function visiblePlaceholders(t: VisibleText): { field: string; text: stri
 }
 /** "Marca “[CONFIRMAR_MARCA_DH]”, Resumo “[…]”" — o que o painel mostra ao recusar. */
 export const placeholderSentence = (found: { field: string; text: string }[]) => found.map((f) => `${f.field} “${f.text}”`).join(", ");
+const onStoreError = (found: { field: string; text: string }[], field: string) =>
+  new ValidationError(`Este produto está na loja e o cliente veria o texto provisório: ${placeholderSentence(found)}. Troque pelo texto definitivo antes de salvar.`, field);
+
+/** Opção de venda ATIVA de produto NA LOJA não recebe rótulo provisório (criar, renomear ou reativar). */
+async function assertOfferLabelOnStore(productId: string, label: string) {
+  const found = visiblePlaceholders({ offerLabels: [label] });
+  if (!found.length) return;
+  const p = await db.product.findUnique({ where: { id: productId }, select: { status: true } });
+  if (p?.status === ProductStatus.active) throw onStoreError(found, "label");
+}
 
 export async function listProducts(user: Actor, rawFilter: unknown) {
   requirePermission(user, "products.read");
@@ -69,7 +79,7 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
     const brandName = patch.brandId ? (await db.brand.findUnique({ where: { id: patch.brandId }, select: { name: true } }))?.name : undefined;
     const found = visiblePlaceholders({ name: patch.name, shortDescription: patch.shortDescription, technicalHtml: patch.technicalHtml, warrantyText: patch.warrantyText,
       seoTitle: patch.seoTitle, seoDescription: patch.seoDescription, brandName });
-    if (found.length) throw new ValidationError(`Este produto está na loja e o cliente veria o texto provisório: ${placeholderSentence(found)}. Troque pelo texto definitivo antes de salvar.`, "status");
+    if (found.length) throw onStoreError(found, "status");
   }
   const data: Prisma.ProductUpdateInput = { ...patch, category: undefined, brand: undefined } as Prisma.ProductUpdateInput;
   if ("categoryId" in patch) data.category = patch.categoryId ? { connect: { id: patch.categoryId } } : { disconnect: true };
@@ -160,6 +170,7 @@ export async function addOffer(user: Actor, productId: string, raw: unknown) {
   const input: OfferInput = offerInputSchema.parse(raw);
   const dup = await db.productOffer.findUnique({ where: { productId_packQty: { productId, packQty: input.packQty } } });
   if (dup) throw new ConflictError(`Já existe oferta com ${input.packQty} unidade(s)`, "packQty");
+  if (input.isActive) await assertOfferLabelOnStore(productId, input.label);
   return db.$transaction(async (tx) => {
     if (input.isDefault) await tx.productOffer.updateMany({ where: { productId }, data: { isDefault: false } });
     const o = await tx.productOffer.create({ data: { ...input, productId } });
@@ -173,6 +184,8 @@ export async function updateOffer(user: Actor, offerId: string, raw: unknown) {
   const input = offerInputSchema.partial().parse(raw);
   const before = await db.productOffer.findUnique({ where: { id: offerId } });
   if (!before) throw new NotFoundError("Oferta");
+  // só o que muda (rótulo novo ou reativação): rótulo antigo não trava outras edições, como em updateProduct
+  if ((input.label !== undefined || input.isActive === true) && (input.isActive ?? before.isActive)) await assertOfferLabelOnStore(before.productId, input.label ?? before.label);
   return db.$transaction(async (tx) => {
     if (input.isDefault) await tx.productOffer.updateMany({ where: { productId: before.productId }, data: { isDefault: false } });
     const o = await tx.productOffer.update({ where: { id: offerId }, data: input });
