@@ -5,6 +5,7 @@
  *  - devolução: pedido entregue. Qualquer prazo é informativo — a decisão é de uma pessoa, na análise.
  */
 import { ACTIVE_AFTER_SALES, afterSalesConfig, STATUS_PUBLIC, TRACKING_LINKS, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { toCivilDate } from "@/lib/dates";
 
 export type EligibilityInput = {
   status: "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
@@ -29,6 +30,37 @@ export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new 
     note: days != null && days > afterSalesConfig.returnNoticeDays
       ? `A entrega foi há ${days} dias — acima dos ${afterSalesConfig.returnNoticeDays} dias do aviso de devolução. Você pode pedir mesmo assim: a solicitação será analisada.`
       : undefined };
+}
+
+/**
+ * R-87, condição (d): solicitação dentro do direito de arrependimento (CDC art. 49 — 7 dias do recebimento; antes da entrega,
+ * sempre). Conta em DIAS do calendário da loja (o 7º dia vale inteiro — revisão do PR #38). Sem data de entrega → dentro (lado
+ * seguro). Troca não é arrependimento. Só DESTACA no painel para a equipe estornar logo (Decreto 7.962 art. 5º §3º); não
+ * decide nada nem estorna sozinho.
+ */
+export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Date | null, reason?: string): boolean {
+  if ((type !== "cancel" && type !== "return") || reason === "exchange") return false;
+  if (!deliveredAt) return true;
+  const day = (d: Date) => Date.parse(`${toCivilDate(d)}T00:00:00Z`);
+  return day(createdAt) - day(deliveredAt) <= afterSalesConfig.withdrawalDays * 86_400_000;
+}
+
+export type AfterSalesChannels = { whatsappUrl: string | null; email: string | null; supportUrl: string };
+/**
+ * R-87, condição (c): confirmação = "recebida" + PRÓXIMO PASSO; na devolução, de onde mandar fotos (nunca obrigatórias). Só
+ * canais configurados: sem WhatsApp, cita o e-mail da loja ou a página de Atendimento — nunca um link vazio. `withUrls`:
+ * e-mail (endereços por extenso); a tela usa o texto sem endereço (o botão do WhatsApp e o rodapé já estão na página).
+ */
+export function afterSalesNextStep(type: string, ch: AfterSalesChannels, withUrls: boolean): { next: string; photos: string | null } {
+  const next = type === "cancel"
+    ? "Próximo passo: nossa equipe analisa a solicitação e responde por e-mail. Nada é cancelado ou estornado antes disso."
+    : "Próximo passo: nossa equipe analisa a solicitação e manda as instruções por e-mail. Não envie o produto antes disso.";
+  if (type !== "return") return { next, photos: null };
+  const wa = ch.whatsappUrl ? (withUrls ? `pelo WhatsApp (${ch.whatsappUrl})` : "pelo WhatsApp") : null;
+  const mail = ch.email ? `pelo e-mail ${ch.email}` : null;
+  const support = withUrls ? `pela página de Atendimento (${ch.supportUrl})` : "pela página de Atendimento";
+  const where = wa && mail ? `${wa} ou ${mail}` : wa ? `${wa} ou ${support}` : mail ?? support;
+  return { next, photos: `Fotos do produto ajudam na análise, mas não são obrigatórias: se quiser, mande ${where}, informando o número do pedido.` };
 }
 
 /** Frase de "o que está acontecendo" para o cliente a partir da solicitação ativa mais recente. */
