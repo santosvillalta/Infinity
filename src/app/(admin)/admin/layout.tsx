@@ -24,7 +24,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav = visibleNav((p) => hasPermission(user, p));
   const badges = await getNavBadges(user).catch(() => ({}));
   const sair = (
-    <form action={signOutAction}>
+    // `key`: o shell renderiza este elemento ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
+    <form key="sair" action={signOutAction}>
       <button type="submit" className="rounded text-slate-600 underline underline-offset-2 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-400 dark:hover:text-slate-100">Sair</button>
     </form>
   );

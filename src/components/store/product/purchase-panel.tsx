@@ -112,17 +112,19 @@ export function PurchasePanel({ offers, baseUnit, purchasable, availabilityLabel
     {/* ===== 2. Packs (ofertas do MESMO produto) ===== */}
     {offers.length > 1 && <fieldset>
       <legend id={ids.group} className="mb-3 text-sm font-semibold">Escolha o pack</legend>
-      <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      {/* celular: lista (uma linha por pack, preço à direita); a partir de `sm`: cartões em 3 colunas */}
+      <div role="radiogroup" aria-labelledby={ids.group} className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
         {offers.map((o) => { const on = o.id === offerId; const per = o.price ? perUnitLabel(o.price.unitPriceCents, o.packQty, baseUnit) : null;
           const out = o.availability === "out_of_stock";
-          return (<label key={o.id} className={`relative flex min-h-[5.25rem] cursor-pointer flex-col justify-center rounded-2xl border px-4 py-3 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
+          return (<label key={o.id} className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl sm:min-h-[5.25rem] sm:flex-col sm:items-stretch sm:justify-center sm:gap-0 border px-4 py-3 transition-[border-color,background-color,box-shadow,transform] duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-st-ink ${on ? "border-st-ink bg-st-surface shadow-[inset_0_0_0_1px_var(--st-ink)]" : out ? "border-dashed border-st-line bg-st-bg hover:border-st-line-strong" : "border-st-line bg-st-surface hover:-translate-y-px hover:border-st-line-strong"}`}>
             {/* rádio nativo invisível cobrindo o cartão: clique/toque em qualquer ponto, teclado (setas) e leitor de tela */}
             <input type="radio" name="oferta" value={o.id} checked={on} onChange={() => chooseOffer(o)} className="absolute inset-0 z-10 m-0 cursor-pointer appearance-none rounded-2xl opacity-0" />
             {/* celular estreito: o rótulo pode quebrar ("10.000 / unidades") em vez de encostar no círculo de seleção */}
-            <span className="pr-7 text-[0.95rem] font-semibold leading-tight sm:whitespace-nowrap">{o.label}</span>
+            <span className="min-w-0 text-[0.95rem] font-semibold leading-tight sm:pr-7 sm:whitespace-nowrap">{o.label}</span>
+            <span className="ml-auto flex flex-col items-end pr-7 text-right sm:ml-0 sm:items-start sm:pr-0 sm:text-left">
             <span className="mt-1 text-sm tabular-nums text-st-muted">{demo ? "Preço a definir" : o.price ? formatBRL(o.price.unitPriceCents) : "Sob consulta"}</span>
-            {out ? <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Indisponível no momento</span> : per && <span className="text-xs text-st-muted">{per}</span>}
-            <span aria-hidden className={`absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
+            {out ? <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Indisponível no momento</span> : per && <span className="text-xs text-st-muted">{per}</span>}</span>
+            <span aria-hidden className={`absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 sm:top-3 sm:translate-y-0 items-center justify-center rounded-full border transition-colors ${on ? "border-st-ink bg-st-ink text-st-bg" : "border-st-line-strong"}`}>{on && <Check className="h-3 w-3" strokeWidth={3} />}</span>
           </label>); })}
       </div>
     </fieldset>}

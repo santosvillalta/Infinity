@@ -1,0 +1,36 @@
+# Ensaio do rollback da 20261028130000 num banco DESCARTÁVEL do container local (script: rollback-rehearsal.sh)
+== 1. banco descartável infinity_r87_rollback_test e migrations deste branch (89df803)
+NOTICE:  database "infinity_r87_rollback_test" does not exist, skipping
+  Applying migration `20261028130000_orders_placed_without_account`
+  The following migration(s) have been applied:
+  All migrations have been successfully applied.
+== 2. dado: um pedido com uma solicitação de TROCA (motivo exchange)
+  coluna orders.placed_without_account: true
+  CHECK do motivo aceita exchange: t
+  registro da migration: 1
+  solicitações com exchange: 1
+== 3. rollback COM troca → deve RECUSAR e não mudar nada
+  psql: ERROR:  rollback recusado: há solicitações com o motivo exchange (troca) — trate-as antes
+  psql: CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+  saída do psql: 3
+  coluna orders.placed_without_account: true
+  CHECK do motivo aceita exchange: t
+  registro da migration: 1
+  solicitações com exchange: 1
+== 4. a troca é tratada fora do rollback (aqui, no ensaio, a linha de teste é apagada) → rollback de novo
+  saída do psql: 0
+  coluna orders.placed_without_account: (não existe)
+  CHECK do motivo aceita exchange: f
+  registro da migration: 0
+  solicitações com exchange: 0
+== 5. reaplicar (migrate deploy) → coluna volta com padrão MARCADO; pedido antigo sem prova de sessão fica marcado
+  Applying migration `20261028130000_orders_placed_without_account`
+  The following migration(s) have been applied:
+  All migrations have been successfully applied.
+  coluna orders.placed_without_account: true
+  CHECK do motivo aceita exchange: t
+  registro da migration: 1
+  solicitações com exchange: 0
+  pedido antigo marcado: t
+== 6. banco descartável apagado
+  ok

@@ -1,0 +1,418 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-guest-orders.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+ ❯ tests/db/r87-guest-orders.test.ts (18 tests | 7 failed) 10436ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 438ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 490ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 501ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 774ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 677ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 566ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 638ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 417ms
+   × R-87 — selo de arrependimento no painel (condição d) > revisão do PR #38: o prazo conta em DIAS do calendário (o 7º dia vale inteiro) e a troca não é arrependimento 9ms
+     → expected false to be true // Object.is equality
+   × R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 900ms
+     → expected true to be false // Object.is equality
+   × R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-5): o padrão da coluna é MARCADO (lado seguro) — pedido criado por caminho que esqueça o campo nasce marcado 10ms
+     → expected 'false' to be 'true' // Object.is equality
+   × R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-4): o rollback é atômico e trava a tabela antes de conferir as trocas 1ms
+     → expected '-- Rollback da migration 202610281300…' to match /^BEGIN;/m
+   × R-87 — revisão do PR #38: caminhos que travavam > M-1: quem está logado chega à consulta com código (Meus pedidos não redireciona; número preenchido) e a conta oferece "Pagar" pelo código 1ms
+     → expected 'import Link from "next/link";\r\nimpo…' not to match /redirect\(/
+   × R-87 — revisão do PR #38: caminhos que travavam > M-3: a página do pedido não promete "pagamento, envio e documentos" na conta 1ms
+     → expected 'import Link from "next/link";\r\nimpo…' not to match /com pagamento, envio e documentos/
+   × R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos 1142ms
+     → Cannot read properties of undefined (reading '0')
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — selo de arrependimento no painel (condição d) > revisão do PR #38: o prazo conta em DIAS do calendário (o 7º dia vale inteiro) e a troca não é arrependimento
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/r87-guest-orders.test.ts:186:88
+    184|   it("revisão do PR #38: o prazo conta em DIAS do calendário (o 7º dia…
+    185|     const entrega = new Date("2026-10-10T09:00:00-03:00");
+    186|     expect(withdrawalWindow("return", new Date("2026-10-17T22:00:00-03…
+       |                                                                                        ^
+    187|     expect(withdrawalWindow("return", new Date("2026-10-18T00:30:00-03…
+    188|     expect(withdrawalWindow("return", new Date("2026-10-11T10:00:00-03…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/r87-guest-orders.test.ts:202:40
+    200|     const at = sql.indexOf("UPDATE"); const backfill = sql.slice(at, s…
+    201|     await db.$executeRawUnsafe(backfill);
+    202|     expect(await flag(logado.orderId)).toBe(false);
+       |                                        ^
+    203|     expect(await flag(visitante.orderId)).toBe(true);
+    204|     expect(await flag(orcamento.orderId)).toBe(true);                 …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-5): o padrão da coluna é MARCADO (lado seguro) — pedido criado por caminho que esqueça o campo nasce marcado
+AssertionError: expected 'false' to be 'true' // Object.is equality
+
+Expected: "true"
+Received: "false"
+
+ ❯ tests/db/r87-guest-orders.test.ts:209:20
+    207|   it("revisão do PR #38 (M-5): o padrão da coluna é MARCADO (lado segu…
+    208|     const [col] = await db.$queryRaw<{ d: string }[]>`SELECT column_de…
+    209|     expect(col!.d).toBe("true");
+       |                    ^
+    210|     expect(readFileSync("prisma/schema.prisma", "utf8")).toMatch(/plac…
+    211|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-4): o rollback é atômico e trava a tabela antes de conferir as trocas
+AssertionError: expected '-- Rollback da migration 202610281300…' to match /^BEGIN;/m
+
+- Expected: 
+/^BEGIN;/m
+
++ Received: 
+"-- Rollback da migration 20261028130000_orders_placed_without_account (R-87). Só depois que nenhuma imagem deste PR estiver
+-- atendendo (a versão anterior não lê a coluna nem oferece o motivo `exchange`).
+-- FAIL-CLOSED: com alguma solicitação de pós-venda com o motivo `exchange`, NÃO reverte (o CHECK antigo não a representa;
+-- decidir o destino dessas linhas antes — nunca reescrever o motivo do cliente em silêncio).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM \"after_sales_requests\" WHERE \"reason\" = 'exchange') THEN
+    RAISE EXCEPTION 'rollback recusado: há solicitações com o motivo exchange (troca) — trate-as antes';
+  END IF;
+END $$;
+ALTER TABLE \"after_sales_requests\" DROP CONSTRAINT IF EXISTS \"after_sales_requests_reason_check\";
+ALTER TABLE \"after_sales_requests\" ADD CONSTRAINT \"after_sales_requests_reason_check\"
+  CHECK (\"reason\" IN ('changed_mind','wrong_product','damaged','incompatible','delay','payment_issue','other'));
+ALTER TABLE \"orders\" DROP COLUMN IF EXISTS \"placed_without_account\";
+DELETE FROM \"_prisma_migrations\" WHERE \"migration_name\" = '20261028130000_orders_placed_without_account';
+"
+
+ ❯ tests/db/r87-guest-orders.test.ts:215:17
+    213|   it("revisão do PR #38 (M-4): o rollback é atômico e trava a tabela a…
+    214|     const sql = readFileSync("docs/rollback/20261028130000_orders_plac…
+    215|     expect(sql).toMatch(/^BEGIN;/m); expect(sql).toMatch(/^COMMIT;/m);
+       |                 ^
+    216|     expect(sql.indexOf("LOCK TABLE \"after_sales_requests\"")).toBeGre…
+    217|     expect(sql.indexOf("LOCK TABLE")).toBeLessThan(sql.indexOf("RAISE …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-1: quem está logado chega à consulta com código (Meus pedidos não redireciona; número preenchido) e a conta oferece "Pagar" pelo código
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' not to match /redirect\(/
+
+- Expected: 
+/redirect\(/
+
++ Received: 
+"import Link from \"next/link\";
+import { redirect } from \"next/navigation\";
+import { ArrowRight, FileText, History, PackageCheck } from \"lucide-react\";
+import { customerAccount } from \"@config/customer-account\";
+import { currentCustomer } from \"@/lib/customer-session\";
+import { GuestLookup } from \"@/components/store/account/guest-lookup\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Meus pedidos\", robots: { index: false } };
+
+/** Com conta → todos os pedidos da conta. Sem conta → convite para entrar + consulta avulsa com código. */
+export default async function MyOrdersPage() {
+  if (await currentCustomer()) redirect(customerAccount.paths.orders);
+  return (<div className=\"mx-auto grid max-w-3xl gap-8 py-2\">
+    <section aria-labelledby=\"entrar-t\" className=\"rounded-2xl border border-st-line bg-st-surface p-6 sm:p-8\">
+      <h1 id=\"entrar-t\" className=\"text-2xl font-semibold tracking-tight sm:text-3xl\">Entre para acompanhar todos os seus pedidos</h1>
+      <ul className=\"mt-4 grid gap-2 text-sm sm:grid-cols-3\">
+        {[{ Icon: PackageCheck, t: \"Status de pagamento e envio\" }, { Icon: History, t: \"Histórico de compras\" }, { Icon: FileText, t: \"Documentos do pedido\" }].map(({ Icon, t }) =>
+          <li key={t} className=\"flex items-center gap-2 text-st-muted\"><Icon className=\"h-4 w-4 shrink-0 text-st-ink\" aria-hidden />{t}</li>)}
+      </ul>
+      <Link href={`${customerAccount.paths.login}?voltar=/minha-conta/pedidos`} className=\"st-btn st-btn-primary mt-6 min-h-12 w-full sm:w-auto\">Entrar ou criar conta<ArrowRight className=\"h-4 w-4\" aria-hidden /></Link>
+      <p className=\"mt-2 text-xs text-st-muted\">Pedidos feitos como visitante com o mesmo e-mail aparecem na conta depois que você confirma o e-mail.</p>
+    </section>
+    <section aria-labelledby=\"avulsa-t\">
+      <h2 id=\"avulsa-t\" className=\"text-lg font-semibold\">Prefere consultar sem entrar?</h2>
+      <p className=\"mb-4 mt-1 text-sm text-st-muted\">Informe o número do pedido e o e-mail da compra. Para proteger seus dados, confirmamos com um código enviado ao e-mail.</p>
+      <GuestLookup codeMinutes={customerAccount.code.ttlMinutes} />
+    </section>
+  </div>);
+}
+"
+
+ ❯ tests/db/r87-guest-orders.test.ts:224:22
+    222|   it("M-1: quem está logado chega à consulta com código (Meus pedidos …
+    223|     const page = readFileSync("src/app/(storefront)/meus-pedidos/page.…
+    224|     expect(page).not.toMatch(/redirect\(/);
+       |                      ^
+    225|     expect(page).toMatch(/<GuestLookup [^>]*initialNumber=/);
+    226|     const conta = readFileSync("src/app/(storefront)/minha-conta/pedid…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-3: a página do pedido não promete "pagamento, envio e documentos" na conta
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' not to match /com pagamento, envio e documentos/
+
+- Expected: 
+/com pagamento, envio e documentos/
+
++ Received: 
+"import Link from \"next/link\";
+import { notFound, redirect } from \"next/navigation\";
+import { cookies } from \"next/headers\";
+import { ArrowRight, CheckCircle2, Clock, Mail, UserRound } from \"lucide-react\";
+import { currentCustomer } from \"@/lib/customer-session\";
+import { canAccessOrder, parseOwnedOrders, ORDERS_COOKIE } from \"@/modules/orders/order-access\";
+import { getOrderConfirmation } from \"@/modules/checkout/checkout.service\";
+import { storeContact } from \"@/modules/catalog/catalog.service\";
+import { getPublicPaymentState, directChargeReady } from \"@/modules/payments/payments.service\";
+import { PaymentBox } from \"@/components/store/payment-box\";
+import { CheckoutProBox } from \"@/components/store/checkout-pro-box\";
+import { getCheckoutProPublicState } from \"@/modules/payments/checkout-sessions.service\";
+import { ReturnNotice } from \"@/components/store/product/return-notice\";
+import { formatZipInput, shippingPriceLabel } from \"@/components/store/product/purchase-model\";
+import { formatBRL } from \"@/lib/money\";
+import { orderLinkAfterSalesView } from \"@/modules/after-sales/after-sales.service\";
+import { AfterSalesActions } from \"@/components/store/account/after-sales-ui\";
+import { StatusBadge, dateBR } from \"@/components/store/account/order-ui\";
+import { REASONS } from \"@config/after-sales\";
+import { requestOrderAfterSalesAction } from \"./actions\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Pedido criado\", robots: { index: false } };
+
+/** Confirmação: só LEITURA (recarregar não cria pedido nem cobrança). Valores do pedido gravado — nunca recalculados aqui. */
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pagamento?: string; retorno?: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { pagamento, retorno } = await searchParams;
+  const owned = parseOwnedOrders((await cookies()).get(ORDERS_COOKIE)?.value);
+  const me = await currentCustomer();
+  // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
+  if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect(\"/meus-pedidos\");
+  const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
+  const [order, contact, payment, checkoutPro, pv] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
+    // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
+    inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id)]);
+  const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
+  if (!order) notFound();
+  const addr = order.shippingAddress as Record<string, string>;
+  const shipping = order.shippingSelected as { displayName?: string; costCents?: number; priceStatus?: \"quoted\" | \"free\" | \"not_quoted\" } | null;
+  const at = (d: Date) => new Date(d).toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" });
+  return (<div className=\"mx-auto max-w-2xl\">
+    <p className=\"flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400\"><CheckCircle2 className=\"h-5 w-5\" aria-hidden />Pedido confirmado.</p>
+    <h1 className=\"mt-2 text-2xl font-semibold tracking-tight sm:text-3xl\">Pedido nº {order.number} recebido</h1>
+    {/* Como vou acompanhar? — só canais que existem de fato. WhatsApp NÃO envia atualizações hoje (sem integração oficial). */}
+    <p className=\"mt-2 flex items-start gap-2 text-st-muted\"><Mail className=\"mt-0.5 h-4 w-4 shrink-0\" aria-hidden />As atualizações importantes deste pedido são enviadas para o e-mail informado na compra.</p>
+    {inAccount
+      ? <Link href={`/minha-conta/pedidos/${order.number}`} className=\"st-btn st-btn-secondary mt-4 min-h-11\"><UserRound className=\"h-4 w-4\" aria-hidden />Acompanhar na minha conta<ArrowRight className=\"h-4 w-4\" aria-hidden /></Link>
+      : <div className=\"mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5\">
+        <p className=\"font-semibold\">Acompanhe este pedido pela sua conta</p>
+        <p className=\"mt-1 text-sm text-st-muted\">Crie a conta com o mesmo e-mail da compra: este pedido aparece lá, com pagamento, envio e documentos, depois que você confirmar o e-mail.</p>
+        <Link href=\"/criar-conta?voltar=/minha-conta/pedidos\" className=\"st-btn st-btn-primary mt-3 min-h-11\">Criar conta para acompanhar este pedido<ArrowRight className=\"h-4 w-4\" aria-hidden /></Link>
+        {/* R-87 (lei): cancelamento, troca e devolução também por aqui, sem conta — pela permissão deste pedido */}
+        <p className=\"mt-3 text-sm text-st-muted\">Cancelamento, troca ou devolução: você pode pedir <a href=\"#pos-venda\" className=\"underline underline-offset-4\">aqui mesmo, nesta página</a>, sem criar conta.</p>
+      </div>}
+    {contact.whatsappUrl && <p className=\"mt-3 text-sm text-st-muted\">Dúvidas? <a className=\"underline\" href={contact.whatsappUrl} target=\"_blank\" rel=\"noopener noreferrer\">fale conosco</a>.</p>}
+    {order.reservationExpiresAt && <p className=\"mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm\"><Clock className=\"h-4 w-4\" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
+
+    {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}
+    {order.status === \"awaiting_payment\" && (checkoutPro.enabled || checkoutPro.session)
+      ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === \"mp\"} lastAttemptFailed={checkoutPro.lastAttemptFailed} />
+      : <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />}
+
+    <section aria-labelledby=\"itens-t\" className=\"mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm\">
+      <h2 id=\"itens-t\" className=\"mb-3 text-lg font-semibold\">Itens</h2>
+      <ul className=\"grid gap-2.5\">{order.items.map((i, n) => (<li key={n} className=\"flex justify-between gap-3\">
+        <span className=\"min-w-0\"><span className=\"block font-medium\">{i.nameSnapshot}</span>
+          <span className=\"block text-st-muted\">{i.packQtySnapshot > 1 ? `${i.quantity} ${i.quantity === 1 ? \"pacote\" : \"pacotes\"} de ${i.offerLabelSnapshot} · ${(i.quantity * i.packQtySnapshot).toLocaleString(\"pt-BR\")} unidades` : `${i.quantity} ${i.quantity === 1 ? \"unidade\" : \"unidades\"}`}</span></span>
+        <span className=\"shrink-0 tabular-nums\">{formatBRL(i.totalCents)}</span></li>))}</ul>
+      <dl className=\"mt-4 grid gap-1.5 border-t border-st-line pt-4\">
+        <div className=\"flex justify-between gap-3\"><dt>Produtos</dt><dd className=\"tabular-nums\">{formatBRL(order.subtotalCents)}</dd></div>
+        {order.discountCents > 0 && <div className=\"flex justify-between gap-3 text-green-700 dark:text-green-400\"><dt>Desconto (cupom {order.couponCode})</dt><dd className=\"tabular-nums\">−{formatBRL(order.discountCents)}</dd></div>}
+        <div className=\"flex justify-between gap-3\"><dt>Entrega · {shipping?.displayName ?? \"A combinar\"}</dt><dd className=\"tabular-nums\">{shipping?.priceStatus ? shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: shipping.priceStatus }) : formatBRL(order.shippingCents)}</dd></div>
+        <div className=\"mt-1 flex items-baseline justify-between gap-3 border-t border-st-line pt-3\"><dt className=\"font-semibold\">Total</dt><dd className=\"text-xl font-semibold tabular-nums\">{formatBRL(order.totalCents)}</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby=\"entrega-t\" className=\"mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm\">
+      <h2 id=\"entrega-t\" className=\"mb-1 text-lg font-semibold\">Entrega</h2>
+      <p>{addr.recipient}</p>
+      <p className=\"text-st-muted\">{addr.street}, {addr.number}{addr.complement ? ` — ${addr.complement}` : \"\"} · {addr.district} · {addr.city}/{addr.state} · CEP {formatZipInput(addr.zip ?? \"\")}</p>
+    </section>
+    {pv && (pv.requests.length > 0 || pv.cancel.allowed || pv.ret.allowed) && <section id=\"pos-venda\" aria-labelledby=\"pv-t\" className=\"mt-4 scroll-mt-24 rounded-2xl border border-st-line bg-st-surface p-5 text-sm\" data-testid=\"pos-venda-pedido\">
+      <h2 id=\"pv-t\" className=\"text-lg font-semibold\">Cancelamento, troca e devolução</h2>
+      <p className=\"mt-1 text-st-muted\">Você pode desistir da compra em até 7 dias do recebimento, sem precisar justificar. A solicitação vai para análise da nossa equipe e a resposta chega no e-mail da compra.</p>
+      {pv.requests.length > 0 && <ul className=\"mt-3 grid gap-3\">{pv.requests.map((r) => (<li key={r.id} className=\"rounded-xl border border-st-line p-4\">
+        <p className=\"flex flex-wrap items-center justify-between gap-2\"><span className=\"font-medium\">{r.typeLabel} · {r.reasonLabel}</span><StatusBadge label={r.statusLabel} tone={r.status === \"rejected\" ? \"neutral\" : r.status === \"approved\" || r.status === \"completed\" ? \"success\" : \"info\"} /></p>
+        <p className=\"mt-1 text-st-muted\">{r.statusHint}</p>
+        <ol className=\"mt-2 grid gap-1 text-xs text-st-muted\">{r.history.map((h, n) => <li key={n}>{dateBR(h.at, true)} — {h.label}</li>)}</ol>
+      </li>))}</ul>}
+      <div className=\"mt-4\"><AfterSalesActions orderNumber={pv.orderNumber} cancel={pv.cancel} ret={pv.ret} reasons={{ cancel: REASONS.cancel, return: REASONS.return }} submit={requestOrderAfterSalesAction.bind(null, order.id)} /></div>
+    </section>}
+    <div className=\"mt-4\"><ReturnNotice policyHref=\"/institucional/trocas\" /></div>
+    <Link href=\"/c\" className=\"mt-6 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink\"><span className=\"st-link py-0.5\">Continuar comprando</span></Link>
+  </div>);
+}
+"
+
+ ❯ tests/db/r87-guest-orders.test.ts:232:83
+    230| 
+    231|   it("M-3: a página do pedido não promete \"pagamento, envio e documen…
+    232|     expect(readFileSync("src/app/(storefront)/pedido/[id]/page.tsx", "…
+       |                                                                                   ^
+    233|   });
+    234| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve; e-mails apontam para Meus pedidos
+TypeError: Cannot read properties of undefined (reading '0')
+ ❯ tests/db/r87-guest-orders.test.ts:247:18
+    245|     const la = await label(a.orderId); const lb = await label(b.orderI…
+    246|     const view = await AS.orderLinkAfterSalesView(grant(a.orderId), a.…
+    247|     expect(view!.returns[0]!.shipment).toMatchObject({ labelHref: `/pe…
+       |                  ^
+    248|     expect((await readReturnLabelForOrder(grant(a.orderId), a.orderId,…
+    249|     expect(await readReturnLabelForOrder(grant(a.orderId), a.orderId, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 11 passed (18)
+   Start at  23:49:11
+   Duration  15.88s (transform 1.42s, setup 39ms, collect 4.86s, tests 10.44s, environment 0ms, prepare 207ms)
+

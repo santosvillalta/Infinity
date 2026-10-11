@@ -22,6 +22,15 @@ export const customerAccount = {
     length: 6,
     ttlMinutes: 10,
     maxAttempts: 5,
+    /**
+     * R-88 (decisão do dono, 10/10/2026): tentativas ERRADAS por e-mail e finalidade numa janela móvel, somadas no banco
+     * (`access_code_failures`, só o HMAC do e-mail) e contadas igual para qualquer e-mail digitado. No teto, nenhum código
+     * vale até a janela acabar, nem o certo. Ver docs/05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md.
+     */
+    maxWrongPerWindow: 10,
+    capWindowHours: 24,
+    /** R-88: códigos emitidos por endereço (todas as finalidades) na mesma janela; nas telas neutras, acima disso não emite. */
+    maxIssuedPerWindow: 20,
   },
   rate: {
     /** pedir código de consulta de pedido: por IP e por e-mail (o por e-mail também serve de "aguarde para reenviar").

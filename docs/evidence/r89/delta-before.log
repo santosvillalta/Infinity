@@ -1,0 +1,94 @@
+=== antes (N-1, N-2) — testes novos no código do 2218eac + base
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r89-no-second-charge.test.ts
+◇ injected env (6) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 8 recebido
+
+ ❯ tests/db/r89-no-second-charge.test.ts (8 tests | 1 failed) 9568ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 684ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 580ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 512ms
+   × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix") 623ms
+     → expected 'live' to be 'held' // Object.is equality
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 438ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 525ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 514ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta 698ms
+stdout | src/components/store/__tests__/checkout-pro-box.test.ts
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/components/store/__tests__/checkout-pro-box.test.ts (12 tests | 1 failed) 108ms
+   × CheckoutProBox > R-89 (conferência do delta, N-2): voltando do Mercado Pago com cobrança RETIDA → sem o aviso "a confirmação aparece aqui"; só o texto da equipe 10ms
+     → expected '<section aria-labelledby="pagamento-t…' not to match /Você voltou do Mercado Pago|aparece a…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/store/__tests__/checkout-pro-box.test.ts > CheckoutProBox > R-89 (conferência do delta, N-2): voltando do Mercado Pago com cobrança RETIDA → sem o aviso "a confirmação aparece aqui"; só o texto da equipe
+AssertionError: expected '<section aria-labelledby="pagamento-t…' not to match /Você voltou do Mercado Pago|aparece a…/
+
+- Expected: 
+/Você voltou do Mercado Pago|aparece aqui assim que chegar/
+
++ Received: 
+"<section aria-labelledby=\"pagamento-t\" class=\"mt-6 rounded-2xl border border-st-line bg-st-surface p-5 text-sm\" data-payment-state=\"checkout-pro-open\"><h2 id=\"pagamento-t\" class=\"mb-2 text-lg font-semibold\">Pagamento</h2><p role=\"status\" class=\"mb-3 rounded-xl bg-st-soft px-3.5 py-2.5\">Você voltou do Mercado Pago. A confirmação do pagamento é feita direto com o Mercado Pago e aparece aqui assim que chegar — não é preciso pagar de novo.</p><div data-payment-state=\"charge-in-progress-held\"><p role=\"status\" class=\"flex items-start gap-2 font-medium\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-clock mt-0.5 h-4 w-4 shrink-0\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 6v6l4 2\"></path></svg>Recebemos um pagamento deste pedido que a nossa equipe precisa conferir.</p><p class=\"mt-1 text-st-muted\">Não pague de novo: vamos falar com você pelos contatos informados no pedido. Se tiver dúvida, <a class=\"inline-flex min-h-10 items-center gap-1 font-medium underline\" href=\"https://wa.me/550000000000\" target=\"_blank\" rel=\"noopener noreferrer\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-message-circle h-4 w-4\" aria-hidden=\"true\"><path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"></path></svg>fale conosco</a>.</p></div></section>"
+
+ ❯ src/components/store/__tests__/checkout-pro-box.test.ts:58:19
+     56|   it("R-89 (conferência do delta, N-2): voltando do Mercado Pago com c…
+     57|     const h = html({ state: "open", checkoutUrl: null, termEndsAt: ter…
+     58|     expect(h).not.toMatch(/Você voltou do Mercado Pago|aparece aqui as…
+       |                   ^
+     59|     expect(h).toMatch(/nossa equipe precisa conferir/);
+     60|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix")
+AssertionError: expected 'live' to be 'held' // Object.is equality
+
+Expected: "held"
+Received: "live"
+
+ ❯ noLink tests/db/r89-no-second-charge.test.ts:34:31
+     32|   const st = await CS.getCheckoutProPublicState(orderId);
+     33|   expect(st.session?.checkoutUrl ?? null).toBeNull();
+     34|   expect(st.chargeInProgress).toBe(kind);
+       |                               ^
+     35|   const again = await CS.openCheckoutSession(orderId);
+     36|   expect(again).toMatchObject({ sessionId, checkoutUrl: null });
+ ❯ tests/db/r89-no-second-charge.test.ts:87:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 18 passed (20)
+   Start at  08:32:55
+   Duration  18.71s (transform 1.68s, setup 72ms, collect 6.33s, tests 9.68s, environment 1ms, prepare 1.53s)
+

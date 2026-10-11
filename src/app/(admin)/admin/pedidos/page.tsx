@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { listOrders, orderCounters } from "@/modules/orders/orders.service";
+import { orderItemPreviews } from "@/modules/orders/order-thumbs";
+import { OrderProducts } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
+import { civilDayBounds } from "@/lib/dates";
 import { Button, Input, StatusBadge, PageHeader, Toolbar, FieldLabel, FilterTabs, DataTable, THead, TH, TBody, TR, TD, EmptyState, Card, Feedback } from "@/components/admin/ui";
 import { unconfirmedRefundCount } from "@/modules/payments/refunds.service";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
@@ -13,14 +16,20 @@ import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, labelFor }
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
+  // data impossível digitada na URL (ex.: 2026-02-30): avisa e lista sem o filtro de datas, em vez de erro
+  const dataOk = (s?: string) => { if (!s) return true; try { civilDayBounds(s); return true; } catch { return false; } };
+  const dataInvalida = !dataOk(sp.from) || !dataOk(sp.to);
+  const from = dataInvalida ? undefined : sp.from; const to = dataInvalida ? undefined : sp.to;
   const [{ items, total, page, pageSize }, counters] = await Promise.all([
-    listOrders(user, { q: sp.q, status: sp.status, from: sp.from, to: sp.to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),
+    listOrders(user, { q: sp.q, status: sp.status, from, to, page: sp.page, estorno: sp.estorno === "sem_confirmacao" ? sp.estorno : undefined, pagamento: sp.pagamento === "sem_confirmacao" || sp.pagamento === "excecao" ? sp.pagamento : undefined }),
     orderCounters(user),
   ]);
   const [semConfirmacao, cobrancasSemConfirmacao, excecoes] = await Promise.all([unconfirmedRefundCount(), unconfirmedPaymentCount(), openPaymentExceptionCount()]);
+  const previews = await orderItemPreviews(user, items.map((o) => o.id));        // fotos atuais dos produtos (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (<div>
     <PageHeader title="Pedidos" description={`${total} pedido(s) no período selecionado.`} />
+    {dataInvalida && <Feedback kind="warning">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
     {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
     {sp.estorno === "sem_confirmacao"
       ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
@@ -43,13 +52,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <FieldLabel label="Até"><Input name="to" type="date" defaultValue={sp.to} /></FieldLabel>
       <Button type="submit" variant="secondary">Filtrar</Button>
     </Toolbar></form>
-    <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Itens</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
+    <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
       {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
         return (<TR key={o.id}>
           <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
           <TD label="Data" m="meta"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
           <TD label="Cliente" m="meta">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
-          <TD label="Itens">{o._count.items}</TD>
+          <TD label="Produtos" m="wide"><OrderProducts preview={previews[o.id]} /></TD>
           <TD label="Total">{formatBRL(o.totalCents)}</TD>
           <TD label="Pagamento">{p ? <span className="text-xs">{labelFor(paymentMethodLabels, p.method).label} · {labelFor(paymentStatusLabels, p.status).label}</span> : "—"}</TD>
           <TD label="Envio"><span className="text-xs">{s?.trackingCode ?? (s ? "Preparando" : "—")}</span></TD>

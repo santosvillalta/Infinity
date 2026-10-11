@@ -1,0 +1,193 @@
+=== tests/db/r99-signup-login-enumeration.test.ts — testes da conferência do delta contra o SERVIÇO do 48c1f6e (antes da correção Y)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+◇ injected env (6) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts (18 tests | 2 failed) 21484ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 1066ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 380ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 1364ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 1404ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 1411ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 3020ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 1067ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 1583ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 1414ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 510ms
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 1612ms
+     → expected { …(4) } to deeply equal { novo: { …(3) }, …(3) }
+   × R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo) 1131ms
+     → expected { novo: [ 'mesmo', 'mesmo' ], …(3) } to deeply equal { Object (novo, visitante, ...) }
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada) 807ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 357ms
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 870ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos
+AssertionError: expected { …(4) } to deeply equal { novo: { …(3) }, …(3) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Object {
+      "p1T1": Array [
+        "invalid",
+      ],
+      "p1T2": Array [
+        "invalid",
+        "invalid",
+      ],
+      "p2T2": Array [
+        "mesmo",
+      ],
+    },
+    "novo": Object {
+      "p1T1": Array [
+-       "invalid",
++       "mesmo",
+      ],
+      "p1T2": Array [
+-       "invalid",
+-       "invalid",
++       "mesmo",
++       "mesmo",
+      ],
+      "p2T2": Array [
+-       "mesmo",
++       "limited",
+      ],
+    },
+    "outro": Object {
+      "p1T1": Array [
+        "invalid",
+      ],
+      "p1T2": Array [
+        "invalid",
+        "invalid",
+      ],
+      "p2T2": Array [
+        "mesmo",
+      ],
+    },
+    "visitante": Object {
+      "p1T1": Array [
+        "invalid",
+      ],
+      "p1T2": Array [
+        "invalid",
+        "invalid",
+      ],
+      "p2T2": Array [
+        "mesmo",
+      ],
+    },
+  }
+
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:244:17
+    242|     }
+    243|     const igual = { p1T1: ["invalid"], p1T2: ["invalid", "invalid"], p…
+    244|     expect(out).toEqual({ novo: igual, visitante: igual, outro: igual,…
+       |                 ^
+    245|   });
+    246| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo)
+AssertionError: expected { novo: [ 'mesmo', 'mesmo' ], …(3) } to deeply equal { Object (novo, visitante, ...) }
+
+- Expected
++ Received
+
+  Object {
+    "conta": Array [
+      "invalid",
+      "invalid",
+    ],
+    "novo": Array [
+-     "invalid",
+-     "invalid",
++     "mesmo",
++     "mesmo",
+    ],
+    "outro": Array [
+      "invalid",
+      "invalid",
+    ],
+    "visitante": Array [
+      "invalid",
+      "invalid",
+    ],
+  }
+
+ ❯ todos tests/db/r99-signup-login-enumeration.test.ts:150:80
+    148|     return out;
+    149|   }
+    150|   const todos = (o: Record<string, string[]>, esperado: string[]) => e…
+       |                                                                                ^
+    151| 
+    152|   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESM…
+ ❯ tests/db/r99-signup-login-enumeration.test.ts:255:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+   Start at  06:18:59
+   Duration  24.83s (transform 1.04s, setup 41ms, collect 2.74s, tests 21.48s, environment 0ms, prepare 255ms)
+
+=== tests/db/customer-account.test.ts — idem
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/customer-account.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/customer-account.test.ts (17 tests | 1 failed) 10036ms
+   × 24B.2 — cadastro e confirmação de e-mail > cadastro cria conta PENDENTE; senha só como Argon2id; só entra depois de confirmar o e-mail 79ms
+     → expected '$argon2id$v=19$m=19456,t=2,p=1$Wnc44N…' to be null
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 387ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 340ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 675ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 836ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 737ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 429ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 546ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 509ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1276ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 581ms
+   ✓ 24B.2 — nada sensível em log/auditoria > cadastro, login, recuperação e troca não escrevem e-mail, senha, hash nem código no console ou na auditoria 348ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/customer-account.test.ts > 24B.2 — cadastro e confirmação de e-mail > cadastro cria conta PENDENTE; senha só como Argon2id; só entra depois de confirmar o e-mail
+AssertionError: expected '$argon2id$v=19$m=19456,t=2,p=1$Wnc44N…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"$argon2id$v=19$m=19456,t=2,p=1$Wnc44N1T5PVaeP4dwK53NA$4dzdGK/JBKBdPrfy8erpsPKnMjakbu+g5wF9PaSLAhY"
+
+ ❯ tests/db/customer-account.test.ts:89:28
+     87|     // R-99 (conferência do delta do PR #47, ALTA-A): a conta nova não…
+     88|     // fica na marca de 60 min (como em qualquer linha) e no código; a…
+     89|     expect(c.passwordHash).toBeNull();
+       |                            ^
+     90|     expect(c.pendingSignupHash).toMatch(/^\$argon2id\$/); expect(c.pen…
+     91|     expect(await db.customerSession.count({ where: { customerId: c.id …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+   Start at  06:19:25
+   Duration  14.13s (transform 1.13s, setup 30ms, collect 3.65s, tests 10.04s, environment 0ms, prepare 168ms)

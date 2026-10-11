@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { confirmEmail, logInWithPassword, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
 import { clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
+import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 
@@ -19,8 +20,10 @@ const track = async (type: "account_login_completed" | "account_created") => {
 };
 
 export async function loginAction(email: string, password: string, back: string): Promise<ActionState> {
-  const r = await logInWithPassword({ email: str(email, 254), password: str(password, 600) }, { ip: await trustedRequestIp() });
+  // a confirmação pendente deste navegador (se houver) evita um código novo a cada login (R-88)
+  const r = await logInWithPassword({ email: str(email, 254), password: str(password, 600) }, { ip: await trustedRequestIp(), ticket: await readConfirmationCookie() });
   if (r.status === "limited") return { ok: false, error: LIMITED };
+  if (r.status === "locked") return { ok: false, error: CODE_LOCKED_MESSAGE };
   if (r.status === "invalid") return { ok: false, error: "E-mail ou senha inválidos." };
   if (r.status === "unverified") { await setConfirmationCookie(r.ticket); return { ok: false, unverified: true, error: "Falta confirmar seu e-mail. Enviamos um novo código." }; }
   await clearConfirmationCookie();
@@ -39,7 +42,7 @@ export async function signupAction(input: { name: string; email: string; passwor
 
 export async function confirmEmailAction(code: string, back: string): Promise<ActionState> {
   const r = await confirmEmail({ code: str(code, 12) }, await readConfirmationCookie(), { ip: await trustedRequestIp() });
-  if (!r.ok) return { ok: false, error: r.reason === "limited" ? LIMITED : "Código inválido ou expirado." };
+  if (!r.ok) return { ok: false, error: r.reason === "limited" ? LIMITED : r.reason === "locked" ? CODE_LOCKED_MESSAGE : "Código inválido ou expirado." };
   await clearConfirmationCookie();
   await setCustomerSessionCookie(r.session.token, r.session.expiresAt);
   await track("account_created");
@@ -62,6 +65,7 @@ export async function resetPasswordAction(input: { email: string; code: string; 
   const r = await resetPassword({ email: str(input?.email, 254), code: str(input?.code, 12), password: str(input?.password, 600), confirm: str(input?.confirm, 600) }, { ip: await trustedRequestIp() });
   if (r.ok) return { ok: true };
   if (r.reason === "limited") return { ok: false, error: LIMITED };
+  if (r.reason === "locked") return { ok: false, field: "code", error: CODE_LOCKED_MESSAGE };
   if (r.reason === "password") return { ok: false, field: r.field, error: r.message };
   return { ok: false, field: "code", error: "Código inválido ou expirado. Confira o e-mail ou peça outro código." };
 }

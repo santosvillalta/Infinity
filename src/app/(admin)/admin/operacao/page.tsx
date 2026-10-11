@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { getOperations } from "@/modules/insights/insights.service";
+import { orderProductThumbs } from "@/modules/orders/order-thumbs";
+import { ProductThumb } from "@/components/admin/product-thumb";
 import { money } from "@/components/admin/finance-ui";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
 import { PageHeader, Card, EmptyState, StatusBadge, FilterTabs, ButtonLink } from "@/components/admin/ui";
@@ -14,6 +16,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const user = await requireCurrentUser();
   const sp = await searchParams;
   const { rows, filters: f, canSeeCost, hasMore } = await getOperations(user, sp);
+  const thumbs = await orderProductThumbs(user, rows.map((r) => r.orderId));   // foto atual do produto (só leitura)
   const link = (filtro: string) => `/admin/operacao?filtro=${filtro}${f.uf ? `&uf=${f.uf}` : ""}`;
   return (<div>
     <PageHeader title="Operação de hoje" description="O que vendeu, para onde vai e o que falta fazer em cada pedido." />
@@ -44,8 +47,8 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
             <thead className="max-sm:sr-only"><tr className="text-left text-xs text-slate-500"><th className="py-1">Produto</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead>
             <tbody>{r.items.map((i) => (
               <tr key={i.itemId} className="border-t border-slate-100 dark:border-slate-800 max-sm:flex max-sm:flex-wrap max-sm:gap-x-3">
-                <td className="py-1"><Link href={`/admin/pedidos/${r.orderId}/itens/${i.itemId}`} className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{i.name}</Link>
-                  <span className="ml-1 text-xs text-slate-500">{i.offerLabel ?? ""} · {i.sku}</span></td>
+                <td className="py-1.5"><span className="flex items-center gap-3"><ProductThumb thumb={thumbs[i.productId]} /><span className="min-w-0"><Link href={`/admin/pedidos/${r.orderId}/itens/${i.itemId}`} className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{i.name}</Link>
+                  <span className="block text-xs text-slate-500">{i.offerLabel ?? ""} · {i.sku}</span></span></span></td>
                 <td>{i.quantity}×</td><td>{money(i.unitPriceCents)}</td><td>{money(i.totalCents)}</td>
               </tr>))}</tbody>
           </table>

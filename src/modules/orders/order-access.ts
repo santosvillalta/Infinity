@@ -3,7 +3,7 @@
  * O UUID do pedido sozinho NÃO dá acesso. Vale uma destas provas:
  *  - o pedido foi criado NESTE navegador, ou o cliente comprovou o e-mail com código na consulta sem conta → permissão
  *    em cookie httpOnly, por pedido, ASSINADA no servidor (HMAC) e com prazo (`customerAccount.orderAccess`);
- *  - a sessão da conta do cliente é DONA do pedido.
+ *  - a sessão da conta do cliente é DONA do pedido — e o pedido NÃO foi feito sem entrar na conta (R-87).
  * Desde a 24B.2, saber o e-mail da compra NÃO basta (antes `?email=` abria nome, endereço e pagamento de outra pessoa).
  * R-71: antes o cookie guardava os UUIDs sem assinatura — como o UUID está na URL, quem tinha o link montava o cookie.
  * Entrada sem assinatura válida (inclusive o formato antigo) é IGNORADA, nunca lança: o cliente pode pedir um código
@@ -64,7 +64,8 @@ export async function canAccessOrder(orderId: string, access: OrderAccess): Prom
   if (access.ownedOrderIds?.some((o) => o.toLowerCase() === id)) {
     return !!(await db.order.findUnique({ where: { id }, select: { id: true } }));
   }
-  if (access.customerId) return !!(await db.order.findFirst({ where: { id, customerId: access.customerId }, select: { id: true } }));
+  // R-87: pedido feito sem entrar na conta — a sessão da dona do e-mail não prova quem comprou; só a permissão do pedido abre
+  if (access.customerId) return !!(await db.order.findFirst({ where: { id, customerId: access.customerId, placedWithoutAccount: false }, select: { id: true } }));
   return false;
 }
 

@@ -8,6 +8,7 @@ import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type Ch
 import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
+import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
@@ -255,7 +256,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
               <ul className="mt-2 grid gap-1.5 text-st-muted">
                 <li className="flex items-start gap-2"><Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>As atualizações chegam no <b className="font-medium text-st-ink">e-mail que você informar abaixo</b>: pedido recebido, pagamento aprovado, envio, entrega, cancelamento e reembolso.</span></li>
                 <li className="flex items-start gap-2"><Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para ver o pedido depois, use <b className="font-medium text-st-ink">Meus pedidos</b> com o número do pedido e um código que enviamos para o seu e-mail.</span></li>
-                <li className="flex items-start gap-2"><RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para pedir cancelamento ou devolução, é preciso <b className="font-medium text-st-ink">criar a conta com o mesmo e-mail</b>. O pedido aparece nela depois que você confirmar o e-mail.</span></li>
+                <li className="flex items-start gap-2"><RotateCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ink" aria-hidden /><span>Para pedir cancelamento, troca ou devolução, use <b className="font-medium text-st-ink">a página do pedido</b> neste navegador ou <b className="font-medium text-st-ink">Meus pedidos</b> com o número do pedido e um código enviado ao seu e-mail. Não precisa criar conta.</span></li>
               </ul>
             </div>
           </div>}
@@ -394,6 +395,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="text-sm font-semibold">Valores</h3>
           <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
+          <FiscalNotice whatsappUrl={whatsappUrl} newTab className="mt-4 border-t border-st-line pt-4" />
         </div>
 
         <label className="mt-5 block text-sm font-medium">Observações para a loja <span className="font-normal text-st-muted">(opcional)</span>

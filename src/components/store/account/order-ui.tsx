@@ -3,7 +3,7 @@
  * Recebem só DTOs de `customer-account.service` — nada de entidade do Prisma.
  */
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Check, CircleDot, ClipboardList, Clock, CreditCard, FileText, Package, Truck, X } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, CircleDot, ClipboardList, Clock, CreditCard, FileText, Package, Truck, UserX, X } from "lucide-react";
 import { formatBRL } from "@/lib/money";
 import type { CustomerOrderSummaryDTO, CustomerOrderDetailDTO } from "@/modules/customers/customer-account.service";
 import type { Tone } from "@/modules/customers/order-view";
@@ -39,6 +39,8 @@ export function OrderCard({ o, headingLevel = 3 }: { o: CustomerOrderSummaryDTO;
 
     {o.action && <p className="mx-4 mb-1 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 sm:mx-5 dark:bg-amber-950 dark:text-amber-100">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>{o.action.label}.</b> {o.action.hint}</span></p>}
+    {o.placedWithoutAccount && <p className="mx-4 mb-1 flex items-start gap-2 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm sm:mx-5" data-testid="pedido-sem-conta">
+      <UserX className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span>Feito sem entrar na conta.</span></p>}
     {o.afterSales && <p className="mx-4 mb-1 flex items-start gap-2 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm sm:mx-5">
       <ClipboardList className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span><b>{o.afterSales.title}.</b></span></p>}
 

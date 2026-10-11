@@ -16,6 +16,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { civilDayBounds } from "@/lib/dates";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
 import { getStock } from "@/modules/inventory/inventory.service";
@@ -59,7 +60,7 @@ export function resolveRange(i: PeriodInput, now = new Date()): Range {
     case "ano": from = new Date(Date.UTC(local.getUTCFullYear(), 0, 1) + SP_OFFSET_MS); break;
     case "personalizado": {
       if (!i.de || !i.ate) throw new ValidationError("Informe as duas datas do período.", "de");
-      from = new Date(`${i.de}T00:00:00-03:00`); to = new Date(new Date(`${i.ate}T00:00:00-03:00`).getTime() + DAY - 1);
+      try { from = civilDayBounds(i.de).start; to = civilDayBounds(i.ate).end; } catch { throw new ValidationError("Período inválido.", "de"); }
       if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) throw new ValidationError("Período inválido.", "de");
       break;
     }

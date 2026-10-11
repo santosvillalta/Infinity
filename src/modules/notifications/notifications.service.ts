@@ -10,7 +10,11 @@ import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
+import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
+import { storeContact } from "@/modules/settings/store-contact";
+import { absoluteUrl } from "@/modules/seo/seo.service";
+import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -32,7 +36,12 @@ const SUBJECTS: Record<OrderEmailKind, (n: string) => string> = {
   order_refunded: (n) => `Pedido ${n} estornado`,
 };
 
-function body(kind: OrderEmailKind, o: { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[]; tracking?: { code: string | null; provider: string } | null }) {
+/**
+ * Corpo do aviso do pedido. "Pedido recebido" leva a linha da nota fiscal SOB PEDIDO (MEI; `@/lib/fiscal-notice`) com os
+ * canais configurados — WhatsApp só se houver número. Exportado para teste (sem banco).
+ */
+export function orderEmailBody(kind: OrderEmailKind, o: { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[]; tracking?: { code: string | null; provider: string } | null },
+  channels: { whatsappUrl: string | null; supportUrl: string }) {
   const lines = o.items.map((i) => `${i.quantity}× ${i.nameSnapshot}${i.offerLabelSnapshot ? ` (${i.offerLabelSnapshot})` : ""}`);
   const intro: Record<OrderEmailKind, string> = {
     order_placed: "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.",
@@ -42,8 +51,9 @@ function body(kind: OrderEmailKind, o: { number: string; totalCents: number; ite
     order_cancelled: "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio.",
     order_refunded: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
   };
-  const text = [`Pedido ${o.number}`, "", intro[kind], "", ...lines, "", `Total: ${formatBRL(o.totalCents)}`].join("\n");
-  const html = `<p>Pedido <b>${o.number}</b></p><p>${intro[kind]}</p><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul><p>Total: <b>${formatBRL(o.totalCents)}</b></p>`;
+  const fiscal = kind === "order_placed";
+  const text = [`Pedido ${o.number}`, "", intro[kind], "", ...lines, "", `Total: ${formatBRL(o.totalCents)}`, ...(fiscal ? ["", fiscalNotice.text(channels)] : [])].join("\n");
+  const html = `<p>Pedido <b>${o.number}</b></p><p>${intro[kind]}</p><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul><p>Total: <b>${formatBRL(o.totalCents)}</b></p>${fiscal ? `<p>${fiscalNotice.html(channels)}</p>` : ""}`;
   return { text, html };
 }
 
@@ -55,7 +65,10 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
-  const content = body(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null });
+  // configurações fora do ar não calam o "Pedido recebido": sai sem o WhatsApp, com a página de Atendimento (revisão do PR #35)
+  const contact = kind === "order_placed" ? await storeContact().catch(() => null) : null;
+  const content = orderEmailBody(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null },
+    { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();
   try {
     const r = await sender.send({ to, subject: SUBJECTS[kind](String(order.number)), ...content });
@@ -88,7 +101,8 @@ export async function sendAccessCodeEmail(to: string, code: string, purpose: "lo
  * desfaz a solicitação. Sem nota interna no texto; sem destinatário no log.
  */
 export async function sendAfterSalesEmail(requestId: string) {
-  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true, order: { select: { number: true, customerSnapshot: true } } } });
+  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true,
+    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, customer: { select: { passwordHash: true } } } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const action = `email.sent.after_sales.${r.status}`;
   if (await db.auditLog.findFirst({ where: { entityType: "after_sales_request", entityId: r.id, action } })) return { sent: false, reason: "já enviado" };
@@ -98,8 +112,19 @@ export async function sendAfterSalesEmail(requestId: string) {
   const s = STATUS_PUBLIC[r.status as keyof typeof STATUS_PUBLIC];
   const n = String(r.order.number);
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const text = [`Pedido ${n} — ${tipo.toLowerCase()}`, "", `${s.label}. ${s.hint}`, "", "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.", "", `Acompanhe em ${site}/minha-conta/pedidos/${n}`].join("\n");
-  const html = `<p>Pedido <b>${n}</b> — ${tipo.toLowerCase()}</p><p><b>${s.label}.</b> ${s.hint}</p><p>Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.</p><p>Acompanhe em ${site}/minha-conta/pedidos/${n}</p>`;
+  const follow = followLine(site, n, r.order);
+  // R-87, condição (c): na confirmação, o próximo passo e (devolução) de onde mandar fotos — só canais configurados.
+  // Contato da loja por import dinâmico (o catálogo não entra na cadeia estática das notificações).
+  let steps: string[] = [];
+  if (r.status === "open") {
+    // contato da loja só na devolução (a linha das fotos) — o cancelamento não precisa dele (nada a carregar a mais)
+    const contact = r.type === "return" ? await import("@/modules/catalog/catalog.service").then((m) => m.storeContact()).catch(() => null) : null;
+    const ns = afterSalesNextStep(r.type, { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: `${site}/institucional/contato` }, true);
+    steps = [ns.next, ...(ns.photos ? [ns.photos] : [])];
+  }
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const text = [`Pedido ${n} — ${tipo.toLowerCase()}`, "", `${s.label}. ${s.hint}`, ...steps.flatMap((x) => ["", x]), "", "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.", "", follow].join("\n");
+  const html = `<p>Pedido <b>${n}</b> — ${tipo.toLowerCase()}</p><p><b>${s.label}.</b> ${s.hint}</p>${steps.map((x) => `<p>${esc(x)}</p>`).join("")}<p>Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.</p><p>${esc(follow)}</p>`;
   const sender = getEmailSender();
   try {
     await sender.send({ to, subject: `Pedido ${n}: ${tipo.toLowerCase()} — ${s.label.toLowerCase()}`, text, html });
@@ -125,15 +150,25 @@ const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: string }> =
   resolved: { subject: "análise da devolução concluída", body: "A análise do produto devolvido foi concluída. Se houver reembolso, você recebe outro aviso quando ele for processado." },
 };
 
-async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string) {
+/**
+ * R-87: acompanhar pela conta só quando o pedido é DA conta (feito com ela e cliente com senha); senão, "Meus pedidos" (consulta
+ * com código → página do pedido, onde ficam pagamento, solicitações, devolução e etiqueta). Mesma regra em todos os e-mails.
+ */
+type FollowOrder = { placedWithoutAccount: boolean; customer: { passwordHash: string | null } };
+const FOLLOW_SELECT = { placedWithoutAccount: true, customer: { select: { passwordHash: true } } } as const;
+function followLine(site: string, n: string, o: FollowOrder) {
+  return !o.placedWithoutAccount && o.customer.passwordHash ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
+}
+
+async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder) {
   if (await db.auditLog.findFirst({ where: { entityType, entityId, action } })) return { sent: false, reason: "já enviado" };
   if (!to) return { sent: false, reason: "sem e-mail" };
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const link = `${site}/minha-conta/pedidos/${orderNumber}`;
+  const follow = followLine(site, orderNumber, order);
   const sender = getEmailSender();
   try {
-    await sender.send({ to, subject: `Pedido ${orderNumber}: ${subject}`, text: [`Pedido ${orderNumber}`, "", bodyText, "", `Acompanhe em ${link}`].join("\n"),
-      html: `<p>Pedido <b>${orderNumber}</b></p><p>${bodyText}</p><p>Acompanhe em ${link}</p>` });
+    await sender.send({ to, subject: `Pedido ${orderNumber}: ${subject}`, text: [`Pedido ${orderNumber}`, "", bodyText, "", follow].join("\n"),
+      html: `<p>Pedido <b>${orderNumber}</b></p><p>${bodyText}</p><p>${follow.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>` });
     await audit({ actorType: "system", action, entityType, entityId, after: { sender: sender.id, simulated: sender.id === "console" && !env.RESEND_API_KEY } });
     return { sent: true };
   } catch (e) {
@@ -143,20 +178,20 @@ async function sendOnce(entityType: string, entityId: string, action: string, or
 }
 
 export async function sendReturnEmail(returnCaseId: string, event: ReturnEmailEvent) {
-  const r = await db.returnCase.findUnique({ where: { id: returnCaseId }, select: { id: true, order: { select: { number: true, customerSnapshot: true } } } });
+  const r = await db.returnCase.findUnique({ where: { id: returnCaseId }, select: { id: true, order: { select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const t = RETURN_TEXT[event];
-  return sendOnce("return_case", r.id, `email.sent.return.${event}`, String(r.order.number), (r.order.customerSnapshot as { email?: string }).email, t.subject, t.body);
+  return sendOnce("return_case", r.id, `email.sent.return.${event}`, String(r.order.number), (r.order.customerSnapshot as { email?: string }).email, t.subject, t.body, r.order);
 }
 
 export async function sendRefundEmail(refundId: string, event: RefundEmailEvent) {
-  const r = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { id: true, amountCents: true, order: { select: { number: true, customerSnapshot: true } } } });
+  const r = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { id: true, amountCents: true, order: { select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const body = event === "requested"
     ? `Iniciamos um reembolso de ${formatBRL(r.amountCents)} pelo mesmo meio de pagamento. Avisamos quando for concluído.`
     : `O reembolso de ${formatBRL(r.amountCents)} foi concluído pelo mesmo meio de pagamento. O prazo para aparecer no extrato depende do seu banco ou operadora.`;
   return sendOnce("payment_refund", r.id, `email.sent.refund.${event}`, String(r.order.number), (r.order.customerSnapshot as { email?: string }).email,
-    event === "requested" ? "reembolso iniciado" : "reembolso concluído", body);
+    event === "requested" ? "reembolso iniciado" : "reembolso concluído", body, r.order);
 }
 
 /**
