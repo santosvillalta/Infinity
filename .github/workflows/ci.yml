@@ -1,4 +1,5 @@
-# Etapa 22 · 26C.2 — portão de qualidade antes de qualquer versão. Máquina Linux limpa → install (lockfile) → Postgres
+# Etapa 22 · 26C.2 — portão de qualidade antes de qualquer versão. Máquina Linux (limpa no GitHub; no runner do PC do dono
+# o contêiner persiste entre jobs, ver docs/00-comece-aqui/CI_LOCAL.md) → install (lockfile) → Postgres
 # efêmero do job → migrations (mesmo comando da produção) → typecheck → lint → Vitest → build → E2E hermético (cada
 # suíte recria o banco e as fixtures e sobe o build de produção) → artefatos se o E2E falhar.
 # Nenhum serviço externo real: sem credenciais de integração (a config do Playwright recusa rodar se houver uma).
@@ -25,12 +26,12 @@ jobs:
         # Docker Hub) — evita o rate limit de pull anônimo do Docker Hub, que derrubava o job em "Initialize containers"
         image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_USER: infinity, POSTGRES_PASSWORD: infinity, POSTGRES_DB: infinity_store_test }
-        ports: ["5432:5432"]
+        ports: ["55432:5432"]      # porta pouco usada: no runner do PC do dono, a 5432 é a do banco de desenvolvimento
         options: >-
           --health-cmd "pg_isready -U infinity -d infinity_store_test" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       # banco EFÊMERO do job; o sufixo _test é exigido pelas travas destrutivas (truncateAll, reset.sh, playwright.config)
-      DATABASE_URL: postgresql://infinity:infinity@localhost:5432/infinity_store_test
+      DATABASE_URL: postgresql://infinity:infinity@localhost:55432/infinity_store_test
       APP_ENV: test
       NEXT_PUBLIC_SITE_URL: http://localhost:3200
       # senha FICTÍCIA do admin do seed (= E2E_STAFF.admin em scripts/e2e/accounts.ts) — nunca valor real

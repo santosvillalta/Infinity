@@ -30,13 +30,14 @@ ponha `MSYS_NO_PATHCONV=1` antes dos comandos `docker run` e `docker exec`.
 
 ```powershell
 docker build -t infinity-ci-runner:2.337.0 scripts/ci-runner
-docker run -d --name infinity-ci-runner --restart unless-stopped --network host -v /var/run/docker.sock:/var/run/docker.sock infinity-ci-runner:2.337.0
+docker run -d --init --name infinity-ci-runner --restart unless-stopped --network host -v /var/run/docker.sock:/var/run/docker.sock infinity-ci-runner:2.337.0
 docker exec infinity-ci-runner ./config.sh --unattended --replace --url https://github.com/santosvillalta/Infinity --token $(gh api -X POST repos/santosvillalta/Infinity/actions/runners/registration-token --jq .token) --name infinity-pc --labels infinity-local --work _work
 gh variable set CI_RUNNER --body infinity-local --repo santosvillalta/Infinity
 ```
 
-O token de registro é gerado na hora, vale 1 hora e não fica gravado na configuração do contêiner. O
-`--restart unless-stopped` faz o runner voltar sozinho quando o Docker Desktop abre.
+O token de registro é gerado na hora e vale 1 hora. Ele não fica na imagem nem no `docker run`. O que fica no contêiner
+é a credencial do próprio runner. O `--restart unless-stopped` faz o runner voltar sozinho quando o Docker Desktop abre.
+O `--init` recolhe processos que sobrarem de um job interrompido.
 
 Conferir: `docker logs --tail 5 infinity-ci-runner` deve mostrar "Listening for Jobs", e o runner `infinity-pc` aparece
 como *Idle* em GitHub → Settings → Actions → Runners.
@@ -48,20 +49,42 @@ gh variable delete CI_RUNNER --repo santosvillalta/Infinity
 ```
 
 Os próximos jobs vão para `ubuntu-latest`, que precisa de minutos do plano ou de limite de gastos. Os minutos grátis voltam
-a cada ciclo de cobrança. Para remover o runner de vez: `docker rm -f infinity-ci-runner`, depois
+a cada ciclo de cobrança. As rodadas que já estavam na fila esperando `infinity-local` continuam esperando: cancele essas
+rodadas e faça um push novo, ou feche e reabra o PR. Para remover o runner de vez: `docker rm -f infinity-ci-runner`, depois
 `docker rmi infinity-ci-runner:2.337.0`, e por fim remova `infinity-pc` em Settings → Actions → Runners.
 
 ## 5. Riscos e diferenças em relação à máquina do GitHub
 
 - **Execução de código no PC.** O runner roda no PC o código de qualquer branch ou PR deste repositório, com acesso ao Docker
-  do PC, que por sua vez alcança os arquivos do Windows. É aceitável porque o repositório é **privado** e só o dono e as
-  sessões dele fazem push. Isso exige duas coisas:
+  do PC. Pelo Docker, esse código alcança as pastas do Windows compartilhadas com o Docker Desktop. É aceitável porque o
+  repositório é **privado** e só o dono e as sessões dele fazem push. Na máquina do GitHub, o mesmo código morria junto com
+  a máquina; aqui o efeito pode ficar no PC. Os caminhos de entrada são estes:
+  - **Quem faz push roda código no PC antes de qualquer revisão.** O CI de um PR usa o `ci.yml` da própria branch. Isso vale
+    para o dono, para as sessões do Claude e para qualquer colaborador.
+  - **Dependências e actions de terceiros.** O `pnpm install` executa scripts de instalação das dependências do lockfile. As
+    actions estão fixadas por versão (tag), não por SHA.
+  - **Persistência.** O mesmo contêiner roda a `main` e os PRs de qualquer branch. Um job pode deixar algo que o seguinte
+    encontra.
+- **Cuidados que reduzem esse risco:**
   - manter a verificação em duas etapas (2FA) ativa na conta do GitHub;
+  - não adicionar colaboradores ao repositório sem pensar: um colaborador passa a poder rodar código no PC;
+  - compartilhar com o Docker Desktop o mínimo de pastas do Windows;
   - **nunca tornar o repositório público com este runner ativo**. O GitHub desaconselha runner self-hosted em repositório
     público, porque um PR de fork rodaria no PC.
 - **Não é efêmero.** O checkout limpa o workspace a cada job (`git clean`), mas os pacotes do `apt` e do Playwright ficam
   instalados entre as rodadas. Isso deixa as rodadas mais rápidas.
 - **Recursos.** O Docker Desktop tem cerca de 8 GB para tudo, incluindo os bancos de teste das outras sessões. Durante uma
-  rodada, o PC fica um pouco mais lento.
-- **Portas.** Durante o job, o Postgres de serviço ocupa a porta 5432 do PC e o E2E ocupa a 3200. Nenhuma sessão usa essas
-  portas: as faixas das sessões começam em 3240 e 5436.
+  rodada, o PC fica um pouco mais lento. Mantenha o PC acordado enquanto houver rodada: a suspensão do Windows pode travar o
+  runner.
+- **Portas.** Durante o job, o Postgres de serviço ocupa a porta **55432** do PC e o E2E ocupa a **3200**. Elas foram escolhidas
+  para não colidir com o banco de desenvolvimento (`docker compose up -d`, porta 5432). Se alguma estiver ocupada, o job
+  falha em "Initialize containers" ou no E2E, sem tocar em dado nenhum.
+
+## 6. Se o CI ficar parado ou falhar sem motivo
+
+1. `docker ps -a`: o `infinity-ci-runner` precisa estar *Up*. Se não estiver, abra o Docker Desktop.
+2. `docker logs --tail 20 infinity-ci-runner`: o normal é "Listening for Jobs" ou "Running job". Se aparecer "runner ainda
+   não registrado", o contêiner foi recriado e perdeu o registro: repita o `docker exec … ./config.sh` do §3.
+3. Se sobrou um contêiner `postgres` de um job interrompido ocupando a 55432, apague esse contêiner. Ele é do CI: não tem
+   volume nem dado.
+4. Depois, rode a rodada de novo: botão "Re-run" no GitHub, ou feche e reabra o PR.
