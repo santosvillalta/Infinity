@@ -2,6 +2,7 @@
  * Revisão do trilho do orçamento (10/10/2026) — ligação das correções na camada das AÇÕES (como o Next as chama):
  *  A5: ação do painel sem o estado visto (`from`) → conflito "Recarregue" (redirect com ?erro), nada muda; com `from` → muda.
  *  A2: pedido de orçamento pela loja sem Origin (ou de outro site) → recusado sem gravar; com a origem do site → registrado.
+ *  R-102 (revisão do PR #43, B4): "Aprovar" pela loja sem os valores vistos (página antiga) → recusado ANTES do serviço.
  * `next/headers`, `next/cache`, `next/navigation` e a sessão do painel são substituídos — nada mais.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ const { runSeed } = await import("../../prisma/seed/seed");
 const { env } = await import("@config/env");
 const Q = await import("@/modules/quotes/quotes.service");
 const { statusAction } = await import("@/app/(admin)/admin/orcamentos/actions");
-const { requestQuoteAction } = await import("@/app/(storefront)/orcamento/actions");
+const { requestQuoteAction, respondQuoteAction } = await import("@/app/(storefront)/orcamento/actions");
 
 /** roda a action e devolve o destino do redirect (a action do painel sempre termina com redirect) */
 const redirectOf = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return String((e as { digest?: string }).digest ?? "").split(";")[2] ?? null; } };
@@ -59,5 +60,17 @@ describe("A2 — loja: pedido de orçamento exige a origem do site", () => {
     const r = await requestQuoteAction({}, payload(email));
     expect(r.quoteNumber).toMatch(/^\d+$/);
     expect(await db.quote.count({ where: { email } })).toBe(1);
+  });
+});
+
+describe("R-102 — loja: \"Aprovar\" exige os valores que a página mostrou", () => {
+  it("sem o campo (página antiga) ou com valor que não é impressão digital → recusa sem chamar o serviço; o orçamento continua como está", async () => {
+    const r = await Q.requestQuote({ name: "Cliente Visto", email: "visto.acao@exemplo.com", phone: "(11) 98888-7777", items: [{ description: "Peça sob medida", quantity: 1 }] });
+    req.origin = new URL(env.NEXT_PUBLIC_SITE_URL).origin;
+    for (const extra of [{}, { seenValues: "11450" }, { seenTotalCents: "11450" }] as Record<string, string>[]) {
+      expect(await respondQuoteAction({}, form({ quoteId: r.quoteId, accept: "1", ...extra }))).toEqual({ error: expect.stringMatching(/página está desatualizada/), conflict: true });
+    }
+    expect((await db.quote.findUniqueOrThrow({ where: { id: r.quoteId } })).status).toBe("new_");
+    expect(await db.auditLog.count({ where: { entityType: "quote", entityId: r.quoteId, action: { startsWith: "quote.status." } } })).toBe(0);
   });
 });

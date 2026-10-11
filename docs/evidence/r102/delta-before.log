@@ -1,0 +1,96 @@
+# Conferência do delta do PR #43 — testes novos (D1, D2, D5, total na impressão) sobre o 67589cb + merge da main
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts (21 tests | 2 failed | 17 skipped) 7951ms
+   × R-102 — conferência do delta do PR #43 (D1, D2, D5) > D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova "A definir") 483ms
+     → promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+   × R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) → a página mostra o total velho e a aprovação é recusada; recarregada, aprova 329ms
+     → promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão 878ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova "A definir")
+AssertionError: promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "changed": true,
++   "status": "accepted",
++ }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:251:36
+    249|     const email = "r102-sem-preco@exemplo.com"; const id = await envia…
+    250|     await db.quoteItem.updateMany({ where: { quoteId: id }, data: { un…
+    251|     await expect(aprovar(id, email)).rejects.toThrow(/item sem preço/);
+       |                                    ^
+    252|     expect((await quote(id)).status).toBe("sent");
+    253|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) → a página mostra o total velho e a aprovação é recusada; recarregada, aprova
+AssertionError: promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "changed": true,
++   "status": "accepted",
++ }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:260:55
+    258|     const [pagina] = (await Q.listCustomerQuotes({ customerEmail: emai…
+    259|     expect(pagina.totalCents).toBe(1);
+    260|     await expect(aprovar(id, email, pagina.valuesSeen)).rejects.toThro…
+       |                                                       ^
+    261|     const [recarregada] = (await Q.listCustomerQuotes({ customerEmail:…
+    262|     expect(recarregada.totalCents).toBe(11450);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed | 17 skipped (21)
+   Start at  03:55:11
+   Duration  15.45s (transform 1.99s, setup 88ms, collect 5.38s, tests 7.95s, environment 0ms, prepare 1.23s)
+
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+◇ injected env (6) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ src/modules/quotes/__tests__/quote-values.test.ts (2 tests | 1 failed) 15ms
+   × impressão digital dos valores do orçamento > muda com quantidade e preço MESMO com o total igual, e com item trocado, desconto ou frete 11ms
+     → expected '7b97cbb582db07151b57667a5f1b8508238eb…' not to be '7b97cbb582db07151b57667a5f1b8508238eb…' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/quotes/__tests__/quote-values.test.ts > impressão digital dos valores do orçamento > muda com quantidade e preço MESMO com o total igual, e com item trocado, desconto ou frete
+AssertionError: expected '7b97cbb582db07151b57667a5f1b8508238eb…' not to be '7b97cbb582db07151b57667a5f1b8508238eb…' // Object.is equality
+ ❯ src/modules/quotes/__tests__/quote-values.test.ts:27:52
+     25|     expect(fp({ ...base, shippingCents: 0 })).not.toBe(fp(base));
+     26|     expect(fp({ ...base, shippingCents: null })).not.toBe(fp({ ...base…
+     27|     expect(fp({ ...base, totalCents: 11449 })).not.toBe(fp(base));   /…
+       |                                                    ^
+     28|   });
+     29| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  03:55:30
+   Duration  1.02s (transform 105ms, setup 63ms, collect 99ms, tests 15ms, environment 0ms, prepare 296ms)
+
