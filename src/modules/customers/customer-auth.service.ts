@@ -39,7 +39,8 @@ export type RequestResult = { status: "sent" } | { status: "invalid"; field: "em
 export type QuoteRequestResult = { status: "sent" } | { status: "invalid"; field: "email" | "quote" } | { status: "limited" } | { status: "closed" };
 export type Session = { token: string; expiresAt: Date };
 /** vínculo do navegador com a confirmação pendente (vai para cookie httpOnly) */
-export type ConfirmationTicket = { token: string; email: string; expiresAt: Date };
+/** `name` (R-104): o nome digitado no cadastro — vai no cookie e vale na confirmação (quem provou o e-mail escolheu). */
+export type ConfirmationTicket = { token: string; email: string; expiresAt: Date; name?: string };
 type Field = "name" | "email" | "password" | "confirm" | "current";
 export type Invalid = { status: "invalid"; field: Field; message: string };
 
@@ -83,8 +84,20 @@ export const sessionTokenHash = (token: string) => createHash("sha256").update(t
 const newCode = () => String(randomInt(0, 10 ** C.code.length)).padStart(C.code.length, "0");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const validToken = (t: unknown): t is string => typeof t === "string" && t.length >= 32 && t.length <= 100;
-function newTicket(email: string): ConfirmationTicket {
-  return { token: randomBytes(32).toString("base64url"), email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) };
+function newTicket(email: string, name?: string): ConfirmationTicket {
+  return { token: randomBytes(32).toString("base64url"), email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000), ...(name ? { name } : {}) };
+}
+
+/**
+ * R-104: a linha de VISITANTE (criada por uma compra sem conta) guarda telefone e documento de QUEM COMPROU, que pode não ser
+ * a dona do e-mail. Quando ela vira conta (confirmação do cadastro ou redefinição de senha), esses dados saem — o pedido
+ * continua com os dele (`customerSnapshot`). A auditoria registra QUAIS campos, nunca os valores.
+ */
+async function clearInheritedGuestData(tx: Prisma.TransactionClient, c: { id: string; isGuest: boolean; phone: string | null; document: string | null }, via: "confirmation" | "password_reset") {
+  if (!c.isGuest) return {};
+  const fields = [c.phone ? "phone" : null, c.document ? "document" : null].filter((f): f is string => !!f);
+  if (fields.length) await audit({ actorType: "customer", actorId: c.id, action: "customer.guest_data_cleared", entityType: "customer", entityId: c.id, after: { fields, via } }, tx);
+  return { phone: null, document: null, documentType: null };
 }
 
 /**
@@ -162,7 +175,7 @@ export async function signUp(raw: unknown, ctx: { ip: string | null }): Promise<
   if (!ipAllowed(L.signupIp, K.signupIp, ctx.ip) || !L.signupEmail.hit(K.signupEmail(email.data)).allowed) return { status: "limited" };
 
   const pending = await hashPassword(password);   // sempre (mesmo custo em todos os casos)
-  const ticket = newTicket(email.data);
+  const ticket = newTicket(email.data, name.data);
   const existing = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
   if (existing?.deletedAt) return { status: "sent", ticket };
   if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
@@ -219,7 +232,7 @@ export async function resendConfirmation(ticket: { token?: unknown; email?: unkn
 export type ConfirmResult = { ok: true; customerId: string; session: Session } | { ok: false; reason: "invalid" | "limited" };
 
 /** Código + navegador certo → e-mail comprovado, senha escolhida aplicada, sessão aberta. */
-export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown } | null, ctx: { ip: string | null }): Promise<ConfirmResult> {
+export async function confirmEmail(raw: unknown, ticket: { token?: unknown; email?: unknown; name?: unknown } | null, ctx: { ip: string | null }): Promise<ConfirmResult> {
   if (!ipAllowed(L.verIp, K.verIp, ctx.ip)) return { ok: false, reason: "limited" };
   const code = codeSchema.safeParse((raw as { code?: unknown } | null)?.code); const email = emailSchema.safeParse(ticket?.email);
   if (!code.success || !email.success || !validToken(ticket?.token)) return { ok: false, reason: "invalid" };
@@ -228,11 +241,15 @@ export async function confirmEmail(raw: unknown, ticket: { token?: unknown; emai
   if (!used?.pendingPasswordHash) return { ok: false, reason: "invalid" };
   const pending = used.pendingPasswordHash;
   return db.$transaction(async (tx) => {
-    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
+    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true, isGuest: true, phone: true, document: true } });
     // já confirmada por outro caminho (ex.: redefinição): a senha pendente NÃO sobrescreve
     if (!c || c.deletedAt || c.emailVerifiedAt) return { ok: false as const, reason: "invalid" as const };
     const now = new Date();
-    await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now } });
+    // R-104: o nome é o digitado no cadastro por quem acabou de provar o e-mail (não o de uma linha antiga: visitante ou
+    // cadastro não confirmado de outra pessoa); a linha de visitante perde telefone e documento de quem comprou
+    const typed = nameSchema.safeParse(ticket?.name);
+    const cleared = await clearInheritedGuestData(tx, c, "confirmation");
+    await tx.customer.update({ where: { id: c.id }, data: { emailVerifiedAt: now, isGuest: false, passwordHash: pending, passwordChangedAt: now, ...(typed.success ? { name: typed.data } : {}), ...cleared } });
     await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
     await markVerified(tx, c.id, "confirmation");
     return { ok: true as const, customerId: c.id, session: await createSession(tx, c.id) };
@@ -268,10 +285,12 @@ export async function resetPassword(raw: unknown, ctx: { ip: string | null }): P
   const used = await db.$transaction((tx) => consumeCode(tx, email.data, "password_reset", code.data));
   if (!used) return { ok: false, reason: "invalid" };
   const done = await db.$transaction(async (tx) => {
-    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true } });
+    const c = await tx.customer.findUnique({ where: { email: email.data }, select: { id: true, emailVerifiedAt: true, deletedAt: true, isGuest: true, phone: true, document: true } });
     if (!c || c.deletedAt) return false;
     const now = new Date();
-    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now, emailVerifiedAt: c.emailVerifiedAt ?? now, isGuest: false } });
+    // R-104: linha de visitante virando conta → sem telefone e documento de quem comprou (o nome fica: este fluxo não pede nome)
+    const cleared = await clearInheritedGuestData(tx, c, "password_reset");
+    await tx.customer.update({ where: { id: c.id }, data: { passwordHash: newHash, passwordChangedAt: now, emailVerifiedAt: c.emailVerifiedAt ?? now, isGuest: false, ...cleared } });
     const revoked = await tx.customerSession.updateMany({ where: { customerId: c.id, revokedAt: null }, data: { revokedAt: now } });
     // confirmações pendentes (de qualquer navegador) deixam de valer: nenhuma senha pendente sobrescreve a nova
     await tx.customerAccessCode.updateMany({ where: { email: email.data, purpose: "verify_email", consumedAt: null }, data: { consumedAt: now } });
