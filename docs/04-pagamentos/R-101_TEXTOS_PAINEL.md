@@ -106,3 +106,19 @@ Escrito antes da correção. Os testes novos falham no `7738bee` (`docs/evidence
 
 - **Impacto e rollback:** iguais aos da rodada anterior. Só texto e condição de exibição; reverter o commit.
 - **Capturas novas:** o pedido pago com a segunda aprovação (exceção aberta) e os textos ajustados.
+
+## Terceira conferência (SHA `8e9ca2c`): PODE SEGUIR, 6 BAIXA, corrigidas antes do "sim" do dono
+Decisão da coordenação: corrigir agora, num push só, com capturas novas das telas que mudaram (E e F).
+
+| Achado | Correção |
+|---|---|
+| **BAIXA-1:** a cobrança retida pendente ou em análise ficava sem orientação, e o `held_method` começava com "Pago com…", em conflito com "se estiver aprovada". | Valor e meio ganham a frase "Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”". O meio passa a dizer "Cobrança com…". |
+| **BAIXA-2:** o teste de banco da MÉDIA-A tinha os dois cenários juntos; no `7738bee` o segundo não chegou a rodar. O README dizia que a asserção da BAIXA-F falhava antes, mas ela passava (era de cobertura). | Agora são dois testes, cada um com a asserção positiva: "há pendência de pagamento…". Eles são de cobertura e passam no `8e9ca2c`, porque a correção já estava lá. O README foi corrigido. |
+| **BAIXA-3:** "próximo livre: R-111" caía no bloco do "próximo trilho". | Decisão da coordenação: a `main` segue no bloco **111–130**; o próximo trilho passa para **131–140**. O bloco 91–110 está esgotado. O #52 fica alinhado. |
+| **BAIXA-4:** o comentário, a linha do R-101 e os §9.2/§9.3 estavam desatualizados. | Atualizados: exceção aberta, "se estiver aprovada", pendente ou em análise, "não devolver duas vezes". |
+| **BAIXA-5:** pedido pago com conta/ambiente divergente e exceção aberta. | A linha diz "siga a orientação de cada cobrança e de cada aviso abaixo". |
+| **BAIXA-6:** no pago sem estoque, "estorne o pagamento por inteiro" não dizia onde. | Agora diz: "no Checkout Pro, pelo painel do Mercado Pago, e depois use “Verificar devolução no Mercado Pago”". |
+
+Testes rodados antes da correção (`docs/evidence/r101/d2-before.log`):
+- **Falham:** BAIXA-1 (texto da retida), BAIXA-5 e BAIXA-6.
+- **Passam:** os dois de banco da BAIXA-2, de cobertura.

@@ -33,7 +33,7 @@ A `main` nova foi incorporada (`f4ca4fd`, com o #41, o #49/R-89 e o #50).
 
 | Arquivo | O que mostra |
 |---|---|
-| `delta-before.log` | Testes novos no `7738bee`. **Falham:**<br>- MÉDIA-A: o teste de banco com a 2ª aprovação e o Pix tardio sem estoque ainda lia "não exige ação"; a exceção aberta não contava como pendência; o teste estático também falha;<br>- BAIXA-B: "se estiver aprovada";<br>- BAIXA-C: "não devolva duas vezes";<br>- BAIXA-F: nenhum outro "aceit…". |
+| `delta-before.log` | Testes novos no `7738bee`. **Falham:**<br>- MÉDIA-A: o teste de banco falhou já no cenário da 2ª aprovação, ainda lendo "não exige ação"; o do Pix tardio sem estoque estava no mesmo teste e não chegou a rodar; a exceção aberta não contava como pendência; o teste estático também falha;<br>- BAIXA-B: "se estiver aprovada";<br>- BAIXA-C: "não devolva duas vezes".<br>A asserção da BAIXA-F ("nenhum outro aceit…") é de cobertura e já passava no `7738bee` (correção da terceira conferência, BAIXA-2). |
 | `delta-after.log` | Depois, já com a `main` nova:<br>- typecheck e lint sem erros;<br>- `config` 20/20;<br>- banco, um arquivo por vez, com limites maiores (o executor de CI local estava ocupado): cobranças, A-10, ações e sessões do Checkout Pro, **102/102**. |
 
 Capturas da versão **corrigida**, no computador e no celular, ficam com a coordenação:

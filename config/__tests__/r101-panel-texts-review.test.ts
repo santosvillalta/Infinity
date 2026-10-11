@@ -67,7 +67,22 @@ describe("MÉDIA-2 — cobrança retida por valor ou meio: sem \"aceitar\"", () 
       expect(a, v).toMatch(/devolva por lá/);
       expect(a, v).toMatch(/se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido/);   // BAIXA-B: só a aprovada tem dinheiro
       expect(a, v).toMatch(/não existe registro manual de pagamento/);
+      // conferência do delta 8e9ca2c (BAIXA-1): retida pendente ou em análise também tem orientação; nada de "Pago com…"
+      expect(a, v).toMatch(/Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”/);
+      expect(a, v).not.toMatch(/^Pago com/);
     }
+  });
+});
+
+describe("conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6", () => {
+  it("BAIXA-5: pedido pago com conta/ambiente divergente manda seguir cada cobrança E cada aviso de exceção", () => {
+    for (const pend of [false, true]) expect(checkoutSessionAction("env_mismatch", "paid", pend)).toMatch(/siga a orientação de cada cobrança e de cada aviso abaixo/);
+  });
+  it("BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado Pago) e como encerrar", () => {
+    const a = PAYMENT_EXCEPTION_LABEL.paid_without_stock.action;
+    expect(a).toMatch(/pelo painel do Mercado Pago/);
+    expect(a).toMatch(/Verificar devolução no Mercado Pago/);
+    expect(a).toMatch(/Estorno parcial ou ciência registrada NÃO liberam o envio/);
   });
 });
 
