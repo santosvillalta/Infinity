@@ -1,6 +1,6 @@
 /**
  * SEO — Etapa 19.
- * Só lê do catálogo público (`catalog.service` / `products.public-repo`): nada de custo, margem, estoque
+ * Só lê dados públicos (catálogo público e o contato da loja em `settings/store-contact`): nada de custo, margem, estoque
  * numérico, taxas ou dados de cliente entra em title, description, Open Graph ou JSON-LD.
  * Campo ausente é OMITIDO — nunca preenchido com valor inventado.
  */

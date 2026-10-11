@@ -64,7 +64,8 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
-  const contact = kind === "order_placed" ? await storeContact() : null;
+  // configurações fora do ar não calam o "Pedido recebido": sai sem o WhatsApp, com a página de Atendimento (revisão do PR #35)
+  const contact = kind === "order_placed" ? await storeContact().catch(() => null) : null;
   const content = orderEmailBody(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();

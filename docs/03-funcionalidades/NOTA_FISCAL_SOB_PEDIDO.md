@@ -40,3 +40,26 @@ estoque, outros e-mails.
 `src/lib/__tests__/fiscal-notice.test.ts`: com WhatsApp, o texto cita os dois caminhos e o link do WhatsApp; sem WhatsApp, só
 a página de Atendimento, sem "WhatsApp" e sem link vazio; o e-mail "Pedido recebido" traz a linha (texto e HTML) e os outros
 avisos do pedido não.
+
+## Aprovação visual
+O dono viu as capturas (revisão da compra no computador com WhatsApp; página do pedido no celular sem WhatsApp; página de
+Atendimento) e respondeu **"sim"** (10/10/2026, registrado no PR #35 pela coordenação). A aprovação cobre a correção MÉDIA-1
+abaixo, que não muda o texto visível.
+
+## Revisão independente (10/10/2026, Sonnet 5.5, SHA `a8f417b`)
+Veredito: **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** (2 MÉDIA; nenhum BLOQUEANTE/ALTA). Comentário no PR #35. Destino de cada
+achado:
+
+| # | Sev. | Achado | Destino |
+|---|---|---|---|
+| 1 | MÉDIA | no checkout, "página de Atendimento" abria na MESMA aba: o cliente perdia o pedido em andamento | **corrigido**: `FiscalNotice` com `newTab` no checkout (`target="_blank" rel="noopener"` + "(abre em nova aba)" para leitor de tela); na página do pedido, mesma aba. Teste do componente (`src/components/store/__tests__/fiscal-notice.test.ts`) e asserção no E2E do checkout |
+| 2 | MÉDIA | `storeContact()` fora do `try/catch` do envio: configurações fora do ar calavam o "Pedido recebido" sem rastro | **corrigido**: `storeContact().catch(() => null)` — o e-mail sai sem o WhatsApp, com a página de Atendimento. Teste de banco em `tests/db/orders.test.ts` (configurações lançando → e-mail enviado, sem WhatsApp, `email.sent.order_placed` uma vez) |
+| 3 | BAIXA | cobertura: colocação nas telas, fiação do e-mail, `esc` e HTML dos outros avisos sem teste | **corrigido**: E2E (aviso na revisão e na página do pedido), teste de banco (item 2), teste do `esc` com `&`, `"` e `<`, HTML dos outros avisos sem a linha |
+| 4 | BAIXA | link do WhatsApp sem aviso de nova aba para leitor de tela; dois links próximos no celular | **corrigido** o aviso de nova aba; o espaçamento no celular fica para o PR dos baixos (muda a tela: aprovação do dono) |
+| 5 | BAIXA | o texto diz "página de Atendimento" e a página se chama "Contato" | **PR dos baixos** (título da página: aprovação do dono) |
+| 6 | BAIXA | bloco do Atendimento escrito à mão (só o final vem da fonte única); sem WhatsApp e sem e-mail, o visitante fica sem canal | **registrado**: no lançamento, ao menos WhatsApp ou e-mail configurado (`LAUNCH_READINESS.md`, G-SUPPORT) |
+| 7 | BAIXA | R-39 sem menção ao aviso; o conteúdo jurídico depende do dono/contador | **corrigido**: linha no R-39 (o aviso NÃO fecha o R-39; a trava `FISCAL` continua); a confirmação do Sebrae segue com o dono |
+| 8 | BAIXA | `orderEmailBody` no `notifications.service` faz o teste "sem banco" importar o banco; comentário do `seo.service` | comentário **corrigido**; mover o corpo do e-mail para módulo puro fica para o PR dos baixos |
+
+Evidência: `docs/evidence/nota-fiscal-sob-pedido/review-before.log` (o teste de banco e o do componente falham no `a8f417b`)
+e `review-after.log` (19/19).

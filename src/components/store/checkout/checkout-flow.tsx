@@ -395,7 +395,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="text-sm font-semibold">Valores</h3>
           <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
-          <FiscalNotice whatsappUrl={whatsappUrl} className="mt-4 border-t border-st-line pt-4" />
+          <FiscalNotice whatsappUrl={whatsappUrl} newTab className="mt-4 border-t border-st-line pt-4" />
         </div>
 
         <label className="mt-5 block text-sm font-medium">Observações para a loja <span className="font-normal text-st-muted">(opcional)</span>
