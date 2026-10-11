@@ -18,6 +18,7 @@
 | | [`CURRENT_STATE.md`](00-comece-aqui/CURRENT_STATE.md) | estado real, concluído × aberto, fila de PRs, decisões pendentes | vivo — **fonte de verdade do estado** |
 | | [`NEXT_STEPS.md`](00-comece-aqui/NEXT_STEPS.md) | ordem aprovada das próximas etapas (inclui NF-e) | vivo — **fonte de verdade da ordem** |
 | | [`RODAR_LOCAL.md`](00-comece-aqui/RODAR_LOCAL.md) | demonstração local em Docker, contas de teste, roteiro de teste do pagamento | vivo |
+| | [`CI_LOCAL.md`](00-comece-aqui/CI_LOCAL.md) | testes automáticos (CI) no runner do PC do dono: instalar, voltar para o GitHub, riscos | vivo |
 | **Negócio e dados** | [`00-RECONCILIACAO.md`](01-negocio-e-dados/00-RECONCILIACAO.md) | reconciliação inicial das planilhas e do catálogo | histórico |
 | | [`01-ANALISE-DADOS.md`](01-negocio-e-dados/01-ANALISE-DADOS.md) | análise das planilhas e do Mercado Livre, catálogo canônico, caso de teste financeiro | referência |
 | | [`05-DADOS-PENDENTES.md`](01-negocio-e-dados/05-DADOS-PENDENTES.md) | tudo o que o dono ainda precisa fornecer (preços, estoque, fotos, empresa) | vivo — **fonte de verdade das pendências de dados** |
