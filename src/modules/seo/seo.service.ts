@@ -1,12 +1,12 @@
 /**
  * SEO — Etapa 19.
- * Só lê do catálogo público (`catalog.service` / `products.public-repo`): nada de custo, margem, estoque
+ * Só lê dados públicos (catálogo público e o contato da loja em `settings/store-contact`): nada de custo, margem, estoque
  * numérico, taxas ou dados de cliente entra em title, description, Open Graph ou JSON-LD.
  * Campo ausente é OMITIDO — nunca preenchido com valor inventado.
  */
 import { env } from "@config/env";
 import { getSetting } from "@/modules/settings/settings.service";
-import { storeContact } from "@/modules/catalog/catalog.service";
+import { storeContact } from "@/modules/settings/store-contact";
 import type { Metadata } from "next";
 
 /** Rotas privadas/transacionais: nunca indexadas, nunca no sitemap. */

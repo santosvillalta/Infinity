@@ -1,0 +1,93 @@
+# 1) DB: tests/db/orders.test.ts -t 'Pedido recebido' — código do a8f417b (antes da correção MÉDIA-2)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/orders.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/orders.test.ts (12 tests | 1 failed | 11 skipped) 3344ms
+   × Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido e sai mesmo com as configurações da loja fora do ar (sem WhatsApp) 320ms
+     → the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/orders.test.ts > Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido e sai mesmo com as configurações da loja fora do ar (sem WhatsApp)
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+ ❯ tests/db/orders.test.ts:183:23
+    181|       const o = await novoPedido(email, false);
+    182|       const m = mailer.sent.filter((x) => x.to === email && /recebido/…
+    183|       expect(m?.text).toContain("Nota fiscal: emitimos quando você sol…
+       |                       ^
+    184|       expect(m?.text).toContain("/institucional/contato");
+    185|       expect(m?.text).not.toMatch(/WhatsApp|wa\.me/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+   Start at  21:47:59
+   Duration  8.15s (transform 1.03s, setup 83ms, collect 4.26s, tests 3.34s, environment 0ms, prepare 182ms)
+
+
+# 2) componente: src/components/store/__tests__/fiscal-notice.test.ts — componente do a8f417b (antes da correção MÉDIA-1)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/store/__tests__/fiscal-notice.test.ts
+◇ injected env (7) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/components/store/__tests__/fiscal-notice.test.ts (3 tests | 2 failed) 22ms
+   × aviso de nota fiscal sob pedido (componente) > checkout (`newTab`): Atendimento em nova aba, com aviso para leitor de tela 17ms
+     → expected '<a class="underline underline-offset-…' to match /target="_blank"/
+   × aviso de nota fiscal sob pedido (componente) > WhatsApp só com número; quando existe, abre fora e avisa 2ms
+     → expected '<p class="flex items-start gap-2 text…' to match /<a href="https:\/\/wa\.me\/551199999…/\
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/store/__tests__/fiscal-notice.test.ts > aviso de nota fiscal sob pedido (componente) > checkout (`newTab`): Atendimento em nova aba, com aviso para leitor de tela
+AssertionError: expected '<a class="underline underline-offset-…' to match /target="_blank"/
+
+- Expected: 
+/target="_blank"/
+
++ Received: 
+"<a class=\"underline underline-offset-4 hover:text-st-ink\" href=\"/institucional/contato\">na página de Atendimento</a>"
+
+ ❯ src/components/store/__tests__/fiscal-notice.test.ts:21:15
+     19|   it("checkout (`newTab`): Atendimento em nova aba, com aviso para lei…
+     20|     const a = support(html({ whatsappUrl: WA, newTab: true }));
+     21|     expect(a).toMatch(/target="_blank"/);
+       |               ^
+     22|     expect(a).toMatch(/rel="noopener"/);
+     23|     expect(a).toContain("(abre em nova aba)");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/components/store/__tests__/fiscal-notice.test.ts > aviso de nota fiscal sob pedido (componente) > WhatsApp só com número; quando existe, abre fora e avisa
+AssertionError: expected '<p class="flex items-start gap-2 text…' to match /<a href="https:\/\/wa\.me\/551199999…/\
+
+- Expected: 
+/<a href="https:\/\/wa\.me\/5511999990000" target="_blank" rel="noopener noreferrer"[^>]*>pelo WhatsApp<span class="sr-only"> \(abre em nova aba\)<\/span><\/a>/
+
++ Received: 
+"<p class=\"flex items-start gap-2 text-sm text-st-muted \" data-testid=\"aviso-nota-fiscal\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-text mt-0.5 h-4 w-4 shrink-0\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"></path><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"></path><path d=\"M10 9H8\"></path><path d=\"M16 13H8\"></path><path d=\"M16 17H8\"></path></svg><span><span class=\"font-medium text-st-ink\">Nota fiscal:</span> emitimos quando você solicitar. Precisa? Peça <a href=\"https://wa.me/5511999990000\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"underline underline-offset-4 hover:text-st-ink\">pelo WhatsApp</a> ou <a class=\"underline underline-offset-4 hover:text-st-ink\" href=\"/institucional/contato\">na página de Atendimento</a>, informando o número do pedido.</span></p>"
+
+ ❯ src/components/store/__tests__/fiscal-notice.test.ts:35:15
+     33|     expect(html({ whatsappUrl: null })).not.toMatch(/WhatsApp|wa\.me/);
+     34|     const h = html({ whatsappUrl: WA });
+     35|     expect(h).toMatch(new RegExp(`<a href="${WA.replace(/\./g, "\\.")}…
+       |               ^
+     36|   });
+     37| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  21:49:59
+   Duration  902ms (transform 102ms, setup 36ms, collect 387ms, tests 22ms, environment 0ms, prepare 161ms)
+

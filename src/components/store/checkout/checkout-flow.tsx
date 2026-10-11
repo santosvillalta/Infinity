@@ -8,6 +8,7 @@ import { checkoutReviewAction, checkoutShippingAction, placeOrderAction, type Ch
 import { formatBRL } from "@/lib/money";
 import { sendAnalytics } from "@/components/store/track-event";
 import { ReturnNotice } from "@/components/store/product/return-notice";
+import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
 import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
@@ -394,6 +395,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5">
           <h3 className="text-sm font-semibold">Valores</h3>
           <Values subtotal={subtotal} discount={discount} coupon={coupon} shipping={review?.shipping ?? null} total={review?.totalCents ?? null} loading={reviewing} large />
+          <FiscalNotice whatsappUrl={whatsappUrl} newTab className="mt-4 border-t border-st-line pt-4" />
         </div>
 
         <label className="mt-5 block text-sm font-medium">Observações para a loja <span className="font-normal text-st-muted">(opcional)</span>
