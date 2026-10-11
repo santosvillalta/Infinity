@@ -18,7 +18,8 @@ vêm do dono e ficam **só no `.env`** do servidor (nunca no repositório nem no
 ## 2. Como funciona (OpenID Connect, fluxo "authorization code" com PKCE)
 A sessão do cliente é própria (cookie `infinity_conta`, tabela `customer_sessions`), separada do Auth.js do painel. Por isso
 o fluxo é próprio, atrás de uma porta (`ports/identity-provider.ts`) com o adaptador do Google em
-`src/integrations/identity/google/` e um adaptador de teste (`fixture`), como as outras integrações.
+`src/integrations/identity/google/` e um adaptador de teste (`GOOGLE_OAUTH_MODE=fixture`: devolve uma identidade fictícia
+`@exemplo.com`, recusado em produção e acusado pela prontidão, como os outros adaptadores de teste).
 
 1. **Início** (`GET /entrar/google?voltar=…`): o servidor gera `state`, `nonce` e o verificador do PKCE (aleatórios, 32
    bytes) e grava num cookie httpOnly **assinado** (HMAC com o segredo do servidor), `SameSite=Lax`, de 10 minutos, junto
@@ -42,7 +43,7 @@ endereço entra na conta).
 |---|---|
 | **Não existe** | Cria a conta já comprovada (`emailVerifiedAt`), **sem senha** (quem quiser senha usa "esqueci minha senha"), com o nome do Google (sem nome no Google: a parte do e-mail antes do `@`). |
 | **Conta comprovada** | Só abre a sessão. Nada muda (nome, telefone, documento e senha ficam). |
-| **Linha de visitante** (compra sem conta) **ou cadastro não confirmado** (R-99) | Vira conta comprovada, como na confirmação do cadastro: **R-104** — sai o telefone e o documento de quem comprou (`clearInheritedGuestData`, auditoria só com os nomes dos campos); o **nome passa a ser o do Google** (de quem provou o e-mail); a marca do R-99 (`pendingSignupHash`) é apagada e as confirmações pendentes deixam de valer (a senha de um cadastro alheio nunca vira a senha da conta). Os pedidos feitos sem conta continuam fora da sessão (R-87). Fecha o **R-106 (c)**. |
+| **Linha de visitante** (compra sem conta) **ou cadastro não confirmado** (R-99) | Vira conta comprovada, como na confirmação do cadastro: **R-104** — sai o telefone e o documento de quem comprou (`clearInheritedGuestData`, auditoria só com os nomes dos campos); o **nome passa a ser o do Google** (de quem provou o e-mail; sem nome válido no Google, a parte do e-mail antes do `@` — nunca o nome antigo da linha); a marca do R-99 (`pendingSignupHash`) é apagada e as confirmações pendentes deixam de valer (a senha de um cadastro alheio nunca vira a senha da conta). Os pedidos feitos sem conta continuam fora da sessão (R-87). Fecha o **R-106 (c)**. |
 | **Conta excluída** (`deletedAt`) | Recusa ("Não foi possível entrar com o Google"), sem dizer por quê. |
 
 Auditoria: `customer.login_google` (sempre); `customer.email_verified` com `via: "google"` e `customer.guest_data_cleared`
