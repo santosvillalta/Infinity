@@ -42,6 +42,18 @@ depois do aceite, ou durante a visita do cliente). Corrigir antes do lançamento
 - A recusa e a reconsideração.
 - Estoque, pagamento e Checkout Pro.
 
+## A2 — frete 0 do orçamento aparece como "R$ 0,00", nunca "Grátis" (decisão do dono, 11/10/2026)
+- **Problema** (revisão do PR #37, A2; R-73 (3)): no orçamento, frete 0 quer dizer retirada ou frete por conta do cliente. O
+  orçamento já mostra "R$ 0,00", mas a conversão gravava o frete do pedido como `priceStatus: "free"`, e a página do pedido e
+  a conta mostravam **"Grátis"** — o cliente podia achar que a loja pagava o frete.
+- **Regra nova:** a conversão grava o frete do orçamento sempre como valor definido (`priceStatus: "quoted"`), inclusive 0.
+  A tela mostra "R$ 0,00". Nada muda no valor cobrado.
+- **Fora do orçamento nada muda:** no checkout comum, "Grátis" continua para frete grátis de verdade (regra da loja). Se
+  "Grátis" também aparecer para retirada, isso é outra decisão (levada à coordenação, sem mudança aqui).
+- **Pedidos de orçamento antigos** (só dados de teste: a produção nunca rodou) continuam com `free` e "Grátis".
+- **Rollback:** reverter o commit (sem migration).
+- **Teste antes:** `r102-quote-accepted-values.test.ts`, "R-102 (A2)" — falha no código anterior (o pedido guardava `free`).
+
 ## Impacto
 - **Equipe:** para corrigir um orçamento já aprovado, reabre e reenvia. Um passo a mais, que antes não existia (e por isso
   havia o risco).
@@ -84,7 +96,8 @@ depois do aceite, ou durante a visita do cliente). Corrigir antes do lançamento
 - `checkout.service.ts` (conversão): confere a foto e recusa sem ela ou com qualquer diferença.
 - Cliente: o formulário de aprovação manda o total visto (`quote-lookup.tsx`, `quote-card.tsx`). A action pública
   (`orcamento/actions.ts`) recusa sem ele, usando `seenTotalFrom` (`src/modules/quotes/quote-response-input.ts`).
-- Painel: no orçamento aceito, itens sem edição, desconto e frete só leitura, o aviso "O cliente já aprovou: itens, desconto e
-  frete não mudam…" e o botão "Reabrir para análise".
+- Painel: no orçamento aceito, itens sem edição, desconto e frete só leitura (com aparência de bloqueado), o aviso "O cliente
+  já aprovou: itens, desconto e frete não mudam…" e o botão "Reabrir para análise".
+- A2: `placeOrderFromQuote` grava o frete do orçamento como `quoted` (inclusive 0) → "R$ 0,00" na página do pedido e na conta.
 - Testes antigos que editavam orçamento aceito ou marcavam "aceito" direto no banco passaram a aceitar pelo serviço (grava a
   foto) e a reabrir e reenviar para mudar valores (`quote-admin-flow`, `quote-checkout-pro`, `quote-review-fixes`, `quotes`).

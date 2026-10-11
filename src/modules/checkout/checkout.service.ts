@@ -377,7 +377,9 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       && Array.isArray(snap.items) && snap.items.length === quote.items.length
       && quote.items.every((qi) => snap.items!.some((si) => si.id === qi.id && si.quantity === qi.quantity && si.unitPriceCents === qi.unitPriceCents));
     if (!same) throw new ValidationError("Os valores do orçamento não conferem com os aprovados pelo cliente. Reabra para análise e envie de novo para nova aprovação.", "status");
-    const shippingStatus = shippingCents === 0 ? "free" : "quoted";
+    // R-102 (A2, decisão do dono): o frete do orçamento é um valor DEFINIDO pela equipe — 0 é retirada ou frete por conta do
+    // cliente, nunca "Grátis". `quoted` mostra "R$ 0,00"; o frete grátis do checkout comum (`free`) não muda
+    const shippingStatus = "quoted" as const;
     const customer = await upsertCustomer(tx, input as CheckoutInput, quote.customerId);
     const order = await tx.order.create({ data: {
       channelId: site.id, customerId: customer.id, status: "awaiting_payment", source: "quote", quoteId: quote.id,

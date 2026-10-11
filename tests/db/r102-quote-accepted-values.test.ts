@@ -1,7 +1,8 @@
 /**
  * R-102 (revisão do PR #37, A6) — o pedido do orçamento sai com os valores que o cliente APROVOU: valores travados depois do
  * aceite (para mudar: reabrir, reenviar, aprovar de novo); foto dos valores na aprovação; a conversão confere a foto; o
- * cliente aprova o total que VIU. Ver docs/03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md.
+ * cliente aprova o total que VIU. A2 (decisão do dono): frete 0 do orçamento aparece como "R$ 0,00", nunca "Grátis".
+ * Ver docs/03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md.
  */
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ import { setEmailSenderForTests } from "@/modules/notifications/notifications.se
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Q from "@/modules/quotes/quotes.service";
 import { seenTotalFrom } from "@/modules/quotes/quote-response-input";
+import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000a", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const futuro = () => new Date(Date.now() + 5 * 86_400_000);
@@ -122,5 +124,25 @@ describe("R-102 — o cliente aprova o total que VIU", () => {
     expect(action).toMatch(/if \(accept && seen == null\) return \{ error: /);
     const form = readFileSync("src/components/store/quote-lookup.tsx", "utf8");
     expect(form).toMatch(/<input type="hidden" name="seenTotalCents" value=\{/);
+  });
+});
+
+describe("R-102 (A2) — frete 0 do orçamento: \"R$ 0,00\", nunca \"Grátis\"", () => {
+  it("orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra \"R$ 0,00\"; o frete grátis do checkout comum não muda", async () => {
+    const email = "r102-frete-zero@exemplo.com";
+    const r = await Q.requestQuote({ name: "Cliente R102", email, phone: "11999994444", items: [{ offerId: off100, quantity: 2 }] });
+    await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
+    await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: futuro() });
+    await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+    await aprovar(r.quoteId, email);
+    const o = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Cliente R102", email, phone: "11999994444", address: ADDR });
+    const order = await db.order.findUniqueOrThrow({ where: { id: o.orderId } });
+    const sel = order.shippingSelected as { priceStatus: "quoted" | "free" | "not_quoted"; costCents: number };
+    expect(order.shippingCents).toBe(0);
+    expect(sel).toMatchObject({ priceStatus: "quoted", costCents: 0 });
+    const label = shippingPriceLabel({ priceCents: order.shippingCents, priceStatus: sel.priceStatus });   // o que a página do pedido e a conta mostram
+    expect(label).toMatch(/^R\$\s0,00$/); expect(label).not.toMatch(/Grátis/);
+    // fora do orçamento nada muda: frete grátis de verdade (regra da loja) continua "Grátis"
+    expect(shippingPriceLabel({ priceCents: 0, priceStatus: "free" })).toBe("Grátis");
   });
 });
