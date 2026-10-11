@@ -1,0 +1,194 @@
+=== src/components/store/__tests__/checkout-pro-box.test.ts
+ ✓ src/components/store/__tests__/checkout-pro-box.test.ts (10 tests) 93ms
+      Tests  10 passed (10)
+=== tests/db/r89-no-second-charge.test.ts
+ ✓ tests/db/r89-no-second-charge.test.ts (7 tests) 7070ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 617ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 596ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 504ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 502ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 508ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 446ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO (expirou) no Mercado Pago: o link volta 590ms
+      Tests  7 passed (7)
+=== tests/db/checkout-pro-sessions.test.ts
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 16440ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > desligado: recusa sem gravar nada e sem chamar o gateway 364ms
+   ✓ 1 — desligado por padrão; ligar exige configuração explícita; sem adapter real (K1) > adapter REAL: homologação sem credencial → indisponível; produção sem K1/K6 comprovados → bloqueada (nada gravado) 354ms
+   ✓ 2 — abertura normal e reaproveitamento > UM POST com chave/referência da sessão; link entregue; prazo de 30 min; reserva NÃO estendida; boleto fora 395ms
+   ✓ 2 — abertura normal e reaproveitamento > cliques repetidos: mesma sessão, nenhum POST novo 425ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA: duas aberturas simultâneas (POST lento) → uma sessão, um POST 508ms
+   ✓ 2 — abertura normal e reaproveitamento > CONCORRÊNCIA determinística: outra transação cria a sessão enquanto esta espera o lock do pedido → reaproveita 468ms
+   ✓ 3 — falhas da criação > requisição comprovadamente NÃO enviada → failed; nova abertura cria sessão nova (chave nova) 573ms
+   ✓ 3 — falhas da criação > PREFERÊNCIA CRIADA e resposta perdida → unknown; reabrir NÃO faz POST, só consulta; descoberta anexa e abre 577ms
+   ✓ 3 — falhas da criação > revisão do PR #9: `creating` antigo (processo caiu durante o POST) → `unknown` pelo job E entra na descoberta de cobranças 405ms
+   ✓ 3 — falhas da criação > busca nunca encontra: continua unknown PARA SEMPRE (nunca failed), bloqueia nova sessão e nova cobrança direta 907ms
+   ✓ 3 — falhas da criação > mais de uma preferência com a referência → não escolhe; busca fora do ar → nada muda 369ms
+   ✓ 3 — falhas da criação > processo caiu entre gravar e responder (creating antigo) → job trata como unknown e descobre 533ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > conta das credenciais diferente da esperada → nenhum POST; sessão failed (nada saiu) 482ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site ausente ou consulta da conta fora do ar → não verificável → nenhum POST 530ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > preferência criada com collector diferente → env_mismatch: SEM link, continua bloqueando (não é falha) 490ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > homologação com K6 real (null): abre — o recurso da preferência não traz live_mode; a BUSCA traz e só registra 444ms
+   ✓ 4 — conta e ambiente: configuração ESPERADA × valores OBSERVADOS > site da preferência divergente ou link fora dos hosts aceitos → env_mismatch sem link 837ms
+   ✓ 5 — prazo vencido continua bloqueando (K2); sem substituição > open → term_elapsed: link deixa de ser entregue; nenhuma sessão nova; encerramento comprovado recusado 527ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: prazo do link = reserva ATIVA (nunca além); a tela mostra o MESMO horário; reserva terminando → nada abre 867ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva VENCIDA mas ainda ativa (o job não passou) → liberada na hora e realocada: link de 30 min inteiros 362ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > revisão do PR #9: reserva já LIBERADA pelo job e estoque disponível → realoca e o link vale 30 min inteiros 381ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > cobrança direta viva (criada com o Checkout Pro desligado) → sessão recusada pelo serviço E pelo trigger 390ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > CORRIDA no banco: cobrança direta gravada enquanto a sessão espera o lock do pedido → sessão recusada (um caminho só) 380ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > sem estoque para realocar → nenhuma sessão, nenhum POST 360ms
+   ✓ 6 — exclusão mútua com a cobrança direta (R-37) e estoque > pedido que não aguarda pagamento → recusado 416ms
+   ✓ 7 — barreiras do banco (2ª linha) > estados/transições inválidos, boleto, link sem conferência, apagar e mudar identidade são recusados 559ms
+      Tests  32 passed (32)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (43 tests) 40233ms
+   ✓ 1 — cartão aprovado e Pix > cartão parcelado aprovado → webhook consulta POR ID, valida e cria UMA cobrança ligada; pedido pago e estoque baixado uma vez 1443ms
+   ✓ 1 — cartão aprovado e Pix > Pix pendente → pendente; depois aprovado pela descoberta periódica (sem webhook) → pago 737ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > cartão recusado + Pix pendente + Pix aprovado = 3 cobranças ligadas; liquida UMA vez 878ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > DUAS aprovações: a 2ª abre exceção visível (order_already_paid), sem estorno automático e sem baixa em dobro 972ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA: webhook × retorno × job × verificação do cliente para a MESMA cobrança → uma linha, uma liquidação 1004ms
+   ✓ 2 — N cobranças, duas aprovações e concorrência > CONCORRÊNCIA (determinística): intervalo mínimo já ocupado → a verificação manual NÃO consulta; 3 consultas, uma linha, uma liquidação 811ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta recebedora → retida, nenhum pagamento, pedido aguardando, pendência no readiness 540ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > moeda → retida, nenhum pagamento, pedido aguardando, pendência no readiness 638ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > valor (K7) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 641ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: saldo em conta (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 550ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > meio: débito (K8) → retida, nenhum pagamento, pedido aguardando, pendência no readiness 530ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > ambiente: live_mode divergente do homologado → retida, nenhum pagamento, pedido aguardando, pendência no readiness 558ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > conta/ambiente divergente numa cobrança → a sessão deixa de entregar link (env_mismatch) e continua bloqueando 548ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > identidade: referência de OUTRA sessão via merchant order desta preferência → held_identity; ref inexistente (INFS) → órfã visível 1628ms
+   ✓ 3 — validação: divergência retém SEM efeito (nunca por valor/data) > homologação SEM valor homologado de K6: cobrança aceita (registrado como ok_homologation_…); produção exige o valor 625ms
+   ✓ 4 — retorno do navegador nunca confirma > retorno com payment_id de cobrança de OUTRO pedido → nada; preference_id de outro pedido → não correlacionado 889ms
+   ✓ 4 — retorno do navegador nunca confirma > retorno de 'aprovado' com cobrança ainda PENDENTE no gateway → continua pendente (só a consulta decide) 556ms
+   ✓ 4 — retorno do navegador nunca confirma > limite de frequência por pedido nas ações do cliente 466ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > busca de pagamentos fora do ar / incompleta → inconclusiva (nada concluído); a próxima rodada encontra 646ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > consulta POR ID falha para uma cobrança → as outras seguem; a falhada entra na próxima rodada 666ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > webhook: consulta falha → 500 e evento NÃO processado; o reenvio do gateway processa (efeito único) 540ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > queda entre gravar a cobrança e aplicar a situação → a descoberta seguinte liquida (uma vez) 570ms
+   ✓ 5 — timeout e queda em cada fronteira (recuperação sem POST duplicado) > sessão unknown (resposta perdida): a cobrança paga é encontrada pela REFERÊNCIA mesmo antes de achar a preferência; nenhum 2º POST 605ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > aprovação DEPOIS da reserva vencida e sem estoque → pago com paid_without_stock; expedição bloqueada 808ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento: pede fim da vigência e cancela a cobrança pendente no gateway, status só pela consulta; aprovação posterior = exceção 879ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento: cobrança pendente que o gateway NÃO cancelou fica pendente (nada é declarado sem prova) 842ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > cancelamento recusado com sessão de criação não confirmada (pode existir link pagável) 380ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > R-90: o procedimento do rótulo funciona — prazo vencido → cancelar conclui (estoque devolvido); pagamento tardio do link antigo = exceção, pagamento preservado, nenhum estorno, sessão segue vencida 688ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > R-90 (revisão do PR #36): Mercado Pago FORA ao cancelar — o cancelamento segue (por isso o rótulo manda conferir antes); o pedido de fim de vigência fica registrado como falha 779ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > aprovado → in_mediation → charged_back: status NÃO regride nem vira chargeback (K4); expedição bloqueada e CONTINUA bloqueada após 'approved' (contestação não encerra sozinha) 1109ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > status DESCONHECIDO ou regressivo do gateway não muda nada (aprovado não volta a pendente/recusado) 1415ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > estorno PARCIAL pelo ledger + gateway ainda 'approved' → parcial preservado; estorno TOTAL confirmado → efeitos uma vez 2248ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > PROVA insuficiente: gateway diz 'refunded' com valor divergente → retida (sem efeito de estorno) 756ms
+   ✓ 7 — disputa, estorno, prova e trabalhador antigo > TRABALHADOR ANTIGO × observação nova: efeitos do estorno pausados após ler a obrigação; disputa chega no meio → sem chargeback, efeitos uma vez 1140ms
+   ✓ 8 — notificação de merchant order, prontidão e job > merchant_order ASSINADO → consulta a MO por id e descobre as cobranças da preferência (sem usar o corpo) 659ms
+   ✓ 8 — notificação de merchant order, prontidão e job > revisão do PR #9: sessão `creating` antiga (processo caiu no POST, mas a preferência saiu e foi paga) → o job a põe na descoberta e a cobrança é ligada 569ms
+   ✓ 8 — notificação de merchant order, prontidão e job > revisão do PR #9: formato LEGADO assinado (`{resource, topic}`) — `topic` decide o tipo: merchant order é consultada como MO 654ms
+   ✓ 8 — notificação de merchant order, prontidão e job > job registrado no worker (trava própria) e sem sessões devidas não consulta o gateway 2300ms
+   ✓ 9 — fluxo da cobrança direta preservado com o Checkout Pro configurado > produção sem K1 (sem gateway de Checkout Pro): webhook de cobrança direta ainda não ligada segue o fluxo R-37 (sem 500) 644ms
+      Tests  43 passed (43)
+=== tests/db/checkout-pro-actions.test.ts
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 12158ms
+   ✓ openCheckoutProAction — acesso e respostas > dono pelo cookie do navegador: abre e devolve o link do Mercado Pago (host aceito) 487ms
+   ✓ openCheckoutProAction — acesso e respostas > dono pela CONTA: abre; outra conta / sem acesso / id forjado: 'não encontrado' e NADA é consultado nem gravado 771ms
+   ✓ openCheckoutProAction — acesso e respostas > limite de frequência por pedido 553ms
+   ✓ openCheckoutProAction — acesso e respostas > criação com resultado INCERTO (resposta perdida): sem erro, sem link, estado 'unknown' — nunca 'nada foi cobrado' 325ms
+   ✓ openCheckoutProAction — acesso e respostas > falha DEPOIS de gravar a sessão (erro inesperado ao ligar a preferência): mensagem incerta, sessão preservada, sem 'nada foi cobrado' 370ms
+   ✓ openCheckoutProAction — acesso e respostas > falha do ANALYTICS não transforma a abertura válida em erro 396ms
+   ✓ openCheckoutProAction — acesso e respostas > reaproveitamento: segunda chamada devolve o MESMO link, sem POST novo 400ms
+   ✓ verifyCheckoutProAction > dono verifica (só consulta); sem acesso → não encontrado; limite por pedido 415ms
+   ✓ 'Verificar agora' logo depois do retorno (dentro do intervalo mínimo da descoberta) > reconsulta por id a cobrança conhecida e ainda pendente — a aprovação aparece; a busca ampla segue com o intervalo 597ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > sem acesso / id forjado → /meus-pedidos, sem nenhuma consulta 331ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > dono: destino FIXO (ignora next/redirect da URL); status=approved da URL ignorado; payment_id só como dica consultada 602ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > limite de frequência: depois do limite o retorno ainda redireciona, mas NÃO consulta 1048ms
+   ✓ rota de retorno /pedido/[id]/retorno-mp > A-1: atrás de proxy/túnel (URL interna na requisição) o retorno e a recusa vão para o SITE CONFIGURADO 324ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-review1.test.ts
+ ✓ tests/db/checkout-pro-review1.test.ts (13 tests) 22307ms
+   ✓ A — disputa e atualidade das observações > A1: approved → in_mediation → status DESCONHECIDO: disputa e bloqueio de expedição permanecem 1654ms
+   ✓ A — disputa e atualidade das observações > A2: trabalhador A consulta 'approved' e pausa; B registra a disputa; A retoma — NÃO limpa a disputa nem sobrescreve B 1029ms
+   ✓ A — disputa e atualidade das observações > A3: A registra observação válida e pausa ANTES de aplicar; B registra retenção (valor divergente); A não aplica ignorando B 784ms
+   ✓ A — disputa e atualidade das observações > A4: só resolução VÁLIDA E ATUAL libera — 'approved' antigo/sem data não libera; charged_back (K4) não libera; mediação resolvida libera 2357ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B1: disputa aberta → estorno recusado ANTES de reservar ou enviar (painel e pedido) 1020ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B2: modalidade MANUAL (gateway sem credencial) também recusada 915ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B3: controle — sem disputa o estorno segue normalmente 1006ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B4: CONCORRÊNCIA — disputa gravada enquanto a decisão do estorno espera o lock do pedido → recusado 924ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B5: estorno EXISTENTE antes da disputa: replay idempotente e conciliação por consulta seguem 1002ms
+   ✓ B — estorno NOVO bloqueado com disputa registrada no pagamento-alvo > B6: disputa na cobrança ADICIONAL não bloqueia o estorno do pagamento LEGÍTIMO (identidade, não pedido) 1088ms
+   ✓ C — 2ª barreira no banco e recuperação após queda > C1: o banco recusa consulta antiga, encerramento de disputa sem prova, rebaixar contestação, religar retida e estorno novo em disputa 2639ms
+   ✓ C — 2ª barreira no banco e recuperação após queda > C2: queda ENTRE gravar a observação e aplicar → a próxima consulta grava versão nova e aplica (uma vez) 692ms
+   ✓ C — 2ª barreira no banco e recuperação após queda > C3: reparo do polling (pagamento aprovado com pedido aguardando) NÃO liquida cobrança cuja observação mais nova está retida 433ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-review2.test.ts
+ ✓ tests/db/checkout-pro-review2.test.ts (7 tests) 11893ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D1: aprovado → mediação → aprovação MAIS RECENTE com VALOR divergente: retenção e disputa permanecem; zero estorno novo e zero POST 1180ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D2: idem com CONTA divergente na aprovação mais recente → held_account; disputa e bloqueio permanecem; zero estorno novo 918ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D2: idem com AMBIENTE divergente na aprovação mais recente → held_environment; disputa e bloqueio permanecem; zero estorno novo 971ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D2: idem com IDENTIDADE divergente na aprovação mais recente → held_identity; disputa e bloqueio permanecem; zero estorno novo 923ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D3: controle — resolução VÁLIDA e ATUAL (cobrança conferida) encerra a disputa e libera expedição e estorno 914ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D4: retenção ANTERIOR (valor divergente) + mediação → resposta posterior 'boa' e atual NÃO desfaz a retenção nem encerra a disputa 896ms
+   ✓ D — encerramento de disputa exige cobrança VALIDADA > D5: SQL direto não encerra disputa com veredito retido (nem retendo e encerrando na mesma escrita); controle ligado encerra 1615ms
+      Tests  7 passed (7)
+=== tests/db/checkout-pro-a10.test.ts
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 11190ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 729ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado 570ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado 552ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo 751ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto 820ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite 853ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST 918ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui 1124ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5 830ms
+      Tests  11 passed (11)
+=== tests/db/checkout-pro-homolog-fixes.test.ts
+ ✓ tests/db/checkout-pro-homolog-fixes.test.ts (19 tests) 14851ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > o mesmo id, quando passa a existir, é processado pela notificação seguinte (efeito único) 662ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > limite de tentativas: o MESMO evento reentregue consulta no máximo 2 vezes; o MESMO id, no máximo 5 na janela (sem reconsulta infinita) 342ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > limite conta SÓ 404: pagamento real com 8 notificações no dia (pendente, aprovado, estorno, disputa) é processado em TODAS 1134ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > pagamento que deu 404 cinco vezes e depois ficou CONHECIDO pela loja (descoberta) nunca é limitado 890ms
+   ✓ A-8 — webhook de pagamento que o gateway não conhece > revisão de a89c0e1: 404 de pagamento CONHECIDO continua 500 e o evento NÃO é encerrado — o reenvio aplica o estorno 835ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > cenário da homologação: 401 → unknown (R$ 10) + estorno externo no painel (R$ 5) → análise registrada; os R$ 10 e os R$ 5 continuam no teto 689ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > entrada inválida e sem permissão são recusadas; consulta indisponível não impede o registro — e nada muda no estorno 651ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno sem vínculo de MESMO valor no gateway (pode ser este) → registrado como observação; a linha continua reservada 609ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > estorno em revisão, ou executado com a resposta perdida (o gateway o lista), continua `unknown` e reservado 1349ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (a): estorno `unknown` COM id do gateway (executado no MP) continua `unknown` — a exposição não muda 1481ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (b): o id externo do pagamento muda entre a consulta e o registro → a lista NÃO vira evidência; nada muda 741ms
+   ✓ A-5 — estorno `unknown`: análise humana registrada, nunca liberação > revisão de a89c0e1 (c): a consulta NOVA vira evidência — estorno do painel visto só nela passa a contar no teto, sem liberar a linha 783ms
+      Tests  19 passed (19)
+=== tests/db/checkout-pro-rollback.test.ts
+ ✓ tests/db/checkout-pro-rollback.test.ts (3 tests) 35796ms
+   ✓ rollback 20261019 → 20261018 → 20261017 → 20261016 — fail-closed > 19 recusa com cobrança em disputa aberta — nada muda 10592ms
+   ✓ rollback 20261019 → 20261018 → 20261017 → 20261016 — fail-closed > só sessões failed → 19, 18, 17 e 16 revertem; índice da R-37 volta ao original; cobrança direta segue; reaplica 14497ms
+      Tests  3 passed (3)
+=== tests/db/quote-checkout-pro.test.ts
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 4161ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 644ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento 354ms
+      Tests  2 passed (2)
+=== tests/db/r37-payment-creation.test.ts
+ ✓ tests/db/r37-payment-creation.test.ts (32 tests) 15403ms
+   ✓ 16 — TESTE PRINCIPAL: R$ 100, o gateway CRIA a cobrança e a resposta se perde > UNKNOWN; pedido único; reserva coerente; refresh/retry/outra forma não cobram de novo; webhook converge; UMA cobrança de R$ 100 706ms
+   ✓ 17 — resultados da criação > sucesso normal: tentativa criada com QR; chave e referência da tentativa foram ao gateway 372ms
+   ✓ 17 — resultados da criação > erro definitivo (requisição que nem saiu): tentativa `failed`, nada apagado, nova tentativa = NOVA chave; total cobrado = 1 474ms
+   ✓ 17 — resultados da criação > exec_reset depois de criar → UNKNOWN (nunca failed); conciliação encontra e completa 365ms
+   ✓ 17 — resultados da criação > exec_500 depois de criar → UNKNOWN (nunca failed); conciliação encontra e completa 357ms
+   ✓ 17 — resultados da criação > exec_invalid depois de criar → UNKNOWN (nunca failed); conciliação encontra e completa 351ms
+   ✓ 17 — resultados da criação > exec_plain_error depois de criar → UNKNOWN (nunca failed); conciliação encontra e completa 335ms
+   ✓ 17 — resultados da criação > timeout ANTES de criar: UNKNOWN; ausência na busca (qualquer prazo) NÃO vira `failed`; nova tentativa segue bloqueada 399ms
+   ✓ 17 — resultados da criação > busca indisponível: continua UNKNOWN (nada inventado); várias cobranças com a mesma referência: não escolhe, audita 346ms
+   ✓ 17 — resultados da criação > situação na criação pending → pedido awaiting_payment 310ms
+   ✓ 17 — resultados da criação > situação na criação approved → pedido paid 393ms
+   ✓ 17 — resultados da criação > situação na criação rejected → pedido awaiting_payment 319ms
+   ✓ 17 — resultados da criação > cobrança expirada/cancelada no gateway (webhook) encerra a tentativa; o pedido aceita NOVA cobrança (nova chave) 498ms
+   ✓ cobrança TARDIA (aparece no gateway depois de a tentativa virar `failed`) > sem outra tentativa viva: o webhook liga a cobrança tardia à tentativa dona da referência (nada fica sem dono) 422ms
+   ✓ cobrança TARDIA (aparece no gateway depois de a tentativa virar `failed`) > com OUTRA tentativa viva: o banco barra duas vivas; conflito auditado para revisão manual; a tentativa nova fica intacta 566ms
+   ✓ cobrança TARDIA (aparece no gateway depois de a tentativa virar `failed`) > revisão PR #4: cobrança tardia APROVADA em pedido já pago por outra tentativa que deixou de ser viva (estorno parcial) → exceção visível, nunca dinheiro a mais silencioso 784ms
+   ✓ 9 — duplicidade e concorrência > 10 requisições simultâneas (clique duplo, duas abas): 1 tentativa, 1 chamada ao gateway 477ms
+   ✓ 9 — duplicidade e concorrência > 10 simultâneas com a resposta PERDIDA: 1 tentativa, 1 cobrança 390ms
+   ✓ 8/15 — webhook e janelas de queda > B) webhook chega ANTES da resposta: converge para UM pagamento; a resposta tardia não duplica efeitos nem estoque 489ms
+   ✓ 8/15 — webhook e janelas de queda > webhook DEPOIS da resposta: só atualiza a situação (nada de novo anexo) 442ms
+   ✓ 8/15 — webhook e janelas de queda > A) tentativa gravada e o processo caiu ANTES de o gateway criar: `requesting` preso → job → UNKNOWN; ausência NUNCA vira `failed` 425ms
+   ✓ 8/15 — webhook e janelas de queda > B) gateway CRIOU e o processo caiu antes de receber a resposta: `requesting` preso → o job encontra e completa 363ms
+   ✓ 8/15 — webhook e janelas de queda > C) resposta chegou e a gravação falhou ANTES do commit (falha real do banco): `requesting` → conciliação converge, sem 2ª cobrança 400ms
+   ✓ 8/15 — webhook e janelas de queda > conciliação manual + job + cliente + webhook simultâneos: UM anexo, UMA auditoria 397ms
+   ✓ 11/13 — pedido, admin, RBAC e acesso do cliente > admin NÃO cancela pedido com cobrança de resultado desconhecido; RBAC da verificação; cliente só vê o próprio 353ms
+   ✓ 11/13 — pedido, admin, RBAC e acesso do cliente > detecção: readiness WARNING com cobrança sem confirmação; nenhum dado de cartão persistido 505ms
+   ✓ 11/13 — pedido, admin, RBAC e acesso do cliente > legado (antes da R-37): pendente sem id no gateway e sem referência própria concilia pelo nº do pedido só com UMA do mesmo valor 380ms
+   ✓ adapter REAL do Mercado Pago pelo serviço real (fetch falso) > POST com X-Idempotency-Key da tentativa e external_reference exclusivo; timeout → UNKNOWN; busca → anexa; nenhum 2º POST 466ms
+      Tests  32 passed (32)
