@@ -11,7 +11,8 @@ const page = readFileSync("src/app/(admin)/admin/pedidos/[id]/page.tsx", "utf8")
 describe("painel do pedido × orientação da sessão do Checkout Pro", () => {
   it("usa checkoutSessionAction com o status do pedido, nunca o texto do rótulo direto", () => {
     // revisão do PR #53 (MÉDIA-1): a linha também sabe se a sessão tem cobrança retida ou em disputa
-    expect(page).toMatch(/checkoutSessionAction\(cs\.state, o\.status, sessionNeedsChargeAction\(cs\.chargeObservations\)\)/);
+    // conferência do delta (MÉDIA-A): também com exceção de pagamento aberta no pedido
+    expect(page).toMatch(/checkoutSessionAction\(cs\.state, o\.status, sessionNeedsChargeAction\(cs\.chargeObservations, openExceptions\.length\)\)/);
     expect(page).not.toMatch(/L\?\.action/);
   });
   it("R-101 (b): com exceção de pagamento aberta, a tela não diz \"Nenhuma ação de pagamento disponível\" (a exceção diz o que fazer)", () => {

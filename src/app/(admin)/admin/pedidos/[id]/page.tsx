@@ -72,7 +72,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
     {cpSessions.length > 0 && <section aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className="mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
       <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
-      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status, sessionNeedsChargeAction(cs.chargeObservations));
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status, sessionNeedsChargeAction(cs.chargeObservations, openExceptions.length));
         return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
           <p><span className="font-medium">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
           {action && <p className="mt-1 text-slate-600 dark:text-slate-300">{action}</p>}

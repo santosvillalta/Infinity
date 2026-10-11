@@ -148,16 +148,19 @@ export function checkoutSessionAction(state: string, orderStatus: string, charge
   if (state === "env_mismatch") return SESSION_LINE_PAID_ENV_MISMATCH;
   return chargeAction ? SESSION_LINE_PAID_CHARGE_ACTION : SESSION_LINE_ORDER_PAID;
 }
-/** Cobrança que pede ação da equipe: RETIDA (qualquer veredito que não seja "ligada") ou com disputa aberta (revisão do PR #53). */
-export function sessionNeedsChargeAction(observations: readonly { verdict: string; disputeOpen: boolean }[]): boolean {
-  return observations.some((o) => o.verdict !== "linked" || o.disputeOpen);
+/**
+ * Pendência de pagamento que pede ação da equipe: cobrança RETIDA (qualquer veredito que não seja "ligada"), com disputa
+ * aberta (revisão do PR #53) ou exceção de pagamento ABERTA no pedido — 2ª aprovação, pago sem estoque (conferência do delta).
+ */
+export function sessionNeedsChargeAction(observations: readonly { verdict: string; disputeOpen: boolean }[], openExceptions = 0): boolean {
+  return openExceptions > 0 || observations.some((o) => o.verdict !== "linked" || o.disputeOpen);
 }
 const SESSION_LINE_ORDER_PAID = "Pedido já pago: esta sessão não exige ação.";
-const SESSION_LINE_PAID_CHARGE_ACTION = "Pedido já pago, mas esta sessão tem cobrança retida ou em disputa: siga a orientação de cada cobrança abaixo; disputa se acompanha e responde no painel do Mercado Pago, dentro do prazo de lá.";
+const SESSION_LINE_PAID_CHARGE_ACTION = "Pedido já pago, mas há pendência de pagamento (cobrança retida, em disputa ou aviso de exceção): siga a orientação de cada uma abaixo; disputa se acompanha e responde no painel do Mercado Pago, dentro do prazo de lá.";
 const SESSION_LINE_PAID_ENV_MISMATCH = "Pedido já pago, mas esta sessão não confere com a conta/ambiente configurados: revise a configuração e o painel do Mercado Pago, e siga a orientação de cada cobrança abaixo.";
 const SESSION_LINE_ORDER_CANCELLED = "Pedido cancelado: pagamento que chegar por esta sessão aparece neste pedido (como exceção ou como cobrança retida), com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago.";
 /** Cobrança ligada ao pedido com disputa aberta (contestação/mediação): nada é decidido aqui (revisão do PR #53). */
-export const CHECKOUT_CHARGE_DISPUTE_ACTION = "Disputa aberta no Mercado Pago: acompanhe e responda pelo painel do Mercado Pago, dentro do prazo de lá (disputa sem resposta pode virar perda do valor). Nada é decidido nem estornado aqui.";
+export const CHECKOUT_CHARGE_DISPUTE_ACTION = "Disputa aberta no Mercado Pago: acompanhe e responda pelo painel do Mercado Pago, dentro do prazo de lá (disputa sem resposta pode virar perda do valor). Antes de devolver por fora, confira se a disputa já devolve o valor ao comprador (não devolva duas vezes). Nada é decidido nem estornado aqui.";
 /** Rótulos do painel (cobrança observada). */
 export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; action?: string }> = {
   linked: { title: "ligada ao pedido" },
@@ -167,7 +170,7 @@ export const CHECKOUT_CHARGE_VERDICT_LABEL: Record<string, { title: string; acti
   held_currency: { title: "RETIDA — moeda diferente de BRL", action: "Confira no painel do Mercado Pago. Nada foi aplicado ao pedido." },
   // R-101 (a): não existe registro manual de pagamento no pedido (CHECKOUT_PRO.md §9.1) — o texto não o promete
   // revisão do PR #53 (MÉDIA-2): não existe "aceitar" — a cobrança retida nunca paga o pedido
-  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida). Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7) e devolva por lá. Sem a devolução, o dinheiro fica retido." },
-  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento). Confira no painel do Mercado Pago e devolva por lá. Sem a devolução, o dinheiro fica retido." },
+  held_amount: { title: "RETIDA — valor diferente do pedido", action: "Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida). Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7); se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido." },
+  held_method: { title: "RETIDA — meio de pagamento não aceito", action: "Pago com meio fora de cartão de crédito/Pix (K8). Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento). Confira no painel do Mercado Pago; se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido." },
   held_conflict: { title: "RETIDA — id já ligado a outro pagamento", action: "Conflito de identidade: revise antes de qualquer ação. Nada foi aplicado." },
 };

@@ -18,7 +18,7 @@ import * as CC from "@/modules/payments/checkout-charges.service";
 import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, cancelOrder, CHECKOUT_CHARGE_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
 import { runReadiness } from "@/modules/ops/readiness";
-import { CHECKOUT_CHARGE_VERDICT_LABEL, CHECKOUT_SESSION_STATES, CHECKOUT_SESSION_STATE_LABEL, VERIFY_SESSION_BUTTON, checkoutProConfig, checkoutSessionAction } from "@config/checkout-pro";
+import { CHECKOUT_CHARGE_VERDICT_LABEL, CHECKOUT_SESSION_STATES, CHECKOUT_SESSION_STATE_LABEL, VERIFY_SESSION_BUTTON, checkoutProConfig, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { PAYMENT_EXCEPTION_LABEL } from "@config/payments";
 import { getStock } from "@/modules/inventory/inventory.service";
 
@@ -409,6 +409,29 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
       expect(checkoutSessionAction(st, "refunded"), st).toBeUndefined();                  // nada decidido: o painel não inventa
     }
     expect(checkoutSessionAction("estado-desconhecido", "awaiting_payment")).toBeUndefined();
+  });
+  it("conferência do delta do PR #53 (MÉDIA-A): pedido pago com exceção ABERTA (2ª aprovação; Pix tardio sem estoque) — a linha da sessão não diz \"não exige ação\"", async () => {
+    // a mesma conta que o painel faz: sessão + cobranças observadas + exceções abertas do pedido
+    const line = async (orderId: string, sessionId: string) => {
+      const s = await db.checkoutSession.findUniqueOrThrow({ where: { id: sessionId }, select: { state: true, chargeObservations: { select: { verdict: true, disputeOpen: true } } } });
+      const open = (await exceptions(orderId)).filter((e) => e.status === "open").length;
+      return checkoutSessionAction(s.state, (await orderOf(orderId)).status, sessionNeedsChargeAction(s.chargeObservations, open))!;
+    };
+    const dupla = await opened();
+    await webhook(fake.pay(dupla.pref, { method: "card" })); await webhook(fake.pay(dupla.pref, { method: "pix" }));
+    expect((await exceptions(dupla.orderId)).map((e) => e.kind)).toEqual(["unmatched_provider_payment"]);
+    expect(await line(dupla.orderId, dupla.sessionId)).not.toMatch(/não exige ação/);
+    const tardio = await opened();
+    await db.stockReservation.updateMany({ where: { orderId: tardio.orderId }, data: { status: "released" } });
+    const avail = (await getStock(ctx.productId)).available;
+    await db.inventoryMovement.create({ data: { productId: ctx.productId, type: "out", quantity: -avail } });
+    try {
+      await CS.markElapsedCheckoutSessions(later(31));
+      await webhook(fake.pay(tardio.pref, { method: "pix" }));
+      expect((await exceptions(tardio.orderId)).map((e) => e.kind)).toEqual(["paid_without_stock"]);
+      expect((await orderOf(tardio.orderId)).status).toBe("paid");
+      expect(await line(tardio.orderId, tardio.sessionId)).not.toMatch(/não exige ação/);
+    } finally { await db.inventoryMovement.create({ data: { productId: ctx.productId, type: "in_", quantity: avail } }); }
   });
   it("R-101 (a): cobrança retida por VALOR ou por MEIO não promete registro manual; manda conferir e devolver no painel do Mercado Pago", () => {
     for (const v of ["held_amount", "held_method"] as const) {

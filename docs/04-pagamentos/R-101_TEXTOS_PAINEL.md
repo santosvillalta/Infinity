@@ -90,3 +90,19 @@ Escrito antes da correção. Os testes novos falham no código revisado (`docs/e
 - **Fica registrado como risco (R-110, LOW)**, fora do escopo, com resíduos que já existiam:
   - a cobrança retida nunca sai da prontidão, mesmo depois de devolvida no Mercado Pago;
   - a prontidão fala em "prazo vencido em pedido aguardando/cancelado", mas conta só os aguardando.
+
+## Conferência do delta (SHA `7738bee`) e correções
+A conferência (Opus 5.5, revisor + financeira) deu **CORREÇÃO OBRIGATÓRIA**: 1 MÉDIA e 5 BAIXA, nenhuma BLOQUEANTE ou ALTA.
+Escrito antes da correção. Os testes novos falham no `7738bee` (`docs/evidence/r101/delta-before.log`).
+
+| Achado | Correção |
+|---|---|
+| **MÉDIA-A:** o pedido pago com **exceção aberta** ainda lia "esta sessão não exige ação". Acontece em dois casos: a segunda aprovação pelo mesmo link (`unmatched_provider_payment`) e o Pix tardio sem estoque (`paid_without_stock`). | `sessionNeedsChargeAction(cobranças, exceçõesAbertas)`: a exceção de pagamento aberta no pedido também conta como pendência. O texto passa a citar os três casos: **"Pedido já pago, mas há pendência de pagamento (cobrança retida, em disputa ou aviso de exceção): siga a orientação de cada uma abaixo…"**. Há teste de banco nos dois estados reais. |
+| **BAIXA-B:** "sem a devolução, o dinheiro fica retido" supõe cobrança aprovada, mas a retida também pode estar recusada ou pendente. | "…**se estiver aprovada, devolva por lá** — sem a devolução, o dinheiro fica retido." |
+| **BAIXA-C:** a mesma cobrança com disputa e com orientação de devolver. | O texto da disputa acrescenta: "Antes de devolver por fora, confira se a disputa já devolve o valor ao comprador (não devolva duas vezes)". O comportamento real só a homologação prova (K4). |
+| **BAIXA-D:** o §9.2 manda devolver toda retida; os rótulos de conta, ambiente e moeda não dizem isso. | Anotado no **R-110 (c)**. |
+| **BAIXA-E:** o R-110 estava sob o título das revisões do PR #38. | Seção própria no registro. |
+| **BAIXA-F:** a asserção negativa do "aceitar" era frouxa. | Nenhum "aceit…" além de "não há como aceitá-la aqui". |
+
+- **Impacto e rollback:** iguais aos da rodada anterior. Só texto e condição de exibição; reverter o commit.
+- **Capturas novas:** o pedido pago com a segunda aprovação (exceção aberta) e os textos ajustados.

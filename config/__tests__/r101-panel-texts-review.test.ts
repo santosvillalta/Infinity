@@ -24,7 +24,8 @@ describe("MÉDIA-1 — pedido pago só lê \"não exige ação\" quando não há
     for (const st of VIVA) for (const os of PAGO) {
       const a = checkoutSessionAction(st, os, true)!;
       expect(a, `${st}/${os}`).not.toMatch(/não exige ação/);
-      expect(a, `${st}/${os}`).toMatch(/siga a orientação de cada cobrança abaixo/);
+      expect(a, `${st}/${os}`).toMatch(/siga a orientação de cada uma abaixo/);
+      expect(a, `${st}/${os}`).toMatch(/aviso de exceção/);                                  // conferência do delta (MÉDIA-A)
       expect(a, `${st}/${os}`).toMatch(/disputa/i);
       expect(a, `${st}/${os}`).not.toMatch(/cancele|refaça|pedido novo/i);
     }
@@ -44,11 +45,15 @@ describe("MÉDIA-1 — pedido pago só lê \"não exige ação\" quando não há
     for (const v of Object.keys(CHECKOUT_CHARGE_VERDICT_LABEL).filter((k) => k !== "linked")) {
       expect(sessionNeedsChargeAction([{ verdict: "linked", disputeOpen: false }, { verdict: v, disputeOpen: false }]), v).toBe(true);
     }
+    // conferência do delta (MÉDIA-A): exceção de pagamento ABERTA no pedido (2ª aprovação, pago sem estoque) também é pendência
+    expect(sessionNeedsChargeAction([{ verdict: "linked", disputeOpen: false }], 1)).toBe(true);
+    expect(sessionNeedsChargeAction([{ verdict: "linked", disputeOpen: false }], 0)).toBe(false);
   });
   it("disputa em cobrança ligada ao pedido tem orientação (acompanhar e responder no Mercado Pago, no prazo); não manda estornar aqui", () => {
     expect(CHECKOUT_CHARGE_DISPUTE_ACTION).toMatch(/painel do Mercado Pago/);
     expect(CHECKOUT_CHARGE_DISPUTE_ACTION).toMatch(/prazo/);
     expect(CHECKOUT_CHARGE_DISPUTE_ACTION).not.toMatch(/estorne|cancele/i);
+    expect(CHECKOUT_CHARGE_DISPUTE_ACTION).toMatch(/não devolva duas vezes/);             // conferência do delta (BAIXA-C)
   });
 });
 
@@ -56,11 +61,11 @@ describe("MÉDIA-2 — cobrança retida por valor ou meio: sem \"aceitar\"", () 
   it("diz que a cobrança não paga o pedido, que não há como aceitá-la e o que acontece sem a devolução", () => {
     for (const v of ["held_amount", "held_method"] as const) {
       const a = CHECKOUT_CHARGE_VERDICT_LABEL[v]!.action!;
-      expect(a, v).not.toMatch(/se não for aceitar/i);
+      expect(a.replace("não há como aceitá-la aqui", ""), v).not.toMatch(/aceit/i);          // conferência do delta (BAIXA-F): nenhum outro "aceitar"
       expect(a, v).toMatch(/não paga o pedido/);
       expect(a, v).toMatch(/não há como aceitá-la aqui/);
       expect(a, v).toMatch(/devolva por lá/);
-      expect(a, v).toMatch(/Sem a devolução, o dinheiro fica retido/);
+      expect(a, v).toMatch(/se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido/);   // BAIXA-B: só a aprovada tem dinheiro
       expect(a, v).toMatch(/não existe registro manual de pagamento/);
     }
   });
