@@ -14,7 +14,7 @@ import * as CS from "@/modules/payments/checkout-sessions.service";
 import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, CHECKOUT_CHARGE_FULFILLMENT_BLOCK, REFUND_FULFILLMENT_BLOCK, orderMoneyAttention } from "@/modules/orders/orders.service";
 import { orderNextStep } from "@/modules/orders/next-step";
-import type { SessionUser } from "@/modules/auth/rbac";
+import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 
 const A = { id: "", email: "rui.topo@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -101,6 +101,30 @@ describe("topo do pedido × pendências de dinheiro (mesmos predicados do servi�
     expect(await orderMoneyAttention(admin, o.orderId)).toEqual({ heldCharge: false, chargeBlock: null, refundBlock: null, refundUnconfirmed: false });
     expect(await topOf(o.orderId)).toEqual({ label: "Separar e preparar", target: "situacao" });
     const semPermissao: SessionUser = { ...admin, id: "00000000-0000-4000-8000-000000000499", permissions: [] };
-    await expect(orderMoneyAttention(semPermissao, o.orderId)).rejects.toThrow();
+    await expect(orderMoneyAttention(semPermissao, o.orderId)).rejects.toBeInstanceOf(ForbiddenError);   // baixos parte 3, BAIXA-F do #54
+  });
+});
+
+describe("baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento", () => {
+  it("com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois", async () => {
+    const o = await opened();
+    await webhook(fake.pay(o.pref));
+    const [p] = await charges(o.orderId);
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let signal!: () => void; const locked = new Promise<void>((r) => { signal = r; });
+    const holder = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${p.id}::uuid FOR UPDATE`;   // ex.: uma transação longa ou parada
+      signal(); await gate;
+    }, { timeout: 30_000, maxWait: 10_000 });
+    await locked;
+    let outcome: string;
+    try {
+      outcome = await Promise.race([
+        orderMoneyAttention(admin, o.orderId).then(() => "abriu", () => "falhou"),
+        new Promise<string>((r) => setTimeout(() => r("esperando"), 8_000)),
+      ]);
+    } finally { release(); await holder; }
+    expect(outcome).toBe("falhou");                                                        // antes: "esperando" (sem limite)
+    expect(await orderMoneyAttention(admin, o.orderId)).toMatchObject({ refundBlock: null, heldCharge: false });   // liberada: abre
   });
 });
