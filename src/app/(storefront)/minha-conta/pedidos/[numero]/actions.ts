@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { currentCustomer } from "@/lib/customer-session";
 import { createAfterSalesRequest } from "@/modules/after-sales/after-sales.service";
+import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 
@@ -22,6 +23,11 @@ export async function requestAfterSalesAction(input: { orderNumber: string; type
       try { await recordServerEvent(await analyticsContext({ create: false }), { type: "after_sales_submitted", meta: { type: String(input.type), reason: String(input.reason) } }); } catch { /* não bloqueia */ }
     }
     revalidatePath(`/minha-conta/pedidos/${input.orderNumber}`);
+    // R-103: desistência com o pedido a caminho → o texto definido; demais casos, a mensagem de sempre (no componente)
+    if (r.beforeDelivery) {
+      const next = afterSalesNextStep("return", { whatsappUrl: null, email: null, supportUrl: "" }, false, true).next;
+      return { ok: true, existing: r.status === "existing", message: r.status === "existing" ? `Você já tinha uma desistência registrada — ela continua valendo. ${next}` : `${next} A confirmação vai para o seu e-mail.` };
+    }
     return { ok: true, existing: r.status === "existing" };
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, error: "Confira as opções escolhidas." };

@@ -16,9 +16,9 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import { audit } from "@/modules/audit/audit.service";
 import { sendAfterSalesEmail } from "@/modules/notifications/notifications.service";
-import { ACTIVE_AFTER_SALES, AFTER_SALES_STATUSES, AFTER_SALES_TRANSITIONS, AFTER_SALES_TYPES, afterSalesConfig, reasonLabel, REASONS, STATUS_PUBLIC, TYPE_LABEL,
+import { ACTIVE_AFTER_SALES, AFTER_SALES_STATUSES, AFTER_SALES_TRANSITIONS, AFTER_SALES_TYPES, afterSalesConfig, reasonLabel, REASONS, STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT,
   type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
-import { canRequest, publicHistory, withdrawalWindow } from "./after-sales-model";
+import { canRequest, publicHistory, requestedBeforeDelivery, withdrawalWindow } from "./after-sales-model";
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { getReturnForCustomer } from "@/modules/returns/returns.service";
 import { returnView } from "@/modules/returns/return-view";
@@ -36,7 +36,8 @@ const createSchema = z.object({
   details: z.string().max(2000).optional().transform((v) => (v ? clean(v).slice(0, afterSalesConfig.detailsMax) || null : null)),
 }).strict();   // .strict(): status, aprovado, reembolso, estoque, nota interna… vindos do navegador = erro
 
-export type CreateResult = { status: "created" | "existing"; id: string };
+/** `beforeDelivery` (R-103): devolução pedida com o pedido a caminho (a tela e o e-mail usam o texto da desistência). */
+export type CreateResult = { status: "created" | "existing"; id: string; beforeDelivery: boolean };
 /** De onde veio a solicitação: a conta (sessão) ou a permissão do pedido (R-71 — navegador da compra ou consulta com código). */
 export type AfterSalesVia = "account" | "order_link";
 
@@ -53,16 +54,18 @@ export async function createAfterSalesRequest(customerId: string, raw: unknown, 
       tx.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: "desc" }, select: { status: true, deliveredAt: true } }),
       tx.afterSalesRequest.findMany({ where: { orderId: o.id, status: { in: [...ACTIVE_AFTER_SALES] } }, select: { id: true, type: true, status: true } }),
     ]);
+    const e0 = canRequest(i.type, { status: o.status as never, shipmentStatus: shipment?.status ?? null, deliveredAt: shipment?.deliveredAt ?? o.delivered_at, active: [] });
     const same = active.find((a) => a.type === i.type);
-    if (same) return { status: "existing" as const, id: same.id };                      // idempotente: não cria outra
+    if (same) return { status: "existing" as const, id: same.id, beforeDelivery: !!e0.beforeDelivery };   // idempotente: não cria outra
     const e = canRequest(i.type, { status: o.status as never, shipmentStatus: shipment?.status ?? null, deliveredAt: shipment?.deliveredAt ?? o.delivered_at, active });
     if (!e.allowed) throw new ConflictError(e.reason ?? "Não é possível solicitar agora.", "type");
+    if (e.beforeDelivery && !(WITHDRAW_IN_TRANSIT.reasons as readonly string[]).includes(i.reason)) throw new ValidationError("Escolha um motivo da lista.", "reason");
     if (!limiter.hit(`pos-venda:${customerId}`).allowed) throw new ValidationError("Muitas solicitações seguidas. Tente de novo mais tarde ou fale com o atendimento.", "type");
     try {
       const created = await tx.afterSalesRequest.create({ data: { orderId: o.id, customerId, type: i.type, reason: i.reason, details: i.details }, select: { id: true } });
       await audit({ actorType: "customer", actorId: customerId, action: "after_sales.created", entityType: "after_sales_request", entityId: created.id,
         before: { exists: false }, after: { orderId: o.id, type: i.type, reason: i.reason, hasDetails: !!i.details, orderStatus: o.status, via } }, tx);
-      return { status: "created" as const, id: created.id };
+      return { status: "created" as const, id: created.id, beforeDelivery: !!e.beforeDelivery };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new ConflictError("DUP", "type");
       throw err;
@@ -70,8 +73,9 @@ export async function createAfterSalesRequest(customerId: string, raw: unknown, 
   }).catch(async (err) => {
     // corrida entre dois envios: o índice único barrou o segundo → devolve a que já existe
     if (err instanceof ConflictError && err.message === "DUP") {
-      const ex = await db.afterSalesRequest.findFirst({ where: { customerId, type: i.type, status: { in: [...ACTIVE_AFTER_SALES] }, order: { number: BigInt(i.orderNumber) } }, select: { id: true } });
-      if (ex) return { status: "existing" as const, id: ex.id };
+      const ex = await db.afterSalesRequest.findFirst({ where: { customerId, type: i.type, status: { in: [...ACTIVE_AFTER_SALES] }, order: { number: BigInt(i.orderNumber) } },
+        select: { id: true, type: true, createdAt: true, order: { select: { deliveredAt: true } } } });
+      if (ex) return { status: "existing" as const, id: ex.id, beforeDelivery: requestedBeforeDelivery(ex.type, ex.createdAt, ex.order.deliveredAt) };
     }
     throw err;
   });
@@ -179,6 +183,8 @@ export async function listAfterSales(user: SessionUser, raw: unknown) {
     items: rows.map(({ order: { payments, ...order }, ...r }) => ({ ...r, needsAction: needsAction(r), returnStatus: r.returnCase?.status ?? null,
       // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo
       withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, order.deliveredAt, r.reason),
+      // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
+      beforeDelivery: requestedBeforeDelivery(r.type, r.createdAt, order.deliveredAt),
       // "estornar logo" só com dinheiro na loja: pagamento aprovado (inclusive em pedido cancelado com pagamento tardio)
       paid: payments.length > 0,
       order: { ...order, number: String(order.number), customerName: String((order.customerSnapshot as { name?: string }).name ?? "") } })) };
@@ -199,6 +205,7 @@ export async function getAfterSales(user: SessionUser, id: string) {
   return { ...r, order: { ...r.order, number: String(r.order.number) },
     // R-87 (d): arrependimento em 7 dias ainda aberto → destacar para a equipe estornar logo (sem automação de estorno)
     withdrawal: (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && withdrawalWindow(r.type, r.createdAt, r.order.deliveredAt, r.reason),
+    beforeDelivery: requestedBeforeDelivery(r.type, r.createdAt, r.order.deliveredAt),
     paid,
     history: history.map((h) => ({ ...h, actorName: h.actorType === "customer" ? "Cliente" : h.actorId ? actors.get(h.actorId) ?? "—" : "Sistema" })) };
 }

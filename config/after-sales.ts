@@ -27,7 +27,24 @@ export const TYPE_LABEL: Record<AfterSalesType, string> = { cancel: "Cancelament
 export const WITHDRAWAL_BADGE = "Arrependimento (7 dias) — estornar logo";
 /** Mesmo destaque quando não há pagamento aprovado no pedido (nada a estornar — revisão do PR #38; decidido pelo PAGAMENTO). */
 export const WITHDRAWAL_BADGE_UNPAID = "Arrependimento (7 dias)";
-export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao aprovar, devolva o valor integral sem demora (no Checkout Pro, pelo painel do Mercado Pago). Nada é estornado automaticamente.";
+export const WITHDRAWAL_HINT = "Pedido dentro do prazo de arrependimento: ao aprovar, devolva o valor integral, inclusive o frete pago na compra, sem demora (no Checkout Pro, pelo painel do Mercado Pago). O frete de volta é da loja. Nada é estornado automaticamente.";
+
+/**
+ * R-103 (decisões da coordenação, 11/10/2026): desistir pelo site com o pedido A CAMINHO — vira devolução "pedida antes da
+ * entrega". O texto ao cliente NÃO promete "recusar a entrega" (transportadora indefinida; recusar pode gerar custo).
+ */
+export const WITHDRAW_IN_TRANSIT = {
+  button: "Desistir da compra",
+  title: "Desistir da compra",
+  intro: "O pedido já está a caminho. Você pode desistir agora: quando ele chegar, é só devolvê-lo sem custo — a equipe envia as instruções por e-mail.",
+  next: "Registramos sua desistência. Quando o pedido chegar, você pode devolvê-lo sem custo; a equipe envia as instruções por e-mail. O valor é devolvido integralmente depois que o produto voltar.",
+  emailType: "Desistência (devolução)",
+  badge: "Pedida antes da entrega",
+  teamNote: "O cliente desistiu com o pedido a caminho. Se for possível, tente interceptar ou recusar a entrega com a transportadora; se não, autorize a devolução quando o pedido chegar.",
+  cancelPosted: "O pedido já foi postado: use “Desistir da compra”.",
+  /** Motivos de DESISTÊNCIA antes de receber: sem "chegou danificado"/"recebi um produto diferente" (só depois de receber) nem troca (não é desistência). */
+  reasons: ["changed_mind", "incompatible", "other"],
+} as const;
 
 /** O que o CLIENTE lê (sem nota interna). */
 export const STATUS_PUBLIC: Record<AfterSalesStatus, { label: string; hint: string }> = {

@@ -129,7 +129,7 @@ describe("R-87 — pós-venda de quem comprou sem conta (pela permissão do pedi
     const owner = (await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).customerId;
     const r1 = await AS.createAfterSalesRequestFromOrderLink(grant(o.orderId), o.orderId, { type: "cancel", reason: "changed_mind" });
     const r2 = await AS.createAfterSalesRequestFromOrderLink(grant(o.orderId), o.orderId, { type: "cancel", reason: "changed_mind" });
-    expect(r1.status).toBe("created"); expect(r2).toEqual({ status: "existing", id: r1.id });
+    expect(r1.status).toBe("created"); expect(r2).toMatchObject({ status: "existing", id: r1.id });
     const req = await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r1.id } });
     expect(req).toMatchObject({ orderId: o.orderId, customerId: owner, type: "cancel", details: null });
     const log = await db.auditLog.findFirstOrThrow({ where: { action: "after_sales.created", entityId: r1.id } });

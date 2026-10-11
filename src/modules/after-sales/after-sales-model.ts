@@ -2,9 +2,10 @@
  * Regras PURAS de pós-venda (24B.3) — elegibilidade e apresentação. Mesma função para a tela e para o servidor
  * (que reavalia dentro da transação com o pedido travado). Não inventa política: só diz QUANDO dá para PEDIR.
  *  - cancelamento: pedido ainda não saiu (aguardando pagamento, pago ou em preparação, e sem envio postado);
- *  - devolução: pedido entregue. Qualquer prazo é informativo — a decisão é de uma pessoa, na análise.
+ *  - devolução: pedido entregue, ou A CAMINHO (R-103: desistência pelo site antes da entrega, `beforeDelivery`). Qualquer prazo é
+ *    informativo — a decisão é de uma pessoa, na análise.
  */
-import { ACTIVE_AFTER_SALES, afterSalesConfig, STATUS_PUBLIC, TRACKING_LINKS, TYPE_LABEL, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { ACTIVE_AFTER_SALES, afterSalesConfig, STATUS_PUBLIC, TRACKING_LINKS, TYPE_LABEL, WITHDRAW_IN_TRANSIT, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { toCivilDate } from "@/lib/dates";
 
 export type EligibilityInput = {
@@ -12,18 +13,27 @@ export type EligibilityInput = {
   shipmentStatus: string | null; deliveredAt: Date | null;
   active: { type: string; status: string }[];
 };
-export type Eligibility = { allowed: boolean; reason: string | null; note?: string };
+/** `beforeDelivery` (R-103): devolução pedida com o pedido a caminho — a tela mostra "Desistir da compra". */
+export type Eligibility = { allowed: boolean; reason: string | null; note?: string; beforeDelivery?: boolean };
 
 const NOT_SHIPPED = ["pending", "label_created"];
+/** Envio que não chega ao cliente (devolvido ao remetente, extraviado): o atendimento cuida — sem desistência pelo site. */
+const NOT_ARRIVING = ["returned", "lost"];
+/** R-103: a caminho = postado/em trânsito (ou pedido "enviado"), ainda não entregue e não perdido. */
+const inTransit = (o: EligibilityInput) => o.status !== "delivered" && o.shipmentStatus !== "delivered" && !NOT_ARRIVING.includes(o.shipmentStatus ?? "")
+  && (o.status === "shipped" || (!!o.shipmentStatus && !NOT_SHIPPED.includes(o.shipmentStatus)));
 
 export function canRequest(type: AfterSalesType, o: EligibilityInput, now = new Date()): Eligibility {
   if (o.active.some((a) => a.type === type && (ACTIVE_AFTER_SALES as readonly string[]).includes(a.status)))
     return { allowed: false, reason: `Já existe uma solicitação de ${TYPE_LABEL[type].toLowerCase()} em andamento para este pedido.` };
   if (type === "cancel") {
+    if (inTransit(o)) return { allowed: false, reason: WITHDRAW_IN_TRANSIT.cancelPosted };
     if (!["awaiting_payment", "paid", "preparing"].includes(o.status)) return { allowed: false, reason: "O pedido já foi enviado, entregue ou encerrado. Fale com o atendimento." };
     if (o.shipmentStatus && !NOT_SHIPPED.includes(o.shipmentStatus)) return { allowed: false, reason: "O pedido já foi postado. Fale com o atendimento." };
     return { allowed: true, reason: null };
   }
+  // R-103 (lei: a desistência pode vir antes do recebimento, pelo site): a caminho → devolução "pedida antes da entrega"
+  if (inTransit(o)) return { allowed: true, reason: null, beforeDelivery: true };
   if (o.status !== "delivered" && o.shipmentStatus !== "delivered") return { allowed: false, reason: "A devolução pode ser solicitada depois que o pedido é entregue." };
   const days = o.deliveredAt ? Math.floor((now.getTime() - o.deliveredAt.getTime()) / 86_400_000) : null;
   return { allowed: true, reason: null,
@@ -45,13 +55,20 @@ export function withdrawalWindow(type: string, createdAt: Date, deliveredAt: Dat
   return day(createdAt) - day(deliveredAt) <= afterSalesConfig.withdrawalDays * 86_400_000;
 }
 
+/** R-103: devolução criada antes da entrega (pedido ainda não entregue, ou criada antes da data de entrega). Derivado — sem coluna. */
+export function requestedBeforeDelivery(type: string, createdAt: Date, deliveredAt: Date | null): boolean {
+  return type === "return" && (!deliveredAt || createdAt.getTime() < deliveredAt.getTime());
+}
+
 export type AfterSalesChannels = { whatsappUrl: string | null; email: string | null; supportUrl: string };
 /**
  * R-87, condição (c): confirmação = "recebida" + PRÓXIMO PASSO; na devolução, de onde mandar fotos (nunca obrigatórias). Só
  * canais configurados: sem WhatsApp, cita o e-mail da loja ou a página de Atendimento — nunca um link vazio. `withUrls`:
  * e-mail (endereços por extenso); a tela usa o texto sem endereço (o botão do WhatsApp e o rodapé já estão na página).
  */
-export function afterSalesNextStep(type: string, ch: AfterSalesChannels, withUrls: boolean): { next: string; photos: string | null } {
+export function afterSalesNextStep(type: string, ch: AfterSalesChannels, withUrls: boolean, beforeDelivery = false): { next: string; photos: string | null } {
+  // R-103: desistência com o pedido a caminho — o texto definido pela coordenação; sem fotos (nada chegou ainda)
+  if (type === "return" && beforeDelivery) return { next: WITHDRAW_IN_TRANSIT.next, photos: null };
   const next = type === "cancel"
     ? "Próximo passo: nossa equipe analisa a solicitação e responde por e-mail. Nada é cancelado ou estornado antes disso."
     : "Próximo passo: nossa equipe analisa a solicitação e manda as instruções por e-mail. Não envie o produto antes disso.";

@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Headset, Loader2, Mail, MessageCircle, RotateCcw, Truck, XCircle } from "lucide-react";
 import { requestAfterSalesAction, type AfterSalesState } from "@/app/(storefront)/minha-conta/pedidos/[numero]/actions";
 import { sendAnalytics } from "../track-event";
+import { WITHDRAW_IN_TRANSIT } from "@config/after-sales";
 
 /**
  * Pós-venda do cliente (24B.3) — componentes de interação. Recebem só DTOs do servidor. Nada aqui altera pedido,
  * pagamento, envio ou estoque: a solicitação vai para análise. Status sempre com texto + ícone (nunca só cor).
  */
 type Reason = { code: string; label: string };
-type Elig = { allowed: boolean; reason: string | null; note?: string };
+type Elig = { allowed: boolean; reason: string | null; note?: string; beforeDelivery?: boolean };
 
 type Submit = (input: { orderNumber: string; type: string; reason: string; details?: string }) => Promise<AfterSalesState>;
 /** `submit`: a action da conta (padrão) ou a da página do pedido (R-87: quem comprou sem conta, pela permissão do pedido). */
@@ -28,18 +29,19 @@ export function AfterSalesActions({ orderNumber, cancel, ret, reasons, submit: s
     else setMsg({ ok: false, text: r.error });
   });
   const kind = open === "cancel" ? "cancelamento" : "devolução";
+  const withdraw = open === "return" && !!ret.beforeDelivery;   // R-103: pedido a caminho
   return (<div>
     <div aria-live="polite" className="empty:hidden">{msg && <p role={msg.ok ? "status" : "alert"} className={`mb-3 rounded-xl px-3.5 py-2.5 text-sm ${msg.ok ? "bg-st-soft" : "bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100"}`}>{msg.text}</p>}</div>
     {!open && <div className="flex flex-wrap gap-2">
       {cancel.allowed && <button type="button" onClick={() => { setOpen("cancel"); setReason(""); setMsg(null); }} className="st-btn st-btn-secondary min-h-11 text-sm"><XCircle className="h-4 w-4" aria-hidden />Solicitar cancelamento</button>}
-      {ret.allowed && <button type="button" onClick={() => { setOpen("return"); setReason(""); setMsg(null); }} className="st-btn st-btn-secondary min-h-11 text-sm"><RotateCcw className="h-4 w-4" aria-hidden />Solicitar devolução</button>}
+      {ret.allowed && <button type="button" onClick={() => { setOpen("return"); setReason(""); setMsg(null); }} className="st-btn st-btn-secondary min-h-11 text-sm"><RotateCcw className="h-4 w-4" aria-hidden />{ret.beforeDelivery ? WITHDRAW_IN_TRANSIT.button : "Solicitar devolução"}</button>}
     </div>}
     {open && <form onSubmit={(e) => { e.preventDefault(); if (reason) submit(); }} className="rounded-xl border border-st-line p-4" aria-labelledby={`${fid}-t`}>
-      <h3 id={`${fid}-t`} className="font-semibold">Solicitar {kind}</h3>
-      <p className="mt-1 text-sm text-st-muted">A solicitação vai para análise da nossa equipe. {open === "cancel" ? "Nada é cancelado ou estornado automaticamente." : "Não envie o produto antes de receber as instruções por e-mail."}</p>
+      <h3 id={`${fid}-t`} className="font-semibold">{withdraw ? WITHDRAW_IN_TRANSIT.title : `Solicitar ${kind}`}</h3>
+      <p className="mt-1 text-sm text-st-muted">{withdraw ? WITHDRAW_IN_TRANSIT.intro : <>A solicitação vai para análise da nossa equipe. {open === "cancel" ? "Nada é cancelado ou estornado automaticamente." : "Não envie o produto antes de receber as instruções por e-mail."}</>}</p>
       {open === "return" && ret.note && <p className="mt-2 rounded-lg bg-st-soft px-3 py-2 text-sm">{ret.note}</p>}
       <fieldset className="mt-3"><legend className="text-sm font-medium">Motivo</legend>
-        <div className="mt-2 grid gap-1">{reasons[open].map((r) => (<label key={r.code} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-st-soft">
+        <div className="mt-2 grid gap-1">{reasons[open].filter((r) => !withdraw || (WITHDRAW_IN_TRANSIT.reasons as readonly string[]).includes(r.code)).map((r) => (<label key={r.code} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-st-soft">
           <input type="radio" name="reason" value={r.code} checked={reason === r.code} onChange={() => setReason(r.code)} className="h-4 w-4" />{r.label}</label>))}</div>
       </fieldset>
       <label className="mt-3 block text-sm font-medium" htmlFor={`${fid}-d`}>Quer contar mais? <span className="font-normal text-st-muted">(opcional)</span></label>

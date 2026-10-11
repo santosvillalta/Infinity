@@ -11,7 +11,7 @@ import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/obs
 import { trackingEventsFor } from "@/modules/shipping/tracking.service";
 import { reverseLabelProviders, selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
 import { getStock } from "@/modules/inventory/inventory.service";
-import { AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, WITHDRAWAL_BADGE, WITHDRAWAL_BADGE_UNPAID, WITHDRAWAL_HINT, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, WITHDRAWAL_BADGE, WITHDRAWAL_BADGE_UNPAID, WITHDRAW_IN_TRANSIT, WITHDRAWAL_HINT, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
@@ -89,7 +89,9 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
       <div className="grid min-w-0 grid-cols-1 content-start gap-4">
         <Section title="Solicitação">
           <p className="flex flex-wrap items-center gap-2 text-sm">Situação: <Badge tone={status === "open" ? "warning" : status === "under_review" ? "info" : status === "approved" ? "success" : "neutral"}>{STATUS_PUBLIC[status].label}</Badge>
-            {r.withdrawal && <Badge tone="danger">{r.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}</p>
+            {r.withdrawal && <Badge tone="danger">{r.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}
+            {r.beforeDelivery && <Badge tone="warning">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</p>
+          {r.beforeDelivery && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300" data-testid="desistencia-a-caminho">{WITHDRAW_IN_TRANSIT.teamNote}</p>}
           {r.withdrawal && r.paid && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{WITHDRAWAL_HINT}</p>}
           <p className="mt-2 text-sm"><span className="text-slate-500">Mensagem do cliente:</span> {r.details ? <span className="whitespace-pre-wrap break-words">{r.details}</span> : <span className="text-slate-500">(não escreveu)</span>}</p>
           {r.internalNote && <p className="mt-2 text-sm"><span className="text-slate-500">Nota interna (não vai ao cliente):</span> {r.internalNote}</p>}

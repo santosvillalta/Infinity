@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { listAfterSales } from "@/modules/after-sales/after-sales.service";
-import { reasonLabel, STATUS_PUBLIC, TYPE_LABEL, WITHDRAWAL_BADGE, WITHDRAWAL_BADGE_UNPAID, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
+import { reasonLabel, STATUS_PUBLIC, TYPE_LABEL, WITHDRAWAL_BADGE, WITHDRAWAL_BADGE_UNPAID, WITHDRAW_IN_TRANSIT, type AfterSalesStatus, type AfterSalesType } from "@config/after-sales";
 import { RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { formatBRL } from "@/lib/money";
 import { PageHeader, FilterTabs, EmptyState, DataTable, THead, TH, TBody, TR, TD, Badge } from "@/components/admin/ui";
@@ -40,7 +40,8 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
           <TD label="Situação" m="wide"><span className="flex flex-wrap gap-1"><Badge tone={TONE[i.status as AfterSalesStatus]}>{STATUS_PUBLIC[i.status as AfterSalesStatus].label}</Badge>
             {i.returnStatus && <Badge tone={RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.tone ?? "neutral"}>{`Devolução: ${RETURN_STATUS_ADMIN[i.returnStatus as ReturnStatus]?.label ?? i.returnStatus}`}</Badge>}
             {i.needsAction && <Badge tone="warning">Precisa de ação</Badge>}
-            {i.withdrawal && <Badge tone="danger">{i.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}</span></TD>
+            {i.withdrawal && <Badge tone="danger">{i.paid ? WITHDRAWAL_BADGE : WITHDRAWAL_BADGE_UNPAID}</Badge>}
+            {i.beforeDelivery && <Badge tone="warning">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</span></TD>
         </TR>))}</TBody>
       </DataTable>}
     {r.pages > 1 && <p className="mt-3 flex gap-3 text-sm">{r.page > 1 && <Link className="underline" href={q(`&page=${r.page - 1}`)}>Anterior</Link>}
