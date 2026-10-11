@@ -5,7 +5,9 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { customerAccount } from "@config/customer-account";
-import { resolveCustomerSession, revokeCustomerSession, type ConfirmationTicket, type CustomerIdentity } from "@/modules/customers/customer-auth.service";
+import { resolveCustomerSession, revokeCustomerSession, revokeQuoteViewerSession, type ConfirmationTicket, type CustomerIdentity } from "@/modules/customers/customer-auth.service";
+import { ORDERS_COOKIE } from "@/modules/orders/order-access";
+import { QUOTE_VIEWER_COOKIE } from "@/modules/quotes/quote-access";
 
 const COOKIE = customerAccount.session.cookie;
 
@@ -28,6 +30,17 @@ export async function endCustomerSession() {
   const jar = await cookies();
   await revokeCustomerSession(jar.get(COOKIE)?.value);
   jar.delete(COOKIE);
+}
+
+/**
+ * R-96: "Sair" num computador compartilhado — apaga também a permissão de pedidos DESTE navegador (`infinity_orders`) e encerra a
+ * sessão de consulta de orçamentos (revogada no banco). Quem comprou sem conta abre o pedido de novo pelo "Meus pedidos".
+ */
+export async function clearBrowserAccess() {
+  const jar = await cookies();
+  jar.delete(ORDERS_COOKIE);
+  await revokeQuoteViewerSession(jar.get(QUOTE_VIEWER_COOKIE)?.value);
+  jar.delete({ name: QUOTE_VIEWER_COOKIE, path: "/orcamento" });
 }
 
 /** Token da sessão atual (para a troca de senha manter só esta sessão). */

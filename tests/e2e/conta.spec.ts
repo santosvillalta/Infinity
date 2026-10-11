@@ -287,6 +287,9 @@ test.describe("conta — sessão e CSRF (verificação final)", () => {
     await page.getByRole("radio", { name: /Envio padrão \(teste\)/ }).check(); await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Revisar pedido" }).click(); await page.getByRole("button", { name: "Finalizar pedido" }).click();
     await page.waitForURL(/\/pedido\//, { timeout: 20_000 });
+    // R-96: comprado COM a conta → a página abre pela sessão; nenhuma permissão portadora que sobreviveria ao "Sair"
+    expect((await ctx.cookies()).some((c) => c.name === "infinity_orders")).toBe(false);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Pedido/);
     await page.goto("/minha-conta/dados");
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: /Remover endereço/ }) }).first();
     const antes = await page.getByRole("button", { name: /Remover endereço/ }).count();

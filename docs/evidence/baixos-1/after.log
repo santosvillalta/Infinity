@@ -1,0 +1,43 @@
+=== config/__tests__/compose-prod.test.ts
+ ✓ config/__tests__/compose-prod.test.ts (2 tests) 3ms
+      Tests  2 passed (2)
+=== tests/db/low-risks-money-access.test.ts
+ ✓ tests/db/low-risks-money-access.test.ts (5 tests) 6489ms
+      Tests  5 passed (5)
+=== tests/db/checkout-pro-charges.test.ts
+ ✓ tests/db/checkout-pro-charges.test.ts (43 tests) 29572ms
+      Tests  43 passed (43)
+=== tests/db/checkout-pro-sessions.test.ts
+ ✓ tests/db/checkout-pro-sessions.test.ts (32 tests) 14474ms
+      Tests  32 passed (32)
+=== tests/db/checkout-pro-actions.test.ts
+ ✓ tests/db/checkout-pro-actions.test.ts (13 tests) 9802ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-a10.test.ts
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 8934ms
+      Tests  11 passed (11)
+=== tests/db/checkout-pro-review1.test.ts
+ ✓ tests/db/checkout-pro-review1.test.ts (13 tests) 14030ms
+      Tests  13 passed (13)
+=== tests/db/checkout-pro-review2.test.ts
+ ✓ tests/db/checkout-pro-review2.test.ts (7 tests) 10070ms
+      Tests  7 passed (7)
+=== tests/db/checkout-pro-homolog-fixes.test.ts
+ ✓ tests/db/checkout-pro-homolog-fixes.test.ts (19 tests) 12937ms
+      Tests  19 passed (19)
+=== tests/db/r37-payment-creation.test.ts
+ ✓ tests/db/r37-payment-creation.test.ts (32 tests) 15474ms
+      Tests  32 passed (32)
+=== tests/db/payments.test.ts
+ ✓ tests/db/payments.test.ts (16 tests) 10933ms
+      Tests  16 passed (16)
+=== tests/db/a8-webhook-404.test.ts AUSENTE
+=== tests/db/customer-account.test.ts
+ ✓ tests/db/customer-account.test.ts (17 tests) 10520ms
+      Tests  17 passed (17)
+=== tests/db/r82-ip-followup.test.ts
+ ✓ tests/db/r82-ip-followup.test.ts (12 tests) 3399ms
+      Tests  12 passed (12)
+=== tests/db/sec01-review.test.ts
+ ✓ tests/db/sec01-review.test.ts (30 tests) 14238ms
+      Tests  30 passed (30)

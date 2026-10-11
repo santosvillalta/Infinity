@@ -89,10 +89,11 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
   const token = await readCartToken();
   if (!token) return { error: "Seu carrinho está vazio.", step: 4, changed: "cart" };
 
-  let orderId = "";
+  let orderId = ""; let loggedIn = false;
   try {
     // conta logada (24B.2): o pedido é da conta e vai para o e-mail COMPROVADO dela (não o digitado); preço/frete seguem do servidor
     const customer = await currentCustomer();
+    loggedIn = !!customer;
     const input = toCheckoutInput(parsed.data);
     orderId = (await placeOrder(token, customer?.id ?? null, customer ? { ...input, email: customer.email } : input)).orderId;
   } catch (e) {
@@ -110,8 +111,11 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
     return { error: "Não foi possível concluir o pedido agora. Tente novamente — se o pedido já tiver sido criado, ele não será duplicado.", step: 4 };
   }
   await recordOrderEvents(await analyticsContext(), "order_placed", orderId);   // idempotente por pedido+item
-  // o navegador que criou o pedido pode abrir a página dele; um link vazado sozinho não abre (Etapa 21)
-  const jar = await cookies();
-  jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, orderId), ordersCookieOptions());
+  // o navegador que criou o pedido pode abrir a página dele; um link vazado sozinho não abre (Etapa 21). R-96: com a conta, a
+  // sessão dela já dá o acesso — nenhuma permissão portadora que sobreviveria ao "Sair"
+  if (!loggedIn) {
+    const jar = await cookies();
+    jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, orderId), ordersCookieOptions());
+  }
   redirect(`/pedido/${orderId}${parsed.data.paymentMethod ? `?pagamento=${parsed.data.paymentMethod}` : ""}`);
 }

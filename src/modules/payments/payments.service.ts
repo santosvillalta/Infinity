@@ -574,6 +574,10 @@ async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { 
 async function viaCheckoutPro(resourceId: string, key: { provider_externalId: { provider: string; externalId: string } }, duplicated: boolean, paymentId: string | null, onlyIfCheckoutPro = false): Promise<WebhookOutcome | null> {
   const { observeChargeById } = await import("./checkout-charges.service");
   const r = await observeChargeById(resourceId, "webhook");
+  // R-92 (a): cobrança que a loja CONHECE (ligada ou observada) com o gateway do Checkout Pro indisponível (token ausente ou
+  // trocado, contrato não provado) — não consome a notificação: erro → sem processedAt, o Mercado Pago reenvia
+  if (!r.handled && r.reason === "not_configured" && (paymentId || (await db.checkoutChargeObservation.findUnique({ where: { externalId: resourceId }, select: { id: true } }))))
+    throw new Error("checkout_pro_gateway_unavailable");
   if (onlyIfCheckoutPro && !r.handled && (r.reason === "not_checkout_pro" || r.reason === "not_configured")) return null;
   await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: r.handled ? null : r.reason } });
   if (r.handled) {
@@ -649,6 +653,10 @@ export async function handleWebhook(provider: string, headers: Record<string, st
     if (merchantOrder) {
       const { observeMerchantOrderById } = await import("./checkout-charges.service");
       const r = await observeMerchantOrderById(check.resourceId);
+      // R-92 (b): consulta incompleta (alguma cobrança não consultada) ou gateway indisponível para merchant order conhecida →
+      // sem processedAt, erro (o Mercado Pago reenvia; a descoberta periódica também cobre)
+      if ((r.handled && !r.complete) || (!r.handled && r.reason === "not_configured" && (await knownResource(check.resourceId))))
+        throw new Error("merchant_order_incomplete");
       await db.webhookInbox.update({ where: key, data: { processedAt: new Date(), error: r.handled ? null : r.reason } });
       return { accepted: true, duplicated, processed: r.handled, httpStatus: 200, ...(r.handled ? {} : { reason: r.reason }) };
     }
@@ -759,6 +767,13 @@ export async function refundPayment(user: SessionUser, paymentId: string, amount
   return requestRefund(user, { orderId: payment.orderId, paymentId: payment.id, ...(amountCents != null ? { amountCents } : {}), reason: "adjustment", idempotencyKey: idempotencyKey ?? `adj-${randomUUID()}` });
 }
 
+/** R-91: ponto de pausa determinístico (só testes) — depois das leituras fora da trava, antes da transação do cancelamento. */
+let cancelOrderBarrier: (() => Promise<void>) | null = null;
+export function setCancelOrderBarrierForTests(fn: typeof cancelOrderBarrier) {
+  if (fn && isProductionRuntime()) throw new Error("setCancelOrderBarrierForTests é só para testes");
+  cancelOrderBarrier = fn;
+}
+
 /** Cancelamento do pedido pelo administrador (antes do pagamento aprovado). */
 export async function cancelOrderPayment(user: SessionUser, orderId: string, reason: string) {
   requirePermission(user, "orders.status");
@@ -791,12 +806,19 @@ export async function cancelOrderPayment(user: SessionUser, orderId: string, rea
   const payment = await db.payment.findFirst({ where: { orderId, status: { in: ["pending", "in_analysis"] }, creationStatus: "created", checkoutSessionId: null } });
   if (payment?.externalId) { const gateway = getGateway(payment.gateway); await gateway.cancel(payment.externalId).catch(() => undefined); }
   if (payment) await applyPaymentStatus(payment.id, "cancelled", { source: "manual", raw: { reason } });
+  if (cancelOrderBarrier) await cancelOrderBarrier();
   // o PEDIDO é cancelado por decisão explícita, revalidada SOB LOCK (uma aprovação concorrente trava o pedido antes de
   // gravar o pagamento: ou ela vence e o cancelamento é recusado, ou o cancelamento vence e ela vira exceção)
   const moved = await db.$transaction(async (tx) => {
     const [row] = await tx.$queryRaw<{ status: OrderStatus }[]>`SELECT status::text AS status FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
     if (row.status === "cancelled") return false;
     if (!canTransition(row.status, "cancelled") || row.status !== "awaiting_payment") throw new ConflictError("Este pedido não pode ser cancelado agora.", "status");
+    // R-91: sob a trava, relê as sessões do Checkout Pro — uma aberta no meio (ou de resultado incerto) teria link pagável
+    // num pedido cancelado; a abertura também trava o pedido, então ou ela veio antes (recusa aqui) ou depois (ela recusa)
+    const seen = new Set(sessions.map((x) => x.id));
+    const nowSessions = await tx.checkoutSession.findMany({ where: { orderId, state: { in: ["creating", "open", "term_elapsed", "unknown", "env_mismatch"] } }, select: { id: true, state: true } });
+    if (nowSessions.some((x) => x.state === "creating" || x.state === "unknown" || !seen.has(x.id)))
+      throw new ConflictError("O pagamento deste pedido mudou enquanto você cancelava. Recarregue a página.", "status");
     if (await tx.payment.findFirst({ where: { orderId, OR: [{ status: { in: ["approved", "partially_refunded"] } }, { creationStatus: { in: [...UNCONFIRMED_CREATION] } }] }, select: { id: true } }))
       throw new ConflictError("O pagamento deste pedido mudou enquanto você cancelava. Recarregue a página.", "status");
     await tx.order.update({ where: { id: orderId }, data: { status: "cancelled", cancelledAt: new Date() } });
