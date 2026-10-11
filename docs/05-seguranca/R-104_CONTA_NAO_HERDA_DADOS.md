@@ -25,6 +25,10 @@ pela **redefinição de senha** o nome continua o que estava na linha — resíd
   - Quem pode mudá-lo é a mesma pessoa que confirma o e-mail. Ela já pode mudar o nome depois em "Meus dados", então isso
     não abre nenhum poder novo.
   - Cookie antigo, sem o nome, continua valendo: nesse caso o nome não muda e o resto da regra vale igual.
+  - **"Entrar" antes de digitar o código** (com o R-99, a senha do cadastro leva a "Falta confirmar seu e-mail"). No mesmo
+    navegador, o comprovante mantido continua levando o nome digitado (revisão do merge da `main`, M-1). Em **outro
+    navegador** não há comprovante com o nome. Ali sai um novo, sem nome, e na confirmação o nome da linha fica; telefone e
+    documento saem do mesmo jeito. Registrado como resíduo LOW: **R-106 (d)**.
 - **"Esqueci minha senha" sobre linha de visitante:** apaga o telefone e o documento herdados.
   - O nome fica, porque esse fluxo não pede nome — vale para a linha de visitante e também para um cadastro não confirmado
     feito por outra pessoa com o mesmo e-mail (revisão do PR #46, B-1).
@@ -41,7 +45,8 @@ pela **redefinição de senha** o nome continua o que estava na linha — resíd
 
 ## O que NÃO muda
 - Cadastro novo, sem linha anterior.
-- Login, sessões e consulta de pedido com código.
+- Login, sessões e consulta de pedido com código. Exceção: o comprovante mantido no "Falta confirmar seu e-mail" passa a
+  levar o nome do cadastro (M-1 acima).
 - O checkout com conta, que continua atualizando o próprio cadastro.
 - Respostas neutras: nada revela se o e-mail tinha linha de visitante.
 
@@ -103,3 +108,20 @@ Veredito: **APROVADO COM RESSALVAS (BAIXAS)** — nenhum BLOQUEANTE/ALTA/MÉDIA.
 | B-4 | o nome aceitava NUL (falha só na confirmação, depois de gastar o código) | **corrigido**: recusado no cadastro e ignorado no cookie (`hasControlChars`, `src/lib/text.ts`) |
 | B-5 | "Entrar com o Google" vai transformar visitante em conta por outro caminho | **regra escrita** (acima) e **R-106 (c)** |
 | B-6 | resíduos sem registro; "PR do R-104" em vez do número | **corrigido**: R-106 (LOW) no registro; linha do R-104 cita o PR #46 |
+
+## Revisão do merge da `main` (SHA `3ef66df`, Opus 5.5)
+CORREÇÃO OBRIGATÓRIA, com 1 MÉDIA (sem BLOQUEANTE nem ALTA). A resolução do conflito em si estava certa: confirmação e
+redefinição mantêm as duas regras (R-104 e R-99), e a contagem do registro de riscos bate.
+
+- **M-1: o login antes do código perdia o nome.** Com o R-99, a senha do cadastro leva a "Falta confirmar seu e-mail" pela
+  tela de login, em qualquer linha. O comprovante refeito ali (`awaitingConfirmation`) não levava o nome, e a conta nascia com
+  o nome de quem comprou ou de quem fez o cadastro alheio.
+  - **Correção:** o comprovante mantido (mesmo navegador) leva o nome apresentado, validado pelo `nameSchema`. Nome inválido
+    é descartado.
+  - **Outro navegador:** não há de onde tirar o nome sem guardá-lo no servidor, o que exige migration. Fica como resíduo
+    **R-106 (d)** (LOW). Telefone e documento saem do mesmo jeito; o nome aparece e é editável em "Meus dados".
+  - **Testes** (`tests/db/r104-account-guest-data.test.ts`):
+    - mesmo navegador: o nome vale; falha antes da correção (`docs/evidence/r104/merge-m1-before.log`);
+    - nome inválido no comprovante: descartado;
+    - outro navegador: o resíduo, documentado.
+  - **Rollback:** reverter o commit; só o comprovante do login deixa de levar o nome.

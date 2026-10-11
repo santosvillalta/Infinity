@@ -102,6 +102,41 @@ describe("R-104 — a conta não herda os dados de quem comprou sem conta", () =
     expect(await row(email)).toMatchObject({ name: "Quem Comprou", phone: null, document: null });
   });
 
+  // revisão do merge da main no PR #46 (M-1): com o R-99, a senha do cadastro leva a "Falta confirmar seu e-mail" pela tela de
+  // login, e o comprovante refeito ali perdia o nome — a conta nascia com o nome de quem comprou
+  it("M-1: cadastro → \"Entrar\" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo", async () => {
+    const email = "r104-login-antes@exemplo.com";
+    await guestOrder(email);
+    const t = await signUp(email, "Dona Real");
+    const l = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: t });
+    expect(l.status).toBe("unverified");
+    const t2 = (l as { ticket: Auth.ConfirmationTicket }).ticket;
+    expect(t2).toMatchObject({ token: t.token, email, name: "Dona Real" });            // o comprovante mantido leva o nome
+    expect((await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, t2, { ip: IP })).ok).toBe(true);
+    expect(await row(email)).toMatchObject({ name: "Dona Real", phone: null, document: null, isGuest: false });
+  });
+
+  it("M-1: nome inválido no comprovante apresentado ao login é descartado (não vira nome da conta)", async () => {
+    const email = "r104-login-nome-ruim@exemplo.com";
+    await guestOrder(email);
+    const t = await signUp(email, "Dona Real");
+    const l = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: { ...t, name: "x\u0000y" } });
+    expect(l.status).toBe("unverified");
+    expect((l as { ticket: Auth.ConfirmationTicket }).ticket.name).toBeUndefined();
+  });
+
+  it("R-106 (d): \"Entrar\" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem", async () => {
+    const email = "r104-login-outro@exemplo.com";
+    await guestOrder(email);
+    await signUp(email, "Dona Real");
+    const l = await Auth.logInWithPassword({ email, password: SENHA }, { ip: IP, ticket: null });
+    expect(l.status).toBe("unverified");
+    const t2 = (l as { ticket: Auth.ConfirmationTicket }).ticket;
+    expect(t2.name).toBeUndefined();
+    expect((await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, t2, { ip: IP })).ok).toBe(true);
+    expect(await row(email)).toMatchObject({ name: "Quem Comprou", phone: null, document: null, isGuest: false });
+  });
+
   it("cadastro novo (sem linha anterior): igual a antes — nome digitado, sem telefone nem documento", async () => {
     const email = "r104-novo@exemplo.com";
     const ticket = await signUp(email, "Cliente Novo");

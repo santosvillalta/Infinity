@@ -1,0 +1,324 @@
+=== depois (M-1) — typecheck
+exit 0
+=== lint (src/modules/customers, src/lib, tests/db/r104)
+
+<repo>\src\lib\admin-redirect.ts
+  9:3  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
+
+✖ 1 problem (0 errors, 1 warning)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+
+exit 0
+=== banco (infinity_review_test, um arquivo por vez)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r88-code-attempt-cap.test.ts
+
+ ✓ tests/db/r88-code-attempt-cap.test.ts (26 tests) 23481ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição de senha: o código CERTO, emitido antes do teto, é recusado (`locked`) e a senha não muda 728ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > confirmação de e-mail: idem — o código do mesmo navegador não confirma depois do teto 430ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de pedido: o e-mail do pedido e um e-mail qualquer chegam ao `locked` do MESMO jeito (sem oráculo) 1260ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamento: destinatário e não destinatário chegam ao `locked` do mesmo jeito 974ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição para e-mail SEM conta chega ao `locked` como o de uma conta (sem oráculo de cadastro) 391ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > a soma é por finalidade e acaba com a janela de 24 h 1093ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha 654ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado com operador e cliente, sem o e-mail 1233ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio também libera o teto diário de envio (revisão do PR #34) 837ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamentos por e-mail (a tela real): `locked` depois de 10 erradas 553ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > login de conta não confirmada com a confirmação travada → `locked` (nenhum código emitido) 352ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10 606ms
+   ✓ R-88 — teto diário de códigos por endereço > consulta de pedido: a partir do 21º pedido de código no dia, nada é emitido nem enviado; a resposta não muda 1004ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo de orçamento pelo login: "este e-mail tem orçamento?" dá a mesma resposta 1338ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo de destinatário pelo login: "este e-mail é o do orçamento N?" dá a mesma resposta 1250ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo nos logins seguintes: 4 logins carregando o bilhete devolvido dão a MESMA sequência 2911ms
+   ✓ R-88 — teto diário de códigos por endereço > tetos separados: códigos de consulta não travam os de conta; os de conta contam no teto das consultas 1211ms
+   ✓ R-88 — teto diário de códigos por endereço > os códigos de conta contam no teto das consultas: 20 "esqueci minha senha" travam a consulta de pedido 752ms
+   ✓ R-88 — teto diário de códigos por endereço > finalidades DIFERENTES ao mesmo tempo na fronteira: só a trava por endereço segura o teto (20) 886ms
+   ✓ R-88 — teto diário de códigos por endereço > emissões simultâneas na fronteira do teto não passam de 20 634ms
+   ✓ R-88 — login de conta não confirmada não emite código a cada vez > bilhete de outro e-mail ou token inválido: não reaproveita (emite novo) 316ms
+   ✓ R-88 — login de conta não confirmada não emite código a cada vez > outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio) 362ms
+stdout | tests/db/customer-account.test.ts
+
+ ✓ tests/db/customer-account.test.ts (17 tests) 9765ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 315ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 302ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 610ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 790ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 680ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 423ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 514ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 432ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1089ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 552ms
+stdout | tests/db/r99-signup-login-enumeration.test.ts
+
+stdout | tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente)
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:290:35
+
+  287 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
+  288 if (!existing) {
+  289   await db.$transaction(async (tx) => {
+→ 290     const c = await tx.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/r99-signup-login-enumeration.test.ts (20 tests) 25225ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 1181ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 371ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 1650ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 1737ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 1654ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 4189ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 1181ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 1768ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 1308ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 498ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 2007ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo) 1331ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada) 888ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 428ms
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 903ms
+stdout | tests/db/r87-guest-orders.test.ts
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: etiqueta de devolução disponível
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 9439ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 307ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 482ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 371ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 423ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 745ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 471ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 768ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 386ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 725ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 980ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 551ms
+stdout | tests/db/r104-account-guest-data.test.ts
+
+ ✓ tests/db/r104-account-guest-data.test.ts (12 tests) 7087ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele 461ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados) 389ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda 396ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: cadastro → "Entrar" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo 532ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: nome inválido no comprovante apresentado ao login é descartado (não vira nome da conta) 376ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > R-106 (d): "Entrar" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem 417ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > B-3a: "Esqueci minha senha" numa conta JÁ confirmada não apaga nada (a limpeza é só da linha de visitante) 322ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > B-3b/c: código errado (outra pessoa) não confirma nem apaga nada; clique duplo: a 2ª confirmação é recusada e a limpeza é auditada UMA vez 477ms
+stdout | tests/db/stage26a-auth.test.ts
+
+ ✓ tests/db/stage26a-auth.test.ts (12 tests) 13585ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > sem proxy confiável (padrão): 20 falhas com um XFF diferente a cada vez → conta em espera, até com a senha certa 672ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > mesma origem real atrás do proxy: XFF 1.1.1.1 / 2.2.2.2 / 3.3.3.3 contam no MESMO limite de IP+conta 394ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > o dono já entrou de uma origem; depois do ataque, forjar essa origem NÃO libera a conta 791ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > vários atacantes (origens reais diferentes) contra a MESMA conta → proteção por conta 1031ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > uma origem real contra MUITAS contas → barrada pelo limite de IP para qualquer conta; outra origem segue 1363ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > IP desconhecido NÃO vira balde comum: falhas numa conta não bloqueiam outra conta nem outros visitantes 1245ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > conta inexistente e existente: mesmas respostas (inválido; depois o mesmo 'em espera') 1298ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > e-mail normalizado: ADMIN@Infinity.Local e admin@infinity.local contam juntos 706ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > atacante que só sabe o e-mail: a espera EXPIRA sozinha (15 min) e o dono entra com a senha certa; nada fica gravado 847ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > login legítimo sem ataque funciona com e sem IP confiável; logins certos repetidos não bloqueiam a origem 1931ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > bloqueio é auditado UMA vez por janela, não a cada tentativa (atacante não enche a auditoria) 766ms
+stdout | tests/db/auth.test.ts
+
+ ✓ tests/db/auth.test.ts (5 tests) 3935ms
+   ✓ Etapa 6 — login > rate limit: 11ª tentativa do mesmo ip+e-mail é bloqueada mesmo com senha certa 492ms
+
+ Test Files  7 passed (7)
+      Tests  111 passed (111)
+   Start at  10:18:05
+   Duration  102.89s (transform 1.47s, setup 94ms, collect 7.46s, tests 92.52s, environment 1ms, prepare 1.13s)
+
+=== unidade
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/customers/__tests__/order-view.test.ts
+
+ ✓ src/modules/customers/__tests__/order-view.test.ts (9 tests) 25ms
+stdout | src/lib/__tests__/r52-production-ip-policy.test.ts
+
+ ✓ src/lib/__tests__/r52-production-ip-policy.test.ts (11 tests) 12ms
+stdout | src/lib/__tests__/client-ip.test.ts
+
+ ✓ src/lib/__tests__/client-ip.test.ts (10 tests) 16ms
+stdout | src/lib/__tests__/dates.test.ts
+
+ ✓ src/lib/__tests__/dates.test.ts (11 tests) 61ms
+stdout | src/lib/__tests__/require-current-user.test.ts
+
+ ✓ src/lib/__tests__/require-current-user.test.ts (3 tests) 1217ms
+   ✓ painel: sessão de usuário desativado > /admin (Visão geral) redireciona para /admin/login sem ler permissões de null nem consultar serviços 1073ms
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 22ms
+stdout | src/lib/__tests__/money.test.ts
+
+ ✓ src/lib/__tests__/money.test.ts (6 tests) 27ms
+stdout | src/lib/__tests__/quote-validity-date.test.ts
+
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (2 tests) 45ms
+stdout | src/lib/__tests__/admin-redirect.test.ts
+
+ ✓ src/lib/__tests__/admin-redirect.test.ts (3 tests) 4ms
+stdout | src/modules/customers/__tests__/password-policy.test.ts
+
+ ✓ src/modules/customers/__tests__/password-policy.test.ts (2 tests) 5ms
+stdout | config/__tests__/roles.test.ts
+
+ ✓ config/__tests__/roles.test.ts (3 tests) 5ms
+stdout | config/__tests__/checkout-session-panel.test.ts
+
+ ✓ config/__tests__/checkout-session-panel.test.ts (2 tests) 6ms
+stdout | config/__tests__/order-status.test.ts
+
+ ✓ config/__tests__/order-status.test.ts (2 tests) 6ms
+stdout | config/__tests__/env.test.ts
+
+ ✓ config/__tests__/env.test.ts (3 tests) 6ms
+stdout | src/lib/__tests__/rate-limit.test.ts
+
+ ✓ src/lib/__tests__/rate-limit.test.ts (1 test) 3ms
+
+ Test Files  15 passed (15)
+      Tests  72 passed (72)
+   Start at  10:19:49
+   Duration  12.87s (transform 1.15s, setup 195ms, collect 4.01s, tests 1.46s, environment 5ms, prepare 3.14s)
+

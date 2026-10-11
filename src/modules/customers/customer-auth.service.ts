@@ -312,11 +312,14 @@ export type LoginResult = { status: "ok"; customerId: string; session: Session }
  * Assim a resposta e o comprovante dependem só dos limites e das erradas, iguais para qualquer e-mail. O trabalho de banco
  * ainda difere em milissegundos (sem `issueCode` para a conta confirmada) — classe do R-95.
  */
-async function awaitingConfirmation(email: string, presented: { token?: unknown; email?: unknown } | null | undefined, pendingPasswordHash: string | null): Promise<LoginResult> {
+async function awaitingConfirmation(email: string, presented: { token?: unknown; email?: unknown; name?: unknown } | null | undefined, pendingPasswordHash: string | null): Promise<LoginResult> {
   if (await wrongCapReached(db, email, "verify_email")) return { status: "locked" };
   if (!L.resendEmail.hit(K.resendEmail(email)).allowed) return { status: "limited" };
   const keep = !!presented && validToken(presented.token) && presented.email === email;
-  const ticket: ConfirmationTicket = keep ? { token: presented!.token as string, email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000) } : newTicket(email);
+  // R-104 (revisão do merge da main no PR #46, M-1): o comprovante mantido continua levando o nome digitado no cadastro; em
+  // outro navegador não há de onde tirá-lo — sai sem nome e a confirmação mantém o da linha (R-106 d)
+  const name = keep ? nameSchema.safeParse(presented!.name) : null;
+  const ticket: ConfirmationTicket = keep ? { token: presented!.token as string, email, expiresAt: new Date(Date.now() + C.confirmation.ttlMinutes * 60_000), ...(name?.success ? { name: name.data } : {}) } : newTicket(email);
   const binding = sessionTokenHash(ticket.token);
   const live = await db.customerAccessCode.findFirst({ where: { email, purpose: "verify_email", bindingHash: binding, consumedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
   // conferência do delta do PR #47 (BAIXA-B): o resultado da emissão não muda a resposta — `locked` aqui só numa corrida com a
@@ -326,7 +329,7 @@ async function awaitingConfirmation(email: string, presented: { token?: unknown;
 }
 
 /** `ctx.ticket`: a confirmação pendente que ESTE navegador já tem (cookie), mantida enquanto valer (R-88, R-99). */
-export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; ticket?: { token?: unknown; email?: unknown } | null }): Promise<LoginResult> {
+export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; ticket?: { token?: unknown; email?: unknown; name?: unknown } | null }): Promise<LoginResult> {
   const r = raw as { email?: unknown; password?: unknown } | null;
   const email = emailSchema.safeParse(r?.email); const password = rawPassword(r?.password);
   if (!email.success || !password) return { status: "invalid" };
