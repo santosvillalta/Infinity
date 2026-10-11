@@ -27,12 +27,18 @@ export async function productListOverview(user: Actor, productIds: string[]) {
   requirePermission(user, "products.read");
   const ids = [...new Set(productIds)];
   if (ids.length === 0) return {};
-  const offers = await db.productOffer.findMany({ where: { productId: { in: ids } }, orderBy: { packQty: "asc" }, select: { id: true, productId: true, label: true } });
+  // só packs ATIVOS (o que a loja vende); preço = o do menor pack ativo que tem preço no canal
+  const offers = await db.productOffer.findMany({ where: { productId: { in: ids }, isActive: true }, orderBy: { packQty: "asc" }, select: { id: true, productId: true, label: true } });
   const rows = await Promise.all(ids.map(async (id) => {
-    const mine = offers.filter((o) => o.productId === id); const first = mine[0];
-    const p = first ? await publicOfferPrice(first.id) : null;
-    const stock = await getStock(id);
-    return [id, { price: p && first ? { cents: p.unitPriceCents, offerLabel: first.label, onSale: p.onSale } : null, offers: mine.length, available: stock.available }] as const;
+    const mine = offers.filter((o) => o.productId === id);
+    try {
+      let price: { cents: number; offerLabel: string; onSale: boolean } | null = null;
+      for (const o of mine) { const p = await publicOfferPrice(o.id); if (p) { price = { cents: p.unitPriceCents, offerLabel: o.label, onSale: p.onSale }; break; } }
+      return [id, { price, offers: mine.length, available: (await getStock(id)).available as number | null }] as const;
+    } catch {
+      // um produto que falha (ex.: removido entre a lista e esta leitura) não derruba a lista: só ele fica sem os números
+      return [id, { price: null, offers: mine.length, available: null as number | null }] as const;
+    }
   }));
   return Object.fromEntries(rows);
 }

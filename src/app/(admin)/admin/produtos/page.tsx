@@ -36,10 +36,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <DataTable caption="Produtos do catálogo">
           {/* computador: código e categoria vão sob o nome (as colunas ficam só no cartão do celular), abrindo espaço para
               preço e estoque; telas médias: preço e estoque também sob o nome, para as ações caberem numa linha */}
-          <THead><TH>Produto</TH><TH className="md:hidden">Código</TH><TH className="md:hidden">Categoria</TH><TH className="md:hidden">Opções de venda</TH><TH className="md:max-xl:hidden">Preço na loja</TH><TH className="md:max-xl:hidden">Disponível</TH><TH>Situação</TH><TH>Ações</TH></THead>
+          <THead><TH>Produto</TH><TH className="md:hidden">Código</TH><TH className="md:hidden">Categoria</TH><TH className="md:hidden">Opções de venda</TH><TH className="md:max-xl:hidden">Preço</TH><TH className="md:max-xl:hidden">Disponível</TH><TH>Situação</TH><TH>Ações</TH></THead>
           <TBody>{items.map((p) => { const o = overview[p.id]; const img = p.images[0];
-            const price = o?.price ? `${formatBRL(o.price.cents)} · ${o.price.offerLabel}${o.offers > 1 ? ` (+${o.offers - 1})` : ""}` : "sem preço na loja";
-            const stock = o ? `${o.available.toLocaleString("pt-BR")} disponíve${o.available === 1 ? "l" : "is"}` : "—";
+            // fora da loja (rascunho, arquivado): o preço é o configurado, não o que um cliente vê
+            const price = o?.price ? `${formatBRL(o.price.cents)} · ${o.price.offerLabel}${o.offers > 1 ? ` (+${o.offers - 1})` : ""}${p.status === "active" ? "" : " · configurado"}` : o ? "sem preço" : "—";
+            const stock = o?.available != null ? `${o.available.toLocaleString("pt-BR")} disponíve${o.available === 1 ? "l" : "is"}` : "—";   // null = não deu para ler
             return (
             <TR key={p.id}>
               <TD label="Produto" m="title"><span className="flex items-center gap-3">
@@ -52,7 +53,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <TD label="Código" m="meta" className="md:hidden"><span className="font-mono text-xs">{p.sku}</span></TD>
               <TD label="Categoria" className="md:hidden">{p.category?.name ?? "—"}</TD>
               <TD label="Opções de venda" className="md:hidden">{p.offers.map((x) => x.label).join(", ") || "—"}</TD>
-              <TD label="Preço na loja" className="md:max-xl:hidden"><span className={o?.price ? "tabular-nums" : "text-xs text-ad-muted"}>{price}</span>{o?.price?.onSale && <Badge tone="info">promoção</Badge>}</TD>
+              <TD label="Preço" className="md:max-xl:hidden"><span className={o?.price ? "tabular-nums" : "text-xs text-ad-muted"}>{price}</span>{o?.price?.onSale && <Badge tone="info">promoção</Badge>}</TD>
               <TD label="Disponível" className="md:max-xl:hidden"><span className="tabular-nums">{stock}</span></TD>
               <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
               <TD label="Ações">{canWrite && <div className="flex flex-wrap items-center gap-1 min-[900px]:flex-nowrap min-[900px]:whitespace-nowrap">

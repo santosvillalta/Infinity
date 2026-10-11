@@ -13,7 +13,7 @@ describe("conta do cliente: botão sempre ativo, checagem ao enviar", () => {
     expect(checkBeforeSend(codeChecks("12"))).toEqual({ ok: false, field: "code", error: "Digite os 6 dígitos do código enviado ao seu e-mail." });
   });
 
-  it("só confere se está preenchido: formato e senha certa continuam sendo decididos no servidor", () => {
+  it("não confere formato nem senha: isso continua no servidor (só o que o botão desativado já exigia)", () => {
     expect(checkBeforeSend(loginChecks("nao-e-email", "x"))).toBeNull();
   });
 });

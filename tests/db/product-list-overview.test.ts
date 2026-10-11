@@ -50,3 +50,22 @@ describe("lista de produtos do painel: preço e estoque", () => {
     expect(await productListOverview(admin, [])).toEqual({});
   });
 });
+
+describe("revisão do #41: pack inativo e falha de um produto", () => {
+  it("menor pack DESATIVADO: usa o próximo pack ativo (não diz “sem preço”) e não conta o inativo nas opções", async () => {
+    const offers = await db.productOffer.findMany({ where: { productId: pix }, orderBy: { packQty: "asc" } });
+    await db.productOffer.update({ where: { id: offers[0].id }, data: { isActive: false } });
+    try {
+      const o = (await productListOverview(admin, [pix]))[pix];
+      expect(o.price).toEqual({ cents: 40000, offerLabel: offers[offers.length - 1].label, onSale: false });   // único outro pack com preço
+      expect(o.offers).toBe(offers.length - 1);
+    } finally { await db.productOffer.update({ where: { id: offers[0].id }, data: { isActive: true } }); }
+  });
+
+  it("falha ao ler um produto (ex.: removido entre a lista e a leitura) não derruba a lista: só ele fica sem preço e estoque", async () => {
+    const sumiu = "00000000-0000-4000-8000-00000000dead";
+    const r = await productListOverview(admin, [pix, sumiu]);
+    expect(r[sumiu]).toEqual({ price: null, offers: 0, available: null });
+    expect(r[pix].available).toBe(2500);
+  });
+});

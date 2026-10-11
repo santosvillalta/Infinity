@@ -16,7 +16,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const from = sp.from ? new Date(`${sp.from}T00:00:00-03:00`) : new Date(Date.now() - 29 * 86_400_000);
   const to = sp.to ? new Date(`${sp.to}T23:59:59-03:00`) : new Date();
-  const channel = (sp.channel as "all" | "site" | "mercado_livre") ?? "all";
+  const channel = (["all", "site", "mercado_livre"] as const).find((c) => c === sp.channel) ?? "all";   // só valores conhecidos (vão para links e filtros)
   const granularity = sp.g === "week" ? "week" : "day";
   const period = { from, to, channel };
   const [kpis, serie, canais, perf, semVenda] = await Promise.all([

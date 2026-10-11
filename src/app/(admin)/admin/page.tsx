@@ -10,7 +10,7 @@ import { STATE_LABEL } from "@config/attention";
 import { money, pct } from "@/components/admin/finance-ui";
 import { PageHeader, Section, Card, Feedback, EmptyState, ButtonLink, Badge, Select, Button, inputClass } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
-import { todoView, type NavBadge } from "@/components/admin/todo-model";
+import { todoView, withoutStripDuplicates, type NavBadge } from "@/components/admin/todo-model";
 import { SeverityBadge, Delta, qs } from "@/components/admin/insights-ui";
 import { TrendChart, BarChart, RankBars, SplitBar, FunnelChart } from "@/components/admin/charts";
 
@@ -105,9 +105,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const canOrders = user.permissions.includes("orders.read");
   const todo = await getNavBadges(user).catch(() => null);                 // null = não deu para ler (≠ "nada pendente")
   const k = ov.kpis;
-  // filas que a faixa "Para fazer agora" já mostra (mesma contagem); se a faixa não carregou, nada é escondido
-  const STRIP_DUPLICATES = new Set(todo ? ["a_preparar", "atendimento"] : []);
-  const others = ov.attention.filter((a) => a.count > 0 && !STRIP_DUPLICATES.has(a.key));
+  // sem repetir a faixa "Para fazer agora": some só o que ela mostra com o mesmo destino e a mesma contagem (todo-model)
+  const others = withoutStripDuplicates(todoView(todo), ov.attention.filter((a) => a.count > 0));
   const d = (m: string) => `/admin/indicadores/${m}${qs(f)}`;
   const att = k ? await getAttentionSummary(user, {}) : null;
   const products = k ? await db.product.findMany({ where: { deletedAt: null, status: "active" }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 300 }) : [];

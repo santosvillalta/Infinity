@@ -62,6 +62,14 @@ export function PasswordField({ label, value, onChange, autoComplete, error, err
 
 export const PASSWORD_HINT = "Pelo menos 10 caracteres. Uma frase com algumas palavras é fácil de lembrar e difícil de adivinhar.";
 
+/** Ao falhar (checagem local ou resposta do servidor), leva o foco ao primeiro campo marcado: quem usa teclado ou leitor
+ *  de tela não fica parado no botão. */
+function useFocusInvalid(state: ActionState | null) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (state && !state.ok) ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [state]);
+  return ref;
+}
+
 function useFocusFirst() {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
@@ -72,6 +80,7 @@ function useFocusFirst() {
 export function LoginForm({ back }: { back: string }) {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
   const [pending, start] = useTransition();
   const router = useRouter(); const errId = useId(); const first = useFocusFirst();
   const err = state && !state.ok ? state : null; const error = err?.error ?? null;
@@ -86,7 +95,7 @@ export function LoginForm({ back }: { back: string }) {
     if (r.unverified) router.push(withBack("/confirmar-email", back));
   });
   return (<Card>
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <h2 className="text-lg font-semibold">Entrar</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">Use o e-mail e a senha da sua conta.</p>
       <ErrorBox id={errId} error={error} />
@@ -104,6 +113,7 @@ export function LoginForm({ back }: { back: string }) {
 export function SignupForm({ back }: { back: string }) {
   const [v, setV] = useState({ name: "", email: "", password: "", confirm: "" });
   const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
   const [pending, start] = useTransition();
   const router = useRouter(); const errId = useId(); const first = useFocusFirst();
   const err = state && !state.ok ? state : null;
@@ -114,7 +124,7 @@ export function SignupForm({ back }: { back: string }) {
     if (r.ok) { router.push(withBack("/confirmar-email", back)); return; }
   });
   return (<Card>
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <h2 className="text-lg font-semibold">Criar conta</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">Depois enviamos um código para confirmar seu e-mail.</p>
       <ErrorBox id={errId} error={err?.error ?? null} />
@@ -132,6 +142,7 @@ export function SignupForm({ back }: { back: string }) {
 export function ConfirmEmailForm({ email, back, minutes }: { email: string; back: string; minutes: number }) {
   const [code, setCode] = useState("");
   const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
   const [info, setInfo] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter(); const errId = useId(); const first = useFocusFirst();
@@ -150,7 +161,7 @@ export function ConfirmEmailForm({ email, back, minutes }: { email: string; back
     if (r.ok) setInfo("Se ainda houver confirmação pendente, um novo código chega em instantes. O anterior deixa de valer.");
   });
   return (<Card>
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-st-soft"><MailCheck className="h-5 w-5" /></span>
       <h2 className="text-lg font-semibold">Confirme seu e-mail</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">Se o e-mail puder ser usado, enviamos um código de 6 dígitos para <span className="break-all font-medium text-st-ink">{email}</span>. Ele vale por {minutes} minutos.</p>
@@ -171,6 +182,7 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
   const [pending, start] = useTransition();
   const errId = useId(); const first = useFocusFirst();
   const error = state && !state.ok ? state.error : null;
@@ -183,7 +195,7 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
   });
   if (sent) return <ResetPasswordForm initialEmail={email} minutes={minutes} onChangeEmail={() => { setSent(false); setState(null); }} />;
   return (<Card>
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-st-soft"><KeyRound className="h-5 w-5" /></span>
       <h2 className="text-lg font-semibold">Esqueci minha senha</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">Informe o e-mail da conta. Enviamos um código para você criar uma nova senha.</p>
@@ -198,6 +210,7 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
 export function ResetPasswordForm({ initialEmail = "", minutes, onChangeEmail }: { initialEmail?: string; minutes: number; onChangeEmail?: () => void }) {
   const [v, setV] = useState({ email: initialEmail, code: "", password: "", confirm: "" });
   const [state, setState] = useState<ActionState | null>(null);
+  const formRef = useFocusInvalid(state);
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
   const errId = useId(); const first = useFocusFirst();
@@ -219,7 +232,7 @@ export function ResetPasswordForm({ initialEmail = "", minutes, onChangeEmail }:
     <Link href="/entrar" className="st-btn st-btn-primary mt-5 min-h-12 w-full"><LogIn className="h-4 w-4" aria-hidden />Entrar com a nova senha</Link>
   </Card>);
   return (<Card>
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       {onChangeEmail && <button type="button" onClick={onChangeEmail} className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Trocar e-mail</button>}
       <h2 className="text-lg font-semibold">Criar nova senha</h2>
       <p className="mb-5 mt-1 text-sm text-st-muted">{initialEmail
