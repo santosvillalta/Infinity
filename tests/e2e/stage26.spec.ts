@@ -238,7 +238,11 @@ test.describe("Etapa 26 — painel", () => {
 
   test("casos de revisão: com devolução, com anexo, com nota interna; Visão Geral mostra 'aguardando a equipe'", async ({ browser }) => {
     const { ctx, page } = await adminLogin(browser);
-    await expect(page.getByText("Atendimentos aguardando a equipe")).toBeVisible();
+    // a fila do atendimento aparece na Visão geral pela faixa "Para fazer agora" (o #41 tirou a linha repetida de baixo)
+    const fila = page.getByRole("region", { name: "Para fazer agora" }).getByRole("link", { name: /Conversas aguardando/ });
+    await expect(fila).toBeVisible();
+    await expect(fila).toHaveAttribute("href", "/admin/atendimento");
+    await expect(fila).toContainText(/\b[1-9]\d*\b/);   // com contagem (há casos aguardando a equipe nas fixtures)
     await page.goto(`/admin/atendimento/${S.G}`); await expect(page.getByRole("link", { name: "Ver pós-venda" })).toBeVisible(); await expect(page.getByText("Devolução", { exact: false }).first()).toBeVisible();
     await page.goto(`/admin/atendimento/${S.F}`); await expect(page.getByRole("list", { name: "Anexos" })).toContainText("comprovante-teste.pdf");
     await page.goto(`/admin/atendimento/${S.I}`); await expect(page.getByRole("list", { name: "Notas internas" })).toContainText("NOTA INTERNA (teste)");
