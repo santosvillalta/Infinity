@@ -33,6 +33,7 @@
 | | [`ORCAMENTO_MANUTENCAO_UX.md`](03-funcionalidades/ORCAMENTO_MANUTENCAO_UX.md) | pedido de orçamento e manutenção | referência |
 | | [`R-73E_FRETE_ANTES_DO_ENVIO.md`](03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md) | R-73(e): orçamento só é enviado com o frete definido | vivo |
 | | [`UIUX_PREVIEW_INTEGRATION.md`](03-funcionalidades/UIUX_PREVIEW_INTEGRATION.md) | revisão de interface (loja e painel): o que mudou, impacto, cenários de falha e rollback | referência |
+| | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
@@ -17,6 +17,13 @@ import { ConsoleEmailSender } from "@/integrations/email/console/console-sender"
 import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
 import type { PaymentGateway, PaymentResult, PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
 import type { PaymentStatus } from "@/generated/prisma/enums";
+
+// nota fiscal sob pedido (revisão do PR #35, MÉDIA-2): as configurações da loja fora do ar não podem calar o "Pedido recebido"
+const contactDown = vi.hoisted(() => ({ on: false }));
+vi.mock("@/modules/settings/store-contact", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/settings/store-contact")>();
+  return { ...actual, storeContact: async () => { if (contactDown.on) throw new Error("configurações fora do ar"); return actual.storeContact(); } };
+});
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-000000000009", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const atend: SessionUser = { ...admin, roles: ["atendimento"], permissions: [...roles.atendimento] };
@@ -165,6 +172,23 @@ describe("Etapa 15 — pedidos", () => {
     setEmailSenderForTests(mailer);
     // e depois pode ser reenviado
     expect((await sendOrderEmail(o.orderId, "order_placed")).sent).toBe(true);
+  });
+
+  it("\"Pedido recebido\" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp)", async () => {
+    const placed = (email: string) => mailer.sent.filter((x) => x.to === email && /recebido/.test(x.subject)).at(-1);
+    await updateSetting(admin, "store.whatsapp_number", "+55 11 91234-5678");
+    try {
+      await novoPedido("fiscal-config-no-ar@exemplo.com", false);
+      expect(placed("fiscal-config-no-ar@exemplo.com")?.text).toContain("pelo WhatsApp (https://wa.me/5511912345678)");
+      contactDown.on = true;
+      const email = "fiscal-config-fora@exemplo.com";
+      const o = await novoPedido(email, false);
+      const m = placed(email);
+      expect(m?.text).toContain("Nota fiscal: emitimos quando você solicitar.");
+      expect(m?.text).toContain("/institucional/contato");
+      expect(m?.text).not.toMatch(/WhatsApp|wa\.me/);   // o número EXISTE nas configurações: só a falha de leitura o tira
+      expect(await db.auditLog.count({ where: { entityId: o.orderId, action: "email.sent.order_placed" } })).toBe(1);
+    } finally { contactDown.on = false; await updateSetting(admin, "store.whatsapp_number", "[CONFIGURAR_WHATSAPP]"); }
   });
 
   it("cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente", async () => {

@@ -108,8 +108,13 @@ test.describe("24B.1 — checkout (desktop)", () => {
   test("H) duplo clique em Finalizar cria UM pedido; recarregar a confirmação não duplica", async ({ page }) => {
     await add(page, PIXEL, /^100 unidades/);
     await toReview(page, { name: "Cliente Duplo", email: "duplo.e2e@exemplo.com" });
+    // nota fiscal sob pedido (PR #35): na revisão, a página de Atendimento abre em outra aba — não perde o checkout
+    const aviso = page.getByTestId("aviso-nota-fiscal");
+    await expect(aviso).toContainText("emitimos quando você solicitar");
+    await expect(aviso.getByRole("link", { name: /página de Atendimento/ })).toHaveAttribute("target", "_blank");
     await page.getByRole("button", { name: "Finalizar pedido" }).dblclick();
     await page.waitForURL(/\/pedido\/[0-9a-f-]{36}/, { timeout: 20_000 });
+    await expect(page.getByTestId("aviso-nota-fiscal")).toContainText("emitimos quando você solicitar");   // e na página do pedido
     const h1 = await page.getByRole("heading", { level: 1 }).textContent();
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1!);
