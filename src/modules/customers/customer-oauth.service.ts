@@ -21,7 +21,10 @@ const limiter = createRateLimiter(customerAccount.rate.googlePerIp);
 const usedStates = new Map<string, number>();
 
 let testProvider: IdentityProvider | null = null;
-export function setIdentityProviderForTests(p: IdentityProvider | null) { testProvider = p; }
+export function setIdentityProviderForTests(p: IdentityProvider | null) {
+  if (p && isProductionRuntime(process.env)) throw new Error("setIdentityProviderForTests é só para testes: recusado em produção.");
+  testProvider = p;
+}
 export function resetGoogleSignInLimitsForTests(ip: string) { limiter.reset(`conta-google-ip:${ip}`); usedStates.clear(); }
 
 function provider(): IdentityProvider | null {

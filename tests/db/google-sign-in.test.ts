@@ -13,6 +13,7 @@ import * as G from "@/modules/customers/customer-oauth.service";
 import { pkceChallenge } from "@/modules/customers/google-oauth";
 import { hashPassword } from "@/lib/password";
 import { orderFor, setupStore } from "./helpers/stage25";
+import { createAfterSalesRequest } from "@/modules/after-sales/after-sales.service";
 import type { ExchangeInput, ExchangeResult, IdentityProvider } from "@/modules/customers/ports/identity-provider";
 
 const IP = "198.51.100.116";
@@ -244,7 +245,10 @@ describe("revisão do PR #58 (b3dad53) — correções", () => {
     const c = await db.customer.findUniqueOrThrow({ where: { email }, select: { id: true, passwordHash: true } });
     expect(c.passwordHash).toBeNull();
     const o = await orderFor(c.id, email, "awaiting_payment");
-    const mail = sent.filter((m) => m.to === email).at(-1);
+    // o aviso de pós-venda usa a linha "Acompanhe em …" (mesma regra de todos os e-mails que a trazem)
+    expect(await createAfterSalesRequest(c.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" })).toMatchObject({ status: "created" });
+    const mail = sent.filter((m) => m.to === email && /Acompanhe em/.test(m.text)).at(-1);
     expect(mail?.text).toContain(`/minha-conta/pedidos/${o.orderNumber}`);
+    expect(mail?.text).not.toContain("/meus-pedidos");
   });
 });

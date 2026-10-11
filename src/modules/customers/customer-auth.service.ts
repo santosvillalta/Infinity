@@ -418,9 +418,10 @@ export type VerifiedSignIn = { ok: true; customerId: string; session: Session; c
 
 /**
  * "Entrar com o Google" (docs/05-seguranca/LOGIN_GOOGLE.md §3): o provedor COMPROVOU o e-mail. Conta comprovada → só a sessão
- * (nada muda). Linha de visitante ou cadastro não confirmado → vira conta como na confirmação: R-104 (sem telefone e documento
- * de quem comprou — R-106 c), nome de quem provou o e-mail, marca do R-99 apagada e confirmações pendentes sem valor (a senha
- * de um cadastro alheio nunca vira a senha da conta). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
+ * (nada muda, só a marca do R-99 de um cadastro alheio recente sai). Linha de visitante ou cadastro não confirmado → vira conta
+ * como na confirmação: R-104 (sem telefone e documento de quem comprou — R-106 c), nome de quem provou o e-mail, marca do R-99
+ * apagada e confirmações pendentes sem valor; a SENHA da linha (cadastro não confirmado legado, anterior ao R-99) é apagada e as
+ * sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). E-mail novo → conta comprovada SEM senha. Conta excluída → recusa.
  * A linha existente é lida com trava; duas criações simultâneas do mesmo e-mail viram uma conta (a perdedora relê).
  */
 export async function signInWithVerifiedEmail(i: { email: string; name: string | null }, via: "google"): Promise<VerifiedSignIn> {
@@ -442,12 +443,19 @@ export async function signInWithVerifiedEmail(i: { email: string; name: string |
     } else if (!c.emailVerifiedAt) {
       id = c.id;
       const cleared = await clearInheritedGuestData(tx, c, via);
-      await tx.customer.update({ where: { id }, data: { emailVerifiedAt: now, isGuest: false, name, pendingSignupHash: null, pendingSignupUntil: null, ...cleared } });
+      // ALTA-1 (revisão do PR #58): quem tinha senha legada e é o dono do e-mail cria outra pelo "esqueci minha senha"
+      await tx.customer.update({ where: { id }, data: { emailVerifiedAt: now, isGuest: false, name, pendingSignupHash: null, pendingSignupUntil: null,
+        passwordHash: null, passwordChangedAt: null, ...cleared } });
+      await tx.customerSession.updateMany({ where: { customerId: id, revokedAt: null }, data: { revokedAt: now } });
       // confirmações pendentes (de qualquer navegador) deixam de valer: nenhuma senha de cadastro alheio entra depois
       await tx.customerAccessCode.updateMany({ where: { email: email.data, purpose: "verify_email", consumedAt: null }, data: { consumedAt: now } });
       await tx.customerAccessCode.updateMany({ where: { email: email.data, pendingPasswordHash: { not: null } }, data: { pendingPasswordHash: null } });
       await markVerified(tx, id, via);
-    } else id = c.id;
+    } else {
+      id = c.id;
+      // BAIXA-1 (revisão do PR #58): como o login com senha, a marca do R-99 de um cadastro alheio recente não sobrevive
+      await tx.customer.updateMany({ where: { id, pendingSignupHash: { not: null } }, data: { pendingSignupHash: null, pendingSignupUntil: null } });
+    }
     await audit({ actorType: "customer", actorId: id, action: `customer.login_${via}`, entityType: "customer", entityId: id, after: { created } }, tx);
     return { ok: true, customerId: id, session: await createSession(tx, id), created };
   });

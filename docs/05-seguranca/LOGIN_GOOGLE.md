@@ -42,8 +42,8 @@ endereço entra na conta).
 | Situação da linha `customers` com o e-mail | O que acontece |
 |---|---|
 | **Não existe** | Cria a conta já comprovada (`emailVerifiedAt`), **sem senha** (quem quiser senha usa "esqueci minha senha"), com o nome do Google (sem nome no Google: a parte do e-mail antes do `@`). |
-| **Conta comprovada** | Só abre a sessão. Nada muda (nome, telefone, documento e senha ficam). |
-| **Linha de visitante** (compra sem conta) **ou cadastro não confirmado** (R-99) | Vira conta comprovada, como na confirmação do cadastro: **R-104** — sai o telefone e o documento de quem comprou (`clearInheritedGuestData`, auditoria só com os nomes dos campos); o **nome passa a ser o do Google** (de quem provou o e-mail; sem nome válido no Google, a parte do e-mail antes do `@` — nunca o nome antigo da linha); a marca do R-99 (`pendingSignupHash`) é apagada e as confirmações pendentes deixam de valer (a senha de um cadastro alheio nunca vira a senha da conta). Os pedidos feitos sem conta continuam fora da sessão (R-87). Fecha o **R-106 (c)**. |
+| **Conta comprovada** | Só abre a sessão. Nada muda (nome, telefone, documento e senha ficam); só a marca do R-99 de um cadastro alheio recente sai, como no login com senha. |
+| **Linha de visitante** (compra sem conta) **ou cadastro não confirmado** (R-99) | Vira conta comprovada, como na confirmação do cadastro: **R-104** — sai o telefone e o documento de quem comprou (`clearInheritedGuestData`, auditoria só com os nomes dos campos); o **nome passa a ser o do Google** (de quem provou o e-mail; sem nome válido no Google, a parte do e-mail antes do `@` — nunca o nome antigo da linha); a marca do R-99 (`pendingSignupHash`) é apagada e as confirmações pendentes deixam de valer; a **senha da linha** (cadastro não confirmado legado, anterior ao R-99) é apagada e as sessões dela revogadas — a senha de um cadastro alheio nunca vira a senha da conta (revisão do PR #58, ALTA-1). Os pedidos feitos sem conta continuam fora da sessão (R-87). Fecha o **R-106 (c)**. |
 | **Conta excluída** (`deletedAt`) | Recusa ("Não foi possível entrar com o Google"), sem dizer por quê. |
 
 Auditoria: `customer.login_google` (sempre); `customer.email_verified` com `via: "google"` e `customer.guest_data_cleared`
@@ -135,7 +135,10 @@ chegarem.
   - BAIXA-4: a chave aceita `on`/`ON`/`true`/`1` (liga) e qualquer outro valor desliga, sem derrubar o site; `GOOGLE_OAUTH_MODE`
     vazio ou desconhecido = `real`;
   - BAIXA-5: os e-mails de pedido tratam como "tem conta" o cliente com e-mail comprovado (antes: com senha) — o cliente que só
-    entra pelo Google acompanha pela conta;
+    entra pelo Google acompanha pela conta (teste no aviso de pós-venda, que traz a linha "Acompanhe em …"). Para os demais,
+    nada muda na prática: sem e-mail comprovado o login com senha não abre sessão, então o pedido já é "sem conta" e já recebe
+    o link de "Meus pedidos" (consulta com código, que sempre funciona); só um pedido feito com sessão antiga por um cadastro
+    ainda não comprovado passaria a receber esse link em vez do da conta — do lado seguro;
   - BAIXA-6, 7 e 8 (cookie sem prefixo `__Secure-`, uso único em memória por processo, `aud` em lista sem `azp`, sem `iat`,
     `hd` ignorado): limitações escritas aqui; antes de ligar: HSTS ativo, nenhum subdomínio de terceiros, instância única (ou
     estado compartilhado), CDN sem cache para `/entrar/google*`;
