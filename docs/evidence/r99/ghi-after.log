@@ -1,0 +1,61 @@
+=== typecheck: TSC=0 (só comentário no serviço; testes e documentação)
+=== tests/db/r99-signup-login-enumeration.test.ts
+ ✓ tests/db/r99-signup-login-enumeration.test.ts (20 tests) 28762ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > e-mail novo, quem comprou sem conta, cadastro não confirmado de outra pessoa e conta confirmada → "Falta confirmar", com duas conferências de senha 1340ms
+   ✓ R-99 — cadastro com a senha P + login com P: a MESMA resposta para todo e-mail > conta confirmada: o login com a senha do cadastro não emite código nem e-mail, o comprovante não confirma nada, e a dona entra com a senha dela 440ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado) 1918ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > navegador sem o cookie do cadastro: o 1º login dá comprovante novo; os seguintes, levando-o, mantêm — a mesma sequência 2047ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > reenviar o código e depois entrar no mesmo navegador → a mesma sequência (o reenvio conta no mesmo limite) 1849ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-2: teto de envio cheio por 20 "esqueci minha senha" → cadastro + logins no mesmo navegador dão a mesma sequência 4109ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > clique duplo: dois logins ao mesmo tempo com o comprovante do cadastro devolvem o MESMO comprovante nos quatro casos 1385ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > 10 códigos errados e depois o login com P → "travado" nos quatro casos, sem emitir código 2148ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > MÉDIA-3: o login com P ("Falta confirmar") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia 1605ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > quem comprou sem conta: o código que o login de outro navegador emite confirma o e-mail e aplica a senha do cadastro 624ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): cadastro com P1, cadastro com P2 e login com P1 levando os comprovantes REAIS → a MESMA resposta nos quatro casos 2234ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá "inválido" nos quatro casos (inclusive o e-mail novo) 1850ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > controle: e-mail inexistente (nunca cadastrado) com comprovante REAL no formato → "inválido" sempre, duas conferências por login, nada criado 315ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conta nova: confirmar aplica a senha do ÚLTIMO cadastro (a do 1º não vale depois) 301ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > conferência do delta (BAIXA-D): o login com senha que abre sessão zera o limite por IP+e-mail (a dona não fica travada) 865ms
+   ✓ R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > limpeza diária: a senha de cadastro vencida é apagada (não fica guardada sem prazo) 420ms
+   ✓ R-99 — validade e limpeza > limpeza: confirmar o e-mail, redefinir a senha e entrar com a senha certa apagam a senha do último cadastro 1020ms
+      Tests  20 passed (20)
+=== tests/db/customer-account.test.ts
+ ✓ tests/db/customer-account.test.ts (17 tests) 10468ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > cadastro cria conta PENDENTE; senha só como Argon2id; só entra depois de confirmar o e-mail 305ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > pré-sequestro: 2º cadastro alheio com o mesmo e-mail não faz o dono ativar a conta com a senha do outro 357ms
+   ✓ 24B.2 — cadastro e confirmação de e-mail > confirmação: código expirado e força bruta (5 erros derrubam o código); reenvio só para o navegador certo 347ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 593ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 788ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 824ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 499ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 577ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 443ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1126ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 589ms
+   ✓ 24B.2 — nada sensível em log/auditoria > cadastro, login, recuperação e troca não escrevem e-mail, senha, hash nem código no console ou na auditoria 343ms
+      Tests  17 passed (17)
+=== tests/db/r88-code-attempt-cap.test.ts
+ ✓ tests/db/r88-code-attempt-cap.test.ts (26 tests) 22897ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição de senha: o código CERTO, emitido antes do teto, é recusado (`locked`) e a senha não muda 723ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > confirmação de e-mail: idem — o código do mesmo navegador não confirma depois do teto 395ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de pedido: o e-mail do pedido e um e-mail qualquer chegam ao `locked` do MESMO jeito (sem oráculo) 1272ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamento: destinatário e não destinatário chegam ao `locked` do mesmo jeito 960ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > redefinição para e-mail SEM conta chega ao `locked` como o de uma conta (sem oráculo de cadastro) 417ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > a soma é por finalidade e acaba com a janela de 24 h 991ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > depois do teto, a emissão para (resposta neutra igual, nenhum e-mail novo) e a soma não cresce sozinha 696ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio antecipado (operação): apaga só a finalidade pedida, auditado com operador e cliente, sem o e-mail 1222ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > desbloqueio também libera o teto diário de envio (revisão do PR #34) 912ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > consulta de orçamentos por e-mail (a tela real): `locked` depois de 10 erradas 560ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > login de conta não confirmada com a confirmação travada → `locked` (nenhum código emitido) 381ms
+   ✓ R-88 — 10 tentativas erradas por e-mail e finalidade em 24 h; depois nenhum código vale > concorrência: 15 tentativas erradas simultâneas gravam no máximo 10 469ms
+   ✓ R-88 — teto diário de códigos por endereço > consulta de pedido: a partir do 21º pedido de código no dia, nada é emitido nem enviado; a resposta não muda 875ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo de orçamento pelo login: "este e-mail tem orçamento?" dá a mesma resposta 1501ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo de destinatário pelo login: "este e-mail é o do orçamento N?" dá a mesma resposta 1272ms
+   ✓ R-88 — teto diário de códigos por endereço > sem oráculo nos logins seguintes: 4 logins carregando o bilhete devolvido dão a MESMA sequência 2972ms
+   ✓ R-88 — teto diário de códigos por endereço > tetos separados: códigos de consulta não travam os de conta; os de conta contam no teto das consultas 837ms
+   ✓ R-88 — teto diário de códigos por endereço > os códigos de conta contam no teto das consultas: 20 "esqueci minha senha" travam a consulta de pedido 799ms
+   ✓ R-88 — teto diário de códigos por endereço > finalidades DIFERENTES ao mesmo tempo na fronteira: só a trava por endereço segura o teto (20) 959ms
+   ✓ R-88 — teto diário de códigos por endereço > emissões simultâneas na fronteira do teto não passam de 20 525ms
+   ✓ R-88 — login de conta não confirmada não emite código a cada vez > bilhete de outro e-mail ou token inválido: não reaproveita (emite novo) 323ms
+   ✓ R-88 — login de conta não confirmada não emite código a cada vez > outro navegador: emite, mas no máximo 3 a cada 15 min por e-mail (o limite de reenvio) 357ms
+      Tests  26 passed (26)

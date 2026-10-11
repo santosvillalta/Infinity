@@ -322,7 +322,7 @@ export async function logInWithPassword(raw: unknown, ctx: { ip: string | null; 
 
   const c = await db.customer.findUnique({ where: { email: email.data }, select: { id: true, passwordHash: true, emailVerifiedAt: true, deletedAt: true, pendingSignupHash: true, pendingSignupUntil: true } });
   const alive = !!c && !c.deletedAt;
-  // sem conta, sem senha (visitante/conta antiga por código) ou excluída: mesmo custo e mesma resposta
+  // sem conta, sem senha (visitante, conta antiga por código, conta NOVA ainda não confirmada) ou excluída: mesmo custo e mesma resposta
   const ok = alive && c?.passwordHash ? await verifyPassword(c.passwordHash, password) : await spendPasswordTime(password);
   // R-99: SEMPRE uma segunda conferência (custo constante) — a senha do último cadastro, se ainda vale, ou uma falsa
   const pendingLive = alive && !!c?.pendingSignupHash && !!c.pendingSignupUntil && c.pendingSignupUntil > new Date();

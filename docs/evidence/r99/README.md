@@ -52,3 +52,12 @@ referência. Caminhos locais trocados por `<repo>`.
   redefinir.
 - **Sem migration de dados**, e nenhuma conta existente perde a senha. O ensaio de rollback (`rollback.log`) continua válido:
   a migration não mudou, e o `.down.sql` só ganhou um comentário (app **e worker** na versão anterior antes do `DROP`).
+
+## 2ª conferência do delta (SHA `a7696a0`: PODE SEGUIR) — BAIXAs G, H e I
+- `ghi-after.log`:
+  - R-99 **20/20**. O caso `legado` (conta não confirmada antiga, com senha) entrou em todas as comparações. Entraram também o
+    teste completo da dona antiga e a corrida de dois cadastros simultâneos do e-mail novo.
+  - conta 17/17;
+  - R-88 26/26;
+  - typecheck limpo.
+- O código só mudou num comentário do serviço, então o E2E da conta (`y-e2e.log`, 11/11) continua valendo.

@@ -26,6 +26,7 @@ const Cart = await import("@/modules/cart/cart.service");
 const { placeOrder } = await import("@/modules/checkout/checkout.service");
 const { setEmailSenderForTests } = await import("@/modules/notifications/notifications.service");
 const Auth = await import("@/modules/customers/customer-auth.service");
+const { hashPassword } = await import("@/lib/password");
 import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import type { SessionUser } from "@/modules/auth/rbac";
 import type { ConfirmationTicket } from "@/modules/customers/customer-auth.service";
@@ -56,6 +57,10 @@ async function confirmedAccount(email: string) {
   const t = await signUp(email, DONA, "Dona");
   const r = await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, t, { ip: IP });
   if (!r.ok) throw new Error("confirmação falhou");
+}
+/** Conta não confirmada no formato de ANTES da (Y): nasceu com a senha (DONA), sem marca. Nada a migra (decisão da coordenação). */
+async function legacyUnconfirmed(email: string) {
+  await db.customer.create({ data: { email, name: "Dona Antiga", isGuest: false, passwordHash: await hashPassword(DONA), emailVerifiedAt: null } });
 }
 /** Login de OUTRO navegador (sem comprovante) — o que quem testa o e-mail faz. */
 async function login(email: string, password: string) { reset(email); return Auth.logInWithPassword({ email, password }, { ip: IP, ticket: null }); }
@@ -129,10 +134,12 @@ describe("R-99 — cadastro com a senha P + login com P: a MESMA resposta para t
  * zerava o limite de login por IP+e-mail da conta alheia (MÉDIA-3). Regra única nos dois caminhos que dão "Falta confirmar".
  */
 describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login", () => {
-  type Casos = { novo: string; visitante: string; outro: string; conta: string };
+  // 2ª conferência do delta (BAIXA-G): `legado` = conta não confirmada criada ANTES da (Y), com senha — existe hoje em produção
+  type Casos = { novo: string; visitante: string; outro: string; legado: string; conta: string };
   async function casos(prefixo: string): Promise<Casos> {
-    const c: Casos = { novo: `${prefixo}-novo@exemplo.com`, visitante: `${prefixo}-visitante@exemplo.com`, outro: `${prefixo}-outro@exemplo.com`, conta: `${prefixo}-conta@exemplo.com` };
-    await guestOrder(c.visitante); await signUp(c.outro, DONA, "Outra Pessoa"); await confirmedAccount(c.conta);
+    const c: Casos = { novo: `${prefixo}-novo@exemplo.com`, visitante: `${prefixo}-visitante@exemplo.com`, outro: `${prefixo}-outro@exemplo.com`,
+      legado: `${prefixo}-legado@exemplo.com`, conta: `${prefixo}-conta@exemplo.com` };
+    await guestOrder(c.visitante); await signUp(c.outro, DONA, "Outra Pessoa"); await legacyUnconfirmed(c.legado); await confirmedAccount(c.conta);
     return c;
   }
   /** `n` logins com E/P levando o comprovante que voltou (o cookie); só o IP é zerado — os limites por e-mail são o que se observa. */
@@ -147,7 +154,7 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
     }
     return out;
   }
-  const todos = (o: Record<string, string[]>, esperado: string[]) => expect(o).toEqual({ novo: esperado, visitante: esperado, outro: esperado, conta: esperado });
+  const todos = <T,>(o: Record<string, T>, esperado: T) => expect(o).toEqual({ novo: esperado, visitante: esperado, outro: esperado, legado: esperado, conta: esperado });
 
   it("ALTA-1: mesmo navegador do cadastro, 4 logins em 15 min → a MESMA sequência nos quatro casos (mantém o comprovante; o 4º é limitado)", async () => {
     const c = await casos("r99-seq");
@@ -206,7 +213,7 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
       reset(email); out[nome] = (await Auth.logInWithPassword({ email, password: OUTRO }, { ip: IP, ticket: t })).status;
       expect(await db.customerAccessCode.count({ where: { email } })).toBe(antes);
     }
-    expect(out).toEqual({ novo: "locked", visitante: "locked", outro: "locked", conta: "locked" });
+    todos(out, "locked");
   });
 
   it("MÉDIA-3: o login com P (\"Falta confirmar\") NÃO zera o limite de login por IP+e-mail — igual para e-mail novo e conta alheia", async () => {
@@ -241,7 +248,7 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
       out[nome] = { p1T1: await sequencia(email, t1, 1), p1T2: await sequencia(email, t2, 2), p2T2: await sequencia(email, t2, 1, P2) };
     }
     const igual = { p1T1: ["invalid"], p1T2: ["invalid", "invalid"], p2T2: ["mesmo"] };   // só a senha do ÚLTIMO cadastro leva a "Falta confirmar"
-    expect(out).toEqual({ novo: igual, visitante: igual, outro: igual, conta: igual });
+    todos(out, igual);
   });
 
   it("conferência do delta (ALTA-A): passados os 60 minutos, a senha do cadastro com o comprovante REAL dá \"inválido\" nos quatro casos (inclusive o e-mail novo)", async () => {
@@ -263,6 +270,25 @@ describe("R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique d
     expect(calls.n).toBe(8);
     expect(await db.customer.count({ where: { email } })).toBe(0);
     expect(await db.customerAccessCode.count({ where: { email } })).toBe(0);
+  });
+
+  it("conta não confirmada ANTIGA (criada com senha antes da mudança): a dona entra com a senha dela → \"Falta confirmar\" + código; confirma e entra", async () => {
+    const email = "r99-legado-dona@exemplo.com";
+    await legacyUnconfirmed(email);
+    const r = await login(email, DONA);
+    if (r.status !== "unverified") throw new Error(`esperava unverified: ${r.status}`);
+    await flush();
+    expect(await Auth.confirmEmail({ code: lastCode(email, /Confirme/) }, r.ticket, { ip: IP })).toMatchObject({ ok: true });
+    expect((await login(email, DONA)).status).toBe("ok");
+  });
+
+  it("corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem \"enviado\", uma linha só, e só UMA das senhas leva a \"Falta confirmar\" (como numa linha existente)", async () => {
+    const email = "r99-corrida@exemplo.com"; const P2 = "outra senha ao mesmo tempo"; reset(email);
+    const rs = await Promise.all([OUTRO, P2].map((p) => Auth.signUp({ name: "Corrida", email, password: p, confirm: p }, { ip: IP })));
+    expect(rs.map((r) => r.status)).toEqual(["sent", "sent"]);
+    expect(await db.customer.count({ where: { email } })).toBe(1);
+    expect((await db.customer.findUniqueOrThrow({ where: { email } })).passwordHash).toBeNull();
+    expect([(await login(email, OUTRO)).status, (await login(email, P2)).status].sort()).toEqual(["invalid", "unverified"]);
   });
 
   it("conta nova: confirmar aplica a senha do ÚLTIMO cadastro (a do 1º não vale depois)", async () => {

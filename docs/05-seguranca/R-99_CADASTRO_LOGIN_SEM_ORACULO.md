@@ -38,7 +38,9 @@ A sugestão era o login conferir também a senha pendente do código de confirma
     casos valia só a do último cadastro, por 60 min.
   - "Dois cadastros e login com a 1ª senha", ou "login depois de 60 min", separavam o e-mail novo dos demais.
   - Condições da coordenação (11/10):
-    - confirmar aplica a senha do **último** cadastro (o código mais novo invalida os anteriores);
+    - confirmar aplica a senha guardada no código que o navegador usa. Em geral é a do **último** cadastro, porque o código
+      mais novo invalida os anteriores. Se um navegador de um cadastro anterior pedir reenvio, o código novo leva a senha
+      daquele navegador: quem confirma aplica a senha que ele mesmo provou, que é a proteção contra pré-sequestro;
     - **nenhuma conta já existente perde a senha**: a mudança vale só para conta nova não confirmada. As contas não
       confirmadas criadas antes continuam com o caminho antigo, porque quem testa o e-mail não sabe a senha delas;
     - **sem migration de dados**: nada apaga a senha de contas já criadas.
@@ -71,7 +73,8 @@ A sugestão era o login conferir também a senha pendente do código de confirma
 
 ## O que NÃO muda
 - Telas e textos.
-- O e-mail novo, que continua idêntico.
+- A resposta para o e-mail novo ("enviamos um código", depois "Falta confirmar"). A diferença é interna: a conta nova não tem
+  senha utilizável até confirmar.
 - O cadastro, que continua respondendo igual em todos os casos.
 - Os tetos do R-88. O limite de reenvio é o mesmo (3 a cada 15 min), mas agora conta todo login que dá "Falta confirmar";
   antes, o reaproveitamento não contava.
@@ -174,13 +177,23 @@ seguia valendo depois do prazo. Todos passam depois (`y-after.log`).
 | BAIXA-E: título desatualizado no teste do R-88 | Título e comentário (quem vigia a separação dos tetos) |
 | BAIXA-F: o rollback não dizia que o worker também escreve as colunas | Comentário do `.down.sql`: app e worker na versão anterior antes do `DROP` |
 
+**2ª conferência do delta (SHA `a7696a0`): PODE SEGUIR.** A ALTA-A está fechada, e as condições da coordenação foram
+cumpridas. As BAIXAs entraram no mesmo PR:
+- **G:** a conta não confirmada antiga, criada com senha antes da (Y), virou um 5º caso (`legado`) em todos os testes que
+  comparam os casos. Há também um teste completo da dona antiga: ela entra, confirma e entra de novo.
+- **H:** textos deste documento e um comentário do serviço.
+- **I:** teste da corrida de dois cadastros simultâneos do e-mail novo. A corrida da BAIXA-B (a 10ª errada entre a
+  conferência e a emissão) não tem teste determinístico; está correta por leitura e por construção, porque o resultado da
+  emissão não muda a resposta.
+
 ## Como ficou (implementação)
 - Migration `20261028150000_customer_pending_signup` (`pending_signup_hash`, `pending_signup_until`) e rollback em
   `docs/rollback/20261028150000_customer_pending_signup.down.sql` (atômico).
 - `customer-auth.service.ts`:
-  - `signUp` grava a senha do cadastro (o mesmo resumo Argon2id já calculado) na linha que já existe, com validade de 60 min;
+  - `signUp` grava a senha do cadastro (o mesmo resumo Argon2id já calculado) em toda linha, nova ou existente, com validade
+    de 60 min. A conta nova nasce sem senha utilizável;
   - `logInWithPassword` faz sempre duas conferências. Os dois caminhos de "Falta confirmar" usam `awaitingConfirmation`
-    (regra única); o limite de login por IP+e-mail só zera com a sessão criada;
+    (regra única); só o login com senha que abre sessão zera o limite de login por IP+e-mail;
   - `confirmEmail`, `resetPassword` e o login com a senha certa apagam a marca; a limpeza diária apaga a vencida.
 - Evidência: `docs/evidence/r99/`.
 
