@@ -23,7 +23,7 @@ pedido, na caixa "Pagamento pelo Mercado Pago (Checkout Pro)":
 
 | Estado | Antes | Depois |
 |---|---|---|
-| Prazo do link vencido | "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." | "Prazo vencido não prova que não haverá pagamento (K2): use “Verificar no Mercado Pago”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago." |
+| Prazo do link vencido | "Prazo vencido não prova que não haverá pagamento (K2). Não gere outro link; se o cliente pedir, confira no painel do Mercado Pago e combine o pagamento manualmente." | "Prazo vencido não prova que não haverá pagamento: use “Verificar no Mercado Pago”; se não achar nada ou a consulta ficar inconclusiva, confira no painel do Mercado Pago pela referência (ref) abaixo antes de cancelar. Não existe pagamento manual nem link novo: se o cliente ainda quiser comprar, cancele este pedido (o cliente recebe o e-mail de cancelamento) e peça um pedido novo. Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago." |
 | Criação não confirmada | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago”; não cancele nem ofereça outro pagamento até confirmar." | "Pode existir link pagável no Mercado Pago. Use “Verificar no Mercado Pago” e não ofereça outro pagamento. Este pedido não pode ser cancelado enquanto a criação não for confirmada (a verificação pode nunca confirmar): se o cliente quiser comprar, ele faz um pedido novo e este fica parado e visível. A reserva dos itens deste pedido vence no prazo normal (30 min) e eles voltam ao estoque." |
 
 **A orientação só aparece com o pedido "Aguardando pagamento"** (`checkoutSessionAction`, em `config/checkout-pro.ts`): a
@@ -93,3 +93,8 @@ Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (comentário no PR #36). 5
 | C | a ligação do painel com a função não tinha teste | **corrigido**: `config/__tests__/checkout-session-panel.test.ts` |
 | D | o teste "MP fora" só derrubava o fim de vigência e a asserção era frouxa | **corrigido**: consultas de cobrança também fora; `expireRequestCode` = `unknown_timeout` |
 | E | "seguem separados por até 30 min" engana num pedido parado por tempo indefinido; README da evidência descrevia mal as falhas | **corrigido**: "A reserva dos itens deste pedido vence no prazo normal (30 min) e eles voltam ao estoque." (captura nova para o dono); README corrigido |
+
+## Aprovação visual
+O dono aprovou os textos (11/10/2026, registrado no PR #36 pela coordenação) com **"sim, sem o K2"**: o código interno "(K2)"
+saiu do texto de "Prazo do link vencido" (só essa mudança; teste: o texto não traz código interno). A frase nova da reserva
+do caso "Criação não confirmada" segue para o OK do dono pela coordenação.

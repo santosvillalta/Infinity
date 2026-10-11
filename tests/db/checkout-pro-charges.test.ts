@@ -378,6 +378,8 @@ describe("6 — pagamento tardio, cancelamento e prazo", () => {
       expect(t).toMatch(/pedido novo/);
     }
     expect(elapsed).toMatch(/inconclusiva, confira no painel do Mercado Pago pela referência .* antes de cancelar/);
+    expect(elapsed).toMatch(/^Prazo vencido não prova que não haverá pagamento: /);          // sem código interno (aprovação do dono)
+    expect(elapsed).not.toMatch(/\bK\d\b/);
     expect(elapsed).toMatch(/cancele este pedido \(o cliente recebe o e-mail de cancelamento\)/);
     expect(elapsed).toMatch(/Depois de cancelado, pagamento que chegar aparece como exceção, com o dinheiro preservado; a devolução é feita só no painel do Mercado Pago\./);
     expect(unknown).toMatch(/não pode ser cancelado enquanto a criação não for confirmada \(a verificação pode nunca confirmar\)/);
