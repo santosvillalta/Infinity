@@ -1,0 +1,252 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r102-quote-accepted-values.test.ts
+◇ injected env (7) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-divergente@exemplo.com assunto=Pedido 1 recebido
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts (6 tests | 6 failed) 5302ms
+   × R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam 263ms
+     → promise resolved "{ …(8) }" instead of rejecting
+   × R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 212ms
+     → expected undefined to match object { totalCents: 11450, …(3) }
+   × R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos 210ms
+     → Não é possível ir de "accepted" para "in_progress".
+   × R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado 376ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × R-102 — o cliente aprova o total que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado 222ms
+     → promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+   × R-102 — o cliente aprova o total que VIU > a action pública exige o total visto: sem ele (página antiga), recusa sem chamar o serviço 5ms
+     → expected '"use server";\r\nimport { revalidateP…' to match /seenTotalFrom\(fd\.get\("seenTotalCen…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "description": "Pixel/lâmpada LED P3.9 outdoor (100 unidades)",
++   "id": "ab7ffed3-06e8-4cd4-b94b-dd01daf2594a",
++   "offerId": "e5f45e28-57d0-4ebe-ab91-6e02d7e9a882",
++   "productId": "e5354462-79a1-4d78-90d2-d4abbe4fd974",
++   "quantity": 2,
++   "quoteId": "599240a6-e885-483f-8457-26d88aa8fdeb",
++   "totalCents": 2,
++   "unitPriceCents": 1,
++ }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:67:30
+     65|       () => Q.updateQuoteTerms(admin, id, { discountCents: 0 }, opts),
+     66|       () => Q.updateQuoteTerms(admin, id, { shippingCents: 0 }, opts),
+     67|     ]) await expect(attempt()).rejects.toThrow(/já aprovou este orçame…
+       |                              ^
+     68|     const q = await quote(id);
+     69|     expect({ total: q.totalCents, discount: q.discountCents, shipping:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+AssertionError: expected undefined to match object { totalCents: 11450, …(3) }
+
+- Expected: 
+Object {
+  "discountCents": 500,
+  "items": Array [
+    Object {
+      "quantity": 2,
+      "unitPriceCents": 4975,
+    },
+  ],
+  "shippingCents": 2000,
+  "totalCents": 11450,
+}
+
++ Received: 
+undefined
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:75:28
+     73|   it("a aprovação grava a foto dos valores; a conversão sai EXATAMENTE…
+     74|     const email = "r102-foto@exemplo.com"; const id = await aceito(ema…
+     75|     expect(await snap(id)).toMatchObject({ totalCents: 11450, discount…
+       |                            ^
+     76|     const o = await Q.convertQuoteToOrder(admin, id, { name: "Cliente …
+     77|     expect(await db.order.findUniqueOrThrow({ where: { id: o.orderId }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+DomainError: Não é possível ir de "accepted" para "in_progress".
+ ❯ Module.changeQuoteStatus src/modules/quotes/quotes.service.ts:400:54
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:82:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+AssertionError: promise resolved "{ …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "orderId": "a4fd4ecf-fca1-4550-afd6-d56b0624891d",
++   "orderNumber": "1",
++   "reused": false,
++   "totalCents": 9451,
++ }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:99:122
+     97|       const id = await aceito(email);
+     98|       await tamper(id);
+     99|       await expect(Q.convertQuoteToOrder(admin, id, { name: "Cliente R…
+       |                                                                                                                          ^
+    100|       expect(await db.order.count({ where: { quoteId: id } })).toBe(0);
+    101|       expect((await quote(id)).status).toBe("accepted");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova o total que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado
+AssertionError: promise resolved "{ status: 'accepted', changed: true }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "changed": true,
++   "status": "accepted",
++ }
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:111:43
+    109|     const visto = (await quote(id)).totalCents!;
+    110|     await Q.updateQuoteTerms(admin, id, { discountCents: 0 }, { expect…
+    111|     await expect(aprovar(id, email, visto)).rejects.toThrow(/mudaram d…
+       |                                           ^
+    112|     expect((await quote(id)).status).toBe("sent");
+    113|     expect(await snap(id)).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova o total que VIU > a action pública exige o total visto: sem ele (página antiga), recusa sem chamar o serviço
+AssertionError: expected '"use server";\r\nimport { revalidateP…' to match /seenTotalFrom\(fd\.get\("seenTotalCen…/
+
+- Expected: 
+/seenTotalFrom\(fd\.get\("seenTotalCents"\)\)/
+
++ Received: 
+"\"use server\";
+import { revalidatePath } from \"next/cache\";
+import { cookies } from \"next/headers\";
+import { ZodError } from \"zod\";
+import { DomainError } from \"@/lib/errors\";
+import { requestPublicQuote, respondToQuote } from \"@/modules/quotes/quotes.service\";
+import { QUOTE_VIEWER_COOKIE, quoteViewerCookieOptions } from \"@/modules/quotes/quote-access\";
+import { quoteAccessFromRequest } from \"@/modules/quotes/quote-access-request\";
+import { requestQuoteListCode, revokeQuoteViewerSession, verifyQuoteListCode } from \"@/modules/customers/customer-auth.service\";
+import { trustedRequestIp } from \"@/lib/request-ip\";
+import { requestHasAllowedOrigin } from \"@/lib/same-origin\";
+
+export type QuoteState = { error?: string; field?: string; quoteNumber?: string };
+const BAD_ORIGIN = \"Não foi possível confirmar a origem do pedido. Recarregue a página e tente de novo.\";
+
+/**
+ * Pedido de orçamento da loja: itens (produto do catálogo ou descrição livre), quantidades e contato. Nenhum valor
+ * monetário vem do navegador. O fluxo guiado manda tudo em `payload` (JSON); o schema do service valida de novo.
+ * A mesma `idempotencyKey` é reenviada numa nova tentativa — o service devolve o orçamento já criado.
+ * Revisão do trilho (A2): Origin obrigatório (CSRF) e limite por IP confiável e por e-mail (`requestPublicQuote`).
+ */
+export async function requestQuoteAction(_prev: QuoteState, fd: FormData): Promise<QuoteState> {
+  if (!(await requestHasAllowedOrigin())) return { error: BAD_ORIGIN };
+  try {
+    const raw = String(fd.get(\"payload\") ?? \"\");
+    let payload: Record<string, unknown> = {};
+    try { payload = raw.length <= 200_000 ? JSON.parse(raw) : {}; } catch { payload = {}; }
+    if (!payload || typeof payload !== \"object\" || Array.isArray(payload)) payload = {};
+    const r = await requestPublicQuote({ ...payload, idempotencyKey: String(fd.get(\"idempotencyKey\") || \"\") || undefined }, { ip: await trustedRequestIp() });
+    return { quoteNumber: r.quoteNumber };
+  } catch (e) {
+    if (e instanceof DomainError) return { error: e.message, field: e.field };
+    if (e instanceof ZodError) { const i = e.issues[0]; return { error: i?.message && !/^(Required|Invalid|Expected)/i.test(i.message) ? i.message : \"Confira os dados informados.\", field: i ? String(i.path[0] ?? \"\") : undefined }; }
+    console.error(`[orcamento] falha ao registrar: ${(e as Error)?.name ?? \"erro\"}`); return { error: \"Não foi possível enviar o pedido de orçamento.\" };
+  }
+}
+
+// ------------------------------------------------------------------ acompanhamento SÓ pelo e-mail (SEC-01B)
+export type QuoteLookupState = { ok: true } | { ok: false; error: string };
+const CLOSED = \"A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail.\";
+
+/** Passo 1: resposta NEUTRA (não revela se há orçamentos para o e-mail). */
+export async function requestQuoteListCodeAction(email: string): Promise<QuoteLookupState> {
+  const r = await requestQuoteListCode({ email: String(email ?? \"\").slice(0, 254) }, { ip: await trustedRequestIp() });
+  if (r.status === \"invalid\") return { ok: false, error: \"Informe um e-mail válido.\" };
+  if (r.status === \"limited\") return { ok: false, error: \"Muitas consultas seguidas. Aguarde alguns minutos e tente de novo.\" };
+  if (r.status === \"closed\") return { ok: false, error: CLOSED };
+  return { ok: true };
+}
+
+/** Passo 2: código certo → sessão de consulta (no banco, revogável) neste navegador, por cookie httpOnly. */
+export async function verifyQuoteListCodeAction(email: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!(await requestHasAllowedOrigin())) return { ok: false, error: BAD_ORIGIN };
+  const r = await verifyQuoteListCode({ email: String(email ?? \"\").slice(0, 254), code: String(code ?? \"\").slice(0, 12) }, { ip: await trustedRequestIp() });
+  if (!r.ok) return { ok: false, error: r.reason === \"limited\" ? \"Muitas tentativas. Aguarde alguns minutos e tente de novo.\" : r.reason === \"closed\" ? CLOSED : \"Código inválido ou expirado.\" };
+  (await cookies()).set(QUOTE_VIEWER_COOKIE, r.token, quoteViewerCookieOptions());
+  return { ok: true };
+}
+
+/** \"Sair desta consulta\": revoga a sessão no banco e apaga o cookie. */
+export async function leaveQuoteViewerAction(): Promise<void> {
+  if (!(await requestHasAllowedOrigin())) return;
+  const jar = await cookies();
+  await revokeQuoteViewerSession(jar.get(QUOTE_VIEWER_COOKIE)?.value);
+  jar.delete({ name: QUOTE_VIEWER_COOKIE, path: \"/orcamento\" });
+  revalidatePath(\"/orcamento\");
+}
+
+export type RespondState = { ok?: string; error?: string; conflict?: boolean };
+
+/**
+ * Aceitar/recusar: o formulário só manda o id e a escolha. A autorização é do servidor (sessão de consulta por e-mail,
+ * conta com e-mail comprovado ou permissão por orçamento do SEC-01 ainda no prazo). CSRF: Origin obrigatório e igual à origem pública (além da checagem do Next) + cookie
+ * SameSite=Lax restrito a /orcamento.
+ */
+export async function respondQuoteAction(_prev: RespondState, fd: FormData): Promise<RespondState> {
+  const accept = fd.get(\"accept\") === \"1\";
+  if (!(await requestHasAllowedOrigin())) return { error: BAD_ORIGIN };
+  try {
+    const r = await respondToQuote({ quoteId: String(fd.get(\"quoteId\") ?? \"\").slice(0, 40), accept }, await quoteAccessFromRequest(), { ip: await trustedRequestIp() });
+    revalidatePath(\"/orcamento\"); revalidatePath(\"/minha-conta/orcamentos\");
+    return { ok: r.status === \"accepted\" ? \"Orçamento aprovado. A equipe da Infinity vai entrar em contato para combinar os próximos passos.\" : \"Orçamento recusado. Se quiser outra proposta, fale com a equipe.\" };
+  } catch (e) {
+    // sem revalidar: a mensagem precisa continuar visível (ex.: outra aba já respondeu); o cliente recarrega para ver o estado
+    if (e instanceof DomainError) return { error: e.code === \"not_found\" ? \"Sua consulta expirou. Peça um novo código para continuar.\"
+      : e.code === \"conflict\" ? `${e.message} Veja a situação atual do orçamento.` : e.message, conflict: e.code === \"conflict\" || undefined };
+    console.error(`[orcamento] falha ao responder: ${(e as Error)?.name ?? \"erro\"}`);
+    return { error: \"Não foi possível registrar sua resposta. Tente de novo.\" };
+  }
+}
+"
+
+ ❯ tests/db/r102-quote-accepted-values.test.ts:121:20
+    119|     expect(seenTotalFrom("-1")).toBeNull(); expect(seenTotalFrom("1145…
+    120|     const action = readFileSync("src/app/(storefront)/orcamento/action…
+    121|     expect(action).toMatch(/seenTotalFrom\(fd\.get\("seenTotalCents"\)…
+       |                    ^
+    122|     expect(action).toMatch(/if \(accept && seen == null\) return \{ er…
+    123|     const form = readFileSync("src/components/store/quote-lookup.tsx",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed (6)
+   Start at  23:42:06
+   Duration  10.74s (transform 1.74s, setup 57ms, collect 4.65s, tests 5.30s, environment 0ms, prepare 332ms)
+

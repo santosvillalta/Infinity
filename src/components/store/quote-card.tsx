@@ -125,7 +125,7 @@ export function QuoteDetail({ q, backHref, whatsappUrl, contactHref }: { q: Cust
     </section>}
 
     <div className="mt-6">
-      {st === "sent" ? <QuoteDecision quoteId={q.id} number={q.number} help={help} />
+      {st === "sent" ? <QuoteDecision quoteId={q.id} number={q.number} help={help} seenValues={q.valuesSeen} />
         : (<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
           {st === "converted" && <Link href={q.convertedOrder?.number ? `/meus-pedidos?numero=${q.convertedOrder.number}` : "/meus-pedidos"} className="st-btn st-btn-primary w-full sm:w-auto">Ir para Meus pedidos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>}
           {(st === "rejected" || st === "expired") && <Link href="/orcamento" className="st-btn st-btn-primary w-full sm:w-auto">Fazer novo pedido de orçamento</Link>}

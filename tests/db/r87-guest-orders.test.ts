@@ -85,7 +85,8 @@ describe("R-87 — checkout sem entrar na conta nunca altera a conta", () => {
     await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
     await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: new Date(Date.now() + 5 * 86_400_000) });
     await Q.changeQuoteStatus(admin, r.quoteId, "sent");
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, { customerEmail: email }, { ip: "r87" });
+    // R-102 (merge com o #43): o aceite leva a impressão digital dos valores que a página mostrou
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: (await Q.quoteValuesFingerprintOf(r.quoteId)) ?? undefined }, { customerEmail: email }, { ip: "r87" });
     const conv = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Quem Pediu", email, phone: "11955556666", address: ADDR });
     expect(await flag(conv.orderId)).toBe(true);
     const c = await db.customer.findUniqueOrThrow({ where: { id } });

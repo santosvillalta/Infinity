@@ -18,6 +18,9 @@ import * as Auth from "@/modules/customers/customer-auth.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import { buildQuotePayload, composeMessage, newItem, REPAIR_HEADER } from "@/components/store/quote/quote-request-model";
 
+/** R-102 (revisão do PR #43): o "Aprovar" leva a impressão digital dos valores que a página mostra — aqui, os valores atuais. */
+const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
+
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005f1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const sent: EmailMessage[] = [];
 let off100 = ""; let seq = 0;
@@ -92,7 +95,7 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     const email = "antiga@exemplo.com";
     const q = await pedir(email); await precificarEEnviar(q.quoteId);
     const antes = await Q.getQuote(admin, q.quoteId);
-    expect(await Q.respondToQuote({ quoteId: q.quoteId, accept: true }, await sessao(email), { ip: ip() })).toEqual({ status: "accepted", changed: true });
+    expect(await Q.respondToQuote({ quoteId: q.quoteId, accept: true, seenValues: await seen(q.quoteId) }, await sessao(email), { ip: ip() })).toEqual({ status: "accepted", changed: true });
     const stale = { expectedFrom: "sent" as const };
     await expect(Q.updateQuoteTerms(admin, q.quoteId, { discountCents: 0, shippingCents: 99_900 }, stale)).rejects.toThrow(/mudou desde que você abriu/);
     await expect(Q.updateQuoteItem(admin, antes.items[0]!.id, { unitPriceCents: 1 }, stale)).rejects.toThrow(/mudou desde que você abriu/);
@@ -102,8 +105,10 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     expect(depois.status).toBe("accepted");
     expect({ d: depois.discountCents, s: depois.shippingCents, t: depois.totalCents, n: depois.items.length }).toEqual({ d: antes.discountCents, s: antes.shippingCents, t: antes.totalCents, n: antes.items.length });
     expect(depois.items.map((i) => i.unitPriceCents).sort()).toEqual(antes.items.map((i) => i.unitPriceCents).sort());
-    // com o estado ATUAL (tela recarregada), a equipe continua podendo ajustar — o domínio permite editar aceito
-    await expect(Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 2_000 }, { expectedFrom: "accepted" })).resolves.toBeTruthy();
+    // com o estado ATUAL (tela recarregada): R-102 — depois do "Aprovar", valores travados (reabrir e reenviar para mudar);
+    // validade e nota interna continuam editáveis
+    await expect(Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 2_000 }, { expectedFrom: "accepted" })).rejects.toThrow(/já aprovou este orçamento/);
+    await expect(Q.updateQuoteTerms(admin, q.quoteId, { adminNotes: "cliente aprovou por telefone também" }, { expectedFrom: "accepted" })).resolves.toBeTruthy();
   });
 
   it("concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito", async () => {
@@ -111,17 +116,22 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     const q = await pedir(email); await precificarEEnviar(q.quoteId);
     const acc = await sessao(email);
     const [resp, edit] = await Promise.allSettled([
-      Q.respondToQuote({ quoteId: q.quoteId, accept: true }, acc, { ip: ip() }),
+      Q.respondToQuote({ quoteId: q.quoteId, accept: true, seenValues: await seen(q.quoteId) }, acc, { ip: ip() }),
       Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 77_700 }, { expectedFrom: "sent" }),
     ]);
-    expect(resp.status).toBe("fulfilled");
     const final = await db.quote.findUniqueOrThrow({ where: { id: q.quoteId }, select: { status: true, shippingCents: true } });
-    expect(final.status).toBe("accepted");
-    // ou a edição entrou ANTES da aprovação (estado ainda 'enviado'), ou foi recusada como conflito — nunca depois
-    const editAudit = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: q.quoteId, action: "quote.terms.updated", after: { path: ["shippingCents"], equals: 77_700 } } });
-    const accAudit = await db.auditLog.findFirstOrThrow({ where: { entityType: "quote", entityId: q.quoteId, action: "quote.status.accepted" } });
-    if (edit.status === "fulfilled") expect(editAudit!.createdAt.getTime()).toBeLessThanOrEqual(accAudit.createdAt.getTime());
-    else { expect(String(edit.reason)).toMatch(/mudou desde que você abriu/); expect(final.shippingCents).toBe(0); }   // o frete do envio (R-73(e)), intacto
+    // R-102: o cliente aprova o que VIU (frete 0). Ou a aprovação entra primeiro (aceito com o frete visto; a edição vira
+    // conflito), ou a edição entra primeiro (a aprovação com os valores antigos é recusada; continua enviado) — nunca
+    // "aceito" com o frete novo, que o cliente não viu
+    if (resp.status === "fulfilled") {
+      expect(final).toEqual({ status: "accepted", shippingCents: 0 });
+      expect(edit.status).toBe("rejected");
+      expect(String((edit as PromiseRejectedResult).reason)).toMatch(/mudou desde que você abriu|já aprovou/);
+    } else {
+      expect(String(resp.reason)).toMatch(/mudaram desde que você abriu a página/);
+      expect(edit.status).toBe("fulfilled");
+      expect(final).toEqual({ status: "sent", shippingCents: 77_700 });
+    }
   });
 });
 
@@ -175,7 +185,7 @@ describe("ciclo completo admin → cliente → admin", () => {
     expect(JSON.stringify(c)).not.toMatch(/adminNotes|ciclo@exemplo\.com/);
 
     // cliente aprova → admin vê a decisão atual e o histórico com a origem
-    await Q.respondToQuote({ quoteId: q.quoteId, accept: true }, acc, { ip: ip() });
+    await Q.respondToQuote({ quoteId: q.quoteId, accept: true, seenValues: await seen(q.quoteId) }, acc, { ip: ip() });
     const depois = await Q.getQuote(admin, q.quoteId);
     expect(depois.status).toBe("accepted");
     expect(depois.history.find((h) => h.action === "quote.status.accepted")?.after).toMatchObject({ by: "customer", via: "email" });
@@ -195,9 +205,8 @@ describe("ciclo completo admin → cliente → admin", () => {
     expect(a.items[0]).toMatchObject({ offerId: off100, quantity: 3, unitPriceCents: 4975 });   // preço sugerido pelo servidor, nunca do navegador
     await precificarEEnviar(r.quoteId);
     const acc = await sessao(email);
-    await Q.respondToQuote({ quoteId: r.quoteId, accept: true }, acc, { ip: ip() });
-    // R-73(e): o frete já foi definido no envio; a equipe ainda pode trocar o VALOR antes de converter
-    await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0 }, { expectedFrom: "accepted" });
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: await seen(r.quoteId) }, acc, { ip: ip() });
+    // R-73(e) + R-102: o frete foi definido antes do envio e, depois do aceite, os valores ficam travados (mudar = reabrir e reenviar)
     const out = await Q.convertQuoteToOrder(admin, r.quoteId, { name: "Cliente Fluxo", email, phone: "11988887777",
       address: { zip: "01310-100", street: "Rua Exemplo", number: "1", district: "Centro", city: "São Paulo", state: "SP" } });
     const [conv] = await Q.listCustomerQuotes(acc);
@@ -216,7 +225,7 @@ describe("ciclo completo admin → cliente → admin", () => {
     const r2 = await pedir("prazo@exemplo.com"); await precificarEEnviar(r2.quoteId);
     await db.quote.update({ where: { id: r2.quoteId }, data: { validUntil: new Date(Date.now() - 60_000) } });
     const acc = await sessao("prazo@exemplo.com");
-    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true }, acc, { ip: ip() })).rejects.toThrow(/expirou/);
+    await expect(Q.respondToQuote({ quoteId: r2.quoteId, accept: true, seenValues: await seen(r2.quoteId) }, acc, { ip: ip() })).rejects.toThrow(/expirou/);
     expect(await Q.expireQuotes()).toBeGreaterThanOrEqual(1);
     expect((await Q.getQuote(admin, r2.quoteId)).status).toBe("expired");
     expect((await Q.listCustomerQuotes(acc))[0]!.status).toBe("expired");

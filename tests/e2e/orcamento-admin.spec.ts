@@ -139,6 +139,18 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await a.reload();
   await expect(a.getByText("Aceito", { exact: true }).first()).toBeVisible();
   await expect(a.getByLabel("Frete (R$)")).toHaveValue("0,00");                            // o frete do envio, intacto
+  // R-102 (revisão do PR #43, M1): aceito = valores travados com aviso; não é "expirado"; reabrir pede confirmação
+  await expect(a.getByTestId("valores-travados")).toBeVisible();
+  await expect(a.getByLabel("Frete (R$)")).toHaveAttribute("readonly", "");
+  await expect(a.getByText(/Orçamento expirado/)).toHaveCount(0);
+  await expect(a.getByText("Cliente aprovou — converta em pedido abaixo.")).toBeVisible();
+  await expect(a.locator('[aria-label="Etapas do orçamento"] [aria-current="step"]')).toContainText("Aceito");   // etapa atual
+  await expect(a.getByText(/\d+ × R\$/).first()).toBeVisible();                           // itens com quantidade × preço
+  a.once("dialog", (d) => d.dismiss());                                                    // "Reabrir?" → Cancelar: nada muda
+  await a.getByRole("button", { name: "Reabrir para análise" }).click();
+  await a.waitForTimeout(500);
+  await expect(a.locator('[aria-label="Etapas do orçamento"] [aria-current="step"]')).toContainText("Aceito");   // continua aceito
+  await expect(a.getByTestId("valores-travados")).toBeVisible();
   await expect(a.getByTitle("quote.status.accepted")).toBeVisible();                       // histórico: decisão do cliente
   await c.reload();
   await expect(c.getByText("Aprovado por você").first()).toBeVisible();
