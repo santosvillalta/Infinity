@@ -21,3 +21,15 @@ A `main` foi incorporada antes (`a5ac72a`). Na contagem, LOW ficou 33, e o R-91,
 | `b6-before.log` | `tests/db/r96-reused-guest-order.test.ts` no `a5ac72a`: **4/4 falham**. Não há função de decisão; `placeOrder` não diz se o pedido repetido foi feito sem conta; a ação usa `!loggedIn` sozinho. |
 | `b6-after.log` | typecheck e lint sem erros. Banco, um arquivo por vez, **70/70**: o teste novo, checkout, baixos, R-71, R-87, delta do R-87 e R-82. Unidade 10/10, incluindo a guarda de exportações do R-71 com a função pura nova. |
 | `b6-e2e.log` | Build de produção local, suíte `main`: checkout, endereço, Checkout Pro, conta e pós-compra, **26/26**. |
+
+## Conferência do delta (`4cf38e4..aa4e83e`): BAIXA-1, 2 e 3, depois da `main` `e7e4698`
+A `main` foi incorporada antes (`37cd9a6`): MEDIUM 30 (o da `main`), LOW 33, e a nota "Não entram" com R-89, R-102 e os quatro
+deste PR. O plano e os testes vieram antes do código (`6b779ed`).
+
+| Arquivo | O que mostra |
+|---|---|
+| `delta-before.log` | `tests/db/r96-reused-guest-order.test.ts` no `37cd9a6`, sem a correção: os **2 casos novos falham** pelo motivo certo. BAIXA-2: o pedido da conta repetido sem sessão ganhava a permissão. BAIXA-1: com a trava do produto segurada pelo teste, a 2ª requisição passa pela busca antecipada, sai pelo caminho da corrida e volta sem `withoutAccount`. |
+| `delta-after.log` | typecheck e lint sem erros. Unidade 12/12 (guarda de exportações do R-71, pedido do checkout, compose). Banco, um arquivo por vez, **82/82**: o teste do achado 6 e das BAIXAs (6), checkout, baixos, R-71, R-87, delta do R-87, R-82, R-89 e Checkout Pro do orçamento. O teste da corrida passou mais 3 vezes seguidas. |
+
+E2E não rodado localmente nesta rodada: a ação do checkout não mudou (só a função pura que ela chama e o retorno da corrida). O
+`conta.spec` (compra com a conta, sem `infinity_orders`) roda no CI.
