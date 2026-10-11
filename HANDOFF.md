@@ -27,14 +27,22 @@
   - conferência do delta (Sonnet 5.5): **APROVADO COM RISCO RESIDUAL DOCUMENTADO**;
   - aprovação visual do dono registrada no PR;
   - **falta só CI verde → merge** (depois do #34).
-- **#36 (R-90)**, head `2e78435`:
-  - só texto dos rótulos `term_elapsed`/`unknown` em `config/checkout-pro.ts`;
-  - doc `docs/04-pagamentos/R-90_PEDIDO_SEM_SAIDA.md`;
-  - testes do texto (falha antes) e do procedimento; 84/84;
-  - revisão independente rodando (Sonnet 5.5, as duas skills);
-  - capturas do painel: pedidos de TESTE nº 15 (prazo vencido) e 16 (não confirmada) no `infinity_store_test`, script
-    `scratchpad/shots-r90.cjs`;
-  - **falta:** aprovação visual do dono, revisão e CI.
+- **#36 (R-90)**, head `3552d9a`:
+  - revisão independente (Sonnet 5.5, as duas skills): CORREÇÃO OBRIGATÓRIA, 2 MÉDIA, corrigidas:
+    - orientação só com o pedido aguardando pagamento (`checkoutSessionAction`);
+    - texto manda conferir pela referência no painel do MP antes de cancelar e diz que a devolução é só no painel do MP;
+  - testes reforçados, incluindo "MP fora ao cancelar"; 86/86;
+  - R-101 registrado (rótulos de cobrança retida; aviso A-10 no pedido cancelado com pagamento tardio);
+  - conferência do delta `2e78435..3552d9a` rodando (Sonnet 5.5);
+  - capturas novas (3 casos × computador/celular) enviadas; **falta:** aprovação visual do dono, conferência e CI.
+- **5b — R-73(e)** (branch `claude/r73e-quote-shipping-before-send`, commit LOCAL `29f17fd` + docs, ainda sem push):
+  - o envio do orçamento recusa sem frete; depois do envio (enviado/aceito), o frete não volta a "a combinar";
+  - painel: dica "obrigatório para enviar · 0 = retirada…", resumo "não definido", aviso "Falta definir o frete para enviar";
+  - fixtures de 8 suítes de banco, E2E `orcamento-admin.spec.ts` e `quote-access-fixture.ts` ajustados;
+  - doc `docs/03-funcionalidades/R-73E_FRETE_ANTES_DO_ENVIO.md`; teste antes: 2 falhas → 4/4; suítes de orçamento 110/110;
+  - capturas em `side-session-notes/.../capturas-r73e-frete-orcamento/`;
+  - **falta:** suíte completa local (rodando), push, PR, revisão (Opus 5.5 + financeira), aprovação visual, CI;
+  - ao integrar depois do #34: o `quoteSent` do teste do R-88 envia sem frete → acrescentar `shippingCents: 0`.
 - **R-87 + item legal:** avaliação enviada; aguarda 3 respostas do dono (troca como motivo; fotos pelo atendimento; antigos
   marcados). Ordem: **#34 → #35 → R-87 → #36/R-89 → 5b → Google → baixos**.
 
