@@ -81,7 +81,7 @@
 | R-83, R-85, R-86 | **corrigidos no código** (PR dos bloqueios de produção): prontidão com `FISCAL`, `BACKUP_RESTORE` e `ALERTS`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada BLOQUEADA na prontidão em produção (resíduo: a flag ainda liga a cobrança no app — R-86) | `FISCAL` só com o Stage 27; datas de backup e alertas só depois de fazer |
 | R-84 | **mitigado** (mesmo PR): `RUNTIME` na prontidão; Checkout Pro `homologation` só no servidor `APP_ENV=homologation`; scripts só em banco `_test` | resíduo: o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente com `NODE_ENV=development` (que deixa worker e scripts como "não produção"); só o `pnpm ops:readiness` rodado com o MESMO arquivo do worker denuncia |
 | R-87, R-88 | checkout sem login altera conta confirmada; sem teto de tentativas de código | decididos pelo dono (~20:05); PRs próprios (rito completo) |
-| R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) |
+| R-89, R-90 | convite a pagar de novo com cobrança em andamento; pedido sem saída com sessão vencida/desconhecida | R-89 com aprovação visual; R-90: cancelar e refazer (decisão) — texto do painel no PR do R-90 (aprovação visual) |
 | R-91 – R-98 | baixos da revisão do sistema | depois dos anteriores |
 | R-82 | acompanhamento da revisão do #25: ligação do R-57 em `auth.ts` sem teste, guarda estático heurístico, rótulo da auditoria, testes de pedido/frete do checkout | PR de acompanhamento (toca autenticação: revisão independente) |
 | R-35 | actions do CI por tag, não por SHA | hardening |
