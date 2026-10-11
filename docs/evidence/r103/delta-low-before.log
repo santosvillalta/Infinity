@@ -1,0 +1,37 @@
+=== antes (B-8): teste novo contra config/after-sales.ts do 713c53c
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/after-sales-withdrawal.test.ts
+
+ ❯ config/__tests__/after-sales-withdrawal.test.ts (6 tests | 1 failed | 5 skipped) 9ms
+   × arrependimento — selo e aviso do painel por tipo > revisão do delta (B-8): só o CANCELAMENTO diz "estornar logo" — qualquer outro tipo fica com a regra da devolução 7ms
+     → exchange: expected 'Arrependimento (7 dias) — estornar lo…' not to match /estornar logo/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > revisão do delta (B-8): só o CANCELAMENTO diz "estornar logo" — qualquer outro tipo fica com a regra da devolução
+AssertionError: exchange: expected 'Arrependimento (7 dias) — estornar lo…' not to match /estornar logo/
+
+- Expected: 
+/estornar logo/
+
++ Received: 
+"Arrependimento (7 dias) — estornar logo"
+
+ ❯ config/__tests__/after-sales-withdrawal.test.ts:25:47
+     23|   it("revisão do delta (B-8): só o CANCELAMENTO diz \"estornar logo\" …
+     24|     for (const t of ["exchange", "outro", ""]) {
+     25|       expect(withdrawalBadge(t, true), t).not.toMatch(/estornar logo/);
+       |                                               ^
+     26|       expect(withdrawalHint(t), t).not.toMatch(/sem demora/);
+     27|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  10:24:17
+   Duration  737ms (transform 86ms, setup 43ms, collect 131ms, tests 9ms, environment 0ms, prepare 228ms)
+

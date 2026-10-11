@@ -1,0 +1,90 @@
+=== src/modules/after-sales/__tests__/after-sales-model.test.ts
+ ✓ src/modules/after-sales/__tests__/after-sales-model.test.ts (9 tests) 7ms
+      Tests  9 passed (9)
+=== tests/db/r103-withdraw-in-transit.test.ts
+ ✓ tests/db/r103-withdraw-in-transit.test.ts (7 tests) 10060ms
+   ✓ R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 627ms
+   ✓ R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 488ms
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 860ms
+   ✓ R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado 1491ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir" 470ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega 1406ms
+   ✓ R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 1088ms
+      Tests  7 passed (7)
+=== tests/db/r87-guest-orders.test.ts
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 9941ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 353ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 514ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 421ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 381ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 628ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 468ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 719ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 356ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 745ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1039ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 519ms
+      Tests  19 passed (19)
+=== tests/db/r87-delta-review.test.ts
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 6246ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 528ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1099ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 614ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 688ms
+      Tests  4 passed (4)
+=== tests/db/after-sales.test.ts
+ ✓ tests/db/after-sales.test.ts (10 tests) 8157ms
+   ✓ 24B.3 — cancelamento solicitado > cria para análise, SEM mexer em pedido, pagamento, envio ou estoque; e-mail uma vez; auditado 517ms
+   ✓ 24B.3 — cancelamento solicitado > pedido já postado/entregue não permite pedir cancelamento 348ms
+   ✓ 24B.3 — cancelamento solicitado > concorrência com a expedição: nunca nasce solicitação de cancelamento DEPOIS de o pedido ser postado 1110ms
+   ✓ 24B.3 — devolução solicitada > só depois de entregue; nenhum estoque volta; nenhum estorno; pedido de outra pessoa recusado 1083ms
+   ✓ 24B.3 — painel e histórico > transições válidas, concorrência otimista, auditoria com antes/depois; leitor não decide; cliente não vê nota interna 368ms
+   ✓ 24B.3 — painel e histórico > falha de e-mail não desfaz a solicitação nem a decisão; nada de PII/texto do cliente no console 302ms
+   ✓ 24B.3 — visão do cliente > card traz a solicitação ativa sem N+1; detalhe traz elegibilidade, próxima informação e rastreio real 701ms
+      Tests  10 passed (10)
+=== tests/db/customer-account.test.ts
+ ✓ tests/db/customer-account.test.ts (17 tests) 8875ms
+   ✓ 24B.2 — login com senha > correto → sessão nova a cada login; errado → mensagem neutra; conta sem senha (visitante) não entra 522ms
+   ✓ 24B.2 — login com senha > enumeração: login, cadastro e recuperação respondem igual exista ou não a conta 699ms
+   ✓ 24B.2 — login com senha > rate limit: força bruta numa conta (IP+e-mail) e cadastro/recuperação por e-mail 502ms
+   ✓ 24B.2 — recuperação e troca de senha > redefinição: senha nova vale, antiga não; código não repete; TODAS as sessões antigas caem 362ms
+   ✓ 24B.2 — recuperação e troca de senha > código de recuperação: expirado e força bruta recusados 440ms
+   ✓ 24B.2 — recuperação e troca de senha > troca logado: exige a senha atual; mantém a sessão atual e derruba as outras 415ms
+   ✓ 24B.2 — vínculo de pedido de visitante > só aparece na conta DEPOIS de comprovar o e-mail (cadastro ou recuperação); auditado uma vez; outro e-mail não herda 1076ms
+   ✓ 24B.2 — IDOR e separação > Cliente A não abre pedido, documento, endereço nem página de pagamento do Cliente B 509ms
+      Tests  17 passed (17)
+=== tests/db/stage25-returns.test.ts
+ ✓ tests/db/stage25-returns.test.ts (20 tests) 18852ms
+   ✓ 25.3 — autorizar devolução > aprovar a solicitação NÃO cria devolução; autorizar cria (idempotente), sem etiqueta, estorno ou estoque 1051ms
+   ✓ 25.3 — autorizar devolução > duas autorizações simultâneas → UMA devolução 549ms
+   ✓ 25.3 — autorizar devolução > quantidade: 0 < q ≤ comprado − já em devolução; item de outro pedido recusado; solicitação não aprovada recusada 1460ms
+   ✓ 25.3 — autorizar devolução > mass assignment: status/estoque/estorno vindos do navegador são recusados; leitor não autoriza 509ms
+   ✓ 25.3 — envio reverso > etiqueta pelo provider: UMA por devolução (clique duplo/concorrência), privada, só o dono baixa 680ms
+   ✓ 25.4 — recebimento e inspeção > receber NÃO mexe em estoque nem estorna; divergência (esperado 5, chegou 4) registrada como veio 693ms
+   ✓ 25.4 — recebimento e inspeção > receber duas vezes (retry/2 abas) não duplica; recebido > comprado recusado 610ms
+   ✓ 25.4 — recebimento e inspeção > inspeção sem decisão não mexe no estoque; restock cria UM movimento `return_` (retry não duplica); danificado não soma 1127ms
+   ✓ 25.4 — recebimento e inspeção > duas inspeções simultâneas com chaves diferentes nunca passam do recebido 750ms
+   ✓ 25.4 — recebimento e inspeção > quarentena: liberar gera movimento; descartar não; nunca mais do que está em quarentena; estoque precisa de inventory.write 857ms
+   ✓ 25.4 — recebimento e inspeção > atendimento inspeciona (condição/danificado) mas não devolve ao vendável 683ms
+   ✓ 25.4 — recebimento e inspeção > devolução recebida não pode ser cancelada; autorizada pode (sem etiqueta de provider real) 1261ms
+   ✓ 25.5 — estorno > estorno de devolução: só após recebimento; teto = itens RECEBIDOS; parcial; não repõe estoque 1833ms
+   ✓ 25.5 — estorno > clique duplo (mesma chave) = UM estorno no gateway; concorrência com chaves diferentes nunca passa do pago 822ms
+   ✓ 25.5 — estorno > falha do gateway: nada devolvido, teto liberado; sem gateway configurado → pendente manual (nunca sucesso inventado) 502ms
+   ✓ 25.5 — estorno > trigger do banco barra estorno além do pago mesmo sem o serviço 345ms
+   ✓ 25.5 — estorno > RBAC: sem refunds.execute não estorna 425ms
+   ✓ 25.5 — executar cancelamento > não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op 500ms
+   ✓ 25.5 — executar cancelamento > pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu) 653ms
+   ✓ 25.5 — executar cancelamento > mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque 625ms
+      Tests  20 passed (20)
+=== tests/db/hardening.test.ts
+ ✓ tests/db/hardening.test.ts (11 tests) 7799ms
+   ✓ Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança 430ms
+   ✓ Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez) 540ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa) 502ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado 561ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2) 550ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso 343ms
+   ✓ Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão 813ms
+   ✓ Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado 580ms
+   ✓ Etapa 21 — varredura de vazamento nas respostas públicas > confirmação do pedido, estado do pagamento e consulta do cliente não trazem campo interno 400ms
+      Tests  11 passed (11)

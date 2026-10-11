@@ -82,6 +82,9 @@ test.describe("pós-compra — cliente", () => {
     await expect(page.getByText(/^TESTE[0-9A-F]{6}BR$/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Acompanhar envio" })).toHaveCount(0);        // sem transportadora na lista segura → sem link
     await expect(page.getByText(/Em trânsito|Saiu para entrega|Chega/)).toHaveCount(0);       // nenhum evento logístico inventado
+    // R-103: a caminho → desistir pelo site (lei); o cancelamento já não cabe
+    await expect(page.getByRole("button", { name: "Desistir da compra" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Solicitar cancelamento" })).toHaveCount(0);
     for (const w of [1440, 1280, 768, 390, 320]) { await page.setViewportSize({ width: w, height: 900 }); await noOverflow(page); await shot(page, `detalhe-enviado-${w}`); }
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/minha-conta/pedidos/${n.I}`);

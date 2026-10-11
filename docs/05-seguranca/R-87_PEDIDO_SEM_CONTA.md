@@ -40,8 +40,9 @@
   opcional e o motivo vem de uma lista fechada.
 - **c)** A tela e o e-mail confirmam o recebimento e dizem o próximo passo. Sem WhatsApp configurado, o texto sobre fotos
   cita só o e-mail ou a página de Atendimento, nunca um link quebrado.
-- **d)** No painel, a solicitação de arrependimento dentro dos 7 dias fica destacada para a equipe estornar logo (§3º). É só
-  um rótulo; o estorno não é automatizado.
+- **d)** No painel, a solicitação de arrependimento dentro dos 7 dias fica destacada para a equipe estornar (§3º). É só
+  um rótulo; o estorno não é automatizado. **Atualização (R-103, decisão do dono de 11/10, F = opção 2):** cancelamento,
+  "estornar logo"; devolução, "estornar quando o produto voltar" (ver seção 7).
 
 ## Desenho
 ### 1. Marca no pedido (migration `20261028130000_orders_placed_without_account`)
@@ -104,6 +105,10 @@ Selo **"Arrependimento (7 dias) — estornar logo"** na lista e no detalhe do p�
 - for devolução pedida até 7 dias depois da entrega, ou sem data de entrega (lado seguro).
 A regra fica numa função pura testada (`withdrawalWindow`). O estorno segue pelos fluxos existentes; no Checkout Pro, pelo
 painel do Mercado Pago (A-10).
+
+> **Atualização (R-103, decisão do dono de 11/10, F = opção 2):** na **devolução** por arrependimento o selo passa a ser
+> "Arrependimento (7 dias) — estornar quando o produto voltar"; o cancelamento continua "estornar logo". Ver
+> [`R-103_DESISTENCIA_A_CAMINHO.md`](../03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md).
 
 ### 8. Textos da loja (aprovação visual)
 - `checkout-flow.tsx:258` (sem cadastro): "Para pedir cancelamento, troca ou devolução, use a página do pedido neste

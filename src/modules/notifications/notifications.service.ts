@@ -9,8 +9,8 @@ import { audit } from "@/modules/audit/audit.service";
 import { ResendEmailSender } from "@/integrations/email/resend/resend-sender";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
-import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
+import { STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT } from "@config/after-sales";
+import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
 import { storeContact } from "@/modules/settings/store-contact";
 import { getSetting } from "@/modules/settings/settings.service";
@@ -103,14 +103,17 @@ export async function sendAccessCodeEmail(to: string, code: string, purpose: "lo
  * desfaz a solicitação. Sem nota interna no texto; sem destinatário no log.
  */
 export async function sendAfterSalesEmail(requestId: string) {
-  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true,
-    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, customer: { select: { passwordHash: true } } } } } });
+  const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true, reason: true, createdAt: true,
+    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, deliveredAt: true, customer: { select: { passwordHash: true } },
+      shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const action = `email.sent.after_sales.${r.status}`;
   if (await db.auditLog.findFirst({ where: { entityType: "after_sales_request", entityId: r.id, action } })) return { sent: false, reason: "já enviado" };
   const to = (r.order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
-  const tipo = TYPE_LABEL[r.type as "cancel" | "return"] ?? "Solicitação";
+  // R-103: desistência com o pedido a caminho (devolução pedida antes da entrega)
+  const before = requestedBeforeDelivery(r, firstDelivery(r.order.shipments[0]?.deliveredAt, r.order.deliveredAt));
+  const tipo = before ? WITHDRAW_IN_TRANSIT.emailType : TYPE_LABEL[r.type as "cancel" | "return"] ?? "Solicitação";
   const s = STATUS_PUBLIC[r.status as keyof typeof STATUS_PUBLIC];
   const n = String(r.order.number);
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
@@ -120,8 +123,8 @@ export async function sendAfterSalesEmail(requestId: string) {
   let steps: string[] = [];
   if (r.status === "open") {
     // contato da loja só na devolução (a linha das fotos) — o cancelamento não precisa dele (nada a carregar a mais)
-    const contact = r.type === "return" ? await import("@/modules/catalog/catalog.service").then((m) => m.storeContact()).catch(() => null) : null;
-    const ns = afterSalesNextStep(r.type, { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: `${site}/institucional/contato` }, true);
+    const contact = r.type === "return" && !before ? await import("@/modules/catalog/catalog.service").then((m) => m.storeContact()).catch(() => null) : null;
+    const ns = afterSalesNextStep(r.type, { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: `${site}/institucional/contato` }, true, before);
     steps = [ns.next, ...(ns.photos ? [ns.photos] : [])];
   }
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
