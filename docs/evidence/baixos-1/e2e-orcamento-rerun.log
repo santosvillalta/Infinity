@@ -1,0 +1,7 @@
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+Running 2 tests using 1 worker
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+[1/2] tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin
+[2/2] tests\e2e\orcamento-admin.spec.ts:149:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos
+  2 passed (53.4s)
+E2E=0

@@ -1,0 +1,83 @@
+=== conferência do delta (4cf38e4..aa4e83e), BAIXA-1 e BAIXA-2 — testes escritos ANTES da correção, no código de 37cd9a6 (merge da main e7e4698)
+=== banco infinity_review_test; esperado: os 2 casos novos falham (BAIXA-2 emite; BAIXA-1 sem withoutAccount pela corrida)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r96-reused-guest-order.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r96-reused-guest-order.test.ts > BAIXA-6 — pedido sem conta repetido depois do login > placeOrder: a repetição com a MESMA chave, já com a conta, devolve o pedido existente e diz que ele foi feito SEM conta
+[e-mail:dev] para=baixa6-visitante@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r96-reused-guest-order.test.ts > BAIXA-6 — pedido sem conta repetido depois do login > placeOrder: pedido feito COM a conta e repetido → withoutAccount falso (nenhuma permissão portadora, R-96)
+[e-mail:dev] para=baixa6-propria@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r96-reused-guest-order.test.ts > Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-1: a repetição que sai pela CORRIDA (a 2ª passou pela busca antecipada antes de a 1ª gravar) também diz withoutAccount
+[e-mail:dev] para=baixa1-visitante@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r96-reused-guest-order.test.ts > Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-1: a repetição que sai pela CORRIDA (a 2ª passou pela busca antecipada antes de a 1ª gravar) também diz withoutAccount
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+ ❯ tests/db/r96-reused-guest-order.test.ts (6 tests | 2 failed) 4897ms
+   ✓ BAIXA-6 — pedido sem conta repetido depois do login > placeOrder: a repetição com a MESMA chave, já com a conta, devolve o pedido existente e diz que ele foi feito SEM conta 385ms
+   × Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-2 (puro): pedido da CONTA repetido quando a sessão já acabou → não emite a permissão portadora (R-96) 8ms
+     → expected true to be false // Object.is equality
+   × Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-1: a repetição que sai pela CORRIDA (a 2ª passou pela busca antecipada antes de a 1ª gravar) também diz withoutAccount 528ms
+     → expected { …(4) } to match object { …(3) }
+(2 matching properties omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r96-reused-guest-order.test.ts > Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-2 (puro): pedido da CONTA repetido quando a sessão já acabou → não emite a permissão portadora (R-96)
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/r96-reused-guest-order.test.ts:72:89
+     70| describe("Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2"…
+     71|   it("BAIXA-2 (puro): pedido da CONTA repetido quando a sessão já acab…
+     72|     expect(grantsOrderCookie({ loggedIn: false, reused: true, withoutA…
+       |                                                                                         ^
+     73|     expect(grantsOrderCookie({ loggedIn: false, reused: true, withoutA…
+     74|     expect(grantsOrderCookie({ loggedIn: false, reused: false })).toBe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r96-reused-guest-order.test.ts > Conferência do delta (4cf38e4..aa4e83e) — BAIXA-1 e BAIXA-2 > BAIXA-1: a repetição que sai pela CORRIDA (a 2ª passou pela busca antecipada antes de a 1ª gravar) também diz withoutAccount
+AssertionError: expected { …(4) } to match object { …(3) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "orderId": "43d8a402-21b6-4739-a024-42ca8ceffc9b",
+    "reused": true,
+-   "withoutAccount": true,
+  }
+
+ ❯ tests/db/r96-reused-guest-order.test.ts:100:20
+     98|     const [first, second] = await Promise.all([guest!, again!]);
+     99|     expect(first).toMatchObject({ reused: false });
+    100|     expect(second).toMatchObject({ orderId: first.orderId, reused: tru…
+       |                    ^
+    101|     expect(grantsOrderCookie({ loggedIn: true, reused: second.reused, …
+    102|     expect(await db.order.count({ where: { idempotencyKey: key } })).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  15:17:50
+   Duration  9.12s (transform 1.16s, setup 46ms, collect 3.64s, tests 4.90s, environment 0ms, prepare 206ms)
+

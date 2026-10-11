@@ -357,7 +357,7 @@ export async function observeMerchantOrderById(id: string) {
   const session = mo.preferenceId ? await db.checkoutSession.findUnique({ where: { preferenceId: mo.preferenceId }, select: { id: true } }) : null;
   if (!session) return { handled: false as const, reason: "session_not_found" };
   const r = await discoverSessionCharges(session.id, { trigger: "webhook", hintChargeIds: mo.paymentIds, merchantOrders: [mo] });
-  return { handled: true as const, reason: r.code };
+  return { handled: true as const, reason: r.code, complete: r.complete };   // R-92 (b): incompleta não é "processada"
 }
 
 /**
