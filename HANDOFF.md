@@ -3,28 +3,42 @@
 > Branch **só** deste arquivo: `claude/arquiteto-handoff` (sem PR, sem merge). Atualizado ao fim de cada etapa e antes de
 > qualquer tarefa longa. Pasta `handoff/` = scripts que antes só existiam na sessão.
 >
-> **Última atualização:** 2026-10-10 ~22:05 UTC · **Arquiteto LOCAL** (computador do dono, worktree
+> **Última atualização:** 2026-10-11 (depois do limite de uso) · **Arquiteto LOCAL** (computador do dono, worktree
 > `.claude/worktrees/dreamy-cohen-e8452d`), coordenado pela sessão local "Arquiteto chat continuidade". A sessão da nuvem
 > (`session_018gjEGMbhqP9n24W1geZz1L`) foi ENCERRADA a pedido do dono.
 
 ## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
 
-### ⚠ PARADA POR LIMITE DE USO (10/10 ~22:45 UTC) — retomar daqui
-- `main` = `a3d563c` (#30–#33 integrados). Worktree do Arquiteto local: `.claude/worktrees/dreamy-cohen-e8452d`, na branch
-  `claude/r88-code-attempt-cap`, com o commit LOCAL `35bf892` (NÃO enviado): tetos separados (códigos de conta contam só os
-  de conta) — corrige o achado 1 (ALTA) da revisão do delta do #34 (oráculo a partir do 2º login); teste diferencial falha no
-  `0ce6c26` (`docs/evidence/r88/delta-before.log`) e passa (24/24).
-- **Falta no #34:** atualizar docs (doc R-88 §57-60, §73-74 texto antigo, §90 velocidade, §113-114 rollback, §142-145 uso do
-  script, §157; RISK_REGISTER R-88; CURRENT_STATE fila com duas linhas "5" e R-88; comentário no serviço); achados BAIXA 2–6 da
-  revisão do delta (desbloqueio com finalidade não libera o envio; encerra cadastro em andamento; script recusar operador igual a
-  finalidade ou com "@"); `review-after`/`delta-after` log; push; CI; NOVA revisão independente (Opus 5.5) do SHA novo;
-  **reconfirmação do dono** do risco de bloqueio por terceiros (perguntada; resposta não chegou) e aviso de que o envio passa a
-  até 40 códigos/dia por endereço. Texto da mensagem já aprovado e aplicado.
-- **PR #35** (aviso nota fiscal sob pedido, head `a8f417b`): revisão Sonnet 5.5 rodando (comentário no PR); CI; aprovação visual
-  pedida (capturas em `side-session-notes/.../capturas-nota-fiscal-sob-pedido/`).
-- Observação para registrar (pré-existente, não do #34): cadastro com e-mail de quem comprou como visitante → login devolve
-  "inválido" (cliente sem senha) × "não confirmado" (conta criada pelo atacante) — oráculo de "este e-mail já comprou?". Avaliar.
-- Depois: R-90 (rascunho em `scratchpad/r90-draft.md` da sessão; texto do painel), R-87 (aguardando 3 respostas do dono), 5b.
+### Estado (10/10 → 11/10, retomado depois do limite de uso) — retomar daqui
+- `main` = `a3d563c` (#30–#33 integrados). Worktree do Arquiteto local: `.claude/worktrees/dreamy-cohen-e8452d`.
+- **PR #34 (R-88)**, head **`db71aa4`** (enviado):
+  - tetos separados (códigos de conta contam só os de conta) corrigem o achado 1 (ALTA) da revisão do delta: o oráculo
+    aparecia a partir do 2º login;
+  - BAIXA 2–6 da revisão do delta;
+  - teste diferencial: falha no `0ce6c26` e passa depois (24/24); suítes vizinhas 121/121;
+  - documentação: doc do R-88 (tabela da revisão do delta), RISK_REGISTER, CURRENT_STATE (fila renumerada 5–11);
+  - **risco reconfirmado pelo dono: "sim, com o botão no painel"** (registrado no PR pela coordenação). Botão "Liberar
+    códigos deste e-mail" no painel, com auditoria, = PR de acompanhamento (fila dos baixos, aprovação visual). O dono foi
+    avisado do pior caso de 40 e-mails de código/dia e não se opôs;
+  - **falta:** a nova conferência do delta `0ce6c26..db71aa4` (Opus 5.5, rodando; comentário no PR) e o CI verde → merge.
+- **PR #35 (nota fiscal sob pedido)**, head **`f99cbce`** (enviado):
+  - MÉDIA-1 corrigida: `newTab` no checkout + "(abre em nova aba)" para leitor de tela;
+  - MÉDIA-2 corrigida: `storeContact().catch(() => null)` + teste de banco;
+  - BAIXA 3, 4 (parte), 6, 7 e 8 (comentário) corrigidas; BAIXA 5, espaçamento no celular e mover `orderEmailBody` → fila
+    dos baixos;
+  - evidência: `review-before` com 3 falhas e `review-after` 19/19;
+  - **aprovação visual do dono REGISTRADA no PR** ("sim"; cobre a MÉDIA-1);
+  - **falta:** a conferência do delta `a8f417b..f99cbce` (Sonnet 5.5, rodando) e o CI verde → merge.
+- **R-87 + item legal:** a avaliação de esforço e risco foi ENVIADA à coordenação
+  (`side-session-notes/.../R-87_avaliacao_esforco_risco.md`). Ela leva 3 perguntas ao dono:
+  - troca como motivo da devolução (recomendado);
+  - fotos de visitante pelo atendimento (recomendado);
+  - pedidos antigos sem registro marcados como "sem conta".
+  Começa depois das respostas. Ordem combinada: **#34 → #35 → R-87 (legal) → R-90/R-89 → 5b (R-73) → Google → baixos**.
+  Se as respostas demorarem, adiantar o R-90.
+- **Observação a registrar** (pré-existente, não é do #34): no cadastro com o e-mail de quem comprou como visitante, o login
+  devolve "inválido" (cliente sem senha); numa conta criada pelo atacante, devolve "não confirmado". Isso é um oráculo de
+  "este e-mail já comprou?". Avaliar e registrar no RISK_REGISTER no PR dos baixos.
 
 ### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
 - **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
