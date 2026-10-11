@@ -1,7 +1,7 @@
 === src/components/store/__tests__/checkout-pro-box.test.ts (antes)
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
 
- RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+ RUN  v2.1.9 <local>
 
 stdout | src/components/store/__tests__/checkout-pro-box.test.ts
 ◇ injected env (6) from .env.test // tip: ⌘ enable debugging { debug: true }
@@ -40,7 +40,7 @@ AssertionError: expected '<section aria-labelledby="pagamento-t…' to match /J�
 === tests/db/r89-no-second-charge.test.ts (antes)
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
 
- RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+ RUN  v2.1.9 <local>
 
 stdout | tests/db/r89-no-second-charge.test.ts
 ◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
@@ -61,7 +61,7 @@ stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento
 stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
 prisma:error 
 Invalid `db.checkoutSession.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+<repo>\tests\db\r89-no-second-charge.test.ts:86:30
 
   83 const o = await opened();
   84 fake.pay(o.pref, { method: "account_money" });
@@ -89,7 +89,7 @@ stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andam
    × R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 583ms
      → 
 Invalid `db.checkoutSession.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+<repo>\tests\db\r89-no-second-charge.test.ts:86:30
 
   83 const o = await opened();
   84 fake.pay(o.pref, { method: "account_money" });
@@ -169,7 +169,7 @@ null
  FAIL  tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
 PrismaClientUnknownRequestError: 
 Invalid `db.checkoutSession.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\dreamy-cohen-e8452d\tests\db\r89-no-second-charge.test.ts:86:30
+<repo>\tests\db\r89-no-second-charge.test.ts:86:30
 
   83 const o = await opened();
   84 fake.pay(o.pref, { method: "account_money" });
@@ -259,7 +259,7 @@ null
 === tests/db/r89-no-second-charge.test.ts (antes; teste 4 com a prova de encerramento exigida pelo banco)
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
 
- RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d
+ RUN  v2.1.9 <local>
 
 stdout | tests/db/r89-no-second-charge.test.ts
 ◇ injected env (6) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
