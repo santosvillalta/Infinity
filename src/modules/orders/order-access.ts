@@ -82,6 +82,18 @@ export function addOwnedOrder(raw: string | undefined | null, orderId: string, n
   return [...keep, `${id}.${exp}.${sign(id, exp)}`].slice(-C.maxOrders).join(",");
 }
 
+/**
+ * Emitir a permissão de pedido deste navegador depois do checkout? Sem conta: sim (Etapa 21). Com a conta, o pedido NOVO é
+ * aberto pela sessão — nenhuma permissão portadora que sobreviveria ao "Sair" (R-96). Exceção (revisão do PR dos baixos,
+ * achado 6): o pedido REPETIDO pela mesma chave da tela que foi feito SEM conta — a sessão não o abre (R-87) e a chave
+ * aleatória prova que este navegador o criou. Na repetição decide o pedido gravado, com ou sem sessão: o pedido da conta
+ * repetido depois de a sessão acabar também não ganha a permissão (conferência do delta, BAIXA-2). Sem a informação, vale o
+ * lado do R-96.
+ */
+export function grantsOrderCookie(r: { loggedIn: boolean; reused: boolean; withoutAccount?: boolean }): boolean {
+  return r.reused ? r.withoutAccount === true : !r.loggedIn;
+}
+
 export const ordersCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, path: "/", maxAge: C.ttlDays * 86_400, secure: process.env.NODE_ENV === "production",
 });
