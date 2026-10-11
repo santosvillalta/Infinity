@@ -4,6 +4,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { policyParagraphs } from "@/modules/store-settings/store-settings.service";
 import { storeContact } from "@/modules/catalog/catalog.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
+import { fiscalNotice } from "@/lib/fiscal-notice";
 
 /** Páginas institucionais: texto vem de settings. Enquanto for placeholder, dizemos que está em elaboração — nada é inventado (item 12). */
 const PAGES: Record<string, { title: string; settingKey?: string }> = {
@@ -43,6 +44,11 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
           <p>Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
           {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="underline">WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
           {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="underline">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
+        </div>
+        {/* nota fiscal SOB PEDIDO (MEI; @/lib/fiscal-notice): aqui os canais são os da própria página */}
+        <div className="space-y-2" data-testid="aviso-nota-fiscal">
+          <p className="font-medium">Nota fiscal</p>
+          <p>Emitimos nota fiscal quando você solicitar: peça por um dos canais desta página, {fiscalNotice.tail}</p>
         </div>
       </div>
     ) : slug === "sobre" ? (

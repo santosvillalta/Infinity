@@ -39,7 +39,7 @@ const activeCodes = (email: string, purpose = "quote_access") => db.customerAcce
 async function quoteSent(email: string) {
   const r = await Q.requestQuote({ name: "Cliente Revisao", email, phone: "11999994444", items: [{ offerId: off100, quantity: 2 }] });
   await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
-  await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: futuro() });
+  await Q.updateQuoteTerms(admin, r.quoteId, { shippingCents: 0, validUntil: futuro() });   // R-73(e): frete antes do envio
   await Q.changeQuoteStatus(admin, r.quoteId, "sent");
   return { id: r.quoteId, numero: r.quoteNumber };
 }

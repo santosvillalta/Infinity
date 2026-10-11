@@ -12,6 +12,9 @@ import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
+import { storeContact } from "@/modules/settings/store-contact";
+import { absoluteUrl } from "@/modules/seo/seo.service";
+import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -33,7 +36,12 @@ const SUBJECTS: Record<OrderEmailKind, (n: string) => string> = {
   order_refunded: (n) => `Pedido ${n} estornado`,
 };
 
-function body(kind: OrderEmailKind, o: { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[]; tracking?: { code: string | null; provider: string } | null }) {
+/**
+ * Corpo do aviso do pedido. "Pedido recebido" leva a linha da nota fiscal SOB PEDIDO (MEI; `@/lib/fiscal-notice`) com os
+ * canais configurados — WhatsApp só se houver número. Exportado para teste (sem banco).
+ */
+export function orderEmailBody(kind: OrderEmailKind, o: { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[]; tracking?: { code: string | null; provider: string } | null },
+  channels: { whatsappUrl: string | null; supportUrl: string }) {
   const lines = o.items.map((i) => `${i.quantity}× ${i.nameSnapshot}${i.offerLabelSnapshot ? ` (${i.offerLabelSnapshot})` : ""}`);
   const intro: Record<OrderEmailKind, string> = {
     order_placed: "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.",
@@ -43,8 +51,9 @@ function body(kind: OrderEmailKind, o: { number: string; totalCents: number; ite
     order_cancelled: "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio.",
     order_refunded: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
   };
-  const text = [`Pedido ${o.number}`, "", intro[kind], "", ...lines, "", `Total: ${formatBRL(o.totalCents)}`].join("\n");
-  const html = `<p>Pedido <b>${o.number}</b></p><p>${intro[kind]}</p><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul><p>Total: <b>${formatBRL(o.totalCents)}</b></p>`;
+  const fiscal = kind === "order_placed";
+  const text = [`Pedido ${o.number}`, "", intro[kind], "", ...lines, "", `Total: ${formatBRL(o.totalCents)}`, ...(fiscal ? ["", fiscalNotice.text(channels)] : [])].join("\n");
+  const html = `<p>Pedido <b>${o.number}</b></p><p>${intro[kind]}</p><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul><p>Total: <b>${formatBRL(o.totalCents)}</b></p>${fiscal ? `<p>${fiscalNotice.html(channels)}</p>` : ""}`;
   return { text, html };
 }
 
@@ -56,7 +65,10 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
-  const content = body(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null });
+  // configurações fora do ar não calam o "Pedido recebido": sai sem o WhatsApp, com a página de Atendimento (revisão do PR #35)
+  const contact = kind === "order_placed" ? await storeContact().catch(() => null) : null;
+  const content = orderEmailBody(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null },
+    { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();
   try {
     const r = await sender.send({ to, subject: SUBJECTS[kind](String(order.number)), ...content });

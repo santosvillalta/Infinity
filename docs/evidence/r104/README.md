@@ -15,3 +15,18 @@ referência. Caminhos locais trocados por `<repo>`.
 - `review-before.log`: os testes novos no `964ea9a` → o do B-4 falha (nome com caractere de controle aceito no cadastro e no
   cookie); os do B-3 (cobertura: redefinição em conta confirmada, código errado, clique duplo) já passavam.
 - `review-after.log`: R-104 **9/9**, conta 17/17, R-87 19/19, login 5/5 (uma suíte por vez).
+
+## Incorporação da `main` com o #38 e o R-99 (11/10)
+Conflito em `customer-auth.service.ts`: a confirmação e a redefinição de senha ficam com as duas regras.
+- **R-104:** nome digitado no cadastro; a linha de visitante perde telefone e documento.
+- **R-99:** a marca de cadastro pendente (`pendingSignupHash`/`pendingSignupUntil`) é apagada.
+
+No registro de riscos, a contagem parte da `main`:
+- MEDIUM 30: sai o R-104, implementado;
+- LOW 38: entra o R-106;
+- o R-104 vai para a nota "Não entram".
+
+`merge-main-after.log`:
+- typecheck sem erros;
+- banco, um arquivo por vez, **108/108**: R-104, R-99, login, login 26A, conta, R-88 e R-87;
+- unidade 72/72.

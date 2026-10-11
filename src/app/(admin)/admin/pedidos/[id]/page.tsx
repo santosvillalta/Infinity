@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { getOrder, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
+import { orderProductThumbs } from "@/modules/orders/order-thumbs";
+import { ProductThumb } from "@/components/admin/product-thumb";
 import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from "@config/payments";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -11,7 +13,7 @@ import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.servic
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
 import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
-import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_VERDICT_LABEL } from "@config/checkout-pro";
+import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_VERDICT_LABEL, VERIFY_SESSION_BUTTON, checkoutSessionAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -31,6 +33,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const user = await requireCurrentUser();
   const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
   const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
   const addr = o.shippingAddress as Record<string, string>;
   const ship = o.shippingSelected as { displayName?: string; priceStatus?: string } | null;
@@ -67,17 +70,17 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
     {cpSessions.length > 0 && <section aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className="mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
       <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
-      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL];
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status);
         return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
           <p><span className="font-medium">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
-          {L?.action && <p className="mt-1 text-slate-600 dark:text-slate-300">{L.action}</p>}
+          {action && <p className="mt-1 text-slate-600 dark:text-slate-300">{action}</p>}
           <p className="mt-1 font-mono text-xs text-slate-500">ref {cs.externalReference}{cs.preferenceId ? ` · preferência ${cs.preferenceId}` : ""}{cs.envCheckDetail ? ` · conferência: ${cs.envCheckDetail}` : ""}{cs.failureCode ? ` · falha: ${cs.failureCode}` : ""}</p>
           <p className="mt-1 text-xs text-slate-500">Última verificação: {fmtD(cs.lastDiscoveredAt)}{cs.lastDiscoveryCode ? ` (${cs.lastDiscoveryCode})` : ""} · próxima: {cs.nextDiscoveryAt ? fmtD(cs.nextDiscoveryAt) : "sem verificação automática (fora da janela de busca)"}{cs.expireRequestedAt ? ` · fim da vigência pedido em ${fmtD(cs.expireRequestedAt)} (${cs.expireRequestCode}) — não prova encerramento` : ""}</p>
           {cs.chargeObservations.length > 0 && <ul className="mt-2 grid gap-1" aria-label="Cobranças observadas no Mercado Pago">{cs.chargeObservations.map((ob) => { const V = CHECKOUT_CHARGE_VERDICT_LABEL[ob.verdict as keyof typeof CHECKOUT_CHARGE_VERDICT_LABEL];
             return <li key={ob.externalId} data-charge-verdict={ob.verdict} className={ob.verdict !== "linked" || ob.disputeOpen ? "font-medium text-ad-danger" : ""}>
               Cobrança {ob.externalId}: {ob.providerStatus ?? "?"}{ob.statusDetail ? ` (${ob.statusDetail})` : ""} · {ob.amountCents != null ? formatBRL(ob.amountCents) : "valor ?"} · {ob.paymentTypeId ?? "?"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : ""} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== "linked" ? ` (${ob.verdictDetail})` : ""}{ob.disputeOpen ? " · DISPUTA ABERTA: expedição bloqueada" : ""}
               {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}</li>; })}</ul>}
-          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>Verificar no Mercado Pago</button></form>}
+          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>{VERIFY_SESSION_BUTTON}</button></form>}
         </div>); })}
     </section>}
 
@@ -113,7 +116,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     <Section title="Itens">
       <table className="w-full text-sm"><tbody>
         {o.items.map((i) => (<tr key={i.id} className="border-b border-black/5">
-          <td className="py-1">{i.quantity}× {i.nameSnapshot} <span className="opacity-60">({i.offerLabelSnapshot})</span><span className="block font-mono text-xs opacity-60">{i.skuSnapshot}</span></td>
+          <td className="py-1.5"><span className="flex items-center gap-3"><ProductThumb thumb={thumbs[i.productId]} /><span className="min-w-0">{i.quantity}× {i.nameSnapshot} <span className="opacity-60">({i.offerLabelSnapshot})</span><span className="block font-mono text-xs opacity-60">{i.skuSnapshot}</span></span></span></td>
           <td className="text-right">{formatBRL(i.totalCents)}{o.canSeeCost && i.unitCostSnapshotCents != null && <span className="block text-xs opacity-60">custo {formatBRL(i.unitCostSnapshotCents * i.baseUnits)}</span>}</td></tr>))}
       </tbody></table>
       <div className="mt-3 text-sm">
