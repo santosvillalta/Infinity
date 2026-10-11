@@ -15,7 +15,7 @@ import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.servic
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
 import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
-import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_VERDICT_LABEL, VERIFY_SESSION_BUTTON, checkoutSessionAction } from "@config/checkout-pro";
+import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -53,6 +53,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const canRefund = user.permissions.includes("refunds.execute");
   const anchor = "scroll-mt-20 focus:outline-none";   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
   const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
+  // revisão do PR #53: cobrança retida ou em disputa no bloco do Checkout Pro — a tela não diz "não exige ação"/"Nenhuma ação"
+  const cpChargeAction = cpSessions.some((cs) => sessionNeedsChargeAction(cs.chargeObservations));
   const trackers = selectableTrackingProviders();
   const fmtD = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
   // topo: a PRÓXIMA AÇÃO (mesma regra da Operação de hoje; lado seguro primeiro), DEPOIS das leituras: pendências de dinheiro
@@ -79,7 +81,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
     {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
     {cpSessions.length > 0 && <section id="mercadopago" tabIndex={-1} aria-label="Pagamento pelo Mercado Pago (Checkout Pro)" data-checkout-pro-admin className={`mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700 ${anchor}`}>
       <p className="font-semibold">Pagamento pelo Mercado Pago (Checkout Pro)</p>
-      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status);
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status, sessionNeedsChargeAction(cs.chargeObservations, openExceptions.length));
         return (<div key={cs.id} className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-700" data-checkout-session-state={cs.state}>
           <p><span className="font-medium">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
           {action && <p className="mt-1 text-slate-600 dark:text-slate-300">{action}</p>}
@@ -88,7 +90,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           {cs.chargeObservations.length > 0 && <ul className="mt-2 grid gap-1" aria-label="Cobranças observadas no Mercado Pago">{cs.chargeObservations.map((ob) => { const V = CHECKOUT_CHARGE_VERDICT_LABEL[ob.verdict as keyof typeof CHECKOUT_CHARGE_VERDICT_LABEL];
             return <li key={ob.externalId} data-charge-verdict={ob.verdict} className={ob.verdict !== "linked" || ob.disputeOpen ? "font-medium text-ad-danger" : ""}>
               Cobrança {ob.externalId}: {ob.providerStatus ?? "?"}{ob.statusDetail ? ` (${ob.statusDetail})` : ""} · {ob.amountCents != null ? formatBRL(ob.amountCents) : "valor ?"} · {ob.paymentTypeId ?? "?"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : ""} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== "linked" ? ` (${ob.verdictDetail})` : ""}{ob.disputeOpen ? " · DISPUTA ABERTA: expedição bloqueada" : ""}
-              {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}</li>; })}</ul>}
+              {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}
+              {ob.disputeOpen && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{CHECKOUT_CHARGE_DISPUTE_ACTION}</span>}</li>; })}</ul>}
           {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>{VERIFY_SESSION_BUTTON}</button></form>}
         </div>); })}
     </section>}
@@ -158,7 +161,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
-        {o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
+        {openExceptions.length === 0 && !cpChargeAction && o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
       {refunds.length > 0 && <ul className="mt-3 space-y-2 text-sm" aria-label="Estornos">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pedidos/${o.id}`}>
         {x.status === "manual_pending" ? <span className="text-slate-500">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}

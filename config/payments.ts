@@ -71,7 +71,10 @@ export const UNCONFIRMED_CREATION = ["requesting", "unknown"] as const;
 export const PAYMENT_EXCEPTION_KINDS = ["paid_without_stock", "paid_on_cancelled_order", "unmatched_provider_payment"] as const;
 export type PaymentExceptionKind = (typeof PAYMENT_EXCEPTION_KINDS)[number];
 export const PAYMENT_EXCEPTION_LABEL: Record<PaymentExceptionKind, { title: string; action: string }> = {
-  paid_without_stock: { title: "Pagamento recebido sem estoque disponível", action: "Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento por inteiro. Estorno parcial ou ciência registrada NÃO liberam o envio." },
-  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: "O pedido continua cancelado (não reabre nem é enviado). Estorne o pagamento; a pendência só encerra com o valor devolvido." },
+  // conferência do delta do PR #53 (BAIXA-6): diz ONDE estornar — no Checkout Pro, só pelo painel do Mercado Pago (A-10)
+  paid_without_stock: { title: "Pagamento recebido sem estoque disponível", action: "Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento por inteiro — no Checkout Pro, pelo painel do Mercado Pago, e depois use “Verificar devolução no Mercado Pago”. Estorno parcial ou ciência registrada NÃO liberam o envio." },
+  // R-101 (b): diz ONDE devolver — pelo painel do Mercado Pago: a Infinity não estorna pagamento de pedido cancelado, em nenhum
+  // canal (`refundSummary`/`orderRefundTargetId` excluem; A-10 no Checkout Pro) — revisão do PR #53, BAIXA-5
+  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: "O pedido continua cancelado (não reabre nem é enviado). Devolva o pagamento pelo painel do Mercado Pago (a Infinity não estorna pagamento de pedido cancelado) e depois use “Verificar devolução no Mercado Pago”. A pendência só encerra com o valor devolvido." },
   unmatched_provider_payment: { title: "Cobrança no Mercado Pago sem vínculo com o pedido", action: "Confira a cobrança no painel do Mercado Pago e devolva o valor por lá se não for devida; depois use “Verificar devolução no Mercado Pago” — a pendência só encerra com o valor devolvido." },
 };
