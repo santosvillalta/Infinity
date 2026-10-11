@@ -1,7 +1,7 @@
 /**
  * R-102 (revisão do PR #37, A6) — o pedido do orçamento sai com os valores que o cliente APROVOU: valores travados depois do
  * aceite (para mudar: reabrir, reenviar, aprovar de novo); foto dos valores na aprovação; a conversão confere a foto; o
- * cliente aprova o total que VIU. A2 (decisão do dono): frete 0 do orçamento aparece como "R$ 0,00", nunca "Grátis".
+ * cliente aprova os valores que VIU (impressão digital: itens, quantidades, preços, desconto, frete e total). A2 (decisão do dono): frete 0 do orçamento aparece como "R$ 0,00", nunca "Grátis".
  * Ver docs/03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md.
  */
 import { readFileSync } from "node:fs";
@@ -106,7 +106,7 @@ describe("R-102 — valores travados depois do aceite", () => {
   });
 });
 
-describe("R-102 — o cliente aprova o total que VIU", () => {
+describe("R-102 — o cliente aprova os valores que VIU", () => {
   it("a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado", async () => {
     const email = "r102-visto@exemplo.com"; const id = await enviado(email);
     const visto = (await Q.quoteValuesFingerprintOf(id))!;
@@ -241,5 +241,44 @@ describe("Validade do orçamento: vence no FIM do dia de Brasília (criação, m
     await Q.updateQuoteTerms(admin, r.quoteId, { validUntil: dia });
     const v = (await quote(r.quoteId)).validUntil!;
     expect(v.toISOString()).toBe(new Date(`${dia}T23:59:00-03:00`).toISOString());
+  });
+});
+
+describe("R-102 — conferência do delta do PR #43 (D1, D2, D5)", () => {
+  it("D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova \"A definir\")", async () => {
+    const email = "r102-sem-preco@exemplo.com"; const id = await enviado(email);
+    await db.quoteItem.updateMany({ where: { quoteId: id }, data: { unitPriceCents: null, totalCents: null } });   // a equipe tirou o preço depois do envio
+    await expect(aprovar(id, email)).rejects.toThrow(/item sem preço/);
+    expect((await quote(id)).status).toBe("sent");
+  });
+
+  it("D2: total gravado velho (corrida do painel) NÃO chega à página — a página e a aprovação calculam o total dos itens", async () => {
+    const email = "r102-total-velho@exemplo.com"; const id = await enviado(email);
+    await db.quote.update({ where: { id }, data: { totalCents: 1 } });                                   // total velho gravado fora da trava
+    await db.quoteItem.updateMany({ where: { quoteId: id }, data: { totalCents: 1 } });                  // e linha velha
+    const [pagina] = (await Q.listCustomerQuotes({ customerEmail: email })).filter((x) => x.id === id);
+    expect(pagina.totalCents).toBe(11450);                                                               // calculado, não o gravado
+    expect(pagina.items[0]!.totalCents).toBe(9950);
+    expect(await aprovar(id, email, pagina.valuesSeen)).toMatchObject({ status: "accepted" });
+    expect(await snap(id)).toMatchObject({ totalCents: 11450 });
+    expect((await quote(id)).totalCents).toBe(11450);                                                    // a aprovação regrava o certo
+  });
+
+  it("D5: a impressão da PÁGINA é a mesma do servidor (inclusive com o texto do item escondido pelo R-72 antes do envio)", async () => {
+    const email = "r102-mesma-impressao@exemplo.com"; const id = await enviado(email);
+    const [pagina] = (await Q.listCustomerQuotes({ customerEmail: email })).filter((x) => x.id === id);
+    expect(pagina.valuesSeen).toBe(await Q.quoteValuesFingerprintOf(id));
+  });
+
+  it("D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão", async () => {
+    for (const [email, tamper] of [
+      ["r102-div-descricao@exemplo.com", (id: string) => db.$executeRaw`UPDATE quote_items SET description = description || ' (alterado)' WHERE quote_id = ${id}::uuid`],
+      ["r102-foto-sem-impressao@exemplo.com", (id: string) => db.$executeRaw`UPDATE quotes SET accepted_snapshot = accepted_snapshot - 'fingerprint' WHERE id = ${id}::uuid`],
+    ] as const) {
+      const id = await aceito(email);
+      await tamper(id);
+      await expect(Q.convertQuoteToOrder(admin, id, { name: "Cliente R102", email, phone: "11999994444", address: ADDR })).rejects.toThrow(/não conferem com os aprovados/);
+      expect(await db.order.count({ where: { quoteId: id } })).toBe(0);
+    }
   });
 });

@@ -25,11 +25,14 @@ depois do aceite, ou durante a visita do cliente). Corrigir antes do lançamento
    cliente precisa aprovar outra vez." Validade e nota interna continuam editáveis, porque não mudam o valor.
 2. **Reabrir:** nova transição "aceito → em análise", com o mesmo botão "Reabrir para análise" de recusado e expirado. A
    equipe muda, envia de novo (com as checagens do envio, R-73(e)) e o cliente aprova outra vez.
-3. **Foto dos valores aprovados:** ao aprovar, grava `quotes.accepted_snapshot`, com o total, o subtotal, o desconto, o frete
-   e os itens (id, quantidade, preço unitário). Tudo é recalculado sob a trava do orçamento. Reabrir apaga a foto.
-4. **O cliente aprova o que viu:** o formulário de aprovação manda, num campo escondido, o total que a página mostrou. Se for
-   diferente do total atual, a aprovação é recusada: "Os valores deste orçamento mudaram desde que você abriu a página.
-   Confira e aprove de novo." Sem o campo (página antiga, em cache), também recusa, pelo lado seguro.
+3. **Foto dos valores aprovados:** ao aprovar, grava `quotes.accepted_snapshot`, com o total, o subtotal, o desconto, o frete,
+   os itens (id, descrição, opção, quantidade, preço unitário) e a impressão digital. Tudo é recalculado sob a trava do
+   orçamento. Reabrir apaga a foto (a auditoria do aceite guarda os valores).
+4. **O cliente aprova o que viu:** o formulário de aprovação manda, num campo escondido, a impressão digital dos valores que a
+   página mostrou (itens, quantidades, preços, desconto, frete e total — revisão do PR #43; antes, só o total). Se for
+   diferente dos valores atuais, a aprovação é recusada: "Os valores deste orçamento mudaram desde que você abriu a página.
+   Confira e aprove de novo." Sem o campo (página antiga, em cache), também recusa, pelo lado seguro — na action e no
+   serviço. Item sem preço não é aprovado.
 5. **Conversão confere a foto (defesa em profundidade):** sem foto, ou com itens, desconto, frete e total do pedido diferentes
    da foto, a conversão é recusada e nada é criado: "Os valores do orçamento não conferem com os aprovados pelo cliente.
    Reabra para análise e envie de novo." O pedido sai exatamente com os valores aprovados.
@@ -135,7 +138,20 @@ Comentário no PR #43. Destino:
 | B3 | BAIXA | a auditoria do aceite não guardava os valores; reabrir apaga a foto | **corrigido**: a auditoria do aceite guarda os valores aprovados |
 | B4 | BAIXA | testes faltando (divergência por item e desconto; action sem o campo; corridas; reabrir de expirado; E2E do painel aceito) | **corrigido**: todos esses testes |
 | B5 | BAIXA | textos desatualizados (cabeçalho e comentários do serviço, mensagem da conversão, R-73, comentário/no-op do `quote-admin-flow`, SHA do `before.log`) | **corrigido** |
-| B6 | BAIXA | item sem preço em orçamento enviado prendia o cliente em "página desatualizada" | **corrigido** pela impressão digital (sempre presente; o serviço responde com a regra certa) |
-| B7 | BAIXA (anterior) | `getQuote` recalcula e grava o total sem a trava | **fila dos baixos** (lado seguro: a aprovação recalcula sob a trava) |
+| B6 | BAIXA | item sem preço em orçamento enviado prendia o cliente em "página desatualizada" | a mensagem ficou certa pela impressão digital; a aprovação de item sem preço é recusada desde a conferência do delta (D1) |
+| B7 | BAIXA (anterior) | `getQuote` recalcula e grava o total sem a trava | **fila dos baixos**; o efeito no cliente acabou na conferência do delta (D2: a página calcula o total dos itens, não lê o gravado) |
 | B8 | BAIXA (coordenação) | trilho da Infinity AI: transições sem "aceito → em análise" e `changeQuoteStatusTx` que não apaga a foto nem recusa "aceito" | **anotado para a coordenação**: portar no rebase da IA (pausada) e decidir se a IA pode reabrir orçamento aceito |
 | B9 | informativo | rollback sem `BEGIN/COMMIT`; pedidos de orçamento antigos continuam "Grátis" | **corrigido** (`BEGIN/COMMIT`); "Grátis" antigo já documentado (A2) |
+
+## Conferência do delta `ab87e5c..67589cb` (11/10/2026, Opus 5.5) — APROVADO COM RESSALVAS (BAIXAS)
+| # | Achado | Destino |
+|---|---|---|
+| D1 | o cliente aprovava orçamento enviado com item sem preço ("A definir") | **corrigido**: a aprovação recusa com `pendingItems > 0`; teste |
+| D2 | a impressão não incluía o total: total velho gravado fora da trava (B7) aparecia na página e a aprovação passava | **corrigido na raiz**: a página, a impressão (`quote-values/v2`, com o total) e o `recalcQuote` usam a mesma conta (`computeQuoteTotals`) a partir dos itens, do desconto e do frete — um total velho gravado nunca chega ao cliente; teste do total velho |
+| D3 | a asserção do E2E depois de cancelar o "Reabrir" não provava nada | **corrigido**: confere a etapa atual (`aria-current`) antes e depois, quantidade × preço e o aviso |
+| D4 | a confirmação do "Reabrir" só existe no navegador (sem JavaScript, reabre); "Marcar como expirado" no aceito sem confirmação | **fila dos baixos** (mesmo padrão de Estornar e Cancelar pedido; o servidor não precisa de nada para segurança) |
+| D5 | lacunas de teste | **corrigido em parte**: conversão com divergência só da impressão e com foto sem a chave; impressão da página = do servidor. A corrida edição × aprovação já confere desconto e total com a foto |
+| D6 | textos (regra 4 do doc, documentação de `respondToQuote` no lugar errado, títulos "total que VIU", chamada sem efeito no `sec01-review`) | **corrigido** |
+| I1 | validade às 23:59:00 (o último minuto já conta como vencido); fuso -03:00 fixo | **anotado** (sem horário de verão desde 2019; a mudança de fuso seria uma decisão nova) |
+| I2 | só o cliente aprova: aprovação por telefone ou WhatsApp não pode ser registrada pelo painel | **para o dono** (pela coordenação), junto do B8 |
+| I3 | a conversão usa o `packQty` e o rótulo atuais da oferta | resíduo antigo, sem mudança |

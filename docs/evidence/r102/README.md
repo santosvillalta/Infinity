@@ -28,3 +28,12 @@ referência. Caminhos locais trocados por `<repo>`.
   R-72 4/4, manutenção 17/17, checkout 13/13. Duas expectativas antigas mudaram de propósito (2ª rodada no fim do arquivo):
   a corrida "edição × aprovação" agora aceita os dois desfechos certos (a aprovação com valores antigos é recusada) e a
   mensagem da conversão sem frete.
+
+## Conferência do delta `ab87e5c..67589cb` (D1–D6)
+- `delta-before.log`: D1 (aprovação com item sem preço) e D2 (total gravado velho) falham no código anterior; a impressão sem
+  o total também. Os testes do D5 (só cobertura) já passavam.
+- `delta-after.log`: impressão 3/3, validade 3/3, R-102 21/21, ações 3/3, admin-flow 8/8, checkout-pro 2/2, email-lookup 13/13,
+  review-fixes 11/11, quotes 9/9, R-73(e) 6/6, SEC-01 25/25 e 30/30, R-72 4/4, manutenção 17/17, checkout 13/13; E2E de
+  orçamento 7/7 (com as asserções novas do D3). Primeira tentativa do D2 (impressão com o total GRAVADO) mostrou que a recusa
+  desfazia o recálculo e o cliente ficaria preso — por isso a correção final calcula o total dos itens na página.
+

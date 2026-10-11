@@ -157,7 +157,7 @@ describe("F4 — escritores do estado não sobrescrevem decisão mais nova", () 
     const q = await quoteSent("f4@exemplo.com"); const c = await prove(q.numero, "f4@exemplo.com");
     const visto = await status(q.id);                                          // o que a tela do admin mostrou
     await Q.respondToQuote({ quoteId: q.id, accept: true, seenValues: await seen(q.id) }, access(c), { ip: ip() });
-    await Q.updateQuoteTerms(admin, q.id, { shippingCents: 0 }, { expectedFrom: "accepted" });   // R-73: frete definido antes de converter
+    // R-73(e): o frete já foi definido antes do envio; depois do aceite os valores ficam travados (R-102)
     const conv = await Q.convertQuoteToOrder(admin, q.id, ENDERECO);
     for (const next of ["rejected", "expired", "in_progress"] as const)
       await expect(Q.changeQuoteStatus(admin, q.id, next, undefined, { expectedFrom: visto })).rejects.toThrow(/mudou|Não é possível/);

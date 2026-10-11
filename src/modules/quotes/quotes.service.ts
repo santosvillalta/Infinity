@@ -13,7 +13,7 @@
  *  - RBAC (`quotes.write`) e auditoria em toda mutação administrativa.
  */
 import { createHash } from "node:crypto";
-import { quoteValuesFingerprint } from "./quote-values";
+import { computeQuoteTotals, quoteValuesFingerprint } from "./quote-values";
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
 import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -217,17 +217,15 @@ export async function requestPublicQuote(raw: unknown, ctx: { ip: string | null 
 export async function recalcQuote(quoteId: string, tx: Prisma.TransactionClient | typeof db = db) {
   const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { items: true } });
   if (!quote) throw new NotFoundError("Orçamento");
-  let subtotal = 0; let pending = 0;
   for (const i of quote.items) {
-    if (i.unitPriceCents == null) { pending += 1; continue; }
-    const total = lineTotal(i.unitPriceCents, i.quantity);
+    if (i.unitPriceCents == null) continue;
+    const total = lineTotal(i.unitPriceCents, i.quantity);   // teto de valor aplicado na gravação
     if (i.totalCents !== total) await tx.quoteItem.update({ where: { id: i.id }, data: { totalCents: total } });
-    subtotal += total;
   }
-  const discount = Math.min(quote.discountCents, subtotal);
-  const total = subtotal - discount + (quote.shippingCents ?? 0);
-  await tx.quote.update({ where: { id: quoteId }, data: { totalCents: pending > 0 ? null : total } });
-  return { subtotalCents: subtotal, discountCents: discount, shippingCents: quote.shippingCents ?? 0, totalCents: pending > 0 ? null : total, pendingItems: pending };
+  // mesma conta da página do cliente e da impressão digital (`quote-values.ts`)
+  const { lineTotals, ...t } = computeQuoteTotals(quote); void lineTotals;
+  await tx.quote.update({ where: { id: quoteId }, data: { totalCents: t.totalCents } });
+  return t;
 }
 
 // ------------------------------------------------------------------ administração
@@ -484,12 +482,16 @@ function publicQuoteView(q: PublicQuoteRow) {
   const { kind, ...rest } = q;
   const textsVisible = q.sentAt != null;
   const showItem = (productId: string | null) => textsVisible || productId != null || kind === "maintenance";
+  const totals = computeQuoteTotals(q);
   return {
     ...rest, number: String(q.number), textsVisible,
     message: textsVisible ? q.message : null, name: textsVisible ? q.name : null, company: textsVisible ? q.company : null,
     // R-102 (revisão do PR #43, M2): impressão digital dos valores que esta página mostra — vai junto do "Aprovar"
-    valuesSeen: quoteValuesFingerprint({ discountCents: q.discountCents, shippingCents: q.shippingCents, items: q.items }),
-    items: q.items.map(({ productId, id, offerId, ...i }) => { void id; void offerId; return { ...i, fromCatalog: productId != null, description: showItem(productId) ? i.description : null }; }),
+    // conferência do delta (D2): total e linhas CALCULADOS dos itens (mesma conta da aprovação) — um total velho gravado fora
+    // da trava nunca chega à página nem à impressão
+    totalCents: totals.totalCents,
+    valuesSeen: quoteValuesFingerprint(q),
+    items: q.items.map(({ productId, id, offerId, ...i }, n) => { void id; void offerId; return { ...i, totalCents: totals.lineTotals[n], fromCatalog: productId != null, description: showItem(productId) ? i.description : null }; }),
     convertedOrder: q.convertedOrder ? { id: q.convertedOrder.id, number: String(q.convertedOrder.number) } : null,
   };
 }
@@ -549,14 +551,6 @@ export class QuoteRateLimitedError extends DomainError {
 }
 export class QuoteAccessClosedError extends DomainError { constructor() { super("A consulta de orçamentos está temporariamente indisponível. Fale conosco pelo WhatsApp ou e-mail.", "closed"); } }
 
-/**
- * Cliente aceita ou recusa o orçamento. Só com acesso (ver acima), a partir de `sent` e dentro da validade.
- * Tudo numa transação com a linha do orçamento TRAVADA: autorização (destinatário atual), estado, validade, troca e
- * auditoria — uma troca de e-mail, o painel ou o job concorrentes esperam. Idempotente: repetir a mesma resposta
- * (clique duplo, duas abas, refresh) devolve o mesmo resultado sem nova auditoria; a resposta oposta depois é recusada.
- * Limites: por IP (só de origem confiável; sem ele, não há chave por IP) para qualquer chamada; por orçamento SÓ depois da
- * autorização (F1) — tentativas sem prova nunca consomem a cota do dono.
- */
 /** Impressão digital dos valores ATUAIS do orçamento (mesma regra da página do cliente). `null` = id inválido ou inexistente. */
 export async function quoteValuesFingerprintOf(quoteId: string, tx: Prisma.TransactionClient = db): Promise<string | null> {
   if (!z.string().uuid().safeParse(quoteId).success) return null;
@@ -567,9 +561,16 @@ export async function quoteValuesFingerprintOf(quoteId: string, tx: Prisma.Trans
 const PAGE_OUTDATED = "Esta página está desatualizada. Veja a situação atual do orçamento e aprove de novo.";
 
 /**
+ * Cliente aceita ou recusa o orçamento. Só com acesso (ver acima), a partir de `sent` e dentro da validade.
+ * Tudo numa transação com a linha do orçamento TRAVADA: autorização (destinatário atual), estado, validade, troca e
+ * auditoria — uma troca de e-mail, o painel ou o job concorrentes esperam. Idempotente: repetir a mesma resposta
+ * (clique duplo, duas abas, refresh) devolve o mesmo resultado sem nova auditoria; a resposta oposta depois é recusada.
+ * Limites: por IP (só de origem confiável; sem ele, não há chave por IP) para qualquer chamada; por orçamento SÓ depois da
+ * autorização (F1) — tentativas sem prova nunca consomem a cota do dono.
+ *
  * `seenValues` (R-102; revisão do PR #43, M2 e B2): a impressão digital dos valores que a página do cliente MOSTROU no
- * clique (itens, quantidades, preços, desconto e frete). OBRIGATÓRIA para aprovar — sem ela, recusa; diferente dos valores
- * atuais (recalculados sob a trava), recusa. O cliente aprova exatamente o que viu.
+ * clique (itens, quantidades, preços, desconto, frete e total). OBRIGATÓRIA para aprovar — sem ela, recusa; diferente dos
+ * valores atuais (recalculados sob a trava), recusa. O cliente aprova exatamente o que viu; item sem preço não é aprovado.
  */
 export async function respondToQuote(params: { quoteId: unknown; accept: boolean; seenValues?: string | null }, access: QuoteAccess, ctx: { ip: string | null }) {
   if (!quotePublicAccessOpen()) throw new QuoteAccessClosedError();
@@ -592,6 +593,8 @@ export async function respondToQuote(params: { quoteId: unknown; accept: boolean
     if (next === "accepted") {
       if (!params.seenValues) throw new ConflictError(PAGE_OUTDATED, "total");
       const totals = await recalcQuote(quote.id, tx);
+      // conferência do delta do PR #43 (D1): item sem preço ("A definir") não é aprovado — o cliente aprova valores fechados
+      if (totals.pendingItems > 0) throw new ConflictError("Este orçamento ainda tem item sem preço. Aguarde a equipe enviar os valores completos.", "items");
       const fingerprint = await quoteValuesFingerprintOf(quote.id, tx);
       if (fingerprint !== params.seenValues)
         throw new ConflictError("Os valores deste orçamento mudaram desde que você abriu a página. Confira e aprove de novo.", "total");
