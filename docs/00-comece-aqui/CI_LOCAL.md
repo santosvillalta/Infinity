@@ -75,7 +75,9 @@ rodadas e faça um push novo, ou feche e reabra o PR. Para remover o runner de v
   instalados entre as rodadas. Isso deixa as rodadas mais rápidas.
 - **Recursos.** O Docker Desktop tem cerca de 8 GB para tudo, incluindo os bancos de teste das outras sessões. Durante uma
   rodada, o PC fica um pouco mais lento. Mantenha o PC acordado enquanto houver rodada: a suspensão do Windows pode travar o
-  runner.
+  runner. Com outras sessões rodando suítes ao mesmo tempo, o Vitest chegou a levar o dobro do tempo, e testes de
+  concorrência estouraram o prazo padrão. Por isso o CI roda com `--testTimeout=30000 --hookTimeout=60000`. As sessões
+  devem rodar localmente só as suítes afetadas e deixar a suíte completa para o CI.
 - **Portas.** Durante o job, o Postgres de serviço ocupa a porta **55432** do PC e o E2E ocupa a **3200**. Elas foram escolhidas
   para não colidir com o banco de desenvolvimento (`docker compose up -d`, porta 5432). Se alguma estiver ocupada, o job
   falha em "Initialize containers" ou no E2E, sem tocar em dado nenhum.
