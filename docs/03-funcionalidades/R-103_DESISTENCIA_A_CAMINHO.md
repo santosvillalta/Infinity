@@ -195,17 +195,32 @@ no mesmo commit do código (revisão do delta, B-7).
   - **Solicitação recusada ou encerrada:** a janela some do cartão (só aparece enquanto ativa).
   - **Devolução depois da entrega ou troca:** não mostra a janela, porque os passos são os da desistência a caminho.
   - **Acesso de outra pessoa:** inalterado; a lista continua exigindo a conta dona ou a permissão do pedido.
-  - **A devolução se perde no caminho de volta** (postagem paga pela loja e comprovada, mas o produto não chega): nada é
-    estornado sem prova, então o dinheiro não sai sozinho. É decisão humana — a equipe abre o caso com a transportadora e
-    decide o estorno com o comprovante de postagem; anotar na solicitação (revisão do delta, B-6).
-- **Rollback:** reverter o commit dos ajustes. Os textos voltam a "estornar logo" ou ao texto neutro, e a janela some. Não há
-  dado gravado a desfazer.
+  - **A devolução se perde no caminho de volta** (postagem paga pela loja e comprovada, mas o produto não chega). O sistema
+    não estorna sozinho. É decisão humana, e o caminho é este:
+    - a equipe abre o caso com a transportadora e decide o estorno com o comprovante de postagem, anotando na solicitação
+      (revisão do delta, B-6);
+    - o estorno da devolução fica travado até ela ser marcada como **recebida**, e o produto não chegou. Por isso **não
+      registre como recebido o que não chegou**: isso criaria um estorno sem prova;
+    - se a decisão for estornar, o caminho é o painel do Mercado Pago (Checkout Pro, A-10) ou o ajuste manual do pedido, com o
+      motivo escrito (revisão do delta, D-2).
+- **Rollback:** reverter os commits dos ajustes, na ordem inversa: primeiro o das BAIXA da revisão (`0a71f1a`), depois o dos
+  ajustes do dono (`713c53c`); o segundo depende do primeiro. Os textos voltam a "estornar logo" ou ao texto neutro, e a
+  janela some. Não há dado gravado a desfazer (revisão do delta, D-3).
 - **Testes** (falham antes, passam depois):
   - `config/__tests__/after-sales-withdrawal.test.ts`: selo e aviso por tipo, texto ao cliente e os 5 passos;
   - `src/components/store/__tests__/return-how-to.test.ts`: botão `type="button"`, `<dialog>` com título ligado, 5 passos e
     "Fechar";
   - `tests/db/r103-withdraw-in-transit.test.ts`: e-mail com o texto novo, e a solicitação vista pelo cliente volta com
-    `beforeDelivery: true`.
+    `beforeDelivery: true`;
+  - revisão do delta (`0a71f1a`):
+    - B-1: a visão do cliente também é conferida no caso negativo (devolução comum sem a marca);
+    - B-3: o rótulo tem de estar dentro do botão;
+    - B-8: só o cancelamento diz "estornar logo".
+- **Textos ao cliente para o dono decidir (B-5 da revisão do delta, D-5)** — dono: Eduardo; fecha com o "sim" ou o ajuste dele.
+  Não mudam a decisão F = opção 2:
+  - a janela diz "Receba o pedido normalmente", enquanto a nota da equipe manda tentar interceptar ou recusar a entrega
+    quando der;
+  - quando a devolução chega, o cartão diz "Ele vai passar por análise", o que pode soar como condição para o estorno.
 
 ## Como ficou (11/10/2026)
 - **1ª rodada** (`before.log`, `before-motivos.log`, `after.log`, `e2e.log`):

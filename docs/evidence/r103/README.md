@@ -67,6 +67,6 @@ Correções recomendadas antes do merge.
 - `delta-low-after.log`:
   - unidade 7/7;
   - banco 21/21 (R-103, pós-venda, delta do R-87);
-  - typecheck sem erros; lint sem erros.
+  - typecheck sem erros; lint sem erros — log em `delta-low-lint.log` (revisão do delta, D-1).
 
 B-5 (textos ao cliente) fica para o dono decidir; a coordenação foi avisada.
