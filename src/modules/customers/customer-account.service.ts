@@ -23,7 +23,7 @@ import { REFUND_STATUS_LABEL, returnsConfig } from "@config/returns";
 import { TRACKING_EVENT_LABEL, type TrackingEventStatus } from "@config/logistics";
 
 const ORDER_SELECT = {
-  id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true,
+  id: true, number: true, status: true, placedAt: true, paidAt: true, shippedAt: true, deliveredAt: true, cancelledAt: true, placedWithoutAccount: true,
   subtotalCents: true, discountCents: true, shippingCents: true, totalCents: true, couponCode: true, shippingSelected: true,
   items: { select: { nameSnapshot: true, offerLabelSnapshot: true, packQtySnapshot: true, quantity: true, unitPriceCents: true, totalCents: true }, orderBy: { id: "asc" as const } },
   // R-38: todas as tentativas do pedido (poucas) + a identidade do pagamento que o liquidou — o cliente vê ESSE, nunca "o mais recente"
@@ -58,7 +58,8 @@ function toSummary(o: OrderRow) {
   const items = o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i) }));
   return {
     number: String(o.number), placedAt: o.placedAt, headline: headline(v), payment: paymentLabel(v), delivery: deliveryLabel(v),
-    action: pendingAction(v), deadline: deadlineText(v), active: isActive(v),
+    // R-87: pedido feito sem entrar na conta — quem paga é quem comprou (pela página do pedido); a conta não oferece "Pagar"
+    placedWithoutAccount: o.placedWithoutAccount, action: o.placedWithoutAccount ? null : pendingAction(v), deadline: deadlineText(v), active: isActive(v),
     trackingCode: o.shipments[0]?.trackingCode ?? null, carrier: o.shipments[0] ? `${o.shipments[0].provider} · ${o.shipments[0].serviceName}` : null,
     afterSales: afterSalesBanner(o.afterSales[0] ?? null), itemsCount: o.items.length,
     items: items.slice(0, 2), moreItems: Math.max(0, items.length - 2), totalCents: o.totalCents, shippingCents: o.shippingCents,
@@ -113,14 +114,17 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
   const elig = { status: o.status, shipmentStatus: o.shipments[0]?.status ?? null, deliveredAt: o.shipments[0]?.deliveredAt ?? o.deliveredAt, active: reqs.filter((r) => r.active) };
   const a = o.shippingAddress as Record<string, string | null>;
   const sel = (o.shippingSelected ?? {}) as { displayName?: string; priceStatus?: string; etaDays?: number | null };
+  // R-87 (B revisada, decisão do dono): pedido feito sem entrar na conta — endereço, observação e nota fiscal de quem comprou
+  // NUNCA saem do servidor para a conta (a dona do e-mail pode não ser quem comprou). Pós-venda e acompanhamento continuam.
+  const hide = o.placedWithoutAccount;
   return {
     ...toSummary(o), id: o.id,
     items: o.items.map((i) => ({ name: i.nameSnapshot, ...itemLine(i), quantity: i.quantity, unitPriceCents: i.unitPriceCents, totalCents: i.totalCents, packQty: i.packQtySnapshot })),
     moreItems: 0,
     values: { subtotalCents: o.subtotalCents, discountCents: o.discountCents, couponCode: o.couponCode, shippingCents: o.shippingCents, shippingStatus: sel.priceStatus ?? null, totalCents: o.totalCents },
     shippingMethod: sel.displayName ?? null,
-    address: { recipient: a.recipient ?? "", street: a.street ?? "", number: a.number ?? "", complement: a.complement ?? null, district: a.district ?? "", city: a.city ?? "", state: a.state ?? "", zip: a.zip ?? "" },
-    steps: steps(v), timeline: timeline(v), notes: o.notesCustomer, nextInfo: nextInfo(v), orderStatus: o.status,
+    address: hide ? null : { recipient: a.recipient ?? "", street: a.street ?? "", number: a.number ?? "", complement: a.complement ?? null, district: a.district ?? "", city: a.city ?? "", state: a.state ?? "", zip: a.zip ?? "" },
+    steps: steps(v), timeline: timeline(v), notes: hide ? null : o.notesCustomer, nextInfo: nextInfo(v), orderStatus: o.status,
     paymentAmountCents: pick(o)?.amountCents ?? null,
     tracking: shp?.trackingCode ? { code: shp.trackingCode, provider: shp.provider, service: shp.serviceName,
       // link: o validado na sincronização (provider confiável) ou a lista segura da 24B.3 — nunca montado com chute
@@ -134,20 +138,18 @@ export async function getCustomerOrderDetail(customerId: string, rawNumber: unkn
     otherRefunds: refunds.filter((x) => !x.returnCaseId && x.status !== "failed").map((x) => ({ amountCents: x.amountCents, label: REFUND_STATUS_LABEL[x.status]?.public ?? "", at: x.createdAt })),
     photoLimit: returnsConfig.attachments.maxFiles,
     eligibility: { cancel: canRequest("cancel", elig), return: canRequest("return", elig) },
-    documents: o.documents.map((d) => ({ id: d.id, kind: d.kind as "nfe_danfe" | "nfe_xml", title: d.title, number: d.number, issuedAt: d.issuedAt, isTestFixture: d.source === "test_fixture" })),
+    documents: hide ? [] : o.documents.map((d) => ({ id: d.id, kind: d.kind as "nfe_danfe" | "nfe_xml", title: d.title, number: d.number, issuedAt: d.issuedAt, isTestFixture: d.source === "test_fixture" })),
   };
 }
 
-/** Dono do pedido? (usado pela página /pedido/[id] e pelo pagamento). */
-export async function customerOwnsOrder(customerId: string, orderId: string) {
-  return !!(await db.order.findFirst({ where: { id: orderId, customerId }, select: { id: true } }));
-}
-
-/** Documento para download: o documento tem de ser de um pedido DESTE cliente. Outro caso → null (404 genérico). */
+/**
+ * Documento para download: o documento tem de ser de um pedido DESTE cliente, feito com a conta (R-87: pedido feito sem entrar
+ * na conta não entrega nota fiscal à conta). Outro caso → null (404 genérico).
+ */
 export async function getCustomerDocument(customerId: string, rawId: unknown) {
   const id = z.string().uuid().safeParse(rawId);
   if (!id.success) return null;
-  return db.orderDocument.findFirst({ where: { id: id.data, source: { in: visibleSources() }, order: { customerId } },
+  return db.orderDocument.findFirst({ where: { id: id.data, source: { in: visibleSources() }, order: { customerId, placedWithoutAccount: false } },
     select: { storageKey: true, contentType: true, kind: true, number: true, order: { select: { number: true } } } });
 }
 

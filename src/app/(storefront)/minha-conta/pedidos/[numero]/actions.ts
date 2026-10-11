@@ -7,7 +7,7 @@ import { createAfterSalesRequest } from "@/modules/after-sales/after-sales.servi
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 
-export type AfterSalesState = { ok: true; existing: boolean } | { ok: false; error: string };
+export type AfterSalesState = { ok: true; existing: boolean; message?: string } | { ok: false; error: string };
 
 /**
  * Solicitar cancelamento/devolução — Server Action (Origin checado pelo Next; cookie SameSite=Lax).
