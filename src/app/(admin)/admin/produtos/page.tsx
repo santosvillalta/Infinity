@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { requireCurrentUser } from "@/lib/auth";
-import { listProducts } from "@/modules/products/products.service";
+import { listProducts, visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
 import { quickProductAction } from "./actions";
@@ -36,7 +36,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <TR key={p.id}>
               <TD label="Produto" m="title"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
-                {p.needsReview && <Badge tone="warning">Revisar</Badge>}</TD>
+                {(() => { const prov = visiblePlaceholders({ name: p.name, shortDescription: p.shortDescription, technicalHtml: p.technicalHtml, warrantyText: p.warrantyText,
+                  seoTitle: p.seoTitle, seoDescription: p.seoDescription, brandName: p.brand?.name, offerLabels: p.offers.map((o) => o.label) });
+                  // texto provisório também pede revisão (o cliente veria); o título diz o campo e o texto
+                  return (p.needsReview || prov.length > 0) && <span title={prov.length ? `Texto provisório: ${placeholderSentence(prov)}` : undefined}><Badge tone="warning">{prov.length ? "Texto provisório" : "Revisar"}</Badge></span>; })()}</TD>
               <TD label="Código" m="meta"><span className="font-mono text-xs">{p.sku}</span></TD>
               <TD label="Categoria">{p.category?.name ?? "—"}</TD>
               <TD label="Opções de venda">{p.offers.map((o) => o.label).join(", ") || "—"}</TD>
