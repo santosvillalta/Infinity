@@ -84,10 +84,28 @@ saudável.
     `BLOCKING_SESSION_STATES`;
   - achado 7: a mesma corrida na cobrança direta (desligada);
   - achado 8: o comentário do compose, `restart: "no"` no teste e a janela do R-98 no documento do R-99.
-- **Para quem fizer o merge do #38 (R-87) depois deste (achado 6):**
-  - o pedido feito sem conta e reenviado depois de entrar na conta (pedido devolvido como repetido) não abre pela sessão e fica
-    sem permissão;
-  - emitir a permissão também quando o pedido devolvido for repetido.
+- **Achado 6 (R-96 × R-87), corrigido aqui depois que o #38 entrou na `main`:**
+  - **Cenário:**
+    1. O visitante clica em "Finalizar", e a resposta se perde com o pedido já criado sem conta.
+    2. Ele entra na conta e clica de novo na mesma tela, com a mesma chave.
+    3. O `placeOrder` devolve o pedido existente, que a sessão não abre (R-87).
+    4. Nenhuma permissão é emitida, porque `loggedIn` passou a ser verdadeiro (R-96).
+    5. Ele cai em "Meus pedidos" pedindo código.
+  - **Regra:** a chave aleatória da tela prova quem criou o pedido. Com o pedido **repetido** e feito **sem conta**, a
+    permissão deste navegador é emitida.
+    - A decisão fica numa função pura, `grantsOrderCookie` (`order-access.ts`).
+    - Na repetição idempotente, `placeOrder` passa a dizer se o pedido foi feito sem conta (`withoutAccount`).
+    - Pedido novo com a conta, ou pedido repetido da própria conta, continua sem permissão portadora (R-96).
+    - Sem a informação, vale o lado do R-96.
+  - **Impacto:** só a emissão do cookie de permissão nesse caso raro. O pedido não muda de dono, e nenhuma regra de dinheiro,
+    estoque ou acesso da conta muda.
+  - **Rollback:** reverter o commit; volta o caminho mais longo, com o código por e-mail.
+  - **Falha:**
+    - **Clique duplo:** a mesma chave devolve o mesmo pedido, e a permissão é idempotente.
+    - **Outro navegador:** não tem a chave e não recebe nada.
+    - **Acesso de outra pessoa:** a chave é aleatória e fica só na tela de quem comprou.
+  - **Testes** (`tests/db/r96-reused-guest-order.test.ts`, falham antes): a função pura, as duas repetições do
+    `placeOrder` e o uso da função na ação.
 
 ## Impacto e rollback
 - **Sem migration e sem mudança de tela.** As mensagens são as que já existiam.

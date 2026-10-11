@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { ORDERS_COOKIE, addOwnedOrder, ordersCookieOptions } from "@/modules/orders/order-access";
+import { ORDERS_COOKIE, addOwnedOrder, grantsOrderCookie, ordersCookieOptions } from "@/modules/orders/order-access";
 import { ZodError } from "zod";
 import { DomainError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -89,13 +89,15 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
   const token = await readCartToken();
   if (!token) return { error: "Seu carrinho está vazio.", step: 4, changed: "cart" };
 
-  let orderId = ""; let loggedIn = false;
+  let orderId = ""; let loggedIn = false; let grant = false;
   try {
     // conta logada (24B.2): o pedido é da conta e vai para o e-mail COMPROVADO dela (não o digitado); preço/frete seguem do servidor
     const customer = await currentCustomer();
     loggedIn = !!customer;
     const input = toCheckoutInput(parsed.data);
-    orderId = (await placeOrder(token, customer?.id ?? null, customer ? { ...input, email: customer.email } : input)).orderId;
+    const placed = await placeOrder(token, customer?.id ?? null, customer ? { ...input, email: customer.email } : input);
+    orderId = placed.orderId;
+    grant = grantsOrderCookie({ loggedIn, reused: placed.reused, withoutAccount: placed.withoutAccount });
   } catch (e) {
     if (e instanceof CheckoutChangedError) return { error: e.message, field: e.field, step: e.reason === "shipping" ? 2 : 4, changed: e.reason, changedOfferIds: e.changedOfferIds };
     if (e instanceof CheckoutBlockedError) return { error: "Revise seu carrinho antes de continuar.", issues: e.issues, step: 4, changed: "cart" };
@@ -112,8 +114,9 @@ export async function placeOrderAction(raw: unknown): Promise<CheckoutState> {
   }
   await recordOrderEvents(await analyticsContext(), "order_placed", orderId);   // idempotente por pedido+item
   // o navegador que criou o pedido pode abrir a página dele; um link vazado sozinho não abre (Etapa 21). R-96: com a conta, a
-  // sessão dela já dá o acesso — nenhuma permissão portadora que sobreviveria ao "Sair"
-  if (!loggedIn) {
+  // sessão dela já dá o acesso — nenhuma permissão portadora que sobreviveria ao "Sair"; exceção: pedido repetido feito sem
+  // conta (achado 6 da revisão dos baixos — `grantsOrderCookie`)
+  if (grant) {
     const jar = await cookies();
     jar.set(ORDERS_COOKIE, addOwnedOrder(jar.get(ORDERS_COOKIE)?.value, orderId), ordersCookieOptions());
   }
