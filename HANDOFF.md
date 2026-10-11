@@ -9,26 +9,32 @@
 
 ## ⇢ ARQUITETO LOCAL — ESTADO ATUAL (vale mais que tudo abaixo)
 
-### Estado (11/10, ~02:40 UTC) — retomar daqui
-- `main` = `a3d563c`. Worktree: `.claude/worktrees/dreamy-cohen-e8452d` (troca de branch entre os PRs; os revisores leem por SHA).
-- **CI parado** (minutos do Actions; repo privado). O dono AUTORIZOU um runner self-hosted no PC dele. A coordenação monta o
-  runner e faz o PR do `ci.yml` (`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`). **NÃO mexer em `ci.yml`.** Quando
-  entrar, a coordenação fecha e reabre os PRs (evento novo, sem commit) e eu faço os merges com CI verde.
-- **Economia de CI:** um push por rodada de revisão; nada de commit WIP em branch com PR aberto.
-- **Ordem dos merges:** #34 → #35 → #38 (R-87) → #36 → #37.
+### Estado (11/10, ~08:00 UTC) — retomar daqui
+- `main` = `4954df2` (#36 e #37 integrados pela coordenação; #39: CI no runner `infinity-pc`). **A coordenação faz os merges**
+  (trava: revisão sem BLOQUEANTE/ALTA, CI verde, "sim" do dono quando há tela). Eu faço código, revisões e capturas.
+- Worktree: `.claude/worktrees/dreamy-cohen-e8452d` (troca de branch entre os PRs; os revisores leem por SHA). O branch do
+  #34 está aberto no worktree da coordenação (`scratchpad/m34`) — não trocar para ele aqui.
+- **Rodar localmente só as suítes afetadas** (o CI do runner é a prova da suíte inteira). Um push por rodada.
 
 | PR | Head | Situação | Falta |
 |---|---|---|---|
-| #34 R-88 | `5fad00c` | conferência do delta APROVADA COM RISCO RESIDUAL; R-99/R-100 registrados; risco reconfirmado pelo dono | CI |
-| #35 nota fiscal | `d9dae84` | conferência APROVADA; aprovação visual registrada | CI |
-| #36 R-90 | `254b5c5` | conferência do delta APROVADA; "(K2)" removido ("sim, sem o K2"); R-101 registrado | OK do dono na frase nova da reserva (`unknown`); CI |
-| #37 R-73(e) | `5757976` | revisão: CORREÇÃO (A1, corrida); corrigido + bug de data do painel (BAIXA) + alinhamento; conferência do delta rodando | conferência; aprovação visual (capturas enviadas); CI. Perguntas ao dono: A2 (frete 0 "R$ 0,00"/"Grátis") e A6 (mudança depois do aceite) |
-| #38 R-87 | `e212486` | decisões "sim, sim, sim" + condições legais a–d; 12/12; suíte 1603/1610 (6 do Windows); revisão Opus 5.5 rodando | revisão; aprovação visual (20 capturas enviadas); CI |
+| #34 R-88 | `ffd2ce9` (merge da main pela coordenação) | aprovado | **teste `quoteSent` sem frete quebra 7 testes** (avisado à coordenação; a linha está no #47); CI |
+| #35 nota fiscal | `d9dae84` | aprovado; visual ok | CI |
+| #38 R-87 | `397fd90` | conferências ok (só BAIXAS); telas 2, 5b, 7b, 8b aprovadas | "sim" do dono na captura 11 e aceite do R-105; CI |
+| #43 R-102 + A2 + validade | `9a76ab3` (base main) | revisão + 2 conferências: só BAIXAS no fim | CI; "sim" do dono nas capturas `capturas-r102-orcamento-aprovado/` (1–5) |
+| #46 R-104 (empilhado no #38) | `b00ea24` | revisão + conferência: só BAIXAS | merge do #38; CI |
+| #47 R-99 (empilhado no #34) | `e947721` | revisão independente rodando | revisão; CI |
 
-- **Ao integrar depois do #34:** o `quoteSent` do teste do R-88 envia orçamento sem frete (precisa de `shippingCents: 0` por
-  causa do #37); conflitos esperados só em documentação (RISK_REGISTER: R-99/R-100/R-101 e contagens; CURRENT_STATE).
-- **Acompanhamentos (PR dos baixos):** botão "Liberar códigos deste e-mail" no painel (R-88); R-99/R-100; R-101; filtro de
-  datas da tela Financeiro (mesmo padrão UTC do campo de validade); acabamento do #35; R-91–R-98.
+- **Numeração:** R-102 (#43), R-103–R-105 (#38), R-106 (#46: resíduos do R-104); próximo livre **R-107**. Migrations:
+  `20261028120000` (#34), `130000` (#38), `140000` (#43), `150000` (#47); próxima `160000`.
+- **Fila depois:** R-103 (proposta ao dono na pasta de notas: desistência a caminho vira devolução "pedida antes da entrega";
+  3 decisões), "Entrar com o Google" (aplicar a limpeza do R-104 — R-106 c), PR dos baixos, bateria final, revisão Fable.
+- **Texto provisório na loja:** com a sessão UI/UX (`local_793c7acb`), não comigo.
+- **BAIXAs para o PR dos baixos:** #43 (D4 confirmação só no navegador; E1–E6 da última conferência), #46 (C-1–C-6), #38
+  (E-1–E-6), R-100, R-101, B7 (`getQuote` sem trava), botão "Liberar códigos" (R-88), filtro de datas UTC do Financeiro,
+  `admin/page.tsx` com `db.product.findMany` (regra UI × Prisma), R-91–R-98.
+- **Para o dono (pela coordenação):** I2 do #43 — só o cliente aprova orçamento (aprovação por telefone não é registrável
+  pelo painel); B8 — trilho da IA precisa portar a trava do aceito; R-106 (a) — pedir o nome na redefinição de conta nova?
 
 ### Correções ao "estado exato" da nuvem (recebidas da coordenação ao assumir)
 - **#29 (UI/UX) integrado** (`49a4930`, 20:37 UTC). Visual aprovado pelo dono. Revisão independente: **APROVADO COM
