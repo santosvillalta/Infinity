@@ -44,3 +44,12 @@ Capturas da versão **corrigida**, no computador e no celular, ficam com a coord
 - **B:** cancelado com pagamento tardio;
 - **G:** cancelado com retida;
 - **E:** aguardando com retida por valor.
+
+## Terceira conferência (SHA `8e9ca2c`): BAIXA-1 a 6
+| Arquivo | O que mostra |
+|---|---|
+| `d2-before.log` | Testes novos no `8e9ca2c`.<br>**Falham:**<br>- BAIXA-1: a retida pendente ou em análise sem orientação, e "Pago com…";<br>- BAIXA-5: linha de conta/ambiente sem "cada aviso";<br>- BAIXA-6: pago sem estoque sem dizer onde estornar.<br>**Passam, por serem de cobertura:** os dois testes de banco da MÉDIA-A, agora separados (BAIXA-2). |
+| `d2-after.log` | Depois: typecheck e lint sem erros; `config` 22/22; Checkout Pro no banco **103/103**. |
+
+Capturas novas, só das telas que mudaram: **E** (aguardando com retida por valor) e **F** (pago com 2ª cobrança retida),
+no computador e no celular. Ficam na pasta de capturas da coordenação, em `pr53`.

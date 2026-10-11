@@ -1,0 +1,105 @@
+=== antes (conferência do delta 8e9ca2c: BAIXA-1, BAIXA-2, BAIXA-5, BAIXA-6) — código em 8e9ca2c
+--- unidade
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/r101-panel-texts-review.test.ts
+
+ ❯ config/__tests__/r101-panel-texts-review.test.ts (10 tests | 3 failed) 26ms
+   × MÉDIA-2 — cobrança retida por valor ou meio: sem "aceitar" > diz que a cobrança não paga o pedido, que não há como aceitá-la e o que acontece sem a devolução 9ms
+     → held_amount: expected 'Esta cobrança não paga o pedido e não…' to match /Se estiver pendente ou em análise, co…/
+   × conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-5: pedido pago com conta/ambiente divergente manda seguir cada cobrança E cada aviso de exceção 1ms
+     → expected 'Pedido já pago, mas esta sessão não c…' to match /siga a orientação de cada cobrança e …/
+   × conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado Pago) e como encerrar 1ms
+     → expected 'Não prepare nem envie. Reponha o esto…' to match /pelo painel do Mercado Pago/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-2 — cobrança retida por valor ou meio: sem "aceitar" > diz que a cobrança não paga o pedido, que não há como aceitá-la e o que acontece sem a devolução
+AssertionError: held_amount: expected 'Esta cobrança não paga o pedido e não…' to match /Se estiver pendente ou em análise, co…/
+
+- Expected: 
+/Se estiver pendente ou em análise, confira de novo depois com “Verificar no Mercado Pago”/
+
++ Received: 
+"Esta cobrança não paga o pedido e não há como aceitá-la aqui (não existe registro manual de pagamento: o pedido só fica pago por cobrança aprovada e conferida). Confira o valor no painel do Mercado Pago (parcelamento com juros? — K7); se estiver aprovada, devolva por lá — sem a devolução, o dinheiro fica retido."
+
+ ❯ config/__tests__/r101-panel-texts-review.test.ts:71:20
+     69|       expect(a, v).toMatch(/não existe registro manual de pagamento/);
+     70|       // conferência do delta 8e9ca2c (BAIXA-1): retida pendente ou em…
+     71|       expect(a, v).toMatch(/Se estiver pendente ou em análise, confira…
+       |                    ^
+     72|       expect(a, v).not.toMatch(/^Pago com/);
+     73|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  config/__tests__/r101-panel-texts-review.test.ts > conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-5: pedido pago com conta/ambiente divergente manda seguir cada cobrança E cada aviso de exceção
+AssertionError: expected 'Pedido já pago, mas esta sessão não c…' to match /siga a orientação de cada cobrança e …/
+
+- Expected: 
+/siga a orientação de cada cobrança e de cada aviso abaixo/
+
++ Received: 
+"Pedido já pago, mas esta sessão não confere com a conta/ambiente configurados: revise a configuração e o painel do Mercado Pago, e siga a orientação de cada cobrança abaixo."
+
+ ❯ config/__tests__/r101-panel-texts-review.test.ts:79:99
+     77| describe("conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6", () => {
+     78|   it("BAIXA-5: pedido pago com conta/ambiente divergente manda seguir …
+     79|     for (const pend of [false, true]) expect(checkoutSessionAction("en…
+       |                                                                                                   ^
+     80|   });
+     81|   it("BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado P…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  config/__tests__/r101-panel-texts-review.test.ts > conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado Pago) e como encerrar
+AssertionError: expected 'Não prepare nem envie. Reponha o esto…' to match /pelo painel do Mercado Pago/
+
+- Expected: 
+/pelo painel do Mercado Pago/
+
++ Received: 
+"Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento por inteiro. Estorno parcial ou ciência registrada NÃO liberam o envio."
+
+ ❯ config/__tests__/r101-panel-texts-review.test.ts:83:15
+     81|   it("BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado P…
+     82|     const a = PAYMENT_EXCEPTION_LABEL.paid_without_stock.action;
+     83|     expect(a).toMatch(/pelo painel do Mercado Pago/);
+       |               ^
+     84|     expect(a).toMatch(/Verificar devolução no Mercado Pago/);
+     85|     expect(a).toMatch(/Estorno parcial ou ciência registrada NÃO liber…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+   Start at  14:17:27
+   Duration  2.01s (transform 259ms, setup 94ms, collect 330ms, tests 26ms, environment 3ms, prepare 1.09s)
+
+--- banco (infinity_review_test)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-charges.test.ts
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > MÉDIA-A (a): pedido pago + 2ª aprovação pelo mesmo link (exceção aberta) — a linha da sessão aponta a pendência, nunca "não exige ação"
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > MÉDIA-A (a): pedido pago + 2ª aprovação pelo mesmo link (exceção aberta) — a linha da sessão aponta a pendência, nunca "não exige ação"
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-charges.test.ts > 6 — pagamento tardio, cancelamento e prazo > MÉDIA-A (b): Pix pago depois do prazo e sem estoque (pago com exceção aberta) — a linha da sessão aponta a pendência
+[e-mail:dev] para=bia.cpc@exemplo.com assunto=Pedido 2 recebido
+
+ ✓ tests/db/checkout-pro-charges.test.ts (47 tests | 45 skipped) 13500ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > MÉDIA-A (a): pedido pago + 2ª aprovação pelo mesmo link (exceção aberta) — a linha da sessão aponta a pendência, nunca "não exige ação" 1636ms
+   ✓ 6 — pagamento tardio, cancelamento e prazo > MÉDIA-A (b): Pix pago depois do prazo e sem estoque (pago com exceção aberta) — a linha da sessão aponta a pendência 985ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 45 skipped (47)
+   Start at  14:17:31
+   Duration  22.49s (transform 4.02s, setup 52ms, collect 8.34s, tests 13.50s, environment 0ms, prepare 198ms)
+
