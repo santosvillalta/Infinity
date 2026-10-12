@@ -1,3 +1,11 @@
+# CONFERÊNCIA DE 39be60e (código fad2fe8: N1–N4, N6, N7, B9 e parte do B14) — o que vale agora
+# admin-action-impact 36/36 (7 falhavam antes: conferencia-antes.log) · held-charge-cancel-texts 5/5 · as 19 suítes afetadas:
+#   128 testes verdes (conferencia-depois.log) · typecheck e lint sem erros · build de produção compilado
+# E2E local (build de produção de fad2fe8): main 73 passed (7.1m) · checkout-pro 11 passed (1.2m)
+# Capturas: 02, 03, 05, 06, 07, 08, 09, 10, 11, 12, 17 e 29 refeitas (LEIA-ME geral da pasta capturas/impacto da coordenação)
+
+# ---------------------------------------------------------------------------------------------------------------
+
 # CORREÇÃO DA REVISÃO (head 6a77d4e = merge da main f40dc78 + correções M1–M3 e B1–B15) — o que vale agora
 # Testes da revisão e todas as suítes que leem as telas/config/painel: 19 arquivos, 122 testes, todos verdes
 #   (detalhe em revisao-depois.log; o ANTES, com 17 + 1 falhas, em revisao-antes.log)
