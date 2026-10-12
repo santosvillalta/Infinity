@@ -58,7 +58,7 @@ function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, 
     {events.length > 0 ? <ol className="mt-2 space-y-1 text-sm">{events.map((e, i) => <li key={i}><span className="text-slate-500">{fmt(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>
       : <p className="mt-2 text-sm text-slate-500">Nenhum evento de transportadora registrado.</p>}
     {canAct && trackingProvider && code && <form action={refreshTrackingAction} className="mt-2 grid gap-2"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><input type="hidden" name="back" value={back} />
-      <ImpactPanel action="tracking.refresh" compact />
+      <ImpactPanel action="tracking.refresh" />
       <Button type="submit" size="sm" variant="secondary" className="min-h-11 justify-self-start sm:min-h-9">Atualizar rastreio</Button></form>}
   </Section>);
 }
@@ -263,7 +263,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
         </Card>
         {canAct && next.length > 0 && <Card className="p-4">
           <h2 className="mb-2 text-sm font-semibold">Decidir</h2>
-          <Feedback kind="info">Decidir só registra e avisa o cliente. Os efeitos (cancelar, devolver, estornar, estoque) são ações separadas nesta página, cada uma com confirmação.</Feedback>
+          <Feedback kind="info">Decidir registra e avisa o cliente; não executa cancelamento, devolução, estorno nem estoque — esses efeitos são ações separadas nesta página, cada uma com confirmação. Mas não aprovar ou concluir um cancelamento acaba com a retenção da expedição.</Feedback>
           <form action={changeAfterSalesAction.bind(null, next[0])} className="mt-3 grid gap-3">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.version} />
             <FieldLabel label="Nota interna (opcional)" hint="Fica só no painel."><Textarea name="note" maxLength={2000} rows={3} /></FieldLabel>

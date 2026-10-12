@@ -9,7 +9,7 @@
 
 ## 1. O que muda
 
-- **Fonte única:** `config/admin-actions.ts` passa de 21 para 91 chaves (84 na 1ª versão; +7 na correção da revisão, §3a), todas com classe, reversibilidade, os três
+- **Fonte única:** `config/admin-actions.ts` passa de 21 para 92 chaves (84 na 1ª versão; +7 na correção da revisão, §3a; +1 na conferência, §3b), todas com classe, reversibilidade, os três
   efeitos e "como desfazer". Os textos foram escritos a partir do serviço que cada ação chama. O componente continua o
   mesmo (`ImpactPanel` e `OpsAction`, Etapa 26A.5). Variantes por situação são chaves próprias: por exemplo,
   `after_sales.decide.approved` e `after_sales.decide.rejected`, ou `quote.send` e `quote.send_offline`.
@@ -105,6 +105,37 @@ Só texto e quando cada painel aparece: nenhum serviço, permissão, trava ou e-
 recebimento" e, desde o M2 (envio manual irreversível), também em "Registrar envio manual". "Cancelar com estorno total" e
 "Reembolsar devolução" já a tinham.
 
+## 3b. Conferência do delta `8425122..39be60e` (APROVADO COM RISCO RESIDUAL, condicionado)
+
+A conferência fechou M1–M3 e apontou 7 achados novos, todos baixos (N1–N7), além de ressalvas parciais de B3, B9, B11, B12 e
+B14. Foram corrigidos **N1, N2, N3, N4, N6, N7 e B9**, além da parte barata do B14. Como antes, a correção mexe só em
+texto, no registro e em qual painel aparece; nenhum serviço muda. Cada frase está travada no bloco "conferência de
+39be60e" de `config/__tests__/admin-action-impact.test.ts`: os testes falham antes e passam depois.
+
+| Achado | O que estava impreciso | Agora |
+|---|---|---|
+| **N1** | "Concluir cancelamento" dizia que o dinheiro "continua com a loja" mesmo com o estorno já feito ou pedido (inclusive no painel do Mercado Pago, o caminho do Checkout Pro). O risco mandava usar botões que não existem para pedido pago pelo Checkout Pro | Financeiro: "Se o estorno já foi feito ou pedido (aqui ou no painel do Mercado Pago), ele segue o próprio caminho; se não, o dinheiro continua com a loja". Risco: com estorno em andamento, **não concluir**: a solicitação fecha sozinha quando o estorno concluir, e concluir antes libera a expedição. Checkout Pro: o estorno é feito no painel do Mercado Pago |
+| **N2** | O "Verificar" da pendência de pagamento usava a chave do estorno e prometia e-mail ao cliente | Chave própria **`exception.verify`** (92 chaves): encerrar a pendência **não manda e-mail**, então avise pelo atendimento. O aviso fica na linha visível do painel compacto. `refund.verify` fala só do estorno: confirmado manda "reembolso concluído"; recusado não manda e-mail |
+| **N3** | "Atualizar rastreio" omitia que a entrega informada pela transportadora vira a data de entrega | "conta os 7 dias de arrependimento e vale para o pedido de devolução pelo site" |
+| **N4** | A caixa do "Decidir" dizia que decidir "só registra" | "Decidir registra e avisa o cliente; não executa cancelamento, devolução, estorno nem estoque… Mas não aprovar ou concluir um cancelamento acaba com a retenção da expedição." |
+| **N5** | LEIA-ME das capturas citavam textos que não aparecem na imagem (o painel compacto mostra só os selos, "como desfazer" e o risco) | LEIA-ME das telas 04, 06, 10, 11 e 13 corrigidos. As telas refeitas descrevem só o que está visível |
+| **N6** | Comentário na linha errada (`pedidos/[id]/page.tsx`) | De volta à linha de `anchor` |
+| **N7** | Com o pedido já enviado, "Salvar expedição" listava recusas que o serviço não aplica | "Recusado com exceção de pagamento aberta e, antes do envio, também com cancelamento em andamento, estorno não concluído ou disputa (com o pedido já enviado, só corrige os dados do envio)" |
+| **B9** (parte restante) | As prévias da importação estavam como "nada é gravado" | Motivo novo no registro: "Prévia: grava só o registro da prévia…; nenhum pedido, item, produto, custo, estoque ou dinheiro muda" |
+| **B14** (parte barata) | A varredura não pegava `export const x = wrapper(…)` e não olhava os componentes | Qualquer `export const` num arquivo de actions conta como action. `"use server"` fora de `actions.ts` falha em todo `src/app/(admin)` e em `src/components/admin`. `export { }`, `default`, `let`, `var` e `class` ficam proibidos nos arquivos de actions do painel |
+
+### Resíduos registrados (baixos; nada de dinheiro movido nem regra de serviço)
+| Resíduo | Dono | Condição de fechamento |
+|---|---|---|
+| **B3**: o comentário de `rollbackImport` (`imports.service.ts`) ainda promete a trava de dependência. O painel já diz a verdade ("sem verificação de dependência") | Arquiteto (é arquivo de serviço) | Corrigir o comentário na próxima mudança em `imports.service.ts`, ou implementar a trava de verdade (aí o painel muda junto) |
+| **B11**: `support.reply` declara só a permissão `support.reply`, mas "Responder e resolver" exige também `support.manage`. O painel não mostra a permissão: é só documentação | Sessão de UI/UX | Quando o painel passar a mostrar a permissão, ou quando "Responder e resolver" ganhar chave própria |
+| **B12**: o botão não aponta para o painel (`aria-describedby`); três painéis do pedido ficam dentro de uma seção `role="alert"`; não houve teste com leitor de tela | Sessão de UI/UX | Rodada de acessibilidade do painel, com teste em leitor de tela (NVDA) e teclado |
+| **B14** (restante): "a chave aparece na tela" é verificado por busca de texto | Sessão de UI/UX | Quando houver teste de renderização por tela; até lá, a busca de texto mais a revisão por SHA |
+| **Evidência**: leitor de tela e tema escuro não verificados; a suíte inteira do Vitest roda só no CI | Sessão de UI/UX | Rodada de acessibilidade (acima); a suíte inteira já roda no CI a cada push |
+
+`tracking.refresh` e `support.deescalate` ganharam captura (dados fictícios no banco de capturas: rastreio de teste no
+pedido #3 e o atendimento #1 elevado).
+
 ## 4. Impacto
 
 - **Dinheiro, pedido, estoque, acesso:** nada muda. Nenhum serviço, permissão, migration, dado ou configuração é alterado.
@@ -129,6 +160,7 @@ recebimento" e, desde o M2 (envio manual irreversível), também em "Registrar e
   textos A1–A5; cada tela com as chaves esperadas.
 - `tests/db/r117-refund-emails.test.ts` (O1): reproduz os e-mails com `it.fails` no comportamento desejado.
 - Correção da revisão (§3a): bloco "revisão do #59" e "B12" do mesmo arquivo, mais `held-charge-cancel-texts.test.ts` (M3).
+- Conferência (§3b): bloco "conferência de 39be60e" e o B14 mais estrito, no mesmo arquivo.
 - Evidência: `docs/evidence/painel-impacto/`. Capturas por tela (computador e celular), com LEIA-ME, na pasta da
   coordenação `capturas/impacto/`.
 

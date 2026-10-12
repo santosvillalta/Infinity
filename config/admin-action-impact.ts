@@ -10,6 +10,8 @@ import type { AdminActionKey } from "./admin-actions";
 export type ActionImpact = readonly AdminActionKey[] | { fora: string };
 
 const CONSULTA = { fora: "Só consulta ou prévia: nada é gravado." } as const;
+/** conferência de 39be60e (B9): a prévia grava o próprio registro (imports + import_rows) — não é "nada é gravado" */
+const PREVIA = { fora: "Prévia: grava só o registro da prévia (para conferir antes de aplicar); nenhum pedido, item, produto, custo, estoque ou dinheiro muda." } as const;
 const INTERNO = { fora: "Só interno (equipe): não muda nada para o cliente, o dinheiro, o pedido, o estoque ou o acesso." } as const;
 const APRESENTACAO = { fora: "Só apresentação do catálogo: sem dinheiro, pedido, estoque ou acesso." } as const;
 
@@ -26,7 +28,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "pedidos/noteAction": INTERNO,
   "pedidos/verifyPaymentCreationAction": ["payment.verify"],
   "pedidos/verifyCheckoutSessionAction": ["payment.verify"],
-  "pedidos/verifyExceptionAction": ["refund.verify"],
+  "pedidos/verifyExceptionAction": ["exception.verify"],
   "pedidos/allocateExceptionStockAction": ["exception.allocate_stock"],
   "pedidos/acknowledgeExceptionAction": ["exception.acknowledge"],
   // ---------------------------------------------------------------- pós-venda
@@ -117,13 +119,13 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "atendimento/removeEscalationAction": ["support.deescalate"],
   "atendimento/resendEmailAction": ["support.resend_email"],
   // ---------------------------------------------------------------- importação, integração, busca, atenção e IA
-  "importacao/previewAction": CONSULTA,
+  "importacao/previewAction": PREVIA,
   "importacao/applyAction": ["import.apply"],
   "importacao/rollbackAction": ["import.rollback"],
   "integracoes/connectAction": ["ml.connect"],
   "integracoes/disconnectAction": ["ml.disconnect"],
   "integracoes/syncListingsAction": { fora: "Só lê os anúncios do Mercado Livre e atualiza os dados externos: nada muda na loja nem no canal." },
-  "integracoes/readOrdersAction": CONSULTA,
+  "integracoes/readOrdersAction": PREVIA,
   "busca/addAliasAction": ["search.alias"],
   "busca/deactivateAliasAction": ["search.alias"],
   "busca/discardAction": INTERNO,

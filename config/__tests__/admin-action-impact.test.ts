@@ -14,8 +14,9 @@ import { ADMIN_ACTIONS } from "../admin-actions";
 
 const ADMIN = join("src", "app", "(admin)", "admin");
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-/** Nomes exportados de um arquivo de actions: `export [async] function x` e `export const x = [async] (…) =>` (revisão do #59, B14). */
-const exportedNames = (src: string) => [...src.matchAll(/^export (?:async )?function (\w+)|^export const (\w+)\s*=\s*(?:async\b|\()/gm)].map((m) => m[1] ?? m[2]);
+/** Nomes exportados de um arquivo de actions: `export [async] function x` e QUALQUER `export const x =` (revisão do #59, B14;
+ *  conferência de 39be60e: `export const x = wrapper(…)` também é action — num arquivo "use server" o Next só aceita funções). */
+const exportedNames = (src: string) => [...src.matchAll(/^export (?:async )?function (\w+)|^export const (\w+)\s*=/gm)].map((m) => m[1] ?? m[2]);
 /** "<pasta relativa ao painel>/<função>" de cada server action exportada (raiz do painel = "."). */
 const exportedActions = () => walk(ADMIN).filter((f) => f.endsWith(`${sep}actions.ts`)).flatMap((f) => {
   const dir = relative(ADMIN, join(f, "..")).split(sep).join("/") || ".";
@@ -39,9 +40,15 @@ describe("registro ACTION_IMPACT — toda action do painel classificada", () => 
     expect(Object.keys(reg).filter((a) => !a.startsWith("link:") && !found.includes(a)), "entradas sem action correspondente").toEqual([]);
   });
   it("B14: server action do painel só em actions.ts (\"use server\" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar", () => {
-    const fora = walk(ADMIN).filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith(`${sep}actions.ts`) && /["']use server["']/.test(readFileSync(f, "utf8")));
+    // conferência de 39be60e: a busca cobre todo o painel e os componentes do painel
+    const fora = [...walk(join("src", "app", "(admin)")), ...walk(join("src", "components", "admin"))]
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith(`${sep}actions.ts`) && /["']use server["']/.test(readFileSync(f, "utf8")));
     expect(fora, "arquivos do painel com \"use server\" fora de actions.ts").toEqual([]);
-    expect(exportedNames("export async function a() {}\nexport function b() {}\nexport const c = async (fd: FormData) => {};\nexport const d = (fd: FormData) => {};\nexport const E = 1;\nexport type F = {};")).toEqual(["a", "b", "c", "d"]);
+    expect(exportedNames("export async function a() {}\nexport function b() {}\nexport const c = async (fd: FormData) => {};\nexport const d = (fd: FormData) => {};\nexport const E = 1;\nexport const g = comUsuario(async () => {});\nexport type F = {};"))
+      .toEqual(["a", "b", "c", "d", "E", "g"]);
+    // jeitos de exportar que a varredura não lê ficam proibidos nos arquivos de actions do painel
+    const opacos = walk(ADMIN).filter((f) => f.endsWith(`${sep}actions.ts`) && /^export (?:\{|default\b|let\b|var\b|class\b)/m.test(readFileSync(f, "utf8")));
+    expect(opacos, "actions.ts com export { }, default, let, var ou class").toEqual([]);
   });
   it("cada entrada tem chave(s) do config ou um motivo para ficar fora", async () => {
     for (const [a, v] of Object.entries(await registry())) {
@@ -173,6 +180,57 @@ describe("revisão do #59 — textos iguais ao código", () => {
   });
 });
 
+describe("conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9)", () => {
+  const all = (k: string) => { const d = def(k)!; return `${d.customer} ${d.operation} ${d.money} ${d.undo} ${"risk" in d ? d.risk : ""}`; };
+  it("N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em andamento + expedição liberada é avisado; Checkout Pro tem caminho próprio", () => {
+    const c = def("after_sales.decide.completed_cancel")!;
+    expect(c.money).not.toMatch(/se o pedido foi pago, o dinheiro continua com a loja\.$/);
+    expect(c.money).toMatch(/painel do Mercado Pago/);
+    expect("risk" in c ? c.risk : "").toMatch(/estorno em andamento/i);
+    expect("risk" in c ? c.risk : "").toMatch(/Checkout Pro/);
+    // o M1 continua valendo
+    expect(c.operation).toMatch(/Nada é cancelado nem estornado/);
+    expect(c.operation).toMatch(/retenção da expedição acaba/);
+  });
+  it("N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só do estorno", async () => {
+    const e = def("exception.verify");
+    expect(e).toMatchObject({ cls: "record", reversibility: "none", permission: "refunds.execute" });
+    expect(e!.customer).toMatch(/não manda e-mail/);
+    expect(e!.customer).toMatch(/avise/);
+    expect(all("exception.verify")).toMatch(/INTEGRAL/);
+    expect(all("exception.verify")).not.toMatch(/inclusive o e-mail/);
+    expect((await registry())["pedidos/verifyExceptionAction"]).toEqual(["exception.verify"]);
+    expect(read(join(ADMIN, "pedidos", "[id]", "page.tsx"))).toMatch(/<ImpactPanel action="exception\.verify" compact \/>/);
+    expect(all("refund.verify")).not.toMatch(/Pendência de pagamento/);
+    expect(def("refund.verify")!.customer).toMatch(/recusado não manda e-mail/);
+    // o compacto mostra só selos, "como desfazer" e risco: o aviso precisa estar na linha visível
+    expect(e!.undo).toMatch(/sem e-mail ao cliente: avise pelo atendimento/);
+    expect(def("refund.verify")!.undo).toMatch(/recusado não manda e-mail/);
+  });
+  it("N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)", () => {
+    expect(def("tracking.refresh")!.customer).toMatch(/7 dias de arrependimento/);
+    expect(def("tracking.refresh")!.customer).toMatch(/devolução pelo site/);
+    // o efeito fica em "Para o cliente", que o compacto esconde: o painel do rastreio é completo nas duas telas
+    for (const f of [join(ADMIN, "pedidos", "[id]", "page.tsx"), join(ADMIN, "pos-venda", "[id]", "page.tsx")]) expect(read(f), f).toContain('<ImpactPanel action="tracking.refresh" />');
+  });
+  it("N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição", () => {
+    const posVenda = read(join(ADMIN, "pos-venda", "[id]", "page.tsx"));
+    expect(posVenda).not.toMatch(/Decidir só registra e avisa o cliente/);
+    expect(posVenda).toMatch(/<Feedback kind="info">Decidir[^<]*retenção da expedição[^<]*<\/Feedback>/);
+  });
+  it("N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio", () => {
+    expect(def("order.shipment_save")!.operation).toMatch(/[Aa]ntes do envio/);
+  });
+  it("B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')", async () => {
+    const reg = await registry();
+    for (const a of ["importacao/previewAction", "integracoes/readOrdersAction"]) {
+      const v = reg[a] as { fora: string };
+      expect(v.fora, a).not.toMatch(/nada é gravado/);
+      expect(v.fora, a).toMatch(/grava só o registro da prévia/);
+    }
+  });
+});
+
 describe("B12 — o painel tem nome acessível", () => {
   it("role=group com o nome da ação (renderização real)", async () => {
     const React = await import("react"); const { renderToStaticMarkup } = await import("react-dom/server");
@@ -186,7 +244,7 @@ describe("B12 — o painel tem nome acessível", () => {
 describe("telas de dinheiro e pedido — as chaves certas", () => {
   const expectKeys = (file: string, ks: string[]) => { const src = read(file); expect(ks.filter((k) => !src.includes(`"${k}"`)), file).toEqual([]); };
   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]", "page.tsx"),
-    ["order.prepare", "order.ship", "order.deliver", "order.shipment_save", "cancellation.execute", "refund.execute", "payment.verify", "refund.verify", "exception.allocate_stock", "exception.acknowledge", "tracking.refresh"]));
+    ["order.prepare", "order.ship", "order.deliver", "order.shipment_save", "cancellation.execute", "refund.execute", "payment.verify", "exception.verify", "exception.allocate_stock", "exception.acknowledge", "tracking.refresh"]));
   it("estorno na lista (pedido e pós-venda)", () => expectKeys(join("src", "components", "admin", "refund-entry.tsx"), ["refund.verify", "refund.review_unknown"]));
   it("pós-venda", () => expectKeys(join(ADMIN, "pos-venda", "[id]", "page.tsx"),
     ["after_sales.decide.under_review", "after_sales.decide.approved", "after_sales.decide.rejected", "after_sales.decide.completed", "after_sales.decide.completed_cancel", "cancellation.execute", "cancellation.refund", "tracking.refresh",

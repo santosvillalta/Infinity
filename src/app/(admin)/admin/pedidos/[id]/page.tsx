@@ -55,9 +55,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
-  const anchor = "scroll-mt-20 focus:outline-none";
+  const anchor = "scroll-mt-20 focus:outline-none";   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
   // situações em que `registerShipment` aceita salvar a expedição (revisão do #59, B6 — a mesma lista do serviço)
-  const canSaveShipment = ["paid", "preparing", "shipped"].includes(o.status);   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
+  const canSaveShipment = ["paid", "preparing", "shipped"].includes(o.status);
   const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   // revisão do PR #53: cobrança retida ou em disputa no bloco do Checkout Pro — a tela não diz "não exige ação"/"Nenhuma ação"
   const cpChargeAction = cpSessions.some((cs) => sessionNeedsChargeAction(cs.chargeObservations));
@@ -114,7 +114,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {/* painel de impacto de cada ação desta pendência (config/admin-actions.ts) */}
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {e.kind === "paid_without_stock" && canWrite && <ImpactPanel action="exception.allocate_stock" />}
-          {canRefund && <div className="grid content-start gap-2"><ImpactPanel action="refund.verify" compact /><ImpactPanel action="exception.acknowledge" compact /></div>}
+          {canRefund && <div className="grid content-start gap-2"><ImpactPanel action="exception.verify" compact /><ImpactPanel action="exception.acknowledge" compact /></div>}
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           {e.kind === "paid_without_stock" && canWrite && <form action={allocateExceptionStockAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btn}>Alocar estoque agora</button></form>}
@@ -188,7 +188,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <span className="block text-xs opacity-70">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : "Sem rastreio automático."}</span></p> : <p className="mb-3 text-sm opacity-60">Ainda não expedido.</p>}
       {shipment?.trackingError && <Alert kind="warn">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? "Falha na última atualização do rastreio."} O cliente continua vendo o último estado válido.</Alert>}
       {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
-      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3 grid gap-2"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><ImpactPanel action="tracking.refresh" compact /><button className={`${btnGhost} justify-self-start`}>Atualizar rastreio</button></form>}
+      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3 grid gap-2"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><ImpactPanel action="tracking.refresh" /><button className={`${btnGhost} justify-self-start`}>Atualizar rastreio</button></form>}
       {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
       {canWrite && stockBlocked && <Alert kind="warn">{STOCK_EXCEPTION_BLOCK}</Alert>}
       {/* revisão do #59 (B6): cada painel só quando o serviço aceita — salvar com o pedido pago, em preparação ou enviado;
