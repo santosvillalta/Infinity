@@ -18,8 +18,8 @@ rollback) vem **antes** do código; teste antes; revisão independente (pedida p
     > Seus itens estão separados até **14:35** (horário de Brasília). Falta só concluir o pagamento.
     >
     > *(com conta)* Para pagar, abra o pedido na sua conta: `<site>/minha-conta/pedidos/N`
-    > *(sem conta)* Para pagar, abra `<site>/meus-pedidos?numero=N` — informe o e-mail da compra e o código que enviaremos
-    > para ele.
+    > *(sem conta)* Para pagar, abra o link abaixo e informe o e-mail da compra; enviaremos um código para ele.
+    > `<site>/meus-pedidos?numero=N`
     >
     > Se você já pagou, não pague de novo: a confirmação pode levar alguns minutos e aparece na página do pedido.
     >
@@ -107,3 +107,12 @@ na hora do envio; qualquer dúvida = não envia:
   um e-mail; reserva realocada depois do lembrete → nenhum segundo; chave `off` → nada.
 - `tests/db/ops.test.ts`: o job entra na lista do worker.
 - Captura do e-mail (computador e celular, pela caixa de saída de teste): pasta da coordenação `capturas/lembrete-pagamento/`.
+
+## 8. Implementação e evidência
+
+- Ordem: este documento (`92efc50`) → testes (`ce988b3`) → **antes** → código → **depois**. Evidência em
+  [`docs/evidence/lembrete-pagamento/`](../evidence/lembrete-pagamento/README.md).
+- Achado durante os testes (sem mudar a regra): o ambiente de teste liga a cobrança direta; o caso "sem meio de pagamento"
+  precisa desligar as duas formas — o código acertou ao enviar com a cobrança direta pronta.
+- Contraprovas no teste de banco: Pix pendente que vira recusado, cobrança retida recusada no Mercado Pago e meio de
+  pagamento religado → o lembrete sai; prova de que cada "não envia" acontece pelo motivo certo.

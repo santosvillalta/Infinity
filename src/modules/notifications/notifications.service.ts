@@ -17,6 +17,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
+import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -162,8 +163,10 @@ const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: string }> =
  */
 type FollowOrder = { placedWithoutAccount: boolean; customer: { emailVerifiedAt: Date | null } };
 const FOLLOW_SELECT = { placedWithoutAccount: true, customer: { select: { emailVerifiedAt: true } } } as const;
+/** A regra única do R-87 nos e-mails: o pedido é acompanhado (e pago) pela conta? */
+const followsInAccount = (o: FollowOrder) => !o.placedWithoutAccount && !!o.customer.emailVerifiedAt;
 function followLine(site: string, n: string, o: FollowOrder) {
-  return !o.placedWithoutAccount && o.customer.emailVerifiedAt ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
+  return followsInAccount(o) ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
 }
 
 async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder) {
@@ -204,6 +207,47 @@ export async function sendRefundEmail(refundId: string, event: RefundEmailEvent)
  * E-mails de segurança da conta do cliente (senha). Mesmas regras do código de acesso: código fora do assunto,
  * nada de código/senha/destinatário em log ou auditoria; falha de envio vira `false` (a tela é sempre neutra).
  */
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/**
+ * Lembrete de pagamento (docs/04-pagamentos/LEMBRETE_PAGAMENTO.md): só o número do pedido e o horário — nenhum valor. O link
+ * segue a regra do R-87 (`followsInAccount`): conta → página do pedido na conta; senão → "Meus pedidos" com o número
+ * preenchido (o código por e-mail abre a página do pedido). Exportado para teste (sem banco).
+ */
+export function paymentReminderEmail(o: { number: string; name: string | null; endsAt: Date; inAccount: boolean; site: string }) {
+  const first = o.name?.trim().split(/\s+/)[0] ?? "";
+  const hello = first ? `Olá, ${first}!` : "Olá!";
+  const when = `Seus itens estão separados até ${reminderTimeLabel(o.endsAt)} (horário de Brasília). Falta só concluir o pagamento.`;
+  const url = o.inAccount ? `${o.site}/minha-conta/pedidos/${o.number}` : `${o.site}/meus-pedidos?numero=${o.number}`;
+  const how = o.inAccount ? "Para pagar, abra o pedido na sua conta:" : "Para pagar, abra o link abaixo e informe o e-mail da compra; enviaremos um código para ele.";
+  const paid = "Se você já pagou, não pague de novo: a confirmação pode levar alguns minutos e aparece na página do pedido.";
+  const only = "Este é o único lembrete deste pedido.";
+  const text = [hello, "", when, "", how, url, "", paid, "", only].join("\n");
+  const html = `<p>${escapeHtml(hello)}</p><p>${when}</p><p>${how}<br><a href="${url}">${url}</a></p><p>${paid}</p><p>${only}</p>`;
+  return { subject: `Pedido ${o.number}: falta só o pagamento`, text, html };
+}
+
+/**
+ * Envia o lembrete JÁ DECIDIDO e marcado por `payment-reminder.service` (a marca vem antes: no máximo uma vez). Aqui só monta,
+ * envia e registra `email.sent.payment_reminder` ou `email.failed` (sem destinatário na falha). Nunca lança.
+ */
+export async function sendPaymentReminderEmail(orderId: string, endsAt: Date) {
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } });
+  const snap = (o?.customerSnapshot ?? {}) as { email?: string; name?: string };
+  if (!o || !snap.email) return { sent: false, reason: "sem e-mail" };
+  const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const mail = paymentReminderEmail({ number: String(o.number), name: snap.name ?? null, endsAt, inAccount: followsInAccount(o), site });
+  const sender = getEmailSender();
+  let r: { id: string | null };
+  try { r = await sender.send({ to: snap.email, ...mail }); } catch (e) {
+    await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: orderId, after: { kind: "payment_reminder", error: String(e).slice(0, 200) } }).catch(() => undefined);
+    return { sent: false, reason: "falha no envio" };
+  }
+  // enviado: uma falha ao registrar não vira "falhou" (a marca do lembrete já impede um segundo)
+  await audit({ actorType: "system", action: "email.sent.payment_reminder", entityType: "order", entityId: orderId, after: { to: snap.email, sender: sender.id, externalId: r.id, endsAt: endsAt.toISOString(), simulated: sender.id === "console" && !env.RESEND_API_KEY } }).catch(() => undefined);
+  return { sent: true, sender: sender.id };
+}
+
 export type AccountSecurityEmail =
   | { kind: "verify_email"; code: string; minutes: number }
   | { kind: "password_reset"; code: string; minutes: number }

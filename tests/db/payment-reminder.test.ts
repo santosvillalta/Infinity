@@ -52,11 +52,18 @@ async function runAt(orderId: string, left: number) {
   const end = await endsAt(orderId);
   return runPaymentReminders(new Date(end.getTime() - left * 60_000));
 }
-async function session(orderId: string, state: string) {
+/** Sessão do Checkout Pro no estado pedido, pelas transições permitidas (nasce `creating`; `term_elapsed` só vem de `open`). */
+async function session(orderId: string, state: "unknown" | "term_elapsed") {
+  if (state === "term_elapsed") {
+    expect(await CS.openCheckoutSession(orderId)).toMatchObject({ state: "open" });
+    await db.checkoutSession.updateMany({ where: { orderId }, data: { state } });
+    return;
+  }
   const total = (await db.order.findUniqueOrThrow({ where: { id: orderId } })).totalCents;
   const id = randomUUID();
-  await db.checkoutSession.create({ data: { id, orderId, gateway: fake.id, state, amountCents: total, methods: ["credit_card", "pix"],
+  await db.checkoutSession.create({ data: { id, orderId, gateway: fake.id, state: "creating", amountCents: total, methods: ["credit_card", "pix"],
     idempotencyKey: `cps-${id}`, externalReference: `INFS-${id}`, expectedEnvironment: "homologation", expectedAccountId: ACCOUNT, termEndsAt: later(30) } });
+  await db.checkoutSession.update({ where: { id }, data: { state } });
 }
 
 beforeAll(async () => {
@@ -109,11 +116,15 @@ describe("envio único dentro da janela", () => {
 });
 
 describe("cobrança em andamento (R-89) e Checkout Pro", () => {
-  it("Pix gerado (pagamento pendente) → não envia", async () => {
+  it("Pix gerado (pagamento pendente) → não envia; contraprova: Pix recusado → envia", async () => {
     const o = await accountOrder();
-    await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: 100, externalId: `pix-${o.orderId}` } });
+    const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: 100, externalId: `pix-${o.orderId}` } });
     await runAt(o.orderId, 9);
     expect(reminders(o.email)).toHaveLength(0);
+    expect(await claims(o.orderId)).toBe(0);
+    await db.payment.update({ where: { id: p.id }, data: { status: "rejected" } });
+    await runAt(o.orderId, 8);
+    expect(reminders(o.email)).toHaveLength(1);
   });
 
   it("tentativa de cobrança com resultado DESCONHECIDO → não envia", async () => {
@@ -123,11 +134,15 @@ describe("cobrança em andamento (R-89) e Checkout Pro", () => {
     expect(reminders(o.email)).toHaveLength(0);
   });
 
-  it("cobrança RETIDA pela conferência → não envia", async () => {
+  it("cobrança RETIDA pela conferência → não envia; contraprova: a retida foi recusada no Mercado Pago → envia", async () => {
     const o = await accountOrder();
-    await db.checkoutChargeObservation.create({ data: { externalId: `obs-${o.orderId}`, orderId: o.orderId, verdict: "held_method", firstSource: "webhook", lastSource: "webhook" } });
+    const obs = await db.checkoutChargeObservation.create({ data: { externalId: String(9_000_000_000 + n), orderId: o.orderId, verdict: "held_method", firstSource: "webhook", lastSource: "webhook" } });
     await runAt(o.orderId, 9);
     expect(reminders(o.email)).toHaveLength(0);
+    expect(await claims(o.orderId)).toBe(0);
+    await db.checkoutChargeObservation.update({ where: { id: obs.id }, data: { providerStatus: "rejected" } });
+    await runAt(o.orderId, 8);
+    expect(reminders(o.email)).toHaveLength(1);
   });
 
   it("sessão do Checkout Pro com resultado desconhecido ou com o prazo vencido → não envia", async () => {
@@ -145,11 +160,21 @@ describe("cobrança em andamento (R-89) e Checkout Pro", () => {
     expect(reminders(o.email)).toHaveLength(1);
   });
 
-  it("nenhum meio de pagamento ligado (Checkout Pro desligado, cobrança direta desligada) → não envia", async () => {
-    CS.setCheckoutProForTests({ gateway: fake, env: { ...ON, CHECKOUT_PRO_ENABLED: false }, observed: SIM_OBSERVED, contracts: null });
+  it("nenhum meio de pagamento ligado (Checkout Pro desligado, cobrança direta desligada) → não envia; contraprova: religado → envia", async () => {
     const o = await accountOrder();
-    await runAt(o.orderId, 9);
-    expect(reminders(o.email)).toHaveLength(0);
+    CS.setCheckoutProForTests({ gateway: fake, env: { ...ON, CHECKOUT_PRO_ENABLED: false }, observed: SIM_OBSERVED, contracts: null });
+    Pay.setDirectChargeForTests(false);                                                  // o ambiente de teste liga a cobrança direta
+    try {
+      expect(CS.checkoutProOffered() || Pay.directChargeReady()).toBe(false);
+      await runAt(o.orderId, 9);
+      expect(reminders(o.email)).toHaveLength(0);
+      expect(await claims(o.orderId)).toBe(0);
+    } finally {
+      Pay.setDirectChargeForTests(null);
+      CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OBSERVED, contracts: null });
+    }
+    await runAt(o.orderId, 8);
+    expect(reminders(o.email)).toHaveLength(1);
   });
 });
 

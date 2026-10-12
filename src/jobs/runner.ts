@@ -12,6 +12,7 @@ import { run as pollPayments } from "./poll-payments";
 import { run as expireQuotes } from "./expire-quotes";
 import { run as reconcileRefunds } from "./reconcile-refunds";
 import { run as checkoutPro } from "./checkout-pro";
+import { run as paymentReminders } from "./payment-reminders";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -37,6 +38,8 @@ export const JOBS: JobDef[] = [
   // R-88: tentativas erradas de código com mais de 2 dias (a janela do teto é de 24 h; só o HMAC do e-mail); R-99: senha de
   // cadastro vencida
   { name: "purge-access-code-failures", lockKey: 22_010, everySeconds: 86_400, run: () => purgeAccessCodeFailures() },
+  // lembrete de pagamento (decisão do dono, 12/10): um e-mail por pedido, ~10 min antes de a reserva vencer; só lê e grava auditoria
+  { name: "payment-reminders", lockKey: 22_011, everySeconds: 60, run: paymentReminders },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {
