@@ -1,0 +1,133 @@
+=== login com o Google: testes escritos ANTES, no código de b8bf30d (main 87bf067 + doc) — tudo falha: o módulo, o serviço e as rotas não existem
+=== src/modules/customers/__tests__/google-oauth.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/customers/__tests__/google-oauth.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ src/modules/customers/__tests__/google-oauth.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/customers/__tests__/google-oauth.test.ts [ src/modules/customers/__tests__/google-oauth.test.ts ]
+Error: Failed to load url ../google-oauth (resolved id: ../google-oauth) in <repo>/src/modules/customers/__tests__/google-oauth.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:14:08
+   Duration  4.40s (transform 289ms, setup 143ms, collect 0ms, tests 0ms, environment 1ms, prepare 2.36s)
+
+=== exit 1 src/modules/customers/__tests__/google-oauth.test.ts
+=== config/__tests__/google-signin-ui.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/google-signin-ui.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ config/__tests__/google-signin-ui.test.ts (2 tests | 2 failed) 44ms
+   × telas e rotas do login com o Google > /entrar e /criar-conta só mostram o botão com googleSignInAvailable() 33ms
+     → src/app/(storefront)/entrar/page.tsx: expected 'import { redirect } from "next/naviga…' to match /google=\{googleSignInAvailable\(\)\}/
+   × telas e rotas do login com o Google > rotas: 404 com a chave desligada; a volta apaga o cookie do state e, na falha, vai para /entrar?google=erro 5ms
+     → ENOENT: no such file or directory, open '<repo>\src\app\(storefront)\entrar\google\route.ts'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/google-signin-ui.test.ts > telas e rotas do login com o Google > /entrar e /criar-conta só mostram o botão com googleSignInAvailable()
+AssertionError: src/app/(storefront)/entrar/page.tsx: expected 'import { redirect } from "next/naviga…' to match /google=\{googleSignInAvailable\(\)\}/
+
+- Expected: 
+/google=\{googleSignInAvailable\(\)\}/
+
++ Received: 
+"import { redirect } from \"next/navigation\";
+import { currentCustomer, safeBack } from \"@/lib/customer-session\";
+import { AuthShell } from \"@/components/store/account/auth-shell\";
+import { LoginForm } from \"@/components/store/account/auth-forms\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Minha conta — entrar\", robots: { index: false } };
+
+/** Entrar com e-mail e senha (24B.2). Comprar sem conta continua permitido. */
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ voltar?: string }> }) {
+  const { voltar } = await searchParams;
+  const back = safeBack(voltar);
+  if (await currentCustomer()) redirect(back);
+  return (<AuthShell title=\"Minha conta\" lead=\"Acompanhe seus pedidos e facilite suas próximas compras.\">
+    <LoginForm back={back} />
+  </AuthShell>);
+}
+"
+
+ ❯ config/__tests__/google-signin-ui.test.ts:14:26
+     12|   it("/entrar e /criar-conta só mostram o botão com googleSignInAvaila…
+     13|     for (const f of ["src/app/(storefront)/entrar/page.tsx", "src/app/…
+     14|       expect(read(f), f).toMatch(/google=\{googleSignInAvailable\(\)\}…
+       |                          ^
+     15|     }
+     16|     const forms = read("src/components/store/account/auth-forms.tsx");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  config/__tests__/google-signin-ui.test.ts > telas e rotas do login com o Google > rotas: 404 com a chave desligada; a volta apaga o cookie do state e, na falha, vai para /entrar?google=erro
+Error: ENOENT: no such file or directory, open '<repo>\src\app\(storefront)\entrar\google\route.ts'
+ ❯ read config/__tests__/google-signin-ui.test.ts:9:29
+      7| import { describe, expect, it } from "vitest";
+      8| 
+      9| const read = (f: string) => readFileSync(f, "utf8");
+       |                             ^
+     10| 
+     11| describe("telas e rotas do login com o Google", () => {
+ ❯ config/__tests__/google-signin-ui.test.ts:22:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  18:14:19
+   Duration  2.11s (transform 168ms, setup 140ms, collect 165ms, tests 44ms, environment 1ms, prepare 727ms)
+
+=== exit 1 config/__tests__/google-signin-ui.test.ts
+=== tests/db/google-sign-in.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-sign-in.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/google-sign-in.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/google-sign-in.test.ts [ tests/db/google-sign-in.test.ts ]
+Error: Cannot find module '@/modules/customers/customer-oauth.service' imported from '<repo>/tests/db/google-sign-in.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/google-sign-in.test.ts:6:31
+      4|  * Ver docs/05-seguranca/LOGIN_GOOGLE.md.
+      5|  */
+      6| import { afterAll, afterEach, beforeAll, beforeEach, describe, expect,…
+       |                               ^
+      7| import { env } from "@config/env";
+      8| import { db, truncateAll } from "./setup";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  18:14:26
+   Duration  9.46s (transform 3.26s, setup 128ms, collect 0ms, tests 0ms, environment 1ms, prepare 690ms)
+
+=== exit 1 tests/db/google-sign-in.test.ts
+=== DONE

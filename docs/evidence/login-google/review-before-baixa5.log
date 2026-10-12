@@ -1,0 +1,50 @@
+=== revisão do PR #58: o teste da BAIXA-5 de review-before.log olhava o e-mail de pedido feito (que não traz a linha de acompanhamento) — foi reescrito para o aviso de pós-venda e rodado de novo no código de notificações de fb3f949 (antes da correção)
+=== esperado: falha, com o link de 'Meus pedidos' no e-mail de quem só entra pelo Google
+=== BAIXA-5 (teste reescrito: aviso de pós-venda, que traz a linha 'Acompanhe em …'), no código de notificações ANTES da correção (fb3f949)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-sign-in.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/google-sign-in.test.ts (18 tests | 1 failed | 17 skipped) 4669ms
+   × revisão do PR #58 (b3dad53) — correções > BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails 607ms
+     → expected 'Pedido 1 — cancelamento\n\nSolicitaçã…' to contain '/minha-conta/pedidos/1'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/google-sign-in.test.ts > revisão do PR #58 (b3dad53) — correções > BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails
+AssertionError: expected 'Pedido 1 — cancelamento\n\nSolicitaçã…' to contain '/minha-conta/pedidos/1'
+
+- Expected
++ Received
+
+- /minha-conta/pedidos/1
++ Pedido 1 — cancelamento
++
++ Solicitação recebida. Recebemos sua solicitação. Em breve ela entra em análise.
++
++ Próximo passo: nossa equipe analisa a solicitação e responde por e-mail. Nada é cancelado ou estornado antes disso.
++
++ Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe.
++
++ Acompanhe em http://localhost:3000/meus-pedidos com o número do pedido (1) e um código enviado a este e-mail.
+
+ ❯ tests/db/google-sign-in.test.ts:251:24
+    249|     expect(await createAfterSalesRequest(c.id, { orderNumber: o.orderN…
+    250|     const mail = sent.filter((m) => m.to === email && /Acompanhe em/.t…
+    251|     expect(mail?.text).toContain(`/minha-conta/pedidos/${o.orderNumber…
+       |                        ^
+    252|     expect(mail?.text).not.toContain("/meus-pedidos");
+    253|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 skipped (18)
+   Start at  19:57:40
+   Duration  10.07s (transform 1.81s, setup 47ms, collect 4.81s, tests 4.67s, environment 0ms, prepare 223ms)
+
+=== exit 1

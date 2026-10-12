@@ -9,6 +9,7 @@ import { resolveCustomerSession, revokeCustomerSession, revokeQuoteViewerSession
 import { ORDERS_COOKIE } from "@/modules/orders/order-access";
 import { QUOTE_VIEWER_COOKIE } from "@/modules/quotes/quote-access";
 import { decodeConfirmationCookie, encodeConfirmationCookie, type ConfirmationCookie } from "@/lib/confirmation-cookie";
+import { safeBack } from "./safe-back";
 
 const COOKIE = customerAccount.session.cookie;
 
@@ -66,9 +67,5 @@ export async function clearConfirmationCookie() {
   (await cookies()).delete(CONFIRM);
 }
 
-/** Destino pós-login: só caminhos INTERNOS conhecidos (evita open redirect). */
-export function safeBack(raw: unknown): string {
-  const v = typeof raw === "string" ? raw : "";
-  const ok = /^\/(minha-conta(\/[\w/-]*)?|checkout|meus-pedidos|pedido\/[0-9a-f-]{36})$/i.test(v) && !v.startsWith("//");
-  return ok ? v : customerAccount.paths.home;
-}
+/** Destino pós-login (fonte única em `./safe-back`, pura, também usada pelo login com o Google). */
+export { safeBack };

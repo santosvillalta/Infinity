@@ -18,6 +18,8 @@ export const customerAccount = {
    * entrada do cookie httpOnly é uma permissão assinada no servidor (HMAC) e com prazo; o UUID sozinho não vale nada.
    */
   orderAccess: { cookie: "infinity_orders", ttlDays: 90, maxOrders: 20 },
+  /** "Entrar com o Google": cookie do state/nonce/PKCE (assinado, uso único), prazo da ida e volta e tempo-limite da troca */
+  google: { stateCookie: "infinity_google", stateTtlMinutes: 10, timeoutMs: 8_000, redirectPath: "/entrar/google/retorno" },
   code: {
     length: 6,
     ttlMinutes: 10,
@@ -58,6 +60,8 @@ export const customerAccount = {
     profilePerCustomer: { max: 30, windowMs: 10 * 60_000 },
     /** SEC-01: aceitar/recusar orçamento — por IP e por orçamento (folgado: o dono pode errar, recarregar, usar 2 abas) */
     quoteRespondPerIp: { max: 30, windowMs: 15 * 60_000 },
+    /** "Entrar com o Google": início e volta, por IP */
+    googlePerIp: { max: 30, windowMs: 15 * 60_000 },
     quoteRespondPerQuote: { max: 10, windowMs: 15 * 60_000 },
   },
   /**
@@ -78,5 +82,4 @@ export const customerAccount = {
   },
 } as const;
 
-/** Provedores de login social: só aparecem com credenciais REAIS configuradas no servidor (hoje nenhum está implementado). */
-export const socialLogin = { google: { enabled: false } } as const;
+/** Login social: "Entrar com o Google" liga pela chave `CUSTOMER_GOOGLE_SIGNIN` + credenciais (config/env.ts) — `googleSignInAvailable()`. */
