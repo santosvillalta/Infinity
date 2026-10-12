@@ -84,7 +84,7 @@ Só texto e quando cada painel aparece: nenhum serviço, permissão, trava ou e-
 | Achado | O que estava errado | Agora |
 |---|---|---|
 | **M1** | "Marcar como concluída" num cancelamento aprovado aparecia como "Segura": encerra a solicitação | Variante `after_sales.decide.completed_cancel`, Sensível e completa: **nada é cancelado nem estornado**, a retenção da expedição **acaba** e o pedido pode ser enviado; usar só depois de executar o cancelamento |
-| **M2** | Envio manual da devolução "Reversível — cancele a devolução" | A tela só cancela antes do envio reverso registrado: `return.ship_manual` passou a irreversível ("não se edita nem se cancela por esta tela"); `return.authorize` só até registrar o envio ou receber; `REVERSIBILITY_POLICY.md` ajustada |
+| **M2** | Envio manual da devolução "Reversível — cancele a devolução" | A tela só cancela antes do envio reverso registrado: `return.ship_manual` passou a irreversível ("não se edita nem se cancela por esta tela"), e por isso ganhou a 2ª confirmação; `return.authorize` só até registrar o envio ou receber; `REVERSIBILITY_POLICY.md` ajustada |
 | **M3** | O "Cancelar o pedido (ainda não pago)" do pós-venda dizia "Cancela a cobrança pendente" acima do painel que diz o contrário | Descrição da fonte única `CANCEL_UNPAID_SUMMARY`: "**Pede** ao Mercado Pago o fim do link… (sem garantia)"; o teste do #57 que travava a frase antiga mudou junto |
 | B1 | Prometia "pedido estornado" e o e-mail da solicitação sempre | Só se o estorno concluir **na hora**; se concluir depois, só "reembolso concluído" |
 | B2 | "Recusado = nada sai" | "…o cliente já recebeu 'reembolso iniciado': avise pelo atendimento" (no R-118) |
@@ -101,8 +101,9 @@ Só texto e quando cada painel aparece: nenhum serviço, permissão, trava ou e-
 | B14 | Varredura só via `export function` em `actions.ts` | Também `export const x = async`; `"use server"` fora de `actions.ts` falha |
 | B15 | "Alterar preço" não dizia que reativa | "salvar reativa o preço desta opção se ele estava inativo" |
 
-**Corpo do PR:** a 2ª confirmação ("Sei que esta ação NÃO pode ser desfeita") é nova só em "Gerar etiqueta" e "Registrar
-recebimento". "Cancelar com estorno total" e "Reembolsar devolução" já a tinham.
+**Corpo do PR:** a 2ª confirmação ("Sei que esta ação NÃO pode ser desfeita") é nova em "Gerar etiqueta" e "Registrar
+recebimento" e, desde o M2 (envio manual irreversível), também em "Registrar envio manual". "Cancelar com estorno total" e
+"Reembolsar devolução" já a tinham.
 
 ## 4. Impacto
 
