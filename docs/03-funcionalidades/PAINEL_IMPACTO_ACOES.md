@@ -14,8 +14,8 @@
   mesmo (`ImpactPanel` e `OpsAction`, Etapa 26A.5). Variantes por situação são chaves próprias: por exemplo,
   `after_sales.decide.approved` e `after_sales.decide.rejected`, ou `quote.send` e `quote.send_offline`.
 - **Registro de toda action do painel:** `config/admin-action-impact.ts` (`ACTION_IMPACT`) liga **cada** server action
-  exportada de `src/app/(admin)/admin/**/actions.ts` às chaves que ela usa, ou a `{ fora: "motivo" }`. Hoje: 104 actions (80 com
-  painel, 24 fora) e um link (o "Avisar pelo WhatsApp").
+  exportada de `src/app/(admin)/admin/**/actions.ts` às chaves que ela usa, ou a `{ fora: "motivo" }`. Hoje: 104 actions (81 com
+  painel, 23 fora — o "Atualizar rastreio" saiu de "fora" na correção da revisão, B9) e um link (o "Avisar pelo WhatsApp").
   - **Situações futuras:** um teste lê os arquivos de actions e **falha** se aparecer uma action sem classificação, uma
     entrada sem action correspondente, uma chave sem uso em tela ou uma chave sem action.
   - A varredura pega `export [async] function` e `export const x = async …`. Um `"use server"` fora de `actions.ts`

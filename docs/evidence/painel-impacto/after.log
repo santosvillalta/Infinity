@@ -1,3 +1,16 @@
+# CORREÇÃO DA REVISÃO (head 6a77d4e = merge da main f40dc78 + correções M1–M3 e B1–B15) — o que vale agora
+# Testes da revisão e todas as suítes que leem as telas/config/painel: 19 arquivos, 122 testes, todos verdes
+#   (detalhe em revisao-depois.log; o ANTES, com 17 + 1 falhas, em revisao-antes.log)
+# tests/db/r117-refund-emails.test.ts (renomeado do r118 — R-117): 4 passed (4), mesmo registro de antes
+# pnpm typecheck: sem erros · pnpm lint: 0 erros (5 avisos antigos, fora dos arquivos deste PR) · build de produção compilado
+# E2E local (build de produção do 6a77d4e, servidor externo, banco _test recriado pelo reset.sh):
+#   main (busca, fluxos-criticos, orcamento-admin, pos-compra, r37, stage25, stage26, stage26a, stage26c3):   73 passed (6.6m)
+#   checkout-pro:   11 passed (1.3m)
+# Capturas: 17 telas refeitas + o corte novo do celular na 18 (lista no LEIA-ME da pasta capturas/impacto da coordenação)
+
+# ---------------------------------------------------------------------------------------------------------------
+# 1ª versão do PR (8425122) — log original abaixo. O R-118 dele virou R-117 (e o r118-refund-emails, r117) depois do #58.
+
 # DEPOIS — os mesmos testes, mais os testes que leem as telas e os de componentes do painel (vitest um arquivo por vez)
 config/__tests__/admin-action-impact.test.ts: 15 passed (15)
 config/__tests__/after-sales-withdrawal.test.ts: 6 passed (6)
