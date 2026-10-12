@@ -14,13 +14,15 @@ Texto é explicação — **quem decide é o servidor** (permissão, validação
 | Sensível | Afeta o que o cliente vê ou a operação | publicar/tirar produto, pausar/encerrar promoção, ajustar estoque, expedição, decisão de pós-venda |
 | Financeira | Muda receita/margem ou move dinheiro | preço, publicar/alterar/reativar promoção, estorno, cancelamento |
 | Estrutural | Muda organização do catálogo | alterar categoria |
+| Só consulta ou registro | Não muda nada para cliente, operação ou dinheiro por si (consulta o provedor ou só registra na auditoria) | verificar no Mercado Pago, registrar ciência, registrar análise de estorno, avisar pelo WhatsApp |
 
 ## Reversibilidade
 
 - **Reversível** — a própria tela desfaz (ex.: pausar ↔ reativar, publicar ↔ tirar da loja).
-- **Reversível até um evento** — desfaz-se o estado, mas não o que já aconteceu no intervalo (ex.: pedidos feitos durante uma promoção ou com um preço mantêm o valor pago; decisão de pós-venda só até algum efeito ser executado).
+- **Reversível até um evento** — desfaz-se o estado, mas não o que já aconteceu no intervalo (ex.: pedidos feitos durante uma promoção ou com um preço mantêm o valor pago; devolução autorizada só até o recebimento).
 - **Compensável** — não se apaga; corrige-se com outro lançamento (movimento de estoque).
-- **Irreversível** — não existe desfazer (estorno, cancelamento, expedição, encerrar promoção, descartar rascunho).
+- **Irreversível** — não existe desfazer (estorno, cancelamento, expedição, encerrar promoção, descartar rascunho, aprovar ou recusar solicitação de pós-venda — `AFTER_SALES_TRANSITIONS` não tem volta).
+- **Nada a desfazer** — a ação só consulta ou registra; um resultado confirmado pelo provedor segue o fluxo normal (painel de impacto, 11/10/2026: [`PAINEL_IMPACTO_ACOES.md`](../03-funcionalidades/PAINEL_IMPACTO_ACOES.md)).
 
 ## Regras
 

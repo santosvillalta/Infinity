@@ -1,0 +1,567 @@
+# ANTES (main b0f6718 + testes novos, sem o config, o registro e as telas) — vitest um arquivo por vez
+# admin-action-impact: 13 falhas (registro inexistente, textos A1–A4, telas sem as chaves); r118: o registro do comportamento atual passa e os it.fails (desejado) passam = o problema existe
+== config/__tests__/admin-action-impact.test.ts (22:05:43)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ × config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+   → Failed to load url ../admin-action-impact (resolved id: ../admin-action-impact) in <repo>/config/__tests__/admin-action-impact.test.ts. Does the file exist?
+ × config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+   → Failed to load url ../admin-action-impact (resolved id: ../admin-action-impact) in <repo>/config/__tests__/admin-action-impact.test.ts. Does the file exist?
+ × config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+   → Failed to load url ../admin-action-impact (resolved id: ../admin-action-impact) in <repo>/config/__tests__/admin-action-impact.test.ts. Does the file exist?
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ × config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+   → expected { …(8) } to be undefined
+ × config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+   → expected 'Recebe o aviso de pedido cancelado; a…' not to match /deixa de valer/
+ × config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+   → expected undefined to be 'reversible' // Object.is equality
+ × config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+   → expected 'O dinheiro volta pelo meio de pagamen…' to match /reembolso iniciado/
+ × config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+   → expected 'import { ImpactPanel } from "@/compon…' to contain '"inventory.adjust"'
+ × config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+   → src\app\(admin)\admin\pedidos\[id]\page.tsx: expected [ 'order.prepare', 'order.ship', …(7) ] to deeply equal []
+ × config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+   → src\components\admin\refund-entry.tsx: expected [ 'payment.verify', …(1) ] to deeply equal []
+ × config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+   → src\app\(admin)\admin\pos-venda\[id]\page.tsx: expected [ …(14) ] to deeply equal []
+ × config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+   → src\app\(admin)\admin\orcamentos\[id]\page.tsx: expected [ 'quote.edit', 'quote.start', …(7) ] to deeply equal []
+ × config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+   → src\app\(admin)\admin\usuarios\page.tsx: expected [ 'access.user_create', …(4) ] to deeply equal []
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+ FAIL  config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ FAIL  config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+Error: Failed to load url ../admin-action-impact (resolved id: ../admin-action-impact) in <repo>/config/__tests__/admin-action-impact.test.ts. Does the file exist?
+ ❯ loadAndTransform ../quirky-hugle-10bdcb/node_modules/.pnpm/vite@5.4.21_@_37rcji7xd3oaazympp4vkrxape/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+AssertionError: expected { …(8) } to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+Object {
+  "cls": "sensitive",
+  "customer": "Cliente recebe e-mail com a decisão.",
+  "label": "Decidir solicitação de pós-venda",
+  "money": "Nenhum direto.",
+  "operation": "Nada é executado sozinho: cancelar/devolver/estornar são ações separadas.",
+  "permission": "orders.status",
+  "reversibility": "reversible_until",
+  "undo": "Pode reconsiderar enquanto nenhum efeito (estorno, devolução, cancelamento) tiver sido executado.",
+}
+
+ ❯ config/__tests__/admin-action-impact.test.ts:56:39
+     54| describe("achados da Fase 1 — texto igual ao código", () => {
+     55|   it("A1: decidir o pós-venda é uma chave por situação; aprovar, recus…
+     56|     expect(def("after_sales.decide")).toBeUndefined();
+       |                                       ^
+     57|     for (const s of ["approved", "rejected", "completed"]) expect(def(…
+     58|     expect(def("after_sales.decide.under_review")).toBeDefined();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+AssertionError: expected 'Recebe o aviso de pedido cancelado; a…' not to match /deixa de valer/
+
+- Expected: 
+/deixa de valer/
+
++ Received: 
+"Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer."
+
+ ❯ config/__tests__/admin-action-impact.test.ts:64:28
+     62|   it("A2: cancelar não promete que a cobrança do Mercado Pago deixa de…
+     63|     const c = ADMIN_ACTIONS["cancellation.execute"];
+     64|     expect(c.customer).not.toMatch(/deixa de valer/);
+       |                            ^
+     65|     expect(c.customer).toMatch(/pede/);
+     66|     expect(c.customer).toMatch(/Mercado Pago/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+AssertionError: expected undefined to be 'reversible' // Object.is equality
+
+- Expected: 
+"reversible"
+
++ Received: 
+undefined
+
+ ❯ config/__tests__/admin-action-impact.test.ts:71:55
+     69|   });
+     70|   it("A3: salvar a expedição (reversível, sem e-mail) é diferente de m…
+     71|     expect(def("order.shipment_save")?.reversibility).toBe("reversible…
+       |                                                       ^
+     72|     expect(def("order.shipment_save")!.customer).toMatch(/sem e-mail/i…
+     73|     expect(ADMIN_ACTIONS["order.ship"].reversibility).toBe("irreversib…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+AssertionError: expected 'O dinheiro volta pelo meio de pagamen…' to match /reembolso iniciado/
+
+- Expected: 
+/reembolso iniciado/
+
++ Received: 
+"O dinheiro volta pelo meio de pagamento (prazo do banco/cartão)."
+
+ ❯ config/__tests__/admin-action-impact.test.ts:78:24
+     76|   it("A4: estornar diz o e-mail na hora, os desfechos e que o Checkout…
+     77|     const r = ADMIN_ACTIONS["refund.execute"];
+     78|     expect(r.customer).toMatch(/reembolso iniciado/);
+       |                        ^
+     79|     expect(`${r.operation} ${r.money}`).toMatch(/desconhecido/);
+     80|     expect(`${r.money} ${"risk" in r ? r.risk : ""}`).toMatch(/Checkou…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+AssertionError: expected 'import { ImpactPanel } from "@/compon…' to contain '"inventory.adjust"'
+
+- Expected
++ Received
+
+- "inventory.adjust"
++ import { ImpactPanel } from "@/components/admin/impact-panel";
++ import Link from "next/link";
++ import { notFound } from "next/navigation";
++ import { requireCurrentUser } from "@/lib/auth";
++ import { db } from "@/lib/db";
++ import { NotFoundError } from "@/lib/errors";
++ import { formatBRL } from "@/lib/money";
++ import { getProduct, publicationChecklist, missingSentence } from "@/modules/products/products.service";
++ import { getProductSummary } from "@/modules/insights/insights.service";
++ import { listCategories } from "@/modules/categories/categories.service";
++ import { listBrands } from "@/modules/brands/brands.service";
++ import { getStock, listMovements } from "@/modules/inventory/inventory.service";
++ import { productStatusLabels } from "@config/labels";
++ import { PageFeedback } from "@/components/admin/page-feedback";
++ import { ConfirmButton } from "@/components/admin/confirm-button";
++ import { ImageDropzone } from "@/components/admin/image-dropzone";
++ import * as A from "../actions";
++ import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
++ import { resolveRange } from "@/modules/insights/insights.service";
++ import { ValidationError } from "@/lib/errors";
++ import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
++ import { FunnelView, pct1 } from "@/components/admin/analytics-ui";
++ 
++ const TABS = [
++   { key: "fotos", label: "Fotos" }, { key: "medidas", label: "Frete e medidas" }, { key: "seo", label: "Busca (SEO)" },
++   { key: "desempenho", label: "Desempenho" },
++ ] as const;
++ type Tab = (typeof TABS)[number]["key"];
++ const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
++ const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
++ 
++   const user = await requireCurrentUser();
++   const { id } = await params; const sp = await searchParams;
++   const tab: Tab = (TABS.find((t) => t.key === sp.aba)?.key ?? "informacoes");
++   let p; try { p = await getProduct(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
++   const falta = missingSentence(checklist);
++   const canWrite = user.permissions.includes("products.write");
++   const H = () => <><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$tab" value={tab} /></>;
++ 
++   return (<div>
++     <PageHeader title={p.name} breadcrumbs={[{ label: "Produtos", href: "/admin/produtos" }, { label: p.name }]}
++       description={`Código ${p.sku}${p.kind === "bundle" ? " · kit" : ""}`}
++     <PageFeedback sp={sp} />
++ 
++     {/* resumo operacional (23C.1): só números com fonte real; cada um leva ao detalhe */}
++     <section aria-label="Resumo do produto" className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
++       {resumo.sales ? <>
++         <Card className="p-3"><p className="text-xs text-slate-500">Custo e margem</p>{resumo.canSeeCost
++           : <p className="text-xs text-slate-500">visível só para quem tem acesso a custos</p>}</Card>
++     </section>
++ 
++     {/* checklist de publicação — regras reais (publicationChecklist) */}
++     <Card className="mb-4 p-4">
++       <div className="flex flex-wrap items-start justify-between gap-3">
++         <div>
++         </div>
++         {canWrite && <div className="flex flex-wrap gap-2">
++         </div>}
++       </div>
++       <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
++         {checklist.map((c) => (
++           <li key={c.key} className="flex flex-wrap items-center gap-x-2">
++             {/* texto provisório: diz qual campo e qual texto o cliente veria */}
++           </li>
++         ))}
++       </ul>
++     </Card>
++ 
++       {TABS.map((t) => (
++         <Link key={t.key} href={`?aba=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
++         </Link>))}
++     </nav>
++ 
++     {tab === "desempenho" && <DesempenhoTab productId={p.id} user={user} sp={sp} />}
++ 
++     {tab === "informacoes" && <Section title="Informações do produto">
++         <FieldLabel label="Nome"><Input name="name" required defaultValue={p.name} disabled={!canWrite} /></FieldLabel>
++         <div className="flex flex-wrap gap-6 text-sm md:col-span-2">
++         </div>
++       </form>
++     </Section>}
++ 
++     {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} />}
++ 
++       <ul className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
++         {p.images.map((img, i) => (
++           <li key={img.id} className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
++             {/* eslint-disable-next-line @next/next/no-img-element */}
++             <div className="mt-2 flex items-center justify-between gap-1">
++               {canWrite && <div className="flex gap-1">
++               </div>}
++             </div>
++           </li>))}
++       </ul>
++       {canWrite && <ImageDropzone action={A.uploadImageAction} productId={p.id} />}
++     </Section>}
++ 
++       <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />
++       </form>
++     </Section>}
++ 
++     {tab === "seo" && <>
++         <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H />
++           {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>}
++         </form>
++           <p className="text-xs text-slate-500">Prévia no buscador</p>
++           <p className="text-sky-800 dark:text-sky-300">{p.seoTitle || p.name}</p>
++           <p className="text-xs text-emerald-800 dark:text-emerald-300">…/p/{p.slug}</p>
++         </div>
++       </Section>
++         <ul className="mb-3 space-y-1 text-sm">{p.aliases.map((a) => (
++           {p.aliases.length === 0 && <li className="text-slate-500">Nenhum.</li>}</ul>
++       </Section>
++     </>}
++   </div>);
++ }
++ 
++ type Prod = Awaited<ReturnType<typeof getProduct>>;
++ 
++ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () => React.ReactNode }) {
++   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
++   const prices = await db.channelPrice.findMany({ where: { productId: p.id, channelId: site.id } });
++   return (<>
++       <DataTable caption="Opções de venda">
++         <TBody>{p.offers.map((o) => { const cp = prices.find((x) => x.offerId === o.id);
++           return (<TR key={o.id}>
++             <TD label="Unidades">{o.packQty}</TD>
++             <TD label="Preço no site">{canWrite ? (
++                 <label className="sr-only" htmlFor={`preco-${o.id}`}>Preço de {o.label}</label>
++                 <Button size="sm" type="submit" variant="secondary">Salvar</Button></form>)
++               : (cp ? formatBRL(cp.regularPriceCents) : "—")}
++             </TD>
++             </TD></TR>); })}</TBody>
++       </DataTable>
++       {canWrite && <form action={A.addOfferAction} className="mt-4 flex flex-wrap items-end gap-2"><H />
++         <FieldLabel label="Nova opção"><Input name="label" required placeholder="Ex.: 500 unidades" /></FieldLabel>
++         <Button type="submit" variant="secondary">Criar opção</Button></form>}
++     </Section>
++       <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (
++         </li>))}</ul>
++       {canWrite && <form action={A.addBundleComponentAction} className="flex flex-wrap items-end gap-2"><H />
++         <Button type="submit" variant="secondary">Adicionar ao kit</Button></form>}
++     </Section>}
++   </>);
++ }
++ 
++   const [s, movs] = await Promise.all([getStock(productId), listMovements(user, productId, 15)]);
++   const derivado = s.source === "from_components";
++   return (<>
++     <div className="grid gap-3 sm:grid-cols-4">
++     </div>
++       <form action={A.adjustStockAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><H />
++         <FieldLabel label="Tipo"><Select name="kind" defaultValue="entrada">
++         <FieldLabel label="Observação (opcional)"><Input name="note" /></FieldLabel>
++         <div className="sm:col-span-2 lg:col-span-4"><Button type="submit">Registrar ajuste</Button></div>
++       </form>
++     </Section>}
++     <Section title="Últimas movimentações">
++       <DataTable caption="Movimentações de estoque">
++         <THead><TH>Quando</TH><TH>Tipo</TH><TH>Quantidade</TH><TH>Motivo</TH></THead>
++         <TBody>{movs.map((m) => (<TR key={m.id}>
++           <TD label="Tipo">{TIPO[m.type] ?? "Movimento"}</TD>
++           <TD label="Motivo"><span className="text-xs">{m.note ?? "—"}</span></TD></TR>))}</TBody>
++       </DataTable>
++     </Section>
++   </>);
++ }
++ 
++ /**
++  * Funil do produto (site), vendas de todos os canais, estoque e período anterior. Tudo leva ao detalhe.
++  */
++   let f = analyticsInput.parse({ periodo: sp.periodo, de: sp.de, ate: sp.ate }); let erro: string | null = null;
++   const a = await getProductAnalytics(user, productId, f);
++   const per = { periodo: f.periodo, de: f.de, ate: f.ate };
++   const c = a.current, pv = a.previous;
++   };
++   return (<>
++     {erro && <Feedback kind="error">{erro}</Feedback>}
++     <PeriodFilter base={`/admin/produtos/${productId}`} f={{ ...f, aba: "desempenho" } as never} />
++     <section aria-label="Desempenho do produto" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
++     </section>
++     </Section>
++   </>);
++ }
++
+
+ ❯ config/__tests__/admin-action-impact.test.ts:85:63
+     83|   });
+     84|   it("A5: ajustar estoque mostra o painel nas duas telas que ajustam (…
+     85|     expect(read(join(ADMIN, "produtos", "[id]", "page.tsx"))).toContai…
+       |                                                               ^
+     86|     expect(read(join(ADMIN, "estoque", "[id]", "page.tsx"))).toContain…
+     87|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+AssertionError: src\app\(admin)\admin\pedidos\[id]\page.tsx: expected [ 'order.prepare', 'order.ship', …(7) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "order.prepare",
++   "order.ship",
++   "order.deliver",
++   "order.shipment_save",
++   "cancellation.execute",
++   "refund.execute",
++   "payment.verify",
++   "exception.allocate_stock",
++   "exception.acknowledge",
++ ]
+
+ ❯ expectKeys config/__tests__/admin-action-impact.test.ts:91:136
+     89| 
+     90| describe("telas de dinheiro e pedido — as chaves certas", () => {
+     91|   const expectKeys = (file: string, ks: string[]) => { const src = rea…
+       |                                                                                                                                        ^
+     92|   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]…
+     93|     ["order.prepare", "order.ship", "order.deliver", "order.shipment_s…
+ ❯ config/__tests__/admin-action-impact.test.ts:92:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+AssertionError: src\components\admin\refund-entry.tsx: expected [ 'payment.verify', …(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "payment.verify",
++   "refund.review_unknown",
++ ]
+
+ ❯ expectKeys config/__tests__/admin-action-impact.test.ts:91:136
+     89| 
+     90| describe("telas de dinheiro e pedido — as chaves certas", () => {
+     91|   const expectKeys = (file: string, ks: string[]) => { const src = rea…
+       |                                                                                                                                        ^
+     92|   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]…
+     93|     ["order.prepare", "order.ship", "order.deliver", "order.shipment_s…
+ ❯ config/__tests__/admin-action-impact.test.ts:94:53
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+AssertionError: src\app\(admin)\admin\pos-venda\[id]\page.tsx: expected [ …(14) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "after_sales.decide.under_review",
++   "after_sales.decide.approved",
++   "after_sales.decide.rejected",
++   "after_sales.decide.completed",
++   "cancellation.refund",
++   "return.authorize",
++   "return.label",
++   "return.ship_manual",
++   "return.cancel",
++   "return.receive",
++   "return.inspect",
++   "refund.return",
++   "refund.confirm_manual",
++   "refund.cancel_manual",
++ ]
+
+ ❯ expectKeys config/__tests__/admin-action-impact.test.ts:91:136
+     89| 
+     90| describe("telas de dinheiro e pedido — as chaves certas", () => {
+     91|   const expectKeys = (file: string, ks: string[]) => { const src = rea…
+       |                                                                                                                                        ^
+     92|   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]…
+     93|     ["order.prepare", "order.ship", "order.deliver", "order.shipment_s…
+ ❯ config/__tests__/admin-action-impact.test.ts:95:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+AssertionError: src\app\(admin)\admin\orcamentos\[id]\page.tsx: expected [ 'quote.edit', 'quote.start', …(7) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "quote.edit",
++   "quote.start",
++   "quote.send",
++   "quote.send_offline",
++   "quote.reject",
++   "quote.expire",
++   "quote.reopen",
++   "quote.convert",
++   "quote.whatsapp",
++ ]
+
+ ❯ expectKeys config/__tests__/admin-action-impact.test.ts:91:136
+     89| 
+     90| describe("telas de dinheiro e pedido — as chaves certas", () => {
+     91|   const expectKeys = (file: string, ks: string[]) => { const src = rea…
+       |                                                                                                                                        ^
+     92|   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]…
+     93|     ["order.prepare", "order.ship", "order.deliver", "order.shipment_s…
+ ❯ config/__tests__/admin-action-impact.test.ts:99:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+AssertionError: src\app\(admin)\admin\usuarios\page.tsx: expected [ 'access.user_create', …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "access.user_create",
++   "access.password_reset",
++   "access.roles",
++   "access.deactivate",
++   "access.reactivate",
++ ]
+
+ ❯ expectKeys config/__tests__/admin-action-impact.test.ts:91:136
+     89| 
+     90| describe("telas de dinheiro e pedido — as chaves certas", () => {
+     91|   const expectKeys = (file: string, ks: string[]) => { const src = rea…
+       |                                                                                                                                        ^
+     92|   it("pedido no painel", () => expectKeys(join(ADMIN, "pedidos", "[id]…
+     93|     ["order.prepare", "order.ship", "order.deliver", "order.shipment_s…
+ ❯ config/__tests__/admin-action-impact.test.ts:101:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+ Test Files  1 failed (1)
+      Tests  13 failed | 1 passed (14)
+   Start at  22:05:53
+   Duration  3.59s (transform 183ms, setup 175ms, collect 1.31s, tests 51ms, environment 0ms, prepare 1.46s)
+
+== status=1 (22:05:57)
+== tests/db/r118-refund-emails.test.ts (22:05:57)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>/
+
+stdout | tests/db/r118-refund-emails.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado'
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado'
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado'
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 1: reembolso iniciado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado'
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 1: reembolso concluído
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado'
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 1 estornado
+
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado' 657ms
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado')
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado')
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado')
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 2: reembolso iniciado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado')
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 2: reembolso concluído
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado')
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 2 estornado
+
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado') 722ms
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 3 estornado
+
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado 506ms
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 4: reembolso concluído
+
+stdout | tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão
+[e-mail:dev] para=lia.r118@exemplo.com assunto=Pedido 4 estornado
+
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão 562ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  22:05:59
+   Duration  13.25s (transform 2.43s, setup 34ms, collect 6.59s, tests 6.20s, environment 0ms, prepare 145ms)
+
+== status=0 (22:06:12)

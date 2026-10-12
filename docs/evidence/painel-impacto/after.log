@@ -1,0 +1,35 @@
+# DEPOIS — os mesmos testes, mais os testes que leem as telas e os de componentes do painel (vitest um arquivo por vez)
+config/__tests__/admin-action-impact.test.ts: 15 passed (15)
+config/__tests__/after-sales-withdrawal.test.ts: 6 passed (6)
+config/__tests__/checkout-session-panel.test.ts: 4 passed (4)
+config/__tests__/compose-prod.test.ts: 2 passed (2)
+config/__tests__/env.test.ts: 3 passed (3)
+config/__tests__/held-charge-cancel-texts.test.ts: 5 passed (5)
+config/__tests__/order-status.test.ts: 2 passed (2)
+config/__tests__/quote-notice-panel.test.ts: 8 passed (8)
+config/__tests__/r101-panel-texts-review.test.ts: 10 passed (10)
+config/__tests__/roles.test.ts: 3 passed (3)
+src/components/admin/__tests__/date-shortcut-nav.test.ts: 5 passed (5)
+src/components/admin/__tests__/date-shortcuts.test.ts: 9 passed (9)
+src/components/admin/__tests__/orders-list-period.test.ts: 3 passed (3)
+src/components/admin/__tests__/todo-model.test.ts: 5 passed (5)
+src/modules/orders/__tests__/next-step-page.test.ts: 6 passed (6)
+src/modules/orders/__tests__/next-step.test.ts: 11 passed (11)
+src/modules/orders/__tests__/order-access-callers.test.ts: 3 passed (3)
+
+# R-118 (O1) — registro do comportamento atual + it.fails do desejado (banco _test)
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado' 510ms
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado') 486ms
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado 402ms
+ ✓ tests/db/r118-refund-emails.test.ts > R-118 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão 493ms
+      Tests  4 passed (4)
+
+# pnpm typecheck: sem erros · pnpm lint: 0 erros (5 avisos antigos, fora dos arquivos deste PR)
+
+# E2E local (build de produção deste head, servidor externo, banco _test recriado pelo reset.sh)
+1ª rodada (antes da classe 'só consulta ou registro'): main 71 passed + 1 falha — r37.spec.ts:135 procurava 'qualquer item de lista' dentro da pendência de pagamento e passou a achar também os itens do painel de impacto (strict mode). Seletor corrigido para a lista 'Itens sem estoque' (a intenção do teste não muda).
+2ª rodada (head final):
+  main (busca, fluxos-criticos, orcamento-admin, pos-compra, r37, stage25, stage26, stage26a, stage26c3):   73 passed (5.9m)
+  checkout-pro:   11 passed (1.4m)
+
+# Capturas (build de produção, banco FICTÍCIO de capturas): 34 telas, todas com painel, nenhuma com HTTP >= 400

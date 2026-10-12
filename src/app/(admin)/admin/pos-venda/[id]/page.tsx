@@ -21,6 +21,8 @@ import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textarea, Feedback, Input, Select } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
+import { ImpactPanel } from "@/components/admin/impact-panel";
+import type { AdminActionKey } from "@config/admin-actions";
 import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
   quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction, recordUnknownRefundReviewAction, observedRefundNoteAction } from "../actions";
 import { RefundEntry } from "@/components/admin/refund-entry";
@@ -28,6 +30,8 @@ import { RefundEntry } from "@/components/admin/refund-entry";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pós-venda — solicitação" };
 const ACTION_LABEL: Record<AfterSalesStatus, string> = { open: "Reabrir", under_review: "Marcar em análise", approved: "Aprovar solicitação", rejected: "Não aprovar", completed: "Marcar como concluída" };
+/** Painel de impacto de cada decisão (A1: aprovar, recusar e concluir não voltam atrás — AFTER_SALES_TRANSITIONS). */
+const DECIDE_IMPACT = { under_review: "after_sales.decide.under_review", approved: "after_sales.decide.approved", rejected: "after_sales.decide.rejected", completed: "after_sales.decide.completed" } as const satisfies Record<Exclude<AfterSalesStatus, "open">, AdminActionKey>;
 const fmt = (d: Date | null | undefined) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 const brl = (c: number) => formatBRL(c);
 const units = (q: number, pack: number) => (pack > 1 ? `${q} ${q === 1 ? "pacote" : "pacotes"} (${(q * pack).toLocaleString("pt-BR")} un.)` : `${q} un.`);
@@ -131,7 +135,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
               : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === "unknown" || x.status === "processing"))
                 ? <Feedback kind="warning">O estorno deste cancelamento ainda não tem resultado confirmado pelo Mercado Pago. NÃO execute de novo: o valor está reservado. Use “Verificar situação no Mercado Pago” em Reembolso.</Feedback>
               : canRefund && summary && summary.availableCents > 0
-                ? <OpsAction action={executeCancellationAction} title="Cancelar com estorno total" submitLabel={`Estornar ${brl(summary.availableCents)}`} danger actionKey="refund.execute"
+                ? <OpsAction action={executeCancellationAction} title="Cancelar com estorno total" submitLabel={`Estornar ${brl(summary.availableCents)}`} danger actionKey="cancellation.refund"
                     description="Pedido pago e ainda não expedido: devolve o valor pelo meio de pagamento. Quando o estorno concluir, o pedido fica estornado e a venda volta ao estoque (a mercadoria não saiu)."
                     preview={[{ label: "Estorno disponível", before: brl(summary.availableCents), after: brl(0) }, { label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Estornado (ao concluir)" }]}
                     warning={summary.gateway === "mercadopago" ? undefined : "Sem gateway ativo para este pagamento, o estorno fica PENDENTE (manual) até você confirmar aqui que devolveu o dinheiro."}>
@@ -141,7 +145,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
         </Section>}
 
         {r.type === "return" && !rc && status === "approved" && canAct && <Section title="Autorizar devolução">
-          <OpsAction action={authorizeReturnAction} title="Criar processo de devolução" submitLabel="Autorizar devolução" defaultOpen
+          <OpsAction action={authorizeReturnAction} title="Criar processo de devolução" submitLabel="Autorizar devolução" defaultOpen actionKey="return.authorize"
             description="Escolha o que volta (total ou parcial). Nada é estornado, nenhuma etiqueta é gerada e o estoque não muda nesta etapa.">
             <input type="hidden" name="requestId" value={r.id} />
             <div className="grid gap-2">{orderItems.map((it) => <label key={it.id} className="grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center">
@@ -159,16 +163,16 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
               <td>{it.totals.sellableReturned}</td><td>{it.totals.quarantineOpen}</td><td>{it.totals.damaged + it.totals.discarded}</td><td>{it.totals.undecided ?? "—"}</td></tr>)}</tbody></table></div>
           <p className="mt-2 text-xs text-slate-500">Quantidades na unidade do pedido (pacotes ou unidades). Quarentena e não vendável NÃO entram no estoque disponível.</p>
           {canAct && ["authorized", "in_transit"].includes(rc.status) && !rship && <form action={cancelReturnAction} className="mt-2"><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="version" value={rc.version} />
-            <Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar devolução</Button></form>}
+            <div className="grid gap-2"><ImpactPanel action="return.cancel" /><Button type="submit" size="sm" variant="secondary" className="min-h-11 justify-self-start sm:min-h-9">Cancelar devolução</Button></div></form>}
         </Section>}
 
         {rc && ["authorized", "in_transit"].includes(rc.status) && !rship && canAct && <Section title="Envio da devolução">
-          {reverseLabelProviders().length > 0 && <OpsAction action={reverseShipmentAction} title="Gerar etiqueta de devolução" submitLabel="Gerar etiqueta"
+          {reverseLabelProviders().length > 0 && <OpsAction action={reverseShipmentAction} title="Gerar etiqueta de devolução" submitLabel="Gerar etiqueta" actionKey="return.label"
             description="Cria UMA etiqueta na transportadora (pode ser cobrada). Repetir não gera outra." warning={reverseLabelProviders().every((p) => p.isFixture) ? "Ambiente de TESTE: transportadora fictícia — sem valor." : undefined}>
             <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="mode" value="provider" /><input type="hidden" name="k" value={k()} />
             <FieldLabel label="Transportadora"><Select name="providerId">{reverseLabelProviders().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>
           </OpsAction>}
-          <OpsAction action={reverseShipmentAction} title="Registrar envio manual" submitLabel="Registrar envio" description="Ex.: código de postagem reversa combinado com o cliente. Com código, a devolução passa a “em retorno”.">
+          <OpsAction action={reverseShipmentAction} title="Registrar envio manual" submitLabel="Registrar envio" actionKey="return.ship_manual" description="Ex.: código de postagem reversa combinado com o cliente. Com código, a devolução passa a “em retorno”.">
             <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="mode" value="manual" /><input type="hidden" name="k" value={k()} />
             <FieldLabel label="Transportadora"><Input name="carrier" required minLength={2} maxLength={40} /></FieldLabel>
             <FieldLabel label="Serviço (opcional)"><Input name="serviceName" maxLength={60} /></FieldLabel>
@@ -182,7 +186,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
         {rship?.labelStorageKey && <p className="-mt-2 text-sm"><a className="underline" href={`/admin/pos-venda/arquivos/etiqueta/${rship.id}`}>Baixar etiqueta de devolução</a>{rship.source === "test_fixture" && <span className="ml-2 text-xs text-slate-500">(etiqueta de TESTE)</span>}</p>}
 
         {rc && ["authorized", "in_transit"].includes(rc.status) && canAct && <Section title="Recebimento">
-          <OpsAction action={receiveReturnAction} title="Registrar recebimento" submitLabel="Registrar recebimento"
+          <OpsAction action={receiveReturnAction} title="Registrar recebimento" submitLabel="Registrar recebimento" actionKey="return.receive"
             description="Confirme o que CHEGOU fisicamente. Divergência é registrada como veio. Não repõe estoque, não estorna e não conclui.">
             <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="version" value={rc.version} />
             {rc.items.map((it) => <label key={it.id} className="grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center"><span>{it.orderItem.nameSnapshot} <span className="text-slate-500">— esperado {it.quantityExpected}</span></span>
@@ -192,7 +196,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
 
         {rc && ["received", "inspecting"].includes(rc.status) && canAct && <Section title="Inspeção e estoque">
           {rc.items.filter((it) => (it.totals.undecided ?? 0) > 0).map((it) => { const stock = stockByProduct.get(it.orderItem.productId) ?? 0;
-            return <OpsAction key={it.id} action={inspectAction} title={`Inspecionar: ${it.orderItem.nameSnapshot} (${it.totals.undecided} sem decisão)`} submitLabel="Registrar inspeção"
+            return <OpsAction key={it.id} action={inspectAction} title={`Inspecionar: ${it.orderItem.nameSnapshot} (${it.totals.undecided} sem decisão)`} submitLabel="Registrar inspeção" actionKey="return.inspect"
               description={`Decida POR QUANTIDADE (unidade do pedido${it.orderItem.packQtySnapshot > 1 ? `: 1 pacote = ${it.orderItem.packQtySnapshot} un.` : ""}). O que não for decidido fica “sem decisão”.`}
               preview={[{ label: "Estoque vendável (un.) se tudo voltar", before: stock.toLocaleString("pt-BR"), after: `até ${(stock + (it.totals.undecided ?? 0) * it.orderItem.packQtySnapshot).toLocaleString("pt-BR")}` }]}
               warning={canStock ? undefined : "Voltar ao vendável exige permissão de estoque — você pode registrar quarentena ou danificado."}>
@@ -208,7 +212,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
 
         {rc && canAct && canStock && rc.items.some((it) => it.totals.quarantineOpen > 0) && <Section title="Quarentena">
           {rc.items.filter((it) => it.totals.quarantineOpen > 0).map((it) => <div key={it.id} className="grid gap-2">
-            {(["quarantine_release", "quarantine_discard"] as const).map((kd) => <OpsAction key={kd} action={quarantineAction} title={`${DECISION_LABEL[kd]}: ${it.orderItem.nameSnapshot} (${it.totals.quarantineOpen} em quarentena)`} submitLabel={kd === "quarantine_release" ? "Liberar para venda" : "Descartar"}
+            {(["quarantine_release", "quarantine_discard"] as const).map((kd) => <OpsAction key={kd} action={quarantineAction} title={`${DECISION_LABEL[kd]}: ${it.orderItem.nameSnapshot} (${it.totals.quarantineOpen} em quarentena)`} submitLabel={kd === "quarantine_release" ? "Liberar para venda" : "Descartar"} actionKey={kd === "quarantine_release" ? "return.quarantine_release" : "return.quarantine_discard"}
               preview={kd === "quarantine_release" ? [{ label: "Estoque vendável (un.)", before: (stockByProduct.get(it.orderItem.productId) ?? 0).toLocaleString("pt-BR"), after: `+ quantidade × ${it.orderItem.packQtySnapshot}` }] : undefined}>
               <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="returnItemId" value={it.id} /><input type="hidden" name="kind" value={kd} /><input type="hidden" name="k" value={k()} />
               <FieldLabel label="Quantidade"><Input type="number" name="quantity" min={1} max={it.totals.quarantineOpen} defaultValue={1} required inputMode="numeric" /></FieldLabel>
@@ -219,13 +223,14 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
           <p className="text-sm">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
           {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pos-venda/${r.id}`}>
             {x.status === "manual_pending" && canRefund && <>
+              <div className="grid basis-full gap-2 md:grid-cols-2"><ImpactPanel action="refund.confirm_manual" /><ImpactPanel action="refund.cancel_manual" /></div>
               <form action={confirmManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" className="min-h-11 sm:min-h-9">Confirmar que devolvi</Button></form>
               <form action={cancelManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar estorno pendente</Button></form></>}
           </RefundEntry>)}</ul>}
           <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pos-venda/${r.id}`} />
           {rc && ceiling != null && summary.refundChannel === "provider_panel" && <div className="mt-3"><CheckoutProRefundNotice /></div>}
           {rc && ceiling != null && canRefund && summary.refundChannel === "infinity" && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className="mt-3">
-            <OpsAction action={refundAction} title="Reembolsar devolução" submitLabel="Reembolsar" danger actionKey="refund.execute"
+            <OpsAction action={refundAction} title="Reembolsar devolução" submitLabel="Reembolsar" danger actionKey="refund.return"
               description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}
               preview={[{ label: "Disponível para esta devolução", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: "− valor informado" }, { label: "Já reembolsado nesta devolução", before: brl(returnedCents), after: "+ valor informado" }]}>
               <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="reason" value="return" /><input type="hidden" name="k" value={k()} />
@@ -256,6 +261,9 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
           <form action={changeAfterSalesAction.bind(null, next[0])} className="mt-3 grid gap-3">
             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="version" value={r.version} />
             <FieldLabel label="Nota interna (opcional)" hint="Fica só no painel."><Textarea name="note" maxLength={2000} rows={3} /></FieldLabel>
+            {/* o que cada botão faz — aprovar e recusar com o painel completo (efeito na expedição); os demais, compacto */}
+            <div className="grid gap-2">{next.map((to) => <div key={to}><p className="mb-1 text-xs font-medium">{ACTION_LABEL[to]}</p>
+              <ImpactPanel action={DECIDE_IMPACT[to as keyof typeof DECIDE_IMPACT]} compact={to !== "approved" && to !== "rejected"} /></div>)}</div>
             <div className="flex flex-wrap gap-2">{next.map((to) => <Button key={to} type="submit" formAction={changeAfterSalesAction.bind(null, to)} variant={to === "rejected" ? "secondary" : "primary"} size="sm" className="min-h-11 sm:min-h-9">{ACTION_LABEL[to]}</Button>)}</div>
           </form>
         </Card>}

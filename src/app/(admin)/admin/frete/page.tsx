@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { formatBRL } from "@/lib/money";
 import { getShippingSettings } from "@/modules/shipping/shipping-admin.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge, EmptyState, DataTable, THead, TH, TBody, TR, TD, Feedback } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { ShippingTest } from "@/components/admin/shipping-test";
@@ -24,6 +25,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
 
     <Section title="Origem e retirada">
       <form action={saveOriginAction} className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="shipping.origin" /></div>
         <FieldLabel label="CEP de onde os pedidos saem" hint={s.originZip ? undefined : "Pendente — sem ele o Melhor Envio não cota."}><Input name="originZip" defaultValue={s.originZip ?? ""} inputMode="numeric" placeholder="00000-000" /></FieldLabel>
         <FieldLabel label="Endereço para retirada na loja" hint="Deixe vazio para não oferecer retirada." className="md:col-span-2"><Textarea name="pickupAddress" rows={2} defaultValue={s.pickupAddress} /></FieldLabel>
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
@@ -33,6 +35,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     <Section title="Tabela própria de frete" description="Valor por faixa de CEP e peso. A faixa mais barata que cobre o CEP e o peso é a oferecida." actions={<Badge tone={s.table.isActive && s.table.rules.length ? "success" : "neutral"}>{s.table.isActive && s.table.rules.length ? "Em uso" : "Desligada"}</Badge>}>
       <div id="tabela" />
       <form action={saveTableOptionsAction} className="mb-4 grid gap-3 md:grid-cols-3">
+        <div className="md:col-span-3"><ImpactPanel action="shipping.free_above" /></div>
         <FieldLabel label="Nome mostrado ao cliente"><Input name="displayName" defaultValue={s.table.displayName} required /></FieldLabel>
         <FieldLabel label="Frete grátis acima de (R$)" hint="Vazio = sem frete grátis. Só vale se preenchido."><Input name="freeAbove" inputMode="decimal" defaultValue={s.table.freeAboveCents ? (s.table.freeAboveCents / 100).toFixed(2).replace(".", ",") : ""} /></FieldLabel>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={s.table.isActive} className="h-4 w-4" /> Usar esta tabela no checkout</label>
@@ -50,6 +53,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
       </DataTable>
       {s.table.rules.length === 0 && <EmptyState title="Nenhuma faixa cadastrada" description="Cadastre ao menos uma faixa para oferecer entrega com sua tabela." />}
       <form action={addRuleAction} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="sm:col-span-2 lg:col-span-5"><ImpactPanel action="shipping.table" compact /></div>
         <FieldLabel label="CEP inicial"><Input name="zipFrom" required inputMode="numeric" placeholder="01000-000" /></FieldLabel>
         <FieldLabel label="CEP final"><Input name="zipTo" required inputMode="numeric" placeholder="09999-999" /></FieldLabel>
         <FieldLabel label="Peso até (kg)"><Input name="maxWeightKg" required inputMode="decimal" /></FieldLabel>

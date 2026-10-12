@@ -163,6 +163,8 @@ export function PromotionWizard({ initial, products, categories, previewAction, 
       </>}
     </section>}
 
+    {/* "Salvar rascunho" (em todos os passos): o painel compacto do rascunho — publicar tem o painel completo na prévia */}
+    {!live && <ImpactPanel action="promotion.draft" compact />}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ad-line pt-4">
       <Button type="button" variant="ghost" onClick={() => go(Math.max(0, step - 1))} disabled={step === 0 || pending}>Voltar</Button>
       <div className="flex flex-wrap gap-2">

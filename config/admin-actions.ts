@@ -6,18 +6,26 @@
  * Classes: segura e reversível · segura mas irreversível · sensível · financeira · estrutural.
  * Reversibilidade (docs/05-seguranca/REVERSIBILITY_POLICY.md): reversível · reversível até um evento · irreversível · compensável.
  * Regra: ação irreversível NUNCA ganha botão "desfazer"; o texto diz qual é o caminho (duplicar, compensar, devolução…).
+ *
+ * Painel de impacto em TODA ação sensível (pedido do dono, 11/10/2026 — docs/03-funcionalidades/PAINEL_IMPACTO_ACOES.md):
+ * cada texto foi escrito a partir do SERVIÇO que a ação chama (citado no comentário do grupo). Variante por situação = chave
+ * própria (ex.: `after_sales.decide.approved`). Toda server action do painel está classificada em `admin-action-impact.ts`.
  */
 import type { Permission } from "./roles";
 
-export type ActionClass = "safe_reversible" | "safe_irreversible" | "sensitive" | "financial" | "structural";
-export type Reversibility = "reversible" | "reversible_until" | "irreversible" | "compensable";
+/** `record`/`none` (painel de impacto, 11/10): só CONSULTA ou REGISTRO — nada muda para cliente, operação ou dinheiro por este botão;
+ *  sem o destaque vermelho de "irreversível" (que fica para o que de fato não volta). */
+export type ActionClass = "safe_reversible" | "safe_irreversible" | "record" | "sensitive" | "financial" | "structural";
+export type Reversibility = "reversible" | "reversible_until" | "irreversible" | "compensable" | "none";
 
 export const ACTION_CLASS_LABEL: Record<ActionClass, { label: string; tone: "neutral" | "info" | "warning" | "danger" }> = {
   safe_reversible: { label: "Segura e reversível", tone: "neutral" }, safe_irreversible: { label: "Segura, mas irreversível", tone: "info" },
+  record: { label: "Só consulta ou registro", tone: "neutral" },
   sensitive: { label: "Sensível", tone: "warning" }, financial: { label: "Financeira", tone: "danger" }, structural: { label: "Estrutural", tone: "warning" },
 };
 export const REVERSIBILITY_LABEL: Record<Reversibility, string> = {
   reversible: "Reversível", reversible_until: "Reversível até um evento", irreversible: "Irreversível", compensable: "Compensável (corrige com outro lançamento)",
+  none: "Nada a desfazer",
 };
 
 export type AdminActionDef = {
@@ -25,11 +33,12 @@ export type AdminActionDef = {
   /** como desfazer / o que fazer se errar (sempre verdadeiro — nunca "desfazer" falso) */
   undo: string;
   customer: string; operation: string; money: string;
-  permission: Permission; risk?: string;
+  /** permissão que o SERVIÇO exige; "self" = qualquer pessoa logada, sobre a própria conta */
+  permission: Permission | "self"; risk?: string;
 };
 
 export const ADMIN_ACTIONS = {
-  // ------------------------------------------------------------------ promoções
+  // ------------------------------------------------------------------ promoções (promotions.service, calendar)
   "promotion.draft": { label: "Salvar rascunho de promoção", cls: "safe_reversible", reversibility: "reversible", undo: "Edite ou descarte o rascunho quando quiser.",
     customer: "Nada muda para o cliente: rascunho não vale na loja.", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
   "promotion.publish": { label: "Publicar promoção", cls: "financial", reversibility: "reversible_until", undo: "Pause ou encerre a qualquer momento — mas pedidos feitos durante a promoção mantêm o preço pago (isso não volta).",
@@ -51,40 +60,228 @@ export const ADMIN_ACTIONS = {
     customer: "Nada (rascunho nunca valeu).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
   "calendar.event": { label: "Adicionar data ao calendário", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a data do calendário (fica no histórico).",
     customer: "Nada — o calendário só lembra.", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
-  // ------------------------------------------------------------------ preços e catálogo
+  // ------------------------------------------------------------------ preços e catálogo (pricing.service, products.service, categories, brands)
   "price.set": { label: "Alterar preço", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo (o histórico de preço guarda o anterior). Pedidos já feitos mantêm o preço pago.",
     customer: "O novo preço vale na loja imediatamente.", operation: "Nenhuma.", money: "Muda a receita e a margem por unidade.", permission: "products.write" },
+  "price.advanced": { label: "Preço promocional, atacado e preço ativo", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo; pedidos já feitos mantêm o preço pago.",
+    customer: "O preço promocional vale no período informado; o de atacado, a partir da quantidade mínima. Preço inativo tira esta opção de venda da loja.", operation: "Nenhuma.",
+    money: "Muda a receita por unidade nas vendas do período e nas de atacado.", permission: "products.write" },
+  "price.tiers": { label: "Faixas de preço por quantidade", cls: "financial", reversibility: "reversible_until", undo: "Altere as faixas; pedidos já feitos mantêm o preço pago.",
+    customer: "Preço por unidade menor a partir de cada quantidade, na hora.", operation: "Nenhuma.", money: "Receita por unidade menor nas compras maiores.", permission: "products.write" },
   "product.publish": { label: "Publicar produto", cls: "sensitive", reversibility: "reversible", undo: "Tire da loja a qualquer momento.",
     customer: "O produto passa a aparecer e pode ser comprado.", operation: "Pode gerar pedidos e reservar estoque.", money: "Nenhum direto.", permission: "products.write" },
   "product.unpublish": { label: "Tirar produto da loja", cls: "sensitive", reversibility: "reversible", undo: "Publique de novo quando quiser.",
     customer: "O produto some da loja e da busca; carrinhos com ele avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  "product.archive": { label: "Arquivar produto", cls: "sensitive", reversibility: "reversible", undo: "Publique de novo, se o cadastro ainda estiver completo.",
+    customer: "O produto some da loja e da busca.", operation: "Sai de linha, mantido pelo histórico; pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  "product.edit_live": { label: "Salvar produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o valor anterior.",
+    customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda.",
+    money: "Nenhum direto.", permission: "products.write" },
+  "offer.add": { label: "Nova opção de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Desative a opção.",
+    customer: "Nada até ela ter preço na loja.", operation: "Nenhuma.", money: "Nenhum até ter preço.", permission: "products.write" },
+  "offer.toggle": { label: "Desativar ou reativar opção de venda", cls: "sensitive", reversibility: "reversible", undo: "Reative (ou desative) de novo.",
+    customer: "Desativada, a opção some da loja e carrinhos com ela avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
+  "bundle.change": { label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
+    customer: "A disponibilidade do kit passa a seguir as peças novas.", operation: "As próximas vendas do kit reservam e baixam as peças novas; pedidos já feitos não mudam.",
+    money: "O custo do kit muda nos próximos pedidos.", permission: "products.write" },
+  "alias.change": { label: "Identificador externo (SKU de canal)", cls: "sensitive", reversibility: "reversible", undo: "Troque ou remova o identificador.",
+    customer: "Nada.", operation: "Muda a qual produto as próximas vendas importadas do Mercado Livre são atribuídas; importações já aplicadas não mudam.",
+    money: "Os relatórios por produto das próximas importações seguem o vínculo novo.", permission: "products.write" },
   "category.change": { label: "Alterar categoria", cls: "structural", reversibility: "reversible", undo: "Altere de novo.",
     customer: "Muda a navegação e os filtros da loja.", operation: "Nenhuma.", money: "Promoções por categoria passam a valer para os produtos da nova categoria.", permission: "products.write" },
+  "category.delete": { label: "Excluir categoria", cls: "structural", reversibility: "irreversible", undo: "Não volta pelo painel: crie a categoria de novo. Só é aceito sem produtos e sem subcategorias.",
+    customer: "A categoria some da navegação da loja.", operation: "Recusado se houver produtos ou subcategorias nela.", money: "Nenhum.", permission: "products.write" },
+  "brand.change": { label: "Alterar marca", cls: "structural", reversibility: "reversible", undo: "Altere de novo.",
+    customer: "O nome da marca muda nos produtos da loja.", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
+  "brand.delete": { label: "Excluir marca", cls: "structural", reversibility: "irreversible", undo: "A marca é apagada de vez: crie de novo se precisar. Só é aceito sem produtos.",
+    customer: "Nada (marca sem produtos).", operation: "Recusado se houver produtos da marca.", money: "Nenhum.", permission: "products.write" },
+  // ------------------------------------------------------------------ estoque e custo (inventory.service, costs.service)
   "inventory.adjust": { label: "Ajustar estoque", cls: "sensitive", reversibility: "compensable", undo: "Movimento de estoque não se apaga: corrija com um novo ajuste (entrada/saída) com motivo.",
     customer: "Muda a disponibilidade na loja.", operation: "Altera o disponível para venda.", money: "Nenhum direto.", permission: "inventory.write" },
-  // ------------------------------------------------------------------ pedidos e pós-venda
-  "order.ship": { label: "Registrar expedição", cls: "sensitive", reversibility: "irreversible", undo: "Mercadoria enviada não se “desenvia”: o caminho é devolução (retorno → recebimento → inspeção).",
-    customer: "Cliente recebe o aviso de envio com rastreio.", operation: "Pedido sai da fila de despacho.", money: "Nenhum direto; estorno de pedido enviado não repõe estoque.", permission: "orders.status" },
-  "refund.execute": { label: "Estornar pagamento", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
-    customer: "O dinheiro volta pelo meio de pagamento (prazo do banco/cartão).", operation: "Pedido fica estornado quando o estorno concluir.", money: "Saída de dinheiro do caixa.", permission: "refunds.execute",
-    risk: "Irreversível e financeiro." },
+  "inventory.reverse": { label: "Estornar movimento de estoque", cls: "sensitive", reversibility: "compensable", undo: "Cria um movimento inverso que referencia o original; para corrigir de novo, outro movimento.",
+    customer: "Muda a disponibilidade na loja.", operation: "O movimento errado não se apaga: o estorno fica ao lado dele no histórico.", money: "Nenhum direto.", permission: "inventory.write" },
+  "cost.set": { label: "Informar custo do produto", cls: "financial", reversibility: "compensable", undo: "Informe outro custo; o histórico guarda o anterior.",
+    customer: "Nada.", operation: "Nenhuma.", money: "Novo custo a partir de agora: margem e lucro das PRÓXIMAS vendas usam este valor; as já feitas guardam o custo da data.", permission: "costs.write" },
+  // ------------------------------------------------------------------ pedido (orders.service, payments.service, refunds.service)
+  "order.prepare": { label: "Marcar em preparação", cls: "sensitive", reversibility: "irreversible",
+    undo: "A situação não volta para “Pago” pelo painel. Nada foi enviado nem cobrado: o pedido só segue para a expedição.",
+    customer: "Na página do pedido e em Minha conta, a situação vira “Em preparação”. Não há e-mail.",
+    operation: "O pedido passa a pedir o registro da expedição. Recusado com exceção de pagamento sem estoque, estorno não concluído ou cobrança em disputa ou que deixou de passar na conferência. Pedido de cancelamento em andamento não barra este passo (só o envio).",
+    money: "Nenhum: o estoque já foi baixado quando o pagamento entrou.", permission: "orders.status" },
+  "order.shipment_save": { label: "Salvar expedição", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com os dados certos; o histórico guarda o anterior.",
+    customer: "Com código de rastreio, vê a transportadora e o código no pedido (envio “Postado”); sem código, “etiqueta criada”. Sem e-mail.",
+    operation: "Grava transportadora, serviço, rastreio e o custo real do envio; com rastreio automático escolhido, ele passa a se atualizar sozinho. Recusado com cancelamento em andamento, exceção de pagamento, estorno não concluído ou disputa.",
+    money: "O custo real do envio entra no lucro do pedido (dado só da equipe).", permission: "orders.status" },
+  "order.ship": { label: "Marcar como enviado", cls: "sensitive", reversibility: "irreversible", undo: "Mercadoria enviada não se “desenvia”: o caminho é devolução (retorno → recebimento → inspeção).",
+    customer: "Recebe o e-mail de pedido enviado; a situação vira “Enviado”.",
+    operation: "Exige a expedição registrada. Recusado com cancelamento em andamento e com as barreiras de dinheiro. A partir daqui, cancelar não é mais possível — só devolução.",
+    money: "Nenhum direto; estorno de pedido enviado não devolve a mercadoria ao estoque.", permission: "orders.status" },
+  "order.deliver": { label: "Confirmar entrega (manual)", cls: "sensitive", reversibility: "irreversible", undo: "A confirmação fica no histórico em seu nome. Use só com a entrega confirmada (envio sem rastreio automático).",
+    customer: "Recebe o e-mail de pedido entregue. A data de hoje passa a ser a data de entrega — é dela que o pós-venda conta os 7 dias de arrependimento.",
+    operation: "O envio também fica “Entregue”, registrado como confirmação manual.", money: "Nenhum.", permission: "orders.status" },
   // 26A (revisão): usado só para pedido NÃO PAGO (o pago usa refund.execute). Não há dinheiro envolvido, mas há efeitos
-  // externos que não se desfazem (e-mail ao cliente, cobrança Pix/boleto cancelada no gateway, reserva liberada) →
-  // o registro não volta; o efeito se COMPENSA com um novo pedido.
-  "cancellation.execute": { label: "Cancelar pedido não pago", cls: "sensitive", reversibility: "compensable", undo: "O pedido cancelado não volta (o cliente já foi avisado e a cobrança foi cancelada no gateway). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo.",
-    customer: "Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer.", operation: "Libera a reserva de estoque (mercadoria não saiu).", money: "Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão).", permission: "orders.status" },
-  "after_sales.decide": { label: "Decidir solicitação de pós-venda", cls: "sensitive", reversibility: "reversible_until", undo: "Pode reconsiderar enquanto nenhum efeito (estorno, devolução, cancelamento) tiver sido executado.",
-    customer: "Cliente recebe e-mail com a decisão.", operation: "Nada é executado sozinho: cancelar/devolver/estornar são ações separadas.", money: "Nenhum direto.", permission: "orders.status" },
-  // ------------------------------------------------------------------ atendimento
-  "support.resolve": { label: "Marcar atendimento como resolvido", cls: "safe_reversible", reversibility: "reversible", undo: "Reabra quando quiser; o cliente também reabre respondendo.",
-    customer: "Cliente recebe aviso de resolvido por e-mail.", operation: "A conversa sai da fila.", money: "Nenhum.", permission: "support.manage" },
+  // externos que não se desfazem (e-mail ao cliente, pedido de fim do link no Mercado Pago, reserva liberada) → o registro
+  // não volta; o efeito se COMPENSA com um novo pedido. Painel de impacto (A2): o fim do link é PEDIDO, sem prova (K2).
+  "cancellation.execute": { label: "Cancelar pedido não pago", cls: "sensitive", reversibility: "compensable", undo: "O pedido cancelado não volta (o cliente já foi avisado). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo.",
+    customer: "Recebe o e-mail de pedido cancelado. Se havia link de pagamento do Mercado Pago aberto, a Infinity pede o fim do link e o cancelamento das cobranças pendentes — sem garantia de que o link pare: se o cliente pagar depois, o dinheiro aparece neste pedido como pendência, preservado.",
+    operation: "Libera a reserva de estoque (mercadoria não saiu). Recusado enquanto a cobrança ou o link estiverem com resultado não confirmado — use “Verificar” antes. Pelo pós-venda, a solicitação de cancelamento também é concluída.",
+    money: "Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão).", permission: "orders.status" },
+  "cancellation.refund": { label: "Cancelar com estorno total", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
+    customer: "Recebe “reembolso iniciado” na hora; quando concluir, “reembolso concluído”, “pedido estornado” e o e-mail da solicitação.",
+    operation: "Reserva na hora todo o valor disponível. Quando o dinheiro volta por inteiro, o pedido fica “Estornado”, a venda volta ao estoque (a mercadoria não saiu) e a solicitação é concluída. Mercadoria saindo: recusado — o caminho é devolução.",
+    money: "Saída de dinheiro pelo meio de pagamento. Resultado desconhecido deixa o valor reservado (nunca vira “falhou”); recusado = nada sai; sem gateway = pendente manual.", permission: "refunds.execute",
+    risk: "Irreversível e financeiro. Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago." },
+  "refund.execute": { label: "Estornar pagamento", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
+    customer: "Recebe “reembolso iniciado” na hora; quando concluir, “reembolso concluído” (e “pedido estornado”). O prazo no extrato depende do banco ou da operadora.",
+    operation: "O valor fica reservado na hora (não pode ser estornado duas vezes). Estorno total concluído: pedido “Estornado” e, se a mercadoria não saiu, a venda volta ao estoque. Mercadoria já enviada não volta ao estoque — isso é pela devolução.",
+    money: "Saída de dinheiro pelo meio de pagamento. Resultado desconhecido = reservado e verificado sem repetir; recusado = nada sai; sem gateway = pendente manual.", permission: "refunds.execute",
+    risk: "Irreversível e financeiro. Pagamento do Checkout Pro não é estornado pela Infinity (só no painel do Mercado Pago)." },
+  "refund.return": { label: "Reembolsar devolução", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz. Confira o valor antes.",
+    customer: "Recebe “reembolso iniciado” na hora e “reembolso concluído” quando o meio de pagamento confirmar.",
+    operation: "Só depois do recebimento; o teto são os itens RECEBIDOS pelo valor pago. Reembolsar não repõe estoque (isso é a inspeção).",
+    money: "Saída de dinheiro pelo meio de pagamento. Desconhecido = reservado; recusado = nada sai; sem gateway = pendente manual.", permission: "refunds.execute",
+    risk: "Irreversível e financeiro. Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago." },
+  "refund.confirm_manual": { label: "Confirmar estorno manual", cls: "financial", reversibility: "irreversible", undo: "Não dá para “desconfirmar”. Use só com o comprovante da devolução em mãos.",
+    customer: "Recebe “reembolso concluído”.",
+    operation: "Confirma que alguém devolveu o dinheiro FORA do sistema. Mesmos efeitos do estorno concluído: pedido estornado se for total, venda de volta ao estoque se a mercadoria não saiu, solicitação concluída.",
+    money: "Registra a saída de dinheiro (este botão não move dinheiro).", permission: "refunds.execute" },
+  "refund.cancel_manual": { label: "Cancelar estorno manual pendente", cls: "sensitive", reversibility: "compensable", undo: "O estorno pendente é encerrado; para devolver depois, faça um estorno novo.",
+    customer: "Nenhum e-mail sai — mas ele já recebeu “reembolso iniciado”: avise pelo atendimento.", operation: "O estorno pendente deixa de existir.",
+    money: "O valor volta a ficar disponível para estorno; nada saiu.", permission: "refunds.execute" },
+  "refund.review_unknown": { label: "Registrar análise de estorno desconhecido", cls: "record", reversibility: "none",
+    undo: "Fica só na auditoria: o estorno continua desconhecido e o valor continua reservado — não faça outro estorno deste valor.",
+    customer: "Nada.", operation: "Registra em seu nome o que foi conferido; a verificação automática continua.", money: "Nada: o valor continua reservado.", permission: "refunds.execute" },
+  "payment.verify": { label: "Verificar no Mercado Pago", cls: "record", reversibility: "none",
+    undo: "Só consulta. Se o Mercado Pago confirmar algo (pagamento, estorno, valor devolvido), o sistema aplica pelo fluxo normal — inclusive o e-mail ao cliente.",
+    customer: "Consultar não muda nada; um resultado confirmado segue o fluxo normal (e-mail incluído).",
+    operation: "Consulta o Mercado Pago (intervalo mínimo entre consultas). Sem resposta, ou ausência na busca, nada é concluído — a verificação automática continua.",
+    money: "Nunca cobra nem devolve. Um resultado confirmado pode levar o pedido a “pago” (com baixa de estoque) ou liberar um valor reservado.", permission: "orders.read" },
+  "exception.allocate_stock": { label: "Alocar estoque agora", cls: "sensitive", reversibility: "compensable", undo: "Estoque se corrige com movimento novo; o pedido não volta à pendência.",
+    customer: "Recebe o e-mail de pagamento aprovado; o pedido segue para a preparação.",
+    operation: "Aloca o estoque que faltava — só se TODO o faltante estiver disponível; senão nada muda. A pendência é encerrada e a expedição liberada.",
+    money: "Nenhum (o dinheiro já tinha entrado).", permission: "orders.status" },
+  "exception.acknowledge": { label: "Registrar ciência", cls: "record", reversibility: "none",
+    undo: "Fica só na auditoria: a pendência continua aberta e a expedição continua barrada até o estoque ser alocado ou o valor ser devolvido.",
+    customer: "Nada.", operation: "Registra em seu nome o que foi verificado ou combinado.", money: "Nada muda.", permission: "refunds.execute" },
+  // ------------------------------------------------------------------ pós-venda (after-sales.service, returns.service)
+  // A1: AFTER_SALES_TRANSITIONS — em análise → aprovar/recusar; aprovado → concluída; recusado e concluído → nada (sem volta)
+  "after_sales.decide.under_review": { label: "Marcar solicitação em análise", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Não volta para “Recebida”; siga para aprovar ou recusar.", customer: "Recebe o e-mail com a nova situação.",
+    operation: "Nada é executado. No cancelamento, a expedição continua retida.", money: "Nenhum.", permission: "orders.status" },
+  "after_sales.decide.approved": { label: "Aprovar solicitação", cls: "sensitive", reversibility: "irreversible",
+    undo: "Não volta para análise nem vira recusa — só “concluída”. Os efeitos (cancelar, devolver, estornar) continuam sendo ações separadas.",
+    customer: "Recebe o e-mail de solicitação aprovada.",
+    operation: "Nada é executado sozinho. Cancelamento: a expedição continua retida até executar. Devolução: libera “Autorizar devolução”.", money: "Nenhum direto.", permission: "orders.status" },
+  "after_sales.decide.rejected": { label: "Não aprovar solicitação", cls: "sensitive", reversibility: "irreversible",
+    undo: "Definitivo: a solicitação não volta. Se foi engano, o cliente abre outra.", customer: "Recebe o e-mail de solicitação não aprovada.",
+    operation: "No cancelamento, a retenção da expedição acaba: o pedido pode ser enviado.", money: "Nenhum.", permission: "orders.status" },
+  "after_sales.decide.completed": { label: "Marcar solicitação como concluída", cls: "safe_irreversible", reversibility: "irreversible",
+    undo: "Definitivo: a solicitação não reabre.", customer: "Recebe o e-mail com a conclusão.", operation: "Encerra a solicitação.", money: "Nenhum.", permission: "orders.status" },
+  "return.authorize": { label: "Autorizar devolução", cls: "sensitive", reversibility: "reversible_until", undo: "“Cancelar devolução” até o recebimento.",
+    customer: "Recebe o e-mail de devolução autorizada.", operation: "Cria a devolução com os itens e as quantidades escolhidos. Estoque e dinheiro não mudam.",
+    money: "Nenhum.", permission: "orders.status" },
+  "return.label": { label: "Gerar etiqueta de devolução", cls: "financial", reversibility: "irreversible",
+    undo: "Etiqueta emitida não se cancela por aqui — só na transportadora (e, com ela emitida, a devolução também não se cancela por aqui).",
+    customer: "Recebe o e-mail com a etiqueta.", operation: "A devolução ganha o envio reverso e o rastreio. Repetir não gera outra etiqueta.",
+    money: "A etiqueta pode ser cobrada da loja pela transportadora.", permission: "orders.status" },
+  "return.ship_manual": { label: "Registrar envio manual da devolução", cls: "sensitive", reversibility: "reversible", undo: "Cancele a devolução antes do recebimento.",
+    customer: "Vê o envio da devolução na conta (sem e-mail).", operation: "Com código, a devolução passa a “em retorno”.", money: "Nenhum.", permission: "orders.status" },
+  "return.cancel": { label: "Cancelar devolução", cls: "sensitive", reversibility: "irreversible", undo: "Devolução cancelada não reabre: o cliente abre outra solicitação.",
+    customer: "Nenhum e-mail sai — a conta mostra “Devolução cancelada”: avise pelo atendimento.",
+    operation: "O envio reverso manual é encerrado. Recusado depois do recebimento ou com etiqueta emitida na transportadora.", money: "Nenhum.", permission: "orders.status" },
+  "return.receive": { label: "Registrar recebimento da devolução", cls: "sensitive", reversibility: "irreversible", undo: "O recebimento não volta atrás; diferenças ficam registradas como vieram.",
+    customer: "Recebe o e-mail de devolução recebida.", operation: "Registra a quantidade real de cada item. NÃO repõe estoque nem reembolsa — segue para a inspeção.",
+    money: "Nenhum; a partir daqui o reembolso da devolução fica disponível.", permission: "orders.status" },
+  "return.inspect": { label: "Registrar inspeção", cls: "sensitive", reversibility: "compensable", undo: "Estoque se corrige com movimento novo; a decisão fica no histórico.",
+    customer: "Quando todos os itens tiverem decisão, recebe o e-mail de devolução resolvida.",
+    operation: "“Voltar ao estoque” soma ao estoque vendável na hora; “quarentena” separa para decidir depois; “avariado” fica fora da venda.",
+    money: "Nenhum (o reembolso é ação separada).", permission: "orders.status" },
+  "return.quarantine_release": { label: "Liberar da quarentena para venda", cls: "sensitive", reversibility: "compensable", undo: "Corrija com ajuste de estoque.",
+    customer: "Nada.", operation: "Soma ao estoque vendável.", money: "Nenhum direto.", permission: "inventory.write" },
+  "return.quarantine_discard": { label: "Descartar da quarentena", cls: "sensitive", reversibility: "compensable", undo: "Corrija com ajuste de estoque.",
+    customer: "Nada.", operation: "Fica fora da venda, como perda.", money: "Nenhum direto.", permission: "inventory.write" },
+  // ------------------------------------------------------------------ orçamentos (quotes.service, checkout.placeOrderFromQuote)
+  "quote.edit": { label: "Itens e condições do orçamento", cls: "sensitive", reversibility: "reversible", undo: "Altere de novo, enquanto não for aceito nem convertido.",
+    customer: "Em análise: nada muda para ele. Enviado: vê os valores novos na hora (o frete não muda depois do envio). Aceito: os valores aprovados ficam travados — reabra para mudar.",
+    operation: "Nenhuma.", money: "Define o preço que vale se o orçamento virar pedido.", permission: "quotes.write" },
+  "quote.start": { label: "Começar (ou voltar à) análise", cls: "safe_reversible", reversibility: "reversible", undo: "Siga para enviar, recusar ou expirar.",
+    customer: "Vê a situação “em análise” no site; nenhum e-mail.", operation: "Nenhuma.", money: "Nenhum.", permission: "quotes.write" },
+  "quote.send": { label: "Enviar orçamento ao cliente", cls: "sensitive", reversibility: "irreversible",
+    undo: "Não volta para análise: para mudar, edite (o cliente vê na hora) ou marque como recusado ou expirado.",
+    customer: "Recebe o e-mail com o link do orçamento (sem valores) e pode aprovar pelo site, com o código de acesso, até a validade.",
+    operation: "Exige itens com preço, frete definido e validade futura. O frete trava.", money: "Nenhum até virar pedido.", permission: "quotes.write" },
+  "quote.send_offline": { label: "Enviar orçamento (consulta do site fechada)", cls: "sensitive", reversibility: "irreversible",
+    undo: "Não volta para análise: para mudar, edite ou marque como recusado ou expirado.",
+    customer: "Nenhum e-mail sai: a consulta de orçamentos do site está fechada — combine com o cliente diretamente.",
+    operation: "Exige itens com preço, frete definido e validade futura. O frete trava.", money: "Nenhum até virar pedido.", permission: "quotes.write" },
+  "quote.reject": { label: "Recusar orçamento", cls: "safe_reversible", reversibility: "reversible", undo: "Volte para análise; a recusa antiga fica no histórico.",
+    customer: "Nenhum e-mail; vê a situação no site e não pode mais aprovar.", operation: "Itens e condições não podem mais ser alterados até voltar para análise.", money: "Nenhum.", permission: "quotes.write" },
+  "quote.expire": { label: "Marcar orçamento como expirado", cls: "safe_reversible", reversibility: "reversible", undo: "Volte para análise.",
+    customer: "Nenhum e-mail; não pode mais aprovar.", operation: "Nenhuma.", money: "Nenhum.", permission: "quotes.write" },
+  "quote.reopen": { label: "Reabrir orçamento aceito", cls: "sensitive", reversibility: "compensable", undo: "Reenvie para o cliente aprovar outra vez.",
+    customer: "Perde a aprovação que tinha dado.", operation: "Apaga a foto dos valores aprovados; para virar pedido, envie de novo e o cliente aprova outra vez.", money: "Nenhum.", permission: "quotes.write" },
+  "quote.convert": { label: "Converter orçamento em pedido", cls: "sensitive", reversibility: "compensable", undo: "Cancele o pedido; o orçamento não volta (converter de novo devolve o mesmo pedido).",
+    customer: "Recebe o e-mail de pedido recebido e pode pagar pela página do pedido.",
+    operation: "Cria o pedido “aguardando pagamento” com os valores aprovados e reserva o estoque (a reserva vence no prazo normal). O orçamento vira “convertido”, definitivo.",
+    money: "Nenhum até o pagamento.", permission: "quotes.write" },
+  "quote.whatsapp": { label: "Avisar pelo WhatsApp", cls: "record", reversibility: "none", undo: "O sistema não manda nada: a mensagem é enviada por você, no WhatsApp.",
+    customer: "Abre o WhatsApp com a mensagem pronta para este cliente.", operation: "Nada no sistema.", money: "Nenhum.", permission: "quotes.write" },
+  // ------------------------------------------------------------------ frete, empresa e políticas (shipping-admin, store-settings)
+  "shipping.origin": { label: "Origem e retirada", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo.",
+    customer: "Muda o frete calculado e a opção de retirada no checkout dos próximos pedidos.", operation: "Nenhuma.", money: "O frete cobrado muda nos próximos pedidos.", permission: "settings.write" },
+  "shipping.table": { label: "Faixas da tabela de frete", cls: "financial", reversibility: "reversible", undo: "Remova ou recrie a faixa.",
+    customer: "O valor do frete pela tabela (reserva quando a cotação real falha) muda para essas faixas de CEP e peso.", operation: "Nenhuma.", money: "O frete cobrado muda.", permission: "settings.write" },
+  "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
+    customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
+  "store.company": { label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
+    customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
+    customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  // ------------------------------------------------------------------ acesso (users.service)
+  "access.user_create": { label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
+    customer: "Nada.", operation: "A pessoa entra no painel com os papéis escolhidos, usando a senha provisória mostrada UMA vez, e troca a senha no primeiro acesso.",
+    money: "Conforme os papéis (ex.: estorno só com permissão de estorno).", permission: "users.write" },
+  "access.password_reset": { label: "Gerar nova senha provisória", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta; passe a nova à pessoa por um canal seguro.",
+    customer: "Nada.", operation: "A senha anterior deixa de funcionar na hora; a nova provisória é mostrada uma vez.", money: "Nenhum.", permission: "users.write" },
+  "access.roles": { label: "Alterar papéis", cls: "sensitive", reversibility: "reversible", undo: "Troque de novo.",
+    customer: "Nada.", operation: "Os papéis novos valem a partir da próxima página que a pessoa abrir. Recusado ao tirar o último administrador ou o seu próprio papel de administrador.",
+    money: "Conforme os papéis.", permission: "users.write" },
+  "access.deactivate": { label: "Desativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Reative quando quiser.",
+    customer: "Nada.", operation: "O acesso é encerrado na hora. Recusado para você mesmo e para o último administrador.", money: "Nenhum.", permission: "users.write" },
+  "access.reactivate": { label: "Reativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Desative de novo.",
+    customer: "Nada.", operation: "A pessoa volta a entrar com os papéis que tinha.", money: "Nenhum.", permission: "users.write" },
+  "access.own_password": { label: "Trocar a própria senha", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta.",
+    customer: "Nada.", operation: "Todas as suas sessões, inclusive esta, deixam de valer: você entra de novo com a senha nova.", money: "Nenhum.", permission: "self" },
   "customer.unlock_codes": { label: "Liberar códigos de um e-mail", cls: "sensitive", reversibility: "irreversible",
     undo: "Não há o que desfazer: as tentativas erradas e os códigos apagados não voltam, e o cliente só pede um código novo. Se foi o e-mail errado, nada foi liberado a ninguém (um código novo ainda chega só nesse e-mail).",
     customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
     operation: "Apaga as tentativas erradas e os códigos já enviados desse e-mail. Fica registrado quem liberou.", money: "Nenhum.", permission: "customers.write",
     risk: "Só com pedido do próprio cliente e identidade conferida (ex.: WhatsApp com os dados do pedido)." },
+  // ------------------------------------------------------------------ atendimento (support.service, deliveries.service)
+  "support.reply": { label: "Responder ao cliente", cls: "sensitive", reversibility: "irreversible", undo: "Resposta enviada não se apaga; corrija com outra resposta.",
+    customer: "Vê a resposta na conta e recebe aviso por e-mail (se já abriu o aviso anterior). “Responder e resolver” também resolve o atendimento.",
+    operation: "Não altera pedido, pagamento, devolução nem estoque.", money: "Nenhum.", permission: "support.reply" },
+  "support.resolve": { label: "Marcar atendimento como resolvido", cls: "safe_reversible", reversibility: "reversible", undo: "Reabra quando quiser; o cliente também reabre respondendo.",
+    customer: "Cliente recebe aviso de resolvido por e-mail.", operation: "A conversa sai da fila.", money: "Nenhum.", permission: "support.manage" },
+  "support.status": { label: "Reabrir ou mudar a situação do atendimento", cls: "safe_reversible", reversibility: "reversible", undo: "Mude de novo.",
+    customer: "Nenhum e-mail.", operation: "A conversa volta para a fila (ou fica aguardando a resposta indicada).", money: "Nenhum.", permission: "support.manage" },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
+  "support.resend_email": { label: "Reenviar aviso por e-mail", cls: "safe_irreversible", reversibility: "irreversible", undo: "E-mail enviado não volta; aviso já entregue é recusado (não duplica).",
+    customer: "Recebe de novo o aviso que tinha falhado.", operation: "Fica registrado no histórico de avisos.", money: "Nenhum.", permission: "support.manage" },
+  // ------------------------------------------------------------------ importação e integração (imports.service, marketplace.service)
+  "import.apply": { label: "Aplicar importação de vendas", cls: "financial", reversibility: "reversible_until", undo: "“Desfazer importação”, enquanto nada posterior depender dela.",
+    customer: "Nada.", operation: "Cria as vendas do Mercado Livre no sistema; pedido já importado é pulado; pedido com linha inválida é pulado inteiro. Nada de estoque, produto ou anúncio.",
+    money: "Faturamento, custos, tarifas e lucro do período passam a incluir essas vendas.", permission: "integrations.write" },
+  "import.rollback": { label: "Desfazer importação", cls: "financial", reversibility: "irreversible", undo: "Para voltar, gere a prévia e aplique de novo.",
+    customer: "Nada.", operation: "Remove as vendas criadas por esta importação (recusado se algo posterior depender delas).", money: "As vendas importadas saem dos relatórios.", permission: "integrations.write" },
+  "ml.connect": { label: "Conectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Desconecte quando quiser.",
+    customer: "Nada.", operation: "A loja passa a ler anúncios e pedidos do Mercado Livre com esta conta (token guardado cifrado; só leitura — nada é escrito no canal).", money: "Nenhum.", permission: "integrations.write" },
+  "ml.disconnect": { label: "Desconectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Conecte de novo com um token válido.",
+    customer: "Nada.", operation: "A leitura de anúncios e pedidos para; nada já importado é apagado.", money: "Nenhum.", permission: "integrations.write" },
+  // ------------------------------------------------------------------ busca da loja (search-aliases.service)
+  "search.alias": { label: "Termo de busca da loja", cls: "safe_reversible", reversibility: "reversible", undo: "Desative o termo; o histórico fica e a busca volta a funcionar como antes.",
+    customer: "A busca da loja passa a entender o termo (ou deixa de entender, ao desativar).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;
