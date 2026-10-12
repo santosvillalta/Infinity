@@ -33,7 +33,7 @@ const trivial = (v: string) => new Set(v).size < MIN_DISTINCT_CHARS;
 
 /** Problema do `AUTH_SECRET` para produção (null = serve). Nunca devolve o valor. */
 export function authSecretProblem(raw: string | undefined): string | null {
-  const v = (raw ?? "").trim();   // o app usa o valor sem espaços nas pontas (`config/env.ts`)
+  const v = (raw ?? "").trim();   // `config/env.ts` usa o valor aparado; o Auth.js lê o cru, que nunca é mais fraco que o aparado
   if (!v) return "ausente";
   if (v.length < 32) return "tem menos de 32 caracteres";
   if (PUBLIC_SECRET_MARKERS.some((m) => v.toLowerCase().includes(m))) return "valor de exemplo ou de desenvolvimento (público)";

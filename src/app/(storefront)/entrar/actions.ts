@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { confirmEmail, logInWithPassword, requestPasswordReset, resendConfirmation, resetPassword, signUp } from "@/modules/customers/customer-auth.service";
-import { clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
+import { clearBrowserAccess, clearConfirmationCookie, endCustomerSession, readConfirmationCookie, safeBack, setConfirmationCookie, setCustomerSessionCookie } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
 import { CODE_LOCKED_MESSAGE } from "@/lib/customer-messages";
 import { analyticsContext } from "@/modules/analytics/session";
@@ -72,5 +72,6 @@ export async function resetPasswordAction(input: { email: string; code: string; 
 
 export async function logoutAction() {
   await endCustomerSession();
+  await clearBrowserAccess();   // R-96
   redirect("/");
 }

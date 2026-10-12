@@ -95,7 +95,7 @@ Veredito: **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (comentário no PR #37). D
 | # | Achado | Destino |
 |---|---|---|
 | B1 | sobrava um recálculo do total FORA da trava (pré-checagem do envio): numa corrida recusada, o total guardado ficava com o frete antigo até a próxima abertura; e o teste do A1 esperava nesse recálculo, não no `FOR UPDATE` | **corrigido**: a pré-checagem ficou só de leitura; o teste do A1 passa a esperar na trava da linha (mutação: sem o `FOR UPDATE`, o teste falha — o orçamento chega a "enviado" sem frete) |
-| — | `getQuote` (abrir o orçamento no painel) também recalcula e grava o total fora da trava (anterior a este PR; sem efeito em dinheiro — a conversão recalcula sob trava) | **PR dos baixos** |
+| — | `getQuote` (abrir o orçamento no painel) também recalcula e grava o total fora da trava (anterior a este PR). O PEDIDO não usa esse total (a conversão recalcula sob trava), mas o CLIENTE vê o total gravado do orçamento: numa corrida, um total velho podia ser regravado por cima de uma edição | **corrigido no PR dos baixos (parte 2a), B7**: o `getQuote` só lê (teste) |
 | — | o fuso `-03:00` está fixo (`endOfStoreDay`): seguro sem horário de verão (desde 2019); se voltar, o teste de ida e volta falha e avisa | **limitação aceita**, registrada |
 | B2 | "Salvar condições" na altura do rótulo "Nota interna" no computador | captura conferida e aprovada pela coordenação; ajuste opcional no PR dos baixos |
 | B3 | o E2E alterado nunca rodou (CI parado) | condição do merge: CI verde |

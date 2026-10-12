@@ -1,0 +1,87 @@
+
+Running 7 tests using 1 worker
+
+  x  1 tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas (1.2m)
+  ok 2 tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin (25.7s)
+  ok 3 tests\e2e\orcamento-admin.spec.ts:161:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos (10.8s)
+  ok 4 tests\e2e\orcamento-solicitar.spec.ts:20:5 › entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e edição pela revisão (8.7s)
+  ok 5 tests\e2e\orcamento-solicitar.spec.ts:98:5 › entrada por produto: contexto visível, sem pedir descrição de novo (3.0s)
+  ok 6 tests\e2e\orcamento-solicitar.spec.ts:111:5 › resposta perdida no envio: dados ficam, nova tentativa não duplica o pedido (6.3s)
+  ok 7 tests\e2e\orcamento-solicitar.spec.ts:133:5 › relatos de conserto acima do limite das observações: erro claro antes do envio, nada é apagado (2.8s)
+
+
+  1) tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: expect(locator).toBeVisible()
+
+    Locator: getByText('Código inválido ou expirado.')
+    Expected: visible
+    Received: <element(s) not found>
+    Call log:
+      - locator._expect with timeout 5000ms
+      - waiting for getByText('Código inválido ou expirado.')
+
+
+      70 |     await page.getByLabel("Código de 6 dígitos").fill(code === "000000" ? "111111" : "000000");
+      71 |     await page.getByRole("button", { name: "Ver meus orçamentos" }).click();
+    > 72 |     await expect(page.getByText("Código inválido ou expirado.")).toBeVisible();
+         |                                                                  ^
+      73 |     await page.getByLabel("Código de 6 dígitos").fill(code);
+      74 |     await page.getByRole("button", { name: "Ver meus orçamentos" }).click();
+      75 |     // veio por ?numero=: depois do código, abre direto o orçamento (que o servidor autorizou)
+        at <repo>\tests\e2e\orcamento-acesso.spec.ts:72:66
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    e2e-artifacts\main\results\orcamento-acesso-SEC-01-—--dbc85-ay-clique-duplo-e-duas-abas\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    e2e-artifacts\main\results\orcamento-acesso-SEC-01-—--dbc85-ay-clique-duplo-e-duas-abas\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace e2e-artifacts\main\results\orcamento-acesso-SEC-01-—--dbc85-ay-clique-duplo-e-duas-abas\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas 
+  6 passed (2.3m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts\main\report
+
+
+=== reexecução do orcamento-acesso sozinho (estourou 60 s com o executor de CI local ocupado)
+
+Running 1 test using 1 worker
+
+  ok 1 tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas (29.7s)
+
+  1 passed (31.7s)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts\main\report
+
+
+=== build final (5f68f77 + borda) — orcamento-acesso, orcamento-admin, orcamento-solicitar
+
+Running 7 tests using 1 worker
+
+  ok 1 tests\e2e\orcamento-acesso.spec.ts:36:7 › SEC-01 — acesso público a orçamento › número + e-mail (inclusive o link antigo ?email=) não abrem; código abre só neste navegador; CSRF, replay, clique duplo e duas abas (26.5s)
+  ok 2 tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin (21.5s)
+  ok 3 tests\e2e\orcamento-admin.spec.ts:161:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos (11.2s)
+  ok 4 tests\e2e\orcamento-solicitar.spec.ts:20:5 › entrada sem contexto: hierarquia, etapas, quantidade, voltar/avançar e edição pela revisão (9.6s)
+  ok 5 tests\e2e\orcamento-solicitar.spec.ts:98:5 › entrada por produto: contexto visível, sem pedir descrição de novo (2.6s)
+  ok 6 tests\e2e\orcamento-solicitar.spec.ts:111:5 › resposta perdida no envio: dados ficam, nova tentativa não duplica o pedido (5.9s)
+  ok 7 tests\e2e\orcamento-solicitar.spec.ts:133:5 › relatos de conserto acima do limite das observações: erro claro antes do envio, nada é apagado (2.6s)
+
+  7 passed (1.4m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts\main\report
+

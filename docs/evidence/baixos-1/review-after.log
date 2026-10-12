@@ -1,0 +1,7 @@
+=== tests/db/low-risks-money-access.test.ts (rodada da revisão do PR #51: asserções com a mensagem)
+ ✓ tests/db/low-risks-money-access.test.ts (5 tests) 6514ms
+   ✓ R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam 515ms
+   ✓ R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sem corrida: cancelar com a sessão já aberta continua como antes (pede o fim da vigência e cancela o pedido) 453ms
+   ✓ R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa 675ms
+   ✓ R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa 492ms
+      Tests  5 passed (5)
