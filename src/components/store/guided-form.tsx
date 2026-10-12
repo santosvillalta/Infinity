@@ -9,6 +9,30 @@ import { ArrowLeft, ArrowRight, Check, Pencil } from "lucide-react";
 export const FIELD = "mt-1.5 h-12 scroll-mt-40 scroll-mb-8 w-full rounded-xl border border-st-line bg-st-surface px-3.5 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink aria-[invalid=true]:border-amber-600";
 export const TEXTAREA = "mt-1.5 w-full scroll-mt-40 scroll-mb-8 rounded-xl border border-st-line bg-st-surface px-3.5 py-3 text-[0.95rem] outline-none transition-colors placeholder:text-st-muted focus:border-st-ink";
 export const STEP_TITLE = "text-2xl font-semibold tracking-tight outline-none sm:text-[1.75rem]";
+export const ALERT_BOX = "rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200";
+/** Aviso curto junto do botão de enviar quando há campos com erro. */
+export const FIELDS_NOTICE = "Confira os campos destacados acima.";
+
+/**
+ * Erro ao enviar (bug da demonstração no /manutencao: o erro aparecia fora da tela de quem estava no botão): leva a pessoa
+ * até ele — o 1º campo inválido (`aria-invalid`) ou, sem campo, o aviso geral (`data-form-error`). Rola até o centro da
+ * tela e põe o foco (o leitor de tela lê o erro associado). Chamar DEPOIS de renderizado (efeito), não no clique.
+ */
+export function revealFirstError(root: ParentNode | null | undefined): HTMLElement | null {
+  const el = root?.querySelector<HTMLElement>("[aria-invalid='true']") ?? root?.querySelector<HTMLElement>("[data-form-error]") ?? null;
+  if (!el) return null;
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  el.focus({ preventScroll: true });
+  return el;
+}
+
+/** Junto do botão de enviar: o erro geral (alerta que recebe o foco) ou, com campos inválidos, o aviso curto. */
+export function SubmitFeedback({ error, fieldsInvalid, className = "" }: { error: string | null; fieldsInvalid: boolean; className?: string }) {
+  if (error) return <p role="alert" tabIndex={-1} data-form-error className={`${ALERT_BOX} scroll-mt-40 outline-none ${className}`}>{error}</p>;
+  if (fieldsInvalid) return <p className={`text-sm font-medium text-amber-700 dark:text-amber-300 ${className}`}>{FIELDS_NOTICE}</p>;
+  return null;
+}
 
 /** Etapas: a atual, as já visitadas (clicáveis) e as futuras (desabilitadas). */
 export function StepProgress({ steps, step, visited, onGo, label, locked }: { steps: readonly { n: number; label: string }[]; step: number; visited: number; onGo: (n: number) => void; label: string; locked?: boolean }) {
