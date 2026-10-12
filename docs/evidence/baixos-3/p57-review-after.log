@@ -1,0 +1,501 @@
+=== revisão do PR #57: depois das correções (MÉDIA-1, BAIXA-1/2/3/4/6/7) — base main ca4462a
+=== typecheck: exit 0; eslint dos arquivos alterados: exit 0; build de produção: Compiled successfully
+=== achado na captura: o painel de impacto do pós-venda dizia 'No financeiro: Nenhum: o pedido não foi pago.' — teste antes (abaixo) e texto do catálogo corrigido:
+       × pós-venda — o painel de impacto do "Executar cancelamento" (achado na captura da revisão do #57) > "No financeiro" não diz mais só "Nenhum: o pedido não foi pago": avisa que a cobrança retida (se houver) não é devolvida por este botão 15ms
+         → expected 'Nenhum: o pedido não foi pago.' not to be 'Nenhum: o pedido não foi pago.' // Object.is equality
+          Tests  1 failed | 4 passed (5)
+=== um arquivo por vez (banco infinity_review_test), --testTimeout=30000 --hookTimeout=60000
+=== config/__tests__/held-charge-cancel-texts.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/held-charge-cancel-texts.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts (5 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  19:33:46
+   Duration  1.75s (transform 135ms, setup 44ms, collect 204ms, tests 5ms, environment 0ms, prepare 1.01s)
+
+=== exit 0 config/__tests__/held-charge-cancel-texts.test.ts
+=== src/modules/orders/__tests__/next-step-page.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/orders/__tests__/next-step-page.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts (6 tests) 652ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:33:49
+   Duration  1.26s (transform 132ms, setup 36ms, collect 133ms, tests 652ms, environment 0ms, prepare 159ms)
+
+=== exit 0 src/modules/orders/__tests__/next-step-page.test.ts
+=== src/modules/orders/__tests__/next-step.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/orders/__tests__/next-step.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/modules/orders/__tests__/next-step.test.ts (11 tests) 7ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:33:52
+   Duration  623ms (transform 67ms, setup 39ms, collect 108ms, tests 7ms, environment 0ms, prepare 176ms)
+
+=== exit 0 src/modules/orders/__tests__/next-step.test.ts
+=== config/__tests__/checkout-session-panel.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/checkout-session-panel.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/checkout-session-panel.test.ts (4 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:33:55
+   Duration  594ms (transform 51ms, setup 44ms, collect 56ms, tests 3ms, environment 0ms, prepare 198ms)
+
+=== exit 0 config/__tests__/checkout-session-panel.test.ts
+=== tests/db/order-next-step-money.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/order-next-step-money.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `55P03`. Message: `ERROR: canceling statement due to lock timeout`
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — aprovada
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7 cancelado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — concluída
+
+ ✓ tests/db/order-next-step-money.test.ts (7 tests) 11285ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento' 647ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira 724ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar' 687ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela 719ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos 633ms
+   ✓ baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois 3582ms
+   ✓ baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir 660ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  19:33:57
+   Duration  16.02s (transform 1.20s, setup 39ms, collect 4.20s, tests 11.28s, environment 0ms, prepare 182ms)
+
+=== exit 0 tests/db/order-next-step-money.test.ts
+=== tests/db/after-sales.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/after-sales.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/after-sales.test.ts (10 tests) 8707ms
+   ✓ 24B.3 — cancelamento solicitado > cria para análise, SEM mexer em pedido, pagamento, envio ou estoque; e-mail uma vez; auditado 442ms
+   ✓ 24B.3 — cancelamento solicitado > clique duplo / envios simultâneos → UMA solicitação 321ms
+   ✓ 24B.3 — cancelamento solicitado > pedido já postado/entregue não permite pedir cancelamento 422ms
+   ✓ 24B.3 — cancelamento solicitado > concorrência com a expedição: nunca nasce solicitação de cancelamento DEPOIS de o pedido ser postado 1438ms
+   ✓ 24B.3 — devolução solicitada > só depois de entregue; nenhum estoque volta; nenhum estorno; pedido de outra pessoa recusado 1085ms
+   ✓ 24B.3 — painel e histórico > transições válidas, concorrência otimista, auditoria com antes/depois; leitor não decide; cliente não vê nota interna 362ms
+   ✓ 24B.3 — painel e histórico > falha de e-mail não desfaz a solicitação nem a decisão; nada de PII/texto do cliente no console 337ms
+   ✓ 24B.3 — visão do cliente > card traz a solicitação ativa sem N+1; detalhe traz elegibilidade, próxima informação e rastreio real 734ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:34:15
+   Duration  13.07s (transform 1.23s, setup 41ms, collect 3.80s, tests 8.71s, environment 0ms, prepare 189ms)
+
+=== exit 0 tests/db/after-sales.test.ts
+=== tests/db/checkout-pro-a10.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/checkout-pro-a10.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 2: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 4: reembolso concluído
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — solicitação recebida
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — aprovada
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 8: cancelamento — concluída
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/checkout-pro-a10.test.ts > A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5
+[e-mail:dev] para=gil.cpa10@exemplo.com assunto=Pedido 9: reembolso iniciado
+
+ ✓ tests/db/checkout-pro-a10.test.ts (11 tests) 9136ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > pedido, pagamento, devolução e modo manual: recusados ANTES de qualquer consulta/POST, nada gravado 583ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > cancelamento aprovado de pedido pago (pós-venda): 'executar' recusa o estorno; nada enviado 567ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > revisão de a89c0e1 — corrida no modo MANUAL: a cobrança do Checkout Pro é aprovada ENTRE a pré-checagem e a transação → a barreira sob trava recusa; nada gravado 536ms
+   ✓ A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor recusa > reversão DELIBERADA (canal 'infinity'): o caminho de estorno pela Infinity continua existindo 623ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > estorno PARCIAL no painel → linha 'feito no Mercado Pago' pela notificação; pagamento parcialmente estornado; pedido segue pago; estoque intacto 614ms
+   ✓ A-10.2/3 — estornos feitos no Mercado Pago: linha automática e motivo opcional > motivo opcional: auditado, editável, apagável; exige permissão; NÃO muda valor, status nem o limite 643ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > pagamento estornado, pedido estornado, estoque devolvido (não expedido); linha automática; nenhum POST 766ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > cancelamento aprovado + estorno total no painel: pedido estornado; a solicitação NÃO se conclui sozinha (R-38) e a equipe a conclui 799ms
+   ✓ A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Mercado Pago real) > estorno `unknown` antigo (antes do A-10) + estorno total no painel: continua reservado e encerrável só pela ação do A-5 709ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:34:29
+   Duration  13.85s (transform 1.07s, setup 37ms, collect 4.20s, tests 9.14s, environment 0ms, prepare 177ms)
+
+=== exit 0 tests/db/checkout-pro-a10.test.ts
+=== tests/db/r89-no-second-charge.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r89-no-second-charge.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "in_mediation" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "charged_back" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "authorized" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "refunded" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança DIRETA (R-37, legado) viva com o Checkout Pro ligado → em andamento: nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > sessão FALHA que foi cobrada (failed_but_charged) → em andamento, com a auditoria; nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 15 recebido
+
+ ✓ tests/db/r89-no-second-charge.test.ts (15 tests) 8896ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 572ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 428ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 352ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix") 499ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 464ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 449ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 362ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta 463ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "in_mediation" no Mercado Pago → continua retida (lado seguro), sem link 346ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "charged_back" no Mercado Pago → continua retida (lado seguro), sem link 363ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "authorized" no Mercado Pago → continua retida (lado seguro), sem link 335ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "refunded" no Mercado Pago → continua retida (lado seguro), sem link 352ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link 326ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > sessão FALHA que foi cobrada (failed_but_charged) → em andamento, com a auditoria; nenhuma sessão nova, nenhum link 384ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  19:34:45
+   Duration  12.68s (transform 991ms, setup 37ms, collect 3.29s, tests 8.90s, environment 0ms, prepare 172ms)
+
+=== exit 0 tests/db/r89-no-second-charge.test.ts
+=== tests/db/orders.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/orders.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU
+[e-mail:dev] para=lista2@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão
+[e-mail:dev] para=detalhe@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão
+[e-mail:dev] para=detalhe@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status
+[e-mail:dev] para=fluxo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status
+[e-mail:dev] para=fluxo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > transição inválida a partir de pedido não pago é recusada
+[e-mail:dev] para=naopago@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=envio@exemplo.com assunto=Pedido 6 entregue
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
+[e-mail:dev] para=semexpedir@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno
+[e-mail:dev] para=email@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > falha no envio de e-mail não derruba a operação nem marca como enviado
+[e-mail:dev] para=falhaemail@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp)
+[e-mail:dev] para=fiscal-config-no-ar@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp)
+[e-mail:dev] para=fiscal-config-fora@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=cancelar@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=cancelar@exemplo.com assunto=Pedido 12 cancelado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 13: reembolso iniciado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 13: reembolso concluído
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=estornar@exemplo.com assunto=Pedido 13 estornado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente
+[e-mail:dev] para=semestorno@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente
+[e-mail:dev] para=nota@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente
+[e-mail:dev] para=nota@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos
+[e-mail:dev] para=meus@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos
+[e-mail:dev] para=meus@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou
+[e-mail:dev] para=rastreio@exemplo.com assunto=Pedido 17 enviado
+
+ ✓ tests/db/orders.test.ts (12 tests) 9765ms
+   ✓ Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU 755ms
+   ✓ Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão 381ms
+   ✓ Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status 390ms
+   ✓ Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado 719ms
+   ✓ Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno 488ms
+   ✓ Etapa 15 — pedidos > falha no envio de e-mail não derruba a operação nem marca como enviado 369ms
+   ✓ Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp) 487ms
+   ✓ Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente 1243ms
+   ✓ Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente 400ms
+   ✓ Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos 491ms
+   ✓ Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou 521ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:34:59
+   Duration  13.43s (transform 945ms, setup 36ms, collect 3.21s, tests 9.77s, environment 0ms, prepare 162ms)
+
+=== exit 0 tests/db/orders.test.ts
+=== DONE
+
+=== navegador (build de produção):
+3-posvenda-executar-cancelamento-com-retida (#29): Cancelar o pedido (ainda não pago) › Cancela a cobrança pendente e libera a reserva de estoque. O que muda Antes Depois Pedido Aguardando pagamento Cancelado Solicitação Aprovada Concluída Sensível Compensável (corrige com outro lançamento) Para o cliente: Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer. Na operação: Libera a reserva de estoque (mercadoria não saiu). No financeiro: Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão). Como desfazer: O pedido cancelado não volta (o cliente já foi avisado e a cobrança foi cancelada no gateway). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo. Há uma cobrança retida deste pedido no Mercado Pago (veja o bloco do Mercado Pago no pedido): cancelar não devolve esse dinheiro. Aprovada: o cliente pagou — devolva pelo painel do Mercado Pago (o e-mail de cancelamento avisa que o estorno é feito pelo mesmo meio). Pendente: cancele-a no Mercado Pago. Em disputa: confira antes de devolver. Entendi o que vai mudar Cancelar pedido
+4-posvenda-executar-cancelamento-sem-retida (#30): Cancelar o pedido (ainda não pago) › Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro. O que muda Antes Depois Pedido Aguardando pagamento Cancelado Solicitação Aprovada Concluída Sensível Compensável (corrige com outro lançamento) Para o cliente: Recebe o aviso de pedido cancelado; a cobrança Pix/boleto em aberto deixa de valer. Na operação: Libera a reserva de estoque (mercadoria não saiu). No financeiro: Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão). Como desfazer: O pedido cancelado não volta (o cliente já foi avisado e a cobrança foi cancelada no gateway). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo. Entendi o que vai mudar Cancelar pedido
+1 (#31): Cancelar = desistir do pedido e liberar a reserva de estoque. Há uma cobrança retida deste pedido no Mercado Pago (veja o bloco do Mercado Pago no pedido): cancelar não devolve esse dinheiro. Aprovada: o cliente pagou — devolva pelo painel do Mercado Pago (o e-mail de cancelamento avisa que o estorno é feito pelo mesmo meio). Pendente: cancele-a no Mercado Pago. Em disputa: confira antes de devolver. Motivo do cancelamento Cancelar pedido

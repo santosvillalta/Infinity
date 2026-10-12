@@ -1,0 +1,266 @@
+=== config/__tests__/compose-prod.test.ts (antes)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/compose-prod.test.ts
+◇ injected env (6) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ config/__tests__/compose-prod.test.ts (2 tests | 2 failed) 12ms
+   × R-98 — docker-compose.prod.yml > app espera o migrate terminar com sucesso e o banco saudável 10ms
+     → expected '    build: { context: ., target: app,…' to match /depends_on:[\s\S]*migrate:\s*\{\s*con…/
+   × R-98 — docker-compose.prod.yml > worker espera o migrate terminar com sucesso e o banco saudável 1ms
+     → expected '    build: { context: ., target: tool…' to match /depends_on:[\s\S]*migrate:\s*\{\s*con…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > app espera o migrate terminar com sucesso e o banco saudável
+AssertionError: expected '    build: { context: ., target: app,…' to match /depends_on:[\s\S]*migrate:\s*\{\s*con…/
+
+- Expected: 
+/depends_on:[\s\S]*migrate:\s*\{\s*condition:\s*service_completed_successfully\s*\}/
+
++ Received: 
+"    build: { context: ., target: app, args: { NEXT_PUBLIC_SITE_URL: \"${NEXT_PUBLIC_SITE_URL:?defina o domínio público (A6)}\" } }
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    environment: { UPLOAD_DIR: /data/uploads, PRIVATE_UPLOAD_DIR: /data/private }
+    depends_on: { db: { condition: service_healthy } }
+    # imagens públicas e anexos PRIVADOS de clientes (fotos de manutenção) persistem entre deploys (instância única)
+    volumes: [\"uploads:/data/uploads\", \"private:/data/private\"]
+    ports: [\"127.0.0.1:3000:3000\"]        # exposto só ao proxy HTTPS da máquina
+    stop_grace_period: 30s
+
+"
+
+ ❯ config/__tests__/compose-prod.test.ts:20:17
+     18|     it(`${service} espera o migrate terminar com sucesso e o banco sau…
+     19|       const b = block(service);
+     20|       expect(b).toMatch(/depends_on:[\s\S]*migrate:\s*\{\s*condition:\…
+       |                 ^
+     21|       expect(b).toMatch(/depends_on:[\s\S]*db:\s*\{\s*condition:\s*ser…
+     22|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > worker espera o migrate terminar com sucesso e o banco saudável
+AssertionError: expected '    build: { context: ., target: tool…' to match /depends_on:[\s\S]*migrate:\s*\{\s*con…/
+
+- Expected: 
+/depends_on:[\s\S]*migrate:\s*\{\s*condition:\s*service_completed_successfully\s*\}/
+
++ Received: 
+"    build: { context: ., target: tools }
+    restart: unless-stopped
+    init: true
+    env_file: .env.production
+    depends_on: { db: { condition: service_healthy } }
+    command: [\"pnpm\", \"jobs:run\"]
+    stop_grace_period: 60s
+
+"
+
+ ❯ config/__tests__/compose-prod.test.ts:20:17
+     18|     it(`${service} espera o migrate terminar com sucesso e o banco sau…
+     19|       const b = block(service);
+     20|       expect(b).toMatch(/depends_on:[\s\S]*migrate:\s*\{\s*condition:\…
+       |                 ^
+     21|       expect(b).toMatch(/depends_on:[\s\S]*db:\s*\{\s*condition:\s*ser…
+     22|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  07:52:08
+   Duration  2.37s (transform 85ms, setup 65ms, collect 70ms, tests 12ms, environment 0ms, prepare 1.29s)
+
+=== tests/db/low-risks-money-access.test.ts (antes)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/low-risks-money-access.test.ts
+◇ injected env (6) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/low-risks-money-access.test.ts (5 tests | 5 failed) 5784ms
+   × R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam 12ms
+     → Pay.setCancelOrderBarrierForTests is not a function
+   × R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sem corrida: cancelar com a sessão já aberta continua como antes (pede o fim da vigência e cancela o pedido) 1ms
+     → Pay.setCancelOrderBarrierForTests is not a function
+   × R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa 1ms
+     → Pay.setCancelOrderBarrierForTests is not a function
+   × R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa 1ms
+     → Pay.setCancelOrderBarrierForTests is not a function
+   × R-96 — "Sair" apaga as permissões deste navegador > sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco) 1ms
+     → Pay.setCancelOrderBarrierForTests is not a function
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts [ tests/db/low-risks-money-access.test.ts ]
+TypeError: Pay.setCancelOrderBarrierForTests is not a function
+ ❯ tests/db/low-risks-money-access.test.ts:55:7
+     53| afterAll(async () => {
+     54|   CS.setCheckoutProForTests({ gateway: null, env: null, observed: null…
+     55|   Pay.setCancelOrderBarrierForTests(null);
+       |       ^
+     56|   await truncateAll(); await db.$disconnect();
+     57| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts > R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam
+ FAIL  tests/db/low-risks-money-access.test.ts > R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sem corrida: cancelar com a sessão já aberta continua como antes (pede o fim da vigência e cancela o pedido)
+ FAIL  tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa
+ FAIL  tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa
+ FAIL  tests/db/low-risks-money-access.test.ts > R-96 — "Sair" apaga as permissões deste navegador > sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco)
+TypeError: Pay.setCancelOrderBarrierForTests is not a function
+ ❯ tests/db/low-risks-money-access.test.ts:50:91
+     48|   fake = new FakeCheckoutPro();
+     49|   CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_OB…
+     50|   Pay.setGatewayForTests(new RefundMP()); Pay.setCheckoutProObservable…
+       |                                                                                           ^
+     51|   jar.clear();
+     52| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  07:52:12
+   Duration  11.97s (transform 1.51s, setup 44ms, collect 5.53s, tests 5.78s, environment 0ms, prepare 209ms)
+
+=== tests/db/low-risks-money-access.test.ts (antes — com o ponto de pausa de teste já presente, sem as correções)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/low-risks-money-access.test.ts
+◇ injected env (6) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/low-risks-money-access.test.ts > R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam
+[e-mail:dev] para=baixos.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/low-risks-money-access.test.ts > R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sem corrida: cancelar com a sessão já aberta continua como antes (pede o fim da vigência e cancela o pedido)
+[e-mail:dev] para=baixos.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa
+[e-mail:dev] para=baixos.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa
+[e-mail:dev] para=baixos.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/low-risks-money-access.test.ts > R-96 — "Sair" apaga as permissões deste navegador > sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco)
+[e-mail:dev] para=baixos.cliente@exemplo.com assunto=Pedido 5 recebido
+
+ ❯ tests/db/low-risks-money-access.test.ts (5 tests | 4 failed) 10167ms
+   × R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam 953ms
+     → promise resolved "undefined" instead of rejecting
+   ✓ R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sem corrida: cancelar com a sessão já aberta continua como antes (pede o fim da vigência e cancela o pedido) 850ms
+   × R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa 786ms
+     → promise resolved "{ accepted: true, …(4) }" instead of rejecting
+   × R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa 570ms
+     → promise resolved "{ accepted: true, …(3) }" instead of rejecting
+   × R-96 — "Sair" apaga as permissões deste navegador > sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco) 442ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts > R-91 — cancelar o pedido × abrir o Checkout Pro no meio > sessão aberta ENTRE a leitura e a transação do cancelamento → o cancelamento é recusado; pedido e sessão ficam como estavam
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/low-risks-money-access.test.ts:64:72
+     62|     let opened: string | null = null;
+     63|     Pay.setCancelOrderBarrierForTests(async () => { opened = (await CS…
+     64|     await expect(Pay.cancelOrderPayment(admin, o.orderId, "teste R-91"…
+       |                                                                        ^
+     65|     expect(opened).toBeTruthy();
+     66|     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (a) cobrança LIGADA e gateway do Checkout Pro indisponível → erro (o Mercado Pago reenvia) e a inbox fica SEM processedAt; com o gateway de volta, o reenvio processa
+AssertionError: promise resolved "{ accepted: true, …(4) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "accepted": true,
++   "duplicated": false,
++   "httpStatus": 200,
++   "processed": false,
++   "reason": "not_configured",
++ }
+
+ ❯ tests/db/low-risks-money-access.test.ts:84:29
+     82|     // credencial trocada/ausente: sem gateway utilizável (contrato K1…
+     83|     CS.setCheckoutProForTests({ gateway: null, env: ON, observed: SIM_…
+     84|     await expect(webhook(id)).rejects.toThrow();
+       |                             ^
+     85|     expect((await inbox(id)).at(-1)).toMatchObject({ processedAt: null…
+     86|     CS.setCheckoutProForTests({ gateway: fake, env: ON, observed: SIM_…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts > R-92 — notificação do Mercado Pago não é consumida sem efeito > (b) merchant order com UMA cobrança fora do ar na consulta → erro e SEM processedAt (antes: "processada"); depois, processa
+AssertionError: promise resolved "{ accepted: true, …(3) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "accepted": true,
++   "duplicated": false,
++   "httpStatus": 200,
++   "processed": true,
++ }
+
+ ❯ tests/db/low-risks-money-access.test.ts:97:49
+     95|     const moId = fake.charges.get(id)!.merchantOrderId!;
+     96|     fake.chargeGetDown.add(id);
+     97|     await expect(webhook(moId, "merchant_order")).rejects.toThrow();
+       |                                                 ^
+     98|     expect((await inbox(moId)).at(-1)).toMatchObject({ processedAt: nu…
+     99|     fake.chargeGetDown.delete(id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/low-risks-money-access.test.ts > R-96 — "Sair" apaga as permissões deste navegador > sair apaga a permissão de pedidos e revoga a sessão de consulta de orçamentos (que deixa de valer no banco)
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/low-risks-money-access.test.ts:112:36
+    110|     jar.set(ORDERS_COOKIE, addOwnedOrder(undefined, o.orderId)); jar.s…
+    111|     await expect(logoutAction()).rejects.toThrow(/NEXT_REDIRECT/);
+    112|     expect(jar.has(ORDERS_COOKIE)).toBe(false);
+       |                                    ^
+    113|     expect(jar.has(QUOTE_VIEWER_COOKIE)).toBe(false);
+    114|     expect(jar.has(customerAccount.session.cookie)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  07:52:42
+   Duration  16.23s (transform 2.09s, setup 60ms, collect 5.21s, tests 10.17s, environment 0ms, prepare 345ms)
+

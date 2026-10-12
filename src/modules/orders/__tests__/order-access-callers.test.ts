@@ -61,7 +61,8 @@ describe("R-71 — quem pode emitir permissão de pedido", () => {
     expect(runtimeExports(text(CHECKOUT))).toEqual(["checkoutReviewAction", "checkoutShippingAction", "placeOrderAction"]);
     expect(runtimeExports(text(LOOKUP))).toEqual(["requestOrderCodeAction", "verifyOrderCodeAction"]);
     // o `sign` local de order-access assina sem citar addOwnedOrder nem accessGrantMac: função exportada nova muda esta lista
-    expect(runtimeExports(text("src/modules/orders/order-access.ts"))).toEqual(["ORDERS_COOKIE", "addOwnedOrder", "canAccessOrder", "ordersCookieOptions", "parseOwnedOrders"]);
+    // `grantsOrderCookie` (revisão do PR dos baixos, achado 6): decisão PURA de quando emitir — não assina nem lê o segredo
+    expect(runtimeExports(text("src/modules/orders/order-access.ts"))).toEqual(["ORDERS_COOKIE", "addOwnedOrder", "canAccessOrder", "grantsOrderCookie", "ordersCookieOptions", "parseOwnedOrders"]);
   });
 
   it("ninguém assina permissão por fora: accessGrantMac e o segredo do servidor só nos módulos de permissão e de código", () => {

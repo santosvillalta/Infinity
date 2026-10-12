@@ -12,8 +12,9 @@
   (`PRODUCT_THUMB_SELECT` + `toThumb`): foto principal ATUAL do produto (senão a de menor ordem); sem foto, ou se ela não
   carregar, a ilustração da peça pela categoria (a mesma da loja).
 - **Dados:** a foto vem no MESMO `select` dos pedidos do cliente (`customer-account.service.ts`), sem consulta por item. O
-  DTO ganha só `thumb: { url, categoryName }` por item; **nenhum campo de id (do produto ou da imagem) é lido nem sai** (a
-  área do cliente continua sem campos de id internos). A **URL** da foto é a pública da vitrine
+  DTO ganha só `thumb: { url, categoryName }` por item; **nenhum campo de id do produto ou da imagem é lido nem sai** (o
+  detalhe do pedido continua com os ids que já tinha, como o do próprio pedido e os de documentos e fotos da conta —
+  baixos parte 3, BAIXA-D da conferência). A **URL** da foto é a pública da vitrine
   (`/uploads/products/<produto>/<arquivo>`): ela contém o caminho em que a foto foi gravada, como na loja, e não acrescenta
   nada ao que qualquer visitante já vê. Esconder também esse caminho exigiria uma rota opaca de foto (fora deste PR).
 - O pedido guarda nome, SKU e preço da venda, não a imagem: se a foto do produto mudar, o pedido mostra a nova. Nada aqui
@@ -75,8 +76,8 @@ regra do projeto: cobrança ou estorno desconhecido nunca vira "ainda não pagou
 
 ### BAIXA-1 — URL da foto
 O texto da seção 1 e o comentário do serviço diziam que "o id do produto não sai"; vale para os **campos**, não para a URL
-pública da foto. Texto corrigido; o teste passa a usar a forma real da URL e confere as **chaves** do DTO (nenhuma chave
-`id`, `productId` ou `imageId`), não a ausência do id como texto.
+pública da foto. Texto corrigido; o teste passa a usar a forma real da URL e confere as **chaves** do `thumb` (só `url` e
+`categoryName`: nenhum campo de id do produto ou da imagem), não a ausência do id como texto.
 
 ### BAIXA-3 — o botão parecia executar, mas só leva à seção
 - O botão ganha nome acessível "<próxima ação> — ir para a seção “<seção>”" (o texto visível continua no começo do nome).
@@ -123,8 +124,13 @@ Reverter o commit da correção (volta ao estado anterior do PR) ou o PR inteiro
 - **Acesso de outra pessoa:** o filtro pelo dono (`customerId`) não mudou; pedido de outra pessoa continua inacessível
   (teste).
 - **Clique duplo / resposta perdida / concorrência:** não se aplicam — nada é gravado. O botão do topo é um link interno.
-- **Estado de pagamento ou estorno desconhecido, cobrança retida ou em disputa:** o topo nunca sugere aguardar, preparar,
-  expedir ou cobrar; manda conferir (seção 3).
+- **Estado de pagamento ou estorno desconhecido, cobrança retida ou em disputa:** o topo nunca sugere cobrar; com cobrança
+  retida, disputa, pagamento sem resultado confirmado ou estorno sem confirmação, manda conferir (seção 3). **Dois casos
+  ainda caem no texto normal** (baixos parte 3, BAIXA-C da conferência; nenhum move dinheiro errado):
+  - sessão do Checkout Pro `unknown`/`creating` no pedido aguardando: "Aguardar pagamento", sem botão (o serviço recusa
+    cancelar e o bloco do Mercado Pago manda verificar);
+  - estorno parcial `processing` há menos de 10 min: "Separar e preparar" (o valor está reservado e o serviço permite
+    preparar; depois de 10 min ele conta como "sem confirmação").
 
 ## Testes
 - `tests/db/account-order-photos.test.ts` (escrito antes, falhava): foto principal na lista, em Minha conta e no detalhe;

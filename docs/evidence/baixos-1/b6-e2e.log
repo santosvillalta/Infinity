@@ -1,0 +1,37 @@
+=== E2E (build de produção local, porta 3241, suíte main): checkout, checkout-endereco, checkout-pro, conta, pos-compra — código em 088d24e
+
+Running 26 tests using 1 worker
+
+  ok 1 tests\e2e\checkout.spec.ts:36:7 › 24B.1 — carrinho (desktop) › vazio: mensagem útil, ver produtos, busca e atalho discreto para ajuda (1.8s)
+  ok 2 tests\e2e\checkout.spec.ts:44:7 › 24B.1 — carrinho (desktop) › A+C) 1 produto em pack: pacotes × total físico, sem 'Quantidade: 2' ambíguo (4.3s)
+  ok 3 tests\e2e\checkout.spec.ts:55:7 › 24B.1 — carrinho (desktop) › B+D) vários produtos; + / digitar mudam a quantidade pelo servidor; estoque insuficiente explica na linha; remover (9.5s)
+  ok 4 tests\e2e\checkout.spec.ts:74:7 › 24B.1 — checkout (desktop) › E) etapas: erros por campo com foco; voltar não apaga; revisão com valores do servidor e políticas (7.4s)
+  ok 5 tests\e2e\checkout.spec.ts:92:7 › 24B.1 — checkout (desktop) › G) CEP sem tabela: só aparece o que a integração devolve — nada vira 'grátis' por falta de cotação (4.3s)
+  ok 6 tests\e2e\checkout.spec.ts:108:7 › 24B.1 — checkout (desktop) › H) duplo clique em Finalizar cria UM pedido; recarregar a confirmação não duplica (6.0s)
+  ok 7 tests\e2e\checkout.spec.ts:128:7 › 24B.1 — checkout (desktop) › I) R-71: o link do pedido com cookie FABRICADO (só o UUID) não abre o pedido; o cookie emitido no checkout abre (11.0s)
+  ok 8 tests\e2e\checkout.spec.ts:152:7 › 24B.1 — celular › F) carrinho com barra de total; checkout com resumo compacto e total visível; 320 px sem overflow (7.8s)
+  ok 9 tests\e2e\checkout.spec.ts:178:9 › modo foco do checkout (desktop) › cabeçalho só com a marca e 'Compra segura'; rodapé curto em nova aba; fora do checkout tudo volta (4.5s)
+  ok 10 tests\e2e\checkout.spec.ts:178:9 › modo foco do checkout (celular) › cabeçalho só com a marca e 'Compra segura'; rodapé curto em nova aba; fora do checkout tudo volta (4.4s)
+  ok 11 tests\e2e\conta.spec.ts:77:7 › conta — desktop › A+B) visitante compra sem conta → confirmação explica o acompanhamento → cria conta depois e o pedido aparece MARCADO (7.9s)
+  ok 12 tests\e2e\conta.spec.ts:99:7 › conta — desktop › consulta sem conta: número + e-mail → código → pedido (e-mail sozinho não abre) (9.9s)
+  ok 13 tests\e2e\conta.spec.ts:117:7 › conta — desktop › C+D) cliente entra; conta sem pedidos mostra estado vazio útil (3.3s)
+  ok 14 tests\e2e\conta.spec.ts:130:7 › conta — desktop › E+F+H+I) vários pedidos em cards; detalhe com etapas, histórico real, itens, endereço e documentos (7.1s)
+  ok 15 tests\e2e\conta.spec.ts:164:7 › conta — desktop › G) cliente não abre pedido de outro cliente (número, UUID) nem o painel (4.7s)
+  ok 16 tests\e2e\conta.spec.ts:183:7 › conta — senha (cenários A–J da prévia) › criar conta → confirmar e-mail → entrar/errar senha → esqueci → redefinir → nova vale, antiga não → trocar logado → sair e entrar (21.7s)
+  ok 17 tests\e2e\conta.spec.ts:255:7 › conta — senha (cenários A–J da prévia) › checkout: 'Entrar ou criar conta' leva ao login com senha e volta ao checkout; comprar sem conta continua (3.6s)
+  ok 18 tests\e2e\conta.spec.ts:271:7 › conta — sessão e CSRF (verificação final) › cookie da conta: httpOnly, SameSite=Lax, path /, com validade; distinto do cookie do painel (1.7s)
+  ok 19 tests\e2e\conta.spec.ts:281:7 › conta — sessão e CSRF (verificação final) › CSRF: a ação real 'remover endereço' com Origin de outro site é abortada; da mesma origem funciona (9.2s)
+  ok 20 tests\e2e\conta.spec.ts:318:7 › conta — celular › J) conta, lista e detalhe sem overflow em 390 e 320; ações tocáveis (5.7s)
+  ok 21 tests\e2e\conta.spec.ts:330:7 › conta — celular › telas de entrar/criar conta/recuperar sem overflow em 390 e 320; campos e botões tocáveis (5.3s)
+  ok 22 tests\e2e\pos-compra.spec.ts:57:7 › pós-compra — cliente › lista: cards entendidos em segundos (situação, pagamento, envio, itens, total, solicitação, ação certa) (7.0s)
+  ok 23 tests\e2e\pos-compra.spec.ts:71:7 › pós-compra — cliente › detalhes: aguardando pagamento, enviado com rastreio, enviado sem rastreio, entregue com documento — nada inventado (8.4s)
+  ok 24 tests\e2e\pos-compra.spec.ts:102:7 › pós-compra — cliente › solicitações: em análise visível sem nota interna; nova solicitação de cancelamento (clique duplo = uma); suporte contextual (13.0s)
+  ok 25 tests\e2e\pos-compra.spec.ts:147:7 › pós-compra — cliente › IDOR: outra conta não abre pedido, rastreio, documento nem solicitação da Elisa (6.4s)
+  ok 26 tests\e2e\pos-compra.spec.ts:165:7 › pós-compra — painel › fila de pós-venda com contador; detalhe com pedido, cliente, motivo, histórico; decidir não mexe no pedido (6.2s)
+
+  26 passed (3.1m)
+
+To open last HTML report run:
+
+  pnpm exec playwright show-report e2e-artifacts\main\report
+

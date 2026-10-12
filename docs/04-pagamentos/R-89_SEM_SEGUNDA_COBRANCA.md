@@ -55,7 +55,8 @@ Enquanto houver cobrança em andamento:
 
 Quando a cobrança deixa de estar em andamento (recusada ou cancelada no Mercado Pago) e a sessão ainda está aberta e no prazo,
 o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na prática (revisão do PR #49, M-2):
-- o Pix vence 30 min DEPOIS do fim do prazo da sessão;
+- o Pix vence 30 min DEPOIS do fim do prazo da sessão (prazo **pedido** ao Mercado Pago; se o Checkout Pro o respeita é o K2,
+  DEPENDÊNCIA DE HOMOLOGAÇÃO — baixos parte 3, N-5);
 - o link só é entregue dentro do prazo;
 - quando o Pix vence, a sessão já está com o prazo vencido, e o pedido segue o caminho do R-90: a equipe cancela e refaz, sem
   link de pagar de novo.
@@ -79,9 +80,11 @@ o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na 
   - Ele paga pelo mesmo código Pix, se ainda o tiver, ou fala conosco.
   - Quando o Pix vence, o prazo da sessão já passou, e o pedido segue o R-90: a equipe cancela e refaz.
   - É o custo aceito pela regra do registro: o lado seguro é não convidar a pagar de novo.
-- **Cartão recusado:** a cobrança fica recusada, deixa de estar em andamento e o link volta.
+- **Cartão recusado:** a cobrança fica recusada, deixa de estar em andamento e o link volta, se a sessão ainda estiver no
+  prazo. Recusado depois do fim do prazo, o pedido segue o R-90 (a equipe cancela e refaz), como o Pix (baixos parte 3, N-5).
 - **Cobrança retida aprovada (K8):** o link nunca volta, e o cliente lê que a equipe precisa conferir. A equipe trata pelo
-  painel, onde a cobrança já aparece retida.
+  painel, onde a cobrança já aparece retida. **Não há alerta ativo** (R-23): a equipe só vê a retida se abrir o painel ou a
+  prontidão (baixos parte 3, D-4). Acrescentar "Se a situação não mudar, fale conosco." ao texto do cliente fica para o dono.
   - Se a equipe estornar a cobrança retida no painel do Mercado Pago, ela continua "em andamento" aqui até ser recusada ou
     cancelada no provedor. A saída é cancelar e refazer o pedido. É um resíduo baixo, revisão do PR #49 B-3, que vai para o
     PR dos baixos.
@@ -122,7 +125,16 @@ o link volta, como antes. **Pix gerado e não pago** não segue esse caminho na 
   - N-2: sem o aviso de volta do Mercado Pago ao lado da retida (teste).
   - N-4: "Identificamos", em vez de "Recebemos".
   - N-3: o texto não promete contato ativo.
-- **Para o PR dos baixos (BAIXAs):**
+- **Baixos, parte 3 (`BAIXOS_PARTE_3.md`):**
+  - B-4: testes de guarda em `r89-no-second-charge.test.ts` (retida `in_mediation`, `charged_back`, `authorized`, `refunded`
+    e nula; cobrança direta viva; sessão `failed` cobrada, que chega pelo aviso do Mercado Pago). Ficou sem teste direto a
+    "cobrança ligada que depois vira retida" (o pedido já pago não mostra o bloco de pagamento).
+  - B-5: **resíduo aceito como legado.** "Verificar agora" não consulta nada quando a cobrança viva é direta (pedido antigo,
+    sem sessão). A cobrança direta está desligada por decisão do dono; se for religada, rever antes.
+  - N-5: as ressalvas acima (cartão recusado depois do prazo; prazo do Pix pedido, K2) e o teste do Pix cancelado simulando
+    cancelamento (`by_collector`), não expiração.
+  - D-3: o teste da caixa trava o texto "Identificamos…" e recusa o antigo. D-4: a nota do alerta, acima.
+- **Para o PR dos baixos (BAIXAs) — lista original:**
   - B-4: testes de retida com situação nula, `in_mediation`, `charged_back` e `refunded`; de cobrança direta viva; de cobrança
     ligada que fica retida; de sessão `failed` cobrada.
   - B-5: "Verificar agora" sem sessão, em pedido antigo da cobrança direta.

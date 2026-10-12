@@ -93,6 +93,7 @@ describe("SEC-01 — consulta: número + e-mail → código → acesso", () => {
 
   it("enumeração: inexistente, e-mail errado e orçamento de outra pessoa têm a MESMA resposta e nenhum e-mail sai", async () => {
     const q = await quoteSent("dono.orc@exemplo.com");
+    await flush(); sent.length = 0;                                   // B-10: o envio já mandou o aviso "pronto"; aqui contam só os códigos
     const i = ip();
     Auth.resetCustomerAuthLimitsForTests(i, "intruso@exemplo.com"); Auth.resetCustomerAuthLimitsForTests(i, "dono.orc@exemplo.com");
     const inexistente = await Auth.requestQuoteAccessCode({ quoteNumber: "999999999", email: "dono.orc@exemplo.com" }, { ip: i });

@@ -125,7 +125,8 @@ describe("F2 — um código ativo por (e-mail, finalidade), também sob concorr�
       await flush();
       expect(await activeCodes(email), `rodada ${t}`).toBe(1);
       // o único que vale é o do último código ENVIADO (e só ele abre)
-      const codes = sent.filter((m) => m.to === email).map((m) => ({ code: /\b(\d{6})\b/.exec(m.text)![1]!, numero: /orçamento (\d+)/.exec(m.text)![1]! }));
+      // B-10: o envio de cada orçamento também manda o aviso "pronto" (sem código) — aqui só os e-mails de código
+      const codes = sent.filter((m) => m.to === email && !/^Seu orçamento/.test(m.subject)).map((m) => ({ code:/\b(\d{6})\b/.exec(m.text)![1]!, numero: /orçamento (\d+)/.exec(m.text)![1]! }));
       expect(codes).toHaveLength(3);
       const row = await db.customerAccessCode.findFirstOrThrow({ where: { email, consumedAt: null }, include: { quote: { select: { number: true } } } });
       const vivo = codes.filter((x) => x.numero === String(row.quote!.number));

@@ -1,0 +1,919 @@
+=== revisão do PR #57 (96ac7bb): testes escritos ANTES das correções, no código de 7c06213 (com a main ca4462a)
+=== esperado: o estático das duas telas (texto único e a leitura no pós-venda) falha; o de banco do cancelamento com retida pelo pós-venda é de guarda (o comportamento já existe) e passa; o teste da trava agora só aceita 55P03 e passa
+=== config/__tests__/held-charge-cancel-texts.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/held-charge-cancel-texts.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ config/__tests__/held-charge-cancel-texts.test.ts (4 tests | 4 failed) 11ms
+   × cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes) 5ms
+     → Cannot read properties of undefined (reading 'notice')
+   × pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo) 3ms
+     → expected 'import Link from "next/link";\r\nimpo…' to match /\{money\.heldCharge \? <p[^>]*>[\…/p>\}
+   × pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago 1ms
+     → expected 'import Link from "next/link";\r\nimpo…' to match /const heldCharge = o\.status === "awa…/
+   × pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre 1ms
+     → expected 'import Link from "next/link";\r\nimpo…' to match /warning=\{heldCharge \? HELD_CHARGE_C…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/held-charge-cancel-texts.test.ts > cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes)
+TypeError: Cannot read properties of undefined (reading 'notice')
+ ❯ config/__tests__/held-charge-cancel-texts.test.ts:16:31
+     14| describe("cancelar com cobrança retida — texto único", () => {
+     15|   it("o texto separa os casos: aprovada (devolver pelo painel do Merca…
+     16|     expect(HELD_CHARGE_CANCEL.notice).toContain("Há uma cobrança retid…
+       |                               ^
+     17|     expect(HELD_CHARGE_CANCEL.notice).toContain("cancelar não devolve …
+     18|     expect(HELD_CHARGE_CANCEL.notice).toMatch(/Aprovada: o cliente pag…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  config/__tests__/held-charge-cancel-texts.test.ts > pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo)
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /\{money\.heldCharge \? <p[^>]*>[\…/p>\}
+
+- Expected: 
+/\{money\.heldCharge \? <p[^>]*>[\s\S]*?\{HELD_CHARGE_CANCEL\.notice\}[\s\S]*?: <p[^>]*>[\s\S]*?não envolve devolver dinheiro\.<\/p>\}/
+
++ Received: 
+"import Link from \"next/link\";
+import { notFound } from \"next/navigation\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { getOrder, orderMoneyAttention, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from \"@/modules/orders/orders.service\";
+import { orderProductThumbs } from \"@/modules/orders/order-thumbs\";
+import { ProductThumb } from \"@/components/admin/product-thumb\";
+import { PAYMENT_EXCEPTION_LABEL, type PaymentExceptionKind } from \"@config/payments\";
+import { NotFoundError } from \"@/lib/errors\";
+import { formatBRL } from \"@/lib/money\";
+import { canTransition } from \"@config/order-status\";
+import { Section, Alert, PageHeader, btn, btnGhost, input, StatusBadge, Card } from \"@/components/admin/ui\";
+import { orderNextStep } from \"@/modules/orders/next-step\";
+import { NextStepAction } from \"@/components/admin/next-step-action\";
+import { activeRequestsForOrder } from \"@/modules/after-sales/after-sales.service\";
+import { STATUS_PUBLIC, TYPE_LABEL } from \"@config/after-sales\";
+import { changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from \"../actions\";
+import { getCheckoutProAdminView } from \"@/modules/payments/checkout-charges.service\";
+import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from \"@config/checkout-pro\";
+import { refundCodeLabel } from \"@config/returns\";
+import { ConfirmButton } from \"@/components/admin/confirm-button\";
+import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from \"@config/labels\";
+import { randomUUID } from \"node:crypto\";
+import { listObservedProviderRefunds, listRefunds, refundSummary } from \"@/modules/payments/refunds.service\";
+import { trackingEventsFor } from \"@/modules/shipping/tracking.service\";
+import { selectableTrackingProviders } from \"@/modules/shipping/logistics.registry\";
+import { recordUnknownRefundReviewAction, observedRefundNoteAction, refreshTrackingAction, verifyRefundAction } from \"../../pos-venda/actions\";
+import { CheckoutProRefundNotice, ObservedRefunds } from \"@/components/admin/observed-refunds\";
+import { RefundEntry } from \"@/components/admin/refund-entry\";
+import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from \"@config/logistics\";
+
+/** \"Entregue\" aqui é CONFIRMAÇÃO MANUAL (envio sem rastreamento integrado) — registrada e auditada em nome de quem confirma. */
+const LABEL: Record<string, string> = { preparing: \"Marcar em preparação\", shipped: \"Marcar como enviado\", delivered: \"Confirmar entrega (manual)\" };
+
+export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; msg?: string; aviso?: string }> }) {
+  const user = await requireCurrentUser();
+  const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
+  let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
+  const c = o.customerSnapshot as { name?: string; email?: string; phone?: string; document?: string | null };
+  const addr = o.shippingAddress as Record<string, string>;
+  const ship = o.shippingSelected as { displayName?: string; priceStatus?: string } | null;
+  const shipment = o.shipments[0] ?? null;
+  const payment = o.payments[0] ?? null;
+  const unconfirmed = !!payment && (payment.creationStatus === \"unknown\" || payment.creationStatus === \"requesting\");
+  // R-37: exceções financeiro-operacionais — a regra (bloqueio de expedição) é do serviço/banco; a tela explica e oferece a resolução
+  const openExceptions = o.paymentExceptions.filter((e) => e.status === \"open\");
+  const stockBlocked = openExceptions.some((e) => e.kind === \"paid_without_stock\");
+  const canWrite = user.permissions.includes(\"orders.status\");
+  const H = () => <input type=\"hidden\" name=\"orderId\" value={o.id} />;
+  const pv = await activeRequestsForOrder(o.id);   // 24B.3: solicitação do cliente em andamento (aviso antes de expedir/cancelar)
+  // Etapa 25: HOLD de expedição (cancelamento em andamento) — a regra é do serviço; a tela só explica e desabilita
+  const hold = pv.some((r) => r.type === \"cancel\") && ![\"shipped\", \"delivered\"].includes(o.status);
+  const canRefund = user.permissions.includes(\"refunds.execute\");
+  const anchor = \"scroll-mt-20 focus:outline-none\";   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
+  const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: \"shipment\", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
+  // revisão do PR #53: cobrança retida ou em disputa no bloco do Checkout Pro — a tela não diz \"não exige ação\"/\"Nenhuma ação\"
+  const cpChargeAction = cpSessions.some((cs) => sessionNeedsChargeAction(cs.chargeObservations));
+  const trackers = selectableTrackingProviders();
+  const fmtD = (d: Date | null) => (d ? d.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" }) : \"—\");
+  // topo: a PRÓXIMA AÇÃO (mesma regra da Operação de hoje; lado seguro primeiro), DEPOIS das leituras: pendências de dinheiro
+  // (disputa, cobrança retida, estorno sem resultado confirmado, barreira de estorno) lidas com os MESMOS predicados do serviço
+  // (revisão do PR #54, MÉDIA-1). A situação do pedido fica só no cartão \"Pedido\"
+  const money = await orderMoneyAttention(user, o.id);
+  const step = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
+    openExceptions: openExceptions.length, cancelHold: hold, ...money });
+
+  return (<div>
+    <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: \"Pedidos\", href: \"/admin/pedidos\" }, { label: `#${o.number}` }]}
+      description={`Feito em ${o.placedAt.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\" })}`}
+      actions={<NextStepAction step={step} canWrite={canWrite} />} />
+    {pv.length > 0 && <div id=\"solicitacao\" tabIndex={-1} role=\"region\" aria-label=\"Solicitação do cliente\" className={anchor}><Alert kind=\"warn\">Este pedido tem {pv.length === 1 ? \"uma solicitação\" : `${pv.length} solicitações`} do cliente em andamento: {pv.map((r) => `${TYPE_LABEL[r.type as \"cancel\" | \"return\"]} (${STATUS_PUBLIC[r.status as \"open\"].label.toLowerCase()})`).join(\", \")}. {pv.map((r) => <Link key={r.id} className=\"underline\" href={`/admin/pos-venda/${r.id}`}>Abrir</Link>)}</Alert></div>}
+    {/* pedido, pagamento e envio são dimensões distintas — cada uma com sua própria situação */}
+    <div className=\"mb-4 grid gap-2 sm:grid-cols-3\" aria-label=\"Situação do pedido, do pagamento e do envio\">
+      <Card className=\"p-3\"><p className=\"text-xs text-slate-500\">Pedido</p><StatusBadge value={o.status} dict={orderStatusLabels} /></Card>
+      <Card className=\"p-3\"><p className=\"text-xs text-slate-500\">Pagamento</p>{payment ? (unconfirmed ? <span className=\"text-sm font-medium text-ad-warning\">Resultado não confirmado</span> : <StatusBadge value={payment.status} dict={paymentStatusLabels} />) : <span className=\"text-sm text-slate-500\">sem pagamento</span>}
+        {openExceptions.length > 0 && <span className=\"mt-1 block text-xs font-semibold text-ad-danger\">Exige ação — ver abaixo</span>}</Card>
+      <Card className=\"p-3\"><p className=\"text-xs text-slate-500\">Envio</p>{shipment ? <StatusBadge value={shipment.status} dict={shipmentStatusLabels} /> : <span className=\"text-sm text-slate-500\">{ship?.displayName ?? \"não iniciado\"}</span>}</Card>
+    </div>
+    {erro && <Alert kind=\"error\">{erro}</Alert>}{ok && <Alert kind=\"ok\">Atualizado.</Alert>}{aviso && !erro && <Alert kind=\"warn\">{aviso}</Alert>}{msg && !erro && !aviso && <Alert kind=\"ok\">{msg}</Alert>}
+
+    {/* Checkout Pro: sessões (preferências) e cobranças observadas. Retida = dinheiro possivelmente recebido SEM efeito automático */}
+    {cpSessions.length > 0 && <section id=\"mercadopago\" tabIndex={-1} aria-label=\"Pagamento pelo Mercado Pago (Checkout Pro)\" data-checkout-pro-admin className={`mb-4 rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700 ${anchor}`}>
+      <p className=\"font-semibold\">Pagamento pelo Mercado Pago (Checkout Pro)</p>
+      {cpSessions.map((cs) => { const L = CHECKOUT_SESSION_STATE_LABEL[cs.state as keyof typeof CHECKOUT_SESSION_STATE_LABEL]; const action = checkoutSessionAction(cs.state, o.status, sessionNeedsChargeAction(cs.chargeObservations, openExceptions.length));
+        return (<div key={cs.id} className=\"mt-3 border-t border-slate-200 pt-3 dark:border-slate-700\" data-checkout-session-state={cs.state}>
+          <p><span className=\"font-medium\">{L?.title ?? cs.state}</span> · {formatBRL(cs.amountCents)} · ambiente esperado: {cs.expectedEnvironment} · prazo {fmtD(cs.termEndsAt)}</p>
+          {action && <p className=\"mt-1 text-slate-600 dark:text-slate-300\">{action}</p>}
+          <p className=\"mt-1 font-mono text-xs text-slate-500\">ref {cs.externalReference}{cs.preferenceId ? ` · preferência ${cs.preferenceId}` : \"\"}{cs.envCheckDetail ? ` · conferência: ${cs.envCheckDetail}` : \"\"}{cs.failureCode ? ` · falha: ${cs.failureCode}` : \"\"}</p>
+          <p className=\"mt-1 text-xs text-slate-500\">Última verificação: {fmtD(cs.lastDiscoveredAt)}{cs.lastDiscoveryCode ? ` (${cs.lastDiscoveryCode})` : \"\"} · próxima: {cs.nextDiscoveryAt ? fmtD(cs.nextDiscoveryAt) : \"sem verificação automática (fora da janela de busca)\"}{cs.expireRequestedAt ? ` · fim da vigência pedido em ${fmtD(cs.expireRequestedAt)} (${cs.expireRequestCode}) — não prova encerramento` : \"\"}</p>
+          {cs.chargeObservations.length > 0 && <ul className=\"mt-2 grid gap-1\" aria-label=\"Cobranças observadas no Mercado Pago\">{cs.chargeObservations.map((ob) => { const V = CHECKOUT_CHARGE_VERDICT_LABEL[ob.verdict as keyof typeof CHECKOUT_CHARGE_VERDICT_LABEL];
+            return <li key={ob.externalId} data-charge-verdict={ob.verdict} className={ob.verdict !== \"linked\" || ob.disputeOpen ? \"font-medium text-ad-danger\" : \"\"}>
+              Cobrança {ob.externalId}: {ob.providerStatus ?? \"?\"}{ob.statusDetail ? ` (${ob.statusDetail})` : \"\"} · {ob.amountCents != null ? formatBRL(ob.amountCents) : \"valor ?\"} · {ob.paymentTypeId ?? \"?\"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : \"\"} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== \"linked\" ? ` (${ob.verdictDetail})` : \"\"}{ob.disputeOpen ? \" · DISPUTA ABERTA: expedição bloqueada\" : \"\"}
+              {V?.action && ob.verdict !== \"linked\" && <span className=\"block text-xs font-normal text-slate-600 dark:text-slate-300\">{V.action}</span>}
+              {ob.disputeOpen && <span className=\"block text-xs font-normal text-slate-600 dark:text-slate-300\">{CHECKOUT_CHARGE_DISPUTE_ACTION}</span>}</li>; })}</ul>}
+          {cs.state !== \"failed\" && <form action={verifyCheckoutSessionAction} className=\"mt-2\"><H /><input type=\"hidden\" name=\"sessionId\" value={cs.id} /><button className={btnGhost}>{VERIFY_SESSION_BUTTON}</button></form>}
+        </div>); })}
+    </section>}
+
+    {/* R-37: dinheiro recebido que NÃO pode seguir o fluxo normal — nunca resolvido por estorno/cancelamento automático */}
+    {openExceptions.map((e, i) => { const L = PAYMENT_EXCEPTION_LABEL[e.kind as PaymentExceptionKind];
+      const d = e.detail as { items?: { sku: string; name: string; quantity: number; available: number }[]; externalId?: string; amountCents?: number | null };
+      return (<section key={e.id} id={i === 0 ? \"excecoes\" : undefined} tabIndex={i === 0 ? -1 : undefined} role=\"alert\" aria-label={L.title} data-payment-exception={e.kind} className={`mb-4 rounded-lg border-2 border-ad-danger bg-ad-danger-bg p-4 text-sm ${anchor}`}>
+        <p className=\"font-semibold text-ad-danger\">{L.title}</p>
+        <p className=\"mt-1\">{L.action}</p>
+        {d.items && d.items.length > 0 && <ul className=\"mt-2 list-disc pl-5\" aria-label=\"Itens sem estoque\">{d.items.map((i) => <li key={i.sku}><span className=\"font-mono\">{i.sku}</span> {i.name}: faltam {i.quantity - i.available} de {i.quantity} (disponível {i.available} na aprovação)</li>)}</ul>}
+        {d.externalId && <p className=\"mt-2 text-xs\">Cobrança no Mercado Pago: <span className=\"font-mono\">{d.externalId}</span>{d.amountCents != null ? ` · ${formatBRL(d.amountCents)}` : \"\"}</p>}
+        <p className=\"mt-1 text-xs opacity-70\">Aberta em {fmtD(e.openedAt)}</p>
+        <div className=\"mt-3 flex flex-wrap items-end gap-3\">
+          {e.kind === \"paid_without_stock\" && canWrite && <form action={allocateExceptionStockAction}><H /><input type=\"hidden\" name=\"exceptionId\" value={e.id} /><button className={btn}>Alocar estoque agora</button></form>}
+          {canRefund && <form action={verifyExceptionAction}><H /><input type=\"hidden\" name=\"exceptionId\" value={e.id} /><button className={btnGhost}>Verificar devolução no Mercado Pago</button></form>}
+          {canRefund && <form action={acknowledgeExceptionAction} className=\"flex flex-wrap items-end gap-1\"><H /><input type=\"hidden\" name=\"exceptionId\" value={e.id} />
+            <label className=\"text-xs\">Ciência (o que foi verificado/combinado)<input name=\"note\" required minLength={10} maxLength={500} placeholder=\"Ex.: cliente avisado; estorno combinado\" className={input} /></label>
+            <ConfirmButton variant=\"secondary\" message=\"Registrar ciência em seu nome? A pendência CONTINUA aberta até o estoque ser alocado ou o valor ser devolvido.\">Registrar ciência</ConfirmButton></form>}
+        </div>
+      </section>); })}
+    {o.latePaymentReacquiredStock && <Alert kind=\"warn\">Pagamento confirmado DEPOIS de a reserva expirar — o estoque ainda estava disponível e foi realocado automaticamente para este pedido.</Alert>}
+
+    <div className=\"grid gap-4 md:grid-cols-2\">
+      <Section title=\"Cliente\">
+        <p className=\"text-sm\">{c.name}<br />{c.email}<br />{c.phone}{c.document ? <><br />Documento: {c.document}</> : null}</p>
+      </Section>
+      <Section title=\"Entrega\">
+        <p className=\"text-sm\">{addr.recipient} · {addr.street}, {addr.number}{addr.complement ? ` - ${addr.complement}` : \"\"}<br />{addr.district} · {addr.city}/{addr.state} · CEP {addr.zip}</p>
+        <p className=\"mt-2 text-xs opacity-70\">Método: {ship?.displayName ?? \"—\"}{ship?.priceStatus === \"not_quoted\" && \" (a combinar)\"}</p>
+      </Section>
+    </div>
+
+    <Section title=\"Itens\">
+      <table className=\"w-full text-sm\"><tbody>
+        {o.items.map((i) => (<tr key={i.id} className=\"border-b border-black/5\">
+          <td className=\"py-1.5\"><span className=\"flex items-center gap-3\"><ProductThumb thumb={thumbs[i.productId]} /><span className=\"min-w-0\">{i.quantity}× {i.nameSnapshot} <span className=\"opacity-60\">({i.offerLabelSnapshot})</span><span className=\"block font-mono text-xs opacity-60\">{i.skuSnapshot}</span></span></span></td>
+          <td className=\"text-right\">{formatBRL(i.totalCents)}{o.canSeeCost && i.unitCostSnapshotCents != null && <span className=\"block text-xs opacity-60\">custo {formatBRL(i.unitCostSnapshotCents * i.baseUnits)}</span>}</td></tr>))}
+      </tbody></table>
+      <div className=\"mt-3 text-sm\">
+        <div className=\"flex justify-between\"><span>Subtotal</span><span>{formatBRL(o.subtotalCents)}</span></div>
+        {o.discountCents > 0 && <div className=\"flex justify-between\"><span>Desconto {o.couponCode}</span><span>− {formatBRL(o.discountCents)}</span></div>}
+        <div className=\"flex justify-between\"><span>Frete cobrado</span><span>{formatBRL(o.shippingCents)}</span></div>
+        <div className=\"flex justify-between font-semibold\"><span>Total</span><span>{formatBRL(o.totalCents)}</span></div>
+      </div>
+    </Section>
+
+    <Section title=\"Pagamento\" anchorId=\"pagamento\">
+      {payment ? (<p className=\"text-sm\" data-payment-creation={payment.creationStatus}>{labelFor(paymentMethodLabels, payment.method).label} · {unconfirmed ? <b>Resultado ainda não confirmado</b> : payment.creationStatus === \"failed\" ? \"Cobrança não criada — nada foi cobrado\" : labelFor(paymentStatusLabels, payment.status).label}{payment.installments > 1 ? ` · ${payment.installments}×` : \"\"}{payment.cardLast4 ? ` · final ${payment.cardLast4}` : \"\"}
+        {o.canSeeCost && payment.gatewayFeeCents != null && <span className=\"block text-xs opacity-60\">taxa do gateway {formatBRL(payment.gatewayFeeCents)}</span>}</p>) : <p className=\"text-sm opacity-60\">Sem pagamento registrado.</p>}
+      {/* R-37: a cobrança pode existir no Mercado Pago sem a resposta ter chegado — só a CONSULTA resolve; nada de cobrar de novo */}
+      {payment && unconfirmed && <Alert kind=\"warn\">
+        <b>Não gere outra cobrança nem cancele o pedido.</b> A Infinity está verificando se o Mercado Pago criou esta cobrança ({formatBRL(payment.amountCents)}).
+        <span className=\"mt-1 block text-xs\">{refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode) ? <>Situação: {refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode)}. </> : null}Referência: <span className=\"font-mono\">{payment.externalReference ?? \"—\"}</span> · última verificação: {fmtD(payment.lastReconciledAt)} · próxima automática: {payment.nextReconcileAt ? fmtD(payment.nextReconcileAt) : \"manual\"}</span>
+        <form action={verifyPaymentCreationAction} className=\"mt-2\"><input type=\"hidden\" name=\"orderId\" value={o.id} /><input type=\"hidden\" name=\"paymentId\" value={payment.id} />
+          <button type=\"submit\" className={btnGhost}>Verificar situação no Mercado Pago</button></form>
+      </Alert>}
+      {canWrite && <div className=\"mt-3 grid gap-3 md:grid-cols-2\">
+        {o.status === \"awaiting_payment\" && !unconfirmed && <form action={cancelAction} className=\"space-y-1\"><H />
+          {/* baixos parte 3 (R-114): com cobrança RETIDA (a mesma leitura do topo), cancelar não devolve esse dinheiro */}
+          {money.heldCharge ? <p className=\"text-xs font-medium text-ad-warning\"><b>Cancelar</b> = desistir do pedido e liberar a reserva de estoque. Há uma cobrança retida deste pedido no Mercado Pago (veja o bloco do Mercado Pago): cancelar não devolve esse dinheiro. Se for o caso, devolva pelo painel do Mercado Pago.</p>
+            : <p className=\"text-xs text-slate-500\"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>}
+          <div className=\"flex items-end gap-1\"><label className=\"sr-only\" htmlFor=\"motivo-cancel\">Motivo do cancelamento</label><input id=\"motivo-cancel\" name=\"reason\" required placeholder=\"Motivo do cancelamento\" className={input} /><ConfirmButton message={money.heldCharge ? \"Cancelar este pedido? A reserva de estoque será liberada. A cobrança retida no Mercado Pago NÃO é devolvida por aqui.\" : \"Cancelar este pedido? A reserva de estoque será liberada.\"}>Cancelar pedido</ConfirmButton></div></form>}
+        {/* A-10: pagamento do Checkout Pro não tem estorno pela Infinity — só a orientação (o servidor também recusa) */}
+        {summary?.refundChannel === \"provider_panel\" && (payment?.status === \"approved\" || payment?.status === \"partially_refunded\") && <CheckoutProRefundNotice />}
+        {canRefund && summary && summary.refundChannel === \"infinity\" && summary.availableCents > 0 && (payment?.status === \"approved\" || payment?.status === \"partially_refunded\") && <form action={refundAction} className=\"space-y-1\"><H /><input type=\"hidden\" name=\"k\" value={randomUUID()} />
+          {summary.unknown + summary.processing > 0 && <p className=\"text-xs font-medium text-ad-warning\">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
+          <p className=\"text-xs text-slate-500\"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
+          <div className=\"flex items-end gap-1\"><label className=\"sr-only\" htmlFor=\"valor-estorno\">Valor parcial</label><input id=\"valor-estorno\" name=\"amount\" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message=\"Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.\">Estornar</ConfirmButton></div></form>}
+        {openExceptions.length === 0 && !cpChargeAction && o.status !== \"awaiting_payment\" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== \"provider_panel\" && <p className=\"text-sm text-slate-500\">Nenhuma ação de pagamento disponível nesta situação.</p>}
+      </div>}
+      {refunds.length > 0 && <ul className=\"mt-3 space-y-2 text-sm\" aria-label=\"Estornos\">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pedidos/${o.id}`}>
+        {x.status === \"manual_pending\" ? <span className=\"text-slate-500\">(confirme no pós-venda)</span> : null}</RefundEntry>)}</ul>}
+      <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pedidos/${o.id}`} />
+    </Section>
+
+    <Section title=\"Expedição\" anchorId=\"expedicao\">
+      {shipment ? <p className=\"mb-3 text-sm\">{shipment.provider} · {shipment.serviceName} · {shipment.trackingCode ?? \"sem rastreio\"} · {labelFor(shipmentStatusLabels, shipment.status).label}
+        {o.canSeeCost && shipment.costCents != null && <span className=\"block text-xs opacity-60\">custo real do envio {formatBRL(shipment.costCents)}</span>}
+        <span className=\"block text-xs opacity-70\">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : \"Sem rastreio automático.\"}</span></p> : <p className=\"mb-3 text-sm opacity-60\">Ainda não expedido.</p>}
+      {shipment?.trackingError && <Alert kind=\"warn\">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? \"Falha na última atualização do rastreio.\"} O cliente continua vendo o último estado válido.</Alert>}
+      {events.length > 0 && <ol className=\"mb-3 space-y-1 text-sm\" aria-label=\"Eventos de rastreio\">{events.map((e, i) => <li key={i}><span className=\"opacity-60\">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : \"\"}</li>)}</ol>}
+      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className=\"mb-3\"><input type=\"hidden\" name=\"kind\" value=\"shipment\" /><input type=\"hidden\" name=\"id\" value={shipment.id} /><input type=\"hidden\" name=\"back\" value={`/admin/pedidos/${o.id}`} /><button className={btnGhost}>Atualizar rastreio</button></form>}
+      {canWrite && hold && <Alert kind=\"warn\">{SHIPPING_HOLD_MESSAGE}</Alert>}
+      {canWrite && stockBlocked && <Alert kind=\"warn\">{STOCK_EXCEPTION_BLOCK}</Alert>}
+      {canWrite && !hold && !stockBlocked && <form action={shipmentAction} className=\"flex flex-wrap items-end gap-2\"><H />
+        <label className=\"text-xs\">Transportadora<input name=\"provider\" required defaultValue={shipment?.provider ?? \"\"} className={input} /></label>
+        <label className=\"text-xs\">Serviço<input name=\"serviceName\" required defaultValue={shipment?.serviceName ?? \"\"} className={input} /></label>
+        <label className=\"text-xs\">Rastreio<input name=\"trackingCode\" defaultValue={shipment?.trackingCode ?? \"\"} className={input} /></label>
+        {trackers.length > 0 && <label className=\"text-xs\">Rastreio automático<select name=\"trackingProvider\" defaultValue={shipment?.trackingProvider ?? \"\"} className={input}><option value=\"\">Nenhum</option>{trackers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+        <label className=\"text-xs\">Custo real (R$)<input name=\"costCents\" defaultValue={shipment?.costCents != null ? (shipment.costCents / 100).toFixed(2).replace(\".\", \",\") : \"\"} className={input} /></label>
+        <label className=\"text-xs\"><input type=\"checkbox\" name=\"markShipped\" /> marcar como enviado</label>
+        <button className={btnGhost}>Salvar expedição</button></form>}
+    </Section>
+
+    {canWrite && <Section title=\"Situação\" anchorId=\"situacao\">
+      {stockBlocked ? <p className=\"text-sm text-ad-danger\">{STOCK_EXCEPTION_BLOCK}</p> :
+      <div className=\"flex flex-wrap gap-2\">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
+        <form key={s} action={changeStatusAction}><H /><input type=\"hidden\" name=\"status\" value={s} />{s === \"delivered\"
+          ? <ConfirmButton variant=\"secondary\" message=\"Confirmar que o cliente recebeu o pedido? Use quando o envio não tiver rastreamento automático. Fica registrado em seu nome.\">{LABEL[s]}</ConfirmButton>
+          : <button className={btn}>{LABEL[s]}</button>}</form>))}
+        {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className=\"text-sm opacity-60\">Nenhuma mudança disponível neste status.</span>}</div>}
+    </Section>}
+
+    <Section title=\"Observação interna (não vai para o cliente)\">
+      {canWrite ? <form action={noteAction}><H /><textarea name=\"note\" rows={3} defaultValue={o.notesInternal ?? \"\"} className={input} /><button className={`${btnGhost} mt-2`}>Salvar</button></form> : <p className=\"text-sm\">{o.notesInternal ?? \"—\"}</p>}
+      {o.notesCustomer && <p className=\"mt-3 text-sm\"><b>Observação do cliente:</b> {o.notesCustomer}</p>}
+    </Section>
+
+    <Section title=\"Histórico\">
+      <ul className=\"space-y-1 text-xs\">{o.history.map((h) => (<li key={h.id} className=\"opacity-80\">{h.createdAt.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\" })} — {h.action}</li>))}</ul>
+    </Section>
+  </div>);
+}
+"
+
+ ❯ config/__tests__/held-charge-cancel-texts.test.ts:28:20
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /const heldCharge = o\.status === "awa…/
+
+- Expected: 
+/const heldCharge = o\.status === "awaiting_payment" && \(await chargeInProgress\(o\.id\)\) === "held";/
+
++ Received: 
+"import Link from \"next/link\";
+import { randomUUID } from \"node:crypto\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { db } from \"@/lib/db\";
+import { hasPermission } from \"@/modules/auth/rbac\";
+import { getAfterSales } from \"@/modules/after-sales/after-sales.service\";
+import { listAttachments } from \"@/modules/after-sales/attachments.service\";
+import { getReturnForAdmin } from \"@/modules/returns/returns.service\";
+import { listObservedProviderRefunds, listRefunds, refundSummary, returnRefundCeiling } from \"@/modules/payments/refunds.service\";
+import { CheckoutProRefundNotice, ObservedRefunds } from \"@/components/admin/observed-refunds\";
+import { trackingEventsFor } from \"@/modules/shipping/tracking.service\";
+import { reverseLabelProviders, selectableTrackingProviders } from \"@/modules/shipping/logistics.registry\";
+import { getStock } from \"@/modules/inventory/inventory.service\";
+import { ACTIVE_AFTER_SALES, AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, withdrawalBadge, WITHDRAW_IN_TRANSIT, withdrawalHint, type AfterSalesStatus, type AfterSalesType } from \"@config/after-sales\";
+import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from \"@config/returns\";
+import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from \"@config/logistics\";
+import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from \"@config/labels\";
+import { formatBRL } from \"@/lib/money\";
+import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textarea, Feedback, Input, Select } from \"@/components/admin/ui\";
+import { PageFeedback } from \"@/components/admin/page-feedback\";
+import { OpsAction } from \"@/components/admin/ops-action\";
+import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
+  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction, recordUnknownRefundReviewAction, observedRefundNoteAction } from \"../actions\";
+import { RefundEntry } from \"@/components/admin/refund-entry\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Pós-venda — solicitação\" };
+const ACTION_LABEL: Record<AfterSalesStatus, string> = { open: \"Reabrir\", under_review: \"Marcar em análise\", approved: \"Aprovar solicitação\", rejected: \"Não aprovar\", completed: \"Marcar como concluída\" };
+const fmt = (d: Date | null | undefined) => (d ? d.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" }) : \"—\");
+const brl = (c: number) => formatBRL(c);
+const units = (q: number, pack: number) => (pack > 1 ? `${q} ${q === 1 ? \"pacote\" : \"pacotes\"} (${(q * pack).toLocaleString(\"pt-BR\")} un.)` : `${q} un.`);
+const HIST: Record<string, string> = {
+  \"after_sales.created\": \"Solicitação criada pelo cliente\", \"after_sales.attachment.added\": \"Cliente enviou fotos\",
+  \"return.authorized\": \"Devolução autorizada\", \"return.shipment.created\": \"Envio de devolução registrado\", \"return.label.created\": \"Etiqueta de devolução gerada\",
+  \"return.shipment.failed\": \"Falha ao gerar etiqueta\", \"return.status.in_transit\": \"Devolução em retorno\", \"return.received\": \"Devolução recebida\",
+  \"return.inspected\": \"Inspeção registrada\", \"return.quarantine_release\": \"Liberado da quarentena\", \"return.quarantine_discard\": \"Descartado da quarentena\", \"return.status.cancelled\": \"Devolução cancelada\",
+};
+
+function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, trackingProvider, events, back, canAct }: {
+  title: string; kind: \"shipment\" | \"return\"; id: string; code: string | null; provider: string; url: string | null; syncedAt: Date | null; error: string | null;
+  trackingProvider: string | null; events: { status: string; occurredAt: Date; description: string | null; location: string | null }[]; back: string; canAct: boolean;
+}) {
+  return (<Section title={title}>
+    <p className=\"text-sm\">{provider}{code ? <> · <span className=\"font-mono\">{code}</span></> : \" · sem código de rastreio\"}{url && <> · <a className=\"underline\" href={url} rel=\"noopener noreferrer nofollow\" target=\"_blank\">link da transportadora</a></>}</p>
+    <p className=\"mt-1 text-xs text-slate-500\">{trackingProvider ? `Rastreio automático: ${trackingProvider} · última sincronização ${fmt(syncedAt)}` : \"Sem rastreio automático (código registrado manualmente).\"}</p>
+    {error && <Feedback kind=\"warning\" className=\"mt-2\">{TRACKING_ERROR_LABEL[error as TrackingErrorCode] ?? \"Falha na última atualização.\"} O cliente continua vendo o último estado válido.</Feedback>}
+    {events.length > 0 ? <ol className=\"mt-2 space-y-1 text-sm\">{events.map((e, i) => <li key={i}><span className=\"text-slate-500\">{fmt(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : \"\"}</li>)}</ol>
+      : <p className=\"mt-2 text-sm text-slate-500\">Nenhum evento de transportadora registrado.</p>}
+    {canAct && trackingProvider && code && <form action={refreshTrackingAction} className=\"mt-2\"><input type=\"hidden\" name=\"kind\" value={kind} /><input type=\"hidden\" name=\"id\" value={id} /><input type=\"hidden\" name=\"back\" value={back} />
+      <Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Atualizar rastreio</Button></form>}
+  </Section>);
+}
+
+export default async function AfterSalesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireCurrentUser();
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const r = await getAfterSales(user, id);
+  const o = r.order; const c = o.customerSnapshot as { name?: string; email?: string; phone?: string };
+  const status = r.status as AfterSalesStatus;
+  const canAct = hasPermission(user, \"orders.status\");
+  const canStock = hasPermission(user, \"inventory.write\");
+  const canRefund = hasPermission(user, \"refunds.execute\");
+  const next = AFTER_SALES_TRANSITIONS[status];
+  const back = `/admin/pos-venda/${r.id}`;
+  const shipment = await db.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: \"desc\" }, select: { id: true, provider: true, serviceName: true, trackingCode: true, trackingUrl: true, trackingProvider: true, trackingSyncedAt: true, trackingError: true, status: true } });
+  const [rc, summary, refunds, observed, photos, shipEvents] = await Promise.all([
+    r.type === \"return\" ? getReturnForAdmin(user, r.id) : null, refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), listAttachments(r.id),
+    shipment ? trackingEventsFor({ kind: \"shipment\", id: shipment.id }) : [],
+  ]);
+  const rship = rc?.shipments.find((x) => x.status !== \"cancelled\") ?? null;
+  const rEvents = rship ? await trackingEventsFor({ kind: \"return\", id: rship.id }) : [];
+  const ceiling = rc && [\"received\", \"inspecting\", \"resolved\"].includes(rc.status) ? (await returnRefundCeiling(rc.id)).cents : null;
+  const returnedCents = rc ? refunds.filter((x) => x.returnCaseId === rc.id && x.status !== \"failed\").reduce((a, x) => a + x.amountCents, 0) : 0;
+  const stockByProduct = rc ? new Map(await Promise.all([...new Set(rc.items.map((it) => it.orderItem.productId))].map(async (pid) => [pid, (await getStock(pid)).onHand] as const))) : new Map<string, number>();
+  const history = [...r.history, ...(rc ? await db.auditLog.findMany({ where: { entityType: \"return_case\", entityId: rc.id }, orderBy: { createdAt: \"asc\" }, take: 100 }) : []).map((h) => ({ ...h, actorName: h.actorType === \"system\" ? \"Sistema\" : \"Equipe\" }))]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const orderItems = await db.orderItem.findMany({ where: { orderId: o.id }, select: { id: true, nameSnapshot: true, quantity: true, packQtySnapshot: true, offerLabelSnapshot: true } });
+  const holdActive = r.type === \"cancel\" && [\"open\", \"under_review\", \"approved\"].includes(status) && ![\"shipped\", \"delivered\", \"cancelled\", \"refunded\"].includes(o.status);
+  const k = () => randomUUID();
+  const RS = rc ? RETURN_STATUS_ADMIN[rc.status as ReturnStatus] : null;
+
+  return (<div>
+    <BackLink href=\"/admin/pos-venda\">Pós-venda</BackLink>
+    <PageHeader title={`${TYPE_LABEL[r.type as AfterSalesType]} · pedido #${o.number}`} description={`Recebida em ${fmt(r.createdAt)} · motivo: ${reasonLabel(r.type, r.reason)}`} />
+    <PageFeedback sp={sp} />
+    {holdActive && <Feedback kind=\"warning\" className=\"mb-4\">Expedição BLOQUEADA enquanto este cancelamento estiver em andamento — o pedido não muda de situação por isso.</Feedback>}
+    {/* grid-cols-1 = minmax(0,1fr): sem isso a trilha automática cresce até a tabela larga (que tem rolagem própria) */}
+    <div className=\"grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]\">
+      <div className=\"grid min-w-0 grid-cols-1 content-start gap-4\">
+        <Section title=\"Solicitação\">
+          <p className=\"flex flex-wrap items-center gap-2 text-sm\">Situação: <Badge tone={status === \"open\" ? \"warning\" : status === \"under_review\" ? \"info\" : status === \"approved\" ? \"success\" : \"neutral\"}>{STATUS_PUBLIC[status].label}</Badge>
+            {r.withdrawal && <Badge tone=\"danger\">{withdrawalBadge(r.type, r.paid)}</Badge>}
+            {r.beforeDelivery && <Badge tone=\"warning\">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</p>
+          {r.beforeDelivery && (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && <p className=\"mt-1 text-xs text-slate-600 dark:text-slate-300\" data-testid=\"desistencia-a-caminho\">{WITHDRAW_IN_TRANSIT.teamNote}</p>}
+          {r.withdrawal && r.paid && <p className=\"mt-1 text-xs text-slate-600 dark:text-slate-300\">{withdrawalHint(r.type)}</p>}
+          <p className=\"mt-2 text-sm\"><span className=\"text-slate-500\">Mensagem do cliente:</span> {r.details ? <span className=\"whitespace-pre-wrap break-words\">{r.details}</span> : <span className=\"text-slate-500\">(não escreveu)</span>}</p>
+          {r.internalNote && <p className=\"mt-2 text-sm\"><span className=\"text-slate-500\">Nota interna (não vai ao cliente):</span> {r.internalNote}</p>}
+        </Section>
+
+        <Section title=\"Pedido\" actions={<Link className=\"text-sm underline\" href={`/admin/pedidos/${o.id}`}>Abrir pedido</Link>}>
+          <dl className=\"grid grid-cols-2 gap-2 text-sm sm:grid-cols-4\">
+            <div><dt className=\"text-slate-500\">Pedido</dt><dd>{orderStatusLabels[o.status]?.label ?? o.status}</dd></div>
+            <div><dt className=\"text-slate-500\">Pagamento</dt><dd>{o.payments[0] ? paymentStatusLabels[o.payments[0].status]?.label ?? o.payments[0].status : \"—\"}</dd></div>
+            <div><dt className=\"text-slate-500\">Envio</dt><dd>{o.shipments[0] ? shipmentStatusLabels[o.shipments[0].status]?.label ?? o.shipments[0].status : \"sem envio\"}</dd></div>
+            <div><dt className=\"text-slate-500\">Total</dt><dd>{brl(o.totalCents)}</dd></div>
+            <div><dt className=\"text-slate-500\">Pago em</dt><dd>{fmt(o.paidAt)}</dd></div>
+            <div><dt className=\"text-slate-500\">Enviado em</dt><dd>{fmt(o.shippedAt)}</dd></div>
+            <div><dt className=\"text-slate-500\">Entregue em</dt><dd>{fmt(o.deliveredAt)}</dd></div>
+          </dl>
+          <ul className=\"mt-3 space-y-1 text-sm\">{o.items.map((i, x) => <li key={x}>{i.nameSnapshot} — {units(i.quantity, i.packQtySnapshot)} · {brl(i.totalCents)}</li>)}</ul>
+        </Section>
+
+        {shipment && <TrackingBlock title=\"Envio original\" kind=\"shipment\" id={shipment.id} code={shipment.trackingCode} provider={`${shipment.provider} · ${shipment.serviceName}`} url={shipment.trackingUrl}
+          syncedAt={shipment.trackingSyncedAt} error={shipment.trackingError} trackingProvider={shipment.trackingProvider} events={shipEvents} back={back} canAct={canAct} />}
+
+        {r.type === \"cancel\" && status === \"approved\" && (canAct || canRefund) && <Section title=\"Executar cancelamento\">
+          {[\"shipped\", \"delivered\"].includes(o.status) || (shipment && ![\"pending\", \"label_created\"].includes(shipment.status))
+            ? <Feedback kind=\"warning\">A mercadoria já saiu: cancelamento simples não se aplica. O caminho é devolução (retorno → recebimento → inspeção). O estorno de pedido expedido NÃO repõe estoque.</Feedback>
+            : o.status === \"awaiting_payment\"
+              ? !canAct ? <p className=\"text-sm text-slate-500\">Pedido ainda não pago: cancelar é uma ação da operação (não envolve dinheiro).</p> : <OpsAction action={executeCancellationAction} title=\"Cancelar o pedido (ainda não pago)\" submitLabel=\"Cancelar pedido\" danger actionKey=\"cancellation.execute\"
+                  description=\"Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro.\"
+                  preview={[{ label: \"Pedido\", before: orderStatusLabels[o.status]?.label ?? o.status, after: \"Cancelado\" }, { label: \"Solicitação\", before: \"Aprovada\", after: \"Concluída\" }]}>
+                  <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"k\" value={k()} /></OpsAction>
+              // A-10: pedido pago pelo Checkout Pro — sem estorno pela Infinity; orientação (cancelamento após estorno no painel = simulado)
+              : summary?.refundChannel === \"provider_panel\" ? <CheckoutProRefundNotice cancellation />
+              : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === \"unknown\" || x.status === \"processing\"))
+                ? <Feedback kind=\"warning\">O estorno deste cancelamento ainda não tem resultado confirmado pelo Mercado Pago. NÃO execute de novo: o valor está reservado. Use “Verificar situação no Mercado Pago” em Reembolso.</Feedback>
+              : canRefund && summary && summary.availableCents > 0
+                ? <OpsAction action={executeCancellationAction} title=\"Cancelar com estorno total\" submitLabel={`Estornar ${brl(summary.availableCents)}`} danger actionKey=\"refund.execute\"
+                    description=\"Pedido pago e ainda não expedido: devolve o valor pelo meio de pagamento. Quando o estorno concluir, o pedido fica estornado e a venda volta ao estoque (a mercadoria não saiu).\"
+                    preview={[{ label: \"Estorno disponível\", before: brl(summary.availableCents), after: brl(0) }, { label: \"Pedido\", before: orderStatusLabels[o.status]?.label ?? o.status, after: \"Estornado (ao concluir)\" }]}
+                    warning={summary.gateway === \"mercadopago\" ? undefined : \"Sem gateway ativo para este pagamento, o estorno fica PENDENTE (manual) até você confirmar aqui que devolveu o dinheiro.\"}>
+                    <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"k\" value={k()} /></OpsAction>
+                : canRefund && summary ? <p className=\"text-sm text-slate-500\">Não há valor disponível para estornar neste pagamento (veja Reembolso).</p>
+                : <p className=\"text-sm text-slate-500\">Pedido pago: o estorno é executado pelo financeiro ou por um administrador — encaminhe esta solicitação (já aprovada).</p>}
+        </Section>}
+
+        {r.type === \"return\" && !rc && status === \"approved\" && canAct && <Section title=\"Autorizar devolução\">
+          <OpsAction action={authorizeReturnAction} title=\"Criar processo de devolução\" submitLabel=\"Autorizar devolução\" defaultOpen
+            description=\"Escolha o que volta (total ou parcial). Nada é estornado, nenhuma etiqueta é gerada e o estoque não muda nesta etapa.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} />
+            <div className=\"grid gap-2\">{orderItems.map((it) => <label key={it.id} className=\"grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center\">
+              <span>{it.nameSnapshot} <span className=\"text-slate-500\">— comprado: {units(it.quantity, it.packQtySnapshot)}</span></span>
+              <Input type=\"number\" name={`q:${it.id}`} min={0} max={it.quantity} defaultValue={it.quantity} inputMode=\"numeric\" aria-label={`Quantidade a devolver de ${it.nameSnapshot}`} /></label>)}</div>
+          </OpsAction>
+        </Section>}
+
+        {rc && <Section title=\"Devolução\" actions={RS ? <Badge tone={RS.tone}>{RS.label}</Badge> : null}>
+          <p className=\"text-sm text-slate-500\">Autorizada {fmt(rc.authorizedAt)}{rc.receivedAt ? ` · recebida ${fmt(rc.receivedAt)}` : \"\"}{rc.resolvedAt ? ` · inspeção concluída ${fmt(rc.resolvedAt)}` : \"\"}</p>
+          <div className=\"mt-3 overflow-x-auto\"><table className=\"w-full min-w-[34rem] text-left text-sm\">
+            <thead className=\"text-xs text-slate-500\"><tr><th className=\"py-1\">Item</th><th>Esperado</th><th>Recebido</th><th>Vendável</th><th>Quarentena</th><th>Não vendável</th><th>Sem decisão</th></tr></thead>
+            <tbody>{rc.items.map((it) => <tr key={it.id} className=\"border-t border-slate-100 dark:border-slate-800\"><td className=\"py-1\">{it.orderItem.nameSnapshot}</td>
+              <td>{it.totals.expected}</td><td>{it.totals.received ?? \"—\"}{it.totals.missing ? <span className=\"block text-xs text-amber-700\">faltam {it.totals.missing}</span> : null}</td>
+              <td>{it.totals.sellableReturned}</td><td>{it.totals.quarantineOpen}</td><td>{it.totals.damaged + it.totals.discarded}</td><td>{it.totals.undecided ?? \"—\"}</td></tr>)}</tbody></table></div>
+          <p className=\"mt-2 text-xs text-slate-500\">Quantidades na unidade do pedido (pacotes ou unidades). Quarentena e não vendável NÃO entram no estoque disponível.</p>
+          {canAct && [\"authorized\", \"in_transit\"].includes(rc.status) && !rship && <form action={cancelReturnAction} className=\"mt-2\"><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"version\" value={rc.version} />
+            <Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Cancelar devolução</Button></form>}
+        </Section>}
+
+        {rc && [\"authorized\", \"in_transit\"].includes(rc.status) && !rship && canAct && <Section title=\"Envio da devolução\">
+          {reverseLabelProviders().length > 0 && <OpsAction action={reverseShipmentAction} title=\"Gerar etiqueta de devolução\" submitLabel=\"Gerar etiqueta\"
+            description=\"Cria UMA etiqueta na transportadora (pode ser cobrada). Repetir não gera outra.\" warning={reverseLabelProviders().every((p) => p.isFixture) ? \"Ambiente de TESTE: transportadora fictícia — sem valor.\" : undefined}>
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"mode\" value=\"provider\" /><input type=\"hidden\" name=\"k\" value={k()} />
+            <FieldLabel label=\"Transportadora\"><Select name=\"providerId\">{reverseLabelProviders().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>
+          </OpsAction>}
+          <OpsAction action={reverseShipmentAction} title=\"Registrar envio manual\" submitLabel=\"Registrar envio\" description=\"Ex.: código de postagem reversa combinado com o cliente. Com código, a devolução passa a “em retorno”.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"mode\" value=\"manual\" /><input type=\"hidden\" name=\"k\" value={k()} />
+            <FieldLabel label=\"Transportadora\"><Input name=\"carrier\" required minLength={2} maxLength={40} /></FieldLabel>
+            <FieldLabel label=\"Serviço (opcional)\"><Input name=\"serviceName\" maxLength={60} /></FieldLabel>
+            <FieldLabel label=\"Código de rastreio (opcional)\"><Input name=\"trackingCode\" maxLength={60} /></FieldLabel>
+            {selectableTrackingProviders().length > 0 && <FieldLabel label=\"Rastreio automático\"><Select name=\"trackingProvider\" defaultValue=\"\"><option value=\"\">Nenhum</option>{selectableTrackingProviders().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>}
+          </OpsAction>
+        </Section>}
+
+        {rship && <TrackingBlock title=\"Envio da devolução (reverso)\" kind=\"return\" id={rship.id} code={rship.trackingCode} provider={`${rship.provider}${rship.serviceName ? ` · ${rship.serviceName}` : \"\"} · ${RETURN_SHIPMENT_STATUS_LABEL[rship.status] ?? rship.status}`}
+          url={rship.trackingUrl} syncedAt={rship.trackingSyncedAt} error={rship.trackingError} trackingProvider={rship.trackingProvider} events={rEvents} back={back} canAct={canAct} />}
+        {rship?.labelStorageKey && <p className=\"-mt-2 text-sm\"><a className=\"underline\" href={`/admin/pos-venda/arquivos/etiqueta/${rship.id}`}>Baixar etiqueta de devolução</a>{rship.source === \"test_fixture\" && <span className=\"ml-2 text-xs text-slate-500\">(etiqueta de TESTE)</span>}</p>}
+
+        {rc && [\"authorized\", \"in_transit\"].includes(rc.status) && canAct && <Section title=\"Recebimento\">
+          <OpsAction action={receiveReturnAction} title=\"Registrar recebimento\" submitLabel=\"Registrar recebimento\"
+            description=\"Confirme o que CHEGOU fisicamente. Divergência é registrada como veio. Não repõe estoque, não estorna e não conclui.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"version\" value={rc.version} />
+            {rc.items.map((it) => <label key={it.id} className=\"grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center\"><span>{it.orderItem.nameSnapshot} <span className=\"text-slate-500\">— esperado {it.quantityExpected}</span></span>
+              <Input type=\"number\" name={`r:${it.id}`} min={0} max={it.orderItem.quantity} defaultValue={it.quantityExpected} required inputMode=\"numeric\" aria-label={`Quantidade recebida de ${it.orderItem.nameSnapshot}`} /></label>)}
+          </OpsAction>
+        </Section>}
+
+        {rc && [\"received\", \"inspecting\"].includes(rc.status) && canAct && <Section title=\"Inspeção e estoque\">
+          {rc.items.filter((it) => (it.totals.undecided ?? 0) > 0).map((it) => { const stock = stockByProduct.get(it.orderItem.productId) ?? 0;
+            return <OpsAction key={it.id} action={inspectAction} title={`Inspecionar: ${it.orderItem.nameSnapshot} (${it.totals.undecided} sem decisão)`} submitLabel=\"Registrar inspeção\"
+              description={`Decida POR QUANTIDADE (unidade do pedido${it.orderItem.packQtySnapshot > 1 ? `: 1 pacote = ${it.orderItem.packQtySnapshot} un.` : \"\"}). O que não for decidido fica “sem decisão”.`}
+              preview={[{ label: \"Estoque vendável (un.) se tudo voltar\", before: stock.toLocaleString(\"pt-BR\"), after: `até ${(stock + (it.totals.undecided ?? 0) * it.orderItem.packQtySnapshot).toLocaleString(\"pt-BR\")}` }]}
+              warning={canStock ? undefined : \"Voltar ao vendável exige permissão de estoque — você pode registrar quarentena ou danificado.\"}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnItemId\" value={it.id} /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Condição\"><Select name=\"condition\" defaultValue={it.condition ?? \"\"}><option value=\"\">Não informar</option>{RETURN_CONDITIONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></FieldLabel>
+              <div className=\"grid gap-2 sm:grid-cols-3\">
+                {([\"restock\", \"quarantine\", \"damaged\"] as const).map((kd) => <FieldLabel key={kd} label={DECISION_LABEL[kd]}><Input type=\"number\" name={kd} min={0} max={it.totals.undecided ?? 0} defaultValue={0} inputMode=\"numeric\" disabled={kd === \"restock\" && !canStock} /></FieldLabel>)}
+              </div>
+              <FieldLabel label=\"Nota interna (opcional)\" hint=\"Nunca vai ao cliente.\"><Textarea name=\"note\" maxLength={1000} rows={2} defaultValue={it.internalNote ?? \"\"} /></FieldLabel>
+            </OpsAction>; })}
+          {rc.items.every((it) => (it.totals.undecided ?? 0) === 0) && <p className=\"text-sm text-slate-500\">Todos os itens recebidos têm decisão.</p>}
+        </Section>}
+
+        {rc && canAct && canStock && rc.items.some((it) => it.totals.quarantineOpen > 0) && <Section title=\"Quarentena\">
+          {rc.items.filter((it) => it.totals.quarantineOpen > 0).map((it) => <div key={it.id} className=\"grid gap-2\">
+            {([\"quarantine_release\", \"quarantine_discard\"] as const).map((kd) => <OpsAction key={kd} action={quarantineAction} title={`${DECISION_LABEL[kd]}: ${it.orderItem.nameSnapshot} (${it.totals.quarantineOpen} em quarentena)`} submitLabel={kd === \"quarantine_release\" ? \"Liberar para venda\" : \"Descartar\"}
+              preview={kd === \"quarantine_release\" ? [{ label: \"Estoque vendável (un.)\", before: (stockByProduct.get(it.orderItem.productId) ?? 0).toLocaleString(\"pt-BR\"), after: `+ quantidade × ${it.orderItem.packQtySnapshot}` }] : undefined}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnItemId\" value={it.id} /><input type=\"hidden\" name=\"kind\" value={kd} /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Quantidade\"><Input type=\"number\" name=\"quantity\" min={1} max={it.totals.quarantineOpen} defaultValue={1} required inputMode=\"numeric\" /></FieldLabel>
+            </OpsAction>)}</div>)}
+        </Section>}
+
+        {summary && (refunds.length > 0 || observed.length > 0 || (rc && ceiling != null && canRefund)) && <Section title=\"Reembolso\">
+          <p className=\"text-sm\">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
+          {refunds.length > 0 && <ul className=\"mt-2 space-y-2 text-sm\">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pos-venda/${r.id}`}>
+            {x.status === \"manual_pending\" && canRefund && <>
+              <form action={confirmManualRefundAction}><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"refundId\" value={x.id} /><Button type=\"submit\" size=\"sm\" className=\"min-h-11 sm:min-h-9\">Confirmar que devolvi</Button></form>
+              <form action={cancelManualRefundAction}><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"refundId\" value={x.id} /><Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Cancelar estorno pendente</Button></form></>}
+          </RefundEntry>)}</ul>}
+          <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pos-venda/${r.id}`} />
+          {rc && ceiling != null && summary.refundChannel === \"provider_panel\" && <div className=\"mt-3\"><CheckoutProRefundNotice /></div>}
+          {rc && ceiling != null && canRefund && summary.refundChannel === \"infinity\" && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className=\"mt-3\">
+            <OpsAction action={refundAction} title=\"Reembolsar devolução\" submitLabel=\"Reembolsar\" danger actionKey=\"refund.execute\"
+              description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}
+              preview={[{ label: \"Disponível para esta devolução\", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: \"− valor informado\" }, { label: \"Já reembolsado nesta devolução\", before: brl(returnedCents), after: \"+ valor informado\" }]}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"orderId\" value={o.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"reason\" value=\"return\" /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Valor (R$)\" hint={`Vazio = máximo (${brl(Math.min(ceiling - returnedCents, summary.availableCents))})`}><Input name=\"amount\" inputMode=\"decimal\" placeholder=\"0,00\" /></FieldLabel>
+            </OpsAction></div>}
+        </Section>}
+
+        {photos.length > 0 && <Section title={`Fotos do cliente (${photos.length})`}>
+          <ul className=\"grid grid-cols-3 gap-2 sm:grid-cols-6\">{photos.map((p) => <li key={p.id}><a href={`/admin/pos-venda/arquivos/foto/${p.id}`} target=\"_blank\" rel=\"noopener\">
+            {/* eslint-disable-next-line @next/next/no-img-element -- foto PRIVADA servida pela rota protegida (não passa pelo otimizador público) */}
+            <img src={`/admin/pos-venda/arquivos/foto/${p.id}`} alt=\"Foto enviada pelo cliente\" className=\"aspect-square w-full rounded-md object-cover\" loading=\"lazy\" /></a></li>)}</ul>
+        </Section>}
+
+        <Section title=\"Histórico\">
+          <ol className=\"space-y-1 text-sm\">{history.map((h) => { const m = /^after_sales\\.status\\.(\\w+)$/.exec(h.action);
+            const label = HIST[h.action] ?? (m ? `Situação: ${STATUS_PUBLIC[m[1] as AfterSalesStatus]?.label ?? m[1]}` : h.action.startsWith(\"email.sent\") ? \"E-mail enviado ao cliente\" : h.action === \"email.failed\" ? \"Falha ao enviar e-mail\" : h.action);
+            return <li key={h.id}><span className=\"text-slate-500\">{fmt(h.createdAt)}</span> — {label} <span className=\"text-slate-500\">({h.actorName})</span></li>; })}</ol>
+        </Section>
+      </div>
+      <div className=\"grid min-w-0 grid-cols-1 content-start gap-4\">
+        <Card className=\"p-4 text-sm\">
+          <h2 className=\"font-semibold\">Cliente</h2>
+          <p className=\"mt-1 break-words\">{c.name ?? \"—\"}</p><p className=\"break-words text-slate-500\">{c.email ?? \"\"}</p>{c.phone && <p className=\"text-slate-500\">{c.phone}</p>}
+        </Card>
+        {canAct && next.length > 0 && <Card className=\"p-4\">
+          <h2 className=\"mb-2 text-sm font-semibold\">Decidir</h2>
+          <Feedback kind=\"info\">Decidir só registra e avisa o cliente. Os efeitos (cancelar, devolver, estornar, estoque) são ações separadas nesta página, cada uma com confirmação.</Feedback>
+          <form action={changeAfterSalesAction.bind(null, next[0])} className=\"mt-3 grid gap-3\">
+            <input type=\"hidden\" name=\"id\" value={r.id} /><input type=\"hidden\" name=\"version\" value={r.version} />
+            <FieldLabel label=\"Nota interna (opcional)\" hint=\"Fica só no painel.\"><Textarea name=\"note\" maxLength={2000} rows={3} /></FieldLabel>
+            <div className=\"flex flex-wrap gap-2\">{next.map((to) => <Button key={to} type=\"submit\" formAction={changeAfterSalesAction.bind(null, to)} variant={to === \"rejected\" ? \"secondary\" : \"primary\"} size=\"sm\" className=\"min-h-11 sm:min-h-9\">{ACTION_LABEL[to]}</Button>)}</div>
+          </form>
+        </Card>}
+      </div>
+    </div>
+  </div>);
+}
+"
+
+ ❯ config/__tests__/held-charge-cancel-texts.test.ts:35:22
+     33| describe("pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57…
+     34|   it("lê a retida pela mesma função do R-89, só no pedido não pago", (…
+     35|     expect(posVenda).toMatch(/const heldCharge = o\.status === "awaiti…
+       |                      ^
+     36|   });
+     37|   it("com retida: aviso do texto único e sem \"Não envolve dinheiro\";…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /warning=\{heldCharge \? HELD_CHARGE_C…/
+
+- Expected: 
+/warning=\{heldCharge \? HELD_CHARGE_CANCEL\.notice : undefined\}/
+
++ Received: 
+"import Link from \"next/link\";
+import { randomUUID } from \"node:crypto\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { db } from \"@/lib/db\";
+import { hasPermission } from \"@/modules/auth/rbac\";
+import { getAfterSales } from \"@/modules/after-sales/after-sales.service\";
+import { listAttachments } from \"@/modules/after-sales/attachments.service\";
+import { getReturnForAdmin } from \"@/modules/returns/returns.service\";
+import { listObservedProviderRefunds, listRefunds, refundSummary, returnRefundCeiling } from \"@/modules/payments/refunds.service\";
+import { CheckoutProRefundNotice, ObservedRefunds } from \"@/components/admin/observed-refunds\";
+import { trackingEventsFor } from \"@/modules/shipping/tracking.service\";
+import { reverseLabelProviders, selectableTrackingProviders } from \"@/modules/shipping/logistics.registry\";
+import { getStock } from \"@/modules/inventory/inventory.service\";
+import { ACTIVE_AFTER_SALES, AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC, TYPE_LABEL, withdrawalBadge, WITHDRAW_IN_TRANSIT, withdrawalHint, type AfterSalesStatus, type AfterSalesType } from \"@config/after-sales\";
+import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from \"@config/returns\";
+import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from \"@config/logistics\";
+import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from \"@config/labels\";
+import { formatBRL } from \"@/lib/money\";
+import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textarea, Feedback, Input, Select } from \"@/components/admin/ui\";
+import { PageFeedback } from \"@/components/admin/page-feedback\";
+import { OpsAction } from \"@/components/admin/ops-action\";
+import { authorizeReturnAction, cancelManualRefundAction, cancelReturnAction, changeAfterSalesAction, confirmManualRefundAction, executeCancellationAction, inspectAction,
+  quarantineAction, receiveReturnAction, refreshTrackingAction, refundAction, reverseShipmentAction, verifyRefundAction, recordUnknownRefundReviewAction, observedRefundNoteAction } from \"../actions\";
+import { RefundEntry } from \"@/components/admin/refund-entry\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Pós-venda — solicitação\" };
+const ACTION_LABEL: Record<AfterSalesStatus, string> = { open: \"Reabrir\", under_review: \"Marcar em análise\", approved: \"Aprovar solicitação\", rejected: \"Não aprovar\", completed: \"Marcar como concluída\" };
+const fmt = (d: Date | null | undefined) => (d ? d.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" }) : \"—\");
+const brl = (c: number) => formatBRL(c);
+const units = (q: number, pack: number) => (pack > 1 ? `${q} ${q === 1 ? \"pacote\" : \"pacotes\"} (${(q * pack).toLocaleString(\"pt-BR\")} un.)` : `${q} un.`);
+const HIST: Record<string, string> = {
+  \"after_sales.created\": \"Solicitação criada pelo cliente\", \"after_sales.attachment.added\": \"Cliente enviou fotos\",
+  \"return.authorized\": \"Devolução autorizada\", \"return.shipment.created\": \"Envio de devolução registrado\", \"return.label.created\": \"Etiqueta de devolução gerada\",
+  \"return.shipment.failed\": \"Falha ao gerar etiqueta\", \"return.status.in_transit\": \"Devolução em retorno\", \"return.received\": \"Devolução recebida\",
+  \"return.inspected\": \"Inspeção registrada\", \"return.quarantine_release\": \"Liberado da quarentena\", \"return.quarantine_discard\": \"Descartado da quarentena\", \"return.status.cancelled\": \"Devolução cancelada\",
+};
+
+function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, trackingProvider, events, back, canAct }: {
+  title: string; kind: \"shipment\" | \"return\"; id: string; code: string | null; provider: string; url: string | null; syncedAt: Date | null; error: string | null;
+  trackingProvider: string | null; events: { status: string; occurredAt: Date; description: string | null; location: string | null }[]; back: string; canAct: boolean;
+}) {
+  return (<Section title={title}>
+    <p className=\"text-sm\">{provider}{code ? <> · <span className=\"font-mono\">{code}</span></> : \" · sem código de rastreio\"}{url && <> · <a className=\"underline\" href={url} rel=\"noopener noreferrer nofollow\" target=\"_blank\">link da transportadora</a></>}</p>
+    <p className=\"mt-1 text-xs text-slate-500\">{trackingProvider ? `Rastreio automático: ${trackingProvider} · última sincronização ${fmt(syncedAt)}` : \"Sem rastreio automático (código registrado manualmente).\"}</p>
+    {error && <Feedback kind=\"warning\" className=\"mt-2\">{TRACKING_ERROR_LABEL[error as TrackingErrorCode] ?? \"Falha na última atualização.\"} O cliente continua vendo o último estado válido.</Feedback>}
+    {events.length > 0 ? <ol className=\"mt-2 space-y-1 text-sm\">{events.map((e, i) => <li key={i}><span className=\"text-slate-500\">{fmt(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : \"\"}</li>)}</ol>
+      : <p className=\"mt-2 text-sm text-slate-500\">Nenhum evento de transportadora registrado.</p>}
+    {canAct && trackingProvider && code && <form action={refreshTrackingAction} className=\"mt-2\"><input type=\"hidden\" name=\"kind\" value={kind} /><input type=\"hidden\" name=\"id\" value={id} /><input type=\"hidden\" name=\"back\" value={back} />
+      <Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Atualizar rastreio</Button></form>}
+  </Section>);
+}
+
+export default async function AfterSalesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireCurrentUser();
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const r = await getAfterSales(user, id);
+  const o = r.order; const c = o.customerSnapshot as { name?: string; email?: string; phone?: string };
+  const status = r.status as AfterSalesStatus;
+  const canAct = hasPermission(user, \"orders.status\");
+  const canStock = hasPermission(user, \"inventory.write\");
+  const canRefund = hasPermission(user, \"refunds.execute\");
+  const next = AFTER_SALES_TRANSITIONS[status];
+  const back = `/admin/pos-venda/${r.id}`;
+  const shipment = await db.shipment.findFirst({ where: { orderId: o.id }, orderBy: { createdAt: \"desc\" }, select: { id: true, provider: true, serviceName: true, trackingCode: true, trackingUrl: true, trackingProvider: true, trackingSyncedAt: true, trackingError: true, status: true } });
+  const [rc, summary, refunds, observed, photos, shipEvents] = await Promise.all([
+    r.type === \"return\" ? getReturnForAdmin(user, r.id) : null, refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), listAttachments(r.id),
+    shipment ? trackingEventsFor({ kind: \"shipment\", id: shipment.id }) : [],
+  ]);
+  const rship = rc?.shipments.find((x) => x.status !== \"cancelled\") ?? null;
+  const rEvents = rship ? await trackingEventsFor({ kind: \"return\", id: rship.id }) : [];
+  const ceiling = rc && [\"received\", \"inspecting\", \"resolved\"].includes(rc.status) ? (await returnRefundCeiling(rc.id)).cents : null;
+  const returnedCents = rc ? refunds.filter((x) => x.returnCaseId === rc.id && x.status !== \"failed\").reduce((a, x) => a + x.amountCents, 0) : 0;
+  const stockByProduct = rc ? new Map(await Promise.all([...new Set(rc.items.map((it) => it.orderItem.productId))].map(async (pid) => [pid, (await getStock(pid)).onHand] as const))) : new Map<string, number>();
+  const history = [...r.history, ...(rc ? await db.auditLog.findMany({ where: { entityType: \"return_case\", entityId: rc.id }, orderBy: { createdAt: \"asc\" }, take: 100 }) : []).map((h) => ({ ...h, actorName: h.actorType === \"system\" ? \"Sistema\" : \"Equipe\" }))]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const orderItems = await db.orderItem.findMany({ where: { orderId: o.id }, select: { id: true, nameSnapshot: true, quantity: true, packQtySnapshot: true, offerLabelSnapshot: true } });
+  const holdActive = r.type === \"cancel\" && [\"open\", \"under_review\", \"approved\"].includes(status) && ![\"shipped\", \"delivered\", \"cancelled\", \"refunded\"].includes(o.status);
+  const k = () => randomUUID();
+  const RS = rc ? RETURN_STATUS_ADMIN[rc.status as ReturnStatus] : null;
+
+  return (<div>
+    <BackLink href=\"/admin/pos-venda\">Pós-venda</BackLink>
+    <PageHeader title={`${TYPE_LABEL[r.type as AfterSalesType]} · pedido #${o.number}`} description={`Recebida em ${fmt(r.createdAt)} · motivo: ${reasonLabel(r.type, r.reason)}`} />
+    <PageFeedback sp={sp} />
+    {holdActive && <Feedback kind=\"warning\" className=\"mb-4\">Expedição BLOQUEADA enquanto este cancelamento estiver em andamento — o pedido não muda de situação por isso.</Feedback>}
+    {/* grid-cols-1 = minmax(0,1fr): sem isso a trilha automática cresce até a tabela larga (que tem rolagem própria) */}
+    <div className=\"grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]\">
+      <div className=\"grid min-w-0 grid-cols-1 content-start gap-4\">
+        <Section title=\"Solicitação\">
+          <p className=\"flex flex-wrap items-center gap-2 text-sm\">Situação: <Badge tone={status === \"open\" ? \"warning\" : status === \"under_review\" ? \"info\" : status === \"approved\" ? \"success\" : \"neutral\"}>{STATUS_PUBLIC[status].label}</Badge>
+            {r.withdrawal && <Badge tone=\"danger\">{withdrawalBadge(r.type, r.paid)}</Badge>}
+            {r.beforeDelivery && <Badge tone=\"warning\">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</p>
+          {r.beforeDelivery && (ACTIVE_AFTER_SALES as readonly string[]).includes(r.status) && <p className=\"mt-1 text-xs text-slate-600 dark:text-slate-300\" data-testid=\"desistencia-a-caminho\">{WITHDRAW_IN_TRANSIT.teamNote}</p>}
+          {r.withdrawal && r.paid && <p className=\"mt-1 text-xs text-slate-600 dark:text-slate-300\">{withdrawalHint(r.type)}</p>}
+          <p className=\"mt-2 text-sm\"><span className=\"text-slate-500\">Mensagem do cliente:</span> {r.details ? <span className=\"whitespace-pre-wrap break-words\">{r.details}</span> : <span className=\"text-slate-500\">(não escreveu)</span>}</p>
+          {r.internalNote && <p className=\"mt-2 text-sm\"><span className=\"text-slate-500\">Nota interna (não vai ao cliente):</span> {r.internalNote}</p>}
+        </Section>
+
+        <Section title=\"Pedido\" actions={<Link className=\"text-sm underline\" href={`/admin/pedidos/${o.id}`}>Abrir pedido</Link>}>
+          <dl className=\"grid grid-cols-2 gap-2 text-sm sm:grid-cols-4\">
+            <div><dt className=\"text-slate-500\">Pedido</dt><dd>{orderStatusLabels[o.status]?.label ?? o.status}</dd></div>
+            <div><dt className=\"text-slate-500\">Pagamento</dt><dd>{o.payments[0] ? paymentStatusLabels[o.payments[0].status]?.label ?? o.payments[0].status : \"—\"}</dd></div>
+            <div><dt className=\"text-slate-500\">Envio</dt><dd>{o.shipments[0] ? shipmentStatusLabels[o.shipments[0].status]?.label ?? o.shipments[0].status : \"sem envio\"}</dd></div>
+            <div><dt className=\"text-slate-500\">Total</dt><dd>{brl(o.totalCents)}</dd></div>
+            <div><dt className=\"text-slate-500\">Pago em</dt><dd>{fmt(o.paidAt)}</dd></div>
+            <div><dt className=\"text-slate-500\">Enviado em</dt><dd>{fmt(o.shippedAt)}</dd></div>
+            <div><dt className=\"text-slate-500\">Entregue em</dt><dd>{fmt(o.deliveredAt)}</dd></div>
+          </dl>
+          <ul className=\"mt-3 space-y-1 text-sm\">{o.items.map((i, x) => <li key={x}>{i.nameSnapshot} — {units(i.quantity, i.packQtySnapshot)} · {brl(i.totalCents)}</li>)}</ul>
+        </Section>
+
+        {shipment && <TrackingBlock title=\"Envio original\" kind=\"shipment\" id={shipment.id} code={shipment.trackingCode} provider={`${shipment.provider} · ${shipment.serviceName}`} url={shipment.trackingUrl}
+          syncedAt={shipment.trackingSyncedAt} error={shipment.trackingError} trackingProvider={shipment.trackingProvider} events={shipEvents} back={back} canAct={canAct} />}
+
+        {r.type === \"cancel\" && status === \"approved\" && (canAct || canRefund) && <Section title=\"Executar cancelamento\">
+          {[\"shipped\", \"delivered\"].includes(o.status) || (shipment && ![\"pending\", \"label_created\"].includes(shipment.status))
+            ? <Feedback kind=\"warning\">A mercadoria já saiu: cancelamento simples não se aplica. O caminho é devolução (retorno → recebimento → inspeção). O estorno de pedido expedido NÃO repõe estoque.</Feedback>
+            : o.status === \"awaiting_payment\"
+              ? !canAct ? <p className=\"text-sm text-slate-500\">Pedido ainda não pago: cancelar é uma ação da operação (não envolve dinheiro).</p> : <OpsAction action={executeCancellationAction} title=\"Cancelar o pedido (ainda não pago)\" submitLabel=\"Cancelar pedido\" danger actionKey=\"cancellation.execute\"
+                  description=\"Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro.\"
+                  preview={[{ label: \"Pedido\", before: orderStatusLabels[o.status]?.label ?? o.status, after: \"Cancelado\" }, { label: \"Solicitação\", before: \"Aprovada\", after: \"Concluída\" }]}>
+                  <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"k\" value={k()} /></OpsAction>
+              // A-10: pedido pago pelo Checkout Pro — sem estorno pela Infinity; orientação (cancelamento após estorno no painel = simulado)
+              : summary?.refundChannel === \"provider_panel\" ? <CheckoutProRefundNotice cancellation />
+              : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === \"unknown\" || x.status === \"processing\"))
+                ? <Feedback kind=\"warning\">O estorno deste cancelamento ainda não tem resultado confirmado pelo Mercado Pago. NÃO execute de novo: o valor está reservado. Use “Verificar situação no Mercado Pago” em Reembolso.</Feedback>
+              : canRefund && summary && summary.availableCents > 0
+                ? <OpsAction action={executeCancellationAction} title=\"Cancelar com estorno total\" submitLabel={`Estornar ${brl(summary.availableCents)}`} danger actionKey=\"refund.execute\"
+                    description=\"Pedido pago e ainda não expedido: devolve o valor pelo meio de pagamento. Quando o estorno concluir, o pedido fica estornado e a venda volta ao estoque (a mercadoria não saiu).\"
+                    preview={[{ label: \"Estorno disponível\", before: brl(summary.availableCents), after: brl(0) }, { label: \"Pedido\", before: orderStatusLabels[o.status]?.label ?? o.status, after: \"Estornado (ao concluir)\" }]}
+                    warning={summary.gateway === \"mercadopago\" ? undefined : \"Sem gateway ativo para este pagamento, o estorno fica PENDENTE (manual) até você confirmar aqui que devolveu o dinheiro.\"}>
+                    <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"k\" value={k()} /></OpsAction>
+                : canRefund && summary ? <p className=\"text-sm text-slate-500\">Não há valor disponível para estornar neste pagamento (veja Reembolso).</p>
+                : <p className=\"text-sm text-slate-500\">Pedido pago: o estorno é executado pelo financeiro ou por um administrador — encaminhe esta solicitação (já aprovada).</p>}
+        </Section>}
+
+        {r.type === \"return\" && !rc && status === \"approved\" && canAct && <Section title=\"Autorizar devolução\">
+          <OpsAction action={authorizeReturnAction} title=\"Criar processo de devolução\" submitLabel=\"Autorizar devolução\" defaultOpen
+            description=\"Escolha o que volta (total ou parcial). Nada é estornado, nenhuma etiqueta é gerada e o estoque não muda nesta etapa.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} />
+            <div className=\"grid gap-2\">{orderItems.map((it) => <label key={it.id} className=\"grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center\">
+              <span>{it.nameSnapshot} <span className=\"text-slate-500\">— comprado: {units(it.quantity, it.packQtySnapshot)}</span></span>
+              <Input type=\"number\" name={`q:${it.id}`} min={0} max={it.quantity} defaultValue={it.quantity} inputMode=\"numeric\" aria-label={`Quantidade a devolver de ${it.nameSnapshot}`} /></label>)}</div>
+          </OpsAction>
+        </Section>}
+
+        {rc && <Section title=\"Devolução\" actions={RS ? <Badge tone={RS.tone}>{RS.label}</Badge> : null}>
+          <p className=\"text-sm text-slate-500\">Autorizada {fmt(rc.authorizedAt)}{rc.receivedAt ? ` · recebida ${fmt(rc.receivedAt)}` : \"\"}{rc.resolvedAt ? ` · inspeção concluída ${fmt(rc.resolvedAt)}` : \"\"}</p>
+          <div className=\"mt-3 overflow-x-auto\"><table className=\"w-full min-w-[34rem] text-left text-sm\">
+            <thead className=\"text-xs text-slate-500\"><tr><th className=\"py-1\">Item</th><th>Esperado</th><th>Recebido</th><th>Vendável</th><th>Quarentena</th><th>Não vendável</th><th>Sem decisão</th></tr></thead>
+            <tbody>{rc.items.map((it) => <tr key={it.id} className=\"border-t border-slate-100 dark:border-slate-800\"><td className=\"py-1\">{it.orderItem.nameSnapshot}</td>
+              <td>{it.totals.expected}</td><td>{it.totals.received ?? \"—\"}{it.totals.missing ? <span className=\"block text-xs text-amber-700\">faltam {it.totals.missing}</span> : null}</td>
+              <td>{it.totals.sellableReturned}</td><td>{it.totals.quarantineOpen}</td><td>{it.totals.damaged + it.totals.discarded}</td><td>{it.totals.undecided ?? \"—\"}</td></tr>)}</tbody></table></div>
+          <p className=\"mt-2 text-xs text-slate-500\">Quantidades na unidade do pedido (pacotes ou unidades). Quarentena e não vendável NÃO entram no estoque disponível.</p>
+          {canAct && [\"authorized\", \"in_transit\"].includes(rc.status) && !rship && <form action={cancelReturnAction} className=\"mt-2\"><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"version\" value={rc.version} />
+            <Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Cancelar devolução</Button></form>}
+        </Section>}
+
+        {rc && [\"authorized\", \"in_transit\"].includes(rc.status) && !rship && canAct && <Section title=\"Envio da devolução\">
+          {reverseLabelProviders().length > 0 && <OpsAction action={reverseShipmentAction} title=\"Gerar etiqueta de devolução\" submitLabel=\"Gerar etiqueta\"
+            description=\"Cria UMA etiqueta na transportadora (pode ser cobrada). Repetir não gera outra.\" warning={reverseLabelProviders().every((p) => p.isFixture) ? \"Ambiente de TESTE: transportadora fictícia — sem valor.\" : undefined}>
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"mode\" value=\"provider\" /><input type=\"hidden\" name=\"k\" value={k()} />
+            <FieldLabel label=\"Transportadora\"><Select name=\"providerId\">{reverseLabelProviders().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>
+          </OpsAction>}
+          <OpsAction action={reverseShipmentAction} title=\"Registrar envio manual\" submitLabel=\"Registrar envio\" description=\"Ex.: código de postagem reversa combinado com o cliente. Com código, a devolução passa a “em retorno”.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"mode\" value=\"manual\" /><input type=\"hidden\" name=\"k\" value={k()} />
+            <FieldLabel label=\"Transportadora\"><Input name=\"carrier\" required minLength={2} maxLength={40} /></FieldLabel>
+            <FieldLabel label=\"Serviço (opcional)\"><Input name=\"serviceName\" maxLength={60} /></FieldLabel>
+            <FieldLabel label=\"Código de rastreio (opcional)\"><Input name=\"trackingCode\" maxLength={60} /></FieldLabel>
+            {selectableTrackingProviders().length > 0 && <FieldLabel label=\"Rastreio automático\"><Select name=\"trackingProvider\" defaultValue=\"\"><option value=\"\">Nenhum</option>{selectableTrackingProviders().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></FieldLabel>}
+          </OpsAction>
+        </Section>}
+
+        {rship && <TrackingBlock title=\"Envio da devolução (reverso)\" kind=\"return\" id={rship.id} code={rship.trackingCode} provider={`${rship.provider}${rship.serviceName ? ` · ${rship.serviceName}` : \"\"} · ${RETURN_SHIPMENT_STATUS_LABEL[rship.status] ?? rship.status}`}
+          url={rship.trackingUrl} syncedAt={rship.trackingSyncedAt} error={rship.trackingError} trackingProvider={rship.trackingProvider} events={rEvents} back={back} canAct={canAct} />}
+        {rship?.labelStorageKey && <p className=\"-mt-2 text-sm\"><a className=\"underline\" href={`/admin/pos-venda/arquivos/etiqueta/${rship.id}`}>Baixar etiqueta de devolução</a>{rship.source === \"test_fixture\" && <span className=\"ml-2 text-xs text-slate-500\">(etiqueta de TESTE)</span>}</p>}
+
+        {rc && [\"authorized\", \"in_transit\"].includes(rc.status) && canAct && <Section title=\"Recebimento\">
+          <OpsAction action={receiveReturnAction} title=\"Registrar recebimento\" submitLabel=\"Registrar recebimento\"
+            description=\"Confirme o que CHEGOU fisicamente. Divergência é registrada como veio. Não repõe estoque, não estorna e não conclui.\">
+            <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"version\" value={rc.version} />
+            {rc.items.map((it) => <label key={it.id} className=\"grid gap-1 sm:grid-cols-[1fr_8rem] sm:items-center\"><span>{it.orderItem.nameSnapshot} <span className=\"text-slate-500\">— esperado {it.quantityExpected}</span></span>
+              <Input type=\"number\" name={`r:${it.id}`} min={0} max={it.orderItem.quantity} defaultValue={it.quantityExpected} required inputMode=\"numeric\" aria-label={`Quantidade recebida de ${it.orderItem.nameSnapshot}`} /></label>)}
+          </OpsAction>
+        </Section>}
+
+        {rc && [\"received\", \"inspecting\"].includes(rc.status) && canAct && <Section title=\"Inspeção e estoque\">
+          {rc.items.filter((it) => (it.totals.undecided ?? 0) > 0).map((it) => { const stock = stockByProduct.get(it.orderItem.productId) ?? 0;
+            return <OpsAction key={it.id} action={inspectAction} title={`Inspecionar: ${it.orderItem.nameSnapshot} (${it.totals.undecided} sem decisão)`} submitLabel=\"Registrar inspeção\"
+              description={`Decida POR QUANTIDADE (unidade do pedido${it.orderItem.packQtySnapshot > 1 ? `: 1 pacote = ${it.orderItem.packQtySnapshot} un.` : \"\"}). O que não for decidido fica “sem decisão”.`}
+              preview={[{ label: \"Estoque vendável (un.) se tudo voltar\", before: stock.toLocaleString(\"pt-BR\"), after: `até ${(stock + (it.totals.undecided ?? 0) * it.orderItem.packQtySnapshot).toLocaleString(\"pt-BR\")}` }]}
+              warning={canStock ? undefined : \"Voltar ao vendável exige permissão de estoque — você pode registrar quarentena ou danificado.\"}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnItemId\" value={it.id} /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Condição\"><Select name=\"condition\" defaultValue={it.condition ?? \"\"}><option value=\"\">Não informar</option>{RETURN_CONDITIONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></FieldLabel>
+              <div className=\"grid gap-2 sm:grid-cols-3\">
+                {([\"restock\", \"quarantine\", \"damaged\"] as const).map((kd) => <FieldLabel key={kd} label={DECISION_LABEL[kd]}><Input type=\"number\" name={kd} min={0} max={it.totals.undecided ?? 0} defaultValue={0} inputMode=\"numeric\" disabled={kd === \"restock\" && !canStock} /></FieldLabel>)}
+              </div>
+              <FieldLabel label=\"Nota interna (opcional)\" hint=\"Nunca vai ao cliente.\"><Textarea name=\"note\" maxLength={1000} rows={2} defaultValue={it.internalNote ?? \"\"} /></FieldLabel>
+            </OpsAction>; })}
+          {rc.items.every((it) => (it.totals.undecided ?? 0) === 0) && <p className=\"text-sm text-slate-500\">Todos os itens recebidos têm decisão.</p>}
+        </Section>}
+
+        {rc && canAct && canStock && rc.items.some((it) => it.totals.quarantineOpen > 0) && <Section title=\"Quarentena\">
+          {rc.items.filter((it) => it.totals.quarantineOpen > 0).map((it) => <div key={it.id} className=\"grid gap-2\">
+            {([\"quarantine_release\", \"quarantine_discard\"] as const).map((kd) => <OpsAction key={kd} action={quarantineAction} title={`${DECISION_LABEL[kd]}: ${it.orderItem.nameSnapshot} (${it.totals.quarantineOpen} em quarentena)`} submitLabel={kd === \"quarantine_release\" ? \"Liberar para venda\" : \"Descartar\"}
+              preview={kd === \"quarantine_release\" ? [{ label: \"Estoque vendável (un.)\", before: (stockByProduct.get(it.orderItem.productId) ?? 0).toLocaleString(\"pt-BR\"), after: `+ quantidade × ${it.orderItem.packQtySnapshot}` }] : undefined}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"returnItemId\" value={it.id} /><input type=\"hidden\" name=\"kind\" value={kd} /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Quantidade\"><Input type=\"number\" name=\"quantity\" min={1} max={it.totals.quarantineOpen} defaultValue={1} required inputMode=\"numeric\" /></FieldLabel>
+            </OpsAction>)}</div>)}
+        </Section>}
+
+        {summary && (refunds.length > 0 || observed.length > 0 || (rc && ceiling != null && canRefund)) && <Section title=\"Reembolso\">
+          <p className=\"text-sm\">Pago {brl(summary.paidCents)} · estornado {brl(summary.succeeded)} · pendente {brl(summary.processing + summary.manual)}{summary.unknown > 0 ? <> · <b>sem confirmação {brl(summary.unknown)}</b></> : null} · disponível <b>{brl(summary.availableCents)}</b></p>
+          {refunds.length > 0 && <ul className=\"mt-2 space-y-2 text-sm\">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pos-venda/${r.id}`}>
+            {x.status === \"manual_pending\" && canRefund && <>
+              <form action={confirmManualRefundAction}><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"refundId\" value={x.id} /><Button type=\"submit\" size=\"sm\" className=\"min-h-11 sm:min-h-9\">Confirmar que devolvi</Button></form>
+              <form action={cancelManualRefundAction}><input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"refundId\" value={x.id} /><Button type=\"submit\" size=\"sm\" variant=\"secondary\" className=\"min-h-11 sm:min-h-9\">Cancelar estorno pendente</Button></form></>}
+          </RefundEntry>)}</ul>}
+          <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pos-venda/${r.id}`} />
+          {rc && ceiling != null && summary.refundChannel === \"provider_panel\" && <div className=\"mt-3\"><CheckoutProRefundNotice /></div>}
+          {rc && ceiling != null && canRefund && summary.refundChannel === \"infinity\" && Math.min(ceiling - returnedCents, summary.availableCents) > 0 && <div className=\"mt-3\">
+            <OpsAction action={refundAction} title=\"Reembolsar devolução\" submitLabel=\"Reembolsar\" danger actionKey=\"refund.execute\"
+              description={`Teto calculado no servidor: itens RECEBIDOS pelo valor pago (desconto rateado). Frete fora da automação — política a definir. Reembolsar NÃO repõe estoque.`}
+              preview={[{ label: \"Disponível para esta devolução\", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: \"− valor informado\" }, { label: \"Já reembolsado nesta devolução\", before: brl(returnedCents), after: \"+ valor informado\" }]}>
+              <input type=\"hidden\" name=\"requestId\" value={r.id} /><input type=\"hidden\" name=\"orderId\" value={o.id} /><input type=\"hidden\" name=\"returnCaseId\" value={rc.id} /><input type=\"hidden\" name=\"reason\" value=\"return\" /><input type=\"hidden\" name=\"k\" value={k()} />
+              <FieldLabel label=\"Valor (R$)\" hint={`Vazio = máximo (${brl(Math.min(ceiling - returnedCents, summary.availableCents))})`}><Input name=\"amount\" inputMode=\"decimal\" placeholder=\"0,00\" /></FieldLabel>
+            </OpsAction></div>}
+        </Section>}
+
+        {photos.length > 0 && <Section title={`Fotos do cliente (${photos.length})`}>
+          <ul className=\"grid grid-cols-3 gap-2 sm:grid-cols-6\">{photos.map((p) => <li key={p.id}><a href={`/admin/pos-venda/arquivos/foto/${p.id}`} target=\"_blank\" rel=\"noopener\">
+            {/* eslint-disable-next-line @next/next/no-img-element -- foto PRIVADA servida pela rota protegida (não passa pelo otimizador público) */}
+            <img src={`/admin/pos-venda/arquivos/foto/${p.id}`} alt=\"Foto enviada pelo cliente\" className=\"aspect-square w-full rounded-md object-cover\" loading=\"lazy\" /></a></li>)}</ul>
+        </Section>}
+
+        <Section title=\"Histórico\">
+          <ol className=\"space-y-1 text-sm\">{history.map((h) => { const m = /^after_sales\\.status\\.(\\w+)$/.exec(h.action);
+            const label = HIST[h.action] ?? (m ? `Situação: ${STATUS_PUBLIC[m[1] as AfterSalesStatus]?.label ?? m[1]}` : h.action.startsWith(\"email.sent\") ? \"E-mail enviado ao cliente\" : h.action === \"email.failed\" ? \"Falha ao enviar e-mail\" : h.action);
+            return <li key={h.id}><span className=\"text-slate-500\">{fmt(h.createdAt)}</span> — {label} <span className=\"text-slate-500\">({h.actorName})</span></li>; })}</ol>
+        </Section>
+      </div>
+      <div className=\"grid min-w-0 grid-cols-1 content-start gap-4\">
+        <Card className=\"p-4 text-sm\">
+          <h2 className=\"font-semibold\">Cliente</h2>
+          <p className=\"mt-1 break-words\">{c.name ?? \"—\"}</p><p className=\"break-words text-slate-500\">{c.email ?? \"\"}</p>{c.phone && <p className=\"text-slate-500\">{c.phone}</p>}
+        </Card>
+        {canAct && next.length > 0 && <Card className=\"p-4\">
+          <h2 className=\"mb-2 text-sm font-semibold\">Decidir</h2>
+          <Feedback kind=\"info\">Decidir só registra e avisa o cliente. Os efeitos (cancelar, devolver, estornar, estoque) são ações separadas nesta página, cada uma com confirmação.</Feedback>
+          <form action={changeAfterSalesAction.bind(null, next[0])} className=\"mt-3 grid gap-3\">
+            <input type=\"hidden\" name=\"id\" value={r.id} /><input type=\"hidden\" name=\"version\" value={r.version} />
+            <FieldLabel label=\"Nota interna (opcional)\" hint=\"Fica só no painel.\"><Textarea name=\"note\" maxLength={2000} rows={3} /></FieldLabel>
+            <div className=\"flex flex-wrap gap-2\">{next.map((to) => <Button key={to} type=\"submit\" formAction={changeAfterSalesAction.bind(null, to)} variant={to === \"rejected\" ? \"secondary\" : \"primary\"} size=\"sm\" className=\"min-h-11 sm:min-h-9\">{ACTION_LABEL[to]}</Button>)}</div>
+          </form>
+        </Card>}
+      </div>
+    </div>
+  </div>);
+}
+"
+
+ ❯ config/__tests__/held-charge-cancel-texts.test.ts:38:22
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  19:03:11
+   Duration  1.06s (transform 209ms, setup 128ms, collect 186ms, tests 11ms, environment 0ms, prepare 263ms)
+
+=== exit 1 config/__tests__/held-charge-cancel-texts.test.ts
+=== src/modules/orders/__tests__/next-step-page.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/orders/__tests__/next-step-page.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts (6 tests) 1213ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:03:15
+   Duration  2.18s (transform 182ms, setup 34ms, collect 377ms, tests 1.21s, environment 0ms, prepare 179ms)
+
+=== exit 0 src/modules/orders/__tests__/next-step-page.test.ts
+=== tests/db/order-next-step-money.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/order-next-step-money.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar'
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois
+prisma:error 
+Invalid `prisma.$queryRaw()` invocation:
+
+
+Raw query failed. Code: `55P03`. Message: `ERROR: canceling statement due to lock timeout`
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — aprovada
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7 cancelado
+
+stdout | tests/db/order-next-step-money.test.ts > baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir
+[e-mail:dev] para=rui.topo@exemplo.com assunto=Pedido 7: cancelamento — concluída
+
+ ✓ tests/db/order-next-step-money.test.ts (7 tests) 12535ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > cobrança RETIDA (valor diferente) no pedido aguardando: manda conferir no Mercado Pago, nunca 'Aguardar pagamento' 694ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > disputa aberta no pedido pago: 'Resolver a disputa', e o serviço recusa preparar pela MESMA barreira 797ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > parcial: manda conferir o estorno, nunca 'Separar e preparar' 933ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > estorno com a resposta perdida (resultado não confirmado) > pode ter devolvido tudo: a barreira do R-38 aparece na leitura do topo e o serviço recusa preparar com ela 732ms
+   ✓ topo do pedido × pendências de dinheiro (mesmos predicados do serviço) > pedido pago sem pendência: segue a Operação de hoje; a leitura exige permissão de ver pedidos 606ms
+   ✓ baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento > com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois 3763ms
+   ✓ baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada > o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir 800ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  19:03:19
+   Duration  18.24s (transform 1.89s, setup 39ms, collect 5.08s, tests 12.54s, environment 0ms, prepare 218ms)
+
+=== exit 0 tests/db/order-next-step-money.test.ts
+=== DONE

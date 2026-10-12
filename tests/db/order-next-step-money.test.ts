@@ -14,7 +14,9 @@ import * as CS from "@/modules/payments/checkout-sessions.service";
 import * as Refunds from "@/modules/payments/refunds.service";
 import { changeOrderStatus, CHECKOUT_CHARGE_FULFILLMENT_BLOCK, REFUND_FULFILLMENT_BLOCK, orderMoneyAttention } from "@/modules/orders/orders.service";
 import { orderNextStep } from "@/modules/orders/next-step";
-import type { SessionUser } from "@/modules/auth/rbac";
+import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
+import { createAfterSalesRequest, changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
+import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 
 const A = { id: "", email: "rui.topo@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -101,6 +103,51 @@ describe("topo do pedido × pendências de dinheiro (mesmos predicados do servi�
     expect(await orderMoneyAttention(admin, o.orderId)).toEqual({ heldCharge: false, chargeBlock: null, refundBlock: null, refundUnconfirmed: false });
     expect(await topOf(o.orderId)).toEqual({ label: "Separar e preparar", target: "situacao" });
     const semPermissao: SessionUser = { ...admin, id: "00000000-0000-4000-8000-000000000499", permissions: [] };
-    await expect(orderMoneyAttention(semPermissao, o.orderId)).rejects.toThrow();
+    await expect(orderMoneyAttention(semPermissao, o.orderId)).rejects.toBeInstanceOf(ForbiddenError);   // baixos parte 3, BAIXA-F do #54
+  });
+});
+
+describe("baixos parte 3 — BAIXA-A do #54: a leitura do topo não fica esperando a trava da linha do pagamento", () => {
+  it("com a linha do pagamento travada por outra transação, a leitura falha em poucos segundos (falha fechada) e volta depois", async () => {
+    const o = await opened();
+    await webhook(fake.pay(o.pref));
+    const [p] = await charges(o.orderId);
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let signal!: () => void; const locked = new Promise<void>((r) => { signal = r; });
+    const holder = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${p.id}::uuid FOR UPDATE`;   // ex.: uma transação longa ou parada
+      signal(); await gate;
+    }, { timeout: 30_000, maxWait: 10_000 });
+    await locked;
+    let outcome: string;
+    try {
+      outcome = await Promise.race([
+        // BAIXA-6 da revisão do #57: só o limite de espera da trava (55P03) conta como a falha esperada
+        orderMoneyAttention(admin, o.orderId).then(() => "abriu", (e: unknown) => (/55P03|lock timeout/.test(String((e as Error)?.message ?? e)) ? "falhou" : `outro erro: ${String(e)}`)),
+        new Promise<string>((r) => setTimeout(() => r("esperando"), 8_000)),
+      ]);
+    } finally { release(); await holder; }
+    expect(outcome).toBe("falhou");                                                        // antes: "esperando" (sem limite)
+    expect(await orderMoneyAttention(admin, o.orderId)).toMatchObject({ refundBlock: null, heldCharge: false });   // liberada: abre
+  }, 20_000);
+});
+
+describe("baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo PÓS-VENDA com cobrança RETIDA aprovada", () => {
+  it("o pedido é cancelado e a reserva liberada; a retida CONTINUA retida (nada a apaga), nenhuma exceção é aberta e o topo segue mandando conferir", async () => {
+    const o = await opened();
+    await webhook(fake.pay(o.pref, { amountCents: 1 } as never));                           // o cliente pagou; valor divergente → retida
+    expect(await CS.chargeInProgress(o.orderId)).toBe("held");
+    const r = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" });
+    const v = (await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id }, select: { version: true } })).version;
+    await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: v });
+    expect(await executeCancellation(admin, { requestId: r.id, idempotencyKey: `held-cancel-${r.id}` })).toEqual({ kind: "cancelled" });
+    expect((await orderOf(o.orderId)).status).toBe("cancelled");
+    expect(await db.stockReservation.count({ where: { orderId: o.orderId, status: "active" } })).toBe(0);
+    const obs = await db.checkoutChargeObservation.findMany({ where: { session: { orderId: o.orderId } }, select: { verdict: true } });
+    expect(obs.length).toBeGreaterThan(0);
+    expect(obs.every((x) => x.verdict !== "linked")).toBe(true);                            // o dinheiro continua registrado como retido
+    expect(await db.paymentException.count({ where: { orderId: o.orderId } })).toBe(0);
+    expect(await orderMoneyAttention(admin, o.orderId)).toMatchObject({ heldCharge: true });
+    expect(await topOf(o.orderId)).toEqual({ label: "Conferir a cobrança retida no Mercado Pago", target: "mercadopago" });
   });
 });

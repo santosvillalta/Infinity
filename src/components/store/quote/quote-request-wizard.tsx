@@ -99,7 +99,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
     <h2 id="orc-ok" ref={headRef} tabIndex={-1} className="mt-4 text-2xl font-semibold tracking-tight outline-none sm:text-3xl">Recebemos seu pedido de orçamento.</h2>
     <p className="mt-3 text-st-muted">Número do pedido de orçamento</p>
     <p className="text-3xl font-semibold tabular-nums" data-quote-number={done}>#{done}</p>
-    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A equipe da Infinity vai preparar os valores e enviar para o e-mail informado:</p>
+    <p className="mx-auto mt-4 max-w-lg leading-relaxed text-st-muted">A equipe da Infinity vai preparar os valores e avisar quando o orçamento estiver pronto, neste e-mail:</p>
     <p className="mx-auto mt-1 max-w-lg break-all font-semibold">{contact.email.trim()}</p>
     <p className="mx-auto mt-3 max-w-lg leading-relaxed text-st-muted">Para acompanhar, use “Acompanhar solicitação” com esse mesmo e-mail.</p>
     <div className="mx-auto mt-6 flex max-w-xl flex-col justify-center gap-2 sm:flex-row">
@@ -146,7 +146,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
         {/* ===== 2. contato ===== */}
         {step === 2 && <div>
           <h2 id="orc-passo" ref={headRef} tabIndex={-1} className={STEP_TITLE}>Para quem enviamos o orçamento?</h2>
-          <p className="mt-2 text-st-muted">Os valores chegam no e-mail informado. Não pedimos CPF/CNPJ nesta etapa.</p>
+          <p className="mt-2 text-st-muted">Avisamos neste e-mail quando o orçamento estiver pronto. Não pedimos CPF/CNPJ nesta etapa.</p>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <Field label="Nome" error={touched.contact ? cErr.name : undefined} className="sm:col-span-2"><input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value.slice(0, L.maxNameChars) })} autoComplete="name" className={FIELD} /></Field>
             <Field label="E-mail" hint="Use o mesmo e-mail para acompanhar o pedido." error={touched.contact ? cErr.email : undefined}><input value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value.slice(0, 254) })} type="email" inputMode="email" autoComplete="email" className={FIELD} /></Field>
@@ -195,7 +195,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
           <ul className="mt-1 space-y-1">{items.map((i) => { const label = itemLabel(i);
             return <li key={i.key} className="flex gap-2"><span className="shrink-0 tabular-nums text-st-muted">{formatQuantity(i.quantity)} ×</span><span className={`min-w-0 break-words ${label ? "" : "text-st-muted"}`}>{label || "Ainda sem descrição"}</span></li>; })}</ul>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-st-muted">Valores</p>
-          <p className="mt-1 text-st-muted">Calculados pela equipe e enviados por e-mail. Nada é cobrado agora.</p>
+          <p className="mt-1 text-st-muted">Calculados pela equipe. Avisamos por e-mail e você vê os valores no site. Nada é cobrado agora.</p>
         </div>
         <div className="rounded-2xl bg-st-soft p-5 text-sm">
           <p className="font-semibold">Prefere falar com uma pessoa?</p>

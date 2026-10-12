@@ -104,7 +104,8 @@ export function checkoutInputFromForm(fd: { get(name: string): FormDataEntryValu
   };
 }
 
-export type CheckoutResult = { orderId: string; orderNumber: string; totalCents: number; reused: boolean };
+/** `withoutAccount`: na repetição idempotente do checkout, se o pedido existente foi feito SEM conta (R-87 × R-96). */
+export type CheckoutResult = { orderId: string; orderNumber: string; totalCents: number; reused: boolean; withoutAccount?: boolean };
 
 /** Erro com a lista do que o cliente precisa corrigir no carrinho. */
 export class CheckoutBlockedError extends ValidationError {
@@ -171,8 +172,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
   const input = checkoutInputSchema.parse(raw);
 
   if (input.idempotencyKey) {
-    const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true } });
-    if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
+    const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true, placedWithoutAccount: true } });
+    if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
   }
 
   const view = await getCart(cartToken, customerId);
@@ -303,8 +304,9 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
     // corrida de idempotência: outra requisição criou o pedido enquanto esta rodava — pela chave única (P2002) ou
     // porque, quando esta leu o carrinho, a primeira já o tinha consumido (duplo clique/retry → mesmo pedido, nunca erro)
     if (input.idempotencyKey && ((e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") || e instanceof CheckoutBlockedError)) {
-      const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true } });
-      if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true };
+      // como na busca antecipada: diz se o pedido gravado foi feito sem conta (conferência do delta dos baixos, BAIXA-1)
+      const existing = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, number: true, totalCents: true, placedWithoutAccount: true } });
+      if (existing) return { orderId: existing.id, orderNumber: String(existing.number), totalCents: existing.totalCents, reused: true, withoutAccount: existing.placedWithoutAccount };
     }
     throw e;
   }

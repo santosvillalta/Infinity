@@ -27,7 +27,7 @@ services:
     init: true
     env_file: .env.production
     environment: { UPLOAD_DIR: /data/uploads, PRIVATE_UPLOAD_DIR: /data/private }
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }   # R-98: só depois das migrations
     # imagens públicas e anexos PRIVADOS de clientes (fotos de manutenção) persistem entre deploys (instância única)
     volumes: ["uploads:/data/uploads", "private:/data/private"]
     ports: ["127.0.0.1:3000:3000"]        # exposto só ao proxy HTTPS da máquina
@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
     init: true
     env_file: .env.production
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, migrate: { condition: service_completed_successfully } }   # R-98: só depois das migrations
     command: ["pnpm", "jobs:run"]
     stop_grace_period: 60s
 
