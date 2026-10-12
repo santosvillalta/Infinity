@@ -120,11 +120,15 @@ for (const [nome, uso] of [
       await page.getByRole("button", { name: "Continuar sem fotos" }).click();
       await expect(page.getByRole("heading", { name: "Seus dados para contato" })).toBeVisible();
     }
-    /** o aviso fica logo acima do botão de enviar (no máximo 120 px entre o fim do aviso e o botão) */
+    /** o aviso fica logo acima do botão de enviar (0 a 120 px entre o fim do aviso e o botão). As duas posições são lidas no
+     *  MESMO quadro: a rolagem suave até o aviso pode estar em curso, e a diferença entre elas não depende dela. */
     async function pertoDoBotao(page: Page, aviso: Locator) {
-      const a = (await aviso.boundingBox())!; const b = (await enviar(page).boundingBox())!;
-      expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
-      expect(b.y - (a.y + a.height)).toBeLessThan(120);
+      const gap = await aviso.evaluate((el) => {
+        const btn = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Solicitar avaliação"))!;
+        return btn.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(120);
     }
 
     test("telefone sem DDD: o foco vai ao campo com erro e o botão ganha o aviso 'Confira os campos destacados acima.'", async ({ page }) => {

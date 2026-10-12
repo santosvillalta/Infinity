@@ -3,10 +3,13 @@
  * `revealFirstError` leva a pessoa até o erro (1º campo inválido; sem campo, o aviso geral) e `SubmitFeedback` repete o
  * aviso junto do botão. Os dois fluxos guiados (manutenção e orçamento) usam as mesmas peças.
  */
-import { createElement } from "react";
+import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { FIELDS_NOTICE, revealFirstError, SubmitFeedback } from "../guided-form";
+
+// o vitest compila o JSX no modo clássico (como no teste B12 do painel de impacto): o React precisa estar no escopo global
+(globalThis as unknown as { React: typeof React }).React = React;
 
 type Fake = { name: string; scrollIntoView: ReturnType<typeof vi.fn>; focus: ReturnType<typeof vi.fn> };
 const el = (name: string): Fake => ({ name, scrollIntoView: vi.fn(), focus: vi.fn() });
@@ -32,7 +35,7 @@ describe("revealFirstError — leva a pessoa até o erro", () => {
 });
 
 describe("SubmitFeedback — o aviso junto do botão de enviar", () => {
-  const html = (p: { error: string | null; fieldsInvalid: boolean }) => renderToStaticMarkup(createElement(SubmitFeedback, p));
+  const html = (p: { error: string | null; fieldsInvalid: boolean }) => renderToStaticMarkup(React.createElement(SubmitFeedback, p));
   it("erro geral (servidor, conexão): o próprio aviso, como alerta que recebe o foco", () => {
     const h = html({ error: "Origem não permitida.", fieldsInvalid: false });
     expect(h).toMatch(/role="alert"/);

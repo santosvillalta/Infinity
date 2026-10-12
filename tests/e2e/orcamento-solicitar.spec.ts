@@ -178,9 +178,13 @@ for (const [nome, uso] of [
       await expect(alerta).toBeFocused();
       await expect(alerta).toBeInViewport();
       await expect(enviar).toBeInViewport();
-      const a = (await alerta.boundingBox())!; const b = (await enviar.boundingBox())!;
-      expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
-      expect(b.y - (a.y + a.height)).toBeLessThan(120);
+      // aviso logo acima do botão (0 a 120 px); as duas posições no MESMO quadro (a rolagem suave pode estar em curso)
+      const gap = await alerta.evaluate((el) => {
+        const btn = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Enviar pedido de orçamento"))!;
+        return btn.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(120);
       await expect(page.getByRole("heading", { level: 2, name: "Confira e envie" })).toBeVisible();   // continua na revisão
     });
   });
