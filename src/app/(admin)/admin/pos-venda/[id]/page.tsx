@@ -15,6 +15,8 @@ import { ACTIVE_AFTER_SALES, AFTER_SALES_TRANSITIONS, reasonLabel, STATUS_PUBLIC
 import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN_STATUS_ADMIN, type ReturnStatus } from "@config/returns";
 import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
+import { HELD_CHARGE_CANCEL } from "@config/checkout-pro";
+import { chargeInProgress } from "@/modules/payments/checkout-sessions.service";
 import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textarea, Feedback, Input, Select } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
@@ -56,6 +58,8 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const r = await getAfterSales(user, id);
   const o = r.order; const c = o.customerSnapshot as { name?: string; email?: string; phone?: string };
+  // R-114 (revisão do PR #57, MÉDIA-1): cobrança RETIDA no pedido não pago — a mesma leitura do pedido (regra do R-89)
+  const heldCharge = o.status === "awaiting_payment" && (await chargeInProgress(o.id)) === "held";
   const status = r.status as AfterSalesStatus;
   const canAct = hasPermission(user, "orders.status");
   const canStock = hasPermission(user, "inventory.write");
@@ -117,8 +121,9 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
           {["shipped", "delivered"].includes(o.status) || (shipment && !["pending", "label_created"].includes(shipment.status))
             ? <Feedback kind="warning">A mercadoria já saiu: cancelamento simples não se aplica. O caminho é devolução (retorno → recebimento → inspeção). O estorno de pedido expedido NÃO repõe estoque.</Feedback>
             : o.status === "awaiting_payment"
-              ? !canAct ? <p className="text-sm text-slate-500">Pedido ainda não pago: cancelar é uma ação da operação (não envolve dinheiro).</p> : <OpsAction action={executeCancellationAction} title="Cancelar o pedido (ainda não pago)" submitLabel="Cancelar pedido" danger actionKey="cancellation.execute"
-                  description="Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro."
+              ? !canAct ? <p className="text-sm text-slate-500">{heldCharge ? `Pedido ainda não pago: cancelar é uma ação da operação. ${HELD_CHARGE_CANCEL.notice}` : "Pedido ainda não pago: cancelar é uma ação da operação (não envolve dinheiro)."}</p> : <OpsAction action={executeCancellationAction} title="Cancelar o pedido (ainda não pago)" submitLabel="Cancelar pedido" danger actionKey="cancellation.execute"
+                  description={heldCharge ? "Cancela a cobrança pendente e libera a reserva de estoque." : "Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro."}
+                  warning={heldCharge ? HELD_CHARGE_CANCEL.notice : undefined}
                   preview={[{ label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Cancelado" }, { label: "Solicitação", before: "Aprovada", after: "Concluída" }]}>
                   <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
               // A-10: pedido pago pelo Checkout Pro — sem estorno pela Infinity; orientação (cancelamento após estorno no painel = simulado)

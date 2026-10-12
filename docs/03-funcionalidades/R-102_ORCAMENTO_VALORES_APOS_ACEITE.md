@@ -167,3 +167,12 @@ migration depois da `…150000`.
 - A produção nunca rodou nenhuma das duas versões.
 - Banco local de teste que já tinha aplicado a `…140000`: recriar o esquema e rodar `prisma migrate deploy` (o CI começa
   sempre de banco vazio).
+- **Banco local COM dados que aplicou a `…140000`** (baixos parte 3, F1 da conferência do delta): recriar o esquema apagaria os
+  dados. Sintoma: o `prisma migrate deploy` falha na `…160000` com "coluna já existe" (`accepted_snapshot`) e, depois, o Prisma
+  acusa P3009 (migration falhada). Saída sem perder dados, porque a coluna e o SQL são os mesmos:
+  1. marcar a nova como aplicada (vale também depois da falha: é o "concluído à mão" do Prisma):
+     `pnpm prisma migrate resolve --applied 20261028160000_quote_accepted_snapshot`;
+  2. para o `migrate status` ficar limpo, apagar a linha antiga:
+     `DELETE FROM _prisma_migrations WHERE migration_name = '20261028140000_quote_accepted_snapshot';`.
+  - O rollback renomeado não serve a esse banco: o `DELETE` dele procura o nome novo (o `DROP COLUMN` funciona).
+  - Produção, homologação e CI nunca aplicaram a `…140000`.

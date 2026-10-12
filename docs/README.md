@@ -63,9 +63,11 @@
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
 | | [`BAIXOS_DINHEIRO_ACESSO.md`](06-riscos-e-bugs/BAIXOS_DINHEIRO_ACESSO.md) | PR dos baixos (parte 1): R-91, R-92, R-96, R-98 — cancelar × abrir Checkout Pro, notificação sem efeito, "Sair" e permissões, ordem de subida | vivo |
 | | [`BAIXOS_TEXTOS_TESTES.md`](06-riscos-e-bugs/BAIXOS_TEXTOS_TESTES.md) | PR dos baixos (parte 2a): B7 (orçamento aberto no painel não grava fora da trava), textos e testes das revisões dos PRs #33, #36, #37, #47 | vivo |
+| | [`BAIXOS_PARTE_3.md`](06-riscos-e-bugs/BAIXOS_PARTE_3.md) | baixos, parte 3: sobras das revisões de #43, #48, #49 e #54 e da revisão do #57 (rodada 1) e de #51, #52 e #53 (rodada 2) | vivo até o merge |
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |
+| | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
 | **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
 | **Operacional** | [`rollback/`](rollback/) | scripts de reversão de migration (usados por testes; não mover) | vivo |

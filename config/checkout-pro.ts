@@ -34,6 +34,16 @@ export const CHARGE_IN_PROGRESS_TEXT = {
 } as const;
 export type ChargeInProgress = keyof typeof CHARGE_IN_PROGRESS_TEXT;
 
+/**
+ * R-114 (baixos parte 3; MÉDIA-1 e BAIXA-1 da revisão do PR #57): cancelar o pedido com cobrança RETIDA não devolve esse dinheiro
+ * (`cancelOrderPayment` não mexe nela). Texto ÚNICO das duas telas que cancelam o pedido não pago — o cartão "Cancelar" do pedido
+ * e o "Executar cancelamento" do pós-venda —, mostrado quando `chargeInProgress(orderId) === "held"` (a regra do R-89).
+ */
+export const HELD_CHARGE_CANCEL = {
+  notice: "Há uma cobrança retida deste pedido no Mercado Pago (veja o bloco do Mercado Pago no pedido): cancelar não devolve esse dinheiro. Aprovada: o cliente pagou — devolva pelo painel do Mercado Pago (o e-mail de cancelamento avisa que o estorno é feito pelo mesmo meio). Pendente: cancele-a no Mercado Pago. Em disputa: confira antes de devolver.",
+  confirm: "A cobrança retida no Mercado Pago NÃO é devolvida por aqui.",
+} as const;
+
 export const CHECKOUT_PRO_METHODS = ["credit_card", "pix"] as const;
 export type CheckoutProMethod = (typeof CHECKOUT_PRO_METHODS)[number];
 export type ExpectedEnvironment = "homologation" | "production";
