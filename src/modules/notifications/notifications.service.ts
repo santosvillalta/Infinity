@@ -13,8 +13,10 @@ import { STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT } from "@config/after-sa
 import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
 import { storeContact } from "@/modules/settings/store-contact";
+import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
+import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -213,6 +215,44 @@ const SECURITY_SUBJECTS: Record<AccountSecurityEmail["kind"], string> = {
   signup_existing: "Você já tem conta na Infinity",
   password_changed: "Sua senha da Infinity foi alterada",
 };
+
+/**
+ * B-10 (decisão do dono, 11/10): aviso de "orçamento pronto" (1º envio) ou "atualizado" (reenvio) ao e-mail do orçamento,
+ * DEPOIS de gravado o envio. Um aviso por envio — identificado pelo `sentAt` do envio; repetir não manda de novo. Sem
+ * valores nem token (o link pede o código no mesmo e-mail). Falha do provedor fica registrada e NÃO desfaz o envio. A
+ * auditoria guarda o tipo e o envio, nunca o endereço.
+ */
+export async function sendQuoteNoticeEmail(quoteId: string, ev: { sentAt: Date; updated: boolean }) {
+  const kind = ev.updated ? "updated" : "ready";
+  const sentAt = ev.sentAt.toISOString();
+  const already = await db.auditLog.findFirst({ where: { entityType: "quote", entityId: quoteId, action: "email.sent.quote_notice", after: { path: ["sentAt"], equals: sentAt } }, select: { id: true } });
+  if (already) return { sent: false, reason: "já enviado" };
+  const q = await db.quote.findUnique({ where: { id: quoteId }, select: { number: true, email: true, validUntil: true, status: true, sentAt: true } });
+  if (!q) return { sent: false, reason: "orçamento inexistente" };
+  if (q.status !== "sent" || q.sentAt?.toISOString() !== sentAt) return { sent: false, reason: "envio substituído" };   // reaberto/reenviado no meio
+  // revisão do PR #55 (BAIXA-2): com a consulta pública fechada (interruptor de rollback), o link não abriria nada — nenhum
+  // e-mail sai; o motivo fica no histórico e no painel. Lido direto do env: importar `customer-auth.service` criaria ciclo.
+  if (env.QUOTE_PUBLIC_ACCESS === "closed") {
+    await audit({ actorType: "system", action: "email.skipped.quote_notice", entityType: "quote", entityId: quoteId, after: { kind, sentAt, reason: "consulta_fechada" } });
+    return { sent: false, reason: "consulta fechada" };
+  }
+  const storeName = await getSetting("store.name", "Infinity Technology").catch(() => "Infinity Technology");
+  const number = String(q.number);
+  const content = quoteNoticeEmail({ number, validUntil: q.validUntil, updated: ev.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, number), storeName });
+  const sender = getEmailSender();
+  let r: Awaited<ReturnType<typeof sender.send>>;
+  try {
+    r = await sender.send({ to: q.email, ...content });
+  } catch (e) {
+    await audit({ actorType: "system", action: "email.failed", entityType: "quote", entityId: quoteId, after: { kind: `quote_notice.${kind}`, sentAt, error: String(e).slice(0, 200) } });
+    return { sent: false, reason: "falha no envio" };
+  }
+  // BAIXA-1: o provedor aceitou o e-mail — uma falha daqui em diante (só a auditoria) NÃO vira "falhou"; o painel mostra "não
+  // registrado" e o servidor registra a falha sem o endereço
+  await audit({ actorType: "system", action: "email.sent.quote_notice", entityType: "quote", entityId: quoteId, after: { kind, sentAt, sender: sender.id, externalId: r.id, simulated: sender.id === "console" && !env.RESEND_API_KEY } })
+    .catch((e) => console.error(`[orcamento] aviso enviado, mas a auditoria falhou: ${(e as Error)?.name ?? "erro"}`));
+  return { sent: true, kind };
+}
 
 export async function sendAccountSecurityEmail(to: string, m: AccountSecurityEmail): Promise<boolean> {
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");

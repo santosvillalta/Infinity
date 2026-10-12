@@ -70,6 +70,7 @@ afterAll(async () => { setEmailSenderForTests(null); await db.$disconnect(); });
 describe("SEC-01B — código só pelo e-mail", () => {
   it("resposta neutra: e-mail com e sem orçamento recebem a MESMA resposta; só quem tem orçamento recebe e-mail", async () => {
     await quote("tem.orcamento@exemplo.com");
+    await flush(); sent.length = 0;                                   // B-10: o envio já mandou o aviso "pronto"; aqui contam só os códigos
     Auth.resetCustomerAuthLimitsForTests("_", "tem.orcamento@exemplo.com"); Auth.resetCustomerAuthLimitsForTests("_", "sem.orcamento@exemplo.com");
     const a = await Auth.requestQuoteListCode({ email: "tem.orcamento@exemplo.com" }, { ip: null });
     const b = await Auth.requestQuoteListCode({ email: "sem.orcamento@exemplo.com" }, { ip: null });

@@ -1,0 +1,687 @@
+=== decisão do dono (C1, R-111) e MÉDIA-2: testes escritos ANTES, no código de dd6a2d5 (B-10 + main ad53ffd)
+=== esperado: falham a máscara e a mensagem do WhatsApp (puro), o destino no painel e os textos da loja (estático)
+=== src/modules/quotes/__tests__/quote-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/quotes/__tests__/quote-notice.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/modules/quotes/__tests__/quote-notice.test.ts (11 tests | 3 failed) 144ms
+   × WhatsApp do cliente > mensagem pronta: primeiro nome, número do orçamento, link e o código (com o e-mail mascarado); nenhum valor; link wa.me codificado 21ms
+     → expected 'Olá, Maria! Seu orçamento nº 1234 da …' to be 'Olá, Maria! Seu orçamento nº 1234 da …' // Object.is equality
+   × revisão do PR #55 — mitigação C1 do e-mail digitado errado (decisão do dono, R-111) > máscara do e-mail: primeira letra, *** e o domínio inteiro (um erro no domínio fica visível); sem @ válido → null 2ms
+     → maskEmail is not a function
+   × revisão do PR #55 — mitigação C1 do e-mail digitado errado (decisão do dono, R-111) > WhatsApp: a mensagem cita o e-mail MASCARADO, para o cliente notar o erro; o endereço completo nunca vai na mensagem nem no link 9ms
+     → expected 'Olá, Maria! Seu orçamento nº 1234 da …' to contain 'enviaremos para o seu e-mail (m***@ex…'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/quotes/__tests__/quote-notice.test.ts > WhatsApp do cliente > mensagem pronta: primeiro nome, número do orçamento, link e o código (com o e-mail mascarado); nenhum valor; link wa.me codificado
+AssertionError: expected 'Olá, Maria! Seu orçamento nº 1234 da …' to be 'Olá, Maria! Seu orçamento nº 1234 da …' // Object.is equality
+
+Expected: "Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail (m***@exemplo.com)."
+Received: "Olá, Maria! Seu orçamento nº 1234 da Infinity Technology está pronto. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail."
+
+ ❯ src/modules/quotes/__tests__/quote-notice.test.ts:67:20
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/modules/quotes/__tests__/quote-notice.test.ts > revisão do PR #55 — mitigação C1 do e-mail digitado errado (decisão do dono, R-111) > máscara do e-mail: primeira letra, *** e o domínio inteiro (um erro no domínio fica visível); sem @ válido → null
+TypeError: maskEmail is not a function
+ ❯ src/modules/quotes/__tests__/quote-notice.test.ts:81:12
+     79| describe("revisão do PR #55 — mitigação C1 do e-mail digitado errado (…
+     80|   it("máscara do e-mail: primeira letra, *** e o domínio inteiro (um e…
+     81|     expect(maskEmail("joao.silva@exemplo.com")).toBe("j***@exemplo.com…
+       |            ^
+     82|     expect(maskEmail("a@exemplo.com")).toBe("a***@exemplo.com");
+     83|     expect(maskEmail("  Maria@Exemplo.com ")).toBe("M***@Exemplo.com");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/modules/quotes/__tests__/quote-notice.test.ts > revisão do PR #55 — mitigação C1 do e-mail digitado errado (decisão do dono, R-111) > WhatsApp: a mensagem cita o e-mail MASCARADO, para o cliente notar o erro; o endereço completo nunca vai na mensagem nem no link
+AssertionError: expected 'Olá, Maria! Seu orçamento nº 1234 da …' to contain 'enviaremos para o seu e-mail (m***@ex…'
+
+Expected: "enviaremos para o seu e-mail (m***@exemplo.com)"
+Received: "Olá, Maria! Seu orçamento nº 1234 da Infinity Technology foi atualizado. Para ver os valores e aprovar, acesse https://loja.exemplo.com/orcamento?numero=1234 e confirme com o código que enviaremos para o seu e-mail."
+
+ ❯ src/modules/quotes/__tests__/quote-notice.test.ts:89:20
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 8 passed (11)
+   Start at  15:58:57
+   Duration  3.01s (transform 293ms, setup 200ms, collect 332ms, tests 144ms, environment 0ms, prepare 1.43s)
+
+=== exit 1 src/modules/quotes/__tests__/quote-notice.test.ts
+=== config/__tests__/quote-notice-panel.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/quote-notice-panel.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ config/__tests__/quote-notice-panel.test.ts (8 tests | 3 failed) 60ms
+   × painel do orçamento × aviso ao cliente > revisão do PR #55 — C1 (decisão do dono, R-111): junto de "Marcar como enviado ao cliente", o destino do aviso para a equipe conferir com o cliente 15ms
+     → expected 'import Link from "next/link";\r\nimpo…' to match /moves\.…/b> — confira com o cliente\.<\
+   × revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > nenhuma promessa de valores no e-mail 4ms
+     → src/app/(storefront)/orcamento/page.tsx: expected 'import Link from "next/link";\r\nimpo…' not to match /Receba os valores por e-mail|enviados…/
+   × revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > os textos novos falam do aviso e de ver os valores no site 30ms
+     → expected 'import Link from "next/link";\r\nimpo…' to contain 'Receba o aviso por e-mail'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 — C1 (decisão do dono, R-111): junto de "Marcar como enviado ao cliente", o destino do aviso para a equipe conferir com o cliente
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /moves\.…/b> — confira com o cliente\.<\
+
+- Expected: 
+/moves\.includes\("sent"\) && quotePublicAccessOpen\(\) && <p[^>]*data-testid="aviso-destino"[^>]*>O aviso vai para <b[^>]*>\{q\.email\}<\/b> — confira com o cliente\.<\/p>/
+
++ Received: 
+"import Link from \"next/link\";
+import { notFound } from \"next/navigation\";
+import { Check, MessageCircle } from \"lucide-react\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { db } from \"@/lib/db\";
+import { getQuote, canQuoteTransition } from \"@/modules/quotes/quotes.service\";
+import { NotFoundError } from \"@/lib/errors\";
+import { formatBRL } from \"@/lib/money\";
+import { Section, Alert, Button, Input, Select, FieldLabel, Badge, PageHeader, StatusBadge, EmptyState } from \"@/components/admin/ui\";
+import { ConfirmButton } from \"@/components/admin/confirm-button\";
+import { addItemAction, updateItemAction, removeItemAction, termsAction, statusAction, convertAction } from \"../actions\";
+import type { QuoteStatus } from \"@/generated/prisma/enums\";
+import { quoteStatusLabels } from \"@config/labels\";
+import { AFFECTED_MODULES, groupByCode, issueByCode, PANEL_ENVIRONMENTS } from \"@config/maintenance\";
+import { toCivilDate } from \"@/lib/dates\";
+import { env } from \"@config/env\";
+import { getSetting } from \"@/modules/settings/settings.service\";
+import { quoteNoticeLink, quoteWhatsappNotice } from \"@/modules/quotes/quote-notice\";
+import { quotePublicAccessOpen } from \"@/modules/customers/customer-auth.service\";
+import { historyLabel } from \"../labels\";
+
+/** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
+const LOCKED = \"cursor-not-allowed bg-ad-subtle text-ad-muted\";
+
+const brl = (c?: number | null) => (c == null ? \"\" : (c / 100).toFixed(2).replace(\".\", \",\"));
+const NEXT: QuoteStatus[] = [\"in_progress\", \"sent\", \"rejected\", \"expired\"];
+const STEPS: { s: QuoteStatus; label: string }[] = [{ s: \"new_\", label: \"Recebido\" }, { s: \"in_progress\", label: \"Em análise\" }, { s: \"sent\", label: \"Enviado\" }, { s: \"accepted\", label: \"Aceito\" }, { s: \"converted\", label: \"Virou pedido\" }];
+const NEXT_LABEL: Partial<Record<QuoteStatus, string>> = { in_progress: \"Começar análise\", sent: \"Marcar como enviado ao cliente\", expired: \"Marcar como expirado\", rejected: \"Recusar orçamento\" };
+
+/**
+ * Orçamento (26A.3c — visual): etapas no topo, cliente, itens com total por linha, condições com resumo, próximos passos.
+ * \"Recusar\" pede confirmação; é reconsiderável (26A: recusado → em análise, histórico preservado). Mesmas Server Actions.
+ */
+export default async function QuoteDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
+  const user = await requireCurrentUser();
+  const { id } = await params; const { erro, ok } = await searchParams;
+  let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
+  const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: \"active\", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: \"asc\" } }, take: 200 });
+  const editable = ![\"converted\", \"rejected\"].includes(q.status);
+  const H = () => <><input type=\"hidden\" name=\"quoteId\" value={q.id} /><input type=\"hidden\" name=\"from\" value={q.status} /></>;
+  const stepIdx = STEPS.findIndex((x) => x.s === q.status);
+  const ended = q.status === \"rejected\" || q.status === \"expired\";
+  // R-102: aceito também reabre (só para mudar valores) — com confirmação, porque apaga a aprovação do cliente
+  const reopenable = ended || q.status === \"accepted\";
+  // R-102: depois do \"Aprovar\" do cliente, valores travados (validade e nota interna continuam)
+  const valuesEditable = editable && q.status !== \"accepted\";
+  const moves = NEXT.filter((s) => s !== q.status && canQuoteTransition(q.status, s));
+  // B-10: mensagem pronta para o WhatsApp — \"atualizado\" vem da situação do aviso deste envio, a mesma fonte do e-mail
+  // (revisão do PR #55, MÉDIA-1: contar no histórico da tela, que tem 30 linhas, errava com muitas edições entre os envios)
+  const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting(\"store.name\", \"Infinity Technology\") });
+  const fmt = (d: Date) => d.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" });
+
+  return (<div>
+    <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: \"Orçamentos\", href: \"/admin/orcamentos\" }, { label: `#${q.number}` }]}
+      meta={<><StatusBadge value={q.status} dict={quoteStatusLabels} />{q.kind === \"maintenance\" ? <Badge tone=\"info\">manutenção</Badge> : <Badge>produtos</Badge>}
+        {q.convertedOrder && <Link href={`/admin/pedidos/${q.convertedOrder.id}`} className=\"text-sm underline\">Pedido #{q.convertedOrder.number}</Link>}</>} />
+    {erro && <Alert kind=\"error\">{erro}</Alert>}{ok && <Alert kind=\"ok\">Atualizado.</Alert>}
+    {q.totals.pendingItems > 0 && <Alert kind=\"warn\">{q.totals.pendingItems} item(ns) sem preço — defina antes de enviar ao cliente.</Alert>}
+
+    {/* etapas: concluída = verde com ✓, atual = cor cheia, futura = cinza; recusado/expirado = faixa própria */}
+    <ol aria-label=\"Etapas do orçamento\" className=\"mb-2 grid grid-cols-5 gap-1.5\">{STEPS.map((x, i) => {
+      const done = !ended && stepIdx > i; const cur = !ended && stepIdx === i;
+      return (<li key={x.s} aria-current={cur ? \"step\" : undefined} className=\"min-w-0\">
+        <div className=\"h-1.5 rounded-full\" style={{ background: done ? \"var(--ad-success)\" : cur ? \"var(--ad-c-revenue)\" : \"var(--ad-line)\" }} />
+        <p className={`mt-1 flex items-center gap-1 truncate text-xs ${cur ? \"font-semibold text-ad-ink\" : done ? \"text-ad-success\" : \"text-ad-muted\"}`}>{done && <Check aria-hidden className=\"h-3 w-3 shrink-0\" />}<span className=\"truncate\">{x.label}</span></p></li>); })}</ol>
+    {ended && <p className={`mb-2 rounded-lg px-3 py-2 text-sm ${q.status === \"rejected\" ? \"bg-ad-danger-bg text-ad-danger\" : \"bg-ad-neutral-bg text-ad-neutral\"}`}>
+      {q.status === \"rejected\" ? \"Orçamento recusado — edição travada. Se o cliente voltar, reabra para análise (a recusa fica no histórico).\" : \"Orçamento expirado — pode voltar para análise se o cliente ainda quiser.\"}</p>}
+
+    <div className=\"grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]\">
+      <div className=\"min-w-0\">
+        <Section title=\"Cliente\" className=\"mt-4\">
+          <dl className=\"grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]\">
+            <dt className=\"text-ad-muted\">Nome</dt><dd className=\"break-words\">{q.name}{q.company ? ` · ${q.company}` : \"\"}</dd>
+            <dt className=\"text-ad-muted\">E-mail</dt><dd className=\"break-all\">{q.email}</dd>
+            <dt className=\"text-ad-muted\">Telefone</dt><dd>{q.phone}</dd>
+            {q.zip && <><dt className=\"text-ad-muted\">CEP</dt><dd>{q.zip}</dd></>}
+          </dl>
+          {q.message && <div className=\"mt-3 rounded-lg bg-ad-subtle p-3 text-sm\"><p className=\"mb-1 text-xs font-medium text-ad-muted\">{q.kind === \"maintenance\" ? \"Relato do cliente\" : \"Mensagem original do cliente\"} · enviada em {q.createdAt.toLocaleDateString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\" })}</p>
+            <p className=\"whitespace-pre-line break-words\">{q.message}</p>
+            {/* relatos por item citam descrição e quantidade DO PEDIDO; não acompanham edições da equipe nos itens abaixo */}
+            {q.kind !== \"maintenance\" && /\\n• Item \\d+ — /.test(q.message) && <p className=\"mt-2 border-t border-ad-line pt-2 text-xs text-ad-muted\">Texto do cliente, como enviado: cada relato identifica o item pela descrição e quantidade do pedido. Não muda quando a equipe edita, remove ou inclui itens — confira os itens atuais abaixo. Relato não é diagnóstico.</p>}</div>}
+        </Section>
+
+        {/* 24A.4: solicitação de manutenção — sintomas OBSERVADOS pelo cliente (não é diagnóstico), painel e fotos */}
+        {q.kind === \"maintenance\" && <Section title=\"Manutenção — o que o cliente informou\" description=\"Sintomas observados pelo cliente — não é diagnóstico.\">
+          <div className=\"grid gap-4 text-sm md:grid-cols-2\">
+            <div><p className=\"mb-2 font-medium\">Sintomas marcados</p>
+              <ul className=\"flex flex-wrap gap-1.5\">{q.issues.map((i) => { const def = issueByCode(i.issueCode);
+                return <li key={i.issueCode}><Badge tone=\"warning\" title={groupByCode(i.groupCode)?.label ?? i.groupCode}>{def?.label ?? i.issueCode}</Badge></li>; })}</ul></div>
+            <div><p className=\"mb-2 font-medium\">Painel</p>
+              {q.maintenance ? <dl className=\"grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5\">
+                {[[\"Modelo\", q.maintenance.panelModel], [\"Marca\", q.maintenance.brand], [\"Pitch\", q.maintenance.pitch],
+                  [\"Ambiente\", PANEL_ENVIRONMENTS.find((e) => e.code === q.maintenance!.environment)?.label ?? null],
+                  [\"Módulos afetados\", AFFECTED_MODULES.find((e) => e.code === q.maintenance!.affectedModules)?.label ?? null]]
+                  .map(([k, v]) => <div key={k} className=\"contents\"><dt className=\"text-ad-muted\">{k}</dt><dd>{v ?? <span className=\"text-ad-muted\">não informado</span>}</dd></div>)}</dl>
+                : <p className=\"text-ad-muted\">Não informado.</p>}</div>
+          </div>
+          <p className=\"mb-2 mt-4 text-sm font-medium\">Fotos ({q.attachments.length})</p>
+          {q.attachments.length ? <div className=\"flex flex-wrap gap-2\">{q.attachments.map((a, n) => (
+            <a key={a.id} href={`/admin/orcamentos/anexos/${a.id}`} target=\"_blank\" rel=\"noopener noreferrer\" className=\"block h-28 w-28 overflow-hidden rounded-lg border border-ad-line\">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/admin/orcamentos/anexos/${a.id}`} alt={`Foto ${n + 1} enviada pelo cliente`} className=\"h-full w-full object-cover\" /></a>))}</div>
+            : <p className=\"text-sm text-ad-muted\">Nenhuma foto enviada.</p>}
+        </Section>}
+
+        <Section title=\"Itens\" description={valuesEditable ? \"Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor.\" : undefined}>
+          {q.items.length === 0 ? <EmptyState title=\"Nenhum item ainda\" description={editable ? \"Adicione produtos do catálogo ou itens livres abaixo.\" : undefined} />
+            : <ul className=\"grid gap-2\">{q.items.map((i) => (<li key={i.id} className=\"rounded-lg border border-ad-line p-3\" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? \"warning\" : \"success\"})` }}>
+              <div className=\"flex flex-wrap items-start justify-between gap-2\">
+                <div className=\"min-w-0\"><p className=\"break-words font-medium\">{i.description}</p>{i.product && <p className=\"font-mono text-xs text-ad-muted\">{i.product.sku}</p>}</div>
+                <p className=\"text-right\">{i.totalCents != null ? <span className=\"font-semibold tabular-nums\">{formatBRL(i.totalCents)}</span> : <Badge tone=\"warning\">sem preço</Badge>}
+                  {!valuesEditable && i.unitPriceCents != null && <span className=\"block text-xs text-ad-muted\">{i.quantity} × {formatBRL(i.unitPriceCents)}</span>}</p>
+              </div>
+              {valuesEditable && <div className=\"mt-2 flex flex-wrap items-end gap-2\">
+                <form action={updateItemAction} className=\"flex flex-wrap items-end gap-2\"><H /><input type=\"hidden\" name=\"itemId\" value={i.id} />
+                  <FieldLabel label=\"Qtd.\"><Input name=\"quantity\" type=\"number\" min={1} defaultValue={i.quantity} className=\"w-24\" /></FieldLabel>
+                  <FieldLabel label=\"Preço un. (R$)\"><Input name=\"unitPrice\" inputMode=\"decimal\" defaultValue={brl(i.unitPriceCents)} placeholder=\"0,00\" className=\"w-32\" /></FieldLabel>
+                  <Button type=\"submit\" size=\"sm\" variant=\"secondary\">Salvar item</Button></form>
+                <form action={removeItemAction}><H /><input type=\"hidden\" name=\"itemId\" value={i.id} /><Button type=\"submit\" size=\"sm\" variant=\"ghost\">Remover</Button></form>
+              </div>}
+            </li>))}</ul>}
+          {valuesEditable && <form action={addItemAction} className=\"mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end\"><H />
+            <FieldLabel label=\"Produto\"><Select name=\"offerId\"><option value=\"\">— item livre —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.product.sku} · {o.product.name} ({o.label})</option>)}</Select></FieldLabel>
+            <FieldLabel label=\"Descrição\"><Input name=\"description\" placeholder=\"só para item livre\" /></FieldLabel>
+            <FieldLabel label=\"Qtd.\"><Input name=\"quantity\" type=\"number\" min={1} defaultValue={1} /></FieldLabel>
+            <FieldLabel label=\"Preço un. (R$)\"><Input name=\"unitPrice\" inputMode=\"decimal\" /></FieldLabel>
+            <Button type=\"submit\" variant=\"secondary\">Adicionar item</Button></form>}
+        </Section>
+
+        <Section title=\"Condições\">
+          {/* R-102: depois do \"Aprovar\" do cliente, valores travados — para mudar, reabrir e reenviar */}
+          {q.status === \"accepted\" && <p className=\"mb-3 text-xs text-ad-muted\" data-testid=\"valores-travados\">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
+          <form action={termsAction} className=\"grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3\"><H />
+            <FieldLabel label=\"Desconto (R$)\"><Input name=\"discount\" inputMode=\"decimal\" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
+            <FieldLabel label=\"Frete (R$)\" hint=\"obrigatório para enviar · 0 = retirada ou por conta do cliente\"><Input name=\"shipping\" inputMode=\"decimal\" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
+            <FieldLabel label=\"Válido até\"><Input name=\"validUntil\" type=\"date\" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : \"\"} disabled={!editable} /></FieldLabel>
+            <FieldLabel label=\"Nota interna\" hint=\"não vai ao cliente\" className=\"sm:col-span-2\"><Input name=\"adminNotes\" defaultValue={q.adminNotes ?? \"\"} disabled={!editable} /></FieldLabel>
+            {editable && <div><Button type=\"submit\" variant=\"secondary\">Salvar condições</Button></div>}</form>
+        </Section>
+      </div>
+
+      <aside className=\"grid content-start gap-5 lg:sticky lg:top-4\">
+        <Section title=\"Resumo\" className=\"mt-4\">
+          <dl className=\"grid gap-1.5 text-sm\">
+            <div className=\"flex justify-between gap-2\"><dt className=\"text-ad-muted\">Itens</dt><dd className=\"tabular-nums\">{formatBRL(q.totals.subtotalCents)}</dd></div>
+            <div className=\"flex justify-between gap-2\"><dt className=\"text-ad-muted\">Desconto</dt><dd className=\"tabular-nums text-ad-success\">− {formatBRL(q.totals.discountCents)}</dd></div>
+            <div className=\"flex justify-between gap-2\"><dt className=\"text-ad-muted\">Frete</dt><dd className={q.shippingCents == null ? \"text-ad-warning\" : \"tabular-nums\"}>{q.shippingCents == null ? \"não definido\" : formatBRL(q.totals.shippingCents)}</dd></div>
+            <div className=\"mt-1 flex justify-between gap-2 border-t border-ad-line pt-2 text-base font-semibold\"><dt>Total</dt><dd className=\"tabular-nums\">{q.totals.totalCents != null ? formatBRL(q.totals.totalCents) : \"—\"}</dd></div>
+          </dl>
+          {q.totals.pendingItems > 0 && <p className=\"mt-2 text-xs text-ad-warning\">Total incompleto: {q.totals.pendingItems} item(ns) sem preço.</p>}
+          {q.validUntil && <p className=\"mt-2 text-xs text-ad-muted\">Válido até {q.validUntil.toLocaleDateString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\" })}</p>}
+        </Section>
+
+        <Section title=\"Próximo passo\" className=\"mt-0\">
+          {moves.length === 0 && <p className=\"text-sm text-ad-muted\">{q.status === \"converted\" ? \"Orçamento já virou pedido.\" : \"Nenhuma ação disponível.\"}</p>}
+          {q.status === \"accepted\" && <p className=\"mb-2 text-sm text-ad-muted\">Cliente aprovou — converta em pedido abaixo.</p>}
+          {/* R-73(e): o envio exige o frete (o servidor recusa sem ele); o aviso evita a ida e volta */}
+          {moves.includes(\"sent\") && q.shippingCents == null && <p className=\"mb-2 text-xs text-ad-warning\" data-testid=\"falta-frete\">Falta definir o frete para enviar.</p>}
+          <div className=\"grid gap-2\">
+            {moves.filter((s) => s !== \"rejected\").map((s) => (
+              <form key={s} action={statusAction} className=\"grid\"><H /><input type=\"hidden\" name=\"status\" value={s} />
+                {s === \"in_progress\" && q.status === \"accepted\"
+                  ? <ConfirmButton size=\"md\" variant=\"secondary\" message=\"Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?\">Reabrir para análise</ConfirmButton>
+                  : <Button type=\"submit\" className=\"w-full\" variant={s === \"sent\" || s === \"in_progress\" ? \"primary\" : \"secondary\"}>{s === \"in_progress\" && reopenable ? \"Reabrir para análise\" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
+            {moves.includes(\"rejected\") && <details className=\"group\">
+              <summary className=\"flex min-h-11 cursor-pointer list-none items-center justify-center rounded-lg border border-ad-danger/40 px-4 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-9\">Recusar orçamento…</summary>
+              <form action={statusAction} className=\"mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm\"><H /><input type=\"hidden\" name=\"status\" value=\"rejected\" />
+                <p>Recusar encerra a negociação e trava a edição. Se o cliente voltar, dá para <b>reabrir para análise</b> — a recusa continua registrada no histórico.</p>
+                <Button type=\"submit\" size=\"sm\" variant=\"danger\">Confirmar recusa</Button></form>
+            </details>}
+          </div>
+          {moves.includes(\"sent\") && <p className=\"mt-2 text-xs text-ad-muted\">{quotePublicAccessOpen()
+            ? \"Ao enviar, o cliente recebe um e-mail com o link do orçamento (sem valores; ele vê os valores com o código).\"
+            : \"A consulta de orçamentos do site está fechada: ao enviar, nenhum e-mail sai — combine com o cliente diretamente.\"}</p>}
+          {q.status === \"sent\" && <p className=\"mt-2 text-xs text-ad-muted\">Aguardando resposta do cliente em /orcamento.</p>}
+          {/* B-10: situação do aviso ao cliente e o WhatsApp com a mensagem pronta (nada é enviado sozinho) */}
+          {q.status === \"sent\" && <div className=\"mt-3 grid gap-2 border-t border-ad-line pt-3 text-sm\" data-testid=\"aviso-cliente\">
+            <p className={q.notice.state === \"failed\" ? \"text-ad-danger\" : q.notice.state === \"skipped\" ? \"text-ad-warning\" : \"text-ad-muted\"}>
+              {q.notice.state === \"sent\" ? `Aviso por e-mail enviado em ${fmt(q.notice.at)}.`
+                : q.notice.state === \"failed\" ? \"O aviso por e-mail falhou — avise pelo WhatsApp.\"
+                : q.notice.state === \"skipped\" ? \"Aviso por e-mail não enviado: a consulta de orçamentos do site está fechada. Combine com o cliente diretamente.\"
+                : \"Aviso por e-mail não registrado para este envio.\"}</p>
+            {/* revisão do PR #55 (BAIXA-2): com a consulta fechada, a mensagem levaria um link que não abre — sem botão */}
+            {q.notice.state === \"skipped\" ? null : wa.href
+              ? <a href={wa.href} target=\"_blank\" rel=\"noopener noreferrer\" className=\"inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9\"><MessageCircle className=\"h-4 w-4\" aria-hidden />Avisar pelo WhatsApp</a>
+              : <p className=\"text-xs text-ad-warning\">Avisar pelo WhatsApp: telefone não reconhecido para WhatsApp ({q.phone}).</p>}
+          </div>}
+        </Section>
+      </aside>
+    </div>
+
+    {q.status === \"accepted\" && <Section title=\"Converter em pedido\" description=\"Usa os preços deste orçamento, reserva o estoque e cria o pedido aguardando pagamento.\">
+      <form action={convertAction} className=\"grid gap-3 sm:grid-cols-2 lg:grid-cols-3\"><H />
+        <FieldLabel label=\"Nome\"><Input name=\"name\" defaultValue={q.name} required /></FieldLabel>
+        <FieldLabel label=\"E-mail\"><Input name=\"email\" type=\"email\" defaultValue={q.email} required /></FieldLabel>
+        <FieldLabel label=\"Telefone\"><Input name=\"phone\" defaultValue={q.phone} required /></FieldLabel>
+        <FieldLabel label=\"CEP\"><Input name=\"zip\" defaultValue={q.zip ?? \"\"} required /></FieldLabel>
+        <FieldLabel label=\"Rua\"><Input name=\"street\" required /></FieldLabel>
+        <FieldLabel label=\"Número\"><Input name=\"number\" required /></FieldLabel>
+        <FieldLabel label=\"Complemento\"><Input name=\"complement\" /></FieldLabel>
+        <FieldLabel label=\"Bairro\"><Input name=\"district\" required /></FieldLabel>
+        <FieldLabel label=\"Cidade\"><Input name=\"city\" required /></FieldLabel>
+        <FieldLabel label=\"UF\"><Input name=\"state\" maxLength={2} required /></FieldLabel>
+        <div className=\"sm:col-span-2 lg:col-span-3\"><Button type=\"submit\">Criar pedido</Button></div></form>
+    </Section>}
+
+    <Section title=\"Histórico\">
+      {q.history.length === 0 ? <p className=\"text-sm text-ad-muted\">Sem registros.</p>
+        : <ol className=\"grid gap-2 border-l-2 border-ad-line pl-4 text-sm\">{q.history.map((h) => <li key={h.id} className=\"relative\">
+          <span aria-hidden className=\"absolute -left-[1.3rem] top-1.5 h-2.5 w-2.5 rounded-full\" style={{ background: \"var(--ad-c-revenue)\" }} />
+          <span title={h.action}>{historyLabel(h.action)}</span> <span className=\"text-xs text-ad-muted\">· {h.createdAt.toLocaleString(\"pt-BR\", { timeZone: \"America/Sao_Paulo\", dateStyle: \"short\", timeStyle: \"short\" })}</span></li>)}</ol>}
+    </Section>
+  </div>);
+}
+"
+
+ ❯ config/__tests__/quote-notice-panel.test.ts:38:18
+     36|   });
+     37|   it("revisão do PR #55 — C1 (decisão do dono, R-111): junto de \"Marc…
+     38|     expect(page).toMatch(/moves\.includes\("sent"\) && quotePublicAcce…
+       |                  ^
+     39|     expect(page.indexOf('data-testid="aviso-destino"')).toBeLessThan(p…
+     40|     expect(page).toMatch(/quoteWhatsappNotice\(\{[^}]*email: q\.email/…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > nenhuma promessa de valores no e-mail
+AssertionError: src/app/(storefront)/orcamento/page.tsx: expected 'import Link from "next/link";\r\nimpo…' not to match /Receba os valores por e-mail|enviados…/
+
+- Expected: 
+/Receba os valores por e-mail|enviados por e-mail|Os valores chegam no e-mail|retorno com os valores por e-mail|enviar para o e-mail informado|responde por e-mail/
+
++ Received: 
+"import Link from \"next/link\";
+import { cookies } from \"next/headers\";
+import { redirect } from \"next/navigation\";
+import { ArrowRight, MessageCircle, Package, PlusCircle, Search, ShieldCheck, Wrench } from \"lucide-react\";
+import { customerAccount } from \"@config/customer-account\";
+import { MAINTENANCE_START_HREF } from \"@config/maintenance\";
+import { findCustomerQuote, listCustomerQuotes, quoteRequestProduct, type CustomerQuote } from \"@/modules/quotes/quotes.service\";
+import { storeContact } from \"@/modules/catalog/catalog.service\";
+import { QuoteRequestWizard } from \"@/components/store/quote/quote-request-wizard\";
+import { quoteWhatsappHref } from \"@/components/store/quote/quote-request-model\";
+import { LeaveQuoteViewer, QuoteEmailLookup } from \"@/components/store/quote-lookup\";
+import { QuoteDetail, QuoteListCard, viewStatus } from \"@/components/store/quote-card\";
+import { QUOTES_COOKIE } from \"@/modules/quotes/quote-access\";
+import { quoteAccessFromRequest } from \"@/modules/quotes/quote-access-request\";
+import { quotePublicAccessOpen } from \"@/modules/customers/customer-auth.service\";
+
+export const dynamic = \"force-dynamic\";
+export const metadata = { title: \"Orçamento\", robots: { index: false } };
+
+const CONTAINER = \"mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8\";
+const CONTACT_HREF = \"/institucional/contato\";
+/** Só o que o sistema faz hoje: pedido → valores por e-mail → resposta do cliente na consulta. */
+const HOW = [
+  { t: \"Liste os itens e as quantidades\", d: \"Produtos do catálogo ou peças que você descreve com suas palavras.\" },
+  { t: \"Informe seu contato\", d: \"Nome, e-mail e WhatsApp. Não pedimos CPF/CNPJ para orçar.\" },
+  { t: \"Receba os valores por e-mail\", d: \"Depois, aprove ou recuse em “Acompanhar solicitação”, com o mesmo e-mail.\" },
+];
+
+export default async function QuotePage({ searchParams }: { searchParams: Promise<{ produto?: string; numero?: string; assunto?: string; acompanhar?: string }> }) {
+  const sp = await searchParams;
+  // 24A.4: manutenção tem fluxo guiado próprio; o link antigo continua funcionando
+  if (sp.assunto === \"manutencao\" && !sp.produto) redirect(MAINTENANCE_START_HREF);
+  // Acompanhar tem tela própria: `?acompanhar` (rodapé, entrada, após o código) ou `?numero=` (links de e-mail, confirmação
+  // do pedido e da manutenção). O número só escolhe QUAL orçamento abrir entre os que o servidor já autorizou.
+  const numero = typeof sp.numero === \"string\" && /^\\d{1,12}$/.test(sp.numero) ? sp.numero : null;
+  const tracking = sp.acompanhar !== undefined || sp.numero !== undefined;
+  const [product, contact] = await Promise.all([
+    !tracking && sp.produto ? quoteRequestProduct(sp.produto) : null,
+    storeContact(),
+  ]);
+
+  // SEC-01B: só pelo e-mail — sessão de consulta (código no e-mail) ou conta com e-mail comprovado. `?numero=` sozinho não
+  // abre nada. Permissão antiga por orçamento (SEC-01) vale até expirar.
+  const open = quotePublicAccessOpen();   // interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed)
+  const access = open ? await quoteAccessFromRequest() : null;
+  const quotes = access ? await listCustomerQuotes(access) : [];
+  const legacy = access && !access.viaViewer && quotes.length === 0 && numero && (await cookies()).get(QUOTES_COOKIE)?.value
+    ? await findCustomerQuote({ quoteNumber: numero }, access) : null;
+  const shown: CustomerQuote[] = legacy ? [legacy] : quotes;
+  const hasAccess = !!access && (access.viaViewer || access.viaAccount || !!legacy);
+  const talk = contact.whatsappUrl
+    ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target=\"_blank\" rel=\"noopener noreferrer\" className=\"st-btn st-btn-secondary w-full sm:w-auto\"><MessageCircle className=\"h-4 w-4\" aria-hidden />Falar no WhatsApp</a>
+    : <Link href={CONTACT_HREF} className=\"st-btn st-btn-secondary w-full sm:w-auto\">Falar com a equipe</Link>;
+
+  if (tracking) {
+    const selected = numero ? shown.find((q) => q.number === numero) ?? null : null;
+    const waiting = shown.filter((q) => viewStatus(q) === \"sent\").length;
+    return (<div data-layout=\"full\">
+      <section className=\"border-b border-st-line bg-st-surface\">
+        <div className={`${CONTAINER} py-8 sm:py-10`}>
+          <p className=\"inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted\"><Search className=\"h-3.5 w-3.5\" aria-hidden />Orçamento</p>
+          <h1 className=\"mt-3 text-balance text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.6rem]\">Acompanhar solicitação</h1>
+          <p className=\"mt-3 max-w-2xl text-lg leading-relaxed text-st-muted\">Veja seus orçamentos com o e-mail usado no pedido. Para sua segurança, confirmamos esse e-mail com um código.</p>
+          <div className=\"mt-5 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6\">
+            <Link href=\"/orcamento\" className=\"inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline\"><PlusCircle className=\"h-4 w-4\" aria-hidden />Precisa de outros valores? <span className=\"font-medium text-st-ink\">Fazer novo pedido</span></Link>
+            {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target=\"_blank\" rel=\"noopener noreferrer\" className=\"inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline\"><MessageCircle className=\"h-4 w-4\" aria-hidden />Dúvidas? <span className=\"font-medium text-st-ink\">Falar no WhatsApp</span></a>
+              : <Link href={CONTACT_HREF} className=\"inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline\"><MessageCircle className=\"h-4 w-4\" aria-hidden />Dúvidas? <span className=\"font-medium text-st-ink\">Falar com a equipe</span></Link>}
+          </div>
+        </div>
+      </section>
+
+      <div id=\"acompanhar\" className={`${CONTAINER} scroll-mt-24 py-8 md:py-12`}>
+        {!open ? (<div role=\"status\" className=\"max-w-2xl rounded-2xl border border-st-line bg-st-surface p-6 sm:p-8\">
+          <h2 className=\"text-xl font-semibold tracking-tight\">Consulta temporariamente indisponível</h2>
+          <p className=\"mt-2 text-st-muted\">Não é possível ver os orçamentos pelo site agora. A equipe atende pelo contato abaixo — tenha em mãos o número do orçamento, se tiver.</p>
+          <div className=\"mt-5\">{talk}</div>
+        </div>)
+        : !hasAccess ? (<div className=\"grid gap-8 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:gap-12\">
+          <div>
+            <h2 className=\"sr-only\">Confirmar e-mail</h2>
+            {numero && <p className=\"mb-4 rounded-xl bg-st-soft px-4 py-3 text-sm\">Para abrir o orçamento #{numero}, confirme o e-mail usado no pedido.</p>}
+            <QuoteEmailLookup codeMinutes={customerAccount.code.ttlMinutes} numero={numero} />
+          </div>
+          <aside aria-labelledby=\"como-consulta\" className=\"text-sm\">
+            <h2 id=\"como-consulta\" className=\"flex items-center gap-2 font-semibold\"><ShieldCheck className=\"h-4 w-4\" aria-hidden />Como funciona a consulta</h2>
+            <ol className=\"mt-3 grid gap-3\">{[
+              \"Informe o e-mail usado no pedido de orçamento ou na manutenção.\",
+              \"Digite o código que chega nesse e-mail. Ele vale uma vez só e por pouco tempo.\",
+              `Pronto: você vê todos os orçamentos desse e-mail neste navegador por até ${customerAccount.quoteViewer.ttlHours} horas. Pode sair quando quiser.`,
+            ].map((t, i) => (<li key={i} className=\"flex gap-3\"><span className=\"flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-st-ink text-xs font-semibold text-st-bg\">{i + 1}</span><span className=\"pt-1 text-st-muted\">{t}</span></li>))}</ol>
+          </aside>
+        </div>)
+        : selected ? (<div className=\"max-w-3xl\"><QuoteDetail q={selected} backHref=\"/orcamento?acompanhar=1\" whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} /></div>)
+        : (<div className=\"max-w-3xl\">
+          <div className=\"flex flex-wrap items-end justify-between gap-x-4 gap-y-2\">
+            <div>
+              <h2 className=\"text-2xl font-semibold tracking-tight sm:text-[1.75rem]\">Seus orçamentos</h2>
+              <p className=\"mt-1 text-sm text-st-muted\">{access!.viaViewer ? <>Do e-mail <b className=\"break-all font-semibold text-st-ink\">{access!.viewerEmail}</b></> : access!.viaAccount ? \"Do e-mail da sua conta\" : \"Liberado neste navegador\"}{shown.length ? ` · ${shown.length === 1 ? \"1 orçamento\" : `${shown.length} orçamentos`}` : \"\"}</p>
+            </div>
+            {access!.viaViewer && <LeaveQuoteViewer />}
+          </div>
+          {numero && <p role=\"status\" className=\"mt-4 rounded-xl bg-st-soft px-4 py-3 text-sm\">O orçamento #{numero} não está entre os orçamentos deste e-mail. Confira o e-mail usado no pedido ou fale com a equipe.</p>}
+          {waiting > 0 && <p className=\"mt-4 text-sm font-medium\">{waiting === 1 ? \"1 orçamento aguarda sua resposta.\" : `${waiting} orçamentos aguardam sua resposta.`}</p>}
+          {shown.length === 0 ? (<div className=\"mt-5 rounded-2xl border border-dashed border-st-line-strong bg-st-surface p-6 text-center sm:p-8\">
+            <p className=\"font-semibold\">Nenhum orçamento para este e-mail</p>
+            <p className=\"mt-1 text-sm text-st-muted\">Se o pedido foi feito com outro e-mail, saia desta consulta e use esse e-mail.</p>
+            <Link href=\"/orcamento\" className=\"st-btn st-btn-primary mt-4\">Fazer pedido de orçamento</Link>
+          </div>)
+            : <ul className=\"mt-5 grid gap-3\">{shown.map((q) => <li key={q.id}><QuoteListCard q={q} href={`/orcamento?numero=${q.number}`} /></li>)}</ul>}
+        </div>)}
+      </div>
+    </div>);
+  }
+
+  return (<div data-layout=\"full\">
+    {/* ===== Entrada: o que dá para fazer, como começar, falar com alguém, onde acompanhar ===== */}
+    <section className=\"border-b border-st-line bg-st-surface\">
+      <div className={`${CONTAINER} grid items-center gap-10 py-9 sm:py-12 lg:grid-cols-[1.25fr_1fr] lg:py-14`}>
+        <div>
+        <p className=\"inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted\"><Package className=\"h-3.5 w-3.5\" aria-hidden />Orçamento</p>
+        <h1 className=\"mt-3 max-w-3xl text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl\">Orçamento de produtos e peças</h1>
+        <p className=\"mt-4 max-w-2xl text-lg leading-relaxed text-st-muted\">{product
+          ? <>Você está pedindo valores para <b className=\"font-semibold text-st-ink\">{product.label}</b>. Confirme a quantidade e, se quiser, inclua outros itens.</>
+          : \"Peça valores para produtos, peças e quantidades. A equipe da Infinity responde por e-mail — enviar o pedido não gera compra nem cobrança.\"}</p>
+        <div className=\"mt-7 flex flex-col gap-3 sm:flex-row\">
+          <a href=\"#solicitar\" className=\"st-btn st-btn-primary w-full sm:w-auto\">Solicitar orçamento online<ArrowRight className=\"st-shift h-4 w-4\" aria-hidden /></a>
+          {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target=\"_blank\" rel=\"noopener noreferrer\" className=\"st-btn st-btn-secondary w-full sm:w-auto\"><MessageCircle className=\"h-4 w-4\" aria-hidden />Falar no WhatsApp</a>
+            : <Link href={CONTACT_HREF} className=\"st-btn st-btn-secondary w-full sm:w-auto\">Falar com a equipe</Link>}
+        </div>
+        <ul className=\"mt-6 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6\">
+          <li><Link href=\"/orcamento?acompanhar=1\" className=\"inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline\"><Search className=\"h-4 w-4\" aria-hidden />Já enviou um pedido? <span className=\"font-medium text-st-ink\">Acompanhar solicitação</span></Link></li>
+          <li><Link href={MAINTENANCE_START_HREF} className=\"inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline\"><Wrench className=\"h-4 w-4\" aria-hidden />Painel com defeito? <span className=\"font-medium text-st-ink\">Manutenção</span></Link></li>
+        </ul>
+        </div>
+        <ol aria-label=\"Como funciona\" className=\"hidden gap-3 lg:grid\">
+          {HOW.map((h, i) => (<li key={h.t} className=\"flex gap-4 rounded-2xl border border-st-line bg-st-bg p-5\">
+            <span className=\"flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-st-ink text-sm font-semibold text-st-bg\">{i + 1}</span>
+            <span><span className=\"block font-semibold\">{h.t}</span><span className=\"mt-0.5 block text-sm leading-relaxed text-st-muted\">{h.d}</span></span></li>))}
+        </ol>
+      </div>
+    </section>
+
+    {/* ===== Nova solicitação ===== */}
+    <div id=\"solicitar\" className={`${CONTAINER} scroll-mt-24 py-10 md:py-14`}>
+      <QuoteRequestWizard product={product} whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} />
+    </div>
+
+    {/* ===== Acompanhar: área própria, abaixo — não disputa espaço com a nova solicitação ===== */}
+    <section id=\"acompanhar\" aria-labelledby=\"acompanhar-titulo\" className=\"scroll-mt-24 border-t border-st-line bg-st-surface\">
+      <div className={`${CONTAINER} grid gap-6 py-10 md:py-14 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-10`}>
+        <div>
+          <h2 id=\"acompanhar-titulo\" className=\"text-2xl font-semibold tracking-tight sm:text-[1.75rem]\">Acompanhar solicitação</h2>
+          <p className=\"mt-2 text-st-muted\">Veja os orçamentos já pedidos com o seu e-mail, sem precisar do número. <Link href=\"/orcamento?acompanhar=1\" className=\"font-medium text-st-ink underline underline-offset-4\">Abrir a consulta</Link></p>
+        </div>
+        <div className=\"min-w-0 max-w-xl\">
+          {!open && <p role=\"status\" className=\"rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200\">A consulta de orçamentos está temporariamente indisponível. Fale com a equipe pelo WhatsApp ou e-mail.</p>}
+          {open && !hasAccess && <QuoteEmailLookup codeMinutes={customerAccount.code.ttlMinutes} />}
+          {open && hasAccess && (<div className=\"rounded-2xl border border-st-line bg-st-surface p-5 sm:p-7\">
+            <p className=\"font-semibold\">{shown.length === 1 ? \"Você tem 1 orçamento neste navegador.\" : `Você tem ${shown.length} orçamentos neste navegador.`}</p>
+            <p className=\"mt-1 text-sm text-st-muted\">Veja valores, validade e responda aos que aguardam você.</p>
+            <Link href=\"/orcamento?acompanhar=1\" className=\"st-btn st-btn-primary mt-4 w-full sm:w-auto\">Ver meus orçamentos<ArrowRight className=\"st-shift h-4 w-4\" aria-hidden /></Link>
+          </div>)}
+        </div>
+      </div>
+    </section>
+  </div>);
+}
+"
+
+ ❯ config/__tests__/quote-notice-panel.test.ts:48:46
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > os textos novos falam do aviso e de ver os valores no site
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to contain 'Receba o aviso por e-mail'
+
+- Expected
++ Received
+
+- Receba o aviso por e-mail
++ import Link from "next/link";
++ import { cookies } from "next/headers";
++ import { redirect } from "next/navigation";
++ import { ArrowRight, MessageCircle, Package, PlusCircle, Search, ShieldCheck, Wrench } from "lucide-react";
++ import { customerAccount } from "@config/customer-account";
++ import { MAINTENANCE_START_HREF } from "@config/maintenance";
++ import { findCustomerQuote, listCustomerQuotes, quoteRequestProduct, type CustomerQuote } from "@/modules/quotes/quotes.service";
++ import { storeContact } from "@/modules/catalog/catalog.service";
++ import { QuoteRequestWizard } from "@/components/store/quote/quote-request-wizard";
++ import { quoteWhatsappHref } from "@/components/store/quote/quote-request-model";
++ import { LeaveQuoteViewer, QuoteEmailLookup } from "@/components/store/quote-lookup";
++ import { QuoteDetail, QuoteListCard, viewStatus } from "@/components/store/quote-card";
++ import { QUOTES_COOKIE } from "@/modules/quotes/quote-access";
++ import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
++ import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
++ 
++ export const dynamic = "force-dynamic";
++ export const metadata = { title: "Orçamento", robots: { index: false } };
++ 
++ const CONTAINER = "mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8";
++ const CONTACT_HREF = "/institucional/contato";
++ /** Só o que o sistema faz hoje: pedido → valores por e-mail → resposta do cliente na consulta. */
++ const HOW = [
++   { t: "Liste os itens e as quantidades", d: "Produtos do catálogo ou peças que você descreve com suas palavras." },
++   { t: "Informe seu contato", d: "Nome, e-mail e WhatsApp. Não pedimos CPF/CNPJ para orçar." },
++   { t: "Receba os valores por e-mail", d: "Depois, aprove ou recuse em “Acompanhar solicitação”, com o mesmo e-mail." },
++ ];
++ 
++ export default async function QuotePage({ searchParams }: { searchParams: Promise<{ produto?: string; numero?: string; assunto?: string; acompanhar?: string }> }) {
++   const sp = await searchParams;
++   // 24A.4: manutenção tem fluxo guiado próprio; o link antigo continua funcionando
++   if (sp.assunto === "manutencao" && !sp.produto) redirect(MAINTENANCE_START_HREF);
++   // Acompanhar tem tela própria: `?acompanhar` (rodapé, entrada, após o código) ou `?numero=` (links de e-mail, confirmação
++   // do pedido e da manutenção). O número só escolhe QUAL orçamento abrir entre os que o servidor já autorizou.
++   const numero = typeof sp.numero === "string" && /^\d{1,12}$/.test(sp.numero) ? sp.numero : null;
++   const tracking = sp.acompanhar !== undefined || sp.numero !== undefined;
++   const [product, contact] = await Promise.all([
++     !tracking && sp.produto ? quoteRequestProduct(sp.produto) : null,
++     storeContact(),
++   ]);
++ 
++   // SEC-01B: só pelo e-mail — sessão de consulta (código no e-mail) ou conta com e-mail comprovado. `?numero=` sozinho não
++   // abre nada. Permissão antiga por orçamento (SEC-01) vale até expirar.
++   const open = quotePublicAccessOpen();   // interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed)
++   const access = open ? await quoteAccessFromRequest() : null;
++   const quotes = access ? await listCustomerQuotes(access) : [];
++   const legacy = access && !access.viaViewer && quotes.length === 0 && numero && (await cookies()).get(QUOTES_COOKIE)?.value
++     ? await findCustomerQuote({ quoteNumber: numero }, access) : null;
++   const shown: CustomerQuote[] = legacy ? [legacy] : quotes;
++   const hasAccess = !!access && (access.viaViewer || access.viaAccount || !!legacy);
++   const talk = contact.whatsappUrl
++     ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
++     : <Link href={CONTACT_HREF} className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>;
++ 
++   if (tracking) {
++     const selected = numero ? shown.find((q) => q.number === numero) ?? null : null;
++     const waiting = shown.filter((q) => viewStatus(q) === "sent").length;
++     return (<div data-layout="full">
++       <section className="border-b border-st-line bg-st-surface">
++         <div className={`${CONTAINER} py-8 sm:py-10`}>
++           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Search className="h-3.5 w-3.5" aria-hidden />Orçamento</p>
++           <h1 className="mt-3 text-balance text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.6rem]">Acompanhar solicitação</h1>
++           <p className="mt-3 max-w-2xl text-lg leading-relaxed text-st-muted">Veja seus orçamentos com o e-mail usado no pedido. Para sua segurança, confirmamos esse e-mail com um código.</p>
++           <div className="mt-5 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
++             <Link href="/orcamento" className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><PlusCircle className="h-4 w-4" aria-hidden />Precisa de outros valores? <span className="font-medium text-st-ink">Fazer novo pedido</span></Link>
++             {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar no WhatsApp</span></a>
++               : <Link href={CONTACT_HREF} className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar com a equipe</span></Link>}
++           </div>
++         </div>
++       </section>
++ 
++       <div id="acompanhar" className={`${CONTAINER} scroll-mt-24 py-8 md:py-12`}>
++         {!open ? (<div role="status" className="max-w-2xl rounded-2xl border border-st-line bg-st-surface p-6 sm:p-8">
++           <h2 className="text-xl font-semibold tracking-tight">Consulta temporariamente indisponível</h2>
++           <p className="mt-2 text-st-muted">Não é possível ver os orçamentos pelo site agora. A equipe atende pelo contato abaixo — tenha em mãos o número do orçamento, se tiver.</p>
++           <div className="mt-5">{talk}</div>
++         </div>)
++         : !hasAccess ? (<div className="grid gap-8 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:gap-12">
++           <div>
++             <h2 className="sr-only">Confirmar e-mail</h2>
++             {numero && <p className="mb-4 rounded-xl bg-st-soft px-4 py-3 text-sm">Para abrir o orçamento #{numero}, confirme o e-mail usado no pedido.</p>}
++             <QuoteEmailLookup codeMinutes={customerAccount.code.ttlMinutes} numero={numero} />
++           </div>
++           <aside aria-labelledby="como-consulta" className="text-sm">
++             <h2 id="como-consulta" className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4" aria-hidden />Como funciona a consulta</h2>
++             <ol className="mt-3 grid gap-3">{[
++               "Informe o e-mail usado no pedido de orçamento ou na manutenção.",
++               "Digite o código que chega nesse e-mail. Ele vale uma vez só e por pouco tempo.",
++               `Pronto: você vê todos os orçamentos desse e-mail neste navegador por até ${customerAccount.quoteViewer.ttlHours} horas. Pode sair quando quiser.`,
++             ].map((t, i) => (<li key={i} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-st-ink text-xs font-semibold text-st-bg">{i + 1}</span><span className="pt-1 text-st-muted">{t}</span></li>))}</ol>
++           </aside>
++         </div>)
++         : selected ? (<div className="max-w-3xl"><QuoteDetail q={selected} backHref="/orcamento?acompanhar=1" whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} /></div>)
++         : (<div className="max-w-3xl">
++           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
++             <div>
++               <h2 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Seus orçamentos</h2>
++               <p className="mt-1 text-sm text-st-muted">{access!.viaViewer ? <>Do e-mail <b className="break-all font-semibold text-st-ink">{access!.viewerEmail}</b></> : access!.viaAccount ? "Do e-mail da sua conta" : "Liberado neste navegador"}{shown.length ? ` · ${shown.length === 1 ? "1 orçamento" : `${shown.length} orçamentos`}` : ""}</p>
++             </div>
++             {access!.viaViewer && <LeaveQuoteViewer />}
++           </div>
++           {numero && <p role="status" className="mt-4 rounded-xl bg-st-soft px-4 py-3 text-sm">O orçamento #{numero} não está entre os orçamentos deste e-mail. Confira o e-mail usado no pedido ou fale com a equipe.</p>}
++           {waiting > 0 && <p className="mt-4 text-sm font-medium">{waiting === 1 ? "1 orçamento aguarda sua resposta." : `${waiting} orçamentos aguardam sua resposta.`}</p>}
++           {shown.length === 0 ? (<div className="mt-5 rounded-2xl border border-dashed border-st-line-strong bg-st-surface p-6 text-center sm:p-8">
++             <p className="font-semibold">Nenhum orçamento para este e-mail</p>
++             <p className="mt-1 text-sm text-st-muted">Se o pedido foi feito com outro e-mail, saia desta consulta e use esse e-mail.</p>
++             <Link href="/orcamento" className="st-btn st-btn-primary mt-4">Fazer pedido de orçamento</Link>
++           </div>)
++             : <ul className="mt-5 grid gap-3">{shown.map((q) => <li key={q.id}><QuoteListCard q={q} href={`/orcamento?numero=${q.number}`} /></li>)}</ul>}
++         </div>)}
++       </div>
++     </div>);
++   }
++ 
++   return (<div data-layout="full">
++     {/* ===== Entrada: o que dá para fazer, como começar, falar com alguém, onde acompanhar ===== */}
++     <section className="border-b border-st-line bg-st-surface">
++       <div className={`${CONTAINER} grid items-center gap-10 py-9 sm:py-12 lg:grid-cols-[1.25fr_1fr] lg:py-14`}>
++         <div>
++         <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-st-muted"><Package className="h-3.5 w-3.5" aria-hidden />Orçamento</p>
++         <h1 className="mt-3 max-w-3xl text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-tight sm:text-5xl">Orçamento de produtos e peças</h1>
++         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-st-muted">{product
++           ? <>Você está pedindo valores para <b className="font-semibold text-st-ink">{product.label}</b>. Confirme a quantidade e, se quiser, inclua outros itens.</>
++           : "Peça valores para produtos, peças e quantidades. A equipe da Infinity responde por e-mail — enviar o pedido não gera compra nem cobrança."}</p>
++         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
++           <a href="#solicitar" className="st-btn st-btn-primary w-full sm:w-auto">Solicitar orçamento online<ArrowRight className="st-shift h-4 w-4" aria-hidden /></a>
++           {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
++             : <Link href={CONTACT_HREF} className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
++         </div>
++         <ul className="mt-6 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
++           <li><Link href="/orcamento?acompanhar=1" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Search className="h-4 w-4" aria-hidden />Já enviou um pedido? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link></li>
++           <li><Link href={MAINTENANCE_START_HREF} className="inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Wrench className="h-4 w-4" aria-hidden />Painel com defeito? <span className="font-medium text-st-ink">Manutenção</span></Link></li>
++         </ul>
++         </div>
++         <ol aria-label="Como funciona" className="hidden gap-3 lg:grid">
++           {HOW.map((h, i) => (<li key={h.t} className="flex gap-4 rounded-2xl border border-st-line bg-st-bg p-5">
++             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-st-ink text-sm font-semibold text-st-bg">{i + 1}</span>
++             <span><span className="block font-semibold">{h.t}</span><span className="mt-0.5 block text-sm leading-relaxed text-st-muted">{h.d}</span></span></li>))}
++         </ol>
++       </div>
++     </section>
++ 
++     {/* ===== Nova solicitação ===== */}
++     <div id="solicitar" className={`${CONTAINER} scroll-mt-24 py-10 md:py-14`}>
++       <QuoteRequestWizard product={product} whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} />
++     </div>
++ 
++     {/* ===== Acompanhar: área própria, abaixo — não disputa espaço com a nova solicitação ===== */}
++     <section id="acompanhar" aria-labelledby="acompanhar-titulo" className="scroll-mt-24 border-t border-st-line bg-st-surface">
++       <div className={`${CONTAINER} grid gap-6 py-10 md:py-14 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-10`}>
++         <div>
++           <h2 id="acompanhar-titulo" className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Acompanhar solicitação</h2>
++           <p className="mt-2 text-st-muted">Veja os orçamentos já pedidos com o seu e-mail, sem precisar do número. <Link href="/orcamento?acompanhar=1" className="font-medium text-st-ink underline underline-offset-4">Abrir a consulta</Link></p>
++         </div>
++         <div className="min-w-0 max-w-xl">
++           {!open && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">A consulta de orçamentos está temporariamente indisponível. Fale com a equipe pelo WhatsApp ou e-mail.</p>}
++           {open && !hasAccess && <QuoteEmailLookup codeMinutes={customerAccount.code.ttlMinutes} />}
++           {open && hasAccess && (<div className="rounded-2xl border border-st-line bg-st-surface p-5 sm:p-7">
++             <p className="font-semibold">{shown.length === 1 ? "Você tem 1 orçamento neste navegador." : `Você tem ${shown.length} orçamentos neste navegador.`}</p>
++             <p className="mt-1 text-sm text-st-muted">Veja valores, validade e responda aos que aguardam você.</p>
++             <Link href="/orcamento?acompanhar=1" className="st-btn st-btn-primary mt-4 w-full sm:w-auto">Ver meus orçamentos<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
++           </div>)}
++         </div>
++       </div>
++     </section>
++   </div>);
++ }
++
+
+ ❯ config/__tests__/quote-notice-panel.test.ts:52:45
+     50|   });
+     51|   it("os textos novos falam do aviso e de ver os valores no site", () …
+     52|     expect(readFileSync(files[0]!, "utf8")).toContain("Receba o aviso …
+       |                                             ^
+     53|     expect(readFileSync(files[2]!, "utf8")).toContain("Avisamos neste …
+     54|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+   Start at  15:59:04
+   Duration  1.56s (transform 186ms, setup 87ms, collect 271ms, tests 60ms, environment 1ms, prepare 409ms)
+
+=== exit 1 config/__tests__/quote-notice-panel.test.ts
+=== DONE

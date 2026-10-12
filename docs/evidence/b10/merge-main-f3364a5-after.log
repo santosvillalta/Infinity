@@ -1,0 +1,533 @@
+=== merge da main f3364a5 (#52 B7/getQuote, #45, #53, #51 ainda não) no PR #55 — getQuote auto-mesclado: lê sem gravar (B7, computeQuoteTotals) e devolve a situação do aviso (B-10); conflito só no RISK_REGISTER
+=== typecheck: exit 0; eslint (quotes.service.ts): exit 0
+=== um arquivo por vez (banco infinity_review_test), --testTimeout=30000 --hookTimeout=60000
+=== src/modules/quotes/__tests__/quote-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/quotes/__tests__/quote-notice.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/quotes/__tests__/quote-notice.test.ts (11 tests) 30ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:39:16
+   Duration  717ms (transform 94ms, setup 45ms, collect 140ms, tests 30ms, environment 0ms, prepare 193ms)
+
+=== exit 0 src/modules/quotes/__tests__/quote-notice.test.ts
+=== config/__tests__/quote-notice-panel.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/quote-notice-panel.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/quote-notice-panel.test.ts (8 tests) 9ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  19:39:19
+   Duration  723ms (transform 75ms, setup 41ms, collect 126ms, tests 9ms, environment 0ms, prepare 213ms)
+
+=== exit 0 config/__tests__/quote-notice-panel.test.ts
+=== src/modules/quotes/__tests__/quote-values.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/quotes/__tests__/quote-values.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/modules/quotes/__tests__/quote-values.test.ts (3 tests) 9ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:39:22
+   Duration  715ms (transform 77ms, setup 46ms, collect 94ms, tests 9ms, environment 0ms, prepare 213ms)
+
+=== exit 0 src/modules/quotes/__tests__/quote-values.test.ts
+=== tests/db/b10-quote-ready-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/b10-quote-ready-notice.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/b10-quote-ready-notice.test.ts > revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed)
+prisma:error 
+Invalid `tx.auditLog.create()` invocation in
+<repo>\src\modules\audit\audit.service.ts:11:21
+
+   8 
+   9 /** Grava um registro de auditoria. Passe `tx` para gravar na MESMA transação da mutação (regra 14). */
+  10 export async function audit(input: AuditInput, tx: Db | Parameters<Parameters<Db["$transaction"]>[0]>[0] = db) {
+→ 11   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "falha simulada da auditoria", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/b10-quote-ready-notice.test.ts > revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed)
+[orcamento] aviso enviado, mas a auditoria falhou: PrismaClientUnknownRequestError
+
+ ✓ tests/db/b10-quote-ready-notice.test.ts (11 tests) 8565ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > MÉDIA-1: "atualizado" tem uma fonte só — reenvio com mais de 30 linhas de histórico entre os envios: o painel diz atualizado, como o e-mail 503ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed) 450ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-4: chamada atrasada de um envio já substituído (reaberto e reenviado no meio) → nenhum e-mail e nenhuma auditoria 311ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-4: o envio do orçamento NÃO emite código de acesso (o código só sai quando o cliente pede na página) 311ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:39:25
+   Duration  12.88s (transform 1.37s, setup 43ms, collect 3.67s, tests 8.57s, environment 1ms, prepare 209ms)
+
+=== exit 0 tests/db/b10-quote-ready-notice.test.ts
+=== tests/db/quotes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quotes.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual
+[e-mail:dev] para=estado@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=cliente@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=expirado@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 foi atualizado
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=comlivre@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=sempreco@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=semfrete@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=desativada@exemplo.com assunto=Seu orçamento 15 está pronto
+
+ ✓ tests/db/quotes.test.ts (10 tests) 7121ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 366ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 439ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 565ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 1232ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:39:39
+   Duration  11.30s (transform 1.32s, setup 41ms, collect 3.68s, tests 7.12s, environment 0ms, prepare 166ms)
+
+=== exit 0 tests/db/quotes.test.ts
+=== tests/db/quote-admin-flow.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-admin-flow.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 6617ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 516ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 338ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 407ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 455ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 380ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 474ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 407ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 756ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  19:39:52
+   Duration  10.64s (transform 1.03s, setup 40ms, collect 3.45s, tests 6.62s, environment 0ms, prepare 224ms)
+
+=== exit 0 tests/db/quote-admin-flow.test.ts
+=== tests/db/r102-quote-accepted-values.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r102-quote-accepted-values.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam
+[e-mail:dev] para=r102-trava@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 foi atualizado
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-divergente@exemplo.com assunto=Seu orçamento 4 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-sem-foto@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado
+[e-mail:dev] para=r102-visto@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada
+[e-mail:dev] para=r102-mesmo-total@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa
+[e-mail:dev] para=r102-sem-visto@exemplo.com assunto=Seu orçamento 8 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B1: o painel não marca "aceito" (só o cliente aprova, pelo site)
+[e-mail:dev] para=r102-painel-aceita@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto
+[e-mail:dev] para=r102-auditoria@exemplo.com assunto=Seu orçamento 10 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-preco@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-desconto@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise)
+[e-mail:dev] para=r102-expirado@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-0@exemplo.com assunto=Seu orçamento 14 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-1@exemplo.com assunto=Seu orçamento 15 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-2@exemplo.com assunto=Seu orçamento 16 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-3@exemplo.com assunto=Seu orçamento 17 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-0@exemplo.com assunto=Seu orçamento 18 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-1@exemplo.com assunto=Seu orçamento 19 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-2@exemplo.com assunto=Seu orçamento 20 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Seu orçamento 21 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova "A definir")
+[e-mail:dev] para=r102-sem-preco@exemplo.com assunto=Seu orçamento 25 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) NÃO chega à página — a página e a aprovação calculam o total dos itens
+[e-mail:dev] para=r102-total-velho@exemplo.com assunto=Seu orçamento 26 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: a impressão da PÁGINA é a mesma do servidor (inclusive com o texto do item escondido pelo R-72 antes do envio)
+[e-mail:dev] para=r102-mesma-impressao@exemplo.com assunto=Seu orçamento 27 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-div-descricao@exemplo.com assunto=Seu orçamento 28 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-foto-sem-impressao@exemplo.com assunto=Seu orçamento 29 está pronto
+
+ ✓ tests/db/r102-quote-accepted-values.test.ts (21 tests) 11348ms
+   ✓ R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam 454ms
+   ✓ R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 401ms
+   ✓ R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos 504ms
+   ✓ R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado 564ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado 558ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto 938ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido) 908ms
+   ✓ Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido) 551ms
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão 456ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  19:40:05
+   Duration  15.37s (transform 1.12s, setup 57ms, collect 3.41s, tests 11.35s, environment 0ms, prepare 207ms)
+
+=== exit 0 tests/db/r102-quote-accepted-values.test.ts
+=== tests/db/quote-review-fixes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-review-fixes.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 8356ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1746ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido 399ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado 432ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 1025ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:40:22
+   Duration  12.99s (transform 1.26s, setup 50ms, collect 4.00s, tests 8.36s, environment 1ms, prepare 232ms)
+
+=== exit 0 tests/db/quote-review-fixes.test.ts
+=== tests/db/quote-actions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-actions.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/quote-actions.test.ts (3 tests) 4949ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:40:38
+   Duration  9.59s (transform 1.56s, setup 39ms, collect 4.01s, tests 4.95s, environment 0ms, prepare 237ms)
+
+=== exit 0 tests/db/quote-actions.test.ts
+=== tests/db/quote-checkout-pro.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-checkout-pro.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/quote-checkout-pro.test.ts (2 tests) 5721ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > valor negociado + frete do orçamento vão para a página do Mercado Pago; aprovação liquida uma vez e reaproveita a reserva 822ms
+   ✓ orçamento aceito → pedido → Checkout Pro → pago > R-73 — frete a combinar: o orçamento só vira pedido com o frete definido; pedido antigo sem frete não abre o pagamento 438ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  19:40:49
+   Duration  9.68s (transform 1.20s, setup 44ms, collect 3.42s, tests 5.72s, environment 0ms, prepare 209ms)
+
+=== exit 0 tests/db/quote-checkout-pro.test.ts
+=== tests/db/r73e-quote-shipping-before-send.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-zero@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-valor@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível
+[e-mail:dev] para=r73e-depois@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (6 tests) 5108ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia 404ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível 311ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:41:00
+   Duration  9.82s (transform 1.16s, setup 67ms, collect 3.53s, tests 5.11s, environment 0ms, prepare 753ms)
+
+=== exit 0 tests/db/r73e-quote-shipping-before-send.test.ts
+=== tests/db/r72-quote-pending-view.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r72-quote-pending-view.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/r72-quote-pending-view.test.ts (4 tests) 5130ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:41:12
+   Duration  9.38s (transform 1.11s, setup 41ms, collect 3.74s, tests 5.13s, environment 0ms, prepare 161ms)
+
+=== exit 0 tests/db/r72-quote-pending-view.test.ts
+=== tests/db/sec01-quote-access.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-quote-access.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:367:40
+
+  364 it("banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)", async () => {
+  365   const q = await quoteSent("check@exemplo.com");
+  366   const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+→ 367   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (39f380e1-7bac-4d5d-8cbd-defdc3939970, check@exemplo.com, quote_access, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-16 22:41:41.872+00, null, 2026-10-11 22:41:41.873+00, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:368:40
+
+  365 const q = await quoteSent("check@exemplo.com");
+  366 const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+  367 await expect(db.customerAccessCode.create({ data: { ...base, purpose: "quote_access" } })).rejects.toThrow();
+→ 368 await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (0069add1-7cd4-49f5-b393-3859288be73c, check@exemplo.com, password_reset, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-16 22:41:41.872+00, null, 2026-10-11 22:41:41.917+00, null, null, e65752ff-6379-4691-9161-73370c82ea0a)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 14437ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > acesso válido: código certo abre o orçamento só neste navegador, sem e-mail nem nota interna 484ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > número + e-mail (o antigo `?email=`) não abre nada: sem prova, a visão é nula 372ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > enumeração: inexistente, e-mail errado e orçamento de outra pessoa têm a MESMA resposta e nenhum e-mail sai 537ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > e-mail incorreto: o código do dono não vale com outro e-mail, e nada foi emitido para o intruso 365ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > código incorreto não abre; o certo ainda abre (dentro do limite de tentativas) 403ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > código expirado não abre 495ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > replay / código reutilizado: uso único (2ª validação falha); pedir outro invalida o anterior 829ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > excesso de tentativas: 5 erros derrubam o código (nem o certo passa depois) 623ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > rate limit: pedir código (por e-mail e por IP) e validar (por IP); o dono em outro IP não fica trancado na validação 2113ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > accept autorizado: muda para aceito, audita (via código) sem e-mail/IP/código no log 718ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > reject autorizado: muda para recusado e audita 436ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > accept e reject SEM sessão/prova: recusados como inexistente; nada muda, nada é auditado 382ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > IDOR / orçamento de outra pessoa: a prova do orçamento A não abre nem responde o B (mesmo sabendo o id) 630ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > clique duplo: duas respostas iguais simultâneas → uma transição, uma auditoria, ambas veem 'aceito' 318ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > rate limit de accept/reject: por IP e por orçamento 935ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  19:41:23
+   Duration  18.57s (transform 1.14s, setup 55ms, collect 3.47s, tests 14.44s, environment 0ms, prepare 248ms)
+
+=== exit 0 tests/db/sec01-quote-access.test.ts
+=== tests/db/sec01-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-review.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/sec01-review.test.ts > Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação)
+prisma:error 
+Invalid `tx.auditLog.create()` invocation in
+<repo>\src\modules\audit\audit.service.ts:11:21
+
+   8 
+   9 /** Grava um registro de auditoria. Passe `tx` para gravar na MESMA transação da mutação (regra 14). */
+  10 export async function audit(input: AuditInput, tx: Db | Parameters<Parameters<Db["$transaction"]>[0]>[0] = db) {
+→ 11   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "auditoria indisponível", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-review.test.ts (30 tests) 19689ms
+   ✓ F1 — cota por orçamento só depois da autorização > muitas chamadas SEM prova (vários IPs) não bloqueiam o dono, que responde de outro IP 764ms
+   ✓ F1 — cota por orçamento só depois da autorização > a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado 751ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > emissões concorrentes para orçamentos distintos do mesmo e-mail deixam exatamente 1 código ativo (repetido) 4730ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > pedir × validar concorrentes: nunca há dois códigos ativos e o resultado é um dos dois serializados 1449ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > admin lê 'enviado'; cliente aceita; converte; admin retoma a decisão antiga → conflito, convertido e vínculo intactos 518ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > job de expiração com leitura obsoleta (validade estendida + aceite no meio) não expira nem audita 340ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > conversão concorrente com recusa: a recusa entra antes → conversão desfeita inteira (sem pedido, sem reserva) 487ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > três execuções simultâneas do job → uma expiração, uma auditoria; resposta × expiração → um vencedor coerente 854ms
+   ✓ F5 — interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed) mantém o acesso público FECHADO > fechado: pedir/validar/ver/responder recusam, inclusive com permissão válida ou conta; painel segue funcionando 317ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre) 997ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > permissão JÁ emitida é revogada pela troca (ver e responder); a do novo destinatário funciona 362ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre 1427ms
+   ✓ Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação) 465ms
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  19:41:43
+   Duration  24.92s (transform 1.52s, setup 40ms, collect 4.68s, tests 19.69s, environment 0ms, prepare 190ms)
+
+=== exit 0 tests/db/sec01-review.test.ts
+=== tests/db/quote-email-lookup.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-email-lookup.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:212:40
+
+  209 it("banco: quote_list nunca tem pedido nem orçamento (CHECKs)", async () => {
+  210   const q = await quote("check.lista@exemplo.com");
+  211   const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+→ 212   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (40b3cf7c-bfee-40dd-b3c9-f19b0508b088, check.lista@exemplo.com, quote_list, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-11 22:43:24.092+00, null, 2026-10-11 22:42:24.095+00, null, null, 50655695-922f-4342-8873-f561d4380dc2)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.quoteViewerSession.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:213:40
+
+  210 const q = await quote("check.lista@exemplo.com");
+  211 const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+  212 await expect(db.customerAccessCode.create({ data: { ...base, quoteId: q.id } })).rejects.toThrow();
+→ 213 await expect(db.quoteViewerSession.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"quote_viewer_sessions\" violates check constraint \"quote_viewer_sessions_email_check\"", severity: "ERROR", detail: Some("Failing row contains (dc8259be-cc42-40cd-a6db-a525519696ff, MAIUSCULA@exemplo.com, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 2026-10-11 22:42:24.157+00, 2026-10-11 22:43:24.154+00, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 9909ms
+   ✓ SEC-01B — código só pelo e-mail > resposta neutra: e-mail com e sem orçamento recebem a MESMA resposta; só quem tem orçamento recebe e-mail 396ms
+   ✓ SEC-01B — código só pelo e-mail > código certo → sessão que lista TODOS os orçamentos do e-mail, e só os dele (sem e-mail, notas ou custo) 636ms
+   ✓ SEC-01B — código só pelo e-mail > código errado, expirado, consumido (replay) e esgotado (5 tentativas) não abrem; só o último código vale 734ms
+   ✓ SEC-01B — código só pelo e-mail > código de um e-mail não vale para outro; código de ORÇAMENTO (quote_access) não abre a lista e vice-versa 475ms
+   ✓ SEC-01B — código só pelo e-mail > emissões concorrentes deixam 1 código ativo; limites por e-mail e por IP valem (compartilhados com pedido/orçamento) 1180ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente 594ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > sair revoga no servidor; sessão expirada, token inválido ou adulterado não valem 341ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > validação durável e uniforme: a marca transitória não acumula; consumo e sessão na mesma transação 322ms
+   ✓ SEC-01B — compatibilidade com o SEC-01 > código quote_access pendente (fluxo antigo) ainda valida no serviço do SEC-01 335ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  19:42:10
+   Duration  14.10s (transform 1.15s, setup 40ms, collect 3.64s, tests 9.91s, environment 0ms, prepare 172ms)
+
+=== exit 0 tests/db/quote-email-lookup.test.ts
+=== DONE

@@ -49,7 +49,8 @@ async function precificarEEnviar(id: string) {
 async function sessao(email: string) {
   Auth.resetCustomerAuthLimitsForTests("_", email);
   await Auth.requestQuoteListCode({ email }, { ip: ip() }); await Auth.settleQuoteCodeIssuesForTests();
-  const code = sent.filter((m) => m.to === email).map((m) => /\b(\d{6})\b/.exec(m.text)![1]!).at(-1)!;
+  // B-10: o envio do orçamento também manda o aviso "pronto" (sem código) — aqui só os e-mails de código
+  const code = sent.filter((m) => m.to === email && !/^Seu orçamento/.test(m.subject)).map((m) =>/\b(\d{6})\b/.exec(m.text)![1]!).at(-1)!;
   const v = await Auth.verifyQuoteListCode({ email, code }, { ip: ip() });
   if (!v.ok) throw new Error("código não validou");
   return { viewerEmail: (await Auth.resolveQuoteViewerSession(v.token))! };
