@@ -41,7 +41,7 @@ export function RefundEntry({ x, canVerify, verifyAction, reviewAction, back, ch
             Última verificação: {fmt(x.lastReconciledAt)} · próxima automática: {x.nextReconcileAt ? fmt(x.nextReconcileAt) : "manual"}
           </p>
           {canVerify && <form action={verifyAction} className="mt-2 grid gap-2"><input type="hidden" name="refundId" value={x.id} /><input type="hidden" name="back" value={back} />
-            <ImpactPanel action="payment.verify" compact />
+            <ImpactPanel action="refund.verify" compact />
             <Button type="submit" size="sm" variant="secondary" className="min-h-11 justify-self-start sm:min-h-9">Verificar situação no Mercado Pago</Button></form>}
           {reviewable && <details className="mt-3 rounded-lg border border-amber-300 bg-white/60 p-3 dark:bg-slate-900/40">
             <summary className="min-h-11 cursor-pointer py-2 font-medium sm:min-h-9">Registrar análise (não libera o valor)</summary>

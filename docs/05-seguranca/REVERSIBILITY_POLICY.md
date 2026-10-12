@@ -19,7 +19,7 @@ Texto é explicação — **quem decide é o servidor** (permissão, validação
 ## Reversibilidade
 
 - **Reversível** — a própria tela desfaz (ex.: pausar ↔ reativar, publicar ↔ tirar da loja).
-- **Reversível até um evento** — desfaz-se o estado, mas não o que já aconteceu no intervalo (ex.: pedidos feitos durante uma promoção ou com um preço mantêm o valor pago; devolução autorizada só até o recebimento).
+- **Reversível até um evento** — desfaz-se o estado, mas não o que já aconteceu no intervalo (ex.: pedidos feitos durante uma promoção ou com um preço mantêm o valor pago; devolução autorizada só até registrar o envio reverso ou receber).
 - **Compensável** — não se apaga; corrige-se com outro lançamento (movimento de estoque).
 - **Irreversível** — não existe desfazer (estorno, cancelamento, expedição, encerrar promoção, descartar rascunho, aprovar ou recusar solicitação de pós-venda — `AFTER_SALES_TRANSITIONS` não tem volta).
 - **Nada a desfazer** — a ação só consulta ou registra; um resultado confirmado pelo provedor segue o fluxo normal (painel de impacto, 11/10/2026: [`PAINEL_IMPACTO_ACOES.md`](../03-funcionalidades/PAINEL_IMPACTO_ACOES.md)).

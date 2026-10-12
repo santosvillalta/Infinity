@@ -16,6 +16,7 @@ import { DECISION_LABEL, RETURN_CONDITIONS, RETURN_SHIPMENT_STATUS_LABEL, RETURN
 import { TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
 import { orderStatusLabels, paymentStatusLabels, shipmentStatusLabels } from "@config/labels";
 import { HELD_CHARGE_CANCEL } from "@config/checkout-pro";
+import { CANCEL_UNPAID_SUMMARY } from "@config/admin-actions";
 import { chargeInProgress } from "@/modules/payments/checkout-sessions.service";
 import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Card, BackLink, Badge, Button, FieldLabel, Textarea, Feedback, Input, Select } from "@/components/admin/ui";
@@ -32,6 +33,10 @@ export const metadata = { title: "Pós-venda — solicitação" };
 const ACTION_LABEL: Record<AfterSalesStatus, string> = { open: "Reabrir", under_review: "Marcar em análise", approved: "Aprovar solicitação", rejected: "Não aprovar", completed: "Marcar como concluída" };
 /** Painel de impacto de cada decisão (A1: aprovar, recusar e concluir não voltam atrás — AFTER_SALES_TRANSITIONS). */
 const DECIDE_IMPACT = { under_review: "after_sales.decide.under_review", approved: "after_sales.decide.approved", rejected: "after_sales.decide.rejected", completed: "after_sales.decide.completed" } as const satisfies Record<Exclude<AfterSalesStatus, "open">, AdminActionKey>;
+/** Revisão do #59 (M1): concluir um CANCELAMENTO tem efeito na expedição (a retenção acaba) — variante própria, painel completo. */
+const decideImpact = (to: AfterSalesStatus, type: string): AdminActionKey => to === "completed" && type === "cancel" ? "after_sales.decide.completed_cancel" : DECIDE_IMPACT[to as keyof typeof DECIDE_IMPACT];
+/** Decisões com efeito no pedido: painel completo (as demais, compacto). */
+const FULL_DECISIONS = new Set<AdminActionKey>(["after_sales.decide.approved", "after_sales.decide.rejected", "after_sales.decide.completed_cancel"]);
 const fmt = (d: Date | null | undefined) => (d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 const brl = (c: number) => formatBRL(c);
 const units = (q: number, pack: number) => (pack > 1 ? `${q} ${q === 1 ? "pacote" : "pacotes"} (${(q * pack).toLocaleString("pt-BR")} un.)` : `${q} un.`);
@@ -52,8 +57,9 @@ function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, 
     {error && <Feedback kind="warning" className="mt-2">{TRACKING_ERROR_LABEL[error as TrackingErrorCode] ?? "Falha na última atualização."} O cliente continua vendo o último estado válido.</Feedback>}
     {events.length > 0 ? <ol className="mt-2 space-y-1 text-sm">{events.map((e, i) => <li key={i}><span className="text-slate-500">{fmt(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>
       : <p className="mt-2 text-sm text-slate-500">Nenhum evento de transportadora registrado.</p>}
-    {canAct && trackingProvider && code && <form action={refreshTrackingAction} className="mt-2"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><input type="hidden" name="back" value={back} />
-      <Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Atualizar rastreio</Button></form>}
+    {canAct && trackingProvider && code && <form action={refreshTrackingAction} className="mt-2 grid gap-2"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><input type="hidden" name="back" value={back} />
+      <ImpactPanel action="tracking.refresh" compact />
+      <Button type="submit" size="sm" variant="secondary" className="min-h-11 justify-self-start sm:min-h-9">Atualizar rastreio</Button></form>}
   </Section>);
 }
 
@@ -126,7 +132,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
             ? <Feedback kind="warning">A mercadoria já saiu: cancelamento simples não se aplica. O caminho é devolução (retorno → recebimento → inspeção). O estorno de pedido expedido NÃO repõe estoque.</Feedback>
             : o.status === "awaiting_payment"
               ? !canAct ? <p className="text-sm text-slate-500">{heldCharge ? `Pedido ainda não pago: cancelar é uma ação da operação. ${HELD_CHARGE_CANCEL.notice}` : "Pedido ainda não pago: cancelar é uma ação da operação (não envolve dinheiro)."}</p> : <OpsAction action={executeCancellationAction} title="Cancelar o pedido (ainda não pago)" submitLabel="Cancelar pedido" danger actionKey="cancellation.execute"
-                  description={heldCharge ? "Cancela a cobrança pendente e libera a reserva de estoque." : "Cancela a cobrança pendente e libera a reserva de estoque. Não envolve dinheiro."}
+                  description={heldCharge ? CANCEL_UNPAID_SUMMARY : `${CANCEL_UNPAID_SUMMARY} Não envolve dinheiro.`}
                   warning={heldCharge ? HELD_CHARGE_CANCEL.notice : undefined}
                   preview={[{ label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Cancelado" }, { label: "Solicitação", before: "Aprovada", after: "Concluída" }]}>
                   <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
@@ -263,7 +269,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
             <FieldLabel label="Nota interna (opcional)" hint="Fica só no painel."><Textarea name="note" maxLength={2000} rows={3} /></FieldLabel>
             {/* o que cada botão faz — aprovar e recusar com o painel completo (efeito na expedição); os demais, compacto */}
             <div className="grid gap-2">{next.map((to) => <div key={to}><p className="mb-1 text-xs font-medium">{ACTION_LABEL[to]}</p>
-              <ImpactPanel action={DECIDE_IMPACT[to as keyof typeof DECIDE_IMPACT]} compact={to !== "approved" && to !== "rejected"} /></div>)}</div>
+              <ImpactPanel action={decideImpact(to, r.type)} compact={!FULL_DECISIONS.has(decideImpact(to, r.type))} /></div>)}</div>
             <div className="flex flex-wrap gap-2">{next.map((to) => <Button key={to} type="submit" formAction={changeAfterSalesAction.bind(null, to)} variant={to === "rejected" ? "secondary" : "primary"} size="sm" className="min-h-11 sm:min-h-9">{ACTION_LABEL[to]}</Button>)}</div>
           </form>
         </Card>}

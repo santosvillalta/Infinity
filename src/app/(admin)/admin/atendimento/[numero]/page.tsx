@@ -112,7 +112,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
           {c.escalation && <div className="mt-3 rounded-lg border border-ad-line bg-ad-subtle p-3 text-sm">
             <p><span className="font-medium">Elevada para {SUPPORT_LEVEL_UI[c.escalation.level].label}</span> por {c.escalation.by} em {fmt(c.escalation.at)}</p>
             <p className="mt-1 break-words text-ad-ink-2">Motivo: {c.escalation.reason}</p>
-            {canManage && <form action={removeEscalationAction} className="mt-2 grid gap-2">{hidden}<ImpactPanel action="support.escalate" compact /><Button type="submit" size="sm" variant="secondary" className="justify-self-start">Remover elevação</Button></form>}
+            {canManage && <form action={removeEscalationAction} className="mt-2 grid gap-2">{hidden}<ImpactPanel action="support.deescalate" compact /><Button type="submit" size="sm" variant="secondary" className="justify-self-start">Remover elevação</Button></form>}
           </div>}
           {canReply && escalateTo.length > 0 && <details className="mt-3 border-t border-ad-line pt-3 text-sm">
             <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium sm:min-h-8">Elevar prioridade</summary>

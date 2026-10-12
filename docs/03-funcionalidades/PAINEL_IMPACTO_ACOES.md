@@ -9,7 +9,7 @@
 
 ## 1. O que muda
 
-- **Fonte única:** `config/admin-actions.ts` passa de 21 para 84 chaves, todas com classe, reversibilidade, os três
+- **Fonte única:** `config/admin-actions.ts` passa de 21 para 91 chaves (84 na 1ª versão; +7 na correção da revisão, §3a), todas com classe, reversibilidade, os três
   efeitos e "como desfazer". Os textos foram escritos a partir do serviço que cada ação chama. O componente continua o
   mesmo (`ImpactPanel` e `OpsAction`, Etapa 26A.5). Variantes por situação são chaves próprias: por exemplo,
   `after_sales.decide.approved` e `after_sales.decide.rejected`, ou `quote.send` e `quote.send_offline`.
@@ -18,6 +18,8 @@
   painel, 24 fora) e um link (o "Avisar pelo WhatsApp").
   - **Situações futuras:** um teste lê os arquivos de actions e **falha** se aparecer uma action sem classificação, uma
     entrada sem action correspondente, uma chave sem uso em tela ou uma chave sem action.
+  - A varredura pega `export [async] function` e `export const x = async …`. Um `"use server"` fora de `actions.ts`
+    no painel também faz o teste falhar (B14 da revisão).
 - **Telas:** painel **completo** nas ações de dinheiro, pedido e acesso. Painel **compacto** (classe, reversibilidade e
   "como desfazer") nas ações rápidas, nas consultas e nos registros sem efeito.
   - **Pedido:** situação, expedição, cancelar, estornar, verificar no Mercado Pago, exceção.
@@ -48,9 +50,9 @@
 | A4 | `refund.execute`: "o dinheiro volta" | Acrescenta "reembolso iniciado" **na hora**, os três desfechos (desconhecido = reservado; recusado = nada sai; sem gateway = pendente manual) e a recusa do Checkout Pro (A-10). Variantes `refund.return` (devolução) e `cancellation.refund` (cancelar com estorno total). |
 | A5 | `inventory.adjust` sem uso | Ligado na aba Estoque do produto e na tela Estoque. |
 
-## 3. O1 — e-mails do estorno pelo pedido (R-118, novo)
+## 3. O1 — e-mails do estorno pelo pedido (R-117, novo)
 
-Conferido no código e reproduzido em teste (`tests/db/r118-refund-emails.test.ts`):
+Conferido no código e reproduzido em teste (`tests/db/r117-refund-emails.test.ts`):
 - No estorno pelo botão do pedido (`refundOrder`) que conclui na hora, o cliente recebe **três** e-mails: "reembolso
   iniciado" (`sendRefundEmail(requested)`), "reembolso concluído" (`afterRefundCompleted`) e "Pedido N estornado"
   (`refundOrder` → `order_refunded`).
@@ -60,12 +62,47 @@ Conferido no código e reproduzido em teste (`tests/db/r118-refund-emails.test.t
 
 Esta PR **não** corrige isso: é regra de notificação do serviço, fora do escopo de "só explicar". O comportamento desejado
 fica num teste `it.fails` — passa enquanto o problema existir e passa a falhar quando ele for corrigido, para quem corrigir
-trocar para `it`. Fica registrado como **R-118 (LOW)** para o Arquiteto. Hoje só o caminho de cobrança direta, desligado,
+trocar para `it`. Fica registrado como **R-117 (LOW)** para o Arquiteto. Hoje só o caminho de cobrança direta, desligado,
 chega a ele (o Checkout Pro não tem estorno pela Infinity).
 
-Junto, como **R-119 (LOW)**: cancelar um estorno manual não avisa o cliente, que já recebeu "reembolso iniciado"
-(`cancelManualRefund`); cancelar uma devolução também não manda e-mail (`cancelReturn`). Os painéis novos dizem isso à
-equipe ("avise pelo atendimento").
+Junto, como **R-118 (LOW)**, três casos em que o cliente não é avisado:
+- cancelar um estorno manual pendente não manda nada, mas o "reembolso iniciado" já tinha saído (`cancelManualRefund`);
+- quando o gateway **recusa** um estorno, o "reembolso iniciado" também já tinha saído (B2 da revisão: `requestRefund` manda
+  o e-mail antes da chamada);
+- cancelar uma devolução não manda e-mail (`cancelReturn`).
+
+Os painéis dizem isso à equipe ("avise pelo atendimento").
+
+> Numeração: este PR registrou primeiro R-118 e R-119; depois do merge do #58 (que ocupou o R-116), viraram **R-117 e
+> R-118** (próximo livre da `main`). O teste foi renomeado para `r117-refund-emails.test.ts`.
+
+## 3a. Correção da revisão independente do PR #59 (SHA `8425122`)
+
+Só texto e quando cada painel aparece: nenhum serviço, permissão, trava ou e-mail mudou. Cada frase nova está travada em
+`config/__tests__/admin-action-impact.test.ts` (bloco "revisão do #59"): falharam antes e passam depois.
+
+| Achado | O que estava errado | Agora |
+|---|---|---|
+| **M1** | "Marcar como concluída" num cancelamento aprovado aparecia como "Segura": encerra a solicitação | Variante `after_sales.decide.completed_cancel`, Sensível e completa: **nada é cancelado nem estornado**, a retenção da expedição **acaba** e o pedido pode ser enviado; usar só depois de executar o cancelamento |
+| **M2** | Envio manual da devolução "Reversível — cancele a devolução" | A tela só cancela antes do envio reverso registrado: `return.ship_manual` passou a irreversível ("não se edita nem se cancela por esta tela"); `return.authorize` só até registrar o envio ou receber; `REVERSIBILITY_POLICY.md` ajustada |
+| **M3** | O "Cancelar o pedido (ainda não pago)" do pós-venda dizia "Cancela a cobrança pendente" acima do painel que diz o contrário | Descrição da fonte única `CANCEL_UNPAID_SUMMARY`: "**Pede** ao Mercado Pago o fim do link… (sem garantia)"; o teste do #57 que travava a frase antiga mudou junto |
+| B1 | Prometia "pedido estornado" e o e-mail da solicitação sempre | Só se o estorno concluir **na hora**; se concluir depois, só "reembolso concluído" |
+| B2 | "Recusado = nada sai" | "…o cliente já recebeu 'reembolso iniciado': avise pelo atendimento" (no R-118) |
+| B3 | "Desfazer importação" só "enquanto nada depender" | O serviço apaga sempre: "sem verificação de dependência" |
+| B4 | "O frete trava" depois de enviar | Só não pode ficar em branco; o valor muda até o cliente aprovar, e ele vê na hora |
+| B5 | Recusar/expirar um orçamento ACEITO como "Segura e reversível"; condições do aceito com o texto do editável | Variantes `quote.reject_accepted`, `quote.expire_accepted` (Sensível/Compensável: desfazem a aprovação) e `quote.edit_accepted` |
+| B6 | Painéis de expedição em qualquer situação | Salvar só em pago/preparação/enviado; "marcar como enviado" só com o pedido em preparação |
+| B7 | "O cliente abre outra solicitação" depois de cancelar a devolução | A solicitação continua aprovada: concluir a solicitação e pedir que o cliente abra outra |
+| B8 | Salvar expedição com código não dizia o efeito | Com código, o sistema considera que a mercadoria saiu: o estorno não devolve ao estoque e "Cancelar com estorno total" é recusado |
+| B9 | "Atualizar rastreio" registrado como "só consulta" | Chave `tracking.refresh`: grava os eventos e avança o envio ou a devolução |
+| B10/B11 | Verificar estorno/exceção com a chave e a permissão da cobrança; remover elevação com a de elevar; quarentena com uma só permissão | `refund.verify` (`refunds.execute`, diz o efeito do estorno confirmado); `support.deescalate` (`support.manage`); quarentena com as duas permissões |
+| B12 | Painel sem nome para leitor de tela | `role="group"` com `aria-label` "O que acontece: <ação>" (teste de renderização) |
+| B13 | R-118/R-119 sem anotação no bloco; contagem | Renumerados R-117/R-118, anotados no bloco 111–130, LOW 44 |
+| B14 | Varredura só via `export function` em `actions.ts` | Também `export const x = async`; `"use server"` fora de `actions.ts` falha |
+| B15 | "Alterar preço" não dizia que reativa | "salvar reativa o preço desta opção se ele estava inativo" |
+
+**Corpo do PR:** a 2ª confirmação ("Sei que esta ação NÃO pode ser desfeita") é nova só em "Gerar etiqueta" e "Registrar
+recebimento". "Cancelar com estorno total" e "Reembolsar devolução" já a tinham.
 
 ## 4. Impacto
 
@@ -89,7 +126,8 @@ equipe ("avise pelo atendimento").
 
 - `config/__tests__/admin-action-impact.test.ts` (escrito antes, falhava): registro completo; chaves existentes e usadas;
   textos A1–A5; cada tela com as chaves esperadas.
-- `tests/db/r118-refund-emails.test.ts` (O1): reproduz os e-mails com `it.fails` no comportamento desejado.
+- `tests/db/r117-refund-emails.test.ts` (O1): reproduz os e-mails com `it.fails` no comportamento desejado.
+- Correção da revisão (§3a): bloco "revisão do #59" e "B12" do mesmo arquivo, mais `held-charge-cancel-texts.test.ts` (M3).
 - Evidência: `docs/evidence/painel-impacto/`. Capturas por tela (computador e celular), com LEIA-ME, na pasta da
   coordenação `capturas/impacto/`.
 

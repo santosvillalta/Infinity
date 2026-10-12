@@ -52,8 +52,11 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, email: q.email, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
   const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   // painel de impacto de cada mudança de situação (config/admin-actions.ts): enviar depende da consulta do site (e-mail ou não)
+  // revisão do #59 (B5): no ACEITO, recusar/expirar desfazem a aprovação do cliente — variantes próprias (Sensível/Compensável)
+  const accepted = q.status === "accepted";
   const statusImpact = (s: QuoteStatus): AdminActionKey => s === "sent" ? (quotePublicAccessOpen() ? "quote.send" : "quote.send_offline")
-    : s === "expired" ? "quote.expire" : s === "rejected" ? "quote.reject" : q.status === "accepted" ? "quote.reopen" : "quote.start";
+    : s === "expired" ? (accepted ? "quote.expire_accepted" : "quote.expire") : s === "rejected" ? (accepted ? "quote.reject_accepted" : "quote.reject")
+    : accepted ? "quote.reopen" : "quote.start";
 
   return (<div>
     <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: "Orçamentos", href: "/admin/orcamentos" }, { label: `#${q.number}` }]}
@@ -136,7 +139,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <Section title="Condições">
           {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
           {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
-          {editable && <div className="mb-3"><ImpactPanel action="quote.edit" compact /></div>}
+          {editable && <div className="mb-3"><ImpactPanel action={valuesEditable ? "quote.edit" : "quote.edit_accepted"} compact /></div>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
@@ -168,14 +171,14 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
               <form key={s} action={statusAction} className="grid gap-2"><H /><input type="hidden" name="status" value={s} />
-                <ImpactPanel action={statusImpact(s)} compact={s === "in_progress" ? q.status !== "accepted" : s !== "sent"} />
+                <ImpactPanel action={statusImpact(s)} compact={s === "in_progress" ? !accepted : s !== "sent" && !accepted} />
                 {s === "in_progress" && q.status === "accepted"
                   ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
                   : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
             {moves.includes("rejected") && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-lg border border-ad-danger/40 px-4 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-9">Recusar orçamento…</summary>
               <form action={statusAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><H /><input type="hidden" name="status" value="rejected" />
-                <ImpactPanel action={statusImpact("rejected")} compact />
+                <ImpactPanel action={statusImpact("rejected")} compact={!accepted} />
                 <p>Recusar encerra a negociação e trava a edição. Se o cliente voltar, dá para <b>reabrir para análise</b> — a recusa continua registrada no histórico.</p>
                 <Button type="submit" size="sm" variant="danger">Confirmar recusa</Button></form>
             </details>}

@@ -1,3 +1,5 @@
+# NOTA (revisão do PR #59): o R-118 deste log foi RENUMERADO para R-117 depois do merge do #58 (que ocupou o R-116); o teste
+# tests/db/r118-refund-emails.test.ts agora é tests/db/r117-refund-emails.test.ts. O log fica como foi gerado.
 # ANTES (main b0f6718 + testes novos, sem o config, o registro e as telas) — vitest um arquivo por vez
 # admin-action-impact: 13 falhas (registro inexistente, textos A1–A4, telas sem as chaves); r118: o registro do comportamento atual passa e os it.fails (desejado) passam = o problema existe
 == config/__tests__/admin-action-impact.test.ts (22:05:43)

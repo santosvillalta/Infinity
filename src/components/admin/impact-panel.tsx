@@ -13,7 +13,8 @@ export function ImpactPanel({ action, compact = false, extra }: { action: AdminA
   const Line = ({ icon: I, label, children }: { icon: typeof Wallet; label: string; children: React.ReactNode }) => (
     <li className="flex min-w-0 gap-2"><I aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ad-muted" /><span className="min-w-0"><span className="font-medium">{label}:</span> {children}</span></li>);
   return (
-    <div className={`rounded-lg border p-3 text-sm ${irreversible ? "border-ad-danger/30 bg-ad-danger-bg/40" : "border-ad-line bg-ad-subtle"}`} data-testid={`impacto-${action}`}>
+    // revisão do #59 (B12): grupo com nome — o leitor de tela anuncia de que ação é este painel
+    <div role="group" aria-label={`O que acontece: ${a.label}`} className={`rounded-lg border p-3 text-sm ${irreversible ? "border-ad-danger/30 bg-ad-danger-bg/40" : "border-ad-line bg-ad-subtle"}`} data-testid={`impacto-${action}`}>
       <p className="flex flex-wrap items-center gap-1.5">
         <Badge tone={cls.tone}>{cls.label}</Badge>
         <Badge tone={irreversible ? "danger" : a.reversibility === "reversible" ? "success" : a.reversibility === "none" ? "neutral" : "warning"}>{REVERSIBILITY_LABEL[a.reversibility]}</Badge>
