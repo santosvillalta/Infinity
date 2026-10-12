@@ -150,3 +150,38 @@ test("relatos de conserto acima do limite das observações: erro claro antes do
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Para quem enviamos o orçamento?" })).toBeVisible();
 });
+
+/**
+ * Mesmo bug do /manutencao (demo do dono): um erro no envio aparecia só no topo do formulário, fora da tela de quem estava
+ * no botão "Enviar pedido de orçamento". Agora o aviso aparece JUNTO DO BOTÃO e recebe o foco. A chamada é cortada no
+ * navegador (nada chega ao servidor, nada é gravado).
+ */
+for (const [nome, uso] of [
+  ["tela larga", { viewport: { width: 1920, height: 1080 } }],
+  ["celular", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test.describe(`orçamento — erro ao enviar fica à vista (${nome})`, () => {
+    test.use(uso);
+    test("falha no envio: o aviso aparece junto do botão, com foco, e o botão continua à vista", async ({ page }) => {
+      await page.goto("/orcamento"); await page.waitForLoadState("networkidle");
+      await page.getByLabel("Produto ou peça").fill("Controladora Novastar");
+      await page.getByRole("button", { name: "Continuar" }).click();
+      await contato(page, `orc.erro.${Date.now()}@exemplo.com`);
+      await page.getByRole("button", { name: "Revisar pedido" }).click();
+      await expect(page.getByRole("heading", { level: 2, name: "Confira e envie" })).toBeVisible();
+      await page.route("**/orcamento**", (route) =>
+        route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort("connectionreset") : route.continue());
+      const enviar = page.getByRole("button", { name: /Enviar pedido de orçamento/ });
+      await enviar.scrollIntoViewIfNeeded();
+      await enviar.click();
+      const alerta = page.getByRole("alert").filter({ hasText: /Seus dados continuam aqui/ });
+      await expect(alerta).toBeFocused();
+      await expect(alerta).toBeInViewport();
+      await expect(enviar).toBeInViewport();
+      const a = (await alerta.boundingBox())!; const b = (await enviar.boundingBox())!;
+      expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
+      expect(b.y - (a.y + a.height)).toBeLessThan(120);
+      await expect(page.getByRole("heading", { level: 2, name: "Confira e envie" })).toBeVisible();   // continua na revisão
+    });
+  });
+}
