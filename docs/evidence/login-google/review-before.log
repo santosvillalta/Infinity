@@ -1,0 +1,256 @@
+=== revisão do PR #58 (b3dad53): testes escritos ANTES das correções, no código de 903c6e8 (com a main f3364a5)
+=== esperado: falham ALTA-1 (a senha legada fica), BAIXA-1 (marca do R-99 fica), BAIXA-2 (o gancho de teste não recusa em produção), BAIXA-4 (a chave com 'ON' derruba o parse), BAIXA-5 (e-mail manda para 'Meus pedidos'); passam por cobertura: o adaptador real com fetch simulado (MÉDIA-1), safeBack (BAIXA-10), a conta excluída sem sessão e a parte da BAIXA-3
+=== src/integrations/identity/google/__tests__/google-identity.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/integrations/identity/google/__tests__/google-identity.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/integrations/identity/google/__tests__/google-identity.test.ts (6 tests) 26ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:47:56
+   Duration  823ms (transform 167ms, setup 73ms, collect 175ms, tests 26ms, environment 0ms, prepare 255ms)
+
+=== exit 0 src/integrations/identity/google/__tests__/google-identity.test.ts
+=== src/lib/__tests__/google-signin-config.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/google-signin-config.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ src/lib/__tests__/google-signin-config.test.ts (4 tests | 2 failed) 18ms
+   × chave CUSTOMER_GOOGLE_SIGNIN e GOOGLE_OAUTH_MODE (BAIXA-4) > on/ON/true/1 ligam; off, vazio ou qualquer outro valor desligam — nunca lança (um erro de digitação não derruba a loja) 14ms
+     → [
+  {
+    "received": "ON",
+    "code": "invalid_enum_value",
+    "options": [
+      "on",
+      "off"
+    ],
+    "path": [
+      "CUSTOMER_GOOGLE_SIGNIN"
+    ],
+    "message": "Invalid enum value. Expected 'on' | 'off', received 'ON'"
+  }
+]
+   × chave CUSTOMER_GOOGLE_SIGNIN e GOOGLE_OAUTH_MODE (BAIXA-4) > GOOGLE_OAUTH_MODE: só 'fixture' (qualquer caixa) liga o adaptador de teste; vazio ou outro valor = real 1ms
+     → [
+  {
+    "received": "FIXTURE",
+    "code": "invalid_enum_value",
+    "options": [
+      "real",
+      "fixture"
+    ],
+    "path": [
+      "GOOGLE_OAUTH_MODE"
+    ],
+    "message": "Invalid enum value. Expected 'real' | 'fixture', received 'FIXTURE'"
+  }
+]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/google-signin-config.test.ts > chave CUSTOMER_GOOGLE_SIGNIN e GOOGLE_OAUTH_MODE (BAIXA-4) > on/ON/true/1 ligam; off, vazio ou qualquer outro valor desligam — nunca lança (um erro de digitação não derruba a loja)
+ZodError: [
+  {
+    "received": "ON",
+    "code": "invalid_enum_value",
+    "options": [
+      "on",
+      "off"
+    ],
+    "path": [
+      "CUSTOMER_GOOGLE_SIGNIN"
+    ],
+    "message": "Invalid enum value. Expected 'on' | 'off', received 'ON'"
+  }
+]
+ ❯ Object.get error [as error] node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.parseEnv config/env.ts:115:25
+    113| 
+    114| export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+    115|   const env = envSchema.parse(raw);
+       |                         ^
+    116|   // Durante `next build` (NEXT_PHASE=phase-production-build) não há s…
+    117|   if (env.NODE_ENV === "production" && raw.NEXT_PHASE !== "phase-produ…
+ ❯ env src/lib/__tests__/google-signin-config.test.ts:9:44
+ ❯ src/lib/__tests__/google-signin-config.test.ts:13:71
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/lib/__tests__/google-signin-config.test.ts > chave CUSTOMER_GOOGLE_SIGNIN e GOOGLE_OAUTH_MODE (BAIXA-4) > GOOGLE_OAUTH_MODE: só 'fixture' (qualquer caixa) liga o adaptador de teste; vazio ou outro valor = real
+ZodError: [
+  {
+    "received": "FIXTURE",
+    "code": "invalid_enum_value",
+    "options": [
+      "real",
+      "fixture"
+    ],
+    "path": [
+      "GOOGLE_OAUTH_MODE"
+    ],
+    "message": "Invalid enum value. Expected 'real' | 'fixture', received 'FIXTURE'"
+  }
+]
+ ❯ Object.get error [as error] node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js:114:22
+ ❯ Module.parseEnv config/env.ts:115:25
+    113| 
+    114| export function parseEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+    115|   const env = envSchema.parse(raw);
+       |                         ^
+    116|   // Durante `next build` (NEXT_PHASE=phase-production-build) não há s…
+    117|   if (env.NODE_ENV === "production" && raw.NEXT_PHASE !== "phase-produ…
+ ❯ env src/lib/__tests__/google-signin-config.test.ts:9:44
+ ❯ src/lib/__tests__/google-signin-config.test.ts:18:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  19:47:59
+   Duration  960ms (transform 124ms, setup 58ms, collect 244ms, tests 18ms, environment 0ms, prepare 215ms)
+
+=== exit 1 src/lib/__tests__/google-signin-config.test.ts
+=== tests/db/google-sign-in.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-sign-in.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/google-sign-in.test.ts > falhas e repetição > duas voltas AO MESMO TEMPO para o mesmo e-mail novo: as duas entram, UMA conta só
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:439:31
+
+  436 if (c?.deletedAt) return { ok: false, reason: "invalid" };
+  437 let id: string; let created = false;
+  438 if (!c) {
+→ 439   id = (await tx.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ❯ tests/db/google-sign-in.test.ts (18 tests | 4 failed) 5952ms
+   ✓ regras da conta pelo e-mail comprovado > CADASTRO NÃO CONFIRMADO de outra pessoa (R-99): a marca some, a senha dela nunca entra e a confirmação pendente não vale mais 339ms
+   × revisão do PR #58 (b3dad53) — correções > ALTA-1: cadastro não confirmado LEGADO (com senha, anterior ao R-99): o Google apaga a senha e revoga as sessões — quem criou a linha não entra com ela 113ms
+     → expected { …(4) } to match object { passwordHash: null, …(2) }
+(1 matching property omitted from actual)
+   × revisão do PR #58 (b3dad53) — correções > BAIXA-1: conta já comprovada — o Google também apaga a marca do R-99 de um cadastro alheio recente (como o login com senha) 35ms
+     → expected { …(2) } to deeply equal { pendingSignupHash: null, …(1) }
+   × revisão do PR #58 (b3dad53) — correções > BAIXA-2 e BAIXA-3: em produção, o gancho de teste recusa e o adaptador de teste não deixa o botão aparecer 3ms
+     → expected [Function] to throw an error
+   × revisão do PR #58 (b3dad53) — correções > BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails 569ms
+     → expected 'Pedido 1\n\nRecebemos seu pedido e se…' to contain '/minha-conta/pedidos/1'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/google-sign-in.test.ts > revisão do PR #58 (b3dad53) — correções > ALTA-1: cadastro não confirmado LEGADO (com senha, anterior ao R-99): o Google apaga a senha e revoga as sessões — quem criou a linha não entra com ela
+AssertionError: expected { …(4) } to match object { passwordHash: null, …(2) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "name": "Dona do E-mail",
+-   "passwordChangedAt": null,
+-   "passwordHash": null,
++   "passwordChangedAt": 2026-09-01T00:00:00.000Z,
++   "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$HwpZo+yPuJhaPg1/D1t+VA$8RQCytgw7F0jw9z2r776GEooUt+TiZlZ+m+qft4dGKs",
+  }
+
+ ❯ tests/db/google-sign-in.test.ts:209:19
+    207|     expect(await signIn(email, { name: "Dona do E-mail" })).toMatchObj…
+    208|     const after = await db.customer.findUniqueOrThrow({ where: { email…
+    209|     expect(after).toMatchObject({ passwordHash: null, passwordChangedA…
+       |                   ^
+    210|     expect(after.emailVerifiedAt).toBeInstanceOf(Date);
+    211|     expect(await db.customerSession.count({ where: { customerId: c.id,…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/google-sign-in.test.ts > revisão do PR #58 (b3dad53) — correções > BAIXA-1: conta já comprovada — o Google também apaga a marca do R-99 de um cadastro alheio recente (como o login com senha)
+AssertionError: expected { …(2) } to deeply equal { pendingSignupHash: null, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "pendingSignupHash": null,
+-   "pendingSignupUntil": null,
++   "pendingSignupHash": "marca-de-outra-pessoa",
++   "pendingSignupUntil": 2026-10-11T23:48:11.607Z,
+  }
+
+ ❯ tests/db/google-sign-in.test.ts:220:134
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/google-sign-in.test.ts > revisão do PR #58 (b3dad53) — correções > BAIXA-2 e BAIXA-3: em produção, o gancho de teste recusa e o adaptador de teste não deixa o botão aparecer
+AssertionError: expected [Function] to throw an error
+
+- Expected: 
+null
+
++ Received: 
+undefined
+
+ ❯ tests/db/google-sign-in.test.ts:231:56
+    229|       (process.env as Record<string, string | undefined>).NODE_ENV = "…
+    230|       expect(G.googleSignInAvailable()).toBe(false);                  …
+    231|       expect(() => G.setIdentityProviderForTests(idp)).toThrow(/produç…
+       |                                                        ^
+    232|     } finally {
+    233|       (process.env as Record<string, string | undefined>).NODE_ENV = s…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/google-sign-in.test.ts > revisão do PR #58 (b3dad53) — correções > BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails
+AssertionError: expected 'Pedido 1\n\nRecebemos seu pedido e se…' to contain '/minha-conta/pedidos/1'
+
+- Expected
++ Received
+
+- /minha-conta/pedidos/1
++ Pedido 1
++
++ Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.
++
++ 1× Pixel/lâmpada LED P3.9 outdoor (100 unidades)
++
++ Total: R$ 74,75
++
++ Nota fiscal: emitimos quando você solicitar. Precisa? Peça na página de Atendimento (http://localhost:3000/institucional/contato), informando o número do pedido.
+
+ ❯ tests/db/google-sign-in.test.ts:248:24
+    246|     const o = await orderFor(c.id, email, "awaiting_payment");
+    247|     const mail = sent.filter((m) => m.to === email).at(-1);
+    248|     expect(mail?.text).toContain(`/minha-conta/pedidos/${o.orderNumber…
+       |                        ^
+    249|   });
+    250| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 14 passed (18)
+   Start at  19:48:02
+   Duration  11.47s (transform 2.54s, setup 41ms, collect 4.88s, tests 5.95s, environment 0ms, prepare 184ms)
+
+=== exit 1 tests/db/google-sign-in.test.ts
+=== DONE

@@ -104,7 +104,7 @@ export async function sendAccessCodeEmail(to: string, code: string, purpose: "lo
  */
 export async function sendAfterSalesEmail(requestId: string) {
   const r = await db.afterSalesRequest.findUnique({ where: { id: requestId }, select: { id: true, type: true, status: true, reason: true, createdAt: true,
-    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, deliveredAt: true, customer: { select: { passwordHash: true } },
+    order: { select: { number: true, customerSnapshot: true, placedWithoutAccount: true, deliveredAt: true, customer: { select: { emailVerifiedAt: true } },
       shipments: { select: { deliveredAt: true }, orderBy: { createdAt: "desc" }, take: 1 } } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const action = `email.sent.after_sales.${r.status}`;
@@ -156,13 +156,14 @@ const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: string }> =
 };
 
 /**
- * R-87: acompanhar pela conta só quando o pedido é DA conta (feito com ela e cliente com senha); senão, "Meus pedidos" (consulta
- * com código → página do pedido, onde ficam pagamento, solicitações, devolução e etiqueta). Mesma regra em todos os e-mails.
+ * R-87: acompanhar pela conta só quando o pedido é DA conta (feito com ela e cliente com e-mail comprovado — o cliente que só entra
+ * pelo Google não tem senha: revisão do PR #58, BAIXA-5); senão, "Meus pedidos" (consulta com código → página do pedido, onde
+ * ficam pagamento, solicitações, devolução e etiqueta). Mesma regra em todos os e-mails.
  */
-type FollowOrder = { placedWithoutAccount: boolean; customer: { passwordHash: string | null } };
-const FOLLOW_SELECT = { placedWithoutAccount: true, customer: { select: { passwordHash: true } } } as const;
+type FollowOrder = { placedWithoutAccount: boolean; customer: { emailVerifiedAt: Date | null } };
+const FOLLOW_SELECT = { placedWithoutAccount: true, customer: { select: { emailVerifiedAt: true } } } as const;
 function followLine(site: string, n: string, o: FollowOrder) {
-  return !o.placedWithoutAccount && o.customer.passwordHash ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
+  return !o.placedWithoutAccount && o.customer.emailVerifiedAt ? `Acompanhe em ${site}/minha-conta/pedidos/${n}` : `Acompanhe em ${site}/meus-pedidos com o número do pedido (${n}) e um código enviado a este e-mail.`;
 }
 
 async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder) {

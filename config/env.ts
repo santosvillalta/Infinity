@@ -89,6 +89,16 @@ export const envSchema = z.object({
    * ao SEC-01, que reabriria a consulta por número + e-mail. Ver docs/05-seguranca/SEC-01_ORCAMENTO_PUBLICO.md.
    */
   QUOTE_PUBLIC_ACCESS: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["open", "closed"]).default("open")),
+  /**
+   * "Entrar com o Google" na conta do cliente (docs/05-seguranca/LOGIN_GOOGLE.md). DESLIGADO por padrão: com `off`, ou sem
+   * as credenciais, o botão não aparece e as rotas respondem 404 (é o rollback). Credenciais do dono, só no .env do servidor.
+   */
+  // revisão do PR #58 (BAIXA-4): on/true/1 (qualquer caixa) ligam; qualquer outro valor DESLIGA — um erro de digitação não derruba a loja
+  CUSTOMER_GOOGLE_SIGNIN: z.preprocess((v) => (["on", "true", "1"].includes(String(v ?? "").trim().toLowerCase()) ? "on" : "off"), z.enum(["on", "off"])),
+  GOOGLE_OAUTH_CLIENT_ID: optional,
+  GOOGLE_OAUTH_CLIENT_SECRET: optional,
+  /** "real" (Google) ou "fixture" (identidade fictícia de TESTE para E2E e capturas — recusado em produção; readiness acusa). */
+  GOOGLE_OAUTH_MODE: z.preprocess((v) => (String(v ?? "").trim().toLowerCase() === "fixture" ? "fixture" : "real"), z.enum(["real", "fixture"])),
   /** URL pública usada pelo Auth.js em produção (A6). */
   AUTH_URL: optional,
   /** Distingue produção real de execuções de teste/E2E que também usam NODE_ENV=production. */

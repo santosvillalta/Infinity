@@ -76,14 +76,33 @@ function useFocusFirst() {
   return ref;
 }
 
+// ---------------------------------------------------------------- entrar com o Google (chave desligada por padrão)
+const GOOGLE_ERROR = "Não foi possível entrar com o Google. Tente de novo ou entre com e-mail e senha.";
+
+/** Marca do Google (o "G" em quatro cores), decorativa: o texto do botão diz o que ele faz. */
+function GoogleMark() {
+  return (<svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden focusable="false">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>);
+}
+
+/** Link comum (funciona sem JavaScript e no celular): começa o login no servidor, que leva ao Google e volta. */
+export function GoogleSignInLink({ back }: { back: string }) {
+  return (<a href={`/entrar/google?voltar=${encodeURIComponent(back)}`} className="st-btn mt-3 min-h-12 w-full border border-st-line bg-st-surface text-st-ink hover:bg-st-soft">
+    <GoogleMark />Entrar com o Google</a>);
+}
+
 // ---------------------------------------------------------------- entrar
-export function LoginForm({ back }: { back: string }) {
+export function LoginForm({ back, google = false, googleError = false }: { back: string; google?: boolean; googleError?: boolean }) {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [state, setState] = useState<ActionState | null>(null);
   const formRef = useFocusInvalid(state);
   const [pending, start] = useTransition();
   const router = useRouter(); const errId = useId(); const first = useFocusFirst();
-  const err = state && !state.ok ? state : null; const error = err?.error ?? null;
+  const err = state && !state.ok ? state : null; const error = err?.error ?? (googleError && !state ? GOOGLE_ERROR : null);
   const bad = (f: string) => !!err && (err.field === f || !err.field);
   const submit = () => start(async () => {
     const missing = checkBeforeSend(loginChecks(email, password));   // botão sempre ativo: o que falta aparece no campo
@@ -104,13 +123,14 @@ export function LoginForm({ back }: { back: string }) {
       <div className="mt-2 text-right"><Link href="/esqueci-minha-senha" className="inline-flex min-h-10 items-center text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline">Esqueci minha senha</Link></div>
       <SubmitButton pending={pending} icon={<LogIn className="h-4 w-4" aria-hidden />}>Entrar</SubmitButton>
     </form>
+    {google && <GoogleSignInLink back={back} />}
     <div className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Ainda não tem conta?
       <Link href={withBack("/criar-conta", back)} className="st-btn mt-3 min-h-12 w-full border border-st-line bg-st-surface text-st-ink hover:bg-st-soft"><UserPlus className="h-4 w-4" aria-hidden />Criar conta</Link></div>
   </Card>);
 }
 
 // ---------------------------------------------------------------- criar conta
-export function SignupForm({ back }: { back: string }) {
+export function SignupForm({ back, google = false }: { back: string; google?: boolean }) {
   const [v, setV] = useState({ name: "", email: "", password: "", confirm: "" });
   const [state, setState] = useState<ActionState | null>(null);
   const formRef = useFocusInvalid(state);
@@ -134,6 +154,7 @@ export function SignupForm({ back }: { back: string }) {
       <PasswordField label="Confirmar senha" value={v.confirm} onChange={(p) => setV({ ...v, confirm: p })} autoComplete="new-password" error={bad("confirm")} errId={errId} />
       <SubmitButton pending={pending} icon={<UserPlus className="h-4 w-4" aria-hidden />}>Criar conta</SubmitButton>
     </form>
+    {google && <GoogleSignInLink back={back} />}
     <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Já tem conta? <Link href={withBack("/entrar", back)} className="font-medium text-st-ink underline underline-offset-4">Entrar</Link></p>
   </Card>);
 }
