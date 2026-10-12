@@ -47,6 +47,22 @@ export function StaffReplyForm({ action, caseId, number, canResolve, max }: { ac
   </form>);
 }
 
+/** "Falar com o cliente" na tela da entidade: primeira mensagem (abre a conversa) ou as seguintes. Mesmo cuidado com o texto e a chave. */
+export function StaffConversationForm({ action, kind, entityId, first, max }: { action: (p: SupportFormState, fd: FormData) => Promise<SupportFormState>; kind: "quote" | "order"; entityId: string; first: boolean; max: number }) {
+  const c = useComposer(action); const id = useId();
+  const empty = c.text.trim().length < 2;
+  return (<form action={c.run} className="grid gap-2" data-testid="falar-com-cliente-form">
+    <input type="hidden" name="kind" value={kind} /><input type="hidden" name="entityId" value={entityId} /><input type="hidden" name="k" value={c.key} />
+    <label htmlFor={`${id}-m`} className="text-sm font-medium">{first ? "Mensagem para o cliente" : "Nova mensagem para o cliente"}</label>
+    <textarea id={`${id}-m`} name="message" rows={4} maxLength={max} value={c.text} onChange={(e) => c.setText(e.target.value)} required
+      placeholder={first ? "Ex.: Para fechar o orçamento, precisamos do modelo exato do painel. Pode mandar uma foto da etiqueta?" : "Escreva a mensagem…"}
+      className={cn(inputClass, "h-auto min-h-28 py-2.5 sm:h-auto")} />
+    <p className="text-right text-xs tabular-nums text-ad-muted">{c.text.length}/{max}</p>
+    <Result state={c.state} />
+    <div><Button type="submit" disabled={c.pending || empty}>{c.pending ? "Enviando…" : first ? "Enviar e abrir a conversa" : "Enviar mensagem"}</Button></div>
+  </form>);
+}
+
 export function InternalNoteForm({ action, caseId, number, max }: { action: (p: SupportFormState, fd: FormData) => Promise<SupportFormState>; caseId: string; number: string; max: number }) {
   const c = useComposer(action); const id = useId();
   return (<form action={c.run} className="grid gap-2">

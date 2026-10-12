@@ -26,12 +26,16 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
   const [r, sum] = await Promise.all([listSupportQueue(user, sp, now), supportQueueSummary(now)]);
   const f = r.filter;
   const keep = (over: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(); const all = { status: f.status, categoria: f.categoria, resp: f.resp, pedido: f.pedido, periodo: f.periodo, ...over };
+    const q = new URLSearchParams(); const all = { origem: f.origem, vinculo: f.vinculo, status: f.status, categoria: f.categoria, resp: f.resp, pedido: f.pedido, periodo: f.periodo, ...over };
     for (const [k, v] of Object.entries(all)) if (v) q.set(k, v);
     return `/admin/atendimento?${q.toString()}`;
   };
   const tabs = [{ v: "waiting_staff", l: "Precisa responder" }, { v: "waiting_customer", l: "Aguardando cliente" }, { v: "resolved", l: "Resolvidos" }, { v: "todos", l: "Todos" }];
   const filtered = !!(f.categoria || f.resp || f.pedido || f.periodo);
+  const store = f.origem === "loja";
+  // "Falar com o cliente": conversas abertas pelos clientes × iniciadas pela loja — nunca misturadas (pedido do dono, 12/10)
+  const origins = [{ v: "clientes", l: "Abertos pelos clientes", d: "conversas que os clientes começaram" }, { v: "loja", l: "Iniciados pela loja", d: "“Falar com o cliente” em pedidos e orçamentos" }] as const;
+  const links = [{ v: undefined, l: "Todos os vínculos" }, { v: "pedidos", l: "Pedidos" }, { v: "orcamentos", l: "Orçamentos" }] as const;
   return (<div>
     <PageHeader title="Atendimento" description="Conversas com clientes. Responder aqui não altera pedido, pagamento ou devolução — para isso, use as telas próprias (links em cada conversa)."
       actions={hasPermission(user, "customers.write") && <ButtonLink href="/admin/atendimento/codigos" variant="secondary" size="sm">Liberar códigos de um e-mail</ButtonLink>}
@@ -42,13 +46,21 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
       <StatCard label="Prioridade urgente" value={sum.urgent} hint="tipo, assunto e tempo de espera" tone={sum.urgent ? "danger" : undefined} />
       <StatCard label="Prioridade alta" value={sum.high} hint="calculada ou elevada pela equipe" tone={sum.high ? "warning" : undefined} />
     </div>
+    <nav aria-label="Quem começou a conversa" className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="abas-origem">{origins.map((o) => { const on = f.origem === o.v;
+      return (<Link key={o.v} href={keep({ origem: o.v, vinculo: undefined, page: undefined })} aria-current={on ? "page" : undefined}
+        className={`flex min-h-14 items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors ${on ? "border-ad-ink bg-ad-raised font-semibold shadow-sm" : "border-ad-line bg-ad-subtle text-ad-muted hover:border-ad-line-strong hover:text-ad-ink"}`}>
+        <span className="min-w-0"><span className="block">{o.l}</span><span className="block text-xs font-normal text-ad-muted">{o.d}</span></span>
+        {r.originWaiting[o.v] > 0 && <Badge tone="warning">{`${r.originWaiting[o.v]} aguardando a equipe`}</Badge>}</Link>); })}</nav>
+    {store && <nav aria-label="Vínculo" className="mb-3 flex flex-wrap gap-2" data-testid="filtro-vinculo">{links.map((x) => { const on = f.vinculo === x.v;
+      return <Link key={x.l} href={keep({ vinculo: x.v, page: undefined })} aria-current={on ? "page" : undefined}
+        className={`inline-flex min-h-10 items-center rounded-full border px-3.5 text-sm sm:min-h-8 ${on ? "border-ad-ink bg-ad-raised font-medium" : "border-ad-line text-ad-muted hover:text-ad-ink"}`}>{x.l}</Link>; })}</nav>}
     <FilterTabs current={f.status === "abertos" ? "todos" : f.status} items={tabs.map((t) => ({ label: t.l, value: t.v, href: keep({ status: t.v, page: undefined }),
       count: t.v === "todos" ? undefined : r.counts[t.v as keyof typeof r.counts] ?? 0 }))} />
 
     <details className="mb-4 rounded-xl border border-ad-line bg-ad-raised" open={filtered}>
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium">Filtros{filtered && <Badge tone="info">ativos</Badge>}</summary>
       <form method="get" action="/admin/atendimento" className="grid grid-cols-1 gap-3 border-t border-ad-line p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
-        <input type="hidden" name="status" value={f.status} />
+        <input type="hidden" name="status" value={f.status} /><input type="hidden" name="origem" value={f.origem} />{f.vinculo && <input type="hidden" name="vinculo" value={f.vinculo} />}
         <label className="grid gap-1 text-sm"><span className="text-ad-muted">Assunto</span>
           <Select name="categoria" defaultValue={f.categoria ?? ""}><option value="">Todos</option>{SUPPORT_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></label>
         <label className="grid gap-1 text-sm"><span className="text-ad-muted">Responsável</span>
@@ -58,12 +70,13 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
         <label className="grid gap-1 text-sm"><span className="text-ad-muted">Última mensagem</span>
           <Select name="periodo" defaultValue={f.periodo ?? ""}><option value="">Qualquer data</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></Select></label>
         <div className="flex gap-2"><Button type="submit" size="sm">Filtrar</Button>
-          <Link href={`/admin/atendimento?status=${f.status}`} className="inline-flex min-h-10 items-center px-2 text-sm text-ad-muted underline sm:min-h-8">Limpar</Link></div>
+          <Link href={`/admin/atendimento?origem=${f.origem}&status=${f.status}`} className="inline-flex min-h-10 items-center px-2 text-sm text-ad-muted underline sm:min-h-8">Limpar</Link></div>
       </form>
     </details>
 
     {r.items.length === 0 ? <EmptyState title={f.status === "waiting_staff" ? "Ninguém esperando resposta" : "Nenhuma conversa nesta visão"}
-      description={f.status === "waiting_staff" ? "Quando um cliente escrever pela conta, a conversa aparece aqui, já na ordem de prioridade." : "Troque a visão ou limpe os filtros."} />
+      description={store ? "Conversas que a equipe começa com “Falar com o cliente” (no pedido ou no orçamento) aparecem aqui — e voltam para “Precisa responder” quando o cliente responde."
+        : f.status === "waiting_staff" ? "Quando um cliente escrever pela conta, a conversa aparece aqui, já na ordem de prioridade." : "Troque a visão ou limpe os filtros."} />
       : <ol className="grid gap-2" aria-label="Conversas">{r.items.map((i) => { const P = SUPPORT_LEVEL_UI[i.priority.level]; const st = SUPPORT_STATUS_ADMIN[i.status];
         const elevated = i.priority.level !== "normal";
         // borda lateral = prioridade (só quem aguarda a equipe); o selo "Prioridade …" diz o mesmo em texto
@@ -75,7 +88,10 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
                 {i.status === "waiting_staff" ? <Badge tone={P.tone} title={i.priority.reasons.join(" · ") || undefined}>{`Prioridade ${P.label.toLowerCase()}`}</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
                 {i.intentLabel ? <Badge>{i.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado</span>}
                 {i.unread && <Badge tone="info">Nova mensagem</Badge>}
+                {i.fromStore && <Badge>Iniciado pela loja</Badge>}
               </div>
+              {/* vínculo em destaque, com link para a tela de origem (acima do link da conversa) */}
+              {i.link && <Link href={i.link.href} className="relative z-10 mb-1 inline-flex min-h-9 items-center rounded-md border border-ad-line-strong bg-ad-subtle px-2.5 text-sm font-semibold hover:underline" data-testid="vinculo">{i.link.label}</Link>}
               <h2 className="text-[15px] font-semibold leading-snug">
                 <Link href={`/admin/atendimento/${i.number}`} className="break-words after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none">#{i.number} · {i.subject}</Link>
               </h2>

@@ -6,7 +6,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env } from "@config/env";
 import { db, truncateAll } from "./setup";
-import { atendimento, ctx, customer, leitor, orderFor, setupStore } from "./helpers/stage25";
+import { ctx, customer, orderFor, setupStore } from "./helpers/stage25";
+import { staffUser } from "./helpers/stage26";
+import type { SessionUser } from "@/modules/auth/rbac";
 import * as Cart from "@/modules/cart/cart.service";
 import { placeOrder } from "@/modules/checkout/checkout.service";
 import * as Q from "@/modules/quotes/quotes.service";
@@ -16,6 +18,7 @@ import type { EmailMessage } from "@/modules/notifications/ports/email-sender";
 import * as S from "@/modules/support/support.service";
 
 const sent: EmailMessage[] = [];
+let atendimento: SessionUser; let leitor: SessionUser;   // equipe de verdade no banco (a mensagem guarda o autor)
 let n = 0;
 const k = () => randomUUID();
 const notices = (to: string) => sent.filter((m) => m.to === to && /Mensagem da equipe sobre/.test(m.subject));
@@ -48,6 +51,8 @@ async function ageLastNotice(caseId: string, hours: number) {
 
 beforeAll(async () => {
   await truncateAll(); await setupStore();
+  atendimento = await staffUser("atendimento", "ana.atendente@exemplo.com", "Ana Atendente");
+  leitor = await staffUser("financeiro", "fabio.financeiro@exemplo.com", "Fábio Financeiro");
   setEmailSenderForTests({ id: "teste", isConfigured: () => true, send: async (m) => { sent.push(m); return { id: null }; } });
 }, 120_000);
 beforeEach(() => { env.QUOTE_PUBLIC_ACCESS = "open"; S.resetSupportLimitersForTests(atendimento.id); });

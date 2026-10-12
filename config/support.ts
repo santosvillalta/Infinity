@@ -137,4 +137,9 @@ export const supportConfig = {
   snippetMax: 90,
   /** Retry de e-mail: tentativas e espera mínima entre elas. */
   emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25 },
+  /**
+   * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente
+   * não vê nem responde, no máximo um aviso por e-mail a cada `noticeGapHours` por conversa.
+   */
+  staffConversation: { noticeGapHours: 12 },
 } as const;

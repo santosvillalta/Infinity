@@ -83,6 +83,13 @@ export const ADMIN_ACTIONS = {
     customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
     operation: "Apaga as tentativas erradas e os códigos já enviados desse e-mail. Fica registrado quem liberou.", money: "Nenhum.", permission: "customers.write",
     risk: "Só com pedido do próprio cliente e identidade conferida (ex.: WhatsApp com os dados do pedido)." },
+  // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md) — quando o PR #59 entrar, a entrada vai para o ACTION_IMPACT
+  "support.staff_message": { label: "Falar com o cliente", cls: "sensitive", reversibility: "irreversible",
+    undo: "Mensagem enviada não se apaga nem se edita (fica na conversa). Se errar, escreva a correção na mesma conversa.",
+    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
+    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
+    money: "Nenhum.", permission: "support.reply",
+    risk: "Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso." },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
 } as const satisfies Record<string, AdminActionDef>;

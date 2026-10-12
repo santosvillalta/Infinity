@@ -74,6 +74,8 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
     <PageHeader title={`#${c.number} · ${c.subject}`}
       description={`Aberta em ${fmt(c.createdAt)} por ${c.customer.name || "cliente"} · assunto: ${c.categoryLabel}`}
       meta={<>
+        {c.link && <Link href={c.link.href} className="inline-flex min-h-9 items-center rounded-md border border-ad-line-strong bg-ad-subtle px-2.5 text-sm font-semibold hover:underline" data-testid="vinculo">{c.link.label}</Link>}
+        {c.origin === "staff" && <Badge>Iniciado pela loja</Badge>}
         <Badge tone={st.tone}>{st.label}</Badge>
         {c.status !== "resolved" && <Badge tone={P.tone} title={c.priority.reasons.join(" · ") || undefined}>{`Prioridade ${P.label.toLowerCase()}`}</Badge>}
         {c.intentLabel ? <Badge>{c.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado (conversa anterior à 26A)</span>}

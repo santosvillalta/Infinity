@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { runAdminAction } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
-import { addInternalNote, assignSupportCase, changeSupportStatus, escalateSupportPriority, removeSupportEscalation, staffReply } from "@/modules/support/support.service";
+import { addInternalNote, assignSupportCase, changeSupportStatus, escalateSupportPriority, removeSupportEscalation, sendStaffConversationMessage, staffReply } from "@/modules/support/support.service";
 import { resendDelivery } from "@/modules/notifications/deliveries.service";
 import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
@@ -28,10 +28,34 @@ export async function staffReplyAction(_prev: SupportFormState, fd: FormData): P
     if (out.duplicate) { info = "Esta resposta já tinha sido enviada — nada foi repetido."; return; }
     await event("support_reply_sent", { author: "staff" });
     if (fd.get("resolve") === "1") await event("support_case_resolved", { via: "reply" });
-    info = `${fd.get("resolve") === "1" ? "Resposta enviada e atendimento resolvido." : "Resposta enviada ao cliente."} ${out.notified ? "O cliente recebe um aviso por e-mail." : "Sem novo e-mail: o cliente ainda não abriu o aviso anterior (a resposta aparece na conta)."}`;
+    info = `${fd.get("resolve") === "1" ? "Resposta enviada e atendimento resolvido." : "Resposta enviada ao cliente."} ${out.notified ? "O cliente recebe um aviso por e-mail." : out.staffConversation
+      ? "Sem novo e-mail agora: limite de avisos desta conversa (o cliente vê a mensagem ao abrir a conversa)."
+      : "Sem novo e-mail: o cliente ainda não abriu o aviso anterior (a resposta aparece na conta)."}`;
   });
   if (r.error) return { error: r.error, at: Date.now() };
   revalidatePath(back(fd));
+  return { ok: true, info, at: Date.now() };
+}
+
+/**
+ * "Falar com o cliente" a partir da tela da entidade (orçamento, pedido): o serviço abre ou reaproveita a conversa DAQUELA
+ * entidade. O formulário manda só o vínculo (tipo + id da própria tela), o texto e a chave; a tela de volta é recalculada aqui.
+ */
+export async function staffConversationAction(_prev: SupportFormState, fd: FormData): Promise<SupportFormState> {
+  const kind = fd.get("kind") === "quote" ? "quote" : fd.get("kind") === "order" ? "order" : null;
+  const id = String(fd.get("entityId") ?? "");
+  if (!kind || !/^[0-9a-f-]{36}$/i.test(id)) return { error: "Tela inválida.", at: Date.now() };
+  let info = "";
+  const r = await runAdminAction(async (u) => {
+    const out = await sendStaffConversationMessage(u, { kind, id }, { message: String(fd.get("message") ?? ""), k: s(fd, "k") });
+    if (out.duplicate) { info = "Esta mensagem já tinha sido enviada — nada foi repetido."; return; }
+    await event("support_reply_sent", { author: "staff" });
+    info = `${out.created ? `Conversa aberta (Atendimento #${out.caseNumber}) e mensagem enviada.` : "Mensagem enviada."} ${out.notified
+      ? "O cliente recebe um aviso por e-mail, sem o texto."
+      : "Sem novo e-mail agora: limite de avisos desta conversa (o cliente vê a mensagem ao abrir a conversa)."}`;
+  });
+  if (r.error) return { error: r.error, at: Date.now() };
+  revalidatePath(kind === "quote" ? `/admin/orcamentos/${id}` : `/admin/pedidos/${id}`);
   return { ok: true, info, at: Date.now() };
 }
 
