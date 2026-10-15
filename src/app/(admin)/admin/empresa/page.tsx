@@ -1,15 +1,15 @@
 import { requireCurrentUser } from "@/lib/auth";
-import { getCompany } from "@/modules/store-settings/store-settings.service";
+import { getCompany, getOwnerNoticeSettings } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
-import { saveCompanyAction } from "./actions";
+import { saveCompanyAction, saveOwnerNoticesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function CompanyPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
-  const fields = await getCompany(user);
+  const [fields, owner] = await Promise.all([getCompany(user), getOwnerNoticeSettings(user)]);
   const pendentes = fields.filter((f) => f.pending).length;
   return (<div>
     <PageHeader title="Dados da empresa" description="Aparecem no rodapé, na página de contato e nos dados estruturados da loja. Campo vazio fica pendente — nada é preenchido automaticamente." />
@@ -23,6 +23,18 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
               : <Input name={f.key} defaultValue={f.value} type={f.key === "store.email" ? "email" : "text"} inputMode={f.key === "store.cnpj" || f.key === "store.whatsapp_number" ? "numeric" : undefined} />}
           </FieldLabel>))}
         <div className="md:col-span-2"><Button type="submit">Salvar dados</Button></div>
+      </form>
+    </Section>
+    {/* aviso de venda e de novo pedido de orçamento para a LOJA (docs/03-funcionalidades/AVISO_DE_VENDA.md) */}
+    <Section title="Avisos por e-mail para a loja" description="A cada venda paga, um e-mail “Nova venda nº … — prepare o pacote e despache até …”, com fotos, itens, total, frete e só a cidade do cliente. Nada vai ao cliente."
+      actions={owner.email ? <Badge tone="success">Ligado</Badge> : <Badge tone="warning">Sem e-mail — nenhum aviso sai</Badge>}>
+      <form action={saveOwnerNoticesAction} className="grid gap-4 md:grid-cols-2" data-testid="avisos-loja">
+        <FieldLabel label="E-mail para avisos de venda" hint="Vazio = não envia. Pode ser o seu e-mail ou o da equipe que despacha.">
+          <Input name="email" type="email" defaultValue={owner.email} placeholder="ex.: vendas@suaempresa.com.br" /></FieldLabel>
+        <label className="flex min-h-11 items-start gap-3 self-end text-sm md:pb-2">
+          <input type="checkbox" name="quoteRequests" defaultChecked={owner.quoteRequests} className="mt-0.5 h-5 w-5 shrink-0" />
+          <span><span className="font-medium">Avisar também novos pedidos de orçamento e manutenção</span><span className="block text-xs text-ad-muted">“Novo pedido de orçamento nº …”, com o resumo (sem os dados do cliente).</span></span></label>
+        <div className="md:col-span-2"><Button type="submit">Salvar avisos</Button></div>
       </form>
     </Section>
     <p className="mt-4 text-xs text-slate-500">O CNPJ é conferido pelos dígitos verificadores (sem consulta à Receita). Domínio, e-mail de envio e credenciais de pagamento são configuração técnica — veja <a className="underline" href="/admin/status">Status da loja</a>.</p>

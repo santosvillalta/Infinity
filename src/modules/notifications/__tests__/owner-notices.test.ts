@@ -51,5 +51,8 @@ describe("aviso de novo pedido de orçamento / manutenção", () => {
     expect(m.subject).toBe("Novo pedido de manutenção nº 78");
     expect(m.text).toContain("Imagem, Energia");
     expect(m.text).toContain("3 fotos");
+    const none = quoteRequestNoticeEmail({ kind: "maintenance", number: "79", adminUrl: "https://loja.exemplo.com/admin/orcamentos/z", items: [], issueGroups: ["Imagem"], photos: 0 });
+    expect(none.text).toContain("sem fotos");
+    expect(none.text).not.toContain("0 fotos");
   });
 });

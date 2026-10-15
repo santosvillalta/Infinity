@@ -86,3 +86,11 @@ cria pelo painel não gera aviso.
   sai ao resolver a exceção; **provedor fora → o pagamento e o pedido ficam iguais** e a entrega fica `failed` (o job tenta
   de novo); pedido público de orçamento e de manutenção → um aviso cada; opção desligada → nada; orçamento criado pela equipe →
   nada; a tela Empresa salva os dois campos (e cria a chave se faltar); prontidão avisa sem o e-mail.
+
+## 9. Implementação e evidência
+
+- Ordem: este documento (`15a7f17`) → testes (`79e3a45`) → **antes** → código → **depois**
+  ([`docs/evidence/aviso-venda/`](../evidence/aviso-venda/README.md)).
+- `renderEmail` ganhou dois parâmetros opcionais — `footer` (o mesmo do PR #62) e `extra` (bloco já escapado, aqui os itens com
+  foto) — sem mudar os e-mails que já existem.
+- Manutenção sem foto: "sem fotos".

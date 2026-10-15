@@ -22,13 +22,16 @@ export function publicBaseUrl(): string | null {
 }
 
 /** Layout único: título, parágrafos, botão de ação (link HTTPS/HTTP do próprio site) e rodapé fixo. */
-export function renderEmail(p: { subject: string; title: string; paragraphs: string[]; cta?: { label: string; href: string } }): RenderedEmail {
-  const footer = "Infinity Technology — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.";
-  const text = [p.title, "", ...p.paragraphs.flatMap((x) => [x, ""]), ...(p.cta ? [`${p.cta.label}: ${p.cta.href}`, ""] : []), footer].join("\n");
+export function renderEmail(p: { subject: string; title: string; paragraphs: string[]; cta?: { label: string; href: string }; footer?: string;
+  /** bloco extra (ex.: itens do aviso de venda): `html` JÁ ESCAPADO por quem chama; `text` = as mesmas linhas no texto simples */
+  extra?: { html: string; text: string[] } }): RenderedEmail {
+  const footer = p.footer ?? "Infinity Technology — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.";
+  const text = [p.title, "", ...p.paragraphs.flatMap((x) => [x, ""]), ...(p.extra ? [...p.extra.text, ""] : []), ...(p.cta ? [`${p.cta.label}: ${p.cta.href}`, ""] : []), footer].join("\n");
   const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:0;background:#f7f7f5">`
     + `<div style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;color:#1f2328;line-height:1.5">`
     + `<p style="font-size:18px;font-weight:bold;margin:0 0 16px">${escapeHtml(p.title)}</p>`
     + p.paragraphs.map((x) => `<p style="margin:0 0 12px">${escapeHtml(x)}</p>`).join("")
+    + (p.extra?.html ?? "")
     + (p.cta ? `<p style="margin:20px 0"><a href="${escapeHtml(p.cta.href)}" style="display:inline-block;background:#1f2328;color:#ffffff;text-decoration:none;padding:12px 18px;border-radius:8px">${escapeHtml(p.cta.label)}</a></p>`
       + `<p style="margin:0 0 12px;font-size:12px;color:#5b616b">Se o botão não abrir, copie o endereço: ${escapeHtml(p.cta.href)}</p>` : "")
     + `<p style="margin:24px 0 0;font-size:12px;color:#5b616b">${escapeHtml(footer)}</p></div></body></html>`;

@@ -5,6 +5,7 @@
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
+import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
@@ -28,6 +29,7 @@ const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { lab
   DOMAIN_MATCH: { scope: "tecnica" }, MP_CREDENTIALS: { scope: "tecnica" }, MP_WEBHOOK_SECRET: { scope: "tecnica" }, MP_WEBHOOK_URL: { scope: "tecnica" },
   EMAIL: { scope: "tecnica" }, IMAGES_STORAGE: { scope: "tecnica" }, MERCADO_LIVRE: { scope: "tecnica", action: { label: "Ver integrações", href: "/admin/integracoes" } },
   SEED_PASSWORD_ENV: { scope: "tecnica" },
+  OWNER_SALE_NOTICE: { scope: "comercial", action: { label: "Configurar em Empresa", href: "/admin/empresa" } },
   MELHOR_ENVIO: { scope: "tecnica", action: { label: "Configurar frete", href: "/admin/frete" } },
   ADMIN: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
   CATALOG_READY: { scope: "comercial", action: { label: "Revisar produtos", href: "/admin/produtos?status=draft" } },
@@ -309,6 +311,13 @@ async function shippingCheck(env: Env): Promise<Check[]> {
   ];
 }
 
+/** Aviso de venda por e-mail para a loja (AVISO_DE_VENDA.md): sem e-mail, vendas pagas não geram aviso — só um aviso, não bloqueia. */
+async function ownerSaleNoticeCheck(): Promise<Check> {
+  const on = await ownerNoticeEmail();
+  return { id: "OWNER_SALE_NOTICE", area: "operação", label: "Aviso de venda por e-mail para a loja", status: on ? "READY" : "WARNING",
+    detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };
+}
+
 async function legalChecks(): Promise<Check[]> {
   const [legal, cnpj, address, privacy, returns, shippingPolicy, email] = await Promise.all(
     ["store.legal_name", "store.cnpj", "store.address", "policies.privacy_html", "policies.returns_html", "policies.shipping_html", "store.email"].map(getSettingRaw));
@@ -328,7 +337,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck(), await ownerSaleNoticeCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

@@ -76,6 +76,38 @@ export async function updateCompany(user: SessionUser, raw: unknown) {
   return { changed: alterados };
 }
 
+// ------------------------------------------------------------------ avisos por e-mail para a LOJA (AVISO_DE_VENDA.md)
+const OWNER = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
+const OWNER_ROWS = [
+  { key: OWNER.email, value: "", type: "string" as const, group: "notifications", label: "E-mail para avisos de venda" },
+  { key: OWNER.quoteRequests, value: true, type: "boolean" as const, group: "notifications", label: "Avisar também novos pedidos de orçamento e manutenção" },
+];
+
+/** Seção "Avisos por e-mail para a loja" da tela Empresa: vazio = nenhum aviso; pedidos de orçamento ligado por padrão. */
+export async function getOwnerNoticeSettings(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const rows = await db.setting.findMany({ where: { key: { in: [OWNER.email, OWNER.quoteRequests] } } });
+  const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return { email: real(v[OWNER.email]), quoteRequests: v[OWNER.quoteRequests] !== false };
+}
+
+const ownerSchema = z.object({
+  email: z.string().trim().max(120).default("").refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail inválido."),
+  quoteRequests: z.union([z.boolean(), z.literal("on")]).optional().transform((v) => v === true || v === "on"),
+});
+
+/** Salva a seção (auditado por `updateSetting`). Banco existente sem as chaves: cria antes (só o que falta — o seed faz igual). */
+export async function updateOwnerNoticeSettings(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const input = ownerSchema.parse(raw);
+  for (const r of OWNER_ROWS) await db.setting.upsert({ where: { key: r.key }, update: {}, create: { ...r, value: r.value as never } });
+  const atual = await getOwnerNoticeSettings(user);
+  const alterados: string[] = [];
+  if (input.email.toLowerCase() !== atual.email.toLowerCase()) { await updateSetting(user, OWNER.email, input.email.toLowerCase()); alterados.push("e-mail para avisos de venda"); }
+  if (input.quoteRequests !== atual.quoteRequests) { await updateSetting(user, OWNER.quoteRequests, input.quoteRequests); alterados.push("avisos de pedidos de orçamento"); }
+  return { changed: alterados };
+}
+
 export async function getPolicies(user: SessionUser) {
   requirePermission(user, "settings.write");
   const rows = await db.setting.findMany({ where: { key: { in: POLICY_FIELDS.map((f) => f.key) } } });
