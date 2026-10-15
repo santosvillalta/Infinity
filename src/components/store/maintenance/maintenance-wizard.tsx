@@ -6,6 +6,7 @@ import { Activity, ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CircleQues
 import { AFFECTED_MODULES, maintenanceLimits, PANEL_ENVIRONMENTS, UNKNOWN_ISSUE_CODE, type IssueGroup, type IssueIcon } from "@config/maintenance";
 import { sendAnalytics } from "../track-event";
 import { WhatsAppChoice } from "../whatsapp-choice";
+import { ALERT_BOX, revealFirstError, SubmitFeedback } from "../guided-form";
 import { compressPhoto, PhotoError } from "./photo-compress";
 import { buildPayload, contactErrors, countByGroup, emptyPanel, primaryGroups, secondaryGroups, selectUnknown, stepForField, STEPS, summarize, toggleIssue, whatsappText, type Contact, type Panel } from "./wizard-model";
 
@@ -37,6 +38,11 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
   const headRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // erro ao tentar avançar/enviar: depois de renderizado, leva a pessoa até ele (campo inválido ou o aviso) — bug da demo
+  const [revealTick, setRevealTick] = useState(0);
+  useEffect(() => { if (revealTick) revealFirstError(formRef.current); }, [revealTick]);
+  const reveal = () => setRevealTick((n) => n + 1);
   const ids = { details: useId(), photosHelp: useId() };
 
   useEffect(() => { sendAnalytics({ type: "maintenance_view" }); }, []);
@@ -83,7 +89,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setTouched(true); setError(null);
     if (issues.length === 0) { go(1); setError("Escolha pelo menos uma opção — pode ser \"Não sei identificar o problema\"."); return; }
-    if (Object.keys(cErr).length) return;
+    if (Object.keys(cErr).length) { reveal(); return; }
     const fd = new FormData();
     fd.set("payload", JSON.stringify(buildPayload(state, idem)));
     fd.set("website", String(new FormData(e.currentTarget).get("website") ?? ""));
@@ -96,7 +102,8 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
       const target = stepForField(body.field);
       if (target !== 4) go(target);
       setError(body.error ?? "Não foi possível enviar agora. Tente de novo em instantes.");
-    } catch { setError("Sem conexão. Seus dados continuam aqui — tente enviar de novo."); }
+      if (target === 4) reveal();   // fica na etapa: o aviso aparece junto do botão
+    } catch { setError("Sem conexão. Seus dados continuam aqui — tente enviar de novo."); reveal(); }
     finally { setSending(false); }
   };
 
@@ -155,10 +162,11 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
     </ol>
 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
-      <form onSubmit={submit} noValidate className="min-w-0">
+      <form ref={formRef} onSubmit={submit} noValidate className="min-w-0">
         {/* honeypot anti-bot: invisível para pessoas */}
         <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden"><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-        {error && <p role="alert" className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
+        {/* na etapa 4 o erro aparece junto do botão de enviar (SubmitFeedback) */}
+        {error && step !== 4 && <p role="alert" tabIndex={-1} data-form-error className={`mb-5 scroll-mt-40 outline-none ${ALERT_BOX}`}>{error}</p>}
 
         {/* ===== 1. sintomas ===== */}
         {step === 1 && <div>
@@ -183,7 +191,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
           <p className="mt-1 text-right text-xs text-st-muted tabular-nums">{details.length}/{maintenanceLimits.maxDetailsChars}</p>
           <p className="mt-3 flex gap-2.5 rounded-xl bg-st-soft px-4 py-3 text-sm text-st-muted"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Essas informações ajudam a Infinity a avaliar o problema. A causa real só é definida na avaliação técnica.</p>
           <div className="mt-6 flex justify-end">
-            <button type="button" onClick={() => { if (!issues.length) { setError("Escolha pelo menos uma opção — pode ser \"Não sei identificar o problema\"."); return; } go(2); }} className="st-btn st-btn-primary w-full sm:w-auto">Continuar<ArrowRight className="st-shift h-4 w-4" aria-hidden /></button>
+            <button type="button" onClick={() => { if (!issues.length) { setError("Escolha pelo menos uma opção — pode ser \"Não sei identificar o problema\"."); reveal(); return; } go(2); }} className="st-btn st-btn-primary w-full sm:w-auto">Continuar<ArrowRight className="st-shift h-4 w-4" aria-hidden /></button>
           </div>
         </div>}
 
@@ -251,9 +259,12 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
             </dl>
           </div>
           <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder esta solicitação. <Link href="/institucional/privacidade" className="inline-flex min-h-10 items-center underline">Privacidade</Link></p>
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+          <div className="mt-6 grid gap-3">
+          <SubmitFeedback error={error} fieldsInvalid={touched && Object.keys(cErr).length > 0} />
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             <button type="button" onClick={() => go(3)} className="st-btn text-st-ink hover:bg-st-soft"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar</button>
             <button disabled={sending} className="st-btn st-btn-primary w-full sm:w-auto disabled:opacity-60">{sending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Enviando…</> : <>Solicitar avaliação<ArrowRight className="st-shift h-4 w-4" aria-hidden /></>}</button>
+          </div>
           </div>
         </div>}
       </form>

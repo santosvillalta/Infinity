@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /** Etapa 24A.4 — manutenção guiada. O envio é INTERCEPTADO (sem gravar no banco em uso); o envio real é
  *  coberto em tests/db/maintenance.test.ts. */
@@ -98,3 +98,81 @@ test.describe("manutenção — celular", () => {
     await noOverflow(page);
   });
 });
+
+/**
+ * Bug da demonstração (PC, Chrome, tela larga): na etapa 4 o dono clicava "Solicitar avaliação", a página "dava uma
+ * atualizada" e nada acontecia. O erro existia, mas aparecia LÁ EM CIMA — ao lado do campo de contato ou no aviso do topo
+ * do formulário — fora da tela de quem estava no botão. Agora: o foco (e a rolagem) vai ao primeiro campo inválido; um
+ * erro do servidor aparece e recebe o foco JUNTO DO BOTÃO; e um aviso curto fica ao lado do botão.
+ */
+for (const [nome, uso] of [
+  ["tela larga", { viewport: { width: 1920, height: 1080 } }],
+  ["celular", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test.describe(`manutenção — erro ao enviar fica à vista (${nome})`, () => {
+    test.use(uso);
+    const enviar = (page: Page) => page.getByRole("button", { name: "Solicitar avaliação" });
+    async function ateContato(page: Page) {
+      await page.goto("/manutencao");
+      await page.getByRole("button", { name: "Não sei identificar o problema" }).click();
+      await page.getByRole("button", { name: "Continuar", exact: true }).click();
+      await page.getByRole("button", { name: "Pular esta etapa" }).click();
+      await page.getByRole("button", { name: "Continuar sem fotos" }).click();
+      await expect(page.getByRole("heading", { name: "Seus dados para contato" })).toBeVisible();
+    }
+    /** o aviso fica logo acima do botão de enviar (0 a 120 px entre o fim do aviso e o botão). As duas posições são lidas no
+     *  MESMO quadro: a rolagem suave até o aviso pode estar em curso, e a diferença entre elas não depende dela. */
+    async function pertoDoBotao(page: Page, aviso: Locator) {
+      const gap = await aviso.evaluate((el) => {
+        const btn = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Solicitar avaliação"))!;
+        return btn.getBoundingClientRect().top - el.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(120);
+    }
+
+    test("telefone sem DDD: o foco vai ao campo com erro e o botão ganha o aviso 'Confira os campos destacados acima.'", async ({ page }) => {
+      await ateContato(page);
+      await mockSubmit(page, { error: "não deveria enviar com o contato inválido" }, 500);
+      await page.getByLabel("Nome").fill("Cliente E2E");
+      await page.getByLabel("E-mail").fill("e2e@exemplo.com");
+      await page.getByLabel("WhatsApp / telefone").fill("1234");
+      await enviar(page).scrollIntoViewIfNeeded();
+      await enviar(page).click();
+      const telefone = page.getByLabel("WhatsApp / telefone");
+      await expect(telefone).toHaveAttribute("aria-invalid", "true");
+      await expect(telefone).toBeFocused();
+      await expect(telefone).toBeInViewport();
+      const aviso = page.getByText("Confira os campos destacados acima.");
+      await expect(aviso).toBeVisible();
+      await pertoDoBotao(page, aviso);
+      // corrigido o campo, o aviso some
+      await telefone.fill("(11) 90000-0000");
+      await expect(aviso).toHaveCount(0);
+    });
+
+    test("etapa 1 sem nada marcado: 'Continuar' leva até o aviso (no topo da etapa), com foco", async ({ page }) => {
+      await page.goto("/manutencao");
+      const continuar = page.getByRole("button", { name: "Continuar", exact: true });
+      await continuar.scrollIntoViewIfNeeded();
+      await continuar.click();
+      const alerta = page.getByRole("alert").filter({ hasText: "Não sei identificar" });
+      await expect(alerta).toBeFocused();
+      await expect(alerta).toBeInViewport();
+    });
+
+    test("erro do servidor na etapa de contato: o aviso aparece junto do botão, com foco, e o botão continua à vista", async ({ page }) => {
+      await ateContato(page);
+      await fillContact(page);
+      await mockSubmit(page, { error: "Origem não permitida." }, 403);
+      await enviar(page).scrollIntoViewIfNeeded();
+      await enviar(page).click();
+      const alerta = page.getByRole("alert").filter({ hasText: "Origem não permitida." });   // (o Next tem outro role=alert)
+      await expect(alerta).toBeFocused();
+      await expect(alerta).toBeInViewport();
+      await expect(enviar(page)).toBeInViewport();
+      await pertoDoBotao(page, alerta);
+      await expect(page.getByLabel("Nome")).toHaveValue("Cliente E2E");                        // nada se perde
+    });
+  });
+}
