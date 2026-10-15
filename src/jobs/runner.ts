@@ -18,6 +18,7 @@ import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
 import { purgeAccessCodeFailures } from "@/modules/customers/customer-auth.service";
+import { isEntrypoint } from "./entrypoint";
 
 export type JobDef = { name: string; lockKey: number; everySeconds: number; run: () => Promise<unknown> };
 
@@ -88,6 +89,7 @@ async function once() {
   await db.$disconnect();
 }
 
-if (process.argv[1] && /runner/.test(process.argv[1])) {
+// só quando iniciado por ESTE arquivo (nome exato): importar o runner — testes, `JOBS` — nunca sobe o worker
+if (isEntrypoint(process.argv[1], "runner")) {
   (process.argv.includes("--once") ? once() : loop()).catch(async (e) => { log("fatal", { error: String(e).slice(0, 200) }); await db.$disconnect(); process.exit(1); });
 }

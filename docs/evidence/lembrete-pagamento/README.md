@@ -17,4 +17,15 @@ observada é numérico (CHECK da `20261017120000`); e o caso "sem meio de pagame
 ambiente de teste liga. Entraram contraprovas (Pix recusado, retida recusada, meio de pagamento religado → o lembrete sai) e a
 conferência de que nenhuma marca é gravada quando não envia.
 
+**CI de `dd9ed6c` (run 38206193212) — `payment-reminder.test.ts` caiu por "Hook timed out in 60000ms"** (os 16 testes do arquivo
+passaram; 185 de 186 arquivos verdes). Causa, anterior a este PR: a trava do worker em `src/jobs/runner.ts` (`/runner/` no
+`argv[1]`) via "runner" no caminho do runner do CI (`/actions-runner/...`) e subia o worker dentro do teste que importa o
+arquivo — jobs rodando no banco de teste ao mesmo tempo e a limpeza do `afterAll` presa. Correção: `src/jobs/entrypoint.ts`
+(nome exato do arquivo). Renumeração: o risco do lembrete passa de R-117 para **R-119** (R-117 – R-118 são do PR #59).
+
+| Arquivo | O que mostra |
+|---|---|
+| `ci-runner-before.log` | Antes: importar `runner.ts` com o caminho do CI sobe o worker (`"event":"started"`); a trava nova ainda não existe. |
+| `ci-runner-after.log` | Depois: não sobe; trava por nome exato (CI, Windows, `dist/*.js`); lembrete (unidade) 14/14; typecheck e lint limpos. **Os testes de banco não rodaram localmente nesta rodada (Docker Desktop fechado, sem Postgres): a prova é o CI deste push.** |
+
 Captura do e-mail (com conta e sem conta; computador e celular): pasta da coordenação `capturas/lembrete-pagamento/`.

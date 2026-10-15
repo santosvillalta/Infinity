@@ -2,7 +2,7 @@
 
 Decisão do dono (12/10/2026, opção "A"): **um único** e-mail, simpático, cerca de 10 minutos **antes** de a reserva do pedido
 vencer, para o pedido em "aguardando pagamento". Toca pedido e pagamento → rito completo: este documento (impacto, falhas e
-rollback) vem **antes** do código; teste antes; revisão independente (pedida pela coordenação). Risco residual: **R-117**.
+rollback) vem **antes** do código; teste antes; revisão independente (pedida pela coordenação). Risco residual: **R-119** (renumerado de R-117 — o R-117 é do PR #59).
 
 ## 1. O que o cliente recebe
 
@@ -79,8 +79,8 @@ na hora do envio; qualquer dúvida = não envia:
 | Provedor de e-mail fora / resposta perdida | marca já gravada → não reenvia; `email.failed` na auditoria |
 | Queda entre a marca e o envio | não envia (no máximo uma vez) |
 | Duas cópias do worker / rodada manual fora da trava | trava `22_011`; e, mesmo sem ela, a segunda vê a marca sob o `FOR UPDATE` do pedido → um e-mail só |
-| Cliente paga enquanto o job decide | cobrança criada antes da trava → vista, não sai; criada logo depois do commit da marca → o e-mail pode chegar depois do pagamento (**R-117**): o texto diz "se você já pagou, não pague de novo" e a página mostra o pagamento em andamento sem link (R-89) |
-| Pix pago no Mercado Pago e ainda não descoberto | mesmo caso acima (R-117); a descoberta do Checkout Pro continua igual |
+| Cliente paga enquanto o job decide | cobrança criada antes da trava → vista, não sai; criada logo depois do commit da marca → o e-mail pode chegar depois do pagamento (**R-119**): o texto diz "se você já pagou, não pague de novo" e a página mostra o pagamento em andamento sem link (R-89) |
+| Pix pago no Mercado Pago e ainda não descoberto | mesmo caso acima (R-119); a descoberta do Checkout Pro continua igual |
 | Resultado desconhecido (sessão `unknown`, tentativa `requesting`/`unknown`, retida) | não sai |
 | Worker parado e volta tarde | passou da janela → não sai; nunca depois de vencida |
 | Reserva realocada (pagamento recomeçado depois de vencer) | não há segundo lembrete (marca por pedido) |
@@ -116,3 +116,10 @@ na hora do envio; qualquer dúvida = não envia:
   precisa desligar as duas formas — o código acertou ao enviar com a cobrança direta pronta.
 - Contraprovas no teste de banco: Pix pendente que vira recusado, cobrança retida recusada no Mercado Pago e meio de
   pagamento religado → o lembrete sai; prova de que cada "não envia" acontece pelo motivo certo.
+- **CI de `dd9ed6c` (run 38206193212): `payment-reminder.test.ts` caiu por "Hook timed out in 60000ms"** (todos os testes do
+  arquivo passaram). Causa, anterior a este PR: a trava do worker (`src/jobs/runner.ts`, `/runner/.test(process.argv[1])`) via
+  "runner" no CAMINHO do vitest — o runner do CI fica em `/actions-runner/...` — e o worker inteiro subia dentro de qualquer
+  teste que importasse `runner.ts` (este arquivo importa para conferir o job), rodando jobs no banco de teste ao mesmo tempo e
+  segurando a limpeza do `afterAll`. Correção: `src/jobs/entrypoint.ts` — só o NOME EXATO do arquivo inicia o worker (e o job
+  avulso `payment-reminders.ts`); `pnpm jobs:run` (`tsx src/jobs/runner.ts`) continua igual. Teste antes/depois em
+  `src/jobs/__tests__/runner-ci-import.test.ts` (importar com o caminho do CI não sobe o worker) e `runner-entrypoint.test.ts`.
