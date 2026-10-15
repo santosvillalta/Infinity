@@ -72,13 +72,14 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
   return (<div>
     <BackLink href="/admin/atendimento">Atendimento</BackLink>
     <PageHeader title={`#${c.number} · ${c.subject}`}
-      description={`Aberta em ${fmt(c.createdAt)} por ${c.customer.name || "cliente"} · assunto: ${c.categoryLabel}`}
+      description={c.origin === "staff" ? `Iniciada pela loja em ${fmt(c.createdAt)} · cliente: ${c.customer.name || "cliente"}`
+        : `Aberta em ${fmt(c.createdAt)} por ${c.customer.name || "cliente"} · assunto: ${c.categoryLabel}`}
       meta={<>
         {c.link && <Link href={c.link.href} className="inline-flex min-h-9 items-center rounded-md border border-ad-line-strong bg-ad-subtle px-2.5 text-sm font-semibold hover:underline" data-testid="vinculo">{c.link.label}</Link>}
         {c.origin === "staff" && <Badge>Iniciado pela loja</Badge>}
         <Badge tone={st.tone}>{st.label}</Badge>
         {c.status !== "resolved" && <Badge tone={P.tone} title={c.priority.reasons.join(" · ") || undefined}>{`Prioridade ${P.label.toLowerCase()}`}</Badge>}
-        {c.intentLabel ? <Badge>{c.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado (conversa anterior à 26A)</span>}
+        {c.origin === "staff" ? null : c.intentLabel ? <Badge>{c.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado (conversa anterior à 26A)</span>}
         <span className="text-sm text-ad-muted">· {c.assignee ? `Responsável: ${c.assignee.name}` : "Sem responsável"}</span>
         {waiting && <span className="text-sm font-medium">· aguardando a equipe {waiting}</span>}
         <AutoRefresh marker={c.messages.filter((m) => m.author === "customer").at(-1)?.id ?? "-"} message="O cliente escreveu uma nova mensagem" className="text-ad-info" />
@@ -144,8 +145,9 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
           <p className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Contexto</p>
           <dl className="mt-2 grid gap-2">
             <div><dt className="text-ad-muted">Cliente</dt><dd className="break-words">{c.customer.name || "—"}{c.customer.email && <span className="block break-all text-ad-muted">{c.customer.email}</span>}</dd></div>
-            <div><dt className="text-ad-muted">Tipo · assunto</dt><dd>{c.intentLabel ?? "Tipo não informado"} · {c.categoryLabel}</dd></div>
-            <div><dt className="text-ad-muted">Aberta a partir de</dt><dd>{c.origin === "return" ? "Devolução" : c.origin === "order" ? "Pedido" : "Minha conta"}</dd></div>
+            {c.origin !== "staff" && <div><dt className="text-ad-muted">Tipo · assunto</dt><dd>{c.intentLabel ?? "Tipo não informado"} · {c.categoryLabel}</dd></div>}
+            <div><dt className="text-ad-muted">Aberta a partir de</dt><dd>{c.origin === "staff" ? <>Iniciada pela loja (“Falar com o cliente”){c.link && <> — <a className="underline" href={c.link.href}>{c.link.label}</a></>}</>
+              : c.origin === "return" ? "Devolução" : c.origin === "order" ? "Pedido" : "Minha conta"}</dd></div>
             {c.order && <div><dt className="text-ad-muted">Pedido</dt><dd>#{c.order.number}
               {"status" in c.order && c.order.status && <> · <StatusBadge value={c.order.status} dict={orderStatusLabels} /> · {formatBRL(c.order.totalCents!)} · {fmt(c.order.placedAt)}</>}</dd></div>}
             {c.afterSales && <div><dt className="text-ad-muted">Solicitação de pós-venda</dt><dd>{TYPE_LABEL[c.afterSales.type as AfterSalesType]} · {STATUS_PUBLIC[c.afterSales.status as AfterSalesStatus]?.label ?? c.afterSales.status}</dd></div>}

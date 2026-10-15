@@ -99,7 +99,8 @@ export const supportPriority = {
 } as const;
 
 /** De onde o atendimento foi aberto (métrica futura: volume por contexto). */
-export const SUPPORT_ORIGINS = ["account", "order", "return"] as const;
+/** "staff" = iniciada pela LOJA ("Falar com o cliente"); as outras, abertas pelo cliente. */
+export const SUPPORT_ORIGINS = ["account", "order", "return", "staff"] as const;
 export type SupportOrigin = (typeof SUPPORT_ORIGINS)[number];
 
 export const supportConfig = {

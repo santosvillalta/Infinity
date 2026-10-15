@@ -137,3 +137,15 @@ independente; capturas para o "sim" do dono. Risco residual: **R-120**.
   consulta fechada); permissão (`support.reply`); lista do Atendimento separa as abas e filtra por vínculo.
 - Capturas (painel, e-mail, tela do cliente, lista do Atendimento com as abas; computador e celular):
   pasta da coordenação `capturas/conversa-orcamento/`.
+
+## 9. Implementação e evidência
+
+- Ordem: este documento (`ab19837`) → testes (`4f7dd98`) → **antes** → código → **depois**
+  ([`docs/evidence/falar-com-o-cliente/`](../evidence/falar-com-o-cliente/README.md)).
+- Arquivos: `src/modules/support/support.service.ts` (serviço único, visibilidade na conta, fila), `staff-target.ts` (destino C1
+  e link), `support-model.ts` (regra do aviso), `notifications/templates.ts` + `deliveries.service.ts` (e-mail),
+  `components/admin/staff-conversation.tsx` (bloco único do painel), `components/store/account/entity-conversation.tsx` (bloco do
+  cliente), rotas `/pedido/[id]/conversa` e `/orcamento/conversa` (`src/lib/entity-conversation-route.ts`), lista e detalhe do
+  Atendimento, migration `20261028170000` + rollback, `config/admin-actions.ts` (`support.staff_message`).
+- No detalhe do caso iniciado pela loja: "Iniciada pela loja em …", sem o selo de tipo (Dúvida/Problema/Reclamação, que é do
+  cliente) e "Aberta a partir de: Iniciada pela loja — Orçamento #N".

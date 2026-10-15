@@ -1,0 +1,968 @@
+=== 'Falar com o cliente' (parte 1): DEPOIS do código, sobre a main def5eab — um arquivo por vez, banco de teste descartável, e-mail em memória
+=== typecheck 0 erros; eslint nas áreas alteradas 0; next build compila e gera as 18 páginas (o EPERM no passo standalone é o link simbólico deste Windows)
+=== unidade 29/29 (regra do aviso e e-mail 8, support-model 5, priority 7, templates 3, guided-form-feedback 6); banco 201/201 (conversa da loja 18, Atendimento 24 + 10 + rota 4, R-87 19 + 4, R-71 13, SEC-01 25 + 30, R-72 4, orçamentos 10, consulta por e-mail 13, B-10 11, hardening 11, visão geral 5)
+=== src/modules/support/__tests__/staff-conversation-model.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/support/__tests__/staff-conversation-model.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/support/__tests__/staff-conversation-model.test.ts (8 tests) 7ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  19:30:09
+   Duration  6.38s (transform 831ms, setup 84ms, collect 4.38s, tests 7ms, environment 0ms, prepare 1.25s)
+
+=== exit 0 src/modules/support/__tests__/staff-conversation-model.test.ts
+=== src/modules/support/__tests__/support-model.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/support/__tests__/support-model.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/support/__tests__/support-model.test.ts (5 tests) 7ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  19:30:18
+   Duration  774ms (transform 94ms, setup 44ms, collect 201ms, tests 7ms, environment 0ms, prepare 204ms)
+
+=== exit 0 src/modules/support/__tests__/support-model.test.ts
+=== src/modules/support/__tests__/priority.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/support/__tests__/priority.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ src/modules/support/__tests__/priority.test.ts (7 tests) 9ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  19:30:21
+   Duration  721ms (transform 87ms, setup 41ms, collect 130ms, tests 9ms, environment 0ms, prepare 217ms)
+
+=== exit 0 src/modules/support/__tests__/priority.test.ts
+=== src/modules/notifications/__tests__/templates.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/templates.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/notifications/__tests__/templates.test.ts (3 tests) 10ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:30:24
+   Duration  4.39s (transform 1.18s, setup 81ms, collect 3.16s, tests 10ms, environment 1ms, prepare 471ms)
+
+=== exit 0 src/modules/notifications/__tests__/templates.test.ts
+=== src/components/store/__tests__/guided-form-feedback.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/store/__tests__/guided-form-feedback.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/store/__tests__/guided-form-feedback.test.ts (6 tests) 24ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:30:31
+   Duration  1.34s (transform 81ms, setup 37ms, collect 804ms, tests 24ms, environment 0ms, prepare 171ms)
+
+=== exit 0 src/components/store/__tests__/guided-form-feedback.test.ts
+=== DONE
+=== tests/db/staff-conversation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+prisma:error 
+Invalid `db.customer.create()` invocation in
+<repo>\src\modules\support\support.service.ts:667:35
+
+  664 async function ensureQuoteCustomer(t: StaffTarget): Promise<string> {
+  665   if (t.customerId) return t.customerId;
+  666   const q = await db.quote.findUniqueOrThrow({ where: { id: t.entityId }, select: { name: true, phone: true } });
+→ 667   try { return (await db.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:692:32
+
+  689 let c = await staffCaseFor(entity, tx); let created = false;
+  690 const now = opts.now ?? new Date();
+  691 if (!c) {
+→ 692   c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`quote_id`)
+
+ ✓ tests/db/staff-conversation.test.ts (18 tests) 19295ms
+   ✓ orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > primeira mensagem: caso 'iniciado pela loja' ligado ao orçamento, aguardando o cliente; UM aviso para o e-mail do orçamento, SEM o texto, com o link da consulta (sem conta) 576ms
+   ✓ orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > reaproveita: a segunda mensagem vai para o MESMO caso e, em sequência (cliente não viu, < 12 h), não manda outro e-mail 430ms
+   ✓ orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso 432ms
+   ✓ limite de e-mails (§3) > cliente não viu: 12 h depois do último aviso, a nova mensagem avisa de novo 343ms
+   ✓ limite de e-mails (§3) > cliente respondeu: a próxima mensagem da equipe avisa na hora (a contagem recomeça) 354ms
+   ✓ limite de e-mails (§3) > cliente VIU e não respondeu: nem 13 h depois sai outro e-mail (leitura literal da regra) 327ms
+   ✓ acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > com o código (sessão de consulta do e-mail): vê só mensagens públicas, a equipe como 'Equipe Infinity'; responde → o caso volta para a equipe 398ms
+   ✓ acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > nada na conversa altera o orçamento (R-102) 362ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá 1394ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87) 652ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde 1465ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro 1027ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento 594ms
+   ✓ bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado) 557ms
+   ✓ Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 1001ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  19:32:17
+   Duration  28.17s (transform 2.22s, setup 61ms, collect 8.12s, tests 19.29s, environment 0ms, prepare 306ms)
+
+=== exit 0 tests/db/staff-conversation.test.ts
+=== tests/db/stage26-support.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26-support.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/stage26-support.test.ts > 26 — criar e ownership > idempotência da criação: mesma chave (sequencial e simultânea) → UM atendimento, UMA mensagem, UM e-mail
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:149:38
+
+  146 try {
+  147   const number = await db.$transaction(async (tx) => {
+  148     const now = new Date();
+→ 149     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:149:38
+
+  146 try {
+  147   const number = await db.$transaction(async (tx) => {
+  148     const now = new Date();
+→ 149     const c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`customer_id`,`create_key`)
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > NOTA INTERNA nunca aparece para o cliente, nunca vai por e-mail, nem para analytics/auditoria; não muda estado
+prisma:error 
+Invalid `expect(db.supportMessage.create()` invocation in
+<repo>\tests\db\stage26-support.test.ts:168:36
+
+  165 const leaks = await db.$queryRaw<{ n: number }[]>`SELECT (SELECT count(*) FROM analytics_events WHERE meta::text LIKE '%SIGILOSA%') + (SELECT count(*) FROM audit_logs WHERE coalesce(after::text,'') || coalesce(before::text,'') LIKE '%SIGILOSA%') AS n`;
+  166 expect(Number(leaks[0].n)).toBe(0);
+  167 // cliente não pode ler anexo de nota (não há), nem nota via consulta de outra rota: nada interno no DTO
+→ 168 await expect(db.supportMessage.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_messages\" violates check constraint \"support_messages_internal_staff\"", severity: "ERROR", detail: Some("Failing row contains (ac34f38d-ee55-4c50-953d-215a494a9573, cd66f1d0-c678-4781-8bd5-2e6db8a4686b, customer, null, internal, tentativa, null, null, 2026-10-15 22:33:15.543+00)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.update()` invocation in
+<repo>\tests\db\stage26-support.test.ts:174:36
+
+  171 it("mensagem é imutável no banco (thread nunca é sobrescrita)", async () => {
+  172   const r = await create(A.id);
+  173   const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+→ 174   await expect(db.supportMessage.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (UPDATE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26-support.test.ts > 26 — conversa, leitura, nota interna > mensagem é imutável no banco (thread nunca é sobrescrita)
+prisma:error 
+Invalid `expect(db.supportMessage.delete()` invocation in
+<repo>\tests\db\stage26-support.test.ts:175:36
+
+  172 const r = await create(A.id);
+  173 const m = await db.supportMessage.findFirstOrThrow({ where: { case: { number: BigInt(r.number) } } });
+  174 await expect(db.supportMessage.update({ where: { id: m.id }, data: { body: "reescrito" } })).rejects.toThrow(/imutável/);
+→ 175 await expect(db.supportMessage.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "support_messages é imutável (DELETE): mensagens de atendimento não são editadas nem apagadas", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > provedor fora: a mensagem FICA gravada, o aviso vira 'failed'; o retry envia uma vez só e nunca duplica a mensagem
+[entrega] support_reply falhou: send_failed
+
+stderr | tests/db/stage26-support.test.ts > 26 — e-mail: isolado, sem duplicar, retry > sem Resend configurado não finge envio: 'failed/not_configured' e o adapter de console nem é chamado
+[entrega] support_case_created falhou: not_configured
+
+ ✓ tests/db/stage26-support.test.ts (24 tests) 24826ms
+   ✓ 26 — criar e ownership > cria com pedido do PRÓPRIO cliente: assunto do servidor, contexto, 1ª mensagem, aviso por e-mail sem o texto 548ms
+   ✓ 26 — criar e ownership > pedido de OUTRA pessoa = não encontrado (nada criado); categoria que exige pedido sem pedido = recusada 391ms
+   ✓ 26 — criar e ownership > regressão (E2E): pedido antigo vindo do atalho do pedido entra na lista mesmo com mais de 20 pedidos; pedido alheio nunca 14770ms
+   ✓ 26 — vínculo com pós-venda: comunicação NÃO altera o domínio > dúvida sobre a devolução: liga devolução + solicitação do mesmo pedido, NÃO cria devolução nem muda pedido/solicitação/devolução 1172ms
+   ✓ 26 — estado, reabertura, concorrência > atribuição: a mim, a outra pessoa (manage), simultânea → estado final coerente e ambas auditadas; pessoa sem suporte recusada 314ms
+   ✓ 26 — anexos > limite por atendimento sob lock; equipe lê com support.read; sem permissão, recusado 398ms
+
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+   Start at  19:32:48
+   Duration  31.58s (transform 2.00s, setup 51ms, collect 5.92s, tests 24.83s, environment 0ms, prepare 283ms)
+
+=== exit 0 tests/db/stage26-support.test.ts
+=== tests/db/stage26a-support.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26a-support.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:71:33
+
+  68 });
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+→ 71   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_waiting_since_chk\"", severity: "ERROR", detail: Some("Failing row contains (9cdcc807-74d7-4d52-bf3c-780de2572d6c, 4, e88031ec-695f-4b30-98d9-a7e7e0b89929, product, Produto, waiting_customer, normal, account, null, null, null, null, null, fcce3d33-ddfe-4581-a43f-5fdead82b70b, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, null, null, 2026-10-15 22:33:37.434+00, null, null, 0, 1, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, question, 2026-10-15 22:33:37.434+00, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:72:33
+
+  69 it("o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)", async () => {
+  70   const r = await create();
+  71   await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+→ 72   await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_override_reason_chk\"", severity: "ERROR", detail: Some("Failing row contains (9cdcc807-74d7-4d52-bf3c-780de2572d6c, 4, e88031ec-695f-4b30-98d9-a7e7e0b89929, product, Produto, waiting_staff, normal, account, null, null, null, null, null, fcce3d33-ddfe-4581-a43f-5fdead82b70b, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, null, null, 2026-10-15 22:33:37.434+00, null, null, 0, 1, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, question, 2026-10-15 22:33:37.434+00, urgent, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-support.test.ts > 26A.2 — tipo e relógio > o BANCO recusa relógio incoerente e elevação sem motivo (fail closed além do serviço)
+prisma:error 
+Invalid `expect(db.supportCase.update()` invocation in
+<repo>\tests\db\stage26a-support.test.ts:73:33
+
+  70 const r = await create();
+  71 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { status: "waiting_customer" } })).rejects.toThrow(/waiting_since_chk/);
+  72 await expect(db.supportCase.update({ where: { number: BigInt(r.number) }, data: { priorityOverride: "urgent" } })).rejects.toThrow(/override_reason_chk/);
+→ 73 await expect(db.supportCase.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"support_cases\" violates check constraint \"support_cases_intent_chk\"", severity: "ERROR", detail: Some("Failing row contains (9cdcc807-74d7-4d52-bf3c-780de2572d6c, 4, e88031ec-695f-4b30-98d9-a7e7e0b89929, product, Produto, waiting_staff, normal, account, null, null, null, null, null, fcce3d33-ddfe-4581-a43f-5fdead82b70b, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, null, null, 2026-10-15 22:33:37.434+00, null, null, 0, 1, 2026-10-15 22:33:37.434+00, 2026-10-15 22:33:37.434+00, urgente, 2026-10-15 22:33:37.434+00, null, null, null, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/stage26a-support.test.ts (10 tests) 9558ms
+   ✓ 26A.2 — prioridade (segurança e fila) > fila 'Precisa responder' ordenada pelo motor: urgente → alta → atenção → normal; espera desempata; motivos explicados 1045ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:33:23
+   Duration  17.50s (transform 2.54s, setup 64ms, collect 6.87s, tests 9.56s, environment 0ms, prepare 436ms)
+
+=== exit 0 tests/db/stage26a-support.test.ts
+=== tests/db/stage26-route.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26-route.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/stage26-route.test.ts (4 tests) 6449ms
+   ✓ 26 — rota /api/suporte > cria com anexo, responde; analytics só estruturado (sem texto, e-mail, nome, arquivo, números) 1025ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:33:42
+   Duration  13.15s (transform 1.95s, setup 50ms, collect 5.97s, tests 6.45s, environment 0ms, prepare 285ms)
+
+=== exit 0 tests/db/stage26-route.test.ts
+=== tests/db/r87-guest-orders.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-guest-orders.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: etiqueta de devolução disponível
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 17761ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 528ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta) 444ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 490ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 801ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 629ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 612ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 1006ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 654ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 1222ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 623ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 1421ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1949ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 906ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  19:33:57
+   Duration  23.87s (transform 1.83s, setup 55ms, collect 5.38s, tests 17.76s, environment 0ms, prepare 324ms)
+
+=== exit 0 tests/db/r87-guest-orders.test.ts
+=== tests/db/r87-delta-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-delta-review.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Seu código de acesso à Infinity
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 cancelado
+
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 11216ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 928ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1939ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 948ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 1090ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:34:24
+   Duration  19.68s (transform 2.32s, setup 66ms, collect 7.60s, tests 11.22s, environment 0ms, prepare 354ms)
+
+=== exit 0 tests/db/r87-delta-review.test.ts
+=== tests/db/r71-order-access.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r71-order-access.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão emitida pelo servidor (checkout / código de consulta) abre o pedido
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r71-order-access.test.ts > R-71 — cookie de pedido fabricado não dá acesso > permissão vencida é ignorada; prazo maior que o emitido é recusado
+[e-mail:dev] para=r71@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/r71-order-access.test.ts (13 tests) 6512ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie (o que qualquer um com o link monta) não abre o pedido 364ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > UUID puro no cookie não permite iniciar cobrança no pedido alheio 336ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > permissão emitida pelo servidor (checkout / código de consulta) abre o pedido 319ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > assinatura adulterada, transplantada de outro pedido ou com prazo alterado é ignorada 734ms
+   ✓ R-71 — cookie de pedido fabricado não dá acesso > permissão vencida é ignorada; prazo maior que o emitido é recusado 443ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  19:34:46
+   Duration  11.72s (transform 1.43s, setup 80ms, collect 4.13s, tests 6.51s, environment 1ms, prepare 366ms)
+
+=== exit 0 tests/db/r71-order-access.test.ts
+=== tests/db/sec01-quote-access.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-quote-access.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:367:40
+
+  364 it("banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)", async () => {
+  365   const q = await quoteSent("check@exemplo.com");
+  366   const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+→ 367   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (9a3f074c-5231-44e4-a413-44d354df0226, check@exemplo.com, quote_access, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-20 22:35:17.289+00, null, 2026-10-15 22:35:17.29+00, null, null, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/sec01-quote-access.test.ts > SEC-01 — permissão no cookie (token temporário) > banco recusa código de orçamento sem orçamento e orçamento em outra finalidade (CHECK)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\sec01-quote-access.test.ts:368:40
+
+  365 const q = await quoteSent("check@exemplo.com");
+  366 const base = { email: "check@exemplo.com", codeHash: "0".repeat(64), expiresAt: futuro() };
+  367 await expect(db.customerAccessCode.create({ data: { ...base, purpose: "quote_access" } })).rejects.toThrow();
+→ 368 await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (3a9d6e52-d864-4f6a-a9e0-afedf803a6db, check@exemplo.com, password_reset, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-20 22:35:17.289+00, null, 2026-10-15 22:35:17.34+00, null, null, f0289207-460d-47fd-8a77-d8aced3b92f6)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-quote-access.test.ts (25 tests) 11946ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > acesso válido: código certo abre o orçamento só neste navegador, sem e-mail nem nota interna 341ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > enumeração: inexistente, e-mail errado e orçamento de outra pessoa têm a MESMA resposta e nenhum e-mail sai 417ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > e-mail incorreto: o código do dono não vale com outro e-mail, e nada foi emitido para o intruso 306ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > código incorreto não abre; o certo ainda abre (dentro do limite de tentativas) 325ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > replay / código reutilizado: uso único (2ª validação falha); pedir outro invalida o anterior 617ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > excesso de tentativas: 5 erros derrubam o código (nem o certo passa depois) 441ms
+   ✓ SEC-01 — consulta: número + e-mail → código → acesso > rate limit: pedir código (por e-mail e por IP) e validar (por IP); o dono em outro IP não fica trancado na validação 1349ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > accept autorizado: muda para aceito, audita (via código) sem e-mail/IP/código no log 410ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > reject autorizado: muda para recusado e audita 394ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > IDOR / orçamento de outra pessoa: a prova do orçamento A não abre nem responde o B (mesmo sabendo o id) 583ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > clique duplo: duas respostas iguais simultâneas → uma transição, uma auditoria, ambas veem 'aceito' 347ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > duas abas: uma aceita e a outra (ainda vendo 'aguardando') tenta recusar → recusado; estado e auditoria íntegros 314ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > refresh / reenvio do formulário: repetir a mesma resposta não duplica nada; a visão continua aberta no prazo 319ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > estado atual é validado: fora de 'enviado' ou com validade vencida, não responde 335ms
+   ✓ SEC-01 — aceitar / recusar só com acesso válido > rate limit de accept/reject: por IP e por orçamento 868ms
+   ✓ SEC-01 — permissão no cookie (token temporário) > nada sensível gravado: só o HMAC do código, preso ao orçamento 354ms
+
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  19:35:00
+   Duration  17.06s (transform 1.38s, setup 74ms, collect 4.42s, tests 11.95s, environment 0ms, prepare 266ms)
+
+=== exit 0 tests/db/sec01-quote-access.test.ts
+=== tests/db/sec01-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/sec01-review.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/sec01-review.test.ts > Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação)
+prisma:error 
+Invalid `tx.auditLog.create()` invocation in
+<repo>\src\modules\audit\audit.service.ts:11:21
+
+   8 
+   9 /** Grava um registro de auditoria. Passe `tx` para gravar na MESMA transação da mutação (regra 14). */
+  10 export async function audit(input: AuditInput, tx: Db | Parameters<Parameters<Db["$transaction"]>[0]>[0] = db) {
+→ 11   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "auditoria indisponível", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/sec01-review.test.ts (30 tests) 26608ms
+   ✓ F1 — cota por orçamento só depois da autorização > muitas chamadas SEM prova (vários IPs) não bloqueiam o dono, que responde de outro IP 832ms
+   ✓ F1 — cota por orçamento só depois da autorização > a cota autorizada continua valendo (repetições do PRÓPRIO dono) e o limite por IP pega o caminho não autorizado 934ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > emissões concorrentes para orçamentos distintos do mesmo e-mail deixam exatamente 1 código ativo (repetido) 5801ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > pedir × validar concorrentes: nunca há dois códigos ativos e o resultado é um dos dois serializados 2082ms
+   ✓ F2 — um código ativo por (e-mail, finalidade), também sob concorrência > finalidades existentes preservadas: consulta de pedido e de orçamento do mesmo e-mail não se invalidam 333ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > admin lê 'enviado'; cliente aceita; converte; admin retoma a decisão antiga → conflito, convertido e vínculo intactos 593ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > corrida DENTRO da gravação: admin leu 'enviado' e a resposta do cliente entra antes do UPDATE → conflito 325ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > job de expiração com leitura obsoleta (validade estendida + aceite no meio) não expira nem audita 321ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > conversão concorrente com recusa: a recusa entra antes → conversão desfeita inteira (sem pedido, sem reserva) 506ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > três execuções simultâneas do job → uma expiração, uma auditoria; resposta × expiração → um vencedor coerente 1126ms
+   ✓ F4 — escritores do estado não sobrescrevem decisão mais nova > reconsideração administrativa aprovada continua: recusado/expirado → em análise 359ms
+   ✓ F5 — interruptor de rollback (QUOTE_PUBLIC_ACCESS=closed) mantém o acesso público FECHADO > fechado: pedir/validar/ver/responder recusam, inclusive com permissão válida ou conta; painel segue funcionando 569ms
+   ✓ R1 — tempo de resposta não depende do caminho de banco > 'pedir código' responde ANTES de procurar/emitir: com a emissão travada no banco, a resposta sai mesmo assim 313ms
+   ✓ R1 — tempo de resposta não depende do caminho de banco > validar: número inexistente e e-mail errado têm o mesmo resultado e não mexem no código do dono (tempo medido à parte) 410ms
+   ✓ Durabilidade (revisão 7d191cc) — escrita uniforme sem afrouxar o commit > a marca transitória nunca acumula: após validações de todos os tipos, a tabela continua vazia 461ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > emissão → troca de destinatário → validação com o código antigo: não gera acesso 366ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > corrida: validação concorrente com a troca de destinatário → nenhum acesso novo (recusa ou permissão que não abre) 1931ms
+   ✓ R2 — o código e a permissão valem só para o destinatário ATUAL > permissão JÁ emitida é revogada pela troca (ver e responder); a do novo destinatário funciona 511ms
+   ✓ R3 — IP só de origem confiável; sem ele, nada de chave comum > IP desconhecido (null): não bloqueia todos — o limite por e-mail continua; o por IP não usa chave comum 357ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > várias emissões com e-mails distintos a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP 301ms
+   ✓ R3b — com política configurada, entrada abusiva NÃO retira o limite por IP (revisão 0acd5dd) > validações em massa a partir do mesmo IP real (XFF abusivo) esbarram no limite por IP; outro IP real segue livre 1750ms
+   ✓ Notificação, auditoria, sessões e limites compartilhados > falha do envio de e-mail: resposta igual, código emitido e NUNCA exposto em log/auditoria 374ms
+   ✓ Notificação, auditoria, sessões e limites compartilhados > falha da auditoria desfaz a resposta inteira (auditoria e troca na MESMA transação) 719ms
+   ✓ Notificação, auditoria, sessões e limites compartilhados > conta: sem e-mail comprovado ou com sessão revogada/expirada não dá acesso; comprovada e ativa dá 384ms
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  19:35:19
+   Duration  32.88s (transform 1.51s, setup 73ms, collect 5.45s, tests 26.61s, environment 0ms, prepare 286ms)
+
+=== exit 0 tests/db/sec01-review.test.ts
+=== tests/db/r72-quote-pending-view.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r72-quote-pending-view.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/r72-quote-pending-view.test.ts (4 tests) 10642ms
+   ✓ R-72 — texto de quem pediu só aparece na consulta depois que a equipe ENVIA o orçamento > pedido legítimo: depois que a equipe precifica e ENVIA, o cliente vê os itens descritos e as observações dele 388ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  19:35:54
+   Duration  17.45s (transform 2.19s, setup 68ms, collect 5.74s, tests 10.64s, environment 0ms, prepare 363ms)
+
+=== exit 0 tests/db/r72-quote-pending-view.test.ts
+=== tests/db/quotes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quotes.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual
+[e-mail:dev] para=estado@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=cliente@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=expirado@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 foi atualizado
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=comlivre@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=sempreco@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=semfrete@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=desativada@exemplo.com assunto=Seu orçamento 15 está pronto
+
+ ✓ tests/db/quotes.test.ts (10 tests) 9530ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 484ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 434ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 849ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 798ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 1553ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:36:15
+   Duration  15.77s (transform 2.14s, setup 53ms, collect 5.38s, tests 9.53s, environment 0ms, prepare 343ms)
+
+=== exit 0 tests/db/quotes.test.ts
+=== tests/db/quote-email-lookup.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-email-lookup.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.customerAccessCode.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:212:40
+
+  209 it("banco: quote_list nunca tem pedido nem orçamento (CHECKs)", async () => {
+  210   const q = await quote("check.lista@exemplo.com");
+  211   const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+→ 212   await expect(db.customerAccessCode.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"customer_access_codes\" violates check constraint \"customer_access_codes_quote_check\"", severity: "ERROR", detail: Some("Failing row contains (748ac6c5-ee93-4357-83a2-26adeba6b76f, check.lista@exemplo.com, quote_list, null, 0000000000000000000000000000000000000000000000000000000000000000, 0, 2026-10-15 22:37:50.012+00, null, 2026-10-15 22:36:50.014+00, null, null, 02fca218-43dd-4695-8b8e-cedb3d5f9413)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/quote-email-lookup.test.ts > SEC-01B — compatibilidade com o SEC-01 > banco: quote_list nunca tem pedido nem orçamento (CHECKs)
+prisma:error 
+Invalid `expect(db.quoteViewerSession.create()` invocation in
+<repo>\tests\db\quote-email-lookup.test.ts:213:40
+
+  210 const q = await quote("check.lista@exemplo.com");
+  211 const base = { email: "check.lista@exemplo.com", purpose: "quote_list", codeHash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) };
+  212 await expect(db.customerAccessCode.create({ data: { ...base, quoteId: q.id } })).rejects.toThrow();
+→ 213 await expect(db.quoteViewerSession.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"quote_viewer_sessions\" violates check constraint \"quote_viewer_sessions_email_check\"", severity: "ERROR", detail: Some("Failing row contains (be9acb2a-b383-46c6-a459-e5c10aca39d2, MAIUSCULA@exemplo.com, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 2026-10-15 22:36:50.085+00, 2026-10-15 22:37:50.082+00, null)."), column: None, hint: None }), transient: false })
+
+ ✓ tests/db/quote-email-lookup.test.ts (13 tests) 11084ms
+   ✓ SEC-01B — código só pelo e-mail > resposta neutra: e-mail com e sem orçamento recebem a MESMA resposta; só quem tem orçamento recebe e-mail 496ms
+   ✓ SEC-01B — código só pelo e-mail > código certo → sessão que lista TODOS os orçamentos do e-mail, e só os dele (sem e-mail, notas ou custo) 619ms
+   ✓ SEC-01B — código só pelo e-mail > código errado, expirado, consumido (replay) e esgotado (5 tentativas) não abrem; só o último código vale 759ms
+   ✓ SEC-01B — código só pelo e-mail > código de um e-mail não vale para outro; código de ORÇAMENTO (quote_access) não abre a lista e vice-versa 779ms
+   ✓ SEC-01B — código só pelo e-mail > emissões concorrentes deixam 1 código ativo; limites por e-mail e por IP valem (compartilhados com pedido/orçamento) 1277ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > responder pela sessão: aceita o próprio (auditoria via email); orçamento de OUTRO e-mail = inexistente 605ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > sair revoga no servidor; sessão expirada, token inválido ou adulterado não valem 412ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > trocar o e-mail do orçamento tira o orçamento da sessão antiga (lista, ver e responder) 315ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > conta com e-mail comprovado lista sem código; interruptor fechado esvazia tudo e recusa código e sessão 303ms
+   ✓ SEC-01B — sessão de consulta: autorização, revogação, IDOR > validação durável e uniforme: a marca transitória não acumula; consumo e sessão na mesma transação 1028ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  19:36:32
+   Duration  17.24s (transform 2.18s, setup 55ms, collect 5.35s, tests 11.08s, environment 0ms, prepare 316ms)
+
+=== exit 0 tests/db/quote-email-lookup.test.ts
+=== tests/db/b10-quote-ready-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/b10-quote-ready-notice.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/b10-quote-ready-notice.test.ts > revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed)
+prisma:error 
+Invalid `tx.auditLog.create()` invocation in
+<repo>\src\modules\audit\audit.service.ts:11:21
+
+   8 
+   9 /** Grava um registro de auditoria. Passe `tx` para gravar na MESMA transação da mutação (regra 14). */
+  10 export async function audit(input: AuditInput, tx: Db | Parameters<Parameters<Db["$transaction"]>[0]>[0] = db) {
+→ 11   await tx.auditLog.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "P0001", message: "falha simulada da auditoria", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stderr | tests/db/b10-quote-ready-notice.test.ts > revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed)
+[orcamento] aviso enviado, mas a auditoria falhou: PrismaClientUnknownRequestError
+
+ ✓ tests/db/b10-quote-ready-notice.test.ts (11 tests) 8536ms
+   ✓ B-10 — aviso por e-mail no envio do orçamento > painel: situação do aviso — enviado (com data) depois do envio; nenhum antes 301ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > MÉDIA-1: "atualizado" tem uma fonte só — reenvio com mais de 30 linhas de histórico entre os envios: o painel diz atualizado, como o e-mail 508ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-1: e-mail aceito pelo provedor e falha só na auditoria → NÃO vira "falhou" (nenhum email.failed) 817ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-2: com a consulta pública FECHADA, nenhum e-mail sai (o link não abriria); o motivo fica registrado e aparece no painel 385ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-4: chamada atrasada de um envio já substituído (reaberto e reenviado no meio) → nenhum e-mail e nenhuma auditoria 499ms
+   ✓ revisão do PR #55 (SHA cd698b6) — correções > BAIXA-4: o envio do orçamento NÃO emite código de acesso (o código só sai quando o cliente pede na página) 581ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:36:52
+   Duration  15.67s (transform 2.73s, setup 85ms, collect 6.21s, tests 8.54s, environment 0ms, prepare 387ms)
+
+=== exit 0 tests/db/b10-quote-ready-notice.test.ts
+=== tests/db/hardening.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/hardening.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança
+[e-mail:dev] para=duplo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=corrida-wh@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=duplo@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez)
+[e-mail:dev] para=corrida-wh@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa)
+[e-mail:dev] para=expirou@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa)
+[e-mail:dev] para=expirou@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado
+[e-mail:dev] para=semsaldo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2)
+[e-mail:dev] para=dono@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2)
+[e-mail:dev] para=dono@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso
+[e-mail:dev] para=alheio@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão
+[e-mail:dev] para=rbac@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado
+[e-mail:dev] para=final@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/hardening.test.ts > Etapa 21 — varredura de vazamento nas respostas públicas > confirmação do pedido, estado do pagamento e consulta do cliente não trazem campo interno
+[e-mail:dev] para=vazamento@exemplo.com assunto=Pedido 10 recebido
+
+ ✓ tests/db/hardening.test.ts (11 tests) 10229ms
+   ✓ Etapa 21 — concorrência de pagamento > duas tentativas simultâneas de pagar o mesmo pedido geram UMA cobrança 646ms
+   ✓ Etapa 21 — concorrência de pagamento > webhook e polling concorrendo aprovam o pedido uma vez só (estoque consumido uma vez) 914ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > re-reserva e baixa o estoque quando ainda há saldo (pedido pago nunca fica sem baixa) 786ms
+   ✓ Etapa 21 — pagamento aprovado depois da reserva expirar > sem saldo para re-reservar: pedido fica pago (dinheiro recebido), sem estoque negativo, e gera alerta auditado 723ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > só acessa a página do pedido quem o criou/comprovou (cookie) ou a conta dona; e-mail sozinho não basta (24B.2) 788ms
+   ✓ Etapa 21 — acesso a pedido público (IDOR) > pagar um pedido alheio exige o mesmo acesso 477ms
+   ✓ Etapa 21 — RBAC sistemático (usuário autenticado sem permissão) > todas as leituras e mutações administrativas recusam quem não tem permissão 1389ms
+   ✓ Etapa 21 — imutabilidade de pedido finalizado > pedido entregue não volta de estado, não é expedido de novo nem cancelado 746ms
+   ✓ Etapa 21 — varredura de vazamento nas respostas públicas > confirmação do pedido, estado do pagamento e consulta do cliente não trazem campo interno 495ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  19:37:10
+   Duration  15.97s (transform 2.51s, setup 56ms, collect 5.12s, tests 10.23s, environment 0ms, prepare 251ms)
+
+=== exit 0 tests/db/hardening.test.ts
+=== tests/db/stage26a-overview.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26a-overview.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+ ✓ tests/db/stage26a-overview.test.ts (5 tests) 6558ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  19:37:29
+   Duration  15.04s (transform 2.74s, setup 62ms, collect 7.41s, tests 6.56s, environment 0ms, prepare 420ms)
+
+=== exit 0 tests/db/stage26a-overview.test.ts
+=== DONE

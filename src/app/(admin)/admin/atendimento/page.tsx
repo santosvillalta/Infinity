@@ -86,7 +86,7 @@ export default async function SupportQueue({ searchParams }: { searchParams: Pro
             <div className="min-w-0 flex-1">
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 {i.status === "waiting_staff" ? <Badge tone={P.tone} title={i.priority.reasons.join(" · ") || undefined}>{`Prioridade ${P.label.toLowerCase()}`}</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
-                {i.intentLabel ? <Badge>{i.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado</span>}
+                {i.fromStore ? null : i.intentLabel ? <Badge>{i.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado</span>}
                 {i.unread && <Badge tone="info">Nova mensagem</Badge>}
                 {i.fromStore && <Badge>Iniciado pela loja</Badge>}
               </div>
