@@ -60,7 +60,7 @@ independente; capturas para o "sim" do dono. Risco residual: **R-120**.
 | O cliente **respondeu** depois do último aviso ("a contagem recomeça") | **sim** |
 | O cliente não viu nem respondeu desde o último aviso e já passaram **12 h** desde ele | **sim** |
 | O cliente não viu nem respondeu e o último aviso tem menos de 12 h (mensagens em sequência) | não |
-| O cliente **viu** a conversa depois do último aviso, mas não respondeu | não — a nova mensagem aparece na conversa que ele já abriu (leitura literal da regra; **ponto para o dono decidir** se quiser aviso também nesse caso) |
+| O cliente **viu** a conversa depois do último aviso, mas não respondeu | não — a nova mensagem aparece na conversa que ele já abriu (**regra literal mantida** pela coordenação em 15/10; vai ao dono junto com as capturas — ele pode pedir aviso também nesse caso) |
 
 - "Viu" = abriu a conversa (no Atendimento da conta ou no bloco da página do pedido/orçamento) — o marcador de leitura que
   o Atendimento já tem (`customer_last_read_at`). "Último aviso" = o último e-mail desta conversa (`notification_deliveries`).
