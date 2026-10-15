@@ -5,6 +5,7 @@ import { getStock, listMovements } from "@/modules/inventory/inventory.service";
 import { Section, Alert, btnGhost, input } from "@/components/admin/ui";
 import { movementAction, countAction, reverseAction } from "../actions";
 import { PageHeader } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export default async function StockDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string }> }) {
   const user = await requireCurrentUser(); const { id } = await params; const { erro } = await searchParams;
@@ -19,6 +20,8 @@ export default async function StockDetailPage({ params, searchParams }: { params
       {derived && <div className="mt-2 text-sm">{stock.components && stock.components.length > 0 ? <ul>{stock.components.map((c) => <li key={c.productId}>{c.quantityPerKit} × <span className="font-mono">{c.sku}</span> — disponível {c.available} → {Math.floor(c.available / c.quantityPerKit)} kit(s)</li>)}</ul> : <Alert kind="warn">Composição do kit ainda não confirmada — sem estoque calculável e sem reserva possível.</Alert>}</div>}
     </Section>
     {canWrite && !derived && <>
+      {/* painel de impacto (config/admin-actions.ts): movimento e contagem viram registro novo no histórico */}
+      <div className="mt-4"><ImpactPanel action="inventory.adjust" /></div>
       <Section title="Registrar movimento"><form action={movementAction} className="flex flex-wrap items-end gap-2"><input type="hidden" name="productId" value={p.id} />
         <label className="text-xs">Tipo<select name="type" className={input}><option value="in_">Entrada</option><option value="out">Saída</option><option value="adjustment">Ajuste (±)</option><option value="loss">Perda</option><option value="return_">Devolução</option></select></label>
         <label className="text-xs">Quantidade<input name="quantity" type="number" required className={input} /></label>
@@ -28,6 +31,7 @@ export default async function StockDetailPage({ params, searchParams }: { params
         <label className="text-xs">Quantidade contada<input name="counted" type="number" min={0} required className={input} /></label><label className="text-xs">Observação<input name="note" className={input} /></label><button className={btnGhost}>Aplicar contagem</button>
         <span className="text-xs opacity-60">gera um único movimento com a diferença; o histórico nunca é editado</span></form></Section>
     </>}
+    {canWrite && movements.length > 0 && <div className="mt-4"><p className="mb-1 text-xs font-medium">Estornar um movimento (botão em cada linha do histórico)</p><ImpactPanel action="inventory.reverse" compact /></div>}
     <Section title="Histórico (imutável)"><table className="w-full text-sm"><thead><tr className="text-left opacity-70"><th>Data</th><th>Tipo</th><th>Qtd</th><th>Ref.</th><th>Obs.</th><th></th></tr></thead><tbody>
       {movements.map((m) => <tr key={m.id} className="border-t border-black/5"><td className="py-1 text-xs">{m.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td><td>{m.type}</td><td className={m.quantity < 0 ? "text-red-700" : "text-green-700"}>{m.quantity > 0 ? "+" : ""}{m.quantity}</td><td className="text-xs opacity-60">{m.referenceType ?? ""}</td><td className="text-xs">{m.note}</td>
         <td>{canWrite && !["sale", "cancellation"].includes(m.type) && <form action={reverseAction}><input type="hidden" name="productId" value={p.id} /><input type="hidden" name="movementId" value={m.id} /><input type="hidden" name="note" value="estorno pelo painel" /><button className="text-xs underline">estornar</button></form>}</td></tr>)}

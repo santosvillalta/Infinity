@@ -41,6 +41,7 @@
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
+| | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |

@@ -6,6 +6,7 @@ import { formatBRL } from "@/lib/money";
 import { Section, Alert, btn, btnGhost } from "@/components/admin/ui";
 import { applyAction, rollbackAction } from "../actions";
 import { PageHeader } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,8 @@ export default async function ImportDetailPage({ params, searchParams }: { param
     </Section>}
 
     {rel.status === "validated" && <Section title="Confirmar importação">
-      <form action={applyAction}><input type="hidden" name="importId" value={rel.id} />
+      <form action={applyAction} className="grid gap-2"><input type="hidden" name="importId" value={rel.id} />
+        <ImpactPanel action="import.apply" />
         <button className={btn}>Importar {c?.ordersNew ?? 0} pedido(s)</button></form>
       <p className="mt-2 text-xs opacity-60">Pedidos já existentes são ignorados. Nada é alterado no Mercado Livre.</p>
     </Section>}
@@ -42,7 +44,8 @@ export default async function ImportDetailPage({ params, searchParams }: { param
         <td className="py-1 font-mono text-xs">{o.externalOrderId}</td><td className="text-xs">{o.orderedAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
         <td>{o.items} item(ns)</td><td className="text-right">{formatBRL(o.grossCents)}</td></tr>))}
         {rel.orders.length === 0 && <tr><td className="py-2 opacity-60">Nenhum pedido novo (todos já existiam).</td></tr>}</tbody></table>
-      <form action={rollbackAction} className="mt-3"><input type="hidden" name="importId" value={rel.id} />
+      <form action={rollbackAction} className="mt-3 grid gap-2"><input type="hidden" name="importId" value={rel.id} />
+        <ImpactPanel action="import.rollback" />
         <button className={btnGhost}>Desfazer esta importação</button></form>
     </Section>}
 

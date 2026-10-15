@@ -9,6 +9,7 @@ import { productStatusLabels } from "@config/labels";
 import { quickProductAction } from "./actions";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PageFeedback } from "@/components/admin/page-feedback";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
@@ -32,6 +33,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" name="review" value="1" defaultChecked={sp.review === "1"} className="h-4 w-4" /> Só os que precisam de revisão</label>
         <Button type="submit" variant="secondary">Filtrar</Button>
       </Toolbar></form>
+      {/* painel de impacto das ações rápidas das linhas (uma vez, não por linha) — config/admin-actions.ts */}
+      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2" role="group" aria-label="O que as ações rápidas fazem">
+        <div><p className="mb-1 text-xs font-medium">Publicar</p><ImpactPanel action="product.publish" compact /></div>
+        <div><p className="mb-1 text-xs font-medium">Tirar da loja</p><ImpactPanel action="product.unpublish" compact /></div>
+      </div>}
       <Card className="p-4">
         <DataTable caption="Produtos do catálogo">
           {/* computador: código e categoria vão sob o nome (as colunas ficam só no cartão do celular), abrindo espaço para
