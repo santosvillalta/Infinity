@@ -146,6 +146,24 @@ export async function getChannelComparison(user: SessionUser, raw: unknown) {
   });
 }
 
+/**
+ * Frete COBRADO do cliente na loja própria, no período (docs/03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md — leitura nova
+ * autorizada pela coordenação): SÓ soma `orders.shipping_cents` dos MESMOS pedidos que os KPIs contam (`v_sale_lines_profit`:
+ * canal site, pedido pago/em preparação/enviado/entregue, pela data do pedido). Nenhuma regra muda; o frete PAGO pela loja
+ * continua em `getKpis` (custo real registrado na expedição). Filtro só Mercado Livre → null (não há frete da loja própria).
+ */
+export async function getSiteShippingCharged(user: SessionUser, raw: unknown): Promise<{ ordersCount: number; chargedCents: number } | null> {
+  requirePermission(user, "finance.read");
+  const p = periodSchema.parse(raw ?? {});
+  if (p.channel === "mercado_livre") return null;
+  const { from, to } = range(p);
+  const [row] = await db.$queryRaw<Record<string, unknown>[]>`
+    SELECT COUNT(*) AS orders_count, COALESCE(SUM(o.shipping_cents),0) AS charged_cents
+      FROM orders o
+     WHERE o.id IN (SELECT DISTINCT order_ref FROM v_sale_lines_profit WHERE channel_code = 'site' AND ordered_at >= ${from} AND ordered_at <= ${to})`;
+  return { ordersCount: n(row?.orders_count), chargedCents: n(row?.charged_cents) };
+}
+
 /** Desempenho por produto: mais vendidos, melhores e piores margens. Custo exige `costs.read`. */
 export async function getProductPerformance(user: SessionUser, raw: unknown, limit = 10) {
   requirePermission(user, "finance.read");

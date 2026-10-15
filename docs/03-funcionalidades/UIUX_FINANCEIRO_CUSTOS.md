@@ -69,6 +69,7 @@ Reverter o PR. Não há migration, dado nem configuração. A única leitura nov
 
 ## 5. Testes (escritos antes)
 - Unidade: `src/components/admin/__tests__/finance-model.test.ts`. Cobre a divisão do faturamento (custo desconhecido, prejuízo e faturamento zero), o saldo do frete, os dias sem venda como zero e a situação, os filtros e as contagens de Custos.
+- Telas (lê o código, como o teste do #56): `src/components/admin/__tests__/finance-pages.test.ts` — a tela de Custos não lê o banco, o formulário "Novo custo" tem a mesma action e os mesmos campos, o Financeiro usa `previousRange`, `Delta`, `BarChart` e a leitura do frete, e a faixa de atalhos do #41/#56 não mudou.
 - Banco: `tests/db/finance-ui-reads.test.ts`.
   - A soma do frete cobrado usa os mesmos pedidos do Financeiro: pedido não pago não entra; o filtro de Mercado Livre não tem frete da loja própria.
   - `listCostOverview` lê o custo e a margem das funções existentes.
