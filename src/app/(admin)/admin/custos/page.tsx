@@ -84,11 +84,11 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
               <TD label="Opções de venda no site" m="wide" className="min-w-[18rem]">{p.offers.length === 0 ? <span className="text-ad-muted">sem opção de venda ativa</span>
                 : <ul className="grid gap-1 text-sm">{p.offers.map((o) => <OfferLine key={o.offerId} o={o} />)}</ul>}</TD>
               {canWrite && <TD label="Novo custo" m="wide">{p.kind === "simple" ? (
-                <form action={setCostAction} className="flex flex-wrap gap-1.5" aria-label={`Novo custo de ${p.name}`}>
+                <form action={setCostAction} className="grid max-w-[16rem] grid-cols-[minmax(0,1fr)_auto] gap-1.5" aria-label={`Novo custo de ${p.name}`}>
                   <input type="hidden" name="productId" value={p.productId} />
-                  <Input name="cost" inputMode="decimal" placeholder="R$" aria-label="Novo custo por unidade (R$)" className="w-28" required />
-                  <Input name="note" placeholder="obs." aria-label="Observação do custo" className="w-40" />
-                  <Button type="submit" variant="secondary" size="sm">Salvar</Button>
+                  <Input name="cost" inputMode="decimal" placeholder="R$" aria-label="Novo custo por unidade (R$)" required />
+                  <Button type="submit" variant="secondary" size="sm" className="self-center">Salvar</Button>
+                  <Input name="note" placeholder="obs. (opcional)" aria-label="Observação do custo" className="col-span-2" />
                 </form>) : <span className="text-xs text-ad-muted">kit: informe o custo das peças</span>}</TD>}
             </TR>); })}</TBody>
         </DataTable>)}

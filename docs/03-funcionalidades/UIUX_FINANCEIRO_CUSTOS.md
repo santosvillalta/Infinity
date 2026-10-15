@@ -26,20 +26,20 @@ Os números saem só dos serviços que já existem. As telas só montam e explic
 ## 2. O que muda na tela
 **Financeiro**
 - Período: os atalhos de sempre (#41) e os campos De/Até/Canal/Agrupar, no estilo do painel.
-- **Resumo** (faturamento, pedidos, ticket médio, lucro e margem), cada um com a variação contra o período anterior, que aparece com as datas.
+- **Resumo** (faturamento, pedidos, ticket médio, lucro e margem), cada um com a variação contra o período anterior, que aparece com as datas. No celular, o faturamento ocupa a largura toda e os outros ficam em pares.
 - **Para onde vai o faturamento:** custo dos produtos, tarifas do canal, taxa do gateway, frete pago pela loja, imposto e lucro, em R$ e em % do faturamento.
   - Com venda sem custo, custo e lucro aparecem como **desconhecidos**, nunca zero. Há aviso e um link para Custos.
   - Com prejuízo, o valor aparece em destaque.
-- **Faturamento por dia/semana:** o gráfico de barras do painel, cada barra com rótulo acessível e a tabela equivalente; nada depende do mouse.
+- **Faturamento por dia/semana:** o gráfico de barras do painel (as mesmas da Visão Geral), cada barra com rótulo acessível e a tabela equivalente; nada depende do mouse. O eixo e os rótulos do gráfico usam reais inteiros ("R$ 1.000"); os centavos estão na tabela logo abaixo.
   - Dias sem venda aparecem como zero, porque são dado e não buraco.
   - A tabela completa (pedidos, custo, taxas, frete, lucro e margem) fica logo abaixo.
 - **Frete da loja própria:** cobrado do cliente × pago pela loja, e a diferença.
   - Pedido sem custo de frete registrado conta R$ 0 no "pago", e a tela diz isso.
   - No Mercado Livre o frete vem nas vendas importadas, e a tela também diz isso.
-- **Taxas e canais:** a divisão do faturamento por canal e a tabela por canal (pedidos, faturamento, taxas, lucro, margem e ticket).
+- **Taxas e canais:** a divisão do faturamento por canal e a tabela por canal (pedidos, faturamento, taxas, lucro, margem e ticket). Os blocos lado a lado (frete × canais; mais vendidos × margem) só ficam em duas colunas em tela bem larga (a partir de 1536 px); abaixo disso, um por linha, para as tabelas não ficarem cortadas.
 - **Produtos:**
   - mais vendidos por faturamento (unidades e pedidos);
-  - maiores e menores margens (no vermelho, quando negativa);
+  - margem por produto: com menos de 10 produtos com margem, uma lista só, do maior para o menor (duas listas repetiriam os mesmos produtos); com 10 ou mais, "Maiores" e "Menores". Margem negativa em vermelho, com a palavra "prejuízo";
   - produtos ativos sem venda.
 
   Todos com link para o produto.

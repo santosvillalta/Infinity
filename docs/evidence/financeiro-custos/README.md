@@ -1,0 +1,24 @@
+# Evidência — Financeiro e Custos no visual do painel
+
+> [Índice da documentação](../../README.md) · Doc: [`UIUX_FINANCEIRO_CUSTOS.md`](../../03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md)
+
+Ordem do rito: doc (o que muda, falhas, rollback) e testes novos → **antes** (falham) → serviços e telas → **depois**. Banco
+`_test` local e banco fictício de capturas; nada de produção; e-mails só `@exemplo.com`. Nenhuma regra de dinheiro nova: a
+única leitura nova é uma soma (`getSiteShippingCharged`).
+
+| Arquivo | O que mostra |
+|---|---|
+| [`before.log`](before.log) | `main` `def5eab` com os testes novos e sem o código: a suíte de unidade e a de banco **não carregam** (os módulos não existem), e as 7 verificações de tela falham todas nas telas antigas (Custos lia o banco direto; o Financeiro não tinha comparação, frete cobrado, gráfico do painel nem "desconhecido"). |
+| [`after.log`](after.log) | Com o código: unidade 12/12 (contas de tela) e 8/8 (telas) e 3/3 (atalhos do #56); banco 7/7 (soma do frete sobre os mesmos pedidos do Financeiro, visão dos custos com a margem de `estimateMargin`, permissões); regressão do Financeiro 10/10 e de Preços 12/12; E2E de fluxos críticos e stage26a, 34/34. Typecheck, lint e build ok. |
+
+## O que os testes garantem daqui para frente
+- **Custo ou lucro desconhecidos nunca viram zero:** a divisão do faturamento mostra "desconhecido" e a barra some.
+- **A barra só aparece quando as partes somam o faturamento** (custo conhecido, sem prejuízo e sem parte negativa).
+- **Dia sem venda é um dado:** a série é completada com zeros em dias de Brasília; a semana começa na segunda.
+- **O frete cobrado usa os mesmos pedidos do Financeiro:** pedido aguardando pagamento não entra; com o filtro só do Mercado Livre, o resultado é "não se aplica".
+- **A tela de Custos não lê o banco**, usa a mesma action e os mesmos campos de antes, e a margem é a de Preços.
+
+## Capturas
+Na pasta da coordenação `capturas/financeiro/`, fora do repositório: antes e depois, computador (1280 px) e celular (390 px),
+com um `LEIA-ME.md`. Os dados são fictícios; o que foi acrescentado só para as situações aparecerem (custos de três produtos
+e custo de frete nas expedições) está descrito no LEIA-ME.

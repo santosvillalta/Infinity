@@ -17,9 +17,20 @@ export const dynamic = "force-dynamic";
 const iso = (d: Date) => toCivilDate(d);
 /** Data do filtro → limites do dia de Brasília (os mesmos da Visão Geral); valor inválido é ignorado (vale o padrão). */
 const bound = (s: string | undefined, edge: "start" | "end") => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; try { return civilDayBounds(s)[edge]; } catch { return null; } };
+/** Eixo e rótulos do gráfico em reais inteiros ("R$ 1.000"): cabem no eixo; os centavos estão na tabela logo abaixo. */
+const reais = (cents: number) => `R$ ${Math.round(cents / 100).toLocaleString("pt-BR")}`;
 const fmtDay = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 /** Cor de cada parte do faturamento: tokens do painel (o texto ao lado diz o que é — cor nunca sozinha). */
 const PART_COLOR: Record<BreakdownKey, string> = { cost: "var(--ad-c-ticket)", channelFee: "var(--ad-c-orders)", gatewayFee: "var(--ad-c-conv)", shipping: "var(--ad-c-revenue)", tax: "var(--ad-muted)", profit: "var(--ad-c-profit)" };
+const PERF_LIMIT = 10;   // o mesmo limite padrão de getProductPerformance
+/** Lista de produtos por margem: barra para margem positiva; negativa em vermelho, com texto "prejuízo". */
+function MarginList({ items }: { items: { productId: string; sku: string; name: string; marginRatio: number | null }[] }) {
+  return (<ol className="grid gap-2.5 text-sm">{items.map((p) => { const loss = (p.marginRatio ?? 0) < 0; return (<li key={p.productId} className="min-w-0">
+    <div className="flex items-baseline justify-between gap-2"><Link href={`/admin/produtos/${p.productId}`} className="min-w-0 truncate hover:underline">{p.name}</Link>
+      <span className={cn("shrink-0 tabular-nums", loss ? "font-semibold text-ad-danger" : "font-medium")}>{pct(p.marginRatio)}{loss && <span className="ml-1 text-xs">(prejuízo)</span>}</span></div>
+    {!loss && <div className="mt-1 h-2 rounded-full bg-ad-subtle"><div className="h-2 rounded-full" style={{ width: `${Math.max(2, Math.min(100, (p.marginRatio ?? 0) * 100))}%`, background: "var(--ad-c-profit)" }} /></div>}
+    <p className="mt-0.5 text-xs text-ad-muted">{p.sku}</p></li>); })}</ol>);
+}
 const CHANNEL = { site: "Loja própria", mercado_livre: "Mercado Livre" } as Record<string, string>;
 
 /**
@@ -69,8 +80,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     {/* ===== resumo, com a comparação ao período anterior de mesma duração ===== */}
     <section aria-labelledby="fin-resumo">
       <h2 id="fin-resumo" className="sr-only">Resumo do período</h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard accent="var(--ad-c-revenue)" label="Faturamento" value={money(kpis.revenueCents)} hint={<><Delta cur={kpis.revenueCents} prev={kPrev.revenueCents} /><span className="mt-1 block">{kpis.itemsCount} item(ns) vendido(s)</span></>} />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+        <div className="col-span-2 xl:col-span-1"><StatCard accent="var(--ad-c-revenue)" label="Faturamento" value={money(kpis.revenueCents)} hint={<><Delta cur={kpis.revenueCents} prev={kPrev.revenueCents} /><span className="mt-1 block">{kpis.itemsCount} item(ns) vendido(s)</span></>} /></div>
         <StatCard accent="var(--ad-c-orders)" label="Pedidos" value={String(kpis.ordersCount)} hint={<Delta cur={kpis.ordersCount} prev={kPrev.ordersCount} />} />
         <StatCard accent="var(--ad-c-ticket)" label="Ticket médio" value={money(kpis.avgTicketCents)} hint={<><Delta cur={kpis.avgTicketCents} prev={kPrev.avgTicketCents} /><span className="mt-1 block">faturamento ÷ pedidos</span></>} />
         <StatCard accent="var(--ad-c-profit)" tone={b.loss ? "danger" : undefined} label="Lucro líquido" value={kpis.profitCents == null ? "Desconhecido" : money(kpis.profitCents)}
@@ -82,7 +93,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     {/* ===== para onde vai o faturamento ===== */}
     <Section landmark title="Para onde vai o faturamento" description="Cada real faturado no período, dividido entre o que sai e o que sobra.">
-      {bar && <div className="mb-4"><SplitBar parts={bar.map((p) => ({ key: p.key, label: p.label, value: p.cents!, color: PART_COLOR[p.key] }))} format={money} /></div>}
+      {bar && <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-ad-subtle" role="img" aria-label={bar.map((p) => `${p.label} ${pct(p.share)}`).join(", ")}>
+        {bar.map((p) => <div key={p.key} style={{ width: `${(p.cents! / kpis.revenueCents) * 100}%`, background: PART_COLOR[p.key] }} />)}</div>}
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">{b.parts.map((p) => (
         <div key={p.key} className="flex items-baseline justify-between gap-3 border-b border-ad-line py-1.5 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
           <dt className="inline-flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: PART_COLOR[p.key] }} />{p.label}
@@ -96,7 +108,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     {/* ===== faturamento no tempo ===== */}
     <Section landmark title={granularity === "week" ? "Faturamento por semana (segunda a domingo)" : "Faturamento por dia"} description="Dia sem venda aparece como zero. A tabela completa fica logo abaixo do gráfico.">
-      <BarChart title="Faturamento" points={pontos} format={(v) => money(Math.round(v))} color="var(--ad-c-revenue)" />
+      <BarChart title="Faturamento" points={pontos} format={reais} color="var(--ad-c-revenue)" />
       <div className="mt-4">
         <DataTable caption={granularity === "week" ? "Resultado por semana" : "Resultado por dia"}>
           <THead><TH>Período</TH><TH>Pedidos</TH><TH>Faturamento</TH><TH>Custo</TH><TH>Taxas</TH><TH>Frete</TH><TH>Lucro</TH><TH>Margem</TH></THead>
@@ -110,7 +122,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </div>
     </Section>
 
-    <div className="grid gap-x-6 lg:grid-cols-2">
+    <div className="grid gap-x-6 2xl:grid-cols-2">
       {/* ===== frete da loja própria ===== */}
       <Section landmark title="Frete da loja própria" description="O que o cliente pagou de frete × o que a loja pagou para enviar.">
         {freteCobrado && saldo ? (<>
@@ -139,22 +151,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     </div>
 
     {/* ===== produtos ===== */}
-    <div className="grid gap-x-6 lg:grid-cols-2">
+    <div className="grid gap-x-6 2xl:grid-cols-2">
       <Section landmark title="Mais vendidos" description="Por faturamento no período.">
         <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${p.itemsCount} un. · ${p.ordersCount} pedido(s)`, href: `/admin/produtos/${p.productId}` }))}
           format={money} empty="Sem vendas no período." />
       </Section>
       <Section landmark title="Margem por produto" description="Lucro ÷ faturamento de cada produto no período.">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div><h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Maiores</h3>
-            <RankBars items={perf.topByMargin.filter((p) => (p.marginRatio ?? 0) > 0).map((p) => ({ key: p.productId, label: p.name, value: p.marginRatio!, sub: p.sku, href: `/admin/produtos/${p.productId}` }))}
-              format={(v) => pct(v)} color="var(--ad-c-profit)" empty="Sem margem calculável no período." /></div>
-          <div><h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Menores</h3>
-            {perf.worstByMargin.length === 0 ? <p className="text-sm text-ad-muted">Sem margem calculável no período.</p> : (
-              <ol className="grid gap-2 text-sm">{perf.worstByMargin.map((p) => (<li key={p.productId} className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0"><Link href={`/admin/produtos/${p.productId}`} className="block truncate hover:underline">{p.name}</Link><span className="text-xs text-ad-muted">{p.sku}</span></span>
-                <span className={cn("shrink-0 tabular-nums", (p.marginRatio ?? 0) < 0 && "font-semibold text-ad-danger")}>{pct(p.marginRatio)}{(p.marginRatio ?? 0) < 0 && <span className="ml-1 text-xs">(prejuízo)</span>}</span></li>))}</ol>)}</div>
-        </div>
+        {perf.topByMargin.length === 0 ? <p className="text-sm text-ad-muted">Sem margem calculável no período.</p>
+          : perf.topByMargin.length < PERF_LIMIT ? (   // poucos produtos: todos cabem em uma lista, do maior para o menor (duas listas repetiriam os mesmos)
+            <MarginList items={perf.topByMargin} />)
+          : (<div className="grid gap-5 sm:grid-cols-2">
+            <div className="min-w-0"><h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Maiores</h3><MarginList items={perf.topByMargin} /></div>
+            <div className="min-w-0"><h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-ad-muted">Menores</h3><MarginList items={perf.worstByMargin} /></div>
+          </div>)}
       </Section>
     </div>
 
