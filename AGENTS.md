@@ -128,7 +128,7 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 | `infinity-claude-handoff` | depois de uma revisão concluir que Claude Code precisa corrigir algo ou implementar o próximo estágio aprovado |
 | `infinity-secure-change` | pelo **autor**, antes de escrever e antes de cada push em mudança que toque checkout, pagamento, estorno, pedido, estoque/reserva, acesso, dados pessoais, ação sensível do painel ou migration (checklist das lições dos R-xx) |
 | `infinity-windows-dev` | ao rodar, testar, capturar telas ou gerir worktrees no PC do dono (Windows, várias sessões em paralelo, runner do CI) |
-| `infinity-coordination` | pela sessão de coordenação: trava de merge, runner do CI, conflitos em documento vivo, aprovações do dono, Painel da Infinity, demonstração e troca de sessões |
+| `infinity-coordination` | pela sessão de coordenação do Claude Code, sob a autorização do dono do START_HERE §10: trava de merge, runner do CI, conflitos em documento vivo, aprovações do dono, Painel da Infinity, demonstração e troca de sessões. O Codex continua sem fazer merge |
 
 ## 5. Regras de comunicação
 

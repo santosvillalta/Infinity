@@ -23,7 +23,7 @@ START_HERE).
 
 ## 2. Git e caminhos
 
-- Caminho longo: use `git -c core.longpaths=true worktree add …` em pasta curta (por exemplo, `C:/Users/evo/Downloads/infinity/<x>`).
+- Caminho longo: use `git -c core.longpaths=true worktree add …` em pasta curta (por exemplo, `~/Downloads/infinity/<x>`).
   A pasta de rascunho da sessão costuma passar de 260 caracteres.
 - Git Bash converte caminhos sozinho: use `MSYS_NO_PATHCONV=1` em `git show "origin/main:caminho"` e em `docker … -v /var/...`.
   Com `gh api`, escreva o endpoint sem a barra inicial.
@@ -35,8 +35,8 @@ START_HERE).
 
 ## 3. Ferramentas
 
-- Python não está no PATH. Use
-  `/c/Users/evo/AppData/Roaming/uv/python/cpython-3.14-windows-x86_64-none/python.exe -X utf8` (por exemplo, em
+- Python não está no PATH. Use o Python instalado pelo `uv`, em
+  `%APPDATA%\uv\python\cpython-3.14-windows-x86_64-none\python.exe`, com `-X utf8` (por exemplo, em
   `scripts/dev/check-doc-links.py`).
 - `pnpm test --flag` não passa a flag ao Vitest. Use `pnpm exec vitest run --flag`.
 - Ao trocar de branch com schema diferente, rode `prisma generate`. Com migration nova, rode `prisma migrate deploy` no banco

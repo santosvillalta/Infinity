@@ -23,11 +23,20 @@ trabalho (Arquiteto, UI/UX, revisor, e-mails) só fazem push. As regras de fundo
 
 ## 2. Trava de merge
 
-Faça o merge só com as quatro condições:
+A regra oficial é a do `docs/00-comece-aqui/START_HERE.md` §10. Se esta seção divergir dela, vale o START_HERE, e esta skill
+se corrige no mesmo PR. A autorização do dono para a coordenação fazer merge vale **só para os PRs da fila aprovada, na
+ordem**. Fora dela, o merge é decisão do dono. O Codex continua sem fazer merge (`AGENTS.md`).
+
+Faça o merge só com **todas** as condições:
 1. `verify` verde no SHA **atual** do head;
-2. revisão ou conferência de delta independente cujo SHA final seja **exatamente** o head, sem BLOQUEANTE nem ALTA. Se o head
-   mudou depois da revisão, peça a conferência do delta;
-3. aprovação do dono registrada no PR, quando a tela muda;
+2. revisão ou conferência de delta independente cujo SHA final seja **exatamente** o head, com veredito **APROVADO PARA
+   AVANÇAR** ou **APROVADO COM RISCO RESIDUAL DOCUMENTADO**, e nenhum achado BLOQUEANTE ou ALTA aberto.
+   - **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR impede o merge**, mesmo que só haja achados MÉDIOS.
+   - Severidade crítica conta como BLOQUEANTE.
+   - BLOCKER DE PRODUÇÃO só passa com o bloqueio já aplicado no código ou na prontidão e registrado no `RISK_REGISTER.md`.
+     Senão, consulte o dono.
+   - Se o head mudou depois da revisão, peça a conferência do delta;
+3. aprovação do dono registrada no PR, quando muda **tela ou e-mail**;
 4. sem conflito.
 
 Comando, **um merge por chamada** (chamadas com vários merges foram bloqueadas):
@@ -91,10 +100,10 @@ Detalhes em `docs/00-comece-aqui/CI_LOCAL.md`.
 
 ## 7. Handoff vivo e demonstração
 
-- Handoff da coordenação: `docs/08-historico/coordenacao/`, quando versionado. Enquanto isso, fica em
-  `C:\Users\evo\Downloads\infinity\coordenacao\HANDOFF_COORDENACAO.md` (com `lista-aprovacoes.md`). Mantenha-o atualizado a
-  cada marco.
-- Demonstração para o dono: worktree `C:\Users\evo\Downloads\infinity\demo-loja`. Para atualizar:
+- Handoff da coordenação: `docs/08-historico/coordenacao/`, quando versionado. Enquanto isso, fica numa pasta local do PC do
+  dono, `%USERPROFILE%\Downloads\infinity\coordenacao\` (`HANDOFF_COORDENACAO.md` e `lista-aprovacoes.md`). Mantenha-o
+  atualizado a cada marco.
+- Demonstração para o dono: worktree `%USERPROFILE%\Downloads\infinity\demo-loja`. Para atualizar:
 
   ```
   git fetch origin main && git checkout --detach origin/main
