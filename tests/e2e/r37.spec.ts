@@ -132,7 +132,8 @@ test.describe.serial("R-37 — cobrança com resultado não confirmado", () => {
     await page.goto(`/admin/pedidos/${X.stock.orderId}`);
     const ex = page.locator("[data-payment-exception='paid_without_stock']");
     await expect(ex).toContainText("Pagamento recebido sem estoque disponível");
-    await expect(ex.getByRole("listitem")).toContainText("PIX-P39-OUT");
+    // a lista dos itens que faltam (o painel de impacto das ações também é uma lista, dentro do mesmo bloco)
+    await expect(ex.getByRole("list", { name: "Itens sem estoque" }).getByRole("listitem")).toContainText("PIX-P39-OUT");
     await expect(page.getByRole("button", { name: "Marcar em preparação" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Salvar expedição" })).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/pedido-pago-sem-estoque-1280.png`, fullPage: true });

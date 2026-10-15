@@ -1,0 +1,135 @@
+/**
+ * REGISTRO de TODA server action do painel × painel de impacto (pedido do dono, 11/10/2026;
+ * docs/03-funcionalidades/PAINEL_IMPACTO_ACOES.md). Chave = "<pasta em src/app/(admin)/admin>/<função exportada>" (raiz = ".").
+ * Valor = as chaves de `ADMIN_ACTIONS` que a tela mostra para essa action, ou `{ fora }` com o motivo de não ter painel.
+ * `link:` = botão da tela que NÃO é server action (ex.: abre o WhatsApp) mas tem painel.
+ * O teste `config/__tests__/admin-action-impact.test.ts` falha se surgir action do painel sem entrada aqui ("situações futuras").
+ */
+import type { AdminActionKey } from "./admin-actions";
+
+export type ActionImpact = readonly AdminActionKey[] | { fora: string };
+
+const CONSULTA = { fora: "Só consulta ou prévia: nada é gravado." } as const;
+/** conferência de 39be60e (B9): a prévia grava o próprio registro (imports + import_rows) — não é "nada é gravado" */
+const PREVIA = { fora: "Prévia: grava só o registro da prévia (para conferir antes de aplicar); nenhum pedido, item, produto, custo, estoque ou dinheiro muda." } as const;
+const INTERNO = { fora: "Só interno (equipe): não muda nada para o cliente, o dinheiro, o pedido, o estoque ou o acesso." } as const;
+const APRESENTACAO = { fora: "Só apresentação do catálogo: sem dinheiro, pedido, estoque ou acesso." } as const;
+
+export const ACTION_IMPACT: Record<string, ActionImpact> = {
+  // ---------------------------------------------------------------- entrar e sair
+  "./signInAction": { fora: "Entrar no painel: a própria autenticação." },
+  "./signOutAction": { fora: "Sair do painel: encerra só a sua sessão." },
+  "trocar-senha/changePasswordAction": ["access.own_password"],
+  // ---------------------------------------------------------------- pedido
+  "pedidos/changeStatusAction": ["order.prepare", "order.ship", "order.deliver"],
+  "pedidos/shipmentAction": ["order.shipment_save", "order.ship"],
+  "pedidos/cancelAction": ["cancellation.execute"],
+  "pedidos/refundAction": ["refund.execute"],
+  "pedidos/noteAction": INTERNO,
+  "pedidos/verifyPaymentCreationAction": ["payment.verify"],
+  "pedidos/verifyCheckoutSessionAction": ["payment.verify"],
+  "pedidos/verifyExceptionAction": ["exception.verify"],
+  "pedidos/allocateExceptionStockAction": ["exception.allocate_stock"],
+  "pedidos/acknowledgeExceptionAction": ["exception.acknowledge"],
+  // ---------------------------------------------------------------- pós-venda
+  "pos-venda/changeAfterSalesAction": ["after_sales.decide.under_review", "after_sales.decide.approved", "after_sales.decide.rejected", "after_sales.decide.completed", "after_sales.decide.completed_cancel"],
+  "pos-venda/executeCancellationAction": ["cancellation.execute", "cancellation.refund"],
+  "pos-venda/authorizeReturnAction": ["return.authorize"],
+  "pos-venda/reverseShipmentAction": ["return.label", "return.ship_manual"],
+  "pos-venda/cancelReturnAction": ["return.cancel"],
+  "pos-venda/receiveReturnAction": ["return.receive"],
+  "pos-venda/inspectAction": ["return.inspect"],
+  "pos-venda/quarantineAction": ["return.quarantine_release", "return.quarantine_discard"],
+  "pos-venda/refundAction": ["refund.return"],
+  "pos-venda/confirmManualRefundAction": ["refund.confirm_manual"],
+  "pos-venda/cancelManualRefundAction": ["refund.cancel_manual"],
+  "pos-venda/verifyRefundAction": ["refund.verify"],
+  "pos-venda/recordUnknownRefundReviewAction": ["refund.review_unknown"],
+  "pos-venda/observedRefundNoteAction": { fora: "Motivo de um estorno feito no Mercado Pago: só auditoria, sem efeito em valores." },
+  // revisão do #59 (B9): grava eventos e avança o envio/devolução — não é "só consulta" (usada no pedido e no pós-venda)
+  "pos-venda/refreshTrackingAction": ["tracking.refresh"],
+  // ---------------------------------------------------------------- orçamentos
+  "orcamentos/addItemAction": ["quote.edit"],
+  "orcamentos/updateItemAction": ["quote.edit"],
+  "orcamentos/removeItemAction": ["quote.edit"],
+  "orcamentos/termsAction": ["quote.edit", "quote.edit_accepted"],
+  "orcamentos/statusAction": ["quote.start", "quote.send", "quote.send_offline", "quote.reject", "quote.expire", "quote.reopen", "quote.reject_accepted", "quote.expire_accepted"],
+  "orcamentos/convertAction": ["quote.convert"],
+  "link:orcamentos/avisar-whatsapp": ["quote.whatsapp"],
+  // ---------------------------------------------------------------- catálogo, preço, estoque e custo
+  "produtos/createProductAction": { fora: "Produto novo nasce como rascunho: não aparece na loja até ser publicado (com painel)." },
+  "produtos/updateProductAction": ["product.edit_live"],
+  "produtos/setStatusAction": ["product.publish", "product.unpublish", "product.archive"],
+  "produtos/quickProductAction": ["product.publish", "product.unpublish"],
+  "produtos/addOfferAction": ["offer.add"],
+  "produtos/toggleOfferAction": ["offer.toggle"],
+  "produtos/setOfferPriceAction": ["price.set"],
+  "produtos/adjustStockAction": ["inventory.adjust"],
+  "produtos/addBundleComponentAction": ["bundle.change"],
+  "produtos/removeBundleComponentAction": ["bundle.change"],
+  "produtos/addAliasAction": ["alias.change"],
+  "produtos/removeAliasAction": ["alias.change"],
+  "produtos/uploadImageAction": APRESENTACAO,
+  "produtos/removeImageAction": APRESENTACAO,
+  "produtos/setPrimaryImageAction": APRESENTACAO,
+  "produtos/moveImageAction": APRESENTACAO,
+  "precos/quickPriceAction": ["price.set"],
+  "precos/advancedPriceAction": ["price.advanced"],
+  "precos/tiersAction": ["price.tiers"],
+  "estoque/movementAction": ["inventory.adjust"],
+  "estoque/countAction": ["inventory.adjust"],
+  "estoque/reverseAction": ["inventory.reverse"],
+  "custos/setCostAction": ["cost.set"],
+  "categorias/createCategoryAction": { fora: "Categoria nova nasce vazia: nada muda para quem compra até receber produtos." },
+  "categorias/updateCategoryAction": ["category.change"],
+  "categorias/deleteCategoryAction": ["category.delete"],
+  "marcas/createBrandAction": { fora: "Marca nova nasce sem produtos: nada muda para quem compra." },
+  "marcas/updateBrandAction": ["brand.change"],
+  "marcas/deleteBrandAction": ["brand.delete"],
+  // ---------------------------------------------------------------- promoções
+  "promocoes/previewPromotionAction": CONSULTA,
+  "promocoes/savePromotionAction": ["promotion.draft", "promotion.publish", "promotion.update_live"],
+  "promocoes/pausePromotionAction": ["promotion.pause"],
+  "promocoes/resumePromotionAction": ["promotion.resume"],
+  "promocoes/endPromotionAction": ["promotion.end"],
+  "promocoes/unschedulePromotionAction": ["promotion.unschedule"],
+  "promocoes/discardDraftAction": ["promotion.discard"],
+  "promocoes/createEventAction": ["calendar.event"],
+  "promocoes/deactivateEventAction": { fora: "Remove um lembrete do calendário: nenhum preço muda." },
+  // ---------------------------------------------------------------- frete, empresa e políticas
+  "frete/saveOriginAction": ["shipping.origin"],
+  "frete/addRuleAction": ["shipping.table"],
+  "frete/removeRuleAction": ["shipping.table"],
+  "frete/saveTableOptionsAction": ["shipping.free_above"],
+  "frete/testQuoteAction": CONSULTA,
+  "empresa/saveCompanyAction": ["store.company"],
+  "empresa/savePolicyAction": ["store.policy"],
+  // ---------------------------------------------------------------- acesso
+  "usuarios/createUserAction": ["access.user_create"],
+  "usuarios/resetPasswordAction": ["access.password_reset"],
+  "usuarios/setRolesAction": ["access.roles"],
+  "usuarios/setActiveAction": ["access.deactivate", "access.reactivate"],
+  "atendimento/codigos/unlockCodesAction": ["customer.unlock_codes"],
+  // ---------------------------------------------------------------- atendimento
+  "atendimento/staffReplyAction": ["support.reply"],
+  "atendimento/internalNoteAction": INTERNO,
+  "atendimento/changeSupportStatusAction": ["support.resolve", "support.status"],
+  "atendimento/assignAction": INTERNO,
+  "atendimento/escalateAction": ["support.escalate"],
+  "atendimento/removeEscalationAction": ["support.deescalate"],
+  "atendimento/resendEmailAction": ["support.resend_email"],
+  // ---------------------------------------------------------------- importação, integração, busca, atenção e IA
+  "importacao/previewAction": PREVIA,
+  "importacao/applyAction": ["import.apply"],
+  "importacao/rollbackAction": ["import.rollback"],
+  "integracoes/connectAction": ["ml.connect"],
+  "integracoes/disconnectAction": ["ml.disconnect"],
+  "integracoes/syncListingsAction": { fora: "Só lê os anúncios do Mercado Livre e atualiza os dados externos: nada muda na loja nem no canal." },
+  "integracoes/readOrdersAction": PREVIA,
+  "busca/addAliasAction": ["search.alias"],
+  "busca/deactivateAliasAction": ["search.alias"],
+  "busca/discardAction": INTERNO,
+  "busca/generateSearchAiAction": { fora: "Análise por IA: só recomenda; nada na loja muda." },
+  "insights/generateAiAction": { fora: "Análise por IA: só recomenda; nada na loja muda." },
+  "atencao/changeStateAction": INTERNO,
+};

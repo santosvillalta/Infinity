@@ -1,0 +1,258 @@
+# DEPOIS — código fad2fe8 (correções da conferência). Vitest um arquivo por vez.
+# admin-action-impact 36/36 e held-charge-cancel-texts 5/5; depois, as mesmas 19 suítes da rodada anterior no código final
+# (r117 no banco _test). Typecheck e lint sem erros; build de produção compilado.
+# E2E com o build de produção de fad2fe8: busca, fluxos-criticos, orcamento-admin, pos-compra, r37, stage25, stage26,
+# stage26a, stage26c3 — 73 passed (7.1m); checkout-pro — 11 passed (1.2m).
+== config/__tests__/admin-action-impact.test.ts (02:04:28)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1598ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (02:04:35)
+== config/__tests__/held-charge-cancel-texts.test.ts (02:04:35)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — o painel de impacto do "Executar cancelamento" (achado na captura da revisão do #57) > "No financeiro" não diz mais só "Nenhum: o pedido não foi pago": avisa que a cobrança retida (se houver…
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (02:04:39)
+== config/__tests__/admin-action-impact.test.ts (02:24:04)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe 450ms
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1339ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (02:24:16)
+== config/__tests__/held-charge-cancel-texts.test.ts (02:24:16)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — o painel de impacto do "Executar cancelamento" (achado na captura da revisão do #57) > "No financeiro" não diz mais só "Nenhum: o pedido não foi pago": avisa que a cobrança retida (se houver…
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (02:24:19)
+== config/__tests__/after-sales-withdrawal.test.ts (02:24:19)
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > devolução paga: "estornar quando o produto voltar" (selo e aviso), nunca "estornar logo"
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > cancelamento pago (nada a voltar): continua "estornar logo"
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > revisão do delta (B-8): só o CANCELAMENTO diz "estornar logo" — qualquer outro tipo fica com a regra da devolução
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > sem pagamento aprovado: o selo não fala em estornar
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > texto ao cliente da desistência a caminho: devolvido assim que o produto voltar; sem promessa de recusar a entrega
+ ✓ config/__tests__/after-sales-withdrawal.test.ts > arrependimento — selo e aviso do painel por tipo > "Como fazer a devolução": os 5 passos do dono, sem citar transportadora específica nem cobrar o frete de volta
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+== status=0 (02:24:21)
+== config/__tests__/checkout-session-panel.test.ts (02:24:22)
+ ✓ config/__tests__/checkout-session-panel.test.ts > painel do pedido × orientação da sessão do Checkout Pro > usa checkoutSessionAction com o status do pedido, nunca o texto do rótulo direto
+ ✓ config/__tests__/checkout-session-panel.test.ts > painel do pedido × orientação da sessão do Checkout Pro > R-101 (b): com exceção de pagamento aberta, a tela não diz "Nenhuma ação de pagamento disponível" (a exceção diz o que fazer)
+ ✓ config/__tests__/checkout-session-panel.test.ts > painel do pedido × orientação da sessão do Checkout Pro > revisão do PR #53: disputa aberta em cobrança ligada mostra a orientação (não só "expedição bloqueada")
+ ✓ config/__tests__/checkout-session-panel.test.ts > painel do pedido × orientação da sessão do Checkout Pro > o botão de consulta usa a constante compartilhada com os rótulos
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+== status=0 (02:24:24)
+== config/__tests__/compose-prod.test.ts (02:24:24)
+ ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > app espera o migrate terminar com sucesso e o banco saudável
+ ✓ config/__tests__/compose-prod.test.ts > R-98 — docker-compose.prod.yml > worker espera o migrate terminar com sucesso e o banco saudável
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+== status=0 (02:24:27)
+== config/__tests__/env.test.ts (02:24:27)
+ ✓ config/__tests__/env.test.ts > config/env — validação técnica > em desenvolvimento aceita integrações vazias (adapters caem no provisório)
+ ✓ config/__tests__/env.test.ts > config/env — validação técnica > em produção exige DATABASE_URL, AUTH_SECRET e APP_ENCRYPTION_KEY
+ ✓ config/__tests__/env.test.ts > config/env — validação técnica > rejeita URL inválida do site
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (02:24:29)
+== config/__tests__/order-status.test.ts (02:24:29)
+ ✓ config/__tests__/order-status.test.ts > config/order-status cobre o enum do Prisma (R3) > toda chave e todo destino são valores do enum persistido; todo valor do enum tem entrada
+ ✓ config/__tests__/order-status.test.ts > config/order-status cobre o enum do Prisma (R3) > estados finais não transitam; awaiting_payment nunca vai direto a shipped
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+== status=0 (02:24:31)
+== config/__tests__/quote-notice-panel.test.ts (02:24:31)
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > o botão do WhatsApp vem de quoteWhatsappNotice e só existe com o orçamento enviado; abre em nova aba sem passar a página
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > mostra a situação do aviso por e-mail (enviado, falhou, não registrado)
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > histórico: rótulos do aviso
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 (MÉDIA-1): "atualizado" vem da situação do aviso (uma fonte só), não da contagem no histórico da tela
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 (BAIXA-2): com a consulta fechada, o painel diz que o aviso não foi enviado e não oferece o WhatsApp
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 — C1 (decisão do dono, R-111): junto de "Marcar como enviado ao cliente", o destino do aviso para a equipe conferir com o cliente
+ ✓ config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > nenhuma promessa de valores no e-mail
+ ✓ config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > os textos novos falam do aviso e de ver os valores no site
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+== status=0 (02:24:34)
+== config/__tests__/r101-panel-texts-review.test.ts (02:24:34)
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-1 — pedido pago só lê "não exige ação" quando não há o que fazer > sem cobrança pendente: "Pedido já pago: esta sessão não exige ação." (a sessão que pagou não é "antiga")
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-1 — pedido pago só lê "não exige ação" quando não há o que fazer > com cobrança retida ou em disputa na sessão: manda seguir a orientação de cada cobrança e acompanhar a disputa no Mercado Pago
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-1 — pedido pago só lê "não exige ação" quando não há o que fazer > conta/ambiente divergente: manda revisar a configuração e o painel do Mercado Pago, com ou sem cobrança pendente; nunca cancelar/r…
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-1 — pedido pago só lê "não exige ação" quando não há o que fazer > cobrança pendente = alguma RETIDA (qualquer veredito que não seja "ligada") ou com disputa aberta
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-1 — pedido pago só lê "não exige ação" quando não há o que fazer > disputa em cobrança ligada ao pedido tem orientação (acompanhar e responder no Mercado Pago, no prazo); não manda estornar aqui
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > MÉDIA-2 — cobrança retida por valor ou meio: sem "aceitar" > diz que a cobrança não paga o pedido, que não há como aceitá-la e o que acontece sem a devolução
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-5: pedido pago com conta/ambiente divergente manda seguir cada cobrança E cada aviso de exceção
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > conferência do delta 8e9ca2c — BAIXA-5 e BAIXA-6 > BAIXA-6: pago sem estoque diz ONDE estornar (painel do Mercado Pago) e como encerrar
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > BAIXA-3 — pagamento tardio em pedido cancelado aparece como exceção OU como cobrança retida > linha da sessão do pedido cancelado e rótulo do prazo vencido (R-90)
+ ✓ config/__tests__/r101-panel-texts-review.test.ts > BAIXA-5 — exceção do pedido cancelado > devolver pelo painel do Mercado Pago (a Infinity não estorna pagamento de pedido cancelado); sem sugerir outro caminho
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+== status=0 (02:24:36)
+== config/__tests__/roles.test.ts (02:24:36)
+ ✓ config/__tests__/roles.test.ts > config/roles > admin tem todas as permissões; nenhum papel usa permissão inexistente
+ ✓ config/__tests__/roles.test.ts > config/roles > financeiro sem escrita de produto; estoque e atendimento sem finance.read (regra 2)
+ ✓ config/__tests__/roles.test.ts > config/roles > Etapa 26: atendimento trabalha suporte; financeiro e estoque não; suporte é separado de estorno/estoque
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (02:24:38)
+== src/lib/__tests__/quote-validity-date.test.ts (02:24:38)
+ ✓ src/lib/__tests__/quote-validity-date.test.ts > validade do orçamento: dia digitado ↔ dia mostrado no painel > ida e volta: o dia salvo é o dia mostrado (fim do dia em São Paulo)
+ ✓ src/lib/__tests__/quote-validity-date.test.ts > validade do orçamento: dia digitado ↔ dia mostrado no painel > o painel lê e grava a validade pelos helpers do fuso da loja
+ ✓ src/lib/__tests__/quote-validity-date.test.ts > validade padrão: fim do dia civil N dias depois, no fuso da loja > de manhã, à noite e na virada UTC do dia, o vencimento é 23:59 em São Paulo do 7º dia
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (02:24:40)
+== src/components/admin/__tests__/date-shortcut-nav.test.ts (02:24:40)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > lista de pedidos: 'Todo o período' primeiro e marcado quando não há período; os filtros da tela vão junto
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > o atalho do período da tela fica marcado (e só ele)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > intervalo digitado que não é atalho (ou só 'De'): nenhum marcado
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > Financeiro: sem 'Todo o período' e com os MESMOS links de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > celular: alvo de toque de 40 px; o marcado não depende de hover
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (02:24:43)
+== src/components/admin/__tests__/date-shortcuts.test.ts (02:24:43)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > hoje, 7 e 30 dias, este mês e mês passado
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > perto da meia-noite vale o dia de Brasília, não o de UTC
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > janeiro: mês passado é dezembro do ano anterior
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > o 'hoje' dos atalhos é o dia da loja (toCivilDate), em qualquer hora
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+== status=0 (02:24:45)
+== src/components/admin/__tests__/orders-list-period.test.ts (02:24:45)
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (02:24:48)
+== src/components/admin/__tests__/todo-model.test.ts (02:24:48)
+ ✓ src/components/admin/__tests__/todo-model.test.ts > “Para fazer agora” (Visão geral) > falha ao ler as pendências NUNCA vira “tudo em dia” — pagamento ou estorno a conferir não some por erro de leitura
+ ✓ src/components/admin/__tests__/todo-model.test.ts > “Para fazer agora” (Visão geral) > leitura ok e nenhuma fila com pendência → em dia
+ ✓ src/components/admin/__tests__/todo-model.test.ts > “Para fazer agora” (Visão geral) > mostra as MESMAS contagens do menu, dinheiro primeiro, e ignora filas que não são da faixa
+ ✓ src/components/admin/__tests__/todo-model.test.ts > “Outros pontos de atenção” sem repetir a faixa > esconde só o que a faixa MOSTRA com o mesmo destino e a mesma contagem
+ ✓ src/components/admin/__tests__/todo-model.test.ts > “Outros pontos de atenção” sem repetir a faixa > faixa com erro ou sem a fila → nada é escondido
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (02:24:50)
+== src/modules/orders/__tests__/next-step-page.test.ts (02:24:50)
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > a próxima ação é calculada depois do Promise.all, com as pendências de dinheiro do serviço
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > página do pedido × próxima ação > cada destino do botão existe na página como alvo focável (título da seção ou a própria seção)
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > com permissão de mudar o pedido: link para a seção, com nome acessível que diz que só leva até lá
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > sem permissão de mudar o pedido (sem orders.status): só o texto, sem link
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > trecho do topo (NextStepAction) > 'Aguardar pagamento' só informa, mesmo com permissão; pedido encerrado sem nada
+ ✓ src/modules/orders/__tests__/next-step-page.test.ts > baixos parte 3 — BAIXA-F do #54: Section com anchorId (renderização real) > o id vai para o TÍTULO, focável (tabIndex=-1); sem anchorId, o título não ganha id nem tabIndex
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+== status=0 (02:24:52)
+== src/modules/orders/__tests__/next-step.test.ts (02:24:52)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > segue a Operação de hoje e leva à seção certa
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > aguardando pagamento: só informa (sem botão que leve a cobrar de novo)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > lado seguro: exceção, pagamento não confirmado e cancelamento pedido vêm antes de preparar/expedir
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > pedido encerrado: sem próxima ação
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação do pedido (painel) > a Operação de hoje continua com os mesmos textos (fonte única)
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > cobrança RETIDA: no pedido aguardando não é 'Aguardar pagamento'; no pago não é 'Separar e preparar'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > disputa aberta ou cobrança que deixou de passar na conferência: nunca 'Separar e preparar' nem 'Marcar como enviado'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > estorno sem resultado confirmado: nunca 'Separar e preparar', 'Registrar expedição' nem 'Marcar como enviado'
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > barreira de estorno do R-38: vale no pedido pago ou em preparação (onde barra); no estornado não pede nada
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > ordem: exceção e pagamento não confirmado primeiro; disputa antes da retida; dinheiro antes do cancelamento pedido
+ ✓ src/modules/orders/__tests__/next-step.test.ts > próxima ação × pendências de dinheiro (revisão do PR #54) > BAIXA-3: o nome acessível do botão diz que ele leva à seção (o texto visível vem primeiro)
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+== status=0 (02:24:55)
+== src/modules/orders/__tests__/order-access-callers.test.ts (02:24:55)
+ ✓ src/modules/orders/__tests__/order-access-callers.test.ts > R-71 — quem pode emitir permissão de pedido > addOwnedOrder só aparece onde a posse foi provada no servidor (checkout e código de 'Meus pedidos'), 1 chamada em cada
+ ✓ src/modules/orders/__tests__/order-access-callers.test.ts > R-71 — quem pode emitir permissão de pedido > as actions dos dois arquivos liberados e as exportações de order-access são as de hoje — nova (mesmo por helper) passa por revisão
+ ✓ src/modules/orders/__tests__/order-access-callers.test.ts > R-71 — quem pode emitir permissão de pedido > ninguém assina permissão por fora: accessGrantMac e o segredo do servidor só nos módulos de permissão e de código
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (02:25:03)
+== tests/db/r117-refund-emails.test.ts (02:25:03)
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado' 622ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado') 566ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado 590ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão 707ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+== status=0 (02:25:15)
