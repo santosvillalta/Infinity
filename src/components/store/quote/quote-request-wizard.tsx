@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, MessageCircle, Minu
 import { MATERIAL_CONDITIONS, quoteRequestLimits as L } from "@config/quotes";
 import { requestQuoteAction } from "@/app/(storefront)/orcamento/actions";
 import { WhatsAppChoice } from "../whatsapp-choice";
-import { Field, FIELD, ReviewRow, STEP_TITLE, StepNav, StepProgress, TEXTAREA } from "../guided-form";
+import { Field, FIELD, revealFirstError, ReviewRow, STEP_TITLE, StepNav, StepProgress, SubmitFeedback, TEXTAREA } from "../guided-form";
 import { buildQuotePayload, canAddItem, cleanQuantity, conditionLabel, contactErrors, emptyContact, formatQuantity, itemErrors, itemLabel, MAX_PROBLEM_CHARS, composeMessage, hasRepair, messageOverflow, messageOverflowError, newItem, QUOTE_STEPS, QUOTE_WHATSAPP_TEXT, quoteWhatsappHref, stepForQuoteField, stepQuantity, toggleCondition,
   type QuoteContact, type QuoteItemDraft } from "./quote-request-model";
 
@@ -46,6 +46,12 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   const go = (n: Step, opts?: { fromReview?: boolean }) => {
     setError(null); setStep(n); setVisited((v) => (n > v ? n : v)); setFromReview(!!opts?.fromReview); focusHead();
   };
+  // erro ao enviar (bug da demo no /manutencao, mesmo padrão aqui): depois de renderizado, leva a pessoa até ele
+  const [revealTick, setRevealTick] = useState(0);
+  useEffect(() => { if (revealTick) revealFirstError(formRef.current); }, [revealTick]);
+  const reveal = () => setRevealTick((n) => n + 1);
+  /** volta à etapa com erro levando o foco ao 1º campo inválido (ou ao aviso), não ao título da etapa */
+  const goFix = (n: Step) => { setError(null); setStep(n); setFromReview(false); reveal(); };
 
   const iErr = itemErrors(items); const cErr = contactErrors(contact);
   const itemsOk = Object.keys(iErr).length === 0; const contactOk = Object.keys(cErr).length === 0;
@@ -69,10 +75,10 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (sending) return;
-    if (!itemsOk) { go(1); setTouched((t) => ({ ...t, items: true })); return; }
+    if (!itemsOk) { goFix(1); setTouched((t) => ({ ...t, items: true })); return; }
     const over = messageOverflow({ items, message });
-    if (over) { go(1); setError(messageOverflowError(over)); return; }
-    if (!contactOk) { go(2); setTouched((t) => ({ ...t, contact: true })); return; }
+    if (over) { goFix(1); setError(messageOverflowError(over)); return; }
+    if (!contactOk) { goFix(2); setTouched((t) => ({ ...t, contact: true })); return; }
     setError(null); setSending(true);
     const fd = new FormData();
     fd.set("payload", JSON.stringify(buildQuotePayload({ items, message, contact })));
@@ -83,9 +89,11 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
       const target = stepForQuoteField(r.field);
       if (target && target !== step) go(target);
       setError(r.error ?? "Não foi possível enviar agora. Tente de novo em instantes.");
+      if (!target || target === step) reveal();   // fica na revisão: o aviso aparece junto do botão
     } catch {
       // a resposta pode ter se perdido depois de o pedido chegar: a nova tentativa usa a mesma chave e não duplica
       setError("Não recebemos a confirmação do envio. Seus dados continuam aqui: tente enviar de novo — se o pedido já tiver chegado, ele não será duplicado.");
+      reveal();
     } finally { setSending(false); }
   };
 
@@ -118,7 +126,8 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
 
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
       <form ref={formRef} onSubmit={submit} noValidate className="min-w-0">
-        {error && <p role="alert" tabIndex={-1} data-form-error className="mb-5 scroll-mt-40 outline-none rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
+        {/* na revisão (etapa 3) o erro aparece junto do botão de enviar (SubmitFeedback) */}
+        {error && step !== 3 && <p role="alert" tabIndex={-1} data-form-error className="mb-5 scroll-mt-40 outline-none rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{error}</p>}
 
         {/* ===== 1. itens ===== */}
         {step === 1 && <div>
@@ -179,9 +188,12 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
             </dl>
           </div>
           <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder este pedido. <Link href="/institucional/privacidade" className="inline-flex min-h-10 items-center underline">Privacidade</Link></p>
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+          <div className="mt-6 grid gap-3">
+          <SubmitFeedback error={error} fieldsInvalid={false} />
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             <button type="button" onClick={() => go(2)} disabled={sending} className="st-btn text-st-ink hover:bg-st-soft disabled:opacity-60"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar</button>
             <button disabled={sending} className="st-btn st-btn-primary w-full sm:w-auto disabled:opacity-60">{sending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Enviando pedido…</> : <><Send className="h-4 w-4" aria-hidden />Enviar pedido de orçamento</>}</button>
+          </div>
           </div>
           <p role="status" className="sr-only">{sending ? "Enviando pedido de orçamento." : ""}</p>
         </div>}
