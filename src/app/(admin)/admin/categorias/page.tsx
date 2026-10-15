@@ -47,6 +47,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
           {deletable ? <details className="group open:w-full">
             <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-lg px-2 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-8">Excluir…</summary>
             <form action={deleteCategoryAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><input type="hidden" name="$id" value={c.id} />
+              <ImpactPanel action="category.delete" compact />
               <p>Excluir <b>{c.name}</b>? Ela está vazia (sem produtos nem subcategorias) e sai da navegação da loja.</p>
               <div><Button type="submit" size="sm" variant="danger">Confirmar exclusão</Button></div></form>
           </details> : <span className="inline-flex min-h-10 items-center px-2 text-xs text-ad-muted sm:min-h-8">Para excluir, mova antes os produtos e subcategorias.</span>}

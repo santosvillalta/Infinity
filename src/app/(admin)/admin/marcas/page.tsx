@@ -1,6 +1,7 @@
 import { requireCurrentUser } from "@/lib/auth";
 import { listBrands } from "@/modules/brands/brands.service";
 import { Section, Alert, Button, Input, FieldLabel, StatCard, Badge, PageHeader, EmptyState } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { createBrandAction, updateBrandAction, deleteBrandAction } from "./actions";
 
 /**
@@ -45,11 +46,13 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                 <div className="flex flex-wrap gap-4 text-sm">
                   <label className="flex min-h-11 items-center gap-2 sm:min-h-8"><input type="checkbox" name="isActive" defaultChecked={b.isActive} className="size-4" /> Ativa</label>
                   <label className="flex min-h-11 items-center gap-2 sm:min-h-8"><input type="checkbox" name="needsReview" defaultChecked={b.needsReview} className="size-4" /> Precisa revisar</label></div>
+                <ImpactPanel action="brand.change" compact />
                 <div><Button type="submit" size="sm">Salvar</Button></div></form>
             </details>
             {b._count.products === 0 ? <details className="group open:w-full">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-lg px-2 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-8">Excluir…</summary>
               <form action={deleteBrandAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><input type="hidden" name="$id" value={b.id} />
+                <ImpactPanel action="brand.delete" compact />
                 <p>Excluir <b>{b.name}</b>? Nenhum produto usa esta marca. Não dá para desfazer (crie de novo se precisar).</p>
                 <div><Button type="submit" size="sm" variant="danger">Confirmar exclusão</Button></div></form>
             </details> : <span className="inline-flex min-h-10 items-center px-2 text-xs text-ad-muted sm:min-h-8">Com produtos: não pode ser excluída.</span>}

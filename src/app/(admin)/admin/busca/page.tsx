@@ -11,6 +11,7 @@ import { SEARCH_INSIGHTS } from "@config/search";
 import type { AttentionState } from "@config/attention";
 import { PageHeader, Section, Card, Feedback, FilterTabs, DataTable, THead, TH, TBody, TR, TD, Button } from "@/components/admin/ui";
 import { PeriodFilter } from "@/components/admin/insights-ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { InsightCard } from "@/components/admin/insight-card";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AliasForm, SearchKpis, StateBadge, TermLink } from "@/components/admin/search-intel";
@@ -91,6 +92,7 @@ export default async function SearchIntelligencePage({ searchParams }: { searchP
       </DataTable>}
       <p className="mt-2 text-xs"><a className="underline" href={sp.inativos === "1" ? "/admin/busca" : "/admin/busca?inativos=1"}>{sp.inativos === "1" ? "Ocultar desativados" : "Mostrar desativados (histórico)"}</a></p>
       {canWrite && <Card className="mt-4 p-4"><h3 className="mb-3 text-sm font-semibold">Adicionar termo manualmente</h3>
+        <div className="mb-3"><ImpactPanel action="search.alias" compact /></div>
         <AliasForm action={addAliasAction} term="" back="/admin/busca"
           targets={[...categories.map((c) => ({ value: `category:${c.id}`, label: `Categoria: ${c.name}` })), ...products.map((p) => ({ value: `product:${p.id}`, label: `Produto: ${p.name} (${p.sku})` }))]} /></Card>}
     </Section>

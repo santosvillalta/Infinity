@@ -1,6 +1,7 @@
 import { Button, Feedback } from "@/components/admin/ui";
 import { formatBRL } from "@/lib/money";
 import { REFUND_STATUS_LABEL, refundCodeLabel } from "@config/returns";
+import { ImpactPanel } from "./impact-panel";
 
 /**
  * Um estorno do ledger no painel (26C.3). `unknown`/`processing` do gateway NUNCA aparecem como "falhou": mostram o que se sabe
@@ -39,12 +40,14 @@ export function RefundEntry({ x, canVerify, verifyAction, reviewAction, back, ch
             {x.providerRefundId ? <>Identificador no meio de pagamento: <span className="font-mono">{x.providerRefundId}</span>. </> : null}
             Última verificação: {fmt(x.lastReconciledAt)} · próxima automática: {x.nextReconcileAt ? fmt(x.nextReconcileAt) : "manual"}
           </p>
-          {canVerify && <form action={verifyAction} className="mt-2"><input type="hidden" name="refundId" value={x.id} /><input type="hidden" name="back" value={back} />
-            <Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Verificar situação no Mercado Pago</Button></form>}
+          {canVerify && <form action={verifyAction} className="mt-2 grid gap-2"><input type="hidden" name="refundId" value={x.id} /><input type="hidden" name="back" value={back} />
+            <ImpactPanel action="refund.verify" compact />
+            <Button type="submit" size="sm" variant="secondary" className="min-h-11 justify-self-start sm:min-h-9">Verificar situação no Mercado Pago</Button></form>}
           {reviewable && <details className="mt-3 rounded-lg border border-amber-300 bg-white/60 p-3 dark:bg-slate-900/40">
             <summary className="min-h-11 cursor-pointer py-2 font-medium sm:min-h-9">Registrar análise (não libera o valor)</summary>
             <form action={reviewAction} className="mt-2 grid gap-2">
               <input type="hidden" name="refundId" value={x.id} /><input type="hidden" name="back" value={back} />
+              <ImpactPanel action="refund.review_unknown" compact />
               <p className="text-xs">Registra na auditoria, em seu nome, o que você conferiu. O estorno continua com resultado desconhecido e o valor continua reservado: não aparecer na lista ou no painel do Mercado Pago, mesmo depois de horas, não prova que a devolução não foi feita. Não faça outro estorno deste valor; a verificação continua.</p>
               <label className="grid gap-1 text-xs">Análise (mín. 20 caracteres)
                 <textarea name="justification" required minLength={20} maxLength={500} rows={2} className="rounded-md border border-slate-300 p-2 text-sm" /></label>
