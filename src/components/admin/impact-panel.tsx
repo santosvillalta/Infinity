@@ -13,17 +13,18 @@ export function ImpactPanel({ action, compact = false, extra }: { action: AdminA
   const Line = ({ icon: I, label, children }: { icon: typeof Wallet; label: string; children: React.ReactNode }) => (
     <li className="flex min-w-0 gap-2"><I aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ad-muted" /><span className="min-w-0"><span className="font-medium">{label}:</span> {children}</span></li>);
   return (
-    <div className={`rounded-lg border p-3 text-sm ${irreversible ? "border-ad-danger/30 bg-ad-danger-bg/40" : "border-ad-line bg-ad-subtle"}`} data-testid={`impacto-${action}`}>
+    // revisão do #59 (B12): grupo com nome — o leitor de tela anuncia de que ação é este painel
+    <div role="group" aria-label={`O que acontece: ${a.label}`} className={`rounded-lg border p-3 text-sm ${irreversible ? "border-ad-danger/30 bg-ad-danger-bg/40" : "border-ad-line bg-ad-subtle"}`} data-testid={`impacto-${action}`}>
       <p className="flex flex-wrap items-center gap-1.5">
         <Badge tone={cls.tone}>{cls.label}</Badge>
-        <Badge tone={irreversible ? "danger" : a.reversibility === "reversible" ? "success" : "warning"}>{REVERSIBILITY_LABEL[a.reversibility]}</Badge>
+        <Badge tone={irreversible ? "danger" : a.reversibility === "reversible" ? "success" : a.reversibility === "none" ? "neutral" : "warning"}>{REVERSIBILITY_LABEL[a.reversibility]}</Badge>
       </p>
       {!compact && <ul className="mt-2 grid gap-1.5">
         <Line icon={UserRound} label="Para o cliente">{a.customer}</Line>
         <Line icon={Wrench} label="Na operação">{a.operation}</Line>
         <Line icon={Wallet} label="No financeiro">{a.money}</Line>
       </ul>}
-      <p className="mt-2 flex gap-2"><Undo2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ad-muted" /><span><span className="font-medium">{irreversible ? "Não dá para desfazer" : "Como desfazer"}:</span> {a.undo}</span></p>
+      <p className="mt-2 flex gap-2"><Undo2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ad-muted" /><span><span className="font-medium">{irreversible ? "Não dá para desfazer" : a.reversibility === "none" ? "Nada a desfazer" : "Como desfazer"}:</span> {a.undo}</span></p>
       {"risk" in a && a.risk && <p className="mt-1 flex gap-2 text-ad-warning"><ShieldAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span>{a.risk}</span></p>}
       {extra}
     </div>

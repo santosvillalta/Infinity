@@ -14,5 +14,11 @@ Ordem: documento (`ab19837`) → testes (`4f7dd98`) → **antes** → código �
 a ser criada no banco (`staffUser`) porque a mensagem guarda o autor (chave estrangeira), e a recusa sem permissão passou a
 conferir o motivo (`support.reply`).
 
+**Incorporação da `main` `2f7b49b` (#59, painel de impacto):** conflitos resolvidos em `config/admin-actions.ts` (as entradas
+do atendimento do #59 + `support.staff_message`), na tela do orçamento (as duas importações) e no `RISK_REGISTER` (LOW 45 =
+44 da `main` + R-120; tabela de blocos com R-117–R-118 do #59, R-119 do #61, R-120 deste PR). A action nova está no registro
+`ACTION_IMPACT` (`atendimento/staffConversationAction` → `support.staff_message`). Depois: registro 36/36, textos 5 + 8 + 10,
+conversa da loja 8 + 18, Atendimento 24 + 10, templates 3 — todos verdes; typecheck e lint limpos.
+
 Capturas (painel do orçamento e do pedido, Atendimento com as abas e o vínculo, e-mails, telas do cliente pelo código;
 computador e celular): pasta da coordenação `capturas/conversa-orcamento/`.

@@ -18,6 +18,8 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-notice";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { historyLabel } from "../labels";
+import { ImpactPanel } from "@/components/admin/impact-panel";
+import type { AdminActionKey } from "@config/admin-actions";
 import { StaffConversationPanel } from "@/components/admin/staff-conversation";
 
 /** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
@@ -50,6 +52,12 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   // (revisão do PR #55, MÉDIA-1: contar no histórico da tela, que tem 30 linhas, errava com muitas edições entre os envios)
   const wa = quoteWhatsappNotice({ name: q.name, phone: q.phone, email: q.email, number: q.number, updated: q.notice.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, q.number), storeName: await getSetting("store.name", "Infinity Technology") });
   const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+  // painel de impacto de cada mudança de situação (config/admin-actions.ts): enviar depende da consulta do site (e-mail ou não)
+  // revisão do #59 (B5): no ACEITO, recusar/expirar desfazem a aprovação do cliente — variantes próprias (Sensível/Compensável)
+  const accepted = q.status === "accepted";
+  const statusImpact = (s: QuoteStatus): AdminActionKey => s === "sent" ? (quotePublicAccessOpen() ? "quote.send" : "quote.send_offline")
+    : s === "expired" ? (accepted ? "quote.expire_accepted" : "quote.expire") : s === "rejected" ? (accepted ? "quote.reject_accepted" : "quote.reject")
+    : accepted ? "quote.reopen" : "quote.start";
 
   return (<div>
     <PageHeader title={`Orçamento #${q.number}`} breadcrumbs={[{ label: "Orçamentos", href: "/admin/orcamentos" }, { label: `#${q.number}` }]}
@@ -105,6 +113,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>}
 
         <Section title="Itens" description={valuesEditable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
+          {valuesEditable && <div className="mb-3"><ImpactPanel action="quote.edit" compact /></div>}
           {q.items.length === 0 ? <EmptyState title="Nenhum item ainda" description={editable ? "Adicione produtos do catálogo ou itens livres abaixo." : undefined} />
             : <ul className="grid gap-2">{q.items.map((i) => (<li key={i.id} className="rounded-lg border border-ad-line p-3" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? "warning" : "success"})` }}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -131,6 +140,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <Section title="Condições">
           {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
           {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
+          {editable && <div className="mb-3"><ImpactPanel action={valuesEditable ? "quote.edit" : "quote.edit_accepted"} compact /></div>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
@@ -161,13 +171,15 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
           {moves.includes("sent") && quotePublicAccessOpen() && <p className="mb-2 rounded-lg bg-ad-subtle px-3 py-2 text-sm" data-testid="aviso-destino">O aviso vai para <b className="break-all font-semibold">{q.email}</b> — confira com o cliente.</p>}
           <div className="grid gap-2">
             {moves.filter((s) => s !== "rejected").map((s) => (
-              <form key={s} action={statusAction} className="grid"><H /><input type="hidden" name="status" value={s} />
+              <form key={s} action={statusAction} className="grid gap-2"><H /><input type="hidden" name="status" value={s} />
+                <ImpactPanel action={statusImpact(s)} compact={s === "in_progress" ? !accepted : s !== "sent" && !accepted} />
                 {s === "in_progress" && q.status === "accepted"
                   ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
                   : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
             {moves.includes("rejected") && <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-lg border border-ad-danger/40 px-4 text-sm font-medium text-ad-danger hover:bg-ad-danger-bg sm:min-h-9">Recusar orçamento…</summary>
               <form action={statusAction} className="mt-2 grid gap-2 rounded-lg border border-ad-danger/25 bg-ad-danger-bg/50 p-3 text-sm"><H /><input type="hidden" name="status" value="rejected" />
+                <ImpactPanel action={statusImpact("rejected")} compact={!accepted} />
                 <p>Recusar encerra a negociação e trava a edição. Se o cliente voltar, dá para <b>reabrir para análise</b> — a recusa continua registrada no histórico.</p>
                 <Button type="submit" size="sm" variant="danger">Confirmar recusa</Button></form>
             </details>}
@@ -185,7 +197,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 : "Aviso por e-mail não registrado para este envio."}</p>
             {/* revisão do PR #55 (BAIXA-2): com a consulta fechada, a mensagem levaria um link que não abre — sem botão */}
             {q.notice.state === "skipped" ? null : wa.href
-              ? <a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a>
+              ? <div className="grid gap-2"><ImpactPanel action="quote.whatsapp" compact /><a href={wa.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ad-line px-4 text-sm font-medium hover:bg-ad-subtle sm:min-h-9"><MessageCircle className="h-4 w-4" aria-hidden />Avisar pelo WhatsApp</a></div>
               : <p className="text-xs text-ad-warning">Avisar pelo WhatsApp: telefone não reconhecido para WhatsApp ({q.phone}).</p>}
           </div>}
         </Section>
@@ -194,6 +206,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
 
     {q.status === "accepted" && <Section title="Converter em pedido" description="Usa os preços deste orçamento, reserva o estoque e cria o pedido aguardando pagamento.">
       <form action={convertAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
+        <div className="sm:col-span-2 lg:col-span-3"><ImpactPanel action="quote.convert" /></div>
         <FieldLabel label="Nome"><Input name="name" defaultValue={q.name} required /></FieldLabel>
         <FieldLabel label="E-mail"><Input name="email" type="email" defaultValue={q.email} required /></FieldLabel>
         <FieldLabel label="Telefone"><Input name="phone" defaultValue={q.phone} required /></FieldLabel>

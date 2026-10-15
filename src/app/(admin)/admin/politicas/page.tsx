@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { getPolicies } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Textarea, Button, Badge, Feedback } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { savePolicyAction } from "../empresa/actions";
 
@@ -26,6 +27,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
       </nav>
       <Section title={atual.label} className="mt-0" description={atual.pending ? "Ainda sem texto: a página pública informa que a política está em elaboração." : `Publicada em /institucional/${atual.slug}`}>
         <form action={savePolicyAction} className="space-y-3">
+          <ImpactPanel action="store.policy" compact />
           <input type="hidden" name="key" value={atual.key} /><input type="hidden" name="$label" value={atual.label} />
           <label htmlFor="texto-politica" className="sr-only">Texto de {atual.label}</label>
           <Textarea id="texto-politica" name="text" rows={18} defaultValue={atual.value} placeholder="Cole aqui o texto definitivo." />

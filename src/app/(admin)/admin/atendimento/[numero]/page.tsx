@@ -12,6 +12,7 @@ import { orderStatusLabels } from "@config/labels";
 import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Card, Badge, Button, Select, StatusBadge, Feedback, BackLink, Textarea } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { InternalNoteForm, StaffReplyForm } from "@/components/admin/support-forms";
 import { assignAction, changeSupportStatusAction, escalateAction, internalNoteAction, removeEscalationAction, resendEmailAction, staffReplyAction } from "../actions";
@@ -91,7 +92,8 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
           <h2 className="mb-3 text-[15px] font-semibold">Conversa <span className="text-xs font-normal text-ad-muted">— o que o cliente vê (sem notas internas)</span></h2>
           {c.hasOlder && <p className="mb-2 text-sm"><Link className="underline" href={`/admin/atendimento/${c.number}?todas=1`}>Ver mensagens anteriores</Link></p>}
           <ol className="grid gap-3" aria-label="Mensagens">{c.messages.map((m) => <Message key={m.id} m={m} />)}</ol>
-          {canReply ? <div className="mt-5 border-t border-ad-line pt-4">
+          {canReply ? <div className="mt-5 grid gap-3 border-t border-ad-line pt-4">
+            <ImpactPanel action="support.reply" compact />
             <StaffReplyForm action={staffReplyAction} caseId={c.id} number={c.number} canResolve={canManage && c.status !== "resolved"} max={supportConfig.messageMax} /></div>
             : <p className="mt-4 text-sm text-ad-muted">Seu acesso permite só ler esta conversa.</p>}
         </Card>
@@ -113,11 +115,12 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
           {c.escalation && <div className="mt-3 rounded-lg border border-ad-line bg-ad-subtle p-3 text-sm">
             <p><span className="font-medium">Elevada para {SUPPORT_LEVEL_UI[c.escalation.level].label}</span> por {c.escalation.by} em {fmt(c.escalation.at)}</p>
             <p className="mt-1 break-words text-ad-ink-2">Motivo: {c.escalation.reason}</p>
-            {canManage && <form action={removeEscalationAction} className="mt-2">{hidden}<Button type="submit" size="sm" variant="secondary">Remover elevação</Button></form>}
+            {canManage && <form action={removeEscalationAction} className="mt-2 grid gap-2">{hidden}<ImpactPanel action="support.deescalate" compact /><Button type="submit" size="sm" variant="secondary" className="justify-self-start">Remover elevação</Button></form>}
           </div>}
           {canReply && escalateTo.length > 0 && <details className="mt-3 border-t border-ad-line pt-3 text-sm">
             <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium sm:min-h-8">Elevar prioridade</summary>
             <form action={escalateAction} className="mt-2 grid gap-2">{hidden}
+              <ImpactPanel action="support.escalate" compact />
               <label className="grid gap-1"><span className="text-ad-muted">Novo nível</span>
                 <Select name="level" defaultValue={escalateTo[0]}>{escalateTo.map((l) => <option key={l} value={l}>{SUPPORT_LEVEL_UI[l].label}</option>)}</Select></label>
               <label className="grid gap-1"><span className="text-ad-muted">Motivo (obrigatório)</span>
@@ -165,6 +168,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
         {canManage && moves.length > 0 && <Card className="p-4 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-ad-muted">Outras ações</p>
           <p className="mt-1 text-xs text-ad-muted">Para exceções. Responder já muda a situação automaticamente.</p>
+          <div className="mt-2 grid gap-2">{moves.includes("resolved") && <ImpactPanel action="support.resolve" compact />}{moves.some((to) => to !== "resolved") && <ImpactPanel action="support.status" compact />}</div>
           <div className="mt-2 flex flex-wrap gap-2">{moves.map((to) => (
             <form key={to} action={changeSupportStatusAction.bind(null, to)}>{hidden}<input type="hidden" name="version" value={c.version} /><input type="hidden" name="from" value={c.status} />
               <Button type="submit" size="sm" variant="secondary">{c.status === "resolved" ? "Reabrir atendimento" : MOVE_LABEL[to]}</Button></form>))}</div>
@@ -173,6 +177,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
         <details className="rounded-xl border border-ad-line bg-ad-raised p-4 text-sm">
           <summary className="cursor-pointer font-medium">Avisos por e-mail ({c.deliveries.length})</summary>
           <p className="mt-1 text-xs text-ad-muted">Só o envio (nunca o conteúdo da conversa).</p>
+          {canManage && c.deliveries.some((d) => d.status !== "sent") && <div className="mt-2"><ImpactPanel action="support.resend_email" compact /></div>}
           {c.deliveries.length === 0 ? <p className="mt-2 text-ad-muted">Nenhum aviso registrado.</p>
             : <ul className="mt-2 grid gap-2">{c.deliveries.map((d) => (<li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
               <span>{TEMPLATE[d.template] ?? d.template} · <span className="text-ad-muted">{fmt(d.sentAt ?? d.createdAt)}</span>

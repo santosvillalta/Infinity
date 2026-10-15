@@ -4,6 +4,7 @@ import { getIntegrationStatus, getIntegrationsOverview } from "@/modules/marketp
 import { Section, Alert, btn, btnGhost, input } from "@/components/admin/ui";
 import { connectAction, disconnectAction, syncListingsAction, readOrdersAction } from "./actions";
 import { PageHeader } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -49,10 +50,11 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <form action={readOrdersAction} className="flex items-end gap-2">
               <label className="text-xs">Ler pedidos desde<input type="date" name="since" className={input} /></label>
               <button className={btn}>Buscar pedidos</button></form>
-            <form action={disconnectAction}><button className={btnGhost}>Desconectar</button></form>
+            <form action={disconnectAction} className="grid basis-full gap-2"><ImpactPanel action="ml.disconnect" compact /><button className={`${btnGhost} justify-self-start`}>Desconectar</button></form>
           </>}
         </div>
         {!conectado && <form action={connectAction} className="mt-4 flex flex-wrap items-end gap-2">
+          <div className="basis-full"><ImpactPanel action="ml.connect" compact /></div>
           <label className="text-xs">Access token<input name="accessToken" required className={input} autoComplete="off" /></label>
           <label className="text-xs">Refresh token<input name="refreshToken" className={input} autoComplete="off" /></label>
           <button className={btn}>Conectar conta</button>

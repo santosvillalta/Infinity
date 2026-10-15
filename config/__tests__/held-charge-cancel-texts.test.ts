@@ -37,7 +37,8 @@ describe("pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57)", (
   });
   it("com retida: aviso do texto único e sem \"Não envolve dinheiro\"; sem retida: os textos de sempre", () => {
     expect(posVenda).toMatch(/warning=\{heldCharge \? HELD_CHARGE_CANCEL\.notice : undefined\}/);
-    expect(posVenda).toMatch(/description=\{heldCharge \? "Cancela a cobrança pendente e libera a reserva de estoque\." : "Cancela a cobrança pendente e libera a reserva de estoque\. Não envolve dinheiro\."\}/);
+    // revisão do PR #59 (M3): a descrição vem da fonte única (pede o fim do link — sem garantia), não "cancela a cobrança"
+    expect(posVenda).toMatch(/description=\{heldCharge \? CANCEL_UNPAID_SUMMARY : `\$\{CANCEL_UNPAID_SUMMARY\} Não envolve dinheiro\.`\}/);
     expect(posVenda).toMatch(/\{heldCharge \? `Pedido ainda não pago: cancelar é uma ação da operação\. \$\{HELD_CHARGE_CANCEL\.notice\}` : "Pedido ainda não pago: cancelar é uma ação da operação \(não envolve dinheiro\)\."\}/);
   });
 });

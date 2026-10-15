@@ -19,6 +19,8 @@ import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.ser
 import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, HELD_CHARGE_CANCEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ImpactPanel } from "@/components/admin/impact-panel";
+import type { AdminActionKey } from "@config/admin-actions";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
 import { randomUUID } from "node:crypto";
 import { listObservedProviderRefunds, listRefunds, refundSummary } from "@/modules/payments/refunds.service";
@@ -31,6 +33,8 @@ import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type
 
 /** "Entregue" aqui é CONFIRMAÇÃO MANUAL (envio sem rastreamento integrado) — registrada e auditada em nome de quem confirma. */
 const LABEL: Record<string, string> = { preparing: "Marcar em preparação", shipped: "Marcar como enviado", delivered: "Confirmar entrega (manual)" };
+/** Painel de impacto de cada mudança de situação (config/admin-actions.ts — o que `changeOrderStatus` faz em cada uma). */
+const STEP_IMPACT = { preparing: "order.prepare", shipped: "order.ship", delivered: "order.deliver" } as const satisfies Record<string, AdminActionKey>;
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; msg?: string; aviso?: string }> }) {
   const user = await requireCurrentUser();
@@ -53,6 +57,8 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const hold = pv.some((r) => r.type === "cancel") && !["shipped", "delivered"].includes(o.status);
   const canRefund = user.permissions.includes("refunds.execute");
   const anchor = "scroll-mt-20 focus:outline-none";   // alvo das âncoras da próxima ação (focável com tabIndex={-1})
+  // situações em que `registerShipment` aceita salvar a expedição (revisão do #59, B6 — a mesma lista do serviço)
+  const canSaveShipment = ["paid", "preparing", "shipped"].includes(o.status);
   const [summary, refunds, observed, events, cpSessions] = await Promise.all([refundSummary(o.id), listRefunds(o.id), listObservedProviderRefunds(o.id), shipment ? trackingEventsFor({ kind: "shipment", id: shipment.id }, 20) : [], getCheckoutProAdminView(user, o.id)]);
   // revisão do PR #53: cobrança retida ou em disputa no bloco do Checkout Pro — a tela não diz "não exige ação"/"Nenhuma ação"
   const cpChargeAction = cpSessions.some((cs) => sessionNeedsChargeAction(cs.chargeObservations));
@@ -93,7 +99,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               Cobrança {ob.externalId}: {ob.providerStatus ?? "?"}{ob.statusDetail ? ` (${ob.statusDetail})` : ""} · {ob.amountCents != null ? formatBRL(ob.amountCents) : "valor ?"} · {ob.paymentTypeId ?? "?"}{ob.installments && ob.installments > 1 ? ` ${ob.installments}x` : ""} — {V?.title ?? ob.verdict}{ob.verdictDetail && ob.verdict !== "linked" ? ` (${ob.verdictDetail})` : ""}{ob.disputeOpen ? " · DISPUTA ABERTA: expedição bloqueada" : ""}
               {V?.action && ob.verdict !== "linked" && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{V.action}</span>}
               {ob.disputeOpen && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">{CHECKOUT_CHARGE_DISPUTE_ACTION}</span>}</li>; })}</ul>}
-          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><button className={btnGhost}>{VERIFY_SESSION_BUTTON}</button></form>}
+          {cs.state !== "failed" && <form action={verifyCheckoutSessionAction} className="mt-2 grid gap-2"><H /><input type="hidden" name="sessionId" value={cs.id} /><ImpactPanel action="payment.verify" compact /><button className={`${btnGhost} justify-self-start`}>{VERIFY_SESSION_BUTTON}</button></form>}
         </div>); })}
     </section>}
 
@@ -106,6 +112,11 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {d.items && d.items.length > 0 && <ul className="mt-2 list-disc pl-5" aria-label="Itens sem estoque">{d.items.map((i) => <li key={i.sku}><span className="font-mono">{i.sku}</span> {i.name}: faltam {i.quantity - i.available} de {i.quantity} (disponível {i.available} na aprovação)</li>)}</ul>}
         {d.externalId && <p className="mt-2 text-xs">Cobrança no Mercado Pago: <span className="font-mono">{d.externalId}</span>{d.amountCents != null ? ` · ${formatBRL(d.amountCents)}` : ""}</p>}
         <p className="mt-1 text-xs opacity-70">Aberta em {fmtD(e.openedAt)}</p>
+        {/* painel de impacto de cada ação desta pendência (config/admin-actions.ts) */}
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
+          {e.kind === "paid_without_stock" && canWrite && <ImpactPanel action="exception.allocate_stock" />}
+          {canRefund && <div className="grid content-start gap-2"><ImpactPanel action="exception.verify" compact /><ImpactPanel action="exception.acknowledge" compact /></div>}
+        </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           {e.kind === "paid_without_stock" && canWrite && <form action={allocateExceptionStockAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btn}>Alocar estoque agora</button></form>}
           {canRefund && <form action={verifyExceptionAction}><H /><input type="hidden" name="exceptionId" value={e.id} /><button className={btnGhost}>Verificar devolução no Mercado Pago</button></form>}
@@ -147,20 +158,23 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       {payment && unconfirmed && <Alert kind="warn">
         <b>Não gere outra cobrança nem cancele o pedido.</b> A Infinity está verificando se o Mercado Pago criou esta cobrança ({formatBRL(payment.amountCents)}).
         <span className="mt-1 block text-xs">{refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode) ? <>Situação: {refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode)}. </> : null}Referência: <span className="font-mono">{payment.externalReference ?? "—"}</span> · última verificação: {fmtD(payment.lastReconciledAt)} · próxima automática: {payment.nextReconcileAt ? fmtD(payment.nextReconcileAt) : "manual"}</span>
-        <form action={verifyPaymentCreationAction} className="mt-2"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="paymentId" value={payment.id} />
-          <button type="submit" className={btnGhost}>Verificar situação no Mercado Pago</button></form>
+        <form action={verifyPaymentCreationAction} className="mt-2 grid gap-2"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="paymentId" value={payment.id} />
+          <ImpactPanel action="payment.verify" compact />
+          <button type="submit" className={`${btnGhost} justify-self-start`}>Verificar situação no Mercado Pago</button></form>
       </Alert>}
       {canWrite && <div className="mt-3 grid gap-3 md:grid-cols-2">
         {o.status === "awaiting_payment" && !unconfirmed && <form action={cancelAction} className="space-y-1"><H />
           {/* baixos parte 3 (R-114): com cobrança RETIDA (a mesma leitura do topo), cancelar não devolve esse dinheiro */}
           {money.heldCharge ? <p className="text-xs font-medium text-ad-warning"><b>Cancelar</b> = desistir do pedido e liberar a reserva de estoque. {HELD_CHARGE_CANCEL.notice}</p>
             : <p className="text-xs text-slate-500"><b>Cancelar</b> = desistir de um pedido ainda não pago. Libera a reserva de estoque; não envolve devolver dinheiro.</p>}
+          <ImpactPanel action="cancellation.execute" />
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="motivo-cancel">Motivo do cancelamento</label><input id="motivo-cancel" name="reason" required placeholder="Motivo do cancelamento" className={input} /><ConfirmButton message={money.heldCharge ? `Cancelar este pedido? A reserva de estoque será liberada. ${HELD_CHARGE_CANCEL.confirm}` : "Cancelar este pedido? A reserva de estoque será liberada."}>Cancelar pedido</ConfirmButton></div></form>}
         {/* A-10: pagamento do Checkout Pro não tem estorno pela Infinity — só a orientação (o servidor também recusa) */}
         {summary?.refundChannel === "provider_panel" && (payment?.status === "approved" || payment?.status === "partially_refunded") && <CheckoutProRefundNotice />}
         {canRefund && summary && summary.refundChannel === "infinity" && summary.availableCents > 0 && (payment?.status === "approved" || payment?.status === "partially_refunded") && <form action={refundAction} className="space-y-1"><H /><input type="hidden" name="k" value={randomUUID()} />
           {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
+          <ImpactPanel action="refund.execute" />
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
         {openExceptions.length === 0 && !cpChargeAction && o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}
@@ -175,9 +189,15 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         <span className="block text-xs opacity-70">{shipment.trackingProvider ? `Rastreio automático: ${shipment.trackingProvider} · última sincronização ${fmtD(shipment.trackingSyncedAt)}` : "Sem rastreio automático."}</span></p> : <p className="mb-3 text-sm opacity-60">Ainda não expedido.</p>}
       {shipment?.trackingError && <Alert kind="warn">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? "Falha na última atualização do rastreio."} O cliente continua vendo o último estado válido.</Alert>}
       {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
-      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><button className={btnGhost}>Atualizar rastreio</button></form>}
+      {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3 grid gap-2"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><ImpactPanel action="tracking.refresh" /><button className={`${btnGhost} justify-self-start`}>Atualizar rastreio</button></form>}
       {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
       {canWrite && stockBlocked && <Alert kind="warn">{STOCK_EXCEPTION_BLOCK}</Alert>}
+      {/* revisão do #59 (B6): cada painel só quando o serviço aceita — salvar com o pedido pago, em preparação ou enviado;
+          "marcar como enviado" só com a transição possível (pedido em preparação) */}
+      {canWrite && !hold && !stockBlocked && (canSaveShipment || canTransition(o.status, "shipped")) && <div className="mb-3 grid gap-2 md:grid-cols-2">
+        {canSaveShipment && <ImpactPanel action="order.shipment_save" />}
+        {canTransition(o.status, "shipped") && <div className="grid content-start gap-1"><p className="text-xs font-medium">Com “marcar como enviado” marcado, também:</p><ImpactPanel action="order.ship" compact /></div>}
+      </div>}
       {canWrite && !hold && !stockBlocked && <form action={shipmentAction} className="flex flex-wrap items-end gap-2"><H />
         <label className="text-xs">Transportadora<input name="provider" required defaultValue={shipment?.provider ?? ""} className={input} /></label>
         <label className="text-xs">Serviço<input name="serviceName" required defaultValue={shipment?.serviceName ?? ""} className={input} /></label>
@@ -190,10 +210,12 @@ export default async function OrderDetailPage({ params, searchParams }: { params
 
     {canWrite && <Section title="Situação" anchorId="situacao">
       {stockBlocked ? <p className="text-sm text-ad-danger">{STOCK_EXCEPTION_BLOCK}</p> :
-      <div className="flex flex-wrap gap-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
-        <form key={s} action={changeStatusAction}><H /><input type="hidden" name="status" value={s} />{s === "delivered"
+      <div className="grid gap-3 md:grid-cols-2">{ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).map((s) => (
+        <form key={s} action={changeStatusAction} className="grid content-start gap-2"><H /><input type="hidden" name="status" value={s} />
+          <ImpactPanel action={STEP_IMPACT[s as keyof typeof STEP_IMPACT]} />
+          <div>{s === "delivered"
           ? <ConfirmButton variant="secondary" message="Confirmar que o cliente recebeu o pedido? Use quando o envio não tiver rastreamento automático. Fica registrado em seu nome.">{LABEL[s]}</ConfirmButton>
-          : <button className={btn}>{LABEL[s]}</button>}</form>))}
+          : <button className={btn}>{LABEL[s]}</button>}</div></form>))}
         {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className="text-sm opacity-60">Nenhuma mudança disponível neste status.</span>}</div>}
     </Section>}
 
