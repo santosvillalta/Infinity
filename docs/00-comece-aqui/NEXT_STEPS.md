@@ -15,7 +15,7 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 [`CURRENT_STATE.md`](CURRENT_STATE.md).
 
 ## ORDEM ATUAL APROVADA
-1. **Fechar a fila de PRs abertos** (#62 a #66 e #68 a #72; a Infinity AI #15/#17/#19/#23 segue estacionada). Cada PR entra pelas travas do
+1. **Fechar a fila de PRs abertos** (a lista e o que é cada um estão em [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos" e nos PRs abertos do GitHub; a Infinity AI segue estacionada). Cada PR entra pelas travas do
    `START_HERE.md` §10: CI verde no último commit, revisão independente sem BLOQUEANTE ou ALTA, "sim" visual do dono quando há tela.
    Detalhe de cada um e do que falta: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos". Quem faz os merges é a
    coordenação (um `RISK_REGISTER.md` por vez); o #68 (layout dos e-mails) entra antes do #62 e do #64.

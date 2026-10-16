@@ -361,8 +361,7 @@ para trocar as sessões longas por novas, para economizar tokens. A coordenaçã
 jeito**.
 
 ## 1. Quem é o dono e como falar com ele
-- Eduardo, dono da Infinity Technology (peças de painel de LED). É **leigo** em tecnologia e **MEI**,
-  vende para pessoa física, não tem contador, faz tudo sozinho e quer **custo mínimo**.
+- O dono da Infinity Technology (peças de painel de LED) quer **custo mínimo**.
 - Responder **sempre em português do Brasil**, em linguagem simples: explicar o que muda para a loja ou para o cliente, sempre
   com recomendação e o porquê, e transformar decisões técnicas em perguntas de sim/não.
 - **Pedido permanente:** a cada etapa concluída (merge na main, frente que termina, decisão que muda o plano), atualizar o

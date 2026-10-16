@@ -5,13 +5,16 @@
 > Estado REAL do repositório. Fonte de cada item: os documentos citados (não repetidos aqui).
 > Atualize este arquivo ao fim de cada bloco; se divergir do código ou dos documentos oficiais, o código e os documentos
 > oficiais (RISK_REGISTER, BUG_TRIAGE, LAUNCH_READINESS) vencem — e este arquivo deve ser corrigido.
+> Este arquivo **não fixa** o SHA da `main`, o estado de cada PR aberto nem o próximo número de risco livre (envelhecem em horas):
+> veja `git log origin/main`, a página de cada PR e a linha "bloco 111–130" do `RISK_REGISTER.md`.
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **16/10/2026 (manhã): `main` = `830aa77`** — #67 (nota fiscal emitida à mão no lançamento: a trava `FISCAL` da prontidão aceita a
-  declaração com data + responsável; R-39 CRITICAL → HIGH) sobre `a18a5d7`, o #61 (lembrete de pagamento: um e-mail ~10 min antes de a
-  reserva vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo). **Migrations na `main`: 41** (a
-  última, `20261028160000_quote_accepted_snapshot`; as novas dos PRs abertos começam em `20261028170000`). Antes: `2f7b49b` (#59,
+- **16/10/2026 (manhã) — o que entrou na `main` nesse dia:** #67 (nota fiscal emitida à mão no lançamento: a trava `FISCAL` da
+  prontidão aceita a declaração com data + responsável; R-39 CRITICAL → HIGH) e #61 (lembrete de pagamento: um e-mail ~10 min antes
+  de a reserva vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo), além de skills de processo
+  e de segurança. SHA atual e contagem de migrations: ver `git log origin/main` e `prisma/migrations/` (as migrations novas dos PRs
+  abertos começam em `20261028170000`). Antes: `2f7b49b` (#59,
   painel de impacto em toda ação sensível), `def5eab` (#60, erro do formulário à vista do botão), `f40dc78` (#58, "Entrar com o
   Google" para clientes, chave desligada por padrão).
 - **11 a 15/10/2026: lote de segurança, acabamento e pedidos do dono** — integrados #31 a #58, um a um (ver "CONCLUÍDO"), cada
@@ -114,36 +117,34 @@
 | R-83 – R-86 | **corrigidos no código** (#33): prontidão com `FISCAL`, `BACKUP_RESTORE`, `ALERTS` e `RUNTIME`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada fica BLOQUEADA na prontidão em produção. Resíduo do R-84 (mitigado): o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente errado | configurar o destino dos alertas e o backup (itens `ALERTS` e `BACKUP_RESTORE` da prontidão) antes de produção |
 | R-87, R-88, R-89, R-90, R-99 – R-104 | **implementados** (ver "CONCLUÍDO"); ficam só os resíduos aceitos pelo dono ou de baixa severidade: R-105 (resíduos do R-87), R-106 (do R-104), R-107, R-108, R-109, R-110 | RISK_REGISTER |
 | R-111 – R-119 | R-111 (aviso de orçamento para e-mail digitado errado; mitigado, resíduo aceito pelo dono); R-112 – R-115 (baixos do #54); R-116 (login com o Google); R-117, R-118 (e-mails do estorno e avisos que não saem — painel de impacto); R-119 (lembrete que pode chegar depois do pagamento; o texto diz "se você já pagou, não pague de novo") | RISK_REGISTER |
-| R-120 – R-129 | riscos de PRs ainda abertos: R-120 (#62, "Falar com o cliente"), R-121 (#68, contatos de Empresa nos e-mails), R-122 – R-124 (#70, alertas), R-125 (#69, sessão antiga depois da troca de senha — corrigido no PR), R-126 – R-128 (reservados ao 2FA e ao plano de emergência), R-129 (#63, kit sem custo no Financeiro). **Próximo livre: R-130** | entram na `main` com o respectivo PR |
+| R-120 em diante | riscos de PRs ainda abertos: R-120 (#62, "Falar com o cliente"), R-121 (#68, contatos de Empresa nos e-mails), R-122 – R-124 (#70, alertas), R-125 (#69, sessão antiga depois da troca de senha — corrigido no PR), R-126 – R-128 (reservados ao 2FA e ao plano de emergência), R-129 em diante (#63, Financeiro e Custos). O próximo número livre fica na linha "bloco 111–130" do RISK_REGISTER | entram na `main` com o respectivo PR |
 | R-35 | actions do CI por tag, não por SHA | hardening |
 | R-36 | traces do E2E contêm cookies/senhas FICTÍCIAS | revisar se o repositório abrir |
 | #418 (R-21/B-04) | causa identificada; backport integrado à `main` (PR #16, `c44ec63`); risco do patch em R-41 | rever o patch ao atualizar o Next (R-41) |
 | R-10, R-11, R-13 – R-20, R-22, R-24 – R-26, R-28 – R-32, R-34, R-74 – R-80, R-82, R-93 – R-95, R-97 | demais riscos MEDIUM/LOW registrados (o #32 já tratou os itens do acompanhamento do R-82) | ver RISK_REGISTER |
 
-## Fila de PRs abertos (16/10/2026, manhã)
+## Fila de PRs abertos (posição de 16/10/2026, manhã)
 Quem faz os merges é a coordenação, um PR de cada vez (o `RISK_REGISTER.md` é o arquivo que mais conflita; cada merge de um PR que
 o toca resolve o conflito antes do seguinte). Trava do merge: a autorização vigente do `START_HERE.md` §10 (fonte única; em
 resumo: CI verde no último commit, revisão independente sem achado BLOQUEANTE ou ALTA aberto, "sim" visual do dono registrado no PR
-quando houver mudança visual). **SHA, CI e comentários de revisão ficam na página de cada PR** — esta tabela guarda o que é cada
-um e o que falta, e envelhece rápido.
+quando houver mudança visual). **SHA, CI, correções pendentes e "sim" do dono ficam na página de cada PR** — esta tabela só diz o que é cada
+um. O diário da coordenação até 16/10 está em [`HANDOFF_COORDENACAO.md`](../08-historico/coordenacao/HANDOFF_COORDENACAO.md).
 
 Regra de ordem entre os que mexem em e-mail: o **#68** (layout único) entra **antes** do #62 e do #64, que passam a descrever o
 conteúdo em blocos do layout (o #68 retirou a porta de HTML cru `extra`); o #70 (alertas) fica empilhado sobre o #68.
 
-| Ordem | PR | O que é | Falta antes do merge |
-|---|---|---|---|
-| feito | #31 a #61 e #67 | tudo o que está em "CONCLUÍDO" (o #67, nota fiscal à mão, entrou em `830aa77`) | — |
-| a definir pela coordenação | #66 | skill `infinity-security-review` (revisão de segurança com cabeça de atacante) | revisão aprovada para avançar; falta o CI |
-| | #65 | skills `infinity-secure-change`, `infinity-coordination`, `infinity-windows-dev` | conferência da correção da revisão; CI |
-| | #68 | e-mails com a identidade da Infinity: um layout só para todos os e-mails da loja; o lembrete do #61 também migrou; e-mails de estorno sem contatos de Empresa (R-121) | revisão do delta e CI; **"sim" visual do dono** (capturas em galeria) |
-| | #62 | "Falar com o cliente" parte 1 (orçamento e pedido): conversa iniciada pela loja, e-mail sem o texto, acesso pelo código (R-120) | CORREÇÃO OBRIGATÓRIA M-1 (conversa presa ao cliente da época), M-2 (rollback expõe conversas), M-3 (equipe iniciando contato é vetor de golpe) → Arquiteto; CI; "sim" visual |
-| | #64 | aviso de venda por e-mail para o dono (e de nova solicitação de orçamento/manutenção) | passar o aviso para os blocos do layout do #68; ACTION_IMPACT; revisão; CI; "sim" visual do e-mail |
-| | #63 | Financeiro e Custos no visual do painel (período anterior, divisão do faturamento, frete cobrado × pago, margem por produto; R-129) | correção obrigatória da revisão (M-1, M-2, P-1, P-2) → UI/UX; CI; "sim" visual |
-| | #69 | B1 (R-02, R-125): 2FA no painel, sessão com prazo, reautenticação nas ações críticas, aparelho novo; trava `ADMIN_MFA` na prontidão; migration `20261028180000` | revisão completa (dinheiro/acesso: Opus + segurança); CI; "sim" visual (capturas do 2FA) |
-| | #70 | alertas de segurança por e-mail ao dono (R-23; R-122 – R-124), empilhado sobre o #68 | o #68 entrar; revisão; CI; "sim" visual do campo e da tela de Empresa |
-| | #72 | B3: plano de emergência e comandos (derrubar todas as sessões, resumo da auditoria), empilhado sobre o #69 | o #69 entrar; revisão; CI |
-| | #71 | "Frete mais fácil": a página na ordem em que as coisas acontecem, com exemplo em cada campo (nenhuma regra de frete muda); o dono disse "pode" | revisão; CI; "sim" visual |
-| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) | **estacionado** (sequência aprovada pelo dono). Ao retomar: renumerar os riscos do trilho e restaurar o R-41 da `main`; migrations novas |
+| Ordem | PR | O que é |
+|---|---|---|
+| feito | #31 a #61, #65, #66 e #67 | tudo o que está em "CONCLUÍDO" (e as skills de processo e de segurança dos #65 e #66) |
+| | #68 | e-mails com a identidade da Infinity: um layout só para todos os e-mails da loja; o lembrete do #61 também migrou; e-mails de estorno sem contatos de Empresa (R-121) |
+| | #62 | "Falar com o cliente" parte 1 (orçamento e pedido): conversa iniciada pela loja, e-mail sem o texto, acesso pelo código (R-120) |
+| | #64 | aviso de venda por e-mail para o dono (e de nova solicitação de orçamento/manutenção) |
+| | #63 | Financeiro e Custos no visual do painel (período anterior, divisão do faturamento, frete cobrado × pago, margem por produto; R-129) |
+| | #69 | B1 (R-02, R-125): 2FA no painel, sessão com prazo, reautenticação nas ações críticas, aparelho novo; trava `ADMIN_MFA` na prontidão; migration `20261028180000` |
+| | #70 | alertas de segurança por e-mail ao dono (R-23; R-122 – R-124), empilhado sobre o #68 |
+| | #72 | B3: plano de emergência e comandos (derrubar todas as sessões, resumo da auditoria), empilhado sobre o #69 |
+| | #71 | "Frete mais fácil": a página na ordem em que as coisas acontecem, com exemplo em cada campo (nenhuma regra de frete muda); o dono disse "pode" |
+| — | #15 → #17 → #19 → #23 (empilhados) | Infinity AI (consulta só-leitura, arquitetura, propostas; #23 rascunho) |
 
 Em 10/10 já podiam ser apagadas as branches remotas dos PRs #1–#14, #16, #18, #20–#22 e #24–#28; as dos PRs integrados depois
 (#29 a #61) também, quando o dono quiser.
