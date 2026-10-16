@@ -46,13 +46,19 @@ export type ShippingBalance = { diffCents: number; shownCents: number; kind: "so
 export function shippingBalance(chargedCents: number, paidCents: number, ordersWithoutCost = 0): ShippingBalance {
   const diffCents = chargedCents - paidCents;
   if (ordersWithoutCost > 0) {
-    return { diffCents, shownCents: Math.abs(diffCents), kind: "incompleto", sentence: diffCents > 0
+    // N-1: o valor mostrado é o próprio resultado, COM sinal (o mesmo fato não pode trocar de sinal conforme a pendência);
+    // zero também é "no máximo" (o real é ≤ 0)
+    return { diffCents, shownCents: diffCents, kind: "incompleto", sentence: diffCents >= 0
       ? "no máximo isso: o custo de frete de alguns pedidos ainda não foi registrado"
       : "a loja bancou pelo menos isso: o custo de frete de alguns pedidos ainda não foi registrado" };
   }
   if (diffCents > 0) return { diffCents, shownCents: diffCents, kind: "sobra", sentence: "a loja cobrou mais do que pagou" };
   if (diffCents < 0) return { diffCents, shownCents: diffCents, kind: "falta", sentence: "a loja bancou essa parte do frete" };
   return { diffCents, shownCents: 0, kind: "empate", sentence: "cobrado = pago" };
+}
+/** Nota ao lado do lucro/margem ("pode ser menor") e do frete pago ("pode ser maior"): o custo de frete ausente conta R$ 0 na view. Sem pendência, null. */
+export function shippingPendingNote(pending: number, total: number, efeito: "lucro" | "frete"): string | null {
+  return pending > 0 ? `pode ser ${efeito === "lucro" ? "menor" : "maior"}: ${pending} de ${total} pedido(s) da loja própria sem custo de frete registrado` : null;
 }
 /** "9 de 27 pedido(s) sem custo de frete registrado"; sem pendência, null. */
 export function shippingPendingText(pending: number, total: number): string | null {
