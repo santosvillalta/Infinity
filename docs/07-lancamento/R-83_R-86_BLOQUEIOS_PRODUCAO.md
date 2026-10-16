@@ -52,7 +52,9 @@ o login de quem roda a loja localmente sem ganho de segurança: em produção o 
   `infinity_store`), e eles não gravam dados de demonstração.
 
 ### R-83 — gates que faltavam na prontidão
-- `FISCAL` (R-39): sempre BLOQUEADO até o Stage 27 existir (a liberação é uma mudança de código revisada, junto com a emissão).
+- `FISCAL` (R-39): ~~sempre BLOQUEADO até o Stage 27 existir~~ — desde 15/10/2026 (decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae)): PRONTO só com a declaração da
+  nota emitida à mão, `FISCAL_MANUAL_INVOICE_DECLARED_AT=AAAA-MM-DD` e `FISCAL_MANUAL_INVOICE_DECLARED_BY` (responsável); sem ela,
+  BLOQUEADO. Ver `docs/07-lancamento/NF_EMITIDA_A_MAO.md`.
 - `BACKUP_RESTORE` (R-04): PRONTO só com `BACKUP_RESTORE_PROVEN_AT=AAAA-MM-DD` — data de um restore provado do banco E dos
   arquivos, com backup criptografado e cópia externa. Sem a data, BLOQUEADO.
 - `ALERTS` (R-23): PRONTO só com `ALERTS_CONFIGURED_AT=AAAA-MM-DD` — alertas de 5xx, checkout, webhook, `refund.*`,

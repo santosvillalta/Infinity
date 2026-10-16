@@ -43,7 +43,7 @@ describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
   it("FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO", async () => {
     for (const env of [{ FISCAL_MANUAL_INVOICE_DECLARED_AT: "ontem", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo" },
       { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2999-01-01", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo" },
-      { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15" }, { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: " x " }])
+      { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15" }, { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: " x " }] as Record<string, string>[])
       expect((await check({ ...PROD, ...env }, "FISCAL"))?.status, JSON.stringify(env)).toBe("BLOCKED");
   });
   it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO", async () => {
