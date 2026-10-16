@@ -14,8 +14,9 @@ pedido, estoque ou webhook, carregue também `infinity-financial-review`.
 Esta skill **aponta** para as regras; não as copia. Quando um documento e esta skill divergirem, vale o documento, e a
 divergência é um achado.
 
-Princípio do dono (15/10/2026): segurança interna e externa é um dos pilares da loja, com várias camadas de acesso;
-**quem pegar o painel do admin não pode chegar à conta do Mercado Pago.**
+Princípio do dono (15/10/2026): segurança interna e externa é um dos pilares da loja, com várias camadas de acesso.
+**Quem pegar o painel do admin não pode chegar à conta do Mercado Pago** — prioridade, mas só um dos alvos possíveis:
+a revisão parte de **todos** os objetivos do atacante (§2.1).
 
 ## 1. Fontes (ler o que for relevante)
 
@@ -35,6 +36,22 @@ Princípio do dono (15/10/2026): segurança interna e externa é um dos pilares 
 
 ## 2. "Se o atacante conseguir X, até onde ele chega?"
 
+### 2.1 O que o atacante quer (comece daqui)
+
+Antes da tabela, pergunte qual destes objetivos a mudança aproxima ou afasta:
+
+1. **Desviar dinheiro** — conta do Mercado Pago (prioridade do dono), estorno para outro destino, preço, desconto,
+   cupom ou frete adulterados, pedido pago sem pagar.
+2. **Roubar dados de clientes** — vazamento em massa (export, listagem, busca, IDOR), dado pessoal em log/e-mail;
+   implica LGPD (R-08).
+3. **Tomar a loja** — painel, papel de administrador, contas do dono (e-mail, GitHub, domínio, hospedagem).
+4. **Dar golpe em nome da Infinity** — e-mail falso com a marca, WhatsApp/e-mail/endereço da Empresa trocados, link
+   falso de pagamento.
+5. **Sabotar** — apagar ou cifrar dados (sequestro), mexer em estoque ou preço, derrubar o site (abuso de recurso,
+   enxurrada de pedidos, códigos, e-mails ou uploads).
+
+### 2.2 Tabela
+
 Para cada linha que a mudança afetar (ou todas, na revisão completa), responda com **fato do código** e **teste que
 prova**. "Deveria" não é resposta. Se não houver teste, isso é achado.
 
@@ -46,6 +63,8 @@ prova**. "Deveria" não é resposta. Se não houver teste, isso é achado.
 | o **servidor** | segredos só no env; produção recusa segredo fraco/público (R-85) e pagamento em modo teste | `config/env.ts`, `readiness.ts` | R-77 (rotação), R-04 |
 | o **banco** | nenhum segredo de pagamento no banco; tokens de integração **cifrados** (AES-256-GCM em `integrations.config_encrypted`); senhas só com hash forte; códigos só como HMAC | `prisma/schema.prisma`, `src/lib/crypto.ts`, `marketplace.service.ts` | R-77 |
 | o **backup** | backup cifrado e fora do servidor; não contém o `MP_ACCESS_TOKEN` | R-04 no `RISK_REGISTER.md`, scripts de backup | R-04 |
+| **apagar ou sequestrar os dados** (cifrar o banco e pedir resgate) | backup fora do servidor, que o servidor não consegue apagar nem sobrescrever; **restauração testada** com data; painel sem "apagar em massa" sem reautenticação | R-04, plano de emergência | R-04, restauração testada |
+| **derrubar o site** (abuso de recurso) | limites por IP confiável e por conta nas rotas públicas; tamanho máximo de requisição e de upload; nada caro (busca, e-mail, PDF, imagem) sem limite; filas com teto | `src/lib/rate-limit.ts`, rotas `src/app/api/*`, uploads | R-52 (sem IP confiável, limites por IP não valem) |
 | o **e-mail do dono** | redefinição de senha do painel e alertas não bastam sozinhos para tomar o painel se houver 2FA | fluxo de senha do painel | R-02, R-23 |
 | o **GitHub do dono** | nenhum segredo no repositório; CI sem credenciais reais; `ci.yml` não exporta segredo | `.github/`, `.env.example` | 2FA no GitHub (dever de casa) |
 | o **PC do dono** (runner do CI) | runner sem credenciais de produção; contêiner isolado | `docs/00-comece-aqui/CI_LOCAL.md` | conta do Windows protegida |
@@ -96,6 +115,10 @@ Para a mudança revisada, percorra os roteiros que se aplicam e descreva o passo
 - **Escalada de papel** no painel (ação de administrador chamada por papel menor, direto na server action).
 - **Abuso de ferramentas da equipe** ("Liberar códigos", reenvio de e-mail, conversa com cliente) para atingir terceiros.
 - **Vazamento de dado pessoal** em log, e-mail, mensagem de erro, evidência de teste, captura ou analytics.
+- **Derrubar o site**: enxurrada de requisições, de pedidos de código, de e-mails, de uploads grandes ou de buscas
+  caras; fila de jobs entupida.
+- **Apagar ou sequestrar dados**: o que um papel do painel ou o servidor consegue apagar; se o backup sobrevive e se a
+  restauração já foi testada.
 
 ## 5. Quando usar
 
