@@ -9,7 +9,7 @@
 import { writeFileSync } from "node:fs";
 import { env } from "@config/env";
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
-import { assertNotProductionRuntime } from "@/lib/runtime-guard";
+import { assertNotProduction } from "@/lib/runtime-guard";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
 import { buildBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
@@ -61,7 +61,7 @@ const emails: [string, RenderedEmail][] = [
 ];
 
 async function main() {
-  assertNotProductionRuntime("scripts/dev/email-previews.ts");
+  assertNotProduction("scripts/dev/email-previews.ts");              // guarda padrão dos scripts de demonstração (teste/E2E; banco `*_test`) — mesmo sem tocar no banco
   const sender = new OutboxEmailSender();
   const index: { name: string; id: string | null; subject: string; text: string }[] = [];
   for (const [name, m] of emails) {
