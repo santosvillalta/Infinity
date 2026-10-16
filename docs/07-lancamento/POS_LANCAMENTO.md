@@ -5,6 +5,13 @@
 > Lista de decisões do dono para **depois** do lançamento. Não é trabalho em andamento: cada item vira um PR próprio quando o
 > dono pedir, com o rito do `CLAUDE.md` quando tocar dinheiro, pedido, estoque, acesso ou dados pessoais.
 
+## 0. NF-e automática (Etapa 27)
+
+**Decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae):** no lançamento a nota fiscal é **emitida à mão**, sob pedido e sempre para comprador CNPJ
+([`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md)). A NF-e automática (Etapa 27, 27A–27E — `docs/00-comece-aqui/NEXT_STEPS.md`) vem
+depois do lançamento — ou **antes**, se um dos gatilhos de reabertura do R-39 acontecer (deixar de ser MEI ou chegar perto do limite,
+resposta contrária do Sebrae/contador, emissão à mão sem dar conta).
+
 ## 1. Etiqueta de envio e rastreio integrados aos serviços de frete
 
 **Decisão do dono (11/10/2026, "E1"):** no lançamento, a etiqueta de envio é **manual**. O dono compra a etiqueta no site do
