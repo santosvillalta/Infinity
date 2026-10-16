@@ -41,16 +41,17 @@ const afterSales = (n: string, status: keyof typeof STATUS_PUBLIC): RenderedEmai
   return afterSalesEmail({ number: n, tipo: TYPE_LABEL.cancel, label: s.label, hint: s.hint, steps: status === "open" ? [ns.next] : [], follow: account(n), brand });
 };
 
+// códigos de acesso e e-mails de segurança da conta saem SEM os contatos de Empresa (o envio é fora da resposta e não lê configurações)
 const emails: [string, RenderedEmail][] = [
   ["01-pedido-recebido", order("order_placed", o2)], ["02-pagamento-aprovado", order("payment_approved", o2)], ["03-pedido-enviado", order("order_shipped", o3)],
   ["04-pedido-entregue", order("order_delivered", o2)], ["05-pedido-cancelado", order("order_cancelled", o2)], ["06-pedido-estornado", order("order_refunded", o2)],
-  ["07-codigo-entrar", accessCodeEmail("482913", "login", 10, undefined, brand)],
-  ["08-codigo-consultar-pedido", accessCodeEmail("482913", "order_lookup", 10, "2", brand)],
-  ["09-codigo-orcamento", accessCodeEmail("482913", "quote_access", 10, "1234", brand)],
-  ["10-confirmar-email", accountSecurityMail({ kind: "verify_email", code: "123456", minutes: 15 }, site, brand)],
-  ["11-redefinir-senha", accountSecurityMail({ kind: "password_reset", code: "654321", minutes: 15 }, site, brand)],
-  ["12-ja-tem-conta", accountSecurityMail({ kind: "signup_existing" }, site, brand)],
-  ["13-senha-alterada", accountSecurityMail({ kind: "password_changed" }, site, brand)],
+  ["07-codigo-entrar", accessCodeEmail("482913", "login", 10, undefined)],
+  ["08-codigo-consultar-pedido", accessCodeEmail("482913", "order_lookup", 10, "2")],
+  ["09-codigo-orcamento", accessCodeEmail("482913", "quote_access", 10, "1234")],
+  ["10-confirmar-email", accountSecurityMail({ kind: "verify_email", code: "123456", minutes: 15 }, site)],
+  ["11-redefinir-senha", accountSecurityMail({ kind: "password_reset", code: "654321", minutes: 15 }, site)],
+  ["12-ja-tem-conta", accountSecurityMail({ kind: "signup_existing" }, site)],
+  ["13-senha-alterada", accountSecurityMail({ kind: "password_changed" }, site)],
   ["14-posvenda-open", afterSales("12", "open")], ["15-posvenda-approved", afterSales("17", "approved")],
   ["16-devolucao-authorized", ret("authorized")], ["17-devolucao-label_ready", ret("label_ready")], ["18-devolucao-received", ret("received")], ["19-devolucao-resolved", ret("resolved")],
   ["20-reembolso-requested", refund("requested")], ["21-reembolso-completed", refund("completed")],

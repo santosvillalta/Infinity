@@ -114,8 +114,13 @@ export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minute
     { kind: "p", text: `Ele vale por ${minutes} minutos e só pode ser usado uma vez.` }, { kind: "p", text: "Se você não pediu este código, ignore este e-mail." }] });
 }
 
+/**
+ * Este envio é FORA da resposta (`void sendAccessCodeEmail` em customer-auth.service: o tempo não denuncia nada) e o fluxo — e os
+ * testes — esperam o e-mail logo após a emissão do código. Por isso NADA é lido do banco antes de chamar o remetente: o rodapé
+ * dos e-mails de código e de segurança sai sem os contatos de Empresa (só a marca), sempre igual, e o envio começa na mesma volta.
+ */
 export async function sendAccessCodeEmail(to: string, code: string, purpose: AccessCodePurpose, minutes: number, number?: string): Promise<boolean> {
-  try { await getEmailSender().send({ to, ...accessCodeEmail(code, purpose, minutes, number, await loadEmailBrand()) }); return true; }
+  try { await getEmailSender().send({ to, ...accessCodeEmail(code, purpose, minutes, number) }); return true; }
   catch (e) { console.warn(`[e-mail] falha ao enviar código de acesso: ${(e as Error)?.name ?? "erro"}`); return false; }
 }
 
@@ -322,7 +327,8 @@ export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand
   return renderEmail({ subject, title: subject, brand, blocks: paras.map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }) });
 }
 
+/** Fora da resposta, como o código de acesso (ver acima): sem leitura de configurações antes do envio, sem contatos no rodapé. */
 export async function sendAccountSecurityEmail(to: string, m: AccountSecurityEmail): Promise<boolean> {
-  try { await getEmailSender().send({ to, ...accountSecurityMail(m, env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, ""), await loadEmailBrand()) }); return true; }
+  try { await getEmailSender().send({ to, ...accountSecurityMail(m, env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")) }); return true; }
   catch (e) { console.warn(`[e-mail] falha ao enviar aviso da conta (${m.kind}): ${(e as Error)?.name ?? "erro"}`); return false; }
 }

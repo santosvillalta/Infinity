@@ -16,7 +16,8 @@ import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice
 import type { EmailMessage, EmailSender } from "../ports/email-sender";
 
 // Empresa fixa (sem banco): os envios reais leem o contato da loja pelo mesmo módulo que a loja usa
-vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: "Infinity Technology", whatsappDigits: "11999990000", whatsappUrl: "https://wa.me/5511999990000", email: "contato@loja.exemplo.com", legalName: null, cnpj: null, address: null }) }));
+const contactReads = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => { contactReads.n += 1; return { name: "Infinity Technology", whatsappDigits: "11999990000", whatsappUrl: "https://wa.me/5511999990000", email: "contato@loja.exemplo.com", legalName: null, cnpj: null, address: null }; } }));
 
 const SITE = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
 const brand = buildBrand({ name: "Infinity Technology", whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000", email: "contato@loja.exemplo.com" }, SITE);
@@ -83,7 +84,7 @@ describe("pedido: os seis avisos", () => {
 describe("código de acesso e segurança da conta", () => {
   const captured: EmailMessage[] = [];
   const fake: EmailSender = { id: "fake", isConfigured: () => true, send: async (m) => { captured.push(m); return { id: "x" }; } };
-  beforeEach(() => { captured.length = 0; setEmailSenderForTests(fake); });
+  beforeEach(() => { captured.length = 0; contactReads.n = 0; setEmailSenderForTests(fake); });
   afterEach(() => setEmailSenderForTests(null));
 
   for (const [purpose, what] of [["login", "entrar na sua conta Infinity"], ["order_lookup", "consultar o pedido 77"], ["quote_access", "consultar o orçamento 77"], ["quote_list", "ver seus orçamentos na Infinity"]] as const) {
@@ -98,10 +99,16 @@ describe("código de acesso e segurança da conta", () => {
       expect(e.text).toContain("Se você não pediu este código, ignore este e-mail.");
       expect(e.html).toContain("482913");
       expect(/\b(\d{6})\b/.exec(e.text)![1]).toBe("482913");                // os testes E2E leem o código assim da caixa de saída
-      expect(await sendAccessCodeEmail("ana@exemplo.com", "482913", purpose, 15, "77")).toBe(true);
+      // o envio é FORA da resposta (`void sendAccessCodeEmail` em customer-auth.service): precisa chamar o remetente NA MESMA volta,
+      // sem ler configurações (banco) antes — senão o e-mail some da conta dos testes que leem o código logo após a emissão e o
+      // tempo do envio passa a depender das configurações
+      const p = sendAccessCodeEmail("ana@exemplo.com", "482913", purpose, 15, "77");
+      expect(captured).toHaveLength(1);
+      expect(await p).toBe(true);
+      expect(contactReads.n).toBe(0);
       expect(captured[0]!.subject).not.toContain("482913");
-      expect(captured[0]!.html).toContain("prefers-color-scheme: dark");   // o envio real usa o mesmo layout, com os contatos de Empresa
-      expect(captured[0]!.html).toContain("https://wa.me/5511999990000");
+      expect(captured[0]!.html).toContain("prefers-color-scheme: dark");   // o envio real usa o mesmo layout (sem contatos de Empresa: ver acima)
+      expect(captured[0]!.html + captured[0]!.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
     });
   }
 
@@ -118,10 +125,13 @@ describe("código de acesso e segurança da conta", () => {
       expect(e.subject).toBe(subject);
       for (const p of phrases) expect(e.text, p).toContain(p);
       if ("code" in m) expect(e.subject).not.toContain(m.code);
-      expect(await sendAccountSecurityEmail("ana@exemplo.com", m)).toBe(true);
+      const p = sendAccountSecurityEmail("ana@exemplo.com", m);        // fora da resposta, como o código de acesso: mesma volta, sem ler configurações
+      expect(captured).toHaveLength(1);
+      expect(await p).toBe(true);
+      expect(contactReads.n).toBe(0);
       expect(captured.at(-1)!.subject).toBe(subject);
       expect(captured.at(-1)!.html).toContain("#19c37d");
-      expect(captured.at(-1)!.html).toContain("mailto:contato@loja.exemplo.com");
+      expect(captured.at(-1)!.html + captured.at(-1)!.text).not.toMatch(/wa\.me|mailto:|WhatsApp:/);
     });
   }
 });

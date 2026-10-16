@@ -24,6 +24,14 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
   código FORA do assunto e fora de log, o destinatário fora do log. A linha "Acompanhe em …" vira botão; o texto continua
   idêntico na versão texto.
 
+> **Exceção deliberada — código de acesso e e-mails de segurança da conta** (códigos, "você já tem conta", senha alterada):
+> saem com a marca e o layout, mas **sem os contatos de Empresa no rodapé**. O envio é **fora da resposta**
+> (`void sendAccessCodeEmail` em `customer-auth.service`: o tempo não denuncia se o endereço tem conta/pedido) e os fluxos — e
+> os testes — esperam o e-mail logo após a emissão do código; ler as configurações (banco) antes de chamar o remetente atrasava o
+> envio e fazia o e-mail "sumir" para quem lê a caixa logo depois (achado na rodada de banco: `quote-admin-flow`, `r104`,
+> `sec01`, `quote-email-lookup`; `docs/evidence/emails-identidade/before-timing.log`). Os demais e-mails (pedido, orçamento,
+> pós-venda, devolução, reembolso, atendimento) já esperavam o banco e levam os contatos.
+
 ### E-mails migrados (todos)
 | Grupo | Onde nasce |
 |---|---|
@@ -65,6 +73,8 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 | Link de fora do site vindo de um chamador | descartado, e-mail sai sem ele; um teste prova |
 | Renderização lança erro | não pode: o layout é puro e tolera campos vazios; falha de **envio** segue auditada como antes |
 | Reenvio / clique duplo / webhook repetido | inalterado: idempotência continua na auditoria e na fila de entrega |
+| Envio do código de acesso (fora da resposta) | chama o remetente **na mesma volta**, sem ler Empresa antes (teste: `sendAccessCodeEmail`/`sendAccountSecurityEmail` já chamaram o remetente quando a função devolve a promessa); rodapé sem contatos |
+| Resposta perdida / provedor fora no código | inalterado: falha vira `false` e a tela continua neutra |
 
 ## 5. Impacto
 - **Código:** `email-layout.ts` (novo, o layout), `email-brand.ts` (novo, lê os contatos de Empresa), `templates.ts`
@@ -100,7 +110,10 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 - `src/modules/notifications/__tests__/email-brand-catalog.test.ts` — **cada e-mail** (os 6 de pedido, código, segurança,
   orçamento, pós-venda, devolução/reembolso, atendimento) usa o layout da marca e tem versão texto; o texto de cada um
   continua com as frases de antes.
-- Evidência: `docs/evidence/emails-identidade/before.log` (falha antes) e `after.log`.
+- Banco: `tests/db/orders.test.ts` (contatos de Empresa no rodapé; configurações fora do ar → sai sem contatos) e as suítes que
+  leem o código do e-mail logo após a emissão (`quote-admin-flow`, `r104`, `sec01*`, `quote-email-lookup`, `r88*`, `r99`,
+  `customer-account`, `google-sign-in`, `r87-delta-review`) — todas passam com o envio do código na mesma volta.
+- Evidência: `docs/evidence/emails-identidade/before.log` e `before-timing.log` (falham antes) e `after-unit.log`, `after-db.log`.
 
 ## 9. Capturas para o "sim" do dono
 `coordenacao\capturas\emails\` — cada e-mail, computador e celular, claro e escuro, com `LEIA-ME.md`. O "sim" do dono é
