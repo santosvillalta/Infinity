@@ -26,13 +26,13 @@ const order = { number: "1042", totalCents: 4975, items: [{ nameSnapshot: "Placa
 const links = (html: string) => [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]!);
 
 /** O que TODO e-mail da loja precisa ter. */
-function expectBranded(label: string, e: RenderedEmail) {
+function expectBranded(label: string, e: RenderedEmail, contacts = true) {
   expect(e.subject, label).toBeTruthy();
   for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(e.html, `${label} faixa RGB`).toContain(c);
   expect(e.html, `${label} nome da marca`).toContain("Infinity");
   expect(e.html, `${label} modo escuro`).toContain("prefers-color-scheme: dark");
   expect(e.html, `${label} 600 px`).toContain("max-width:600px");
-  expect(e.html, `${label} contatos de Empresa`).toContain("https://wa.me/5511999990000");
+  if (contacts) expect(e.html, `${label} contatos de Empresa`).toContain("https://wa.me/5511999990000");
   expect(e.html, `${label} sem script`).not.toMatch(/<script|<link|@import/i);
   expect(e.text.length, `${label} versão texto`).toBeGreaterThan(30);
   expect(e.text, `${label} texto sem tag do layout`).not.toMatch(/<\/?(p|div|table|td|tr|a|span|strong|h1|img|br|html|body|style)\b/i);
@@ -54,7 +54,7 @@ describe("pedido: os seis avisos", () => {
   for (const [kind, subject, intro] of KINDS) {
     it(`${kind}: layout da marca; frase de antes; itens em tabela escapada; total`, () => {
       const e = orderEmail(kind, order, channels, brand);
-      expectBranded(kind, e);
+      expectBranded(kind, e, kind !== "order_refunded");                    // estorno: sem WhatsApp/e-mail de Empresa (R-121)
       expect(e.subject).toBe(subject);
       expect(e.text).toContain(intro);
       expect(e.html).toContain("Placa &lt;P39&gt;");                       // nome de produto escapado (antes ia cru)
@@ -68,6 +68,16 @@ describe("pedido: os seis avisos", () => {
       expect(e.html + e.text).not.toMatch(/custo|margem|tarifa|cost/i);     // nada interno
     });
   }
+  it("R-121 (decisão do dono, 16/10): 'Pedido N estornado' NÃO leva o WhatsApp nem o e-mail de Empresa, nem com os contatos na marca; os outros avisos levam", () => {
+    const contacts = /wa\.me|mailto:|WhatsApp:|E-mail:|contato@loja|99999-0000/;
+    const e = orderEmail("order_refunded", order, channels, brand);
+    expect(e.html + e.text).not.toMatch(contacts);
+    expect(e.html).toContain("#ff4a5a");                                    // o layout sai igual: só os contatos somem
+    expect(e.text).toContain("Infinity Technology");
+    const semMarca = orderEmail("order_refunded", order, channels);          // caminho sem marca explícita: o canal dos parâmetros também não entra
+    expect(semMarca.html + semMarca.text).not.toMatch(contacts);
+    for (const k of ["order_placed", "payment_approved", "order_shipped", "order_delivered", "order_cancelled"] as const) expect(orderEmail(k, order, channels, brand).text, k).toContain("WhatsApp: https://wa.me/5511999990000");
+  });
   it("pedido recebido: nota fiscal sob pedido com os dois caminhos, links válidos", () => {
     const e = orderEmail("order_placed", order, channels, brand);
     expect(links(e.html)).toEqual(expect.arrayContaining(["https://wa.me/5511999990000", channels.supportUrl]));
@@ -173,7 +183,7 @@ describe("pós-venda, devolução e reembolso", () => {
   });
   it("devolução/reembolso (sendOnce): assunto 'Pedido N: …', frase, acompanhar", () => {
     const e = orderNoticeEmail({ number: "1042", subject: "reembolso iniciado", body: "Iniciamos um reembolso de R$ 49,75 pelo mesmo meio de pagamento. Avisamos quando for concluído.", follow: guest, brand });
-    expectBranded("refund", e);
+    expectBranded("refund", e);                                              // `orderNoticeEmail` com a marca que recebe; quem tira os contatos é `sendRefundEmail`
     expect(e.subject).toBe("Pedido 1042: reembolso iniciado");
     expect(e.text).toContain("Iniciamos um reembolso de R$ 49,75 pelo mesmo meio de pagamento. Avisamos quando for concluído.");
     expect(e.text).toContain(`Acompanhe em ${SITE}/meus-pedidos com o número do pedido (1042)`);

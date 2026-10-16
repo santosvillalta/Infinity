@@ -12,8 +12,8 @@ import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { assertNotProduction } from "@/lib/runtime-guard";
 import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { afterSalesNextStep } from "@/modules/after-sales/after-sales-model";
-import { buildBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
-import { RETURN_TEXT, accessCodeEmail, accountSecurityMail, afterSalesEmail, followUp, orderEmail, orderNoticeEmail, refundNotice, type OrderEmailKind, type ReturnEmailEvent } from "@/modules/notifications/notifications.service";
+import { buildBrand, withoutContacts, type RenderedEmail } from "@/modules/notifications/email-layout";
+import { RETURN_TEXT, accessCodeEmail, accountSecurityMail, afterSalesEmail, followUp, orderEmail, orderNoticeEmail, paymentReminderEmail, refundNotice, type OrderEmailKind, type ReturnEmailEvent } from "@/modules/notifications/notifications.service";
 import { supportTemplates } from "@/modules/notifications/templates";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 
@@ -35,7 +35,9 @@ const ctx = { number: "1", category: "delivery", orderNumber: "2", link: `${site
 const quote = { validUntil: new Date("2026-10-19T02:59:00.000Z"), link: quoteNoticeLink(site, "2"), storeName: brand.name, brand };      // vale até 18/10/2026
 const order = (kind: OrderEmailKind, o: Parameters<typeof orderEmail>[1]) => orderEmail(kind, o, channels, brand);
 const ret = (event: ReturnEmailEvent) => orderNoticeEmail({ number: "18", subject: RETURN_TEXT[event].subject, body: RETURN_TEXT[event].body, follow: account("18"), brand });
-const refund = (event: "requested" | "completed") => { const t = refundNotice(event, 4975); return orderNoticeEmail({ number: "25", subject: t.subject, body: t.body, follow: account("25"), brand }); };
+// reembolso: sem os contatos de Empresa (R-121) — o mesmo que `sendRefundEmail` faz
+const refund = (event: "requested" | "completed") => { const t = refundNotice(event, 4975); return orderNoticeEmail({ number: "25", subject: t.subject, body: t.body, follow: account("25"), brand: withoutContacts(brand) }); };
+const reminder = (inAccount: boolean) => paymentReminderEmail({ number: "31", name: "Maria Souza", endsAt: new Date("2026-10-16T17:35:00Z"), inAccount, site, brand });
 const afterSales = (n: string, status: keyof typeof STATUS_PUBLIC): RenderedEmail => {
   const s = STATUS_PUBLIC[status]; const ns = afterSalesNextStep("cancel", { whatsappUrl: null, email: null, supportUrl: `${site}/institucional/contato` }, true, false);
   return afterSalesEmail({ number: n, tipo: TYPE_LABEL.cancel, label: s.label, hint: s.hint, steps: status === "open" ? [ns.next] : [], follow: account(n), brand });
@@ -58,6 +60,7 @@ const emails: [string, RenderedEmail][] = [
   ["22-orcamento-pronto", quoteNoticeEmail({ number: "2", updated: false, ...quote })], ["23-orcamento-atualizado", quoteNoticeEmail({ number: "2", updated: true, ...quote })],
   ["24-atendimento-recebido", supportTemplates.support_case_created(ctx)], ["25-atendimento-resposta", supportTemplates.support_reply({ ...ctx, resolved: false })], ["26-atendimento-resolvido", supportTemplates.support_case_resolved(ctx)],
   ["27-extra-sem-contatos", orderEmail("order_placed", o2, { whatsappUrl: null, supportUrl: channels.supportUrl }, bare)],
+  ["28-lembrete-pagamento", reminder(true)], ["29-lembrete-pagamento-visitante", reminder(false)],
 ];
 
 async function main() {

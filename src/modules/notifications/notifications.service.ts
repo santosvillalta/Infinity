@@ -12,13 +12,14 @@ import { OutboxEmailSender } from "@/integrations/email/outbox/outbox-sender";
 import { STATUS_PUBLIC, TYPE_LABEL, WITHDRAW_IN_TRANSIT } from "@config/after-sales";
 import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/modules/after-sales/after-sales-model";
 import type { EmailSender } from "./ports/email-sender";
-import { buildBrand, renderEmail, type EmailBlock, type EmailBrand, type EmailSpec, type Inline, type RenderedEmail } from "./email-layout";
+import { buildBrand, renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type EmailSpec, type Inline, type RenderedEmail } from "./email-layout";
 import { loadEmailBrand } from "./email-brand";
 import { storeContact } from "@/modules/settings/store-contact";
 import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { SUPPORT_PAGE_PATH, fiscalNotice } from "@/lib/fiscal-notice";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
+import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -62,7 +63,8 @@ export function orderEmail(kind: OrderEmailKind, o: { number: string; totalCents
     order_refunded: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
   };
   const subject = SUBJECTS[kind](o.number);
-  return renderEmail({ subject, title: subject, brand: brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl }), blocks: [
+  const marca = brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl });
+  return renderEmail({ subject, title: subject, brand: kind === "order_refunded" ? withoutContacts(marca) : marca, blocks: [
     { kind: "p", text: intro[kind] },
     { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [{ label: "Total", value: formatBRL(o.totalCents), strong: true }] },
     ...(kind === "order_placed" ? [{ kind: "note", text: fiscalInline(channels) } as const] : []),
@@ -218,11 +220,12 @@ export function afterSalesEmail(i: { number: string; tipo: string; label: string
     { kind: "p", text: "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe." }], cta: i.follow });
 }
 
-async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder) {
+/** `contacts: false` (e-mails do estorno — R-121): o rodapé sai só com a marca, sem o WhatsApp e o e-mail de Empresa. */
+async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder, opts: { contacts?: boolean } = {}) {
   if (await db.auditLog.findFirst({ where: { entityType, entityId, action } })) return { sent: false, reason: "já enviado" };
   if (!to) return { sent: false, reason: "sem e-mail" };
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand() });
+  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts) });
   const sender = getEmailSender();
   try {
     await sender.send({ to, ...mail });
@@ -255,7 +258,47 @@ export async function sendRefundEmail(refundId: string, event: RefundEmailEvent)
   const r = await db.paymentRefund.findUnique({ where: { id: refundId }, select: { id: true, amountCents: true, order: { select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } } } });
   if (!r) return { sent: false, reason: "inexistente" };
   const t = refundNotice(event, r.amountCents);
-  return sendOnce("payment_refund", r.id, `email.sent.refund.${event}`, String(r.order.number), (r.order.customerSnapshot as { email?: string }).email, t.subject, t.body, r.order);
+  return sendOnce("payment_refund", r.id, `email.sent.refund.${event}`, String(r.order.number), (r.order.customerSnapshot as { email?: string }).email, t.subject, t.body, r.order, { contacts: false });
+}
+
+/**
+ * Lembrete de pagamento (docs/04-pagamentos/LEMBRETE_PAGAMENTO.md): só o número do pedido e o horário — nenhum valor. O link
+ * segue a regra do R-87 (`followsInAccount`): conta → página do pedido na conta; senão → "Meus pedidos" com o número
+ * preenchido (o código por e-mail abre a página do pedido). No layout único da marca (PR #68): as MESMAS frases, na mesma
+ * ordem, e o endereço vira botão (a versão texto continua com o endereço por extenso). Exportado para teste (sem banco).
+ */
+export function paymentReminderEmail(o: { number: string; name: string | null; endsAt: Date; inAccount: boolean; site: string; brand?: EmailBrand }): RenderedEmail {
+  const first = o.name?.trim().split(/\s+/)[0] ?? "";
+  const hello = first ? `Olá, ${first}!` : "Olá!";
+  const when = `Seus itens estão separados até ${reminderTimeLabel(o.endsAt)} (horário de Brasília). Falta só concluir o pagamento.`;
+  const url = o.inAccount ? `${o.site}/minha-conta/pedidos/${o.number}` : `${o.site}/meus-pedidos?numero=${o.number}`;
+  const how = o.inAccount ? "Para pagar, abra o pedido na sua conta:" : "Para pagar, abra o link abaixo e informe o e-mail da compra; enviaremos um código para ele.";
+  const paid = "Se você já pagou, não pague de novo: a confirmação pode levar alguns minutos e aparece na página do pedido.";
+  const only = "Este é o único lembrete deste pedido.";
+  const subject = `Pedido ${o.number}: falta só o pagamento`;
+  return renderEmail({ subject, title: subject, brand: o.brand ?? buildBrand(null, o.site), blocks: [{ kind: "p", text: hello }, { kind: "p", text: when }],
+    cta: { label: "Pagar pedido", href: url, hint: how, textLine: `${how}\n${url}` }, after: `${paid} ${only}` });
+}
+
+/**
+ * Envia o lembrete JÁ DECIDIDO e marcado por `payment-reminder.service` (a marca vem antes: no máximo uma vez). Aqui só monta,
+ * envia e registra `email.sent.payment_reminder` ou `email.failed` (sem destinatário na falha). Nunca lança.
+ */
+export async function sendPaymentReminderEmail(orderId: string, endsAt: Date) {
+  const o = await db.order.findUnique({ where: { id: orderId }, select: { number: true, customerSnapshot: true, ...FOLLOW_SELECT } });
+  const snap = (o?.customerSnapshot ?? {}) as { email?: string; name?: string };
+  if (!o || !snap.email) return { sent: false, reason: "sem e-mail" };
+  const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const mail = paymentReminderEmail({ number: String(o.number), name: snap.name ?? null, endsAt, inAccount: followsInAccount(o), site, brand: await loadEmailBrand() });
+  const sender = getEmailSender();
+  let r: { id: string | null };
+  try { r = await sender.send({ to: snap.email, ...mail }); } catch (e) {
+    await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: orderId, after: { kind: "payment_reminder", error: String(e).slice(0, 200) } }).catch(() => undefined);
+    return { sent: false, reason: "falha no envio" };
+  }
+  // enviado: uma falha ao registrar não vira "falhou" (a marca do lembrete já impede um segundo)
+  await audit({ actorType: "system", action: "email.sent.payment_reminder", entityType: "order", entityId: orderId, after: { to: snap.email, sender: sender.id, externalId: r.id, endsAt: endsAt.toISOString(), simulated: sender.id === "console" && !env.RESEND_API_KEY } }).catch(() => undefined);
+  return { sent: true, sender: sender.id };
 }
 
 /**

@@ -40,9 +40,9 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 | segurança da conta (confirmar e-mail, redefinir senha, "você já tem conta", senha alterada — este ganhou um link fixo de "Atendimento", B-5) | `sendAccountSecurityEmail` |
 | orçamento pronto / atualizado (B-10) | `sendQuoteNoticeEmail` + `quoteNoticeEmail` |
 | pós-venda (cancelamento/devolução solicitados e mudanças de situação) | `sendAfterSalesEmail` |
-| devolução (autorizada, etiqueta, recebida, concluída) e reembolso (iniciado, concluído) | `sendReturnEmail`, `sendRefundEmail` |
+| devolução (autorizada, etiqueta, recebida, concluída) e reembolso (iniciado, concluído) | `sendReturnEmail`, `sendRefundEmail` (**o reembolso e o "Pedido N estornado" saem SEM os contatos de Empresa** — R-121) |
 | atendimento (recebido, resposta, resolvido) | `supportTemplates` via `deliveries.service` |
-| lembrete de pagamento (PR #61) | entra depois que o #61 estiver na `main` (mesmo arquivo; ver §7) |
+| lembrete de pagamento (PR #61, já na `main`) | `sendPaymentReminderEmail` + `paymentReminderEmail` — migrado para o layout (mesmas frases e ordem; o endereço vira o botão "Pagar pedido") |
 
 ## 3. Regras de segurança do layout (testadas)
 1. **Tudo escapado** — título, parágrafos, nome de produto, opção, código, nome da loja, contatos, frete/destino. Nome de produto
@@ -73,14 +73,17 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
    de homologação, não regressão (B-4).
 
 ### Contatos de Empresa nos e-mails financeiros (revisão do #68, M-2) — risco R-121
-O rodapé leva o WhatsApp e o e-mail cadastrados em **Empresa** em ~25 e-mails, inclusive **pagamento aprovado, pedido estornado e
-reembolso**. Quem tomar uma sessão `admin` (`settings.write`, sem reautenticação — R-02/R-15) e trocar o WhatsApp faria todo e-mail
+O rodapé leva o WhatsApp e o e-mail cadastrados em **Empresa** nos e-mails de pedido, pagamento, lembrete de pagamento, orçamento e
+atendimento. (A revisão do #68 apontou que isso também alcançaria **pedido estornado e reembolso** — veja a decisão abaixo.) Quem tomar uma sessão `admin` (`settings.write`, sem reautenticação — R-02/R-15) e trocar o WhatsApp faria todo e-mail
 financeiro autêntico sair com o número do atacante ("fale conosco para receber o reembolso"). Medidas **neste PR**: o painel de
 impacto de "Dados da empresa" passou a dizer isso (fonte única `ADMIN_ACTIONS["store.company"]`, com teste); o formato é
 validado (`wa.me/<dígitos>`; e-mail simples sem `?bcc=`); e-mails de **código e de segurança da conta não levam contatos**.
+**Decisão do dono (16/10/2026), aplicada neste PR:** os e-mails do **estorno** — "Pedido N estornado" (`orderEmail`, tipo
+`order_refunded`, que remove os contatos mesmo se alguém passar uma marca com eles) e "reembolso iniciado"/"reembolso concluído"
+(`sendRefundEmail` → `loadEmailBrand({ contacts: false })`) — saem **sem o WhatsApp e o e-mail de Empresa**, só com a marca, até existirem
+alerta + reautenticação (abaixo). Os de pagamento aprovado, lembrete, orçamento e atendimento ainda levam os contatos.
 **Fecha de verdade com:** alerta ao dono quando WhatsApp/e-mail de Empresa mudarem (PR dos alertas de segurança, R-23) +
-reautenticação para `settings.write`. **Decisão do dono (opcional):** tirar os contatos dos e-mails de estorno/reembolso até lá —
-é uma linha (passar `buildBrand()` sem contatos a `orderNoticeEmail`/`orderEmail` desses tipos). Registrado em
+reautenticação para `settings.write`; só então os contatos podem voltar aos e-mails do estorno. Registrado em
 [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) (R-121).
 
 ## 4. Cenários de falha
@@ -126,15 +129,16 @@ reautenticação para `settings.write`. **Decisão do dono (opcional):** tirar o
   o endereço por extenso no texto — o `test` desta mudança trava o caso.
 
 ## 7. Fora do escopo / combinar
-- **Lembrete de pagamento (PR #61):** o `paymentReminderEmail` mora em `notifications.service.ts`, arquivo que esta mudança
-  reescreve em partes. Migrar assim que o #61 entrar na `main` (PR curto à parte) para não criar conflito de merge.
+- **Lembrete de pagamento (PR #61):** entrou na `main` antes deste PR e foi **migrado aqui** (merge da `main` no branch): mesmo
+  assunto, mesmas frases na mesma ordem, o endereço vira o botão "Pagar pedido"; "Se você já pagou…" e "Este é o único lembrete…"
+  vão sob o botão. Nenhuma regra do #61 mudou (janela, uma vez só, conta × visitante).
 - **Ordem de merge e receita (revisão do #68, M-3):** este PR entra ANTES de #61, #62 e #64. Conflitos esperados (verificados com
   `git merge-tree`): #62 em `templates.ts` e `deliveries.service.ts`; #64 em `templates.ts`; #61 em `notifications.service.ts`;
   #63 só em `docs/README.md`. Receita: em `templates.ts`, ficar com o lado deste PR (reexporta `escapeHtml`, `publicBaseUrl`,
   `renderEmail`, `RenderedEmail` do layout) e descartar as cópias locais; manter `staffConversationEmail` e
   `SupportTemplate = … | "staff_conversation"` do #62; em `deliveries.service.ts`, os dois imports e o ramo `staff_conversation`
   antes do `ctx` (com `brand: await loadEmailBrand()`); o #64 troca o `extra` por `blocks` (`items` com foto, "R$ x cada" e valor;
-  `facts` para frete e destino); o lembrete do #61 continua com HTML próprio até o PR curto que o migra. **Os testes dos PRs
+  `facts` para frete e destino); o lembrete do #61 já foi migrado neste PR. **Os testes dos PRs
   seguintes passam a usar `env.NEXT_PUBLIC_SITE_URL` nos links — corrige-se o TESTE, nunca a regra de origem do link.**
 - **"Falar com o cliente" (PR #62)** acrescenta `staffConversationEmail` chamando `renderEmail(…, footer)`: o layout aceita o
   parâmetro `footer`; ele herda a identidade sem mudança.
@@ -155,15 +159,17 @@ reautenticação para `settings.write`. **Decisão do dono (opcional):** tirar o
 - `src/modules/notifications/__tests__/email-layout.test.ts` — escape de tudo, link só do site (botão, texto, `javascript:`),
   imagem só do site, texto sempre, contatos presentes/ausentes, escuro/celular/600 px, sem script, bloco de itens.
 - `src/modules/notifications/__tests__/email-single-layout.test.ts` — um layout só: nenhum arquivo de `src/modules` monta HTML à mão.
-- `config/__tests__/admin-action-impact.test.ts` — o painel de impacto de "Dados da empresa" cita os e-mails (M-2).
+- `config/__tests__/admin-action-impact.test.ts` — o painel de impacto de "Dados da empresa" cita os e-mails e diz que o estorno/reembolso ficam fora (M-2, R-121).
+- `tests/db/r121-refund-emails-contacts.test.ts` — com WhatsApp e e-mail em Empresa, "estornado", "reembolso iniciado" e "reembolso concluído" (total e parcial) saem sem os contatos; o pagamento aprovado do mesmo pedido continua levando.
+- `src/modules/payments/__tests__/payment-reminder.test.ts` e `tests/db/payment-reminder.test.ts` — o lembrete no layout da marca (botão, frases e ordem de antes, só links do site).
 - `src/modules/notifications/__tests__/email-brand-catalog.test.ts` — **cada e-mail** (os 6 de pedido, código, segurança,
   orçamento, pós-venda, devolução/reembolso, atendimento) usa o layout da marca e tem versão texto; o texto de cada um
   continua com as frases de antes.
 - Banco: `tests/db/orders.test.ts` (contatos de Empresa no rodapé; configurações fora do ar → sai sem contatos) e as suítes que
   leem o código do e-mail logo após a emissão (`quote-admin-flow`, `r104`, `sec01*`, `quote-email-lookup`, `r88*`, `r99`,
   `customer-account`, `google-sign-in`, `r87-delta-review`) — todas passam com o envio do código na mesma volta.
-- Evidência: `docs/evidence/emails-identidade/before.log`, `before-timing.log` e `before-review.log` (falham antes: as três rodadas
-  — layout, envio do código, correções da revisão independente) e `after-unit.log`, `after-db.log`.
+- Evidência: `docs/evidence/emails-identidade/before.log`, `before-timing.log` e `before-review.log` e `before-merge-61.log` (falham antes: as quatro rodadas
+  — layout, envio do código, correções da revisão independente, migração do lembrete + estorno sem contatos) e `after-unit.log`, `after-db.log`.
 
 ## 9. Capturas para o "sim" do dono
 `coordenacao\capturas\emails\` — cada e-mail, computador e celular, claro e escuro, com `LEIA-ME.md`. O "sim" do dono é

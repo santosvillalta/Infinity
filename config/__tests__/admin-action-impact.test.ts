@@ -256,11 +256,13 @@ describe("telas de dinheiro e pedido — as chaves certas", () => {
 });
 
 describe("revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financeiros", () => {
-  it("o painel de impacto de \"Dados da empresa\" diz que WhatsApp e e-mail vão no rodapé dos e-mails aos clientes, inclusive pagamento, estorno e reembolso (exceto códigos)", () => {
+  it("o painel de impacto de \"Dados da empresa\" diz que WhatsApp e e-mail vão no rodapé dos e-mails de pagamento, mas FICAM FORA dos de estorno/reembolso e dos códigos (decisão do dono, 16/10; R-121)", () => {
     const c = def("store.company")!.customer;
     expect(c).toMatch(/rodapé dos e-mails/);
     expect(c).toMatch(/pagamento/);
-    expect(c).toMatch(/estorno|reembolso/);
-    expect(c).toMatch(/exceto (os )?códigos|exceto código/);
+    expect(c).toMatch(/FORA dos e-mails de estorno e reembolso/);
+    expect(c).toMatch(/códigos de acesso e de segurança/);
+    expect(c).not.toMatch(/\(pedido, pagamento, estorno, reembolso/);                       // o texto antigo dizia que o estorno levava o número
+    expect(def("store.company")!.money).toMatch(/estorno e reembolso não levam/);
   });
 });
