@@ -30,7 +30,8 @@ ordem**. Fora dela, o merge é decisão do dono. O Codex continua sem fazer merg
 Faça o merge só com **todas** as condições:
 1. `verify` verde no SHA **atual** do head;
 2. revisão ou conferência de delta independente cujo SHA final seja **exatamente** o head, com veredito **APROVADO PARA
-   AVANÇAR** ou **APROVADO COM RISCO RESIDUAL DOCUMENTADO**, e nenhum achado BLOQUEANTE ou ALTA aberto.
+   AVANÇAR** ou **APROVADO COM RISCO RESIDUAL DOCUMENTADO** (com os riscos já registrados no `RISK_REGISTER.md` ou no
+   documento do PR), e nenhum achado BLOQUEANTE ou ALTA aberto.
    - **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR impede o merge**, mesmo que só haja achados MÉDIOS.
    - Severidade crítica conta como BLOQUEANTE.
    - BLOCKER DE PRODUÇÃO só passa com o bloqueio já aplicado no código ou na prontidão e registrado no `RISK_REGISTER.md`.

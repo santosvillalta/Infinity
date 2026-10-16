@@ -43,8 +43,9 @@ mesmo PR.
 - Migration nova usa um timestamp **posterior à última da main e à de todo PR aberto** (lista em `CURRENT_STATE.md`), nunca
   anterior. Uma vez a revisão pegou isso (P-1 do #43). Respeite as faixas reservadas do START_HERE §10, como a `20261023`–`20261027`
   da IA.
-- Migration nova tem **plano de rollback no documento do item**. Quando mexer em dinheiro, estoque ou pedido, tem também o
-  script em `docs/rollback/`, ensaiado num banco descartável `_test`, com log em `docs/evidence/`.
+- Migration nova tem **script de rollback em `docs/rollback/`** (START_HERE §5) e o plano no documento do item. Quando mexer
+  em dinheiro, estoque, pedido, acesso ou dados pessoais, o script é **ensaiado** num banco descartável `_test`, com log em
+  `docs/evidence/`. Exceção para migration trivial só se for escrita e justificada no documento do item.
 - Nunca rode seed destrutivo, reset ou atualização de dependências sem confirmação. Nunca use dados comerciais reais.
 - Ao trocar de branch com schema diferente, rode `prisma generate`. No banco de teste, rode `prisma migrate deploy`.
 
