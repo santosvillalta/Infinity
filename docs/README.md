@@ -43,6 +43,7 @@
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
+| | [`UIUX_FINANCEIRO_CUSTOS.md`](03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md) | Financeiro e Custos no visual do painel (sem regra de dinheiro nova; soma do frete cobrado; leitura de Custos em serviço): impacto, falhas e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
@@ -70,7 +71,8 @@
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |
-| | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): integração de etiqueta e rastreio com serviços de frete | vivo |
+| | [`NF_EMITIDA_A_MAO.md`](07-lancamento/NF_EMITIDA_A_MAO.md) | nota fiscal emitida à mão no lançamento (decisão do dono, 15/10/2026): trava `FISCAL` com declaração, R-39 e o gatilho que a faz voltar a travar | vivo |
+| | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): NF-e automática (Etapa 27); integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
 | **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
 | **Operacional** | [`rollback/`](rollback/) | scripts de reversão de migration (usados por testes; não mover) | vivo |

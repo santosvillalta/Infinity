@@ -1,0 +1,264 @@
+# Incorporação da main 2f7b49b (#59) no PR do Financeiro/Custos — merge be3e6c4 e ajuste c3624e1
+# Conflito único: src/app/(admin)/admin/custos/page.tsx (o #59 pôs <ImpactPanel action="cost.set" /> na tela antiga; esta branch reescreveu a tela).
+# Resolução: a tela nova + a mesma linha do painel, acima da lista, só com costs.write; teste novo a fixa.
+# typecheck: 0 erros · eslint: 0 erros (5 avisos que já existiam) · build de produção: ok
+# Unidade (be3e6c4, com a main): finance-pages, finance-model, orders-list-period, date-shortcut-nav, date-shortcuts, admin-action-impact (registro do #59), held-charge-cancel-texts, roles
+# Unidade (c3624e1): finance-pages 9 (com o caso novo do painel) e admin-action-impact 36
+# Banco _test: finance-ui-reads, finance, pricing e r117-refund-emails (chegou com o #59)
+# E2E no build de c3624e1 (fluxos-criticos + stage26a)
+== src/components/admin/__tests__/finance-pages.test.ts (21:38:58)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > sem Prisma nem db na tela: a leitura vem de listCostOverview (que reúne costAt, bundleCostAt e estimateMargin)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o formulário "Novo custo" usa a MESMA action e os MESMOS campos, só com permissão de escrita e só em produto simples
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > o período anterior vem de previousRange (o mesmo da Visão Geral) e a variação do componente Delta
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > frete cobrado × pago: a leitura nova (só soma) e o saldo da parte pura
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > gráfico do painel (barras com rótulo e tabela equivalente), não o MiniBars que só mostrava o valo…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > custo e lucro desconhecidos ficam como 'desconhecido' (nunca zero) e o aviso leva a Custos
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > a faixa de atalhos do #41/#56 continua a mesma e a permissão do serviço continua exigida
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+== status=0 (21:39:03)
+== src/components/admin/__tests__/finance-model.test.ts (21:39:03)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > as seis partes em ordem fixa, cada uma com R$ e % do faturamento; com custo conhecido elas somam o faturamento
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > venda sem custo: custo e lucro DESCONHECIDOS (null, nunca zero) e sem %
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > prejuízo: lucro negativo fica na lista e marca a perda
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > faturamento zero: nenhuma % (sem divisão por zero)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > a barra só aparece quando as partes somam o faturamento: custo conhecido, sem prejuízo e sem parte negativa
+ ✓ src/components/admin/__tests__/finance-model.test.ts > frete da loja própria: cobrado do cliente × pago pela loja > diferença = cobrado − pago, com o sentido em palavras
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por dia: preenche os dias sem venda entre De e Até (dias de Brasília) e mantém os que existem
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por semana: começa na segunda-feira e anda de 7 em 7
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > o fim do período é o dia de Brasília (23h de São Paulo já é o dia seguinte em UTC)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > situação: sem custo > sem preço no site > prejuízo > abaixo do mínimo > ok
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > filtros: aba de situação e busca por nome ou código (sem diferenciar maiúscula nem acento)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > contagens do resumo: cada produto conta numa situação só
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (21:39:07)
+== src/components/admin/__tests__/orders-list-period.test.ts (21:39:07)
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (21:39:11)
+== src/components/admin/__tests__/date-shortcut-nav.test.ts (21:39:11)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > lista de pedidos: 'Todo o período' primeiro e marcado quando não há período; os filtros da tela vão junto
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > o atalho do período da tela fica marcado (e só ele)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > intervalo digitado que não é atalho (ou só 'De'): nenhum marcado
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > Financeiro: sem 'Todo o período' e com os MESMOS links de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > celular: alvo de toque de 40 px; o marcado não depende de hover
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (21:39:17)
+== src/components/admin/__tests__/date-shortcuts.test.ts (21:39:17)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > hoje, 7 e 30 dias, este mês e mês passado
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > perto da meia-noite vale o dia de Brasília, não o de UTC
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > janeiro: mês passado é dezembro do ano anterior
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > o 'hoje' dos atalhos é o dia da loja (toCivilDate), em qualquer hora
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+== status=0 (21:39:20)
+== config/__tests__/admin-action-impact.test.ts (21:39:20)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe 328ms
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 747ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (21:39:27)
+== config/__tests__/held-charge-cancel-texts.test.ts (21:39:27)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — o painel de impacto do "Executar cancelamento" (achado na captura da revisão do #57) > "No financeiro" não diz mais só "Nenhum: o pedido não foi pago": avisa que a cobrança retida (se houver…
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (21:39:30)
+== config/__tests__/roles.test.ts (21:39:30)
+ ✓ config/__tests__/roles.test.ts > config/roles > admin tem todas as permissões; nenhum papel usa permissão inexistente
+ ✓ config/__tests__/roles.test.ts > config/roles > financeiro sem escrita de produto; estoque e atendimento sem finance.read (regra 2)
+ ✓ config/__tests__/roles.test.ts > config/roles > Etapa 26: atendimento trabalha suporte; financeiro e estoque não; suporte é separado de estorno/estoque
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (21:39:32)
+== src/components/admin/__tests__/finance-pages.test.ts (21:53:49)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > sem Prisma nem db na tela: a leitura vem de listCostOverview (que reúne costAt, bundleCostAt e estimateMargin)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o formulário "Novo custo" usa a MESMA action e os MESMOS campos, só com permissão de escrita e só em produto simples
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o painel de impacto da ação cost.set (#59) fica acima da lista, só para quem pode gravar custo
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > o período anterior vem de previousRange (o mesmo da Visão Geral) e a variação do componente Delta
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > frete cobrado × pago: a leitura nova (só soma) e o saldo da parte pura
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > gráfico do painel (barras com rótulo e tabela equivalente), não o MiniBars que só mostrava o valo…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > custo e lucro desconhecidos ficam como 'desconhecido' (nunca zero) e o aviso leva a Custos
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > a faixa de atalhos do #41/#56 continua a mesma e a permissão do serviço continua exigida
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+== status=0 (21:53:52)
+== config/__tests__/admin-action-impact.test.ts (21:53:52)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1226ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (21:53:57)
+== tests/db/finance-ui-reads.test.ts (21:39:45)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis 1144ms
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > filtro só Mercado Livre: não há frete cobrado da loja própria (null — a tela explica)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > período sem venda do site: zero pedidos e zero frete (não inventa)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > exige finance.read
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > custo vigente e, por opção de venda, a MESMA margem estimada da tela de Preços; produto sem custo fica sem custo (null)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > opção sem preço no site: preço e margem null (não estima)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > exige costs.read (quem só tem finance.read não abre)
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+== status=0 (21:40:01)
+== tests/db/finance.test.ts (21:40:01)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > regressão da planilha: semana de 07/09/2026 continua batendo pelos serviços do sistema
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > KPIs por período usam a visão unificada e reproduzem os mesmos totais
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > imposto sai de settings.finance.tax_rate e entra no lucro quando o pedido é criado com alíquota
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > frete negativo do Mercado Livre é somado como está (não vira zero)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > custo ausente → custo, lucro e margem NULL (nunca zero), com contagem das linhas sem custo
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais 582ms
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > RBAC: dados financeiros exigem finance.read; custo por produto exige costs.read
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > desempenho por produto ordena por receita e por margem, e lista produtos sem venda
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > dashboard traz hoje/semana/mês, canais e alertas coerentes
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > série semanal usa segunda-feira e não mistura semanas
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+== status=0 (21:40:17)
+== tests/db/pricing.test.ts (21:40:17)
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > produto sem preço no canal site não é vendável; permissão exigida para definir preço; preço em centavos inteiros
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > preço do site nunca vem do ML: definir site não toca ML e vice-versa; preço do ML fica só como dado externo
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promo_price com janela: futura → regular; vigente → promo; expirada → regular; regular nunca é destruído; validações
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > tiers: validação de min_qty/passo/ordem/preço; maior faixa atingida vence; oferta inativa e quantidade fora do passo bloqueiam
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > atacado: exige preço + quantidade, abaixo do regular e alcançável; precedência tier > atacado
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promoção (entidade): validações; precedência estrita sobre tier/atacado/promo; aplicada sobre o regular; candidates transparentes
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > cupom: nível de pedido, validado no servidor (janela, mínimo, esgotado); combinação com preço resolvido
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > custos: versionados por data; alteração cria nova vigência sem reescrever a anterior; kit deriva dos componentes; permissão costs.write
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > alterar custo e preço NÃO altera pedido antigo (snapshots) e a margem usa o custo da data da venda
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > margem estimada: custo NULL → margem NULL + alerta; alerta abaixo do mínimo; imposto vem de settings (configurável, não hard-coded) 360ms
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > timezone: venda às 23h de domingo em SP cai na semana anterior; promoção começa à meia-noite de SP, não de UTC
+ ✓ tests/db/pricing.test.ts > Regressão financeira — semana de 07/09/2026 (docs/01-negocio-e-dados/01-ANALISE-DADOS.md §1.1, fórmula da planilha) > reproduz receita, custo, tarifa, frete, lucro, margem, 6 pedidos e 8 itens a partir das 11 linhas do fixture …
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (21:40:32)
+== tests/db/r117-refund-emails.test.ts (21:40:32)
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — registro do comportamento atual > estorno PARCIAL pelo pedido, concluído na hora: 'reembolso iniciado', 'reembolso concluído' E 'Pedido N estornado' 900ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — registro do comportamento atual > estorno TOTAL pelo pedido, concluído na hora: duas confirmações de conclusão ('reembolso concluído' e 'Pedido N estornado') 833ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — comportamento desejado (falha hoje: it.fails) > estorno parcial não diz ao cliente que o PEDIDO foi estornado 658ms
+ ✓ tests/db/r117-refund-emails.test.ts > R-117 — comportamento desejado (falha hoje: it.fails) > estorno total manda UMA confirmação de conclusão 707ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+== status=0 (21:40:51)
+== reset (21:57:47)
+== start (21:58:41) PIDs antes []
+== servidor PIDs [12308 ]
+== playwright (21:58:49)
+  ok 1 tests\e2e\fluxos-criticos.spec.ts:52:7 › loja: catálogo → carrinho → checkout → pedido › catálogo e página de produto, com preço do servidor e sem dado interno (4.3s)
+  ok 2 tests\e2e\fluxos-criticos.spec.ts:63:7 › loja: catálogo → carrinho → checkout → pedido › trocar de oferta atualiza o preço pelo servidor; adicionar ao carrinho (2.4s)
+  ok 3 tests\e2e\fluxos-criticos.spec.ts:78:7 › loja: catálogo → carrinho → checkout → pedido › checkout: cotação de frete no servidor e criação do pedido (4.4s)
+  ok 4 tests\e2e\fluxos-criticos.spec.ts:111:7 › loja: catálogo → carrinho → checkout → pedido › IDOR: o link do pedido sozinho não abre em outro navegador (1.4s)
+  ok 5 tests\e2e\fluxos-criticos.spec.ts:124:7 › loja: catálogo → carrinho → checkout → pedido › meus pedidos (sem conta): resposta neutra para e-mail certo ou errado; nada do pedido aparece sem o código (2.1s)
+  ok 6 tests\e2e\fluxos-criticos.spec.ts:139:5 › orçamento público: solicitar e acompanhar (2.4s)
+  ok 7 tests\e2e\fluxos-criticos.spec.ts:161:7 › painel administrativo › login e lista de pedidos mostra o pedido da loja (4.1s)
+  ok 8 tests\e2e\fluxos-criticos.spec.ts:170:7 › painel administrativo › importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica (5.7s)
+  ok 9 tests\e2e\fluxos-criticos.spec.ts:196:7 › painel administrativo › RBAC: operador de estoque não abre financeiro, importação nem integrações por URL direta (3.3s)
+  ok 10 tests\e2e\fluxos-criticos.spec.ts:211:7 › painel administrativo › HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece (5.3s)
+  ok 11 tests\e2e\fluxos-criticos.spec.ts:226:7 › painel administrativo › HUD no celular: menu vira gaveta e a tabela não estoura a tela (3.4s)
+  ok 12 tests\e2e\fluxos-criticos.spec.ts:243:7 › painel administrativo › sem sessão, qualquer rota do painel manda para o login (873ms)
+  ok 13 tests\e2e\fluxos-criticos.spec.ts:251:5 › acessibilidade do painel: pular para o conteúdo, rótulos e situação com texto (4.1s)
+  ok 14 tests\e2e\fluxos-criticos.spec.ts:270:7 › 23B — autonomia do administrador › rascunho → publicado só pela interface: checklist, preço, medidas, estoque e foto (10.5s)
+  ok 15 tests\e2e\fluxos-criticos.spec.ts:326:7 › 23B — autonomia do administrador › frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis (4.2s)
+  ok 16 tests\e2e\fluxos-criticos.spec.ts:375:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja (4.1s)
+  ok 17 tests\e2e\fluxos-criticos.spec.ts:390:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso (10.7s)
+  ok 18 tests\e2e\fluxos-criticos.spec.ts:470:7 › 23B — autonomia do administrador › produto no celular: abas e formulários sem estouro horizontal (9.3s)
+  ok 19 tests\e2e\fluxos-criticos.spec.ts:488:7 › 23C.1 — visão geral e drill-down › card → detalhe: total do card = soma das linhas; pedido do detalhe abre (5.9s)
+  ok 20 tests\e2e\fluxos-criticos.spec.ts:505:7 › 23C.1 — visão geral e drill-down › filtros no detalhe e navegação por teclado até um card (12.9s)
+  ok 21 tests\e2e\fluxos-criticos.spec.ts:519:7 › 23C.1 — visão geral e drill-down › operação de hoje: pedido e item clicáveis; contexto do item sem endereço completo (5.7s)
+  ok 22 tests\e2e\fluxos-criticos.spec.ts:530:7 › 23C.1 — visão geral e drill-down › sem acesso financeiro: sem cards de faturamento e detalhe bloqueado por URL (2.3s)
+  ok 23 tests\e2e\fluxos-criticos.spec.ts:540:7 › 23C.1 — visão geral e drill-down › visão geral e operação no celular sem estouro horizontal (5.6s)
+  ok 24 tests\e2e\fluxos-criticos.spec.ts:555:7 › 23C.2 — analytics, funil e canais › visita real ao produto cria sessão pseudônima (httpOnly); Sec-GPC não cria nada (3.2s)
+  ok 25 tests\e2e\fluxos-criticos.spec.ts:571:7 › 23C.2 — analytics, funil e canais › navegador não fabrica compra: evento forjado é ignorado e o funil não muda (3.9s)
+  ok 26 tests\e2e\fluxos-criticos.spec.ts:585:7 › 23C.2 — analytics, funil e canais › visão geral → canal → detalhe; Mercado Livre sem métricas inventadas; etapa e comparação abrem (9.8s)
+  ok 27 tests\e2e\fluxos-criticos.spec.ts:606:7 › 23C.2 — analytics, funil e canais › aba Desempenho do produto abre com funil, estoque e vendas (4.7s)
+  ok 28 tests\e2e\fluxos-criticos.spec.ts:616:7 › 23C.2 — analytics, funil e canais › RBAC e celular: estoque não abre analytics nem canais; páginas cabem na tela (6.6s)
+  ok 29 tests\e2e\fluxos-criticos.spec.ts:633:5 › SEO com domínio provisório: robots bloqueia tudo e páginas privadas são noindex (946ms)
+  ok 30 tests\e2e\stage26a.spec.ts:44:7 › 26A.2 — conversa de ida e volta › CLIENTE abre conversa: Minha Conta → Atendimento → Nova conversa → Reclamação → Entrega → pedido → mensagem → enviar (5.9s)
+  ok 31 tests\e2e\stage26a.spec.ts:63:7 › 26A.2 — conversa de ida e volta › ADMIN vê na fila 'Precisa responder' com prioridade CALCULADA e motivo; responde → vai para 'Aguardando cliente' (9.5s)
+  ok 32 tests\e2e\stage26a.spec.ts:84:7 › 26A.2 — conversa de ida e volta › CLIENTE vê a resposta ('Equipe Infinity', 'Aguardando sua resposta') e responde de novo (5.4s)
+  ok 33 tests\e2e\stage26a.spec.ts:100:7 › 26A.2 — conversa de ida e volta › ADMIN vê a conversa voltar para 'Precisa responder' (relógio recomeçou) (4.2s)
+  ok 34 tests\e2e\stage26a.spec.ts:112:7 › 26A.2 — prioridade: cenários e segurança › fila mostra Urgente (espera) antes de Alta; elevação manual explica quem/por quê; cliente não manipula pela rota (15.1s)
+  34 passed (3.2m)
+== fim (22:02:04) status=0
+== depois PIDs []

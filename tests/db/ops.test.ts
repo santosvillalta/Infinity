@@ -70,7 +70,7 @@ describe("Etapa 22 — readiness", () => {
     expect(s("SITE_URL")).toMatchObject({ status: "BLOCKED", detail: "não usa HTTPS" });
   });
 
-  it("com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83)", async () => {
+  it("com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83)", async () => {
     // dados de TESTE, criados só nesta suíte para provar que o verificador libera quando tudo existe
     const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
     const off = await db.productOffer.findFirstOrThrow({ where: { productId: pix.id, packQty: 100 } });
@@ -92,8 +92,16 @@ describe("Etapa 22 — readiness", () => {
     const r = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", BACKUP_RESTORE_PROVEN_AT: "2026-10-09", ALERTS_CONFIGURED_AT: "2026-10-09",
       CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
       .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));
-    // o go-live continua impossível até a emissão fiscal existir (Stage 27): é o objetivo do R-83
+    // sem a declaração da nota emitida à mão (decisão do dono, 15/10 — NF_EMITIDA_A_MAO.md), o FISCAL segura o go-live (R-83)
     expect(r.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id)).toEqual(["FISCAL"]);
+    // com a declaração (data + responsável), nada mais bloqueia
+    setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
+      observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
+    const r2 = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", BACKUP_RESTORE_PROVEN_AT: "2026-10-09", ALERTS_CONFIGURED_AT: "2026-10-09",
+      FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)",
+      CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
+      .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));
+    expect(r2.checks.filter((c) => c.status === "BLOCKED").map((c) => c.id)).toEqual([]);
     expect(r.checks.find((c) => c.id === "RUNTIME")).toMatchObject({ status: "READY" });
     expect(r.checks.find((c) => c.id === "PAYMENT_PATH")).toMatchObject({ status: "READY" });
     expect(r.checks.find((c) => c.id === "CATALOG_READY")).toMatchObject({ status: "READY", detail: expect.stringMatching(/^1 produto/) });
@@ -207,7 +215,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures", "payment-reminders"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código · lembrete de pagamento
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");
