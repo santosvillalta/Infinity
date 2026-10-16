@@ -33,7 +33,7 @@ export default async function ActivateMfaPage() {
       <h1 className="text-lg font-semibold">{view.change ? "Trocar de celular" : "Ativar a verificação em duas etapas"}</h1>
       <p className="mt-1 text-sm text-ad-muted">
         {view.change ? "Cadastre o celular novo. Até você confirmar, o celular antigo continua valendo."
-          : user.mustEnrollMfa ? "Obrigatória para administradores: além da senha, o painel vai pedir um código do seu celular. Leva 2 minutos e protege a loja mesmo se alguém descobrir a sua senha."
+          : user.mustEnrollMfa ? "Obrigatória para quem faz ações críticas no painel (dinheiro, preço, orçamento, frete, acesso): além da senha, o painel vai pedir um código do seu celular. Leva 2 minutos e protege a loja mesmo se alguém descobrir a sua senha."
             : "Além da senha, o painel vai pedir um código do seu celular. Protege a sua conta mesmo se alguém descobrir a senha."}
       </p>
       <ol className="mt-5 grid gap-5 text-sm">

@@ -133,7 +133,8 @@ export async function resetUserPassword(actor: SessionUser, userId: string) {
   const temporaryPassword = generateTemporaryPassword();
   await db.$transaction(async (tx) => {
     // provisória + sessões anteriores encerradas: quem estava logado precisa entrar de novo e trocar
-    await tx.user.update({ where: { id: userId }, data: { passwordHash: await hash(temporaryPassword), mustChangePassword: true, passwordChangedAt: new Date() } });
+    // revisão do #69 (P-5): a senha nova zera também o bloqueio do 2º fator (quem errou códigos com a senha antiga não tranca a pessoa)
+    await tx.user.update({ where: { id: userId }, data: { passwordHash: await hash(temporaryPassword), mustChangePassword: true, passwordChangedAt: new Date(), mfaFailedCount: 0, mfaLockedUntil: null } });
     await revokeUserSessions(userId, "password_reset", { tx });   // B1 (R-125): revogação no servidor, não pelo `iat` do JWT
     await audit({ actorType: "user", actorId: actor.id, action: "user.password.reset", entityType: "user", entityId: userId, after: { by: actor.id } }, tx);
   });

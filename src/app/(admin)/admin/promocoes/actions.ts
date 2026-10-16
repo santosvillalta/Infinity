@@ -23,9 +23,10 @@ export async function previewPromotionAction(draft: unknown, excludeId?: string)
 
 export async function savePromotionAction(payload: unknown): Promise<SaveState> {
   let out: { id: string; status: string } | undefined;
-  // B1: promoção muda o preço de muitos produtos de uma vez (preço em massa) = ação crítica — inclusive o rascunho (lado seguro)
+  // B1: promoção muda o preço de muitos produtos de uma vez (preço em massa) = ação crítica — inclusive o rascunho (lado seguro: quem
+  // decide se o "salvar" publica é o serviço, sob a trava — rascunho de promoção já publicada É alteração no ar)
   const { stepUpCode, ...rest } = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
-  const r = await runAdminAction(async (u) => { await requireStepUp(u, typeof stepUpCode === "string" ? stepUpCode : null); out = await savePromotion(u, rest); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, typeof stepUpCode === "string" ? stepUpCode : null, "promotion.publish"); out = await savePromotion(u, rest); });
   if (r.error) return { error: r.error, field: r.field };
   revalidatePath("/admin/promocoes");
   return { ok: true, id: out!.id, status: out!.status };
@@ -47,7 +48,7 @@ export async function unschedulePromotionAction(fd: FormData) {
   backWith(back(fd), r, "Agendamento cancelado: a promoção voltou a ser rascunho.");
 }
 export async function resumePromotionAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd); await resumePromotion(u, { ...idv(fd), fingerprint: String(fd.get("fingerprint") ?? ""), ack: fd.getAll("ack").map(String) }); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "promotion.resume"); await resumePromotion(u, { ...idv(fd), fingerprint: String(fd.get("fingerprint") ?? ""), ack: fd.getAll("ack").map(String) }); });
   backWith(back(fd), r, `Promoção reativada: status “${PROMOTION_STATUS.active.label}”.`);
 }
 export async function discardDraftAction(fd: FormData) {

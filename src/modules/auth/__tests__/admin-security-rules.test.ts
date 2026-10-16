@@ -20,7 +20,7 @@ describe("configuração (os números que o documento promete)", () => {
     expect(adminSecurity.challenge).toMatchObject({ minutes: 5, maxAttempts: 5 });
     expect(adminSecurity.lock).toMatchObject({ everyFailures: 5, baseMinutes: 15, maxHours: 24 });
     expect(adminSecurity.recovery.count).toBe(10);
-    expect(adminSecurity.mfaRequiredRoles).toEqual(["admin"]);
+    expect(adminSecurity.stepUp.maxFailuresPerSession).toBe(5);              // revisão do #69 (P-5); a lista de papéis saiu (P-1)
   });
 });
 

@@ -93,17 +93,23 @@ describe("reautenticação nas ações críticas", () => {
     expect(semMotivo, "chaves sensíveis sem `stepUp` e sem `stepUpExempt`").toEqual([]);
   });
 
-  it("POR FORMULÁRIO: todo <form action={actionCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp)", () => {
+  it("POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp)", () => {
     const screens = [...walk(ADMIN), ...walk(join("src", "components", "admin"))].filter((f) => f.endsWith(".tsx"));
     const semCampo: string[] = [];
-    for (const { name } of stepUpActions()) {
+    // só as actions em que TODA chave pede o código; as mistas (ex.: status do orçamento — só "enviar" pede) ficam com a checagem por arquivo
+    const always = stepUpActions().filter(({ id }) => (ACTION_IMPACT[id as keyof typeof ACTION_IMPACT] as readonly string[]).every((k) => STEP_UP_KEYS.includes(k)));
+    expect(always.length).toBeGreaterThan(15);
+    for (const { name } of always) {
       for (const f of screens) {
         const src = code(read(f));
         for (const m of src.matchAll(new RegExp(`\\baction=\\{${name}\\}`, "g"))) {
           const start = src.lastIndexOf("<", m.index);
-          let scope: string;
-          if (/^<form\b/.test(src.slice(start, start + 6))) { const end = src.indexOf("</form>", m.index); scope = src.slice(start, end < 0 ? undefined : end); }
-          else { const close = src.indexOf("/>", m.index); const open = src.indexOf("<", m.index + 1); scope = src.slice(start, close >= 0 && (open < 0 || close < open) ? close + 2 : src.indexOf(">", m.index) + 1); }
+          const tag = /^<([\w.]+)/.exec(src.slice(start))?.[1] ?? "";
+          // o elemento inteiro: até o fechamento dele (`</form>`, `</OpsAction>`…) — ou só a tag, se ela se fecha sozinha (`<X … />`)
+          const close = src.indexOf("/>", m.index); const nextOpen = src.indexOf("<", m.index + 1);
+          const selfClosing = close >= 0 && (nextOpen < 0 || close < nextOpen);
+          const end = selfClosing ? close + 2 : src.indexOf(`</${tag}>`, m.index);
+          const scope = src.slice(start, end < 0 ? undefined : end);
           if (!/<StepUpField\b/.test(scope) && !/\bstepUp=\{/.test(scope)) semCampo.push(`${f.split(sep).slice(-3).join("/")} → ${name}`);
         }
       }

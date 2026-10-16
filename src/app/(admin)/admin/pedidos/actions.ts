@@ -33,7 +33,7 @@ export async function refundAction(fd: FormData) {
   const id = String(fd.get("orderId"));
   let warning: string | undefined;
   done(id, await runAdminAction(async (u) => {
-    await requireStepUp(u, fd);                                      // B1: estorno = ação crítica (código do aplicativo de novo)
+    await requireStepUp(u, fd, "refund.execute");                                      // B1: estorno = ação crítica (código do aplicativo de novo)
     const partial = String(fd.get("amount") ?? "").trim();
     const r = await refundOrder(u, id, partial ? fromDecimal(partial) : undefined, fd.get("k") ? String(fd.get("k")) : undefined);   // chave do formulário: clique duplo = 1 estorno
     if (r.status === "failed") return { error: "O meio de pagamento recusou o estorno. Nada foi devolvido." };

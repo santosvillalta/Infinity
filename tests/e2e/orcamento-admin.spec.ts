@@ -3,7 +3,7 @@ import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
-import { staffLogin } from "./helpers/staff-login";
+import { fillStepUp, staffLogin } from "./helpers/staff-login";
 
 /**
  * Orçamento ponta a ponta pelas TELAS: cliente pede (vários itens + relato de conserto) → admin encontra, lê, precifica,
@@ -93,11 +93,13 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await expect(a.getByTestId("falta-frete")).toHaveText("Falta definir o frete para enviar.");
   await expect(a.getByText("não definido", { exact: true })).toBeVisible();                // resumo: frete vazio
   await expect(a.getByText("obrigatório para enviar · 0 = retirada ou por conta do cliente")).toBeVisible();
+  await fillStepUp(a);                                                                       // revisão do #69 (P-2): enviar pede o código (se venceu)
   await a.getByRole("button", { name: "Marcar como enviado ao cliente" }).click();
   await expect(a.getByText(/Defina o frete antes de enviar: o valor, ou 0 se for retirada ou por conta do cliente/)).toBeVisible();
   await a.getByLabel("Frete (R$)").fill("0,00");
   await a.getByRole("button", { name: "Salvar condições" }).click();
   await expect(a.getByTestId("falta-frete")).toHaveCount(0);
+  await fillStepUp(a);
   await a.getByRole("button", { name: "Marcar como enviado ao cliente" }).click();
   await expect(a.getByText(/Aguardando resposta do cliente/)).toBeVisible();
   // 12×100 + 4×100 − 20 = 1.580,00 — calculado no SERVIDOR e mostrado igual nos dois lados

@@ -19,7 +19,7 @@ export async function confirmMfaAction(_: CodesState, fd: FormData): Promise<Cod
 
 /** "Trocar de celular": novo QR (o antigo vale até confirmar o novo). Ação crítica: reautenticação. */
 export async function startMfaChangeAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd); await startMfaEnrollment(u, new Date(), { change: true }); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "access.mfa_change"); await startMfaEnrollment(u, new Date(), { change: true }); });
   if (r.error) backWith("/admin/seguranca", r, "");
   redirect("/admin/seguranca/ativar");
 }
@@ -27,7 +27,7 @@ export async function startMfaChangeAction(fd: FormData) {
 /** "Gerar novos códigos de recuperação": os antigos deixam de valer. Ação crítica: reautenticação. */
 export async function regenerateRecoveryCodesAction(_: CodesState, fd: FormData): Promise<CodesState> {
   let codes: string[] | undefined;
-  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd); codes = (await regenerateRecoveryCodes(u)).recoveryCodes; });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "access.recovery_regenerate"); codes = (await regenerateRecoveryCodes(u)).recoveryCodes; });
   if (r.error || !codes) return { error: r.error ?? "Não foi possível gerar os códigos agora." };
   return { recoveryCodes: codes };
 }

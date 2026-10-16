@@ -16,8 +16,11 @@ async function main() {
     console.error('Uso: pnpm ops:admin-reset-2fa <e-mail da conta do painel> "<quem faz — motivo>"');
     process.exit(2);
   }
-  await breakGlassResetMfa(email, by);
-  console.log("Verificação em duas etapas redefinida: sessões encerradas. No próximo login, a pessoa entra com a senha e ativa de novo.");
+  const { temporaryPassword } = await breakGlassResetMfa(email, by);
+  // revisão do #69 (P-5) e do #72 (ALTA 1): a senha também foi trocada — mostrada UMA vez, aqui; nunca vai para log ou auditoria
+  console.log("Verificação em duas etapas redefinida e SENHA trocada: sessões encerradas.");
+  console.log(`Senha provisória (anote agora, ela não aparece de novo): ${temporaryPassword}`);
+  console.log("No próximo login a pessoa entra com essa senha, troca por uma nova e ativa a verificação em duas etapas com o celular dela.");
 }
 
 main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); }).finally(() => db.$disconnect());

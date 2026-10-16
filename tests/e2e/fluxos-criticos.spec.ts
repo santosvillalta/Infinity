@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
 import { pastImportDate, YEAR_TURN_GUARD_MS } from "../../scripts/e2e/analytics-clock";
-import { fillStepUp, staffLogin } from "./helpers/staff-login";
+import { enrollMfaInUi, fillStepUp, staffLogin } from "./helpers/staff-login";
 
 /**
  * Analytics "Este ano" (23C.1/23C.2): as vendas fictícias do ML (criadas pelo teste do importador) são alinhadas para dentro
@@ -279,6 +279,7 @@ test.describe.serial("23B — autonomia do administrador", () => {
     // Venda: preço da opção existente (mesmo service da tela de Preços)
     await page.getByRole("navigation", { name: "Seções do produto" }).getByRole("link", { name: "Venda" }).click();
     await page.getByLabel(/^Preço de /).first().fill("350,00");
+    await fillStepUp(page);                                    // revisão do #69 (P-2): preço pede o código (se a confirmação venceu)
     await page.getByRole("button", { name: "Salvar" }).first().click();
     await expect(page.getByText(/Preço salvo/)).toBeVisible();
 
@@ -437,7 +438,12 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await p2.getByRole("button", { name: "Definir nova senha" }).click();
     await p2.waitForURL(/\/admin\/login\?senha=trocada/);
     await expect(p2.getByText("Senha definida. Entre com a nova senha.")).toBeVisible();
-    await login(p2, { email: "atendente.e2e@exemplo.com", password: nova });
+    // revisão do #69 (P-1): Atendimento tem ação crítica → com a senha nova, só a ativação obrigatória do 2FA; depois, o painel
+    await p2.goto("/admin/login");
+    await p2.getByLabel(/e-mail/i).fill("atendente.e2e@exemplo.com");
+    await p2.getByLabel(/senha/i).fill(nova);
+    await p2.getByRole("button", { name: /entrar/i }).click();
+    await enrollMfaInUi(p2);
     await p2.goto("/admin/pedidos");
     await expect(p2.getByRole("heading", { level: 1, name: "Pedidos" })).toBeVisible();
 

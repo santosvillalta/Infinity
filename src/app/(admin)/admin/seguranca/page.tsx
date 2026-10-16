@@ -38,7 +38,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
               <p className="mt-1 text-sm text-ad-muted">Gera um QR code novo para o celular novo. O antigo vale até você confirmar.</p>
               <form action={startMfaChangeAction} className="mt-3 grid gap-2">
                 <ImpactPanel action="access.mfa_change" compact />
-                <StepUpField stepUp={su} id="su-trocar" />
+                <StepUpField stepUp={su} id="su-trocar" always />
                 <Button type="submit" variant="secondary" size="sm" className="justify-self-start">Trocar de celular</Button>
               </form>
             </Card>
@@ -54,8 +54,8 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         </div>
       ) : (
         <div className="grid gap-3">
-          <p className="flex flex-wrap items-center gap-2 text-sm"><Badge tone={user.roles.includes("admin") ? "warning" : "neutral"}>Desativada</Badge>
-            {user.roles.includes("admin") ? "Obrigatória para administradores." : "Recomendada — e necessária para estorno, promoção, dados da empresa, liberar códigos e usuários."}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm"><Badge tone={user.mustEnrollMfa ? "warning" : "neutral"}>Desativada</Badge>
+            {user.mustEnrollMfa ? "Obrigatória para quem faz ações críticas no painel (dinheiro, preço, orçamento, frete, acesso)." : "Recomendada."}</p>
           <ButtonLink href="/admin/seguranca/ativar" className="justify-self-start">Ativar agora</ButtonLink>
         </div>
       )}

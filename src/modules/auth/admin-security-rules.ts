@@ -5,6 +5,7 @@
  */
 import { randomInt } from "node:crypto";
 import { adminSecurity as C } from "@config/admin-security";
+import { ADMIN_ACTIONS } from "@config/admin-actions";
 
 export type SessionVerdict = "ok" | "pending" | "revoked" | "expired" | "idle";
 
@@ -51,7 +52,13 @@ export function normalizeRecoveryCode(input: string): string | null {
 }
 export const looksLikeTotpCode = (input: string) => /^\d{6}$/.test(input.replace(/\s/g, ""));
 
-export const requiresMfa = (roles: readonly string[]) => roles.some((r) => C.mfaRequiredRoles.includes(r));
+/**
+ * Permissões de AÇÃO CRÍTICA (revisão do #69, P-1): as das chaves `stepUp` do catálogo — derivado, nunca uma lista solta.
+ * Quem tem qualquer uma delas precisa do 2FA; sem ele, a sessão sai sem permissões e leva à ativação.
+ */
+export const MFA_CRITICAL_PERMISSIONS: ReadonlySet<string> = new Set(Object.values(ADMIN_ACTIONS as Record<string, { stepUp?: true; permission: string | readonly string[] }>)
+  .filter((d) => d.stepUp).flatMap((d) => (d.permission === "self" ? [] : typeof d.permission === "string" ? [d.permission] : [...d.permission])));
+export const requiresMfa = (permissions: readonly string[]) => permissions.some((p) => MFA_CRITICAL_PERMISSIONS.has(p));
 
 /** "Chrome no Windows": só navegador + sistema (para a lista de sessões e o aviso) — nunca a string inteira do navegador. */
 export function deviceLabel(userAgent: string | null | undefined): string {

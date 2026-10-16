@@ -59,7 +59,7 @@ export async function verifyLoginCodeAction(_prev: LoginState, formData: FormDat
   if (r.reason === "replay") return { error: "Este código já foi usado. Espere o próximo aparecer no aplicativo (a cada 30 segundos) e digite de novo." };
   if (r.reason === "locked") {
     const ate = r.lockedUntil?.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-    return { error: `Muitos códigos errados seguidos. Por segurança, o código fica bloqueado${ate ? ` até ${ate}` : " por alguns minutos"} e avisamos por e-mail.`, expired: true };
+    return { error: `Muitos códigos errados seguidos. Por segurança, o código fica bloqueado${ate ? ` até ${ate}` : " por alguns minutos"}. Fica registrado para o dono; se perdeu o celular, use um código de recuperação.`, expired: true };
   }
   const left = r.attemptsLeft ?? 0;
   return { error: `Código incorreto. Confira os 6 dígitos do aplicativo (e se a hora do celular está automática).${left > 0 ? ` ${left === 1 ? "Resta 1 tentativa" : `Restam ${left} tentativas`}.` : ""}`,

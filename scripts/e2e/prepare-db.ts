@@ -42,6 +42,9 @@ async function main() {
   // B1 (R-02): 2FA obrigatório para administrador — o admin de teste já nasce com o 2FA ativo (segredo de TESTE, cifrado com a
   // APP_ENCRYPTION_KEY do mesmo ambiente do servidor); o admin2fa nasce SEM, para o spec da ativação obrigatória
   await db.user.update({ where: { email: E2E.adminEmail }, data: { totpSecret: sealTotpSecret(E2E_TOTP[E2E.adminEmail]), totpEnabledAt: new Date() } });
+  // revisão do #69 (P-1): Estoque, Atendimento e a conta da prova de sessão também têm ação crítica → nascem com 2FA de TESTE
+  for (const email of [E2E.stockEmail, E2E_STAFF.atendimento.email, E2E_STAFF.sessao.email])
+    await db.user.update({ where: { email }, data: { totpSecret: sealTotpSecret(E2E_TOTP[email]), totpEnabledAt: new Date() } });
   const adminRole = await db.role.findUniqueOrThrow({ where: { code: "admin" } });
   const a2 = await db.user.create({ data: { email: E2E_STAFF.admin2fa.email, name: "Administrador sem 2FA (teste)", passwordHash: await hash(E2E_STAFF.admin2fa.password), isActive: true } });
   await db.userRole.create({ data: { userId: a2.id, roleId: adminRole.id } });

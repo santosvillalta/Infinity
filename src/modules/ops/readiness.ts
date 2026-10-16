@@ -10,7 +10,7 @@ import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
 import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
 import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
-import { adminSecurity } from "@config/admin-security";
+import { requiresMfa } from "@/modules/auth/admin-security-rules";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -276,10 +276,13 @@ async function migrationsCheck(): Promise<Check> {
 
 /** B1 (R-02): produção não sobe com administrador ativo sem a verificação em duas etapas (docs/05-seguranca/R-02_2FA_PAINEL.md §4.7). */
 async function adminMfaCheck(): Promise<Check> {
-  const base = { id: "ADMIN_MFA", area: "segurança", label: "Verificação em duas etapas dos administradores", ref: "R-02" } as const;
-  const missing = await db.user.count({ where: { isActive: true, totpEnabledAt: null, roles: { some: { role: { code: { in: [...adminSecurity.mfaRequiredRoles] } } } } } });
-  if (missing > 0) return { ...base, status: "BLOCKED", detail: `${missing} administrador(es) ativo(s) sem verificação em duas etapas — cada um ativa no primeiro acesso ao painel (QR code no celular)` };
-  return { ...base, status: "READY", detail: "todos os administradores ativos com verificação em duas etapas" };
+  // revisão do #69 (P-1): toda pessoa ativa com permissão de ação crítica (a mesma regra da sessão), não só o Administrador
+  const base = { id: "ADMIN_MFA", area: "segurança", label: "Verificação em duas etapas da equipe com ação crítica", ref: "R-02" } as const;
+  const sem = await db.user.findMany({ where: { isActive: true, totpEnabledAt: null },
+    select: { roles: { select: { role: { select: { permissions: { select: { permission: { select: { code: true } } } } } } } } } });
+  const missing = sem.filter((u) => requiresMfa(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permission.code)))).length;
+  if (missing > 0) return { ...base, status: "BLOCKED", detail: `${missing} pessoa(s) da equipe com ação crítica sem verificação em duas etapas — cada uma ativa no primeiro acesso ao painel (QR code no celular)` };
+  return { ...base, status: "READY", detail: "toda a equipe com ação crítica tem a verificação em duas etapas ativa" };
 }
 
 async function adminCheck(): Promise<Check> {

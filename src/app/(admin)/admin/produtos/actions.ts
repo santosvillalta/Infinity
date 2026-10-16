@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { runAdminAction, formToObject, type ActionState } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal } from "@/lib/money";
@@ -80,6 +81,7 @@ export async function toggleOfferAction(fd: FormData) {
 export async function setOfferPriceAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "price.set");                         // revisão do #69 (P-2): preço muda o que o cliente paga
     const price = String(fd.get("price") ?? "").trim();
     if (!price) return { error: "Informe o preço de venda." };
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });

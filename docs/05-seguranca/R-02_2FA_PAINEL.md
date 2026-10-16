@@ -155,7 +155,7 @@ continua dentro mesmo depois de o dono trocar a senha.
 
 | Cenário | O que acontece |
 |---|---|
-| Senha vazada | Sem o código, não entra. Errar o código bloqueia e vira alerta ao dono (§4.4). |
+| Senha vazada | Com 2FA ativo, sem o código não entra; errar o código bloqueia e fica registrado (o aviso por e-mail vem com os alertas da loja, §4.4). Quem ainda não ativou: o 2FA é obrigatório para toda a equipe com ação crítica (§11, P-1) — entra sem permissões e só pode ativar (resíduo do 1º cadastro: R-126). |
 | Código visto por alguém (ombro, print) | Vale uma vez só (anti-repetição) e no máximo ~90 s. |
 | Clique duplo / duas abas / concorrência no código | UPDATE condicional do passo e do desafio: só um envio passa; o outro recebe "código já usado — espere o próximo". |
 | Resposta perdida no login | O bilhete só é consumido pelo Auth.js; se a resposta se perder, a pessoa repete o login (desafio novo). Nunca duas sessões pelo mesmo bilhete. |
@@ -165,10 +165,10 @@ continua dentro mesmo depois de o dono trocar a senha.
 | `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → código de recuperação → ativar de novo. Documentado no plano de emergência. |
 | E-mail fora do ar / não configurado | O login não depende do e-mail: o B1 só grava a auditoria; o envio é dos alertas (fila de entregas com tentativas). |
 | Banco cai no meio do login | Tudo do 2º passo numa transação: ou cria sessão + consome desafio + registra aparelho, ou nada. |
-| Sessão roubada (cookie) | Ações críticas pedem o código; a sessão vence com 30 min parada; "Encerrar" e troca de senha derrubam no servidor (R-125 corrigido). |
+| Sessão roubada (cookie) | Ações críticas pedem o código (as de acesso — trocar o 2FA, códigos novos, usuários e papéis — pedem o código digitado na hora, nem o login nem os 5 min valem, §11 P-3); a ativação pendente só vale na sessão que a começou; errar 5 códigos de reautenticação encerra a sessão (P-5); a sessão vence com 30 min parada — a atualização automática da fila para antes (P-6); "Encerrar" e troca de senha derrubam no servidor (R-125 corrigido). |
 | Desafio roubado (cookie do 2º passo) | Sozinho não serve: falta o código; vale 5 min e 5 tentativas; amarrado à pessoa. |
 | Alguém tenta o endpoint do Auth.js direto | Sem bilhete válido, `authorize` devolve nulo. Bilhete: 256 bits, 2 min, uso único, nunca enviado ao navegador. |
-| Atacante bloqueia o 2FA do dono de propósito | Precisa da senha certa (aí o alerta avisa para trocar). Bloqueio máximo de 24 h; outro administrador ou o break-glass resolvem. |
+| Atacante bloqueia o 2FA do dono de propósito | Com a **senha**, pode bloquear o código do aplicativo no login (até 24 h, renovável) — mas o **código de recuperação continua entrando** (§11, P-5). Com **só a sessão**, os erros de reautenticação contam naquela sessão e a encerram no 5º, sem tocar no bloqueio do login. A redefinição de senha pelo administrador zera o bloqueio; o break-glass troca a senha e o 2FA (senha primeiro). |
 | Administrador mal-intencionado redefine o 2FA do dono | Exige reautenticação e fica na auditoria (`auth.mfa.reset` → alerta ao dono). A redefinição só zera o 2FA e encerra as sessões da pessoa — não dá acesso a ninguém; a própria pessoa ativa de novo no próximo login. Ninguém redefine o próprio 2FA pela tela de Usuários (usa Segurança, com reautenticação). |
 | Acesso de outra pessoa às sessões | A lista e o "Encerrar" só mostram e mexem nas sessões **da própria conta** (o id vem da sessão, nunca do formulário sem conferência). |
 | Navegador compartilhado por duas pessoas | Cada pessoa tem o seu registro de aparelho; registro (e alerta) para cada uma na 1ª vez. |

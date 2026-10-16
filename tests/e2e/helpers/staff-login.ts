@@ -24,6 +24,22 @@ export async function freshTotp(secret: string): Promise<string> {
   }
 }
 
+/**
+ * Ativação obrigatória do 2FA pela tela (pessoa nova da equipe com ação crítica — revisão do #69, P-1): lê a chave, confirma com
+ * um código, guarda os códigos de recuperação e segue para o painel. Devolve o segredo de TESTE criado na hora.
+ */
+export async function enrollMfaInUi(page: Page): Promise<string> {
+  await page.waitForURL(/\/admin\/seguranca\/ativar/, { timeout: 120_000 });
+  await page.getByText("Não consegue escanear? Digite a chave").click();
+  const secret = (await page.getByTestId("chave-2fa").innerText()).replace(/\s/g, "");
+  await page.getByLabel("Código de 6 dígitos que aparece no aplicativo").fill(await freshTotp(secret));
+  await page.getByRole("button", { name: "Confirmar e ativar" }).click();
+  await page.getByTestId("codigos-recuperacao").getByLabel("Guardei os 10 códigos em um lugar seguro.").check();
+  await page.getByRole("link", { name: "Continuar" }).click();
+  await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  return secret;
+}
+
 export async function staffLogin(page: Page, who: { email: string; password: string }, opts: { timeout?: number; fresh?: boolean } = {}) {
   const timeout = opts.timeout ?? 120_000;
   const saved = sessions.get(who.email);
@@ -54,11 +70,12 @@ export async function staffLogin(page: Page, who: { email: string; password: str
 }
 
 /**
- * Ação crítica (estorno, Empresa, usuários…): preenche o código do aplicativo em todo campo de reautenticação VISÍVEL. Sem campo
- * (confirmação recente na sessão), não faz nada — e não gasta um passo.
+ * Ação crítica (estorno, preço, Empresa, usuários…): preenche o código do aplicativo em todo campo de reautenticação VISÍVEL e
+ * OBRIGATÓRIO (`data-step-up-required="true"`). Com confirmação recente na sessão o campo aparece como opcional (revisão do #69,
+ * P-8) e o ajudante não faz nada — não gasta um passo. Ações de acesso (`access.*`) pedem sempre. `secret`: o da conta logada.
  */
 export async function fillStepUp(page: Page, secret = E2E_TOTP["admin@infinity.local"]) {
-  const fields = page.locator('input[name="stepUpCode"]:visible');
+  const fields = page.locator('input[name="stepUpCode"][data-step-up-required="true"]:visible');
   const n = await fields.count();
   if (n === 0) return;
   const code = await freshTotp(secret);

@@ -3,6 +3,8 @@ import { requireCurrentUser } from "@/lib/auth";
 import { getPolicies } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Textarea, Button, Badge, Feedback } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { savePolicyAction } from "../empresa/actions";
 
@@ -10,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string; p?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-11): publicar política pede o código
   const sp = await searchParams;
   const policies = await getPolicies(user);
   const atual = policies.find((x) => x.key === sp.p) ?? policies[0];
@@ -31,6 +34,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
           <input type="hidden" name="key" value={atual.key} /><input type="hidden" name="$label" value={atual.label} />
           <label htmlFor="texto-politica" className="sr-only">Texto de {atual.label}</label>
           <Textarea id="texto-politica" name="text" rows={18} defaultValue={atual.value} placeholder="Cole aqui o texto definitivo." />
+          <StepUpField stepUp={su} id="su-politica" />
           <div className="flex flex-wrap items-center gap-3"><Button type="submit">Salvar e publicar</Button>
             {!atual.pending && <Link href={`/institucional/${atual.slug}`} target="_blank" className="text-sm underline">Ver na loja</Link>}</div>
         </form>

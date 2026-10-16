@@ -23,7 +23,7 @@ export const newToken = () => randomBytes(32).toString("base64url");
 export const isTokenShape = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{43}$/.test(s);
 
 export type RevokeReason = "logout" | "idle" | "expired" | "password_changed" | "password_reset" | "deactivated" | "mfa_enrolled" | "mfa_reset"
-  | "user_revoked" | "other_sessions" | "all_sessions";
+  | "user_revoked" | "other_sessions" | "all_sessions" | "step_up_failed";
 
 /** Usuário do painel com a sessão do servidor: o que as páginas, as actions e a reautenticação usam. */
 export type AdminSessionUser = SessionUser & {
@@ -81,7 +81,7 @@ export async function resolveAdminSession(userId: string | null | undefined, ses
   if (!base) return null;
   if (shouldTouch(s.lastSeenAt, now))
     await db.adminSession.updateMany({ where: { id: s.id, revokedAt: null, lastSeenAt: { lte: new Date(now.getTime() - C.session.touchEverySeconds * 1000) } }, data: { lastSeenAt: now } });
-  const mustEnrollMfa = !mfaEnabled && requiresMfa(base.roles);
+  const mustEnrollMfa = !mfaEnabled && requiresMfa(base.permissions);   // revisão do #69 (P-1): pelas permissões de ação crítica
   return { ...base, permissions: mustEnrollMfa ? [] : base.permissions, sessionId: s.id, stepUpAt: s.mfa ? s.stepUpAt : null, mfaEnabled, mustEnrollMfa };
 }
 

@@ -10,7 +10,7 @@ const PROMESSA = /\b(avisa|avisamos|avisaremos|enviamos|envia) (um |o )?(aviso )
 
 describe("textos de segurança sem promessa de e-mail (P-10)", () => {
   it("as ações de acesso do catálogo dizem que fica registrado e que o aviso vem com os alertas", () => {
-    for (const [k, d] of Object.entries(ADMIN_ACTIONS)) {
+    for (const [k, d] of Object.entries(ADMIN_ACTIONS) as [string, { customer: string; operation: string; money: string; undo: string; risk?: string }][]) {
       if (!k.startsWith("access.")) continue;
       for (const t of [d.customer, d.operation, d.money, d.undo, d.risk ?? ""]) expect(t, k).not.toMatch(PROMESSA);
     }
