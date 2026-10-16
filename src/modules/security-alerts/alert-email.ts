@@ -1,0 +1,124 @@
+/**
+ * E-mail dos alertas de segurança (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md §3): PURO. Monta, no layout único da loja, o
+ * resumo de um grupo de eventos da auditoria. NUNCA leva senha, hash, token, código, CPF/CNPJ, IP completo, user-agent cru,
+ * e-mail/telefone/endereço em claro nem texto livre vindo de fora; só máscaras, contagens, papéis e valores de estorno.
+ */
+import { formatBRL } from "@/lib/money";
+import { alertConfig, type AlertKind } from "@config/security-alerts";
+import { renderEmail, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
+import { accountOf, refundCents, type AuditRow } from "./alert-rules";
+import { deviceLabel, maskAccount, maskCompanyValue, maskIp } from "./mask";
+
+const SUBJECT: Record<AlertKind, string> = {
+  login_failures: "Alerta de segurança: tentativas de login erradas no painel",
+  new_device: "Alerta de segurança: login novo no painel",
+  refunds: "Alerta de segurança: estornos fora do normal",
+  payment_anomaly: "Alerta de segurança: atenção no dinheiro (pagamento ou webhook)",
+  role_change: "Alerta de segurança: acesso de usuário do painel mudou",
+  company_change: "Alerta de segurança: dados da empresa mudaram",
+};
+const TITLE: Record<AlertKind, string> = {
+  login_failures: "Tentativas de login erradas no painel", new_device: "Login novo no painel", refunds: "Estornos fora do normal",
+  payment_anomaly: "Atenção no dinheiro (pagamento ou webhook)", role_change: "Acesso de usuário do painel mudou", company_change: "Dados da empresa mudaram",
+};
+const CTA: Record<AlertKind, { label: string; path: string }> = {
+  login_failures: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, new_device: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
+  refunds: { label: "Ver pedidos", path: "/admin/pedidos" }, payment_anomaly: { label: "Abrir o Centro de atenção", path: "/admin/atencao" },
+  role_change: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, company_change: { label: "Ver dados da empresa", path: "/admin/empresa" },
+};
+const IF_NOT_YOU: Record<AlertKind, string> = {
+  login_failures: "Se não foi você ou sua equipe, troque as senhas do painel e confira quem tem acesso.",
+  new_device: "Se não foi você ou sua equipe, troque a senha dessa conta agora e confira quem tem acesso.",
+  refunds: "Se você não reconhece estes estornos, confira quem tem acesso ao painel e os pedidos envolvidos.",
+  payment_anomaly: "Confira cada ocorrência no Centro de atenção antes de preparar ou enviar o pedido.",
+  role_change: "Se não foi você, troque as senhas do painel e confira quem tem acesso.",
+  company_change: "Se não foi você ou alguém da sua equipe, troque as senhas do painel e confira os dados da empresa agora.",
+};
+const FIELD_LABEL: Record<string, string> = {
+  "store.whatsapp_number": "WhatsApp", "store.email": "E-mail de contato", "store.address": "Endereço", "store.pickup_address": "Endereço de retirada",
+  "store.origin_zip": "CEP de origem", "notifications.owner_email": "E-mail de avisos",
+};
+const PAYMENT_LABEL: Record<string, string> = {
+  "payment.webhook.amount_mismatch": "valor do pagamento diferente do esperado", "checkout_session.failed_but_charged": "cobrança aprovada em sessão que falhou",
+  "checkout_charge.orphan": "cobrança sem pedido", "checkout_session.create.unknown": "resultado desconhecido ao criar o pagamento",
+  "refund.provider_amount_divergence": "valor do estorno diferente no provedor de pagamento",
+  "payment.exception.opened.paid_without_stock": "pagamento aprovado sem estoque", "payment.exception.opened.paid_on_cancelled_order": "pagamento recebido em pedido cancelado",
+  "payment.exception.opened.unmatched_provider_payment": "pagamento no provedor sem pedido correspondente",
+};
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "15/10/2026 11:57" no horário de Brasília. */
+export function brt(d: Date): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+
+export type AlertEmailInput = {
+  kind: AlertKind; events: AuditRow[];
+  /** contagem total do grupo (pode ser maior que `events`: o e-mail lista só os mais recentes) */
+  total: number; now: Date; base: string;
+  /** id do usuário do painel → nome (só do cadastro da equipe) */
+  names: Record<string, string>; brand?: EmailBrand;
+  /** destinatário que recebe por ter sido o e-mail ANTERIOR de avisos */
+  previousDestination?: boolean;
+};
+
+export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
+  const { kind } = i;
+  const name = (id: string | null, fallback: string) => (id && i.names[id]) || fallback;
+  const events = [...i.events].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const listed = events.slice(0, alertConfig.maxListed);
+  const total = Math.max(i.total, events.length);
+  const since = events.length ? brt(events[events.length - 1]!.createdAt) : brt(i.now);
+  const blocks: EmailBlock[] = [];
+  const count = total === 1 ? `Houve 1 ocorrência em ${since} (horário de Brasília).` : `Foram ${total} ocorrências desde ${since} (horário de Brasília).`;
+
+  if (kind === "login_failures") {
+    const failed = events.filter((e) => e.action === "auth.login.failed"); const blocked = events.filter((e) => e.action === "auth.login.rate_limited");
+    const accounts = new Map<string, number>(); for (const e of events) { const a = accountOf(e); accounts.set(a, (accounts.get(a) ?? 0) + 1); }
+    const ips = [...new Set(events.map((e) => maskIp(e.ip)))].slice(0, 3);
+    blocks.push({ kind: "p", text: count },
+      { kind: "p", text: `${plural(failed.length, "tentativa errada", "tentativas erradas")} de senha${blocked.length ? `, ${plural(blocked.length, "bloqueio temporário", "bloqueios temporários")} por excesso de tentativas` : ""}.` },
+      { kind: "facts", rows: [{ label: "Contas visadas", value: [...accounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, n]) => `${a === "?" ? "conta não identificada" : maskAccount(a)} (${n})`).join(", ") },
+        { label: "Origem (IP mascarado)", value: ips.join(", ") }] });
+  } else if (kind === "new_device") {
+    blocks.push({ kind: "p", text: count }, { kind: "facts", rows: listed.map((e) => ({ label: brt(e.createdAt),
+      value: `${name(e.actorId, "um usuário do painel")} · ${deviceLabel(e.userAgent)} · ${maskIp(e.ip)}` })) });
+  } else if (kind === "refunds") {
+    const cents = events.map(refundCents).filter((c): c is number => c !== null);
+    const who = [...new Set(events.map((e) => name(e.actorId, "")).filter(Boolean))].slice(0, 3);
+    blocks.push({ kind: "p", text: `${plural(total, "estorno pedido", "estornos pedidos")} no painel desde ${since} (horário de Brasília).` },
+      { kind: "facts", rows: [...(cents.length ? [{ label: "Total estornado", value: formatBRL(cents.reduce((s, c) => s + c, 0)) }, { label: "Maior estorno", value: formatBRL(Math.max(...cents)) }] : []),
+        ...(who.length ? [{ label: "Quem pediu", value: who.join(", ") }] : [])] });
+  } else if (kind === "payment_anomaly") {
+    const by = new Map<string, number>();
+    for (const e of events) { const l = PAYMENT_LABEL[e.action] ?? (e.action.startsWith(alertConfig.paymentExceptionPrefix) ? "exceção de pagamento aberta" : "ocorrência de pagamento"); by.set(l, (by.get(l) ?? 0) + 1); }
+    blocks.push({ kind: "p", text: count }, { kind: "p", text: [...by.entries()].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} × ${l}`).join("\n") });
+  } else if (kind === "role_change") {
+    blocks.push({ kind: "p", text: count }, { kind: "p", text: listed.map((e) => {
+      const who = name(e.actorId, "um usuário do painel"); const after = obj(e.after); const before = obj(e.before);
+      if (e.action === "user.created") return `${brt(e.createdAt)} — ${who} criou o usuário ${typeof after.name === "string" && after.name ? after.name : "novo"} com os papéis ${strs(after.roles).join(", ") || "nenhum"}.`;
+      if (e.action === "user.password.reset") return `${brt(e.createdAt)} — ${who} redefiniu a senha de ${name(e.entityId, "um usuário")}.`;
+      return `${brt(e.createdAt)} — ${who} mudou os papéis de ${name(e.entityId, "um usuário")}: ${strs(before.roles).join(", ") || "nenhum"} → ${strs(after.roles).join(", ") || "nenhum"}.`;
+    }).join("\n") });
+  } else {
+    const actors = [...new Set(listed.map((e) => name(e.actorId, "")).filter(Boolean))];
+    blocks.push({ kind: "p", text: count }, { kind: "facts", rows: listed.map((e) => ({ label: FIELD_LABEL[e.entityId ?? ""] ?? "Dado da empresa",
+      value: `${maskCompanyValue(e.entityId ?? "", obj(e.before).value)} → ${maskCompanyValue(e.entityId ?? "", obj(e.after).value)}` })) },
+      ...(actors.length ? [{ kind: "p", text: `Quem alterou: ${actors.join(", ")}.` } as EmailBlock] : []));
+  }
+  // tipos com lista (aparelho, papéis, Empresa): o que passou do limite listado; tipos resumidos (login, estorno, dinheiro): o que
+  // ficou fora da contagem detalhada (varredura limitada pelo teto de linhas)
+  const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change";
+  const rest = total - (itemized ? listed.length : events.length);
+  if (rest > 0) blocks.push({ kind: "p", text: `… e mais ${rest} ocorrências (veja o histórico no painel).` });
+  if (i.previousDestination) blocks.push({ kind: "note", text: "Você recebe este aviso porque este era o e-mail de avisos da loja antes da mudança." });
+  blocks.push({ kind: "note", text: `Este aviso é só informativo: nada foi bloqueado nem alterado por ele. ${IF_NOT_YOU[kind]}` });
+  const cta = CTA[kind];
+  return renderEmail({ subject: SUBJECT[kind], title: TITLE[kind], brand: i.brand, blocks, cta: { label: cta.label, href: `${i.base.replace(/\/$/, "")}${cta.path}` },
+    footer: "Infinity Technology — aviso automático de segurança para a loja." });
+}

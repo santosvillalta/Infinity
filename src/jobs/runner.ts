@@ -12,6 +12,7 @@ import { run as pollPayments } from "./poll-payments";
 import { run as expireQuotes } from "./expire-quotes";
 import { run as reconcileRefunds } from "./reconcile-refunds";
 import { run as checkoutPro } from "./checkout-pro";
+import { run as securityAlerts } from "./security-alerts";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -37,6 +38,9 @@ export const JOBS: JobDef[] = [
   // R-88: tentativas erradas de código com mais de 2 dias (a janela do teto é de 24 h; só o HMAC do e-mail); R-99: senha de
   // cadastro vencida
   { name: "purge-access-code-failures", lockKey: 22_010, everySeconds: 86_400, run: () => purgeAccessCodeFailures() },
+  // R-23: alertas de segurança ao dono (login errado, aparelho novo, estorno, dinheiro, papéis, dados da Empresa). SÓ LÊ a auditoria
+  // e enfileira avisos; sem e-mail do dono, não faz nada (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
+  { name: "security-alerts", lockKey: 22_020, everySeconds: 60, run: securityAlerts },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {
