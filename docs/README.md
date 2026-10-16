@@ -43,6 +43,7 @@
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
+| | [`UIUX_FINANCEIRO_CUSTOS.md`](03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md) | Financeiro e Custos no visual do painel (sem regra de dinheiro nova; soma do frete cobrado; leitura de Custos em serviço): impacto, falhas e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |
@@ -75,6 +76,7 @@
 | | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): NF-e automática (Etapa 27); integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
 | **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
+| | [`HANDOFF_COORDENACAO.md`](08-historico/coordenacao/HANDOFF_COORDENACAO.md) · [`lista-aprovacoes.md`](08-historico/coordenacao/lista-aprovacoes.md) · [`HANDOFF_UIUX.md`](08-historico/coordenacao/HANDOFF_UIUX.md) · [`HANDOFF_UIUX_2.md`](08-historico/coordenacao/HANDOFF_UIUX_2.md) · [`HANDOFF_UIUX_EMAILS_ACHADOS.md`](08-historico/coordenacao/HANDOFF_UIUX_EMAILS_ACHADOS.md) · [`HANDOFF_ARQUITETO_2.md`](08-historico/coordenacao/HANDOFF_ARQUITETO_2.md) · [`impacto-acoes.md`](08-historico/coordenacao/impacto-acoes.md) | **Coordenação, 11 a 16/10/2026** (sanitizado: sem ids de sessão, links de artefatos nem caminhos locais): diário da coordenação, "sim" do dono, handoffs da UI/UX e do Arquiteto e o levantamento do painel de impacto | histórico (consulta) |
 | **Operacional** | [`rollback/`](rollback/) | scripts de reversão de migration (usados por testes; não mover) | vivo |
 | | [`evidence/`](evidence/) | evidências versionadas (logs sanitizados, antes/depois) | registro |
 
