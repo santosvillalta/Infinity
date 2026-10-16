@@ -63,7 +63,9 @@ da janela entra no e-mail da janela seguinte.
 ## 5. Impacto
 - **Código:** módulo novo `src/modules/security-alerts/` (regras puras, montagem do e-mail, serviço de varredura),
   `config/security-alerts.ts` (janelas e limites), job `src/jobs/security-alerts.ts` + linha em `runner.ts`,
-  ramo `alert_*` em `notifications/deliveries.service.ts`, item `ALERTS_DESTINATION` em `ops/readiness.ts`.
+  ramo `alert_*` em `notifications/deliveries.service.ts`, item `ALERTS_DESTINATION` em `ops/readiness.ts`, e
+  `scripts/dev/alert-previews.ts` (monta os 8 alertas de exemplo para as capturas). Trava do job: `22_020` (a do `runner`);
+  trava da varredura em si: `22_021` (pedida de dentro do job, por isso outra chave).
 - **Sem migration, sem mudança em login/estorno/pagamento/usuários/configurações, sem tela nova.**
 - **Limite de estorno configurável:** chave opcional `alerts.refund_limit_cents` na tabela `settings` (sem chave = R$ 1.000,00).
   A tela para editar fica para depois que o #64 (que mexe na tela Empresa) entrar.
