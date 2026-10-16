@@ -38,7 +38,8 @@
     (Se a regra deveria ser "a mais barata", é decisão do dono e um PR de frete, não deste.)
   - Antes: "Frete grátis **acima de**". O código usa `subtotal >= valor` ("a partir de"). Agora: "Frete grátis **a partir de**".
 - **A tabela é reserva do Melhor Envio:** `shipping.service` só consulta a tabela quando o Melhor Envio não está configurado,
-  falha ou não responde (`internal_table` é pulada se o Melhor Envio devolveu opções). O texto diz isso, sem prometer o contrário.
+  falha, não responde **ou não devolve opção para o CEP** (`internal_table` é pulada só se o Melhor Envio devolveu opções). O texto
+  diz isso, sem prometer o contrário (precisado na rodada da revisão, §7).
 
 ## 4. Falhas e cenários
 | Cenário | Como fica |
@@ -64,3 +65,48 @@ Reverter o PR. Não há migration, dado, configuração nem rota nova; o frete c
   procuram por trecho.
 - Os testes de ponta a ponta existentes (`fluxos-criticos`: "frete: testar CEP coberto e não coberto") continuam valendo e rodam no CI.
 - Evidência: `docs/evidence/frete-mais-facil/`. Capturas antes/depois (computador e celular) em `coordenacao\capturas\frete\`.
+
+## 7. Rodada da revisão independente (`a1337e7`: **APROVADO PARA AVANÇAR**, com ajustes de texto e tela)
+> Escrito **antes** do código. A revisão conferiu cada frase de ajuda contra o código do frete e achou textos que ficavam
+> imprecisos (B-2, B-3), uma contradição na mesma tela (B-1) e dois detalhes de tela (B-4, B-5). Nenhuma regra de frete muda.
+
+- **B-1 — o painel de impacto contradizia o campo.** O painel de `shipping.free_above` (`config/admin-actions.ts`, texto do #59)
+  dizia "Pedidos **acima** do valor informado saem com frete grátis", logo acima do campo "Frete grátis **a partir de**". O
+  código usa `subtotal >= valor`. Muda **só uma frase**: "Pedidos **a partir do** valor informado saem com frete grátis; tabela
+  desligada deixa de ser oferecida." (o resto da linha do catálogo, e o arquivo, ficam como estão: o #68 e o #70 também o tocam).
+- **B-2 — o CEP de origem é pré-requisito de TUDO, não só do Melhor Envio.** `quoteShipping` devolve "CEP de origem ainda não
+  configurado pela loja" **antes de consultar qualquer opção**: sem a origem, nem a tabela nem a retirada são oferecidas, e a compra
+  fica bloqueada (lado seguro: nada vira grátis; a prontidão já acusa "CEP de origem ausente"). A ajuda do campo, a seção 2 e o
+  LEIA-ME passam a dizer isso, e a seção 1 mostra um **aviso fixo enquanto o CEP de origem estiver vazio**.
+- **B-3 — quando a tabela entra, com precisão.** O código pula a tabela **somente se o Melhor Envio devolveu opções**
+  (`options.some(providerId === "melhorenvio")`). Ela entra quando o Melhor Envio **não está configurado, não responde ou não devolve
+  opção para aquele CEP**. O texto diz isso. E o **frete grátis** é da tabela: só vale quando a tabela é usada; com o Melhor Envio
+  cotando, o "frete grátis a partir de" não se aplica. A ajuda do campo diz isso. Também diz que a tabela usa o CEP de origem e o
+  peso dos produtos.
+- **B-4 — "Ver todos"** levava à lista geral de produtos, sem filtro: o rótulo prometia mais do que entrega. Vira **"Ver produtos"**.
+- **B-5 — o seletor "Produto" do "Testar frete" aparecia cortado no computador** ("— informar pacote manua"), já era assim antes.
+  O campo ganha o dobro da largura a partir de 1024 px (a grade passa de 4 para 5 colunas, e o produto ocupa 2). Só layout.
+- **Fica como dívida registrada aqui** (sem `RISK_REGISTER`, para não conflitar com o #63):
+  - **B-6** a ajuda longa entra no **nome acessível** do campo, porque `FieldLabel` é um `<label>` que envolve o campo (padrão de
+    todo o painel). Pede `aria-describedby` no componente compartilhado e a conferência dos testes de ponta a ponta que procuram
+    nomes por trecho: fora do escopo de uma página só.
+  - **B-7** (anterior a este PR) a página importa `db` e lê `db.productOffer.findMany` direto, contra "UI não acessa Prisma": levar
+    a lista de ofertas para um serviço.
+  - **B-8** os testes desta página leem o código da tela: provam presença de frases, ordem, campos e ações, **não** a verdade da frase
+    contra o provedor (por isso B-2 e B-3 passaram). Um teste que cote com origem vazia e confira "nem a tabela nem a retirada" é a
+    prova de verdade; fica para quando houver um teste de banco de frete na mão.
+
+**Falhas e cenários desta rodada**
+| Cenário | Como fica |
+|---|---|
+| CEP de origem vazio | Aviso fixo na seção 1: "sem ele nenhuma opção de frete (nem a tabela, nem a retirada) é calculada e a compra fica bloqueada" |
+| Melhor Envio configurado, mas sem opção para um CEP | A tabela entra (se estiver ligada); o texto diz que a tabela é usada também nesse caso |
+| Melhor Envio cota o CEP | A tabela não é usada; o frete grátis da tabela não se aplica (a ajuda diz) |
+| Muitos produtos sem medidas | "Ver produtos" abre a lista geral (o aviso lista até 5 com link) |
+| Celular | O seletor continua em coluna única, sem corte |
+
+**Rollback:** reverter os commits da rodada. Só texto, layout e uma frase do catálogo de impacto; sem migration, dado, regra nem rota.
+
+**Testes desta rodada** (escritos antes), em `frete-page.test.ts`: as frases novas de B-2 e B-3 (e o aviso quando falta a origem), a
+frase antiga da tabela trocada, "Ver produtos", o layout do seletor (5 colunas, 2 para o produto), e a frase do catálogo de impacto
+("a partir do valor", nunca "acima do valor"). A trava dos nomes que o teste de ponta a ponta procura continua valendo.

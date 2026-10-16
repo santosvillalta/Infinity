@@ -26,7 +26,7 @@ describe("Frete — a ordem em que as coisas acontecem", () => {
   it("a tabela própria é opcional e diz que quem usa o Melhor Envio não precisa dela; e é a reserva (só entra se o Melhor Envio falha)", () => {
     expect(page).toMatch(/\(opcional\)/);
     expect(page).toContain("Usa o Melhor Envio? Então não precisa desta tabela.");
-    expect(page).toMatch(/só entra no checkout quando o Melhor Envio não está configurado ou não responde/);
+    expect(page).toMatch(/só entra no checkout quando o Melhor Envio não está configurado, não responde ou não devolve opção para o CEP/);   // B-3: o código só pula a tabela se o Melhor Envio devolveu opções
   });
   it("o produto sem peso/medidas aparece na seção do Melhor Envio (e não só no teste), com link para cada um", () => {
     const me = page.slice(pos("2. Melhor Envio"), pos("3. Tabela própria"));
@@ -99,5 +99,36 @@ describe("Frete — não atrapalhar os testes de ponta a ponta (eles procuram os
   it("o botão e o resumo que o teste clica continuam com o mesmo nome", () => {
     expect(teste).toContain('"Testar frete"');
     expect(teste).toContain("Ou informe o pacote manualmente");
+  });
+});
+
+describe("Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5)", () => {
+  const catalogo = readFileSync("config/admin-actions.ts", "utf8");
+  const linhaFreeAbove = catalogo.split("\n").findIndex((l) => l.includes('"shipping.free_above"'));
+  const textoFreeAbove = catalogo.split("\n").slice(linhaFreeAbove, linhaFreeAbove + 3).join("\n");
+  it("B-1: o painel de impacto do frete grátis diz 'a partir do valor' (o código usa >=), como o campo da tela — nunca 'acima do valor'", () => {
+    expect(linhaFreeAbove).toBeGreaterThanOrEqual(0);
+    expect(textoFreeAbove).toContain("Pedidos a partir do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.");
+    expect(textoFreeAbove).not.toMatch(/acima do valor/);
+    expect(page).toMatch(/Frete grátis a partir de \(R\$\)/);
+  });
+  it("B-2: o CEP de origem é pré-requisito de TUDO (nem a tabela nem a retirada sem ele), na ajuda do campo, na seção 2 e num aviso fixo quando está vazio", () => {
+    expect(page).toMatch(/sem ele nenhuma opção de frete \(nem a tabela, nem a retirada\) é calculada/);
+    expect(page).not.toMatch(/sem ele o Melhor Envio não consegue calcular o frete/);   // a frase imprecisa
+    expect(page).toMatch(/!s\.originZip && <Feedback kind="warning"/);
+    expect(page).toMatch(/desde que o CEP de origem esteja preenchido/);
+  });
+  it("B-3: a tabela entra quando o Melhor Envio não está configurado, não responde OU não devolve opção para o CEP; o frete grátis é da tabela e só vale quando ela é usada", () => {
+    expect(page).toMatch(/não devolve opção para o CEP/);
+    expect(page).toMatch(/se o Melhor Envio cotar o CEP, a tabela não é usada/);
+    expect(page).toMatch(/A tabela também usa o CEP de origem e o peso dos produtos/);
+  });
+  it("B-4: o link do aviso de produtos sem medidas diz 'Ver produtos' (leva à lista geral), não 'Ver todos'", () => {
+    expect(page).toMatch(/>Ver produtos<\/Link>/);
+    expect(page).not.toMatch(/Ver todos/);
+  });
+  it("B-5: no computador o campo do produto ocupa duas colunas (cinco no total): o seletor não corta '— informar pacote manualmente'", () => {
+    expect(teste).toContain("lg:grid-cols-5");
+    expect(teste).toMatch(/<FieldLabel label="Produto"[^>]*className="lg:col-span-2"/);
   });
 });
