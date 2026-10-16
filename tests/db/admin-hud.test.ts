@@ -74,8 +74,9 @@ describe("Etapa 23A — navegação", () => {
     const dir = "src/app/(admin)/admin";
     const rotas = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => `/admin/${d.name}`);
     for (const rota of rotas) {
-      // login é público; trocar-senha exige só identidade (o usuário provisório não tem nenhuma permissão por definição)
-      if (rota === "/admin/login" || rota === "/admin/trocar-senha") continue;
+      // login é público; trocar-senha exige só identidade (o usuário provisório não tem nenhuma permissão por definição);
+      // seguranca (B1 — R-02) também: quem ainda não ativou o 2FA obrigatório fica SEM permissões e precisa chegar à ativação
+      if (rota === "/admin/login" || rota === "/admin/trocar-senha" || rota === "/admin/seguranca") continue;
       expect(permissionForAdminPath(rota), `${rota} sem permissão no mapa de rotas`).toBeTruthy();
       expect(permissionForAdminPath(`${rota}/algum-id`), `${rota}/:id sem permissão`).toBeTruthy();
     }

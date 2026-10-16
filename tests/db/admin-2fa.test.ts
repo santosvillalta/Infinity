@@ -96,11 +96,11 @@ describe("1º acesso e ativação obrigatória do administrador", () => {
     expect(u.mfaEnabled).toBe(false);
   });
 
-  it("papel sem 2FA obrigatório (Financeiro), sem 2FA: entra com as permissões do papel", async () => {
+  it("revisão do #69 (P-1): Financeiro sem 2FA também cai na ativação obrigatória, SEM permissões (estorno é ação crítica)", async () => {
     const s = await loginNoMfa("financeiro@exemplo.com");
     const u = await sessionUser(s.userId, s.sessionId);
-    expect(u.mustEnrollMfa).toBe(false);
-    expect(u.permissions).toContain("refunds.execute");
+    expect(u.mustEnrollMfa).toBe(true);
+    expect(u.permissions).toEqual([]);
     expect(u.mfaEnabled).toBe(false);
   });
 
@@ -326,44 +326,45 @@ describe("reautenticação (ações críticas)", () => {
   it("fresca (até 5 min do código) passa sem código; vencida exige o código; o código certo renova", async () => {
     const s = await loginMfa(ADMIN_EMAIL, secrets.admin);
     const u = await sessionUser(s.userId, s.sessionId, s.now);
-    await expect(requireStepUp(u, null, at(s.now, 4 * 60_000))).resolves.toBeUndefined();
+    await expect(requireStepUp(u, null, "refund.execute", at(s.now, 4 * 60_000))).resolves.toBeUndefined();
     const depois = at(s.now, 6 * 60_000);
     const u2 = await sessionUser(s.userId, s.sessionId, depois);
-    await expect(requireStepUp(u2, null, depois)).rejects.toBeInstanceOf(StepUpError);
-    await expect(requireStepUp(u2, "", depois)).rejects.toThrow(/código/i);
+    await expect(requireStepUp(u2, null, "refund.execute", depois)).rejects.toBeInstanceOf(StepUpError);
+    await expect(requireStepUp(u2, "", "refund.execute", depois)).rejects.toThrow(/código/i);
     k += 12;                                                             // passo novo, depois do usado no login
     const agora = tick();
     const u3 = await sessionUser(s.userId, s.sessionId, agora);
-    await expect(requireStepUp(u3, totpCode(secrets.admin, agora.getTime()), agora)).resolves.toBeUndefined();
+    await expect(requireStepUp(u3, totpCode(secrets.admin, agora.getTime()), "refund.execute", agora)).resolves.toBeUndefined();
     expect((await db.adminSession.findUniqueOrThrow({ where: { id: s.sessionId } })).stepUpAt?.getTime()).toBe(agora.getTime());
   });
 
-  it("código errado recusa e conta para o bloqueio; código de recuperação NÃO serve para reautenticar", async () => {
+  it("código errado recusa e conta POR SESSÃO (revisão do #69, P-5: não no bloqueio do login); código de recuperação NÃO serve para reautenticar", async () => {
     const s = await loginMfa(ADMIN_EMAIL, secrets.admin);
     const depois = at(s.now, 10 * 60_000);
     const u = await sessionUser(s.userId, s.sessionId, depois);
     const certo = totpCode(secrets.admin, depois.getTime());
-    await expect(requireStepUp(u, String((Number(certo) + 3) % 1_000_000).padStart(6, "0"), depois)).rejects.toThrow(/código/i);
-    expect((await db.user.findUniqueOrThrow({ where: { id: adminId } })).mfaFailedCount).toBe(1);
-    await expect(requireStepUp(u, recovery.admin[0], depois)).rejects.toThrow(/código/i);
+    await expect(requireStepUp(u, String((Number(certo) + 3) % 1_000_000).padStart(6, "0"), "refund.execute", depois)).rejects.toThrow(/código/i);
+    expect((await db.user.findUniqueOrThrow({ where: { id: adminId } })).mfaFailedCount).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "auth.stepup.failed", entityId: s.sessionId } })).toBe(1);
+    await expect(requireStepUp(u, recovery.admin[0], "refund.execute", depois)).rejects.toThrow(/código/i);
     expect(await db.adminRecoveryCode.count({ where: { userId: adminId, usedAt: { not: null } } })).toBe(0);
     await db.user.update({ where: { id: adminId }, data: { mfaFailedCount: 0 } });
   });
 
-  it("sem 2FA ativo: recusa com a orientação de ativar (Financeiro tentando estornar)", async () => {
+  it("sem 2FA ativo (Financeiro tentando estornar): a sessão não tem permissões — recusa pela permissão, antes do código (P-1/B-7)", async () => {
     const fin = await loginNoMfa("financeiro@exemplo.com");
     const u = await sessionUser(fin.userId, fin.sessionId);
-    await expect(requireStepUp(u, "123456")).rejects.toThrow(/ative a verificação em duas etapas/i);
+    await expect(requireStepUp(u, "123456", "refund.execute")).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("usuário sem sessão do painel (montado à mão) nunca passa", async () => {
     const u = (await loadSessionUser(adminId))!;
-    await expect(requireStepUp(u, totpCode(secrets.admin, Date.now()))).rejects.toBeInstanceOf(StepUpError);
+    await expect(requireStepUp(u, totpCode(secrets.admin, Date.now()), "refund.execute")).rejects.toBeInstanceOf(StepUpError);
   });
 });
 
 describe("redefinir o 2FA de outra pessoa e break-glass", () => {
-  it("administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele, audita e avisa; nunca o próprio; sem users.write, recusado", async () => {
+  it("administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele e audita (o aviso por e-mail é dos alertas); nunca o próprio; sem users.write, recusado", async () => {
     const s2 = await loginNoMfa("admin2@exemplo.com");
     const { secret } = await enroll(s2.userId, s2.sessionId);
     const sessaoDele = await loginMfa("admin2@exemplo.com", secret);
@@ -384,9 +385,10 @@ describe("redefinir o 2FA de outra pessoa e break-glass", () => {
     expect((await sessionUser(de.userId, de.sessionId)).mustEnrollMfa).toBe(true);
   });
 
-  it("break-glass (servidor): apaga o 2FA de um e-mail, encerra as sessões e audita como sistema com o nome de quem fez", async () => {
+  it("break-glass (servidor): apaga o 2FA de um e-mail, troca a senha (P-5), encerra as sessões e audita como sistema com o nome de quem fez", async () => {
     const s = await loginMfa(ADMIN_EMAIL, secrets.admin);
-    await breakGlassResetMfa(ADMIN_EMAIL, "Eduardo (dono) — celular perdido");
+    const { temporaryPassword } = await breakGlassResetMfa(ADMIN_EMAIL, "Eduardo (dono) — celular perdido");
+    expect(temporaryPassword.length).toBeGreaterThanOrEqual(12);
     expect((await db.user.findUniqueOrThrow({ where: { id: adminId } })).totpEnabledAt).toBeNull();
     expect(await resolveAdminSession(s.userId, s.sessionId, tick())).toBeNull();
     const a = await db.auditLog.findFirstOrThrow({ where: { action: "auth.mfa.reset_breakglass", entityId: adminId } });
@@ -394,18 +396,20 @@ describe("redefinir o 2FA de outra pessoa e break-glass", () => {
     expect(JSON.stringify(a.after)).toContain("Eduardo (dono)");
     await expect(breakGlassResetMfa("ninguem@exemplo.com", "x y z")).rejects.toThrow(/não encontrad/i);
     await expect(breakGlassResetMfa(ADMIN_EMAIL, "")).rejects.toThrow(/quem/i);
+    // o resto do arquivo entra com a senha de teste de novo (a provisória do break-glass é só deste cenário)
+    await db.user.update({ where: { id: adminId }, data: { passwordHash: await hashPassword(SENHA), mustChangePassword: false } });
   });
 });
 
 describe("prontidão: trava ADMIN_MFA", () => {
-  it("BLOQUEADO com administrador ativo sem 2FA; PRONTO quando todos ativaram; administrador desativado não conta", async () => {
+  it("BLOQUEADO com alguém da equipe com ação crítica sem 2FA (revisão do #69, P-1); PRONTO quando todos ativaram; desativado não conta", async () => {
     const check = async () => (await runReadiness({ ...process.env, NODE_ENV: "test" } as never)).checks.find((c) => c.id === "ADMIN_MFA");
     const inativo = await staff("admin-inativo@exemplo.com", "admin");
     await db.user.update({ where: { id: inativo }, data: { isActive: false } });
     const c1 = await check();
     expect(c1).toMatchObject({ status: "BLOCKED", ref: "R-02" });
-    expect(c1?.detail).toMatch(/2 administrador/);                        // admin (break-glass) e admin2 (redefinido)
-    for (const email of [ADMIN_EMAIL, "admin2@exemplo.com"]) { const s = await loginNoMfa(email); await enroll(s.userId, s.sessionId); }
+    expect(c1?.detail).toMatch(/4 pessoa/);                              // admin (break-glass), admin2 (redefinido), financeiro e estoque
+    for (const email of [ADMIN_EMAIL, "admin2@exemplo.com", "financeiro@exemplo.com", "estoque@exemplo.com"]) { const s = await loginNoMfa(email); await enroll(s.userId, s.sessionId); }
     expect((await check())?.status).toBe("READY");
     expect((await db.user.findUniqueOrThrow({ where: { email: "admin-inativo@exemplo.com" } })).totpEnabledAt).toBeNull();
   });
