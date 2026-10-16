@@ -35,6 +35,9 @@ async function main() {
   const atendimentoRole = await db.role.findUniqueOrThrow({ where: { code: "atendimento" } });
   const at = await db.user.create({ data: { email: E2E_STAFF.atendimento.email, name: "Atendimento (teste)", passwordHash: await hash(E2E_STAFF.atendimento.password), isActive: true } });
   await db.userRole.create({ data: { userId: at.id, roleId: atendimentoRole.id } });
+  // B1 (R-121): conta da prova de sessão (tests/e2e/admin-sessao.spec.ts troca a senha dela)
+  const se = await db.user.create({ data: { email: E2E_STAFF.sessao.email, name: "Prova de sessão (teste)", passwordHash: await hash(E2E_STAFF.sessao.password), isActive: true } });
+  await db.userRole.create({ data: { userId: se.id, roleId: atendimentoRole.id } });
   console.log("banco E2E pronto");
   await db.$disconnect();
 }

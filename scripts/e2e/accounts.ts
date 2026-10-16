@@ -7,6 +7,8 @@ export const E2E_STAFF = {
   estoque: { email: "estoque@e2e.local", password: "e2e-estoque-123" },
   // 26C.3: papel Atendimento (decide pós-venda, NUNCA executa/verifica estorno) — prova de RBAC na tela
   atendimento: { email: "atendimento@e2e.local", password: "e2e-atendimento-123" },
+  // B1 (R-121): pessoa da prova de sessão — troca a PRÓPRIA senha no teste (por isso é só dela; papel Atendimento)
+  sessao: { email: "sessao@e2e.local", password: "e2e-sessao-123456" },
 } as const;
 
 /** Senhas FICTÍCIAS das contas de teste (só bancos `_test`; nunca usadas fora da prévia/E2E). Sem efeitos ao importar. */
