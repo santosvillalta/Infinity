@@ -8,8 +8,9 @@
 
 ## Referência
 > SHA e CI de cada PR aberto ficam na página do PR (envelhecem rápido aqui); este arquivo guarda decisões, ordem e ações.
-- **16/10/2026 (~9h30 de Brasília): `main` = `a18a5d7`** — #61 (lembrete de pagamento: um e-mail ~10 min antes de a reserva
-  vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo). **Migrations na `main`: 41** (a
+- **16/10/2026 (manhã): `main` = `830aa77`** — #67 (nota fiscal emitida à mão no lançamento: a trava `FISCAL` da prontidão aceita a
+  declaração com data + responsável; R-39 CRITICAL → HIGH) sobre `a18a5d7`, o #61 (lembrete de pagamento: um e-mail ~10 min antes de a
+  reserva vencer, só sem cobrança em andamento; o worker passa a abrir por nome exato de arquivo). **Migrations na `main`: 41** (a
   última, `20261028160000_quote_accepted_snapshot`; as novas dos PRs abertos começam em `20261028170000`). Antes: `2f7b49b` (#59,
   painel de impacto em toda ação sensível), `def5eab` (#60, erro do formulário à vista do botão), `f40dc78` (#58, "Entrar com o
   Google" para clientes, chave desligada por padrão).
@@ -18,8 +19,8 @@
   visual do dono quando há tela). Cada "sim" do dono e a decisão de negócio ficaram em
   [`lista-aprovacoes.md`](../08-historico/coordenacao/lista-aprovacoes.md).
 - **Veredito de lançamento em 16/10: continua NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)):
-  falta a homologação real do Mercado Pago (R-06), a configuração de produção (domínio com HTTPS, e-mail real, proxy) e a
-  declaração fiscal da nota emitida à mão (decisão do dono de 15/10; PR #67, aberto). O que mudou desde 10/10 foi o código: os
+  falta a homologação real do Mercado Pago (R-06), a configuração de produção (domínio com HTTPS, e-mail real, proxy) e o dono
+  declarar a nota emitida à mão na prontidão (decisão de 15/10; a trava `FISCAL` já a aceita desde o #67). O que mudou desde 10/10 foi o código: os
   bloqueios de produção (R-83 a R-86) já estão na `main`.
 - **Documentos de trabalho da coordenação** (diário de 11 a 16/10, aprovações do dono, handoffs da UI/UX e do Arquiteto,
   levantamento do painel de impacto) foram versionados, sem dado sensível, em
@@ -63,10 +64,9 @@
 - CI real verde no conteúdo do `main` (run 36517492741, commit `cf3bc21`, `ubuntu-latest`): migrations 21/21, typecheck,
   lint (0 erros; 1 aviso conhecido — R-32), Vitest 91 arquivos / 988 testes, build, E2E `main` 98 passados + 3 pulados por
   desenho, E2E `endereco` 6/6, nenhuma integração externa real, 0 `ECONNRESET`, 0 #418.
-- Veredito de lançamento: **NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)): fluxo fiscal
-  inexistente (gate `G-FISCAL`, R-39) + `pnpm ops:readiness` BLOCKED (configuração de produção e `PAYMENT_HOMOLOGATION`).
-  Observação (16/10): a trava `FISCAL` da prontidão já existe desde o #33 (R-83) e bloqueia produção sem fiscal; a decisão de 15/10
-  (nota emitida à mão) muda o que ela aceita — ajuste do Arquiteto no PR #67, ainda aberto.
+- Veredito de lançamento: **NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)): nota fiscal
+  emitida à mão ainda sem a declaração (gate `G-FISCAL`, R-39 — decisão do dono de 15/10/2026, sem confirmação do Sebrae; NF-e
+  automática é pós-lançamento) + `pnpm ops:readiness` BLOCKED (configuração de produção e `PAYMENT_HOMOLOGATION`).
 
 ## CONCLUÍDO
 | Bloco | O que entregou | Onde |
@@ -97,13 +97,14 @@
 | UI/UX | 14 mudanças da prévia (#29); recomendações (#41); fotos nos pedidos do painel e da conta e "próxima ação" no topo do pedido (#40, #54); atalhos de período (#56); datas no dia de Brasília (#42); erro do formulário à vista do botão (#60) | PRs #29, #40, #41, #42, #54, #56, #60 — `UIUX_*.md` |
 | "Entrar com o Google" (clientes) | OIDC com PKCE, `state` e `nonce`; chave desligada por padrão; fecha o R-106(c); R-116 | PR #58 — `LOGIN_GOOGLE.md` |
 | Painel de impacto (pedido do dono) | toda ação sensível do painel mostra, antes de confirmar, o que muda para o cliente, a operação e o dinheiro; registro único `ADMIN_ACTIONS`/`ACTION_IMPACT` com teste que cobre toda ação nova | PR #59 — `PAINEL_IMPACTO_ACOES.md` |
+| Nota fiscal emitida à mão no lançamento (decisão do dono, 15/10) | a trava `FISCAL` da prontidão aceita a declaração (`FISCAL_MANUAL_INVOICE_DECLARED_AT` e `_BY`: data + responsável); R-39 CRITICAL → HIGH; a NF-e automática (Etapa 27) vira pós-lançamento | PR #67 — `NF_EMITIDA_A_MAO.md` |
 | Lembrete de pagamento (decisão do dono, 12/10, opção "A") | um e-mail ~10 min antes de a reserva vencer, só sem cobrança em andamento; R-119 | PR #61 — `LEMBRETE_PAGAMENTO.md` |
 | CI em runner próprio opcional | `CI_RUNNER`: o CI pode rodar no computador do dono (precisa do Docker aberto) | PR #39 — `CI_LOCAL.md` |
 
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
 |---|---|---|
-| **Fiscal / NF-e** (R-39) | **não existe emissão fiscal automática**. Decisão do dono (15/10): lançar com a **nota fiscal emitida à mão**, sob pedido do cliente e sempre para comprador CNPJ; a NF-e automática (Etapa 27) vira pós-lançamento. É decisão do dono, **sem confirmação do Sebrae**. A trava `FISCAL` da prontidão e o R-39 são ajustados pelo Arquiteto no PR #67 (aberto); aqui só se cita | PR #67, depois [`NEXT_STEPS.md`](NEXT_STEPS.md). A pergunta ao Sebrae sobre o momento do estorno no arrependimento segue aberta (vale F=2: estorno quando o produto voltar) |
+| **Fiscal / NF-e** (R-39, HIGH) | **não existe emissão fiscal automática**. Decisão do dono (15/10): lançar com a **nota fiscal emitida à mão**, sob pedido do cliente e sempre para comprador CNPJ; a NF-e automática (Etapa 27) vira pós-lançamento. É decisão do dono, **sem confirmação do Sebrae**. A trava `FISCAL` da prontidão aceita a declaração (data + responsável) e o R-39 foi para HIGH (#67, integrado); o dono acompanha o limite do MEI | o dono declarar a decisão na prontidão antes de lançar ([`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md)); endurecer o formato da declaração (pendente da revisão do #67, PR próprio). A pergunta ao Sebrae sobre o momento do estorno no arrependimento segue aberta (vale F=2: estorno quando o produto voltar) |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED); o Checkout Pro é a única forma de pagamento | o dono roda o teste local com contas de TESTE ([`RODAR_LOCAL.md`](RODAR_LOCAL.md)); a homologação real exige domínio público com HTTPS |
 | R-37, R-40 | R-37 **corrigido no código e integrado** (pendente só o que depende de R-06, inclusive o tratamento de cobrança `unknown` permanente). R-40: a validade do pagamento é a reserva + 30 min e a reserva não é estendida → pagamento tardio possível (realoca ou abre exceção visível) | homologação (R-06, K2/H-04) |
 | R-01 | código pronto; falta configurar o proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
@@ -131,9 +132,8 @@ conteúdo em blocos do layout (o #68 retirou a porta de HTML cru `extra`); o #70
 
 | Ordem | PR | O que é | Falta antes do merge |
 |---|---|---|---|
-| feito | #31 a #61 | tudo o que está em "CONCLUÍDO" | — |
-| a definir pela coordenação | #67 | **nota fiscal emitida à mão** no lançamento: a trava `FISCAL` da prontidão aceita a declaração (data + responsável); R-39 CRITICAL → HIGH; Etapa 27 vira pós-lançamento | revisão APROVADO COM RISCO RESIDUAL (pendente registrado: endurecer o formato da declaração, em PR próprio); "sim" visual do dono já registrado ("O sim, Pronto"); falta o CI |
-| | #66 | skill `infinity-security-review` (revisão de segurança com cabeça de atacante) | revisão aprovada para avançar; falta o CI |
+| feito | #31 a #61 e #67 | tudo o que está em "CONCLUÍDO" (o #67, nota fiscal à mão, entrou em `830aa77`) | — |
+| a definir pela coordenação | #66 | skill `infinity-security-review` (revisão de segurança com cabeça de atacante) | revisão aprovada para avançar; falta o CI |
 | | #65 | skills `infinity-secure-change`, `infinity-coordination`, `infinity-windows-dev` | conferência da correção da revisão; CI |
 | | #68 | e-mails com a identidade da Infinity: um layout só para todos os e-mails da loja; o lembrete do #61 também migrou; e-mails de estorno sem contatos de Empresa (R-121) | revisão do delta e CI; **"sim" visual do dono** (capturas em galeria) |
 | | #62 | "Falar com o cliente" parte 1 (orçamento e pedido): conversa iniciada pela loja, e-mail sem o texto, acesso pelo código (R-120) | CORREÇÃO OBRIGATÓRIA M-1 (conversa presa ao cliente da época), M-2 (rollback expõe conversas), M-3 (equipe iniciando contato é vetor de golpe) → Arquiteto; CI; "sim" visual |
@@ -189,15 +189,15 @@ Cada "sim" visual (A a O) está registrado como comentário no PR correspondente
   (R-04) e LGPD (R-08). Toda sessão usa as skills de `.agents/skills` e as bases (CLAUDE, AGENTS, START_HERE, RISK_REGISTER).
 - **15/10 — nota fiscal: "NF sim, é uma decisão minha".** Lançar com a nota fiscal **emitida à mão**, sob pedido do cliente e
   sempre para comprador CNPJ; a NF-e automática (Etapa 27) vira pós-lançamento; o dono acompanha o limite do MEI. É decisão do
-  dono, **sem confirmação do Sebrae**. A trava fiscal da prontidão e o R-39 são ajustados pelo Arquiteto no PR #67.
+  dono, **sem confirmação do Sebrae**. A trava fiscal da prontidão e o R-39 foram ajustados pelo Arquiteto no PR #67 (integrado).
 - **16/10:** "O sim, Pronto" na tela de Status do #67 (com a declaração, o item aparece "Pronto"). **Frete mais fácil: "pode"**
   (#71). **Contatos de Empresa fora dos e-mails de estorno e reembolso** até haver alerta + reautenticação (R-121; feito no #68).
   **Botão "Ver pedido" nos e-mails de pedido** (respeitando o acesso por código): sim, em PR próprio depois dos alertas.
 
 Pendentes:
 1. **Fila de PRs abertos:** levar cada um ao merge pelas travas (tabela acima). A Infinity AI segue estacionada.
-2. **Fiscal:** concluir o #67 e endurecer a declaração (pendente registrado na revisão); a conversa com o Sebrae/contador sobre o
-   momento do estorno no arrependimento continua aberta.
+2. **Fiscal:** o dono declarar a decisão na prontidão antes de lançar; endurecer o formato da declaração (pendente registrado na
+   revisão do #67, PR próprio); a conversa com o Sebrae/contador sobre o momento do estorno no arrependimento continua aberta.
 3. **"Falar com o cliente" parte 2** (depois da parte 1, #62).
 4. **Homologação real do Mercado Pago (R-06):** exige domínio público com HTTPS; antes disso, o teste local com contas de teste
    (`RODAR_LOCAL.md`). Detalhes em [`NEXT_STEPS.md`](NEXT_STEPS.md).

@@ -15,7 +15,7 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 [`CURRENT_STATE.md`](CURRENT_STATE.md).
 
 ## ORDEM ATUAL APROVADA
-1. **Fechar a fila de PRs abertos** (#62 a #72; a Infinity AI #15/#17/#19/#23 segue estacionada). Cada PR entra pelas travas do
+1. **Fechar a fila de PRs abertos** (#62 a #66 e #68 a #72; a Infinity AI #15/#17/#19/#23 segue estacionada). Cada PR entra pelas travas do
    `START_HERE.md` §10: CI verde no último commit, revisão independente sem BLOQUEANTE ou ALTA, "sim" visual do dono quando há tela.
    Detalhe de cada um e do que falta: [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos". Quem faz os merges é a
    coordenação (um `RISK_REGISTER.md` por vez); o #68 (layout dos e-mails) entra antes do #62 e do #64.
@@ -25,8 +25,8 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 4. **Segurança do painel** (o dono aprovou o plano em 15/10): 2FA e reautenticação (B1, #69, R-02), plano de emergência e comandos
    (B3, #72) e alertas (B2, #70). Depois, se der antes de abrir ao público: **backup cifrado fora do servidor com restore provado
    (R-04)** e **LGPD (R-08)**; revisão do threat model (R-28).
-5. **Nota fiscal — decisão do dono de 15/10** (seção própria abaixo): lançar com a nota emitida à mão; o PR #67 ajusta a trava
-   fiscal da prontidão e o R-39.
+5. **Nota fiscal — decisão do dono de 15/10** (seção própria abaixo): lançar com a nota emitida à mão; a trava fiscal da
+   prontidão e o R-39 já foram ajustados (#67, integrado). Falta o dono declarar a decisão na prontidão e acompanhar o limite do MEI.
 6. **Homologação real do Mercado Pago (R-06)** — o Checkout Pro é a única forma de pagamento. Antes, o dono roda o teste local com
    as contas de TESTE ([`RODAR_LOCAL.md`](RODAR_LOCAL.md)); a homologação real precisa de domínio público com HTTPS. Pix, cartão,
    webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova dos contratos K1/K6
@@ -58,9 +58,11 @@ trilho do orçamento, revisão do sistema inteiro (R-83 a R-104 corrigidos), blo
 ## NOTA FISCAL — decisão do dono (15/10/2026)
 **"NF sim, é uma decisão minha."** O site lança com a **nota fiscal emitida à mão**, **sob pedido do cliente e sempre para comprador
 CNPJ**; a NF-e automática (Etapa 27) vira **pós-lançamento**. É uma decisão do dono, **sem confirmação do Sebrae**; o dono acompanha
-o limite do MEI. A trava `FISCAL` da prontidão e o risco R-39 são ajustados pelo Arquiteto no PR #67 (aberto) — este arquivo só os
-cita. O aviso "nota fiscal sob pedido" já está na loja (#35) e a pergunta ao Sebrae sobre o momento do estorno no arrependimento
-continua aberta. Gate: `G-FISCAL` em [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md).
+o limite do MEI. A trava `FISCAL` da prontidão passou a aceitar a declaração dessa decisão (`FISCAL_MANUAL_INVOICE_DECLARED_AT` e
+`_BY`: data + responsável) e o risco R-39 foi para HIGH, pelo Arquiteto, no PR #67 (integrado) —
+[`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md). O aviso "nota fiscal sob pedido" já está na loja (#35) e a pergunta ao
+Sebrae sobre o momento do estorno no arrependimento continua aberta. Gate: `G-FISCAL` em
+[`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md).
 
 ## PÓS-LANÇAMENTO (backlog, decisões do dono)
 Detalhes em [`POS_LANCAMENTO.md`](../07-lancamento/POS_LANCAMENTO.md): etiqueta de envio e rastreio integrados a vários serviços de frete
@@ -98,7 +100,8 @@ Cada item vira um PR próprio quando o dono pedir.
 | 27D | cancelamento, devolução e emissões parciais |
 | 27E | homologação + segurança + idempotência + falhas (mesmo rigor da 26C.3: resultado desconhecido nunca vira "falhou") |
 
-A trava `FISCAL` do `pnpm ops:readiness` já existe (#33; o PR #67 ajusta o que ela aceita no lançamento). Na Etapa 27 ela passa a exigir emissão configurada e homologada.
+A checagem `FISCAL` do `pnpm ops:readiness` já existe (exige a declaração da nota emitida à mão). Quando a STAGE 27 entrar, ela
+passa a exigir a emissão configurada e homologada.
 
 ## Fora da ordem (não iniciar sem aprovação)
 IA, recomendação, novos dashboards, redesign amplo, novos gateways/marketplaces, multi-tenant/SaaS.
