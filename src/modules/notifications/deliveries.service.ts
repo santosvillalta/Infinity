@@ -15,6 +15,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { supportConfig } from "@config/support";
 import { getEmailSender } from "./notifications.service";
 import { publicBaseUrl, supportTemplates, type SupportTemplate } from "./templates";
+import { loadEmailBrand } from "./email-brand";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -34,7 +35,7 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
   if (!c.customer.email || c.customer.deletedAt) return { error: "no_recipient" as const };
   const base = publicBaseUrl();
   if (!base) return { error: "no_public_url" as const };
-  const ctx = { number: String(c.number), category: c.category, orderNumber: c.order ? String(c.order.number) : null, link: `${base}/minha-conta/suporte/${c.number}` };
+  const ctx = { number: String(c.number), category: c.category, orderNumber: c.order ? String(c.order.number) : null, link: `${base}/minha-conta/suporte/${c.number}`, brand: await loadEmailBrand() };
   const mail = template === "support_reply" ? supportTemplates.support_reply({ ...ctx, resolved: eventKey.endsWith(":resolved") }) : supportTemplates[template](ctx);
   return { to: c.customer.email, mail };
 }

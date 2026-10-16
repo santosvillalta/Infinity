@@ -2,10 +2,11 @@
  * B-10 (decisão do dono, 11/10): aviso de "orçamento pronto/atualizado" — e-mail automático no envio e mensagem pronta para
  * o WhatsApp do painel. Funções PURAS (sem banco). O aviso nunca leva valores nem token: o link leva à consulta, que pede o
  * código no mesmo e-mail (SEC-01B). Ver docs/03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md.
+ * O visual do e-mail é o layout único da loja (`notifications/email-layout`).
  */
 import { toCivilDate } from "@/lib/dates";
+import { renderEmail, type EmailBrand } from "@/modules/notifications/email-layout";
 
-const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const dateBR = (d: Date) => toCivilDate(d).split("-").reverse().join("/");
 
 /** Link da consulta do orçamento pelo número (a página só abre com o código ou a conta com e-mail comprovado). */
@@ -13,16 +14,15 @@ export function quoteNoticeLink(siteUrl: string, number: string): string {
   return `${siteUrl.replace(/\/+$/, "")}/orcamento?numero=${encodeURIComponent(number)}`;
 }
 
-export function quoteNoticeEmail(n: { number: string; validUntil: Date | null; updated: boolean; link: string; storeName: string }) {
+export function quoteNoticeEmail(n: { number: string; validUntil: Date | null; updated: boolean; link: string; storeName: string; brand?: EmailBrand }) {
   const subject = n.updated ? `Seu orçamento ${n.number} foi atualizado` : `Seu orçamento ${n.number} está pronto`;
   const head = n.updated
     ? `O orçamento ${n.number} da ${n.storeName} foi atualizado pela nossa equipe. Valores ou condições podem ter mudado: confira a versão atual antes de aprovar.`
     : `O orçamento ${n.number} da ${n.storeName} está pronto.`;
   const validity = n.validUntil ? `Ele vale até ${dateBR(n.validUntil)}.` : "";
   const how = "Para ver os valores e aprovar ou recusar, acesse o link abaixo. Por segurança, a página pode pedir um código, que enviaremos para este mesmo e-mail.";
-  const text = [head, ...(validity ? ["", validity] : []), "", how, "", n.link, "", "Se você não pediu este orçamento, ignore este e-mail."].join("\n");
-  const html = `<p>${esc(head)}</p>${validity ? `<p>${esc(validity)}</p>` : ""}<p>${esc(how)}</p><p><a href="${esc(n.link)}">${esc(n.link)}</a></p><p>Se você não pediu este orçamento, ignore este e-mail.</p>`;
-  return { subject, text, html };
+  return renderEmail({ subject, title: subject, brand: n.brand, blocks: [{ kind: "p", text: head }, ...(validity ? [{ kind: "p", text: validity } as const] : []), { kind: "p", text: how }],
+    cta: { label: "Ver orçamento", href: n.link, textLine: n.link }, after: "Se você não pediu este orçamento, ignore este e-mail." });
 }
 
 /**

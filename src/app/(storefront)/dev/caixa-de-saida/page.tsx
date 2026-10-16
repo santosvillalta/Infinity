@@ -17,6 +17,7 @@ export default function DevOutbox() {
     <ul className="mt-6 grid gap-3">{msgs.map((m) => (<li key={m.id} className="rounded-2xl border border-st-line bg-st-surface p-4 text-sm">
       <p className="text-xs text-st-muted">{new Date(m.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · para {m.to}</p>
       <p className="mt-1 font-semibold">{m.subject}</p>
-      <pre className="mt-2 whitespace-pre-wrap font-sans">{m.text}</pre></li>))}</ul>
+      <p className="mt-1"><a className="underline" href={`/dev/caixa-de-saida/${m.id}`} target="_blank" rel="noopener noreferrer">Ver como o cliente vê (HTML)</a></p>
+      <details className="mt-2"><summary className="cursor-pointer text-xs text-st-muted">Versão texto</summary><pre className="mt-2 whitespace-pre-wrap font-sans">{m.text}</pre></details></li>))}</ul>
   </div>);
 }
