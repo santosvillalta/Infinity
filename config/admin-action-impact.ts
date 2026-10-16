@@ -112,6 +112,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "usuarios/setActiveAction": ["access.deactivate", "access.reactivate"],
   "atendimento/codigos/unlockCodesAction": ["customer.unlock_codes"],
   "usuarios/resetMfaAction": ["access.mfa_reset"],
+  "usuarios/revokeAllSessionsAction": ["access.revoke_all_sessions"],
   // ---------------------------------------------------------------- a própria segurança (B1 — R-02)
   "seguranca/confirmMfaAction": ["access.mfa_enroll"],
   "seguranca/startMfaChangeAction": ["access.mfa_change"],

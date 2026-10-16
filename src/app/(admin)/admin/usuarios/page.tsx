@@ -7,7 +7,7 @@ import { ImpactPanel } from "@/components/admin/impact-panel";
 import { CreateUserForm, ResetPasswordForm } from "@/components/admin/user-password-forms";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
-import { createUserAction, resetPasswordAction, setRolesAction, setActiveAction, resetMfaAction } from "./actions";
+import { createUserAction, resetPasswordAction, setRolesAction, setActiveAction, resetMfaAction, revokeAllSessionsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +72,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     <Section title="Novo usuário" description="Uma senha provisória é gerada e mostrada uma única vez. A pessoa entra com ela.">
       <div className="mb-3"><ImpactPanel action="access.user_create" /></div>
       <CreateUserForm action={createUserAction} roles={roles} stepUp={su} />
+    </Section>
+    {/* B3 — plano de emergência (docs/07-lancamento/PLANO_DE_EMERGENCIA.md): tira todo mundo do painel, inclusive quem invadiu */}
+    <Section title="Emergência" description="Suspeita de invasão (alerta de aparelho novo que ninguém reconhece, código errado várias vezes, algo mudado sem ninguém ter mudado)? Encerre todas as sessões e siga o plano de emergência: trocar as senhas e revisar a auditoria.">
+      <form action={revokeAllSessionsAction} className="grid max-w-xl gap-3">
+        <ImpactPanel action="access.revoke_all_sessions" />
+        <StepUpField stepUp={su} id="su-emergencia" />
+        <ConfirmButton message="Encerrar TODAS as sessões do painel? Todas as pessoas, inclusive você, saem agora e entram de novo com senha e código.">Encerrar todas as sessões do painel</ConfirmButton>
+      </form>
     </Section>
     <p className="mt-4 text-xs text-slate-500">Você só pode conceder papéis com permissões que você mesmo tem. O último administrador ativo não pode ser desativado nem perder o papel.</p>
   </div>);

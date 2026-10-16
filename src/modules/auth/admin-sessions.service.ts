@@ -8,11 +8,12 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { db, type Prisma } from "@/lib/db";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
 import { adminSecurity as C } from "@config/admin-security";
 import { deviceLabel, requiresMfa, sessionVerdict, shouldTouch } from "./admin-security-rules";
 import { loadSessionUser } from "./session-user";
-import type { SessionUser } from "./rbac";
+import { requirePermission, type SessionUser } from "./rbac";
 
 type Tx = Prisma.TransactionClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -118,6 +119,28 @@ export async function revokeOwnSession(user: Pick<SessionUser, "id">, sessionId:
   if (!UUID.test(sessionId)) throw new NotFoundError("Sessão");
   const n = (await db.adminSession.updateMany({ where: { id: sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: now, revokeReason: "user_revoked" } })).count;
   if (n === 0) throw new NotFoundError("Sessão");
+}
+
+/**
+ * EMERGÊNCIA (B3 — docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1): encerra TODAS as sessões abertas do painel, de todas as
+ * pessoas (inclusive as pendentes de bilhete), numa instrução só, e audita quem fez e quantas. Idempotente (a 2ª vez encerra 0).
+ * `actor` = administrador pelo painel (a action exige reautenticação); sem `actor` = servidor (`pnpm ops:admin-revoke-sessions`).
+ */
+export async function revokeAllAdminSessions(p: { by: string; actor?: Pick<SessionUser, "id"> }, now = new Date()): Promise<number> {
+  const by = (p.by ?? "").trim();
+  if (by.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — alerta de aparelho novo\").", "by");
+  return db.$transaction(async (tx) => {
+    const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
+    await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
+      after: { count: n, by: by.slice(0, 120) } }, tx);
+    return n;
+  });
+}
+
+/** Pelo painel: só administrador (`users.write`); encerra também a sessão de quem clicou (todos entram de novo). */
+export async function revokeAllAdminSessionsAsAdmin(actor: SessionUser, now = new Date()) {
+  requirePermission(actor, "users.write");
+  return revokeAllAdminSessions({ by: `${actor.name} (painel)`, actor }, now);
 }
 
 /** "Encerrar todas as outras": mantém só a sessão atual. Devolve quantas foram encerradas. */

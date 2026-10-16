@@ -1,10 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { runAdminAction } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import * as U from "@/modules/users/users.service";
 import { requireStepUp } from "@/modules/auth/step-up";
 import { resetUserMfa } from "@/modules/auth/admin-mfa.service";
+import { revokeAllAdminSessionsAsAdmin } from "@/modules/auth/admin-sessions.service";
 
 /** Resultado com senha provisória: devolvido ao cliente UMA vez (estado do formulário), nunca na URL. */
 export type PasswordState = { error?: string; ok?: string; temporaryPassword?: string; forEmail?: string };
@@ -37,6 +39,16 @@ export async function setActiveAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd); await U.setUserActive(u, String(fd.get("userId")), active); });
   revalidatePath("/admin/usuarios");
   backWith("/admin/usuarios", r, active ? `${String(fd.get("$email"))} reativado.` : `${String(fd.get("$email"))} desativado: o acesso foi encerrado imediatamente.`);
+}
+
+/**
+ * B3 — EMERGÊNCIA: encerra TODAS as sessões do painel (de todas as pessoas, inclusive a sua). Reautenticação + `users.write` no
+ * serviço; auditado. Depois, o login (com o aviso de sessão encerrada). docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1.
+ */
+export async function revokeAllSessionsAction(fd: FormData) {
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd); await revokeAllAdminSessionsAsAdmin(u); });
+  if (r.error) backWith("/admin/usuarios", r, "");
+  redirect("/admin/login?sessao=encerrada");
 }
 
 /** B1 (R-02): redefine o 2FA de OUTRA pessoa (celular e códigos perdidos) — reautenticação, auditoria e e-mail no serviço. */

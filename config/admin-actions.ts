@@ -313,6 +313,11 @@ export const ADMIN_ACTIONS = {
     undo: "O 2FA antigo não volta: a pessoa ativa de novo no próximo acesso, com o celular dela. A redefinição não dá acesso a ninguém.",
     customer: "Nada.", operation: "Apaga o 2FA e os códigos de recuperação da pessoa, encerra as sessões dela e avisa por e-mail a pessoa e os administradores. Para quando ela perder o celular e os códigos.",
     money: "Nenhum.", permission: "users.write", risk: "Confira a identidade da pessoa por outro canal antes (ligação ou pessoalmente)." },
+  // B3 — plano de emergência (admin-sessions.service: revokeAllAdminSessions)
+  "access.revoke_all_sessions": { stepUp: true, label: "Encerrar TODAS as sessões do painel", cls: "sensitive", reversibility: "reversible",
+    undo: "Não há o que desfazer: todos entram de novo com senha e código do aplicativo.",
+    customer: "Nada (o site da loja continua no ar).", operation: "Todas as pessoas da equipe — inclusive você — saem do painel na próxima página que abrirem e entram de novo com senha e código. Fica na auditoria.",
+    money: "Nenhum.", permission: "users.write", risk: "Use quando suspeitar de invasão. Depois siga o plano de emergência: trocar as senhas e revisar a auditoria." },
   "customer.unlock_codes": { stepUp: true, label: "Liberar códigos de um e-mail", cls: "sensitive", reversibility: "irreversible",
     undo: "Não há o que desfazer: as tentativas erradas e os códigos apagados não voltam, e o cliente só pede um código novo. Se foi o e-mail errado, nada foi liberado a ninguém (um código novo ainda chega só nesse e-mail).",
     customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
