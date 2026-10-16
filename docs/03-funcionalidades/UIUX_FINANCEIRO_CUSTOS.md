@@ -120,7 +120,8 @@ frase afirmava R$ 261,00 de sobra. Custo desconhecido virou conclusão.
   registrado. **Sem pendência**, o resultado é exato, como antes: sobra (verde), falta (vermelho) ou empate.
 
 **Impacto.** Só a tela e a contagem. A conta do lucro, a view e o "Operação de hoje" não mudam (a Operação já dizia "não
-informado"; agora o Financeiro diz o mesmo em vez de R$ 0).
+informado"; agora o **bloco de frete** do Financeiro diz o mesmo em vez de R$ 0; o lucro, a margem e a divisão ainda contam o ausente como
+R$ 0 — R-131, com aviso ao lado na 2ª rodada, §6.10).
 
 ### 6.3 P-1 — como o lucro é calculado (só explicação; a regra NÃO muda)
 Pela view `v_sale_lines_profit` e por `getKpis`: **lucro = faturamento dos itens − custo dos produtos − tarifa do canal − taxa
@@ -179,10 +180,64 @@ Reverter os commits da rodada (ou o PR inteiro). Não há migration, escrita, tr
 contagem nova do `getSiteShippingCharged` é consulta; voltar atrás devolve o número antigo da tela (e os dois problemas).
 
 ### 6.9 Testes desta rodada (escritos antes; `docs/evidence/financeiro-custos/revisao-*.log`)
-- **Unidade** (`finance-model.test.ts`): `financePeriod` (hoje às 10h, este mês, padrão alinhado ao dia, Até no futuro, De no
+- **Unidade** (`finance-review.test.ts`; em `finance-model.test.ts` o saldo só passou de `toEqual` para `toMatchObject`, pelos campos novos `shownCents` e `sentence`): `financePeriod` (hoje às 10h, este mês, padrão alinhado ao dia, Até no futuro, De no
   futuro, datas inválidas, período já terminado igual ao de antes); `shippingBalance` com pendência (incompleto, nunca "sobra")
-  e sem pendência (como antes); `barParts` com faturamento zero; `limitSeries`.
+  e sem pendência (como antes); `barParts` com faturamento zero; `fillSeries(max)` com `seriesBucketCount`.
 - **Telas** (`finance-pages.test.ts`, leitura do código): a página usa `financePeriod` e a contagem, mostra as quatro linhas,
   a nota do lucro e o aviso do R-129; sem "un." e sem a frase antiga do aviso.
 - **Banco** (`finance-ui-reads.test.ts`): a contagem de pedidos sem custo de frete (sem expedição, `NULL`, `0`, duas
   expedições); o período "Hoje" do Financeiro = a Visão Geral (`resolveRange` + `previousRange`).
+
+### 6.10 Segunda rodada (conferência do delta `308ae18..e411d80`: **APROVADO COM RISCO RESIDUAL**, head `0b8aa51`)
+> Escrito **antes** do código. A revisão fechou o M-1 e o M-2 e pediu uma rodada curta, porque a tela muda: N-1, N-2 com P-4(b),
+> N-6, N-4 e N-9, mais o registro dos riscos que a página só deixa à vista. A regra de dinheiro **continua a mesma**: a view, o
+> `finance.service` e as server actions não mudam; só a tela, os textos, a documentação e o `RISK_REGISTER`.
+
+- **N-1 — o resultado incompleto mantém o SINAL.** O "Resultado do frete" com pendência mostrava o valor sem sinal
+  (`Math.abs`): "−R$ 60,00" aparecia como "R$ 60,00" e, no dia seguinte, com os custos registrados, como "−R$ 150,00" em vermelho. Agora
+  o valor mostrado é o próprio resultado, com sinal ("−R$ 60,00 · a loja bancou pelo menos isso"). Com resultado `0` e pendência,
+  a frase é "no máximo isso" (verdade: o real é ≤ 0), não "a loja bancou pelo menos isso". Teste do número exibido (`shownCents`).
+- **N-2 + P-4(b) — a pendência aparece onde o número ainda conta R$ 0.** O lucro, a margem e a divisão do faturamento continuam
+  contando o custo de frete ausente como R$ 0 (é a view; fica registrado como **R-131**). Na tela, a mesma contagem de pedidos da
+  loja própria sem custo de frete registrado passa a aparecer **ao lado** desses números: "pode ser menor: N de M pedido(s) da loja
+  própria sem custo de frete registrado" nos cartões **Lucro líquido** e **Margem** e na linha **Lucro líquido** da divisão, e "pode
+  ser maior: …" na linha **Frete pago pela loja**. O texto "a conta acima avisa, em vez de contar R$ 0 como se fosse certo" (e o §6.2)
+  valia só para o bloco de frete: agora diz que o lucro, a margem e a divisão contam esse custo como R$ 0 e a tela avisa quantos faltam.
+- **N-6 — as notas ficam no ramo da loja própria, e o jargão sai da tela.** Com o filtro "Mercado Livre", a tela dizia "o resultado
+  do frete **acima** não está somado ao lucro" (não há resultado acima) e que "Frete pago" vem de "Salvar expedição" (no Mercado
+  Livre vem da planilha importada). As duas notas passam para dentro do ramo da loja própria; o ramo do Mercado Livre fica só com a
+  sua frase. O aviso de venda sem custo não mostra mais o código de risco ("R-129"): diz "isso está registrado para correção".
+- **N-4 — o R-129 inclui a importação do Mercado Livre**, que também grava o custo NULL para kit (`imports.service.ts` usa
+  `costAt`, não `bundleCostAt`; `setProductCost` recusa custo de kit). A frase da tela vira "Kits vendidos ainda não gravam custo"
+  (sem "no site").
+- **N-9 — documentação e evidência.** O §6.9 citava `limitSeries` (não existe; é `fillSeries(max)` com `seriesBucketCount`) e os
+  testes de unidade em `finance-model.test.ts` (estão em `finance-review.test.ts`); o README da evidência dizia "nenhum teste
+  afrouxado" mas `1287a2f` trocou 3 `toEqual` por `toMatchObject` em `finance-model.test.ts` (justificado: o saldo ganhou os campos
+  `shownCents` e `sentence`); o LEIA-ME das capturas dizia "unidades" onde a tela diz "item(ns)"; typecheck e lint ficaram só como
+  frase (agora há um log de saída bruta).
+- **Riscos registrados no `RISK_REGISTER`** (numeração reservada pela coordenação; a revisão exige o registro):
+  **R-130** (MEDIUM, P-1: o lucro do site não inclui o frete cobrado nem abate cupom e estorno parcial), **R-131** (MEDIUM, P-4:
+  custo de frete ausente conta R$ 0 no lucro, na margem e na divisão; mitigado nesta rodada pelo aviso), **R-132** (LOW, P-3: a
+  margem por produto sem `costs.read`), **R-133** (LOW, B-3: "sobra R$ 0,01" do rateio por linha). R-130, R-131 e R-132 ficam com o
+  Arquiteto e **fecham num PR do pacote financeiro** (junto com o R-129, revisão financeira com Opus): o frete cobrado entra no
+  faturamento e no lucro; cupom e estorno parcial reduzem o faturamento; com pedido sem custo de frete, o lucro aparece como
+  "estimado" com a contagem. O R-133 fica com a UI/UX.
+- **Ainda abertos, sem código nesta rodada:** N-5 (pedido entregue com custo de frete em branco não aceita mais o custo pelo painel:
+  a pendência nunca some; entra no R-131), N-7 ("mesma duração" não é "mesmo mês"), N-8 (duas expedições, só uma com custo; hoje
+  inalcançável), N-10 (cobertura do texto "Período em andamento" e do aviso do gráfico, hoje só por leitura do código).
+
+**Falhas e cenários desta rodada**
+| Cenário | Como fica |
+|---|---|
+| Resultado do frete incompleto e negativo (−R$ 60,00) | Mostra "−R$ 60,00", neutro, "a loja bancou pelo menos isso…" |
+| Resultado do frete incompleto e zero | "R$ 0,00 · no máximo isso: o custo de frete de alguns pedidos ainda não foi registrado" |
+| Pendência = 0 | Nenhuma nota nova aparece; o resultado é exato |
+| Pendência > 0 e filtro "todos" | A nota fica ao lado do lucro, da margem, do "Frete pago" e do "Lucro líquido" da divisão |
+| Filtro só "Mercado Livre" | Sem frete da loja própria: nenhuma nota de pendência; só a frase do Mercado Livre |
+| Lucro desconhecido (venda sem custo) | A nota de pendência não aparece no cartão (o lucro já é "Desconhecido") |
+
+**Rollback:** reverter os commits desta rodada. Só tela, texto, documentação e registro de risco; sem migration, dado, regra nem rota.
+
+**Testes desta rodada** (escritos antes): `finance-review.test.ts` (sinal de `shownCents`, resultado zero com pendência, a nota
+"pode ser menor/maior") e `finance-pages.test.ts` (a nota ao lado do lucro, da margem e da divisão; as notas dentro do ramo da loja
+própria; nada de "R-129" na tela; "Kits vendidos ainda não gravam custo" sem "no site"; a frase antiga que exagerava saiu).

@@ -6,7 +6,7 @@
  *  - B-1/B-2: faturamento zero não vira barra vazia; período longo não some em silêncio.
  */
 import { describe, expect, it } from "vitest";
-import { barParts, fillSeries, financePeriod, revenueBreakdown, seriesBucketCount, shippingBalance, shippingPendingText } from "../finance-model";
+import { barParts, fillSeries, financePeriod, revenueBreakdown, seriesBucketCount, shippingBalance, shippingPendingNote, shippingPendingText } from "../finance-model";
 
 const NOW = new Date("2026-10-15T13:00:00.000Z");   // 10:00 em Brasília (UTC−3)
 const SP = (s: string) => new Date(`${s}-03:00`);
@@ -141,5 +141,43 @@ describe("B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sab
   it("o limite pode ser dado (aqui, 3 dias): vêm os 3 mais recentes", () => {
     const out = fillSeries([], SP("2026-10-01T00:00:00"), SP("2026-10-05T23:59:59"), "day", zero, 3);
     expect(out.map((p) => p.bucket)).toEqual(["2026-10-03", "2026-10-04", "2026-10-05"]);
+  });
+});
+
+describe("2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número exibido é testado)", () => {
+  it("o valor mostrado é o próprio resultado, com sinal: positivo, negativo e zero", () => {
+    expect(shippingBalance(67_500, 41_400, 9).shownCents).toBe(26_100);
+    expect(shippingBalance(1_000, 2_500, 1).shownCents).toBe(-1_500);
+    expect(shippingBalance(0, 6_000, 3).shownCents).toBe(-6_000);   // 5 pedidos de frete grátis, 2 expedidos a R$ 30,00 e 3 sem custo
+    expect(shippingBalance(1_000, 1_000, 3).shownCents).toBe(0);
+  });
+  it("o mesmo fato mantém o sinal em todos os estados: falta exata e falta incompleta são ambas negativas", () => {
+    expect(Math.sign(shippingBalance(0, 6_000, 0).shownCents)).toBe(-1);
+    expect(Math.sign(shippingBalance(0, 6_000, 3).shownCents)).toBe(-1);
+    expect(shippingBalance(0, 6_000, 0).shownCents).toBe(-6_000);
+  });
+  it("sem pendência o número exibido é o de sempre (sobra, falta e empate)", () => {
+    expect(shippingBalance(15_000, 12_000).shownCents).toBe(3_000);
+    expect(shippingBalance(5_000, 9_000).shownCents).toBe(-4_000);
+    expect(shippingBalance(7_000, 7_000).shownCents).toBe(0);
+  });
+  it("resultado zero com pendência: 'no máximo isso' (o real é ≤ 0), não 'a loja bancou pelo menos isso'", () => {
+    const b = shippingBalance(1_000, 1_000, 3);
+    expect(b.kind).toBe("incompleto");
+    expect(b.sentence).toMatch(/no máximo/);
+    expect(b.sentence).not.toMatch(/pelo menos/);
+  });
+});
+
+describe("2ª rodada — N-2 / P-4(b): a pendência ao lado do lucro e do frete pago", () => {
+  it("lucro e margem: 'pode ser menor' — o custo de frete ausente conta R$ 0 e o lucro real é igual ou menor", () => {
+    expect(shippingPendingNote(9, 27, "lucro")).toBe("pode ser menor: 9 de 27 pedido(s) da loja própria sem custo de frete registrado");
+  });
+  it("frete pago: 'pode ser maior' — o custo real é igual ou maior que o registrado", () => {
+    expect(shippingPendingNote(9, 27, "frete")).toBe("pode ser maior: 9 de 27 pedido(s) da loja própria sem custo de frete registrado");
+  });
+  it("sem pendência, nenhuma nota", () => {
+    expect(shippingPendingNote(0, 27, "lucro")).toBeNull();
+    expect(shippingPendingNote(0, 27, "frete")).toBeNull();
   });
 });

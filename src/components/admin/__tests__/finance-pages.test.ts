@@ -85,8 +85,11 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
     expect(finance).toMatch(/frete cobrado do cliente não entra/);
     expect(finance).toMatch(/faturamento dos itens − custo dos produtos − tarifa do canal − taxa do meio de pagamento − frete pago pela loja − imposto/);
   });
-  it("P-2/B-6: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que kit ainda não grava (R-129); a promessa antiga saiu", () => {
-    expect(finance).toMatch(/R-129/);
+  it("P-2/B-6: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que kit ainda não grava (sem código de risco na tela); a promessa antiga saiu", () => {
+    expect(finance).not.toMatch(/R-129/);                                  // N-6: jargão fora da tela (o registro fica no RISK_REGISTER)
+    expect(finance).toMatch(/Kits vendidos ainda não gravam custo/);        // N-4: vale também para a importação do Mercado Livre
+    expect(finance).not.toMatch(/Kits vendidos no site/);
+    expect(finance).toMatch(/registrado para correção/);
     expect(finance).toMatch(/gravado na hora da venda/);
     expect(finance).toMatch(/vale para as próximas vendas/);
     expect(finance).not.toMatch(/até o custo ser informado/);
@@ -99,5 +102,31 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
   it("B-5: 'Mais vendidos' conta itens (soma de quantity), não 'un.'", () => {
     expect(finance).toMatch(/\$\{p\.itemsCount\} item\(ns\)/);
     expect(finance).not.toMatch(/\$\{p\.itemsCount\} un\./);
+  });
+});
+
+describe("Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6)", () => {
+  const entre = (a: string, b: string) => { const i = finance.indexOf(a); const j = finance.indexOf(b, i + 1); expect(i, `não achei: ${a}`).toBeGreaterThanOrEqual(0); expect(j, `não achei: ${b}`).toBeGreaterThan(i); return finance.slice(i, j); };
+  it("P-4(b): a contagem de pedidos sem custo de frete vem da MESMA leitura e aparece ao lado do lucro, da margem e, na divisão, do frete pago e do lucro", () => {
+    expect(finance).toMatch(/const pendenciaLucro = freteCobrado \? shippingPendingNote\(freteCobrado\.ordersWithoutShippingCost, freteCobrado\.ordersCount, "lucro"\)/);
+    expect(finance).toMatch(/const pendenciaFrete = freteCobrado \? shippingPendingNote\(freteCobrado\.ordersWithoutShippingCost, freteCobrado\.ordersCount, "frete"\)/);
+    expect(entre('label="Lucro líquido"', 'label="Margem"')).toMatch(/pendenciaLucro/);
+    const cartaoMargem = finance.split("\n").find((l) => l.includes('label="Margem"')) ?? "";
+    expect(cartaoMargem).toMatch(/pendenciaLucro/);
+    expect(finance).toMatch(/p\.key === "profit" && pendenciaLucro/);
+    expect(finance).toMatch(/p\.key === "shipping" && pendenciaFrete/);
+  });
+  it("N-2: o texto que dizia que 'a conta acima avisa, em vez de contar R$ 0' (só vale para o bloco de frete) saiu; o novo diz que lucro, margem e divisão contam o ausente como R$ 0", () => {
+    expect(finance).not.toMatch(/a conta acima avisa, em vez de contar R\$ 0 como se fosse certo/);
+    expect(finance).toMatch(/contam esse custo como R\$ 0/);
+  });
+  it("N-6: as duas notas do bloco de frete ficam DENTRO do ramo da loja própria (com o filtro Mercado Livre não há 'resultado acima')", () => {
+    const ramo = finance.indexOf("freteCobrado && saldo ?");
+    const ml = finance.indexOf("Com o filtro “Mercado Livre”");
+    for (const nota of ["Como o lucro é calculado", "Pedido sem esse registro tem custo desconhecido"]) {
+      const i = finance.indexOf(nota);
+      expect(i, `não achei: ${nota}`).toBeGreaterThan(ramo);
+      expect(i, `a nota "${nota}" está fora do ramo da loja própria`).toBeLessThan(ml);
+    }
   });
 });
