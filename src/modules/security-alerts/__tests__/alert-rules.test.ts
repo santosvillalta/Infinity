@@ -1,0 +1,123 @@
+/**
+ * Alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md) — REGRAS puras: a partir de linhas de
+ * auditoria, quando avisar, o que agrupar e com que limite. Sem banco.
+ */
+import { describe, expect, it } from "vitest";
+import { alertKindOf, selectAlertGroups, type AuditRow } from "../alert-rules";
+
+const NOW = new Date("2026-10-15T15:00:00Z");
+const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
+let seq = 0;
+const row = (action: string, minAgo: number, extra: Partial<AuditRow> = {}): AuditRow => ({
+  id: `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`, action, actorType: "system", actorId: null, entityType: "user", entityId: null,
+  before: null, after: null, ip: "203.0.113.45", userAgent: null, createdAt: ago(minAgo), ...extra });
+const fail = (min: number, email = "dono@exemplo.com") => row("auth.login.failed", min, { after: { email } });
+const groups = (rows: AuditRow[], last: Parameters<typeof selectAlertGroups>[1]["lastSentAt"] = {}, refundLimitCents?: number) => selectAlertGroups(rows, { now: NOW, lastSentAt: last, refundLimitCents });
+
+describe("de qual alerta é cada linha de auditoria", () => {
+  it("ações de cada tipo; chave de Empresa só quando é de Empresa; ação comum não alerta", () => {
+    expect(alertKindOf("auth.login.failed", null)).toBe("login_failures");
+    expect(alertKindOf("auth.login.rate_limited", null)).toBe("login_failures");
+    expect(alertKindOf("auth.login.new_device", null)).toBe("new_device");
+    expect(alertKindOf("refund.requested", null)).toBe("refunds");
+    for (const a of ["payment.webhook.amount_mismatch", "payment.exception.opened.paid_without_stock", "checkout_session.failed_but_charged", "checkout_charge.orphan", "checkout_session.create.unknown", "refund.provider_amount_divergence"])
+      expect(alertKindOf(a, null), a).toBe("payment_anomaly");
+    for (const a of ["user.roles.changed", "user.created", "user.password.reset"]) expect(alertKindOf(a, null), a).toBe("role_change");
+    for (const k of ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email"])
+      expect(alertKindOf("setting.updated", k), k).toBe("company_change");
+    for (const k of ["pricing.min_margin_percent", "finance.tax_rate", "store.name", "checkout.min_order_cents", null]) expect(alertKindOf("setting.updated", k as string | null), String(k)).toBeNull();
+    for (const a of ["auth.login.success", "order.placed", "product.updated", "payment.exception.resolved.paid_without_stock", "email.sent.order_placed"]) expect(alertKindOf(a, null), a).toBeNull();
+  });
+});
+
+describe("login errado no painel", () => {
+  it("4 falhas da mesma conta: não alerta; 5: alerta (limiar exato) com todas as falhas desde o início", () => {
+    expect(groups([1, 2, 3, 4].map((m) => fail(m)))).toEqual([]);
+    const g = groups([1, 2, 3, 4, 5].map((m) => fail(m)));
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ kind: "login_failures", count: 5 });
+  });
+  it("5 falhas em contas diferentes não somam por conta; 10 no total alertam", () => {
+    const five = ["a", "b", "c", "d", "e"].map((x, i) => fail(i + 1, `${x}@exemplo.com`));
+    expect(groups(five)).toEqual([]);
+    const ten = Array.from({ length: 10 }, (_, i) => fail(i + 1, `u${i}@exemplo.com`));
+    expect(groups(ten)[0]).toMatchObject({ kind: "login_failures", count: 10 });
+  });
+  it("o limiar é de uma rajada: 5 falhas espalhadas por mais de 15 min não alertam; a mesma rajada de 5 em 5 min (antiga, ainda não avisada) alerta", () => {
+    expect(groups([1, 6, 11, 16, 21].map((m) => fail(m)))).toEqual([]);                    // 1 a cada 5 min: no máx. 3 dentro de 15 min
+    expect(groups([20, 21, 22, 23, 24].map((m) => fail(m)))[0]).toMatchObject({ kind: "login_failures", count: 5 });   // rajada de 4 min, há 20 min, sem aviso: avisa agora
+  });
+  it("qualquer 'espera por excesso de tentativas' (rate_limited) alerta sozinho", () => {
+    const g = groups([row("auth.login.rate_limited", 2, { after: { email: "dono@exemplo.com", limit: "conta" } })]);
+    expect(g[0]).toMatchObject({ kind: "login_failures", count: 1 });
+  });
+  it("login que deu certo não conta", () => {
+    expect(groups([1, 2, 3, 4, 5].map((m) => row("auth.login.success", m)))).toEqual([]);
+  });
+});
+
+describe("agrupar contra enxurrada", () => {
+  const burst = Array.from({ length: 5000 }, (_, i) => fail((i % 14) + 1));
+  it("5.000 falhas → UM grupo, com a contagem; a âncora é a falha mais recente", () => {
+    const g = groups(burst);
+    expect(g).toHaveLength(1);
+    expect(g[0]!.count).toBe(5000);
+    expect(g[0]!.events[0]!.createdAt.getTime()).toBeGreaterThanOrEqual(g[0]!.events.at(-1)!.createdAt.getTime());
+    expect(g[0]!.anchorId).toBe(g[0]!.events[0]!.id);
+  });
+  it("já houve aviso deste tipo há menos de 30 min: nada sai; passados 30 min: sai UM aviso cobrindo só o que veio depois do anterior", () => {
+    const rows = [...[1, 2, 3, 4, 5].map((m) => fail(m)), ...[40, 41, 42, 43, 44].map((m) => fail(m))];
+    expect(groups(rows, { login_failures: ago(10) })).toEqual([]);                              // dentro da janela: segura
+    const g = groups(rows, { login_failures: ago(35) });
+    expect(g).toHaveLength(1);
+    expect(g[0]!.count).toBe(5);                                                                   // só as 5 de depois do aviso anterior (35 min atrás)
+    expect(groups(rows, { login_failures: ago(30) })).toHaveLength(1);                             // 30 min exatos: libera
+  });
+  it("o que veio durante a janela entra no aviso da janela seguinte (nada se perde)", () => {
+    const during = [8, 9, 10, 11, 12].map((m) => fail(m));                                        // dentro da janela do aviso anterior (feito há 40 min? não: feito há 20)
+    expect(groups(during, { login_failures: ago(20) })).toEqual([]);
+    const later = groups(during, { login_failures: ago(45) });
+    expect(later[0]!.count).toBe(5);
+  });
+  it("tipos diferentes têm janelas independentes", () => {
+    const rows = [...[1, 2, 3, 4, 5].map((m) => fail(m)), row("user.roles.changed", 2, { actorType: "user", actorId: "a", entityId: "b", before: { roles: ["atendimento"] }, after: { roles: ["admin"] } })];
+    const g = groups(rows, { login_failures: ago(5) });
+    expect(g.map((x) => x.kind)).toEqual(["role_change"]);
+  });
+  it("sem aviso anterior, só olha as últimas 2 h (não alerta o histórico antigo após um deploy)", () => {
+    expect(groups([1, 2, 3, 4, 5].map((m) => fail(m + 130)))).toEqual([]);
+  });
+});
+
+describe("estornos", () => {
+  const refund = (min: number, cents: number) => row("refund.requested", min, { actorType: "user", actorId: "u1", entityType: "order", entityId: `o${min}`, after: { amountCents: cents, refundId: `r${min}` } });
+  it("um estorno abaixo do limite (R$ 1.000,00) não alerta; no limite alerta", () => {
+    expect(groups([refund(5, 99_999)])).toEqual([]);
+    expect(groups([refund(5, 100_000)])[0]).toMatchObject({ kind: "refunds", count: 1 });
+  });
+  it("limite configurável (valor da chave) vale no lugar do padrão", () => {
+    expect(groups([refund(5, 20_000)], {}, 20_000)[0]).toMatchObject({ kind: "refunds" });
+    expect(groups([refund(5, 20_000)], {}, 30_000)).toEqual([]);
+  });
+  it("sequência: 3 estornos pequenos em 60 min alertam; 2 não; fora dos 60 min não contam", () => {
+    expect(groups([refund(5, 1000), refund(20, 1000)])).toEqual([]);
+    expect(groups([refund(5, 1000), refund(20, 1000), refund(50, 1000)])[0]).toMatchObject({ kind: "refunds", count: 3 });
+    expect(groups([refund(5, 1000), refund(20, 1000), refund(70, 1000)])).toEqual([]);
+  });
+  it("valor ausente ou estranho na auditoria não derruba nem alerta por valor", () => {
+    expect(groups([row("refund.requested", 5, { after: null }), row("refund.requested", 6, { after: { amountCents: "abc" } })])).toEqual([]);
+  });
+});
+
+describe("outros tipos: qualquer linha alerta", () => {
+  it("novo aparelho, papel de usuário, dinheiro e Empresa", () => {
+    const rows = [row("auth.login.new_device", 3, { actorType: "user", actorId: "u1", entityId: "u1" }),
+      row("user.created", 4, { actorType: "user", actorId: "a1", entityId: "u2", after: { name: "Maria", roles: ["atendimento"] } }),
+      row("payment.webhook.amount_mismatch", 5, { entityType: "payment", entityId: "p1", after: { expected: 100, received: 90 } }),
+      row("setting.updated", 6, { actorType: "user", actorId: "a1", entityType: "setting", entityId: "store.whatsapp_number", before: { value: "11911112222" }, after: { value: "21933334444" } })];
+    expect(groups(rows).map((g) => g.kind).sort()).toEqual(["company_change", "new_device", "payment_anomaly", "role_change"]);
+  });
+  it("configuração que não é de Empresa não alerta", () => {
+    expect(groups([row("setting.updated", 3, { entityType: "setting", entityId: "pricing.min_margin_percent" })])).toEqual([]);
+  });
+});

@@ -1,0 +1,171 @@
+/**
+ * Alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md), banco `_test`, serviços reais, remetente
+ * falso. A varredura LÊ a auditoria e enfileira na fila de avisos (`notification_deliveries`); nada nos fluxos de login, estorno,
+ * pagamento ou usuários chama o alerta. Cenários: uma vez só, sem e-mail do dono nada sai, enxurrada agrupada, janela,
+ * provedor fora (retry, operação intacta), e-mail do dono trocado (vai aos dois), duas varreduras ao mesmo tempo, lixo na auditoria.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { db, truncateAll } from "./setup";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import { retryDeliveries } from "@/modules/notifications/deliveries.service";
+import { scanSecurityAlerts } from "@/modules/security-alerts/alerts.service";
+import type { EmailMessage, EmailSender } from "@/modules/notifications/ports/email-sender";
+
+const sent: EmailMessage[] = [];
+let down = false;
+const fake: EmailSender = { id: "fake", isConfigured: () => true, send: async (m) => { if (down) throw new Error("provedor fora"); sent.push(m); return { id: "x" }; } };
+const NOW = new Date("2026-10-15T15:00:00Z");
+const min = (m: number) => new Date(NOW.getTime() + m * 60_000);
+const OWNER = "dono@exemplo.com";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+
+async function setOwner(v: string) {
+  await db.setting.upsert({ where: { key: "notifications.owner_email" }, update: { value: v as never }, create: { key: "notifications.owner_email", value: v as never, type: "string", group: "notifications", label: "E-mail para avisos de venda" } });
+}
+const audit = (action: string, at: Date, o: { actorId?: string | null; entityType?: string; entityId?: string | null; before?: unknown; after?: unknown; ip?: string | null; userAgent?: string | null } = {}) =>
+  db.auditLog.create({ data: { actorType: o.actorId ? "user" : "system", actorId: o.actorId ?? null, action, entityType: o.entityType ?? "user", entityId: o.entityId ?? null, before: o.before as never, after: o.after as never, ip: o.ip ?? "203.0.113.45", userAgent: o.userAgent ?? UA, createdAt: at } });
+const fails = (n: number, at: Date, email = "admin@exemplo.com") => Promise.all(Array.from({ length: n }, (_, i) => audit("auth.login.failed", new Date(at.getTime() - i * 1000), { after: { email } })));
+const deliveries = () => db.notificationDelivery.findMany({ where: { entityType: "audit_log" }, orderBy: { createdAt: "asc" } });
+const toOwner = () => sent.filter((m) => m.to === OWNER);
+
+beforeAll(async () => { await truncateAll(); }, 120_000);
+afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
+beforeEach(async () => {
+  sent.length = 0; down = false; setEmailSenderForTests(fake);
+  await db.notificationDelivery.deleteMany({}); await db.auditLog.deleteMany({}); await db.user.deleteMany({}); await setOwner(OWNER);
+});
+
+describe("destino e uma vez só", () => {
+  it("sem e-mail do dono (vazio, marcador, inválido) nada é enfileirado nem enviado", async () => {
+    for (const v of ["", "   ", "[CONFIGURAR_EMAIL_AVISOS]", "isso-nao-e-email"]) {
+      await setOwner(v); await fails(6, min(-1));
+      expect(await scanSecurityAlerts(NOW), v).toMatchObject({ enqueued: 0 });
+      expect(await deliveries(), v).toHaveLength(0);
+      expect(sent, v).toHaveLength(0);
+    }
+  });
+
+  it("5 falhas de login: UM e-mail ao dono, com a identidade da loja; repetir a varredura não duplica", async () => {
+    await fails(5, min(-1));
+    const r = await scanSecurityAlerts(NOW);
+    expect(r.enqueued).toBe(1);
+    expect(toOwner()).toHaveLength(1);
+    expect(toOwner()[0]!.subject).toBe("Alerta de segurança: tentativas de login erradas no painel");
+    expect(toOwner()[0]!.html).toContain("#19c37d");                         // layout único da marca
+    for (let i = 0; i < 3; i++) await scanSecurityAlerts(min(i + 1));
+    expect(await deliveries()).toHaveLength(1);
+    expect(toOwner()).toHaveLength(1);
+    expect((await deliveries())[0]).toMatchObject({ status: "sent", template: "alert_login_failures", entityType: "audit_log" });
+  });
+
+  it("4 falhas não alertam", async () => {
+    await fails(4, min(-1));
+    expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 0 });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("duas varreduras AO MESMO TEMPO (dois workers): um só aviso", async () => {
+    await fails(6, min(-1));
+    await Promise.all([scanSecurityAlerts(NOW), scanSecurityAlerts(NOW), scanSecurityAlerts(NOW)]);
+    expect(await deliveries()).toHaveLength(1);
+    expect(toOwner()).toHaveLength(1);
+  });
+});
+
+describe("enxurrada: agrupar, janela e contagem acumulada", () => {
+  it("400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois", async () => {
+    await db.auditLog.createMany({ data: Array.from({ length: 400 }, (_, i) => ({ actorType: "system" as const, action: "auth.login.failed", entityType: "user", after: { email: "a@exemplo.com" }, ip: "203.0.113.45", createdAt: new Date(NOW.getTime() - (i % 10) * 60_000) })) });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()).toHaveLength(1);
+    expect(toOwner()[0]!.text).toContain("400 ocorrências");
+    await db.auditLog.createMany({ data: Array.from({ length: 50 }, () => ({ actorType: "system" as const, action: "auth.login.failed", entityType: "user", after: { email: "a@exemplo.com" }, ip: "203.0.113.45", createdAt: min(8) })) });
+    await scanSecurityAlerts(min(10));
+    expect(toOwner()).toHaveLength(1);                                        // dentro da janela: segura
+    await scanSecurityAlerts(min(31));
+    expect(toOwner()).toHaveLength(2);
+    expect(toOwner()[1]!.text).toContain("50 ocorrências");                  // só as de depois do aviso anterior
+  });
+
+  it("linhas de auditoria com mais de 2 h (sem aviso anterior) não viram alerta: o histórico não dispara depois de um deploy", async () => {
+    await fails(8, min(-130));
+    expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 0 });
+  });
+});
+
+describe("falha de envio nunca toca a operação", () => {
+  it("provedor fora: a entrega fica `failed` (código, sem destinatário), a auditoria segue igual e o job de reenvio entrega depois, uma vez só", async () => {
+    await fails(6, min(-1));
+    const antes = await db.auditLog.count();
+    down = true;
+    await scanSecurityAlerts(NOW);
+    const [d] = await deliveries();
+    expect(d).toMatchObject({ status: "failed", lastError: "send_failed" });
+    expect(sent).toHaveLength(0);
+    expect(await db.auditLog.count()).toBe(antes);                           // a varredura NÃO escreve na auditoria nem em outra tabela de negócio
+    down = false;
+    expect(await retryDeliveries(min(10))).toMatchObject({ sent: 1 });
+    expect(toOwner()).toHaveLength(1);
+    expect(await retryDeliveries(min(20))).toMatchObject({ sent: 0 });
+    expect((await deliveries())[0]).toMatchObject({ status: "sent" });
+  });
+
+  it("a varredura não altera usuários, pedidos nem configurações", async () => {
+    await db.user.create({ data: { email: "equipe@exemplo.com", passwordHash: "x", name: "Equipe" } });
+    await fails(6, min(-1));
+    const antes = { users: await db.user.count(), orders: await db.order.count(), settings: await db.setting.findMany({ orderBy: { key: "asc" } }) };
+    await scanSecurityAlerts(NOW);
+    expect({ users: await db.user.count(), orders: await db.order.count(), settings: await db.setting.findMany({ orderBy: { key: "asc" } }) }).toEqual(antes);
+  });
+});
+
+describe("dados da Empresa e papéis", () => {
+  it("troca do WhatsApp: alerta com valores MASCARADOS, quem mudou; o número completo nunca vai", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await audit("setting.updated", min(-1), { actorId: admin.id, entityType: "setting", entityId: "store.whatsapp_number", before: { value: "11911112222" }, after: { value: "21933334444" } });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()).toHaveLength(1);
+    const m = toOwner()[0]!;
+    expect(m.subject).toBe("Alerta de segurança: dados da empresa mudaram");
+    expect(m.text).toContain("WhatsApp: (11) 9****-2222 → (21) 9****-4444");
+    expect(m.text).toContain("Eduardo");
+    expect(m.text + m.html).not.toMatch(/11911112222|21933334444/);
+  });
+
+  it("troca do E-MAIL DE AVISOS: o alerta vai ao e-mail NOVO e ao ANTERIOR (quem tomou o painel não cala o aviso)", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await setOwner("invasor@mail.com");                                      // já é o destino atual
+    await audit("setting.updated", min(-1), { actorId: admin.id, entityType: "setting", entityId: "notifications.owner_email", before: { value: OWNER }, after: { value: "invasor@mail.com" } });
+    await scanSecurityAlerts(NOW);
+    expect(sent.map((m) => m.to).sort()).toEqual([OWNER, "invasor@mail.com"].sort());
+    for (const m of sent) { expect(m.subject).toBe("Alerta de segurança: dados da empresa mudaram"); expect(m.text).toContain("E-mail de avisos: d***@exemplo.com → i***@mail.com"); expect(m.text + m.html).not.toMatch(/invasor@mail\.com|dono@exemplo\.com/); }
+    await scanSecurityAlerts(min(1));
+    expect(sent).toHaveLength(2);                                            // repetir não manda de novo a nenhum dos dois
+  });
+
+  it("papel de usuário mudou: nomes vêm do cadastro, papéis de → para", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    const maria = await db.user.create({ data: { email: "maria@exemplo.com", passwordHash: "x", name: "Maria Lima" } });
+    await audit("user.roles.changed", min(-1), { actorId: admin.id, entityId: maria.id, before: { roles: ["atendimento"] }, after: { roles: ["atendimento", "admin"] } });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()[0]!.text).toContain("Maria Lima");
+    expect(toOwner()[0]!.text).toContain("atendimento → atendimento, admin");
+    expect(toOwner()[0]!.text).not.toMatch(/maria@exemplo\.com|admin@exemplo\.com/);
+  });
+});
+
+describe("nada de dado sensível; auditoria com lixo", () => {
+  it("campos proibidos plantados na auditoria (hash, token, user-agent cru, IP completo) nunca chegam ao e-mail", async () => {
+    await Promise.all([1, 2, 3, 4, 5].map((i) => audit("auth.login.failed", min(-i), { after: { email: "admin@exemplo.com", passwordHash: "$argon2id$v=19$SEGREDO", token: "TOKEN-SECRETO" }, userAgent: UA })));
+    await audit("auth.login.new_device", min(-2), { actorId: null, after: { method: "totp", code: "123456", secret: "SEGREDO-2FA" }, userAgent: UA });
+    await scanSecurityAlerts(NOW);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const m of sent) { const all = `${m.subject}\n${m.text}\n${m.html}`; expect(all).not.toMatch(/argon2|SEGREDO|TOKEN-SECRETO|123456|Mozilla|AppleWebKit|203\.0\.113\.45|admin@exemplo\.com/); expect(all).toMatch(/203\.0\.113\.\*/); }
+  });
+
+  it("linha de auditoria com campos estranhos não derruba a varredura nem o e-mail", async () => {
+    await audit("setting.updated", min(-1), { entityType: "setting", entityId: "store.address", before: 5 as never, after: "x" as never, ip: null });
+    await audit("user.roles.changed", min(-2), { actorId: null, entityId: "nao-e-uuid", before: "lixo" as never, after: null });
+    await expect(scanSecurityAlerts(NOW)).resolves.toBeDefined();
+    expect(toOwner().length).toBeGreaterThanOrEqual(1);
+  });
+});
