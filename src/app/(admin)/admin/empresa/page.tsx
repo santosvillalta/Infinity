@@ -36,6 +36,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
         <label className="flex min-h-11 items-start gap-3 self-end text-sm md:pb-2">
           <input type="checkbox" name="quoteRequests" defaultChecked={owner.quoteRequests} className="mt-0.5 h-5 w-5 shrink-0" />
           <span><span className="font-medium">Avisar também novos pedidos de orçamento e manutenção</span><span className="block text-xs text-ad-muted">“Novo pedido de orçamento nº …”, com o resumo (sem os dados do cliente).</span></span></label>
+        <div className="md:col-span-2"><ImpactPanel action="store.owner_notices" compact /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar avisos</Button></div>
       </form>
     </Section>
