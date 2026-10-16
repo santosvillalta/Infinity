@@ -1,0 +1,217 @@
+/**
+ * Layout único dos e-mails (docs/03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md): marca, ~600 px, celular, modo escuro, versão
+ * texto sempre, TUDO escapado, link e imagem só do próprio site (WhatsApp/e-mail de Empresa validados), nunca lança erro.
+ * Funções puras (sem banco).
+ */
+import { describe, expect, it } from "vitest";
+import { buildBrand, escapeHtml, renderEmail, type EmailBlock } from "../email-layout";
+
+const SITE = "https://loja.exemplo.com";
+const brand = (extra: Parameters<typeof buildBrand>[0] = {}, site = SITE) => buildBrand({ name: "Infinity Technology", ...extra }, site);
+const full = brand({ whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000", email: "contato@loja.exemplo.com" });
+const mail = (over: Partial<Parameters<typeof renderEmail>[0]> = {}) => renderEmail({ subject: "Assunto", title: "Título", brand: full, blocks: [{ kind: "p", text: "Olá." }], ...over });
+const links = (html: string) => [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]!);
+
+describe("estrutura do layout", () => {
+  it("documento completo, 600 px, celular, modo escuro, sem script e sem recurso externo além da marca", () => {
+    const { html } = mail();
+    expect(html).toMatch(/^<!doctype html>/i);
+    expect(html).toContain('lang="pt-BR"');
+    expect(html).toContain('name="viewport"');
+    expect(html).toContain('name="color-scheme" content="light dark"');
+    expect(html).toContain("prefers-color-scheme: dark");
+    expect(html).toContain("max-width:600px");
+    expect(html).toContain('width="600"');
+    expect(html).toMatch(/@media \(max-width: ?480px\)/);
+    expect(html).not.toMatch(/<script|<link|@import|<iframe|<form|javascript:|url\(/i);
+    expect(html.match(/<img\b/g)).toHaveLength(1);                       // só a marca
+  });
+
+  it("marca: faixa RGB, nome da loja em TEXTO (cabeçalho legível sem imagem) e ∞", () => {
+    const { html } = mail();
+    for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(html).toContain(c);
+    expect(html).toContain("Infinity");
+    expect(html).toContain("Technology");
+    expect(html).toContain('alt="∞"');
+    expect(html).toContain(`src="${SITE}/email/infinity-mark.png"`);
+    expect(links(html)).toContain(SITE);                                  // a marca leva ao site
+  });
+
+  it("sem endereço público para a imagem (produção em localhost): sem <img>, o nome continua lá", () => {
+    const b = { ...full, logoUrl: null };
+    const { html } = mail({ brand: b });
+    expect(html).not.toMatch(/<img\b/);
+    expect(html).toContain("Infinity");
+    expect(html).toContain("∞");
+  });
+
+  it("título aparece uma vez como cabeçalho; botão no padrão do site (grafite, texto claro) com variação escura", () => {
+    const { html } = mail({ cta: { label: "Ver pedido", href: `${SITE}/p/1` } });
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html).toContain("#16181d");                                   // tinta/botão do site
+    expect(html).toContain("#ededea");                                   // tinta no escuro
+    expect(html).toContain("#0f1013");                                   // fundo no escuro
+    expect(html).toMatch(/<a [^>]*href="https:\/\/loja\.exemplo\.com\/p\/1"[^>]*>Ver pedido<\/a>/);
+  });
+});
+
+describe("tudo escapado", () => {
+  const evil = `<img src=x onerror=alert(1)> & "q" 'a' <script>x</script>`;
+  it("título, parágrafos, itens, opção, código, nota, fatos, rodapé, nome da loja e contatos", () => {
+    const blocks: EmailBlock[] = [
+      { kind: "p", text: evil }, { kind: "lead", text: evil }, { kind: "note", text: evil }, { kind: "code", code: evil },
+      { kind: "facts", rows: [{ label: evil, value: evil }] },
+      { kind: "items", rows: [{ name: evil, option: evil, qty: 2, amount: evil }], totals: [{ label: evil, value: evil }] },
+    ];
+    const b = buildBrand({ name: evil, whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000", email: "contato@loja.exemplo.com" }, SITE);
+    const { html, subject } = renderEmail({ subject: evil, title: evil, blocks, footer: evil, brand: b, cta: { label: evil, href: `${SITE}/x?a=1&b="2"<3` } });
+    expect(html).not.toMatch(/<img src=x|<script>x|onerror=alert\(1\)>/);
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).toContain("&quot;q&quot;");
+    expect(html).toContain("&#39;a&#39;");
+    expect(html).toContain(`href="${SITE}/x?a=1&amp;b=&quot;2&quot;&lt;3"`);
+    expect(subject).toBe(evil);                                          // assunto não é HTML: o provedor o trata como texto
+    expect(escapeHtml(`'"<>&`)).toBe("&#39;&quot;&lt;&gt;&amp;");
+  });
+});
+
+describe("link só do próprio site", () => {
+  it("botão do próprio site vira link; texto traz 'Rótulo: endereço'", () => {
+    const e = mail({ cta: { label: "Ver", href: `${SITE}/minha-conta/pedidos/9?x=1&y=2` } });
+    expect(links(e.html)).toContain(`${SITE}/minha-conta/pedidos/9?x=1&amp;y=2`);
+    expect(e.text).toContain(`Ver: ${SITE}/minha-conta/pedidos/9?x=1&y=2`);
+  });
+
+  it("endereço de fora, parecido, com credencial, protocolo estranho ou relativo: o botão some (HTML e texto), sem erro", () => {
+    for (const href of ["https://evil.example/x", "https://loja.exemplo.com.evil.example/x", "https://loja.exemplo.com@evil.example/x",
+      "javascript:alert(1)", "data:text/html,<b>x</b>", "//evil.example/x", "/minha-conta", "ftp://loja.exemplo.com/x", "http://loja.exemplo.com/x", ""]) {
+      const e = mail({ cta: { label: "Clique", href } });
+      expect(links(e.html).filter((l) => l !== SITE && !l.startsWith("https://wa.me/") && !l.startsWith("mailto:")), href).toEqual([]);
+      expect(e.html, href).not.toContain("Clique");
+      expect(e.text, href).not.toContain("Clique");
+      expect(e.text, href).not.toMatch(/evil\.example|javascript:|data:text/);
+    }
+  });
+
+  it("endereço do site no meio do parágrafo vira link; endereço de fora fica como texto, sem link", () => {
+    const e = mail({ blocks: [{ kind: "p", text: `Entre em ${SITE}/entrar. Ou veja https://evil.example/x e depois ${SITE}/esqueci-minha-senha)` }] });
+    const l = links(e.html);
+    expect(l).toContain(`${SITE}/entrar`);                                // o ponto final não entra no link
+    expect(l).toContain(`${SITE}/esqueci-minha-senha`);
+    expect(l.some((x) => x.includes("evil"))).toBe(false);
+    expect(e.html).toContain("https://evil.example/x");                   // continua legível, como texto
+    expect(e.text).toContain(`Entre em ${SITE}/entrar. Ou veja https://evil.example/x`);   // o texto não muda
+  });
+
+  it("link explícito no texto: só do site ou WhatsApp wa.me/dígitos; qualquer outro vira texto sem link", () => {
+    const e = mail({ blocks: [{ kind: "p", text: [{ b: "Nota:" }, " peça pelo ", { a: "WhatsApp", href: "https://wa.me/5511999990000" }, " ou ", { a: "Atendimento", href: `${SITE}/institucional/contato` },
+      " ou ", { a: "Fora", href: "https://evil.example/x" }, " ou ", { a: "Falso", href: "https://wa.me.evil.example/5511999990000" }, " ou ", { a: "Letras", href: "https://wa.me/abc" }] }] });
+    const l = links(e.html);
+    expect(l).toContain("https://wa.me/5511999990000");
+    expect(l).toContain(`${SITE}/institucional/contato`);
+    expect(l.some((x) => /evil|abc/.test(x))).toBe(false);
+    expect(e.html).toContain("Fora");
+    expect(e.text).toContain("WhatsApp (https://wa.me/5511999990000)");
+    expect(e.text).not.toMatch(/evil\.example|wa\.me\/abc/);
+  });
+});
+
+describe("frase antes e depois do botão", () => {
+  it("hint: no HTML antes do botão; no texto só quando não há textLine. after: depois do botão, nos dois", () => {
+    const href = `${SITE}/meus-pedidos`;
+    const a = mail({ cta: { label: "Acompanhar pedido", href, hint: "Use o número do pedido." }, after: "Se não foi você, ignore." });
+    expect(a.html.indexOf("Use o número do pedido.")).toBeLessThan(a.html.indexOf("Acompanhar pedido"));
+    expect(a.html.indexOf("Se não foi você, ignore.")).toBeGreaterThan(a.html.indexOf("Acompanhar pedido"));
+    expect(a.text).toMatch(/Use o número do pedido\.\n\nAcompanhar pedido: .*\n\nSe não foi você, ignore\./);
+    const b = mail({ cta: { label: "Acompanhar pedido", href, hint: "Use o número do pedido.", textLine: `Acompanhe em ${href}` } });
+    expect(b.text).toContain(`Acompanhe em ${href}`);
+    expect(b.text).not.toContain("Use o número do pedido.");              // a textLine já a contém
+  });
+  it("botão descartado (endereço de fora): a frase 'antes' também some do texto, e a 'depois' continua", () => {
+    const e = mail({ cta: { label: "Ver", href: "https://evil.example/x", hint: "Use o código." }, after: "Ignore se não pediu." });
+    expect(e.text).not.toContain("Use o código.");
+    expect(e.text).toContain("Ignore se não pediu.");
+  });
+});
+
+describe("versão texto (sempre, do mesmo modelo)", () => {
+  it("título, blocos, itens, total, botão, contatos e rodapé — sem nenhuma tag", () => {
+    const e = renderEmail({ subject: "S", title: "Pedido 12 recebido", brand: full, footer: "Aviso automático.",
+      blocks: [{ kind: "p", text: "Recebemos seu pedido." }, { kind: "lead", text: "Tudo certo." },
+        { kind: "items", rows: [{ name: "Placa P39", option: "Kit 2", qty: 3 }, { name: "Fonte", qty: 1 }], totals: [{ label: "Total", value: "R$ 49,75", strong: true }] },
+        { kind: "facts", rows: [{ label: "Frete", value: "PAC" }] }, { kind: "code", code: "123456" }, { kind: "note", text: "Nota fiscal: sob pedido." }],
+      cta: { label: "Acompanhar pedido", href: `${SITE}/meus-pedidos`, textLine: `Acompanhe em ${SITE}/meus-pedidos` } });
+    expect(e.text.split("\n")[0]).toBe("Pedido 12 recebido");
+    for (const s of ["Recebemos seu pedido.", "Tudo certo.", "3× Placa P39 (Kit 2)", "1× Fonte", "Total: R$ 49,75", "Frete: PAC", "123456", "Nota fiscal: sob pedido.",
+      `Acompanhe em ${SITE}/meus-pedidos`, "WhatsApp: https://wa.me/5511999990000", "E-mail: contato@loja.exemplo.com", "Aviso automático."]) expect(e.text, s).toContain(s);
+    expect(e.text).not.toMatch(/<[a-z!/]/i);
+    expect(e.text).not.toMatch(/&amp;|&lt;|&quot;/);
+  });
+
+  it("sem rodapé explícito, assina com o nome da loja", () => {
+    expect(mail({ brand: brand() }).text.trimEnd().split("\n").at(-1)).toBe("Infinity Technology");
+  });
+});
+
+describe("contatos de Empresa no rodapé", () => {
+  it("WhatsApp e e-mail, quando há: link wa.me e mailto, número formatado", () => {
+    const { html, text } = mail();
+    expect(links(html)).toEqual(expect.arrayContaining(["https://wa.me/5511999990000", "mailto:contato@loja.exemplo.com"]));
+    expect(html).toContain("(11) 99999-0000");
+    expect(text).toContain("WhatsApp: https://wa.me/5511999990000");
+  });
+  it("só um dos dois, ou nenhum: sem link vazio, sem 'undefined', sem rótulo órfão", () => {
+    const onlyMail = mail({ brand: brand({ email: "contato@loja.exemplo.com" }) });
+    expect(onlyMail.html).not.toMatch(/WhatsApp|wa\.me/);
+    expect(onlyMail.text).not.toMatch(/WhatsApp/);
+    const onlyWa = mail({ brand: brand({ whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000" }) });
+    expect(onlyWa.html).not.toMatch(/mailto:|E-mail:/);
+    const none = mail({ brand: brand() });
+    for (const s of [none.html, none.text]) expect(s).not.toMatch(/undefined|null|href=""|mailto:|wa\.me|WhatsApp/);
+  });
+  it("contato inválido é ignorado (não vira link): e-mail com tag, wa.me de outro host", () => {
+    const b = brand({ email: 'a<b>"@x.com', whatsappUrl: "https://evil.example/5511999990000", whatsappDigits: "11999990000" });
+    expect(b.email).toBeNull();
+    expect(b.whatsappUrl).toBeNull();
+    const e = mail({ brand: b });
+    expect(e.html).not.toMatch(/evil|mailto:/);
+  });
+});
+
+describe("bloco de itens (pedido e, depois, aviso de venda)", () => {
+  const rows = [{ name: "Placa <P39>", option: "Kit & cabo", qty: 2 }, { name: "Fonte 5V", qty: 1, amount: "R$ 30,00" }];
+  it("tabela: quantidade, nome e opção escapados; total em destaque; sem foto por padrão", () => {
+    const { html } = mail({ blocks: [{ kind: "items", rows, totals: [{ label: "Total", value: "R$ 49,75", strong: true }] }] });
+    expect(html).toContain("Placa &lt;P39&gt;");
+    expect(html).toContain("Kit &amp; cabo");
+    expect(html).toContain("2×");
+    expect(html).toContain("R$ 49,75");
+    expect(html.match(/<img\b/g)).toHaveLength(1);                        // só a marca
+  });
+  it("com fotos: imagem só do próprio site; sem foto ou de fora → quadro 'sem foto'", () => {
+    const { html } = mail({ blocks: [{ kind: "items", photos: true, rows: [
+      { name: "A", qty: 1, imageUrl: `${SITE}/uploads/a.jpg` }, { name: "B", qty: 1, imageUrl: "https://evil.example/b.jpg" }, { name: "C", qty: 1, imageUrl: null }] }] });
+    expect(html).toContain(`src="${SITE}/uploads/a.jpg"`);
+    expect(html).not.toContain("evil.example");
+    expect(html.match(/sem foto/g)).toHaveLength(2);
+  });
+});
+
+describe("código de acesso", () => {
+  it("em destaque, com fonte de largura fixa; o assunto não é tocado", () => {
+    const e = mail({ subject: "Seu código de acesso à Infinity", blocks: [{ kind: "p", text: "Seu código:" }, { kind: "code", code: "123456" }] });
+    expect(e.html).toMatch(/monospace/);
+    expect(e.html).toContain("123456");
+    expect(e.subject).not.toContain("123456");
+  });
+});
+
+describe("nunca lança", () => {
+  it("campos vazios, sem blocos, sem marca, rótulos absurdos", () => {
+    expect(() => renderEmail({ subject: "", title: "" })).not.toThrow();
+    const e = renderEmail({ subject: "", title: "", blocks: [{ kind: "items", rows: [] }, { kind: "facts", rows: [] }, { kind: "p", text: [] }] });
+    expect(typeof e.html).toBe("string");
+    expect(typeof e.text).toBe("string");
+    expect(e.html).not.toMatch(/undefined|NaN/);
+  });
+});
