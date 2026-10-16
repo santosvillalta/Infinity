@@ -1,55 +1,55 @@
-# DEPOIS (código e282a1b): suítes unitárias afetadas, cada arquivo isolado (--no-file-parallelism)
+# DEPOIS (código do último ajuste do layout, após incorporar a main 2f7b49b): suítes unitárias afetadas, cada arquivo isolado
 
 === src/modules/notifications/__tests__/email-layout.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/modules/notifications/__tests__/email-layout.test.ts
- ✓ src/modules/notifications/__tests__/email-layout.test.ts (23 tests) 31ms
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (26 tests) 47ms
  Test Files  1 passed (1)
-      Tests  23 passed (23)
-   Start at  22:03:35
-   Duration  6.47s (transform 1.21s, setup 81ms, collect 3.43s, tests 31ms, environment 1ms, prepare 1.89s)
+      Tests  26 passed (26)
+   Start at  22:19:04
+   Duration  5.76s (transform 1.65s, setup 122ms, collect 4.17s, tests 47ms, environment 1ms, prepare 544ms)
 
 === src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
- ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (22 tests) 61ms
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (22 tests) 85ms
  Test Files  1 passed (1)
       Tests  22 passed (22)
-   Start at  22:03:45
-   Duration  3.99s (transform 996ms, setup 132ms, collect 2.94s, tests 61ms, environment 1ms, prepare 420ms)
+   Start at  22:19:14
+   Duration  4.62s (transform 1.35s, setup 71ms, collect 3.69s, tests 85ms, environment 0ms, prepare 330ms)
 
 === src/modules/notifications/__tests__/templates.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/modules/notifications/__tests__/templates.test.ts
- ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 14ms
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 8ms
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  22:03:52
-   Duration  3.87s (transform 1.11s, setup 52ms, collect 2.97s, tests 14ms, environment 0ms, prepare 240ms)
+   Start at  22:19:23
+   Duration  4.75s (transform 1.35s, setup 74ms, collect 3.73s, tests 8ms, environment 0ms, prepare 374ms)
 
 === src/lib/__tests__/fiscal-notice.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/lib/__tests__/fiscal-notice.test.ts
- ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 72ms
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 32ms
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  22:04:00
-   Duration  4.50s (transform 1.31s, setup 50ms, collect 3.68s, tests 72ms, environment 0ms, prepare 260ms)
+   Start at  22:19:31
+   Duration  4.61s (transform 1.25s, setup 59ms, collect 3.40s, tests 32ms, environment 0ms, prepare 549ms)
 
 === src/modules/quotes/__tests__/quote-notice.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/modules/quotes/__tests__/quote-notice.test.ts
- ✓ src/modules/quotes/__tests__/quote-notice.test.ts (11 tests) 37ms
+ ✓ src/modules/quotes/__tests__/quote-notice.test.ts (11 tests) 55ms
  Test Files  1 passed (1)
       Tests  11 passed (11)
-   Start at  22:04:07
-   Duration  4.29s (transform 1.39s, setup 72ms, collect 3.53s, tests 37ms, environment 0ms, prepare 296ms)
+   Start at  22:19:41
+   Duration  5.15s (transform 1.51s, setup 77ms, collect 3.92s, tests 55ms, environment 1ms, prepare 454ms)
 
 === src/integrations/email/__tests__/outbox-message.test.ts ===
  RUN  v2.1.9 <repo>
 stdout | src/integrations/email/__tests__/outbox-message.test.ts
- ✓ src/integrations/email/__tests__/outbox-message.test.ts (3 tests) 63ms
+ ✓ src/integrations/email/__tests__/outbox-message.test.ts (3 tests) 40ms
  Test Files  1 passed (1)
       Tests  3 passed (3)
-   Start at  22:04:15
-   Duration  4.20s (transform 1.29s, setup 62ms, collect 3.27s, tests 63ms, environment 0ms, prepare 330ms)
+   Start at  22:19:50
+   Duration  4.66s (transform 1.42s, setup 70ms, collect 3.71s, tests 40ms, environment 0ms, prepare 399ms)
