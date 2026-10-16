@@ -116,7 +116,8 @@ describe("código de acesso e segurança da conta", () => {
     [{ kind: "verify_email", code: "111222", minutes: 30 }, "Confirme seu e-mail na Infinity", ["Use este código para confirmar seu e-mail e ativar sua conta:", "111222", "Ele vale por 30 minutos e só pode ser usado uma vez.", "Se não foi você, ignore este e-mail — nada muda sem o código."]],
     [{ kind: "password_reset", code: "333444", minutes: 30 }, "Redefinição de senha na Infinity", ["Use este código para criar uma nova senha:", "333444", `${SITE}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "sua senha continua a mesma."]],
     [{ kind: "signup_existing" }, "Você já tem conta na Infinity", ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${SITE}/entrar`, `Esqueceu a senha? ${SITE}/esqueci-minha-senha`]],
-    [{ kind: "password_changed" }, "Sua senha da Infinity foi alterada", ["A senha da sua conta Infinity acabou de ser alterada.", `redefina agora: ${SITE}/esqueci-minha-senha`]],
+    [{ kind: "password_changed" }, "Sua senha da Infinity foi alterada", ["A senha da sua conta Infinity acabou de ser alterada.", `redefina agora: ${SITE}/esqueci-minha-senha`, "e fale com o nosso atendimento",
+      `Atendimento: ${SITE}/institucional/contato`]],        // revisão do #68 (B-5): a vítima de tomada de conta recebe um caminho de ajuda (link fixo do site, sem ler o banco)
   ];
   for (const [m, subject, phrases] of SECURITY) {
     it(`segurança (${m.kind}): layout da marca, assunto e frases de antes`, async () => {

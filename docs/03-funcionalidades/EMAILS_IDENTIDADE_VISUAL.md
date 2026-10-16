@@ -18,8 +18,8 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
   com as mesmas cores do site (claro: `#f6f6f3`/`#fff`/`#16181d`; escuro: `#0f1013`/`#16171b`/`#ededea`).
 - **Sempre há a versão texto**, montada do MESMO modelo (não de uma cópia do HTML).
 - **Tabela de itens** nos avisos de pedido: quantidade × nome (opção) e o total — exatamente o que já ia (sem preço unitário,
-  sem custo, sem dado interno). O bloco aceita foto e preço por linha para o aviso de venda ao dono (item 2 da fila), que
-  ainda não usa.
+  sem custo, sem dado interno). O bloco `items` também aceita foto, "R$ x cada" e valor por linha, e o bloco `facts` aceita
+  frete e destino: é o que o aviso de venda ao dono (PR #64) precisa, **estruturado e escapado** (ver §7).
 - **Mantido igual:** assunto, texto de cada frase, os gatilhos (quando cada e-mail sai), a idempotência, a auditoria, o
   código FORA do assunto e fora de log, o destinatário fora do log. A linha "Acompanhe em …" vira botão; o texto continua
   idêntico na versão texto.
@@ -37,7 +37,7 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 |---|---|
 | pedido recebido / pagamento aprovado / enviado / entregue / cancelado / estornado | `sendOrderEmail` |
 | código de acesso (entrar, consultar pedido, consultar/listar orçamentos) | `sendAccessCodeEmail` |
-| segurança da conta (confirmar e-mail, redefinir senha, "você já tem conta", senha alterada) | `sendAccountSecurityEmail` |
+| segurança da conta (confirmar e-mail, redefinir senha, "você já tem conta", senha alterada — este ganhou um link fixo de "Atendimento", B-5) | `sendAccountSecurityEmail` |
 | orçamento pronto / atualizado (B-10) | `sendQuoteNoticeEmail` + `quoteNoticeEmail` |
 | pós-venda (cancelamento/devolução solicitados e mudanças de situação) | `sendAfterSalesEmail` |
 | devolução (autorizada, etiqueta, recebida, concluída) e reembolso (iniciado, concluído) | `sendReturnEmail`, `sendRefundEmail` |
@@ -45,20 +45,43 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 | lembrete de pagamento (PR #61) | entra depois que o #61 estiver na `main` (mesmo arquivo; ver §7) |
 
 ## 3. Regras de segurança do layout (testadas)
-1. **Tudo escapado** — título, parágrafos, nome de produto, opção, código, nome da loja, contatos. Nome de produto passa a ser
-   escapado (antes ia cru no HTML do pedido).
-2. **Link só do próprio site.** O botão e qualquer endereço no texto só viram link se a origem for a do
-   `NEXT_PUBLIC_SITE_URL`. Outro endereço (ou `javascript:`, `data:`, `//host`) **não vira link**: o botão é descartado e a
-   linha do texto também. Exceção explícita: o WhatsApp da loja (`https://wa.me/<dígitos>`) e o `mailto:` do e-mail de
-   Empresa, ambos validados e só no rodapé/aviso fiscal. **Nunca lança erro** (um e-mail com link estranho sai sem o link,
-   não derruba a mudança de status do pedido que o chamou).
-3. **Imagem só do próprio site (https público).** A marca vem de `<site>/email/infinity-mark.png` (arquivo estático do repo);
-   em produção com o site em `localhost` não há imagem (só texto). O Gmail não mostra `data:`; por isso nunca se usa. Sem a
-   imagem o cabeçalho continua legível: o nome da loja é TEXTO nas cores da loja. A imagem é decorativa (o nome já está em texto ao lado): `alt=""`
-   (WCAG 1.1.1), sem ícone quebrado nem texto repetido quando o cliente de e-mail a bloqueia.
-4. **Sem script, sem CSS externo, sem fonte externa, sem pixel de rastreio.**
-5. **Nenhum dado novo no e-mail.** O layout só recebe o que cada e-mail já levava + o nome e os contatos de Empresa.
-6. **Configurações fora do ar não calam o e-mail:** a leitura de Empresa falha → sai sem os contatos no rodapé.
+1. **Tudo escapado** — título, parágrafos, nome de produto, opção, código, nome da loja, contatos, frete/destino. Nome de produto
+   passa a ser escapado (antes ia cru no HTML do pedido).
+2. **Nenhuma porta de HTML cru** (revisão do #68, M-1). O layout NÃO aceita HTML "pronto" de quem chama: todo conteúdo vem de blocos
+   estruturados (`p`, `lead`, `note`, `code`, `facts`, `items`), que o próprio layout escapa e confere. (Houve um `extra` com
+   lista negra de tags: a revisão mostrou contornos — link externo, pixel, comentário condicional do Outlook, rodapé falso — e um
+   falso positivo que apagava conteúdo; foi retirado, e um `extra` passado por engano é ignorado.) Um teste lê o código e falha se
+   algum arquivo de `src/modules` montar `<p>`, `<table>`, `<html>`… à mão.
+3. **Link só do próprio site.** O botão e qualquer endereço no texto só viram link se a origem for a do `NEXT_PUBLIC_SITE_URL`.
+   Outro endereço (ou `javascript:`, `data:`, `//host`, ou com barra invertida — B-3) **não vira link**: o botão é descartado e a
+   linha do texto também, com um `console.warn` que traz só o RÓTULO do botão, nunca o endereço (B-7). Exceções, validadas: o
+   **WhatsApp DA LOJA** (o `wa.me/<dígitos>` de Empresa; qualquer outro número em texto livre — ex.: um código de rastreio digitado
+   por um operador — fica como texto, B-2) e o `mailto:` do e-mail de Empresa (só endereço simples: nada de `?bcc=`, `&`, `%`,
+   vírgula). **Nunca lança erro** (um e-mail com link estranho sai sem o link).
+4. **Imagem só do próprio site (https público) ou da origem pública de imagens configurada (S3/R2).** A marca vem de
+   `<site>/email/infinity-mark.png` (arquivo estático do repo); as fotos do bloco `items` vêm do site ou do `S3_PUBLIC_URL`; outra
+   origem vira o quadro "sem foto". Em produção com o site em `localhost` não há imagem (só texto). O Gmail não mostra `data:`;
+   por isso nunca se usa. Sem a imagem o cabeçalho continua legível: o nome da loja é TEXTO nas cores da loja. A imagem da marca é
+   decorativa (o nome já está em texto ao lado): `alt=""` (WCAG 1.1.1); alguns clientes de e-mail (e o Chromium da captura 99)
+   ainda desenham uma caixinha quando bloqueiam a imagem.
+5. **Sem script, sem CSS externo, sem fonte externa, sem pixel de rastreio.**
+6. **Nenhum dado novo no e-mail.** O layout só recebe o que cada e-mail já levava + o nome e os contatos de Empresa. Exceção
+   deliberada, a pedido da revisão (B-5): o e-mail "senha alterada" ganha o link fixo de Atendimento do próprio site.
+7. **Configurações fora do ar não calam o e-mail:** a leitura de Empresa falha → sai sem os contatos no rodapé.
+8. **Prévia na caixa de entrada:** o texto oculto leva a 1ª frase do e-mail e nunca o código — nos clientes que montam a prévia
+   pelo HTML. Quem monta pela parte TEXTO (notificação do celular, relógio) pode mostrar o código nas primeiras linhas: dependência
+   de homologação, não regressão (B-4).
+
+### Contatos de Empresa nos e-mails financeiros (revisão do #68, M-2) — risco R-121
+O rodapé leva o WhatsApp e o e-mail cadastrados em **Empresa** em ~25 e-mails, inclusive **pagamento aprovado, pedido estornado e
+reembolso**. Quem tomar uma sessão `admin` (`settings.write`, sem reautenticação — R-02/R-15) e trocar o WhatsApp faria todo e-mail
+financeiro autêntico sair com o número do atacante ("fale conosco para receber o reembolso"). Medidas **neste PR**: o painel de
+impacto de "Dados da empresa" passou a dizer isso (fonte única `ADMIN_ACTIONS["store.company"]`, com teste); o formato é
+validado (`wa.me/<dígitos>`; e-mail simples sem `?bcc=`); e-mails de **código e de segurança da conta não levam contatos**.
+**Fecha de verdade com:** alerta ao dono quando WhatsApp/e-mail de Empresa mudarem (PR dos alertas de segurança, R-23) +
+reautenticação para `settings.write`. **Decisão do dono (opcional):** tirar os contatos dos e-mails de estorno/reembolso até lá —
+é uma linha (passar `buildBrand()` sem contatos a `orderNoticeEmail`/`orderEmail` desses tipos). Registrado em
+[`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) (R-121).
 
 ## 4. Cenários de falha
 | Cenário | Resultado |
@@ -71,7 +94,10 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 | Site em `localhost` em produção | sem imagem; link do botão continua o que o chamador montou (a readiness já bloqueia) |
 | Cliente de e-mail sem imagem / sem CSS | cabeçalho em texto, tabela legível, botão é link sublinhado, versão texto completa |
 | Cliente sem suporte a modo escuro | aparece no claro (cores base são as do claro) |
-| Link de fora do site vindo de um chamador | descartado, e-mail sai sem ele; um teste prova |
+| Link de fora do site vindo de um chamador | descartado, e-mail sai sem ele, com `console.warn` sem o endereço; um teste prova |
+| Chamador antigo passa HTML pronto (`extra`) | ignorado: nada dele chega ao e-mail (teste com 7 contornos da revisão) |
+| Código de rastreio / texto livre com `wa.me` de outro número | fica texto, sem link |
+| Foto fora do site e do `S3_PUBLIC_URL` | quadro "sem foto" |
 | Renderização lança erro | não pode: o layout é puro e tolera campos vazios; falha de **envio** segue auditada como antes |
 | Reenvio / clique duplo / webhook repetido | inalterado: idempotência continua na auditoria e na fila de entrega |
 | Envio do código de acesso (fora da resposta) | chama o remetente **na mesma volta**, sem ler Empresa antes (teste: `sendAccessCodeEmail`/`sendAccountSecurityEmail` já chamaram o remetente quando a função devolve a promessa); rodapé sem contatos |
@@ -83,8 +109,10 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
   modelo em vez de HTML cru; construtores puros exportados: `orderEmail`, `accessCodeEmail`, `accountSecurityMail`,
   `afterSalesEmail`, `orderNoticeEmail`, `followUp`), `deliveries.service.ts` (marca para o atendimento), `quote-notice.ts`
   (`quoteNoticeEmail`), `public/email/infinity-mark.png` (novo; `scripts/dev/generate-email-mark.mjs` o gera).
-- **Ferramentas de teste (só desenvolvimento/prévia):** `/dev/caixa-de-saida/<id>` (HTML do e-mail como o cliente vê, CSP sem
-  script; 404 em produção ou sem `EMAIL_TRANSPORT=outbox`; id fora do formato `<epoch>-<8 hex>` = 404), `readOutboxMessage`
+- **Ferramentas de teste (só desenvolvimento/prévia):** `/dev/caixa-de-saida/<id>` (HTML do e-mail como o cliente vê; 404 em
+  produção ou sem `EMAIL_TRANSPORT=outbox`; id fora do formato `<epoch>-<8 hex>` = 404; a rota declara uma CSP restritiva, mas o
+  `next.config.ts` aplica a global a `/:path*` e **pode sobrescrevê-la** (B-1) — por isso a proteção real é o escape do layout e a
+  rota não existir em produção, não a CSP da resposta), `readOutboxMessage`
   (`outbox-sender.ts`), `scripts/dev/email-previews.ts` (monta os 27 e-mails de exemplo na caixa de saída) e
   `scripts/dev/email-screenshots.mjs` (computador/celular × claro/escuro).
 - **Sem migration, sem mudança de dados, sem mudança em pedido/pagamento/estoque/permissão.** Nenhuma chave nova.
@@ -100,13 +128,20 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 ## 7. Fora do escopo / combinar
 - **Lembrete de pagamento (PR #61):** o `paymentReminderEmail` mora em `notifications.service.ts`, arquivo que esta mudança
   reescreve em partes. Migrar assim que o #61 entrar na `main` (PR curto à parte) para não criar conflito de merge.
+- **Ordem de merge e receita (revisão do #68, M-3):** este PR entra ANTES de #61, #62 e #64. Conflitos esperados (verificados com
+  `git merge-tree`): #62 em `templates.ts` e `deliveries.service.ts`; #64 em `templates.ts`; #61 em `notifications.service.ts`;
+  #63 só em `docs/README.md`. Receita: em `templates.ts`, ficar com o lado deste PR (reexporta `escapeHtml`, `publicBaseUrl`,
+  `renderEmail`, `RenderedEmail` do layout) e descartar as cópias locais; manter `staffConversationEmail` e
+  `SupportTemplate = … | "staff_conversation"` do #62; em `deliveries.service.ts`, os dois imports e o ramo `staff_conversation`
+  antes do `ctx` (com `brand: await loadEmailBrand()`); o #64 troca o `extra` por `blocks` (`items` com foto, "R$ x cada" e valor;
+  `facts` para frete e destino); o lembrete do #61 continua com HTML próprio até o PR curto que o migra. **Os testes dos PRs
+  seguintes passam a usar `env.NEXT_PUBLIC_SITE_URL` nos links — corrige-se o TESTE, nunca a regra de origem do link.**
 - **"Falar com o cliente" (PR #62)** acrescenta `staffConversationEmail` chamando `renderEmail(…, footer)`: o layout aceita o
   parâmetro `footer`; ele herda a identidade sem mudança.
-- **Aviso de venda ao dono (item 2, é do Arquiteto — PR #64)** estende o `renderEmail` com `footer` e `extra` (HTML pronto,
-  já escapado por quem chama). O layout aceita os dois: `extra` entra entre o conteúdo e o botão (HTML e texto) e é a ÚNICA porta
-  que não confere o que passa (descarta HTML com script/iframe/formulário/estilo/`on…=`/`javascript:`). Conteúdo novo deve usar
-  `blocks` — o bloco `items` já traz foto (só do próprio site, sem foto = quadro "sem foto"), opção, quantidade e valor, tudo
-  escapado — em vez de montar HTML à mão.
+- **Aviso de venda ao dono (item 2, é do Arquiteto — PR #64)** usava `renderEmail({ footer, extra })`. O `extra` (HTML cru) foi
+  **retirado** (revisão do #68, M-1). O #64 passa a descrever o conteúdo em blocos: `items` (`photos: true`; por linha `name`,
+  `option`, `qty`, `unit: "R$ 10,00 cada"`, `amount`, `imageUrl`), `facts` (Frete, Destino: "Campinas/SP (endereço completo no
+  painel)"), `totals` ("Total do pedido"). O `footer` continua aceito.
 - **Revisão visual/acessibilidade (skill `infinity-visual-accessibility-review`), o que foi verificado:** computador e celular
   (390 px), claro e escuro, em Chromium (capturas); contraste calculado (WCAG 1.4.3, mínimo AA 4,5:1): tinta/branco 17,8; texto
   secundário/branco 6,3; secundário/quadro cinza 5,5 (o menor); escuro: tinta/card 15,3, secundário/card 7,3, secundário/quadro 6,8;
@@ -119,13 +154,16 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 ## 8. Testes (escritos antes do código)
 - `src/modules/notifications/__tests__/email-layout.test.ts` — escape de tudo, link só do site (botão, texto, `javascript:`),
   imagem só do site, texto sempre, contatos presentes/ausentes, escuro/celular/600 px, sem script, bloco de itens.
+- `src/modules/notifications/__tests__/email-single-layout.test.ts` — um layout só: nenhum arquivo de `src/modules` monta HTML à mão.
+- `config/__tests__/admin-action-impact.test.ts` — o painel de impacto de "Dados da empresa" cita os e-mails (M-2).
 - `src/modules/notifications/__tests__/email-brand-catalog.test.ts` — **cada e-mail** (os 6 de pedido, código, segurança,
   orçamento, pós-venda, devolução/reembolso, atendimento) usa o layout da marca e tem versão texto; o texto de cada um
   continua com as frases de antes.
 - Banco: `tests/db/orders.test.ts` (contatos de Empresa no rodapé; configurações fora do ar → sai sem contatos) e as suítes que
   leem o código do e-mail logo após a emissão (`quote-admin-flow`, `r104`, `sec01*`, `quote-email-lookup`, `r88*`, `r99`,
   `customer-account`, `google-sign-in`, `r87-delta-review`) — todas passam com o envio do código na mesma volta.
-- Evidência: `docs/evidence/emails-identidade/before.log` e `before-timing.log` (falham antes) e `after-unit.log`, `after-db.log`.
+- Evidência: `docs/evidence/emails-identidade/before.log`, `before-timing.log` e `before-review.log` (falham antes: as três rodadas
+  — layout, envio do código, correções da revisão independente) e `after-unit.log`, `after-db.log`.
 
 ## 9. Capturas para o "sim" do dono
 `coordenacao\capturas\emails\` — cada e-mail, computador e celular, claro e escuro, com `LEIA-ME.md`. O "sim" do dono é

@@ -1,0 +1,48 @@
+# ANTES das correções da revisão independente do #68 (SHA 2a2eecd; M-1, M-2, B-2, B-3, B-5, B-7): os testes novos falham no código atual
+
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+   × sem HTML cru (revisão do #68, M-1): `extra` não existe; `footer` sim > um `extra` passado por engano (JS, versão antiga do #64) é IGNORADO: nada dele chega ao HTML nem ao texto 22ms
+     → <a href="https://evil.example/pix">Confirme o PIX</a>: expected '<!doctype html><html lang="pt-BR"><he…' not to contain 'evil.example'
+   × tabela de itens para o aviso de venda (#64): foto, opção, valor unitário, total, frete e destino — tudo estruturado > linha com 'N × preço' abaixo do nome, valor da linha, foto do site; frete/destino em fatos; total e
+     → R$ 10,00 cada: expected '<!doctype html><html lang="pt-BR"><he…' to contain 'R$ 10,00 cada'
+   × tabela de itens para o aviso de venda (#64): foto, opção, valor unitário, total, frete e destino — tudo estruturado > foto de origem configurada (S3/R2) vale; qualquer outra origem vira 'sem foto' 4ms
+     → expected '<!doctype html><html lang="pt-BR"><he…' to contain 'src="https://cdn.exemplo.com/loja/a.j…'
+   × WhatsApp: só o DA LOJA vira link (B-2); outro número em texto livre fica texto > o número da loja vira link; outro wa.me — também com dígitos, ex.: código de rastreio digitado por um operador — fica como texto 6ms
+     → expected [ 'https://wa.me/5511999990000', …(2) ] to deeply equal [ 'https://wa.me/5511999990000', …(1) ]
+   × WhatsApp: só o DA LOJA vira link (B-2); outro número em texto livre fica texto > link explícito: outro número também vira texto; sem WhatsApp na loja, nenhum wa.me vira link 2ms
+     → expected true to be false // Object.is equality
+   × endereço com barra invertida (B-3) e e-mail de contato com '?' (M-2d) > endereço com barra invertida (o parser WHATWG lê um host, outro parser lê outro): descartado no botão e no texto 1ms
+     → https://loja.exemplo.com\@evil.example/x: expected true to be false // Object.is equality
+   × endereço com barra invertida (B-3) e e-mail de contato com '?' (M-2d) > e-mail de Empresa só vira mailto: se for um endereço simples — nada de ?bcc=, &, %, aspas ou vírgula 1ms
+     → a@loja.exemplo.com?subject=oi: expected 'a@loja.exemplo.com?subject=oi' to be null
+   × rastro quando algo é descartado (B-7): aviso no log, sem dado pessoal > botão de fora do site descartado → console.warn com o RÓTULO do botão, nunca o endereço 1ms
+     → expected "warn" to be called 1 times, but got 0 times
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/email-layout.test.ts > tabela de itens para o aviso de venda (#64): foto, opção, valor unitário, total, frete e destino — tudo estruturado > linha com 'N × preço' abaixo do nome, v
++ }</style></head><body class="em-page" style="margin:0;padding:0;background:#f6f6f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"><table role="presentation" width="100%" cellpad
++ }</style></head><body class="em-page" style="margin:0;padding:0;background:#f6f6f3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"><table role="presentation" width="100%" cellpad
+ FAIL  src/modules/notifications/__tests__/email-layout.test.ts > rastro quando algo é descartado (B-7): aviso no log, sem dado pessoal > botão de fora do site descartado → console.warn com o RÓTULO do botão, nunca o endere�
+ Test Files  1 failed (1)
+      Tests  8 failed | 25 passed (33)
+
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+   × código de acesso e segurança da conta > segurança (password_changed): layout da marca, assunto e frases de antes 10ms
+     → Atendimento: http://localhost:3000/institucional/contato: expected 'Sua senha da Infinity foi alterada\n\…' to contain 'Atendimento: http://localhost:3000/in…'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 passed (22)
+
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 3144ms
+   ✓ um layout só (revisão do #68, B-7) > só o email-layout.ts monta HTML de e-mail em src/modules (nenhum <p>, <table>, <html>, <div>… à mão) 3125ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+
+=== config/__tests__/admin-action-impact.test.ts ===
+   ✓ registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe 661ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1910ms
+   × revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financeiros > o painel de impacto de "Dados da empresa" diz que WhatsApp e e-mail vão no rodapé dos e-mails aos clientes, inclusive pagamento, estorno e reembol
+     → expected 'Contato, WhatsApp e dados mostrados n…' to match /rodapé dos e-mails/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 36 passed (37)
