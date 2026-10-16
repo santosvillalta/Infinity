@@ -96,7 +96,10 @@ Dados públicos (loja, APIs públicas, HTML, JSON de páginas, logs acessíveis 
 
 - Preservar a possibilidade futura de productização (módulos coesos, config fora do código, integrações por port).
 - **Não implementar multi-tenancy prematuramente.**
-- **NF-e é core obrigatório antes de lançamento real** — ausência dela é BLOCKER DE PRODUÇÃO.
+- **Nota fiscal no lançamento é emitida à mão** (decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae)): sob pedido e sempre para comprador CNPJ; a NF-e
+  **automática** (Etapa 27) é pós-lançamento. BLOCKER DE PRODUÇÃO é a trava `FISCAL` da prontidão sem a declaração
+  (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY`); afrouxar essa trava, ou tratá-la como pronta sem a declaração, é BLOQUEANTE.
+  Ver `docs/07-lancamento/NF_EMITIDA_A_MAO.md` e o R-39 (com o gatilho que a faz voltar a travar).
 
 ## 9. Banco e migrations
 
