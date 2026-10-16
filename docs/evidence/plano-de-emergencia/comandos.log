@@ -1,0 +1,71 @@
+# Comandos de servidor do plano de emergência — rodados no banco _test do container local (revisão do PR #72, M-7).
+# Banco vazio depois dos testes: o resumo mostra 'nenhuma'. Mensagens de uso e de erro aparecem por inteiro.
+
+$ pnpm ops:security-audit --desde 2026-13-45
+Data inválida: 2026-13-45 (use AAAA-MM-DD, uma data que existe).
+(saída: 2)
+
+$ pnpm ops:security-audit --desde 2026-02-30
+Data inválida: 2026-02-30 (use AAAA-MM-DD, uma data que existe).
+(saída: 2)
+
+$ pnpm ops:security-audit --horas 72 --desde 2026-10-15
+Use --horas OU --desde/--ate, não os dois.
+(saída: 2)
+
+$ pnpm ops:security-audit --desde 2026-10-16 --ate 2026-10-15
+--ate é antes de --desde.
+(saída: 2)
+
+$ pnpm ops:security-audit --limite 0
+--limite precisa ser um número de 1 a 999 (ex.: 20).
+(saída: 2)
+
+$ pnpm ops:security-audit --horas 72
+Auditoria de segurança — de 13/10/2026, 20:32 a 16/10/2026, 20:32 (horário de Brasília)
+Entradas no painel:
+  nenhuma ocorrência
+Contas, 2FA e sessões:
+  nenhuma ocorrência
+Dinheiro:
+  nenhuma ocorrência
+Preços, cupons, frete e orçamentos:
+  nenhuma ocorrência
+Loja e integrações:
+  nenhuma ocorrência
+Últimas ocorrências (0, as mais recentes de cada grupo):
+  nenhuma
+(saída: 0)
+
+$ pnpm ops:admin-revoke-sessions
+Uso: pnpm ops:admin-revoke-sessions "<quem faz — motivo>"
+(saída: 2)
+
+$ pnpm ops:admin-revoke-sessions Ensaio (Arquiteto) — log do comando
+0 sessões encerradas. Todos entram de novo no painel com senha e código.
+(saída: 0)
+
+$ pnpm ops:security-audit --horas 1
+Auditoria de segurança — de 16/10/2026, 19:33 a 16/10/2026, 20:33 (horário de Brasília)
+Entradas no painel:
+  nenhuma ocorrência
+Contas, 2FA e sessões:
+  auth.sessions.revoked_all            1
+Dinheiro:
+  nenhuma ocorrência
+Preços, cupons, frete e orçamentos:
+  nenhuma ocorrência
+Loja e integrações:
+  nenhuma ocorrência
+Últimas ocorrências (1, as mais recentes de cada grupo):
+  16/10/2026, 20:33  auth.sessions.revoked_all  sistema (por: Ensaio (Arquiteto) — log do comando)  — sessões encerradas: 0
+(saída: 0)
+
+$ pnpm ops:admin-reset-2fa
+Uso: pnpm ops:admin-reset-2fa <e-mail da conta do painel> "<quem faz — motivo>"
+(saída: 2)
+
+$ pnpm ops:admin-reset-2fa ninguem@exemplo.com Ensaio (Arquiteto) — log do comando
+Usuário não encontrado(a)
+(saída: 1)
+

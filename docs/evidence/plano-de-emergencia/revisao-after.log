@@ -1,0 +1,54 @@
+# Revisão completa do PR #72 — DEPOIS da correção (sobre o #69 corrigido 8baf75f).
+# typecheck: sem erros · lint dos arquivos alterados: sem erros · unidade (src + config):  Test Files 82 passed (82)  Tests 653 passed (653) 
+
+## Banco, um arquivo por vez (--no-file-parallelism), banco _test do container local
+ ✓ tests/db/emergency-review.test.ts (11 tests) 8579ms
+   ✓ M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > login no meio (desafio do código aberto antes) é recusado depois do 'Encerrar todas' 392ms
+   ✓ M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > o mesmo navegador volta como APARELHO NOVO depois do 'Encerrar todas' 595ms
+   ✓ M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > por pessoa: trocar a própria senha também recusa o login no meio daquela pessoa 450ms
+   ✓ M-7 — sessão de quem clicou e concorrência > pelo painel, a sessão do PRÓPRIO administrador que clicou também cai 507ms
+   ✓ M-7 — sessão de quem clicou e concorrência > dois 'Encerrar todas' ao mesmo tempo: cada sessão encerrada uma vez, as duas ações auditadas 338ms
+      Tests  11 passed (11)
+=== exit 0 tests/db/emergency-review.test.ts
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 6834ms
+   ✓ derrubar TODAS as sessões do painel > no servidor: encerra as sessões abertas de todas as pessoas (inclusive pendentes), audita como sistema com quem fez e quantas 437ms
+      Tests  7 passed (7)
+=== exit 0 tests/db/emergency-commands.test.ts
+ ✓ tests/db/admin-sessions.test.ts (12 tests) 6342ms
+   ✓ prazo da sessão > 8 h desde o login: vence mesmo em uso 504ms
+   ✓ sessões da própria conta (tela Segurança) > 'Encerrar' só mexe em sessão da própria conta; 'Encerrar as outras' mantém a atual 423ms
+      Tests  12 passed (12)
+=== exit 0 tests/db/admin-sessions.test.ts
+ ✓ tests/db/admin-2fa.test.ts (22 tests) 11332ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código errado não ativa (e conta para o bloqueio); ativação pendente vencida (15 min) é recusada 505ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código certo ativa: 10 códigos de recuperação (só hash argon2 no banco), sessão atual com 2FA e reautenticada, OUTRAS sessões encerradas 490ms
+   ✓ login com 2FA > 5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera 355ms
+   ✓ códigos de recuperação > entram uma vez só (também em dois envios simultâneos) e o uso fica na auditoria (fonte do alerta) 516ms
+   ✓ códigos de recuperação > gerar novos códigos invalida os antigos (e só com 2FA ativo) 521ms
+   ✓ aparelho novo > 1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra 434ms
+   ✓ redefinir o 2FA de outra pessoa e break-glass > administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele e audita (o aviso por e-mail é dos alertas); nunca o próprio; sem users.write, recusado 595ms
+   ✓ prontidão: trava ADMIN_MFA > BLOQUEADO com alguém da equipe com ação crítica sem 2FA (revisão do #69, P-1); PRONTO quando todos ativaram; desativado não conta 1902ms
+      Tests  22 passed (22)
+=== exit 0 tests/db/admin-2fa.test.ts
+ ✓ tests/db/admin-2fa-review.test.ts (13 tests) 8360ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 358ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 388ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 714ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 351ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 557ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 713ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 362ms
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 479ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 380ms
+      Tests  13 passed (13)
+=== exit 0 tests/db/admin-2fa-review.test.ts
+ ✓ tests/db/password-change.test.ts (10 tests) 4740ms
+   ✓ senha provisória — a troca em si > redefinição pelo administrador volta a exigir troca e encerra sessões em curso 1260ms
+      Tests  10 passed (10)
+=== exit 0 tests/db/password-change.test.ts
+ ✓ tests/db/admin-ops.test.ts (27 tests) 11189ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 542ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 372ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 2245ms
+      Tests  27 passed (27)
+=== exit 0 tests/db/admin-ops.test.ts

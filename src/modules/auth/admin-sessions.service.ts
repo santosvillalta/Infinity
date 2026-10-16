@@ -94,9 +94,12 @@ export async function revokeSession(sessionId: string, reason: RevokeReason, now
 
 /** Revoga todas as sessões de uma pessoa (menos `except`). Use DENTRO da transação da mudança (senha, desativação, 2FA). */
 export async function revokeUserSessions(userId: string, reason: RevokeReason, opts: { except?: string; tx?: Tx; now?: Date } = {}) {
-  const tx = opts.tx ?? db;
+  const tx = opts.tx ?? db; const now = opts.now ?? new Date();
+  // revisão do #72 (M-4): o login que estava NO MEIO (código ainda não digitado) também cai — senão a troca de senha, a redefinição
+  // e o 2FA deixavam um desafio "de reserva" aberto por até 5 min
+  await tx.adminLoginChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: now } });
   return (await tx.adminSession.updateMany({ where: { userId, revokedAt: null, ...(opts.except ? { id: { not: opts.except } } : {}) },
-    data: { revokedAt: opts.now ?? new Date(), revokeReason: reason } })).count;
+    data: { revokedAt: now, revokeReason: reason } })).count;
 }
 
 /** Marca a reautenticação na sessão (código conferido agora). */
@@ -131,6 +134,10 @@ export async function revokeAllAdminSessions(p: { by: string; actor?: Pick<Sessi
   if (by.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — alerta de aparelho novo\").", "by");
   return db.$transaction(async (tx) => {
     const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
+    // revisão do #72 (M-4): uma BARREIRA, não só um corte — os logins no meio (desafio do código aberto) são recusados e os
+    // aparelhos conhecidos esquecidos: a próxima entrada de qualquer um (inclusive do invasor) aparece como aparelho novo
+    await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } });
+    await tx.adminDevice.deleteMany({});
     await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
       after: { count: n, by: by.slice(0, 120) } }, tx);
     return n;
