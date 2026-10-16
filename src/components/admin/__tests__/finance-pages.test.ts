@@ -24,6 +24,11 @@ describe("Custos — a tela não lê o banco; o formulário de custo não mudou"
     expect(costs).toMatch(/p\.kind === "simple" \?/);
     expect(actions).toMatch(/setProductCost\(u, \{ productId: String\(fd\.get\("productId"\)\), unitCostCents: fromDecimal\(String\(fd\.get\("cost"\)\)\)/);   // a action não mudou
   });
+  it("o painel de impacto da ação cost.set (#59) fica acima da lista, só para quem pode gravar custo", () => {
+    expect(costs).toContain('import { ImpactPanel } from "@/components/admin/impact-panel"');
+    expect(costs).toContain('{canWrite && <div className="mb-3 mt-4"><ImpactPanel action="cost.set" /></div>}');
+    expect(costs.indexOf("<ImpactPanel")).toBeLessThan(costs.indexOf("<form action={setCostAction}"));   // vem antes dos formulários que ele explica
+  });
   it("destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca", () => {
     expect(costs).toMatch(/label="Sem custo"[^>]*tone=\{counts\.semCusto \? "warning" : undefined\}/);
     expect(costs).toMatch(/as vendas deles ficam com margem desconhecida no Financeiro/);

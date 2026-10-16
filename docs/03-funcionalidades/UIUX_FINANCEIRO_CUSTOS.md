@@ -48,6 +48,7 @@ Os números saem só dos serviços que já existem. As telas só montam e explic
 - **Resumo:** quantos produtos têm custo, quantos estão **sem custo** (destaque: as vendas deles ficam com margem desconhecida no Financeiro), quantos estão com prejuízo, abaixo da margem mínima ou sem preço no site.
 - **Filtros:** busca por nome ou código e abas por situação (todos, sem custo, prejuízo, abaixo do mínimo, sem preço).
 - **Lista:** produto, custo atual por unidade base e, para cada opção de venda, o preço no site, o custo do pacote, a margem em R$ e em %, com selo de situação. O formulário "Novo custo" fica igual: mesma action, mesma regra de vigência.
+- **Painel de impacto (#59):** a ação `cost.set` continua com o painel de impacto do #59, `<ImpactPanel action="cost.set" />`, logo acima da lista e só para quem tem `costs.write` (a mesma regra do formulário). Foi mantido ao incorporar a `main` `2f7b49b`; o texto do painel vem de `config/admin-action-impact.ts`, não desta tela.
 - No celular, cada produto vira um cartão: título, situação, custo e opções empilhadas.
 
 ## 3. Falhas e cenários
@@ -69,7 +70,7 @@ Reverter o PR. Não há migration, dado nem configuração. A única leitura nov
 
 ## 5. Testes (escritos antes)
 - Unidade: `src/components/admin/__tests__/finance-model.test.ts`. Cobre a divisão do faturamento (custo desconhecido, prejuízo e faturamento zero), o saldo do frete, os dias sem venda como zero e a situação, os filtros e as contagens de Custos.
-- Telas (lê o código, como o teste do #56): `src/components/admin/__tests__/finance-pages.test.ts` — a tela de Custos não lê o banco, o formulário "Novo custo" tem a mesma action e os mesmos campos, o Financeiro usa `previousRange`, `Delta`, `BarChart` e a leitura do frete, e a faixa de atalhos do #41/#56 não mudou.
+- Telas (lê o código, como o teste do #56): `src/components/admin/__tests__/finance-pages.test.ts` — a tela de Custos não lê o banco, o formulário "Novo custo" tem a mesma action e os mesmos campos, o Financeiro usa `previousRange`, `Delta`, `BarChart` e a leitura do frete, e a faixa de atalhos do #41/#56 não mudou. Também fixa que o painel de impacto de `cost.set` fica antes dos formulários e só com permissão de escrita.
 - Banco: `tests/db/finance-ui-reads.test.ts`.
   - A soma do frete cobrado usa os mesmos pedidos do Financeiro: pedido não pago não entra; o filtro de Mercado Livre não tem frete da loja própria.
   - `listCostOverview` lê o custo e a margem das funções existentes.

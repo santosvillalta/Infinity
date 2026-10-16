@@ -62,7 +62,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       <StatCard label="Sem preço no site" value={counts.semPreco} href={href(q, "sem-preco")} hint="a margem não é estimada" />
     </section>
 
-    {canWrite && <div className="mb-3"><ImpactPanel action="cost.set" /></div>}
+    {canWrite && <div className="mb-3 mt-4"><ImpactPanel action="cost.set" /></div>}
 
     <Section landmark title="Produtos" description="Custo atual por unidade base e, por opção de venda, o preço no site e a margem estimada (frete fora: é por pedido).">
       <Toolbar>
