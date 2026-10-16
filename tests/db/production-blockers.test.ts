@@ -28,8 +28,23 @@ beforeAll(async () => { process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me"; 
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
 describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
-  it("FISCAL é sempre BLOQUEADO até o Stage 27", async () => {
-    expect(await check(PROD, "FISCAL")).toMatchObject({ status: "BLOCKED", ref: "R-39" });
+  // decisão do dono (15/10/2026, "NF sim, é uma decisão minha"): nota emitida à mão, sob pedido e sempre para comprador CNPJ —
+  // docs/07-lancamento/NF_EMITIDA_A_MAO.md. A trava aceita a declaração (data + responsável), no formato de BACKUP/ALERTS.
+  it("FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar)", async () => {
+    const c = await check(PROD, "FISCAL");
+    expect(c).toMatchObject({ status: "BLOCKED", ref: "R-39" });
+    expect(c?.detail).toMatch(/FISCAL_MANUAL_INVOICE_DECLARED_AT/);
+  });
+  it("FISCAL: data válida + responsável → PRONTO, com o texto da decisão (à mão, sob pedido, CNPJ, Etapa 27 pós-lançamento, limite do MEI)", async () => {
+    const c = await check({ ...PROD, FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)" }, "FISCAL");
+    expect(c).toMatchObject({ status: "READY", ref: "R-39" });
+    for (const t of ["à mão", "sob pedido", "CNPJ", "2026-10-15", "Eduardo (dono)", "Etapa 27", "MEI"]) expect(c?.detail, t).toContain(t);
+  });
+  it("FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO", async () => {
+    for (const env of [{ FISCAL_MANUAL_INVOICE_DECLARED_AT: "ontem", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo" },
+      { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2999-01-01", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo" },
+      { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15" }, { FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: " x " }] as Record<string, string>[])
+      expect((await check({ ...PROD, ...env }, "FISCAL"))?.status, JSON.stringify(env)).toBe("BLOCKED");
   });
   it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO", async () => {
     for (const [id, key] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN_AT"], ["ALERTS", "ALERTS_CONFIGURED_AT"]] as const) {

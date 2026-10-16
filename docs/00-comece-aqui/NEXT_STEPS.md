@@ -16,7 +16,9 @@
    Pix, cartão, webhook no domínio real, estorno parcial/total pelo painel do Mercado Pago e conciliação; prova dos contratos
    K1/K6 (`CHECKOUT_PRO.md`, PR #9);
    só então registrar `MP_HOMOLOGATED_AT`.
-4. **STAGE 27 — FISCAL / NF-e** (obrigatório; detalhes abaixo).
+4. **Nota fiscal no lançamento: emitida à mão** (decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae)): sob pedido e sempre para comprador CNPJ; declaração na prontidão
+   (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY` — [`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md)). A **STAGE 27 — NF-e
+   automática** saiu do caminho do lançamento e virou **pós-lançamento** (detalhes abaixo).
 5. **Backup/restore completo**, incluindo arquivos e documentos fiscais (R-04), criptografado e offsite, com restore provado.
 6. **Integrações reais e configuração de produção** (domínio/HTTPS, proxy e `CLIENT_IP_SOURCE`, Resend, Melhor Envio,
    segredos no cofre, dados legais) — R-01, R-07, R-09.
@@ -33,10 +35,11 @@ Checkout Pro como única forma de pagamento. **Feito em 10/10:** R-71 (#21, #24)
 (#10, #12, #13); depois, #26 (R-72), #27 (demonstração local) e #25 (R-33/R-57). Falta só o PR de documentação:
 [`CURRENT_STATE.md`](CURRENT_STATE.md) § "Fila de PRs abertos".
 
-## IMPORTANTE — NF-e É CORE OBRIGATÓRIO
-O site **NÃO deve ser considerado operacional para lançamento real sem fluxo fiscal funcional.** Nenhuma venda real
-(inclusive a produção interna da Fase 1) acontece sem emissão fiscal. Gate: `G-FISCAL` em [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md);
-risco: R-39.
+## IMPORTANTE — NOTA FISCAL NO LANÇAMENTO (emitida à mão)
+Decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae): a loja lança com **nota fiscal emitida à mão**, **sob pedido** do cliente e **sempre que o comprador for
+CNPJ**; o dono acompanha o faturamento perto do limite do MEI. Nenhuma venda real (inclusive a produção interna da Fase 1) acontece
+sem a **declaração** dessa decisão na prontidão (trava `FISCAL`; gate `G-FISCAL` em [`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)).
+A NF-e **automática** (STAGE 27, abaixo) é pós-lançamento. Risco: R-39 (HIGH; o que o faz voltar a travar está no R-39).
 
 ## STAGE 27 — FISCAL / NF-e (diretrizes obrigatórias)
 **Pesquisa normativa (antes de qualquer código, repetida na data da implementação):**
@@ -66,7 +69,8 @@ risco: R-39.
 | 27D | cancelamento, devolução e emissões parciais |
 | 27E | homologação + segurança + idempotência + falhas (mesmo rigor da 26C.3: resultado desconhecido nunca vira "falhou") |
 
-Incluir no STAGE 27 uma checagem fiscal no `pnpm ops:readiness` (hoje inexistente): produção BLOCKED sem emissão configurada e homologada.
+A checagem `FISCAL` do `pnpm ops:readiness` já existe (exige a declaração da nota emitida à mão). Quando a STAGE 27 entrar, ela
+passa a exigir a emissão configurada e homologada.
 
 ## Fora da ordem (não iniciar sem aprovação)
 IA, recomendação, novos dashboards, redesign amplo, novos gateways/marketplaces, multi-tenant/SaaS.
