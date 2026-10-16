@@ -66,6 +66,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
         <div>
           <h2 className="text-sm font-semibold">Preço promocional e atacado</h2>
           <p className="mb-3 text-xs text-ad-muted">Para campanhas com vários produtos, prefira a <Link href="/admin/promocoes" className="underline">Central de promoções</Link> (prévia de impacto e histórico).</p>
+          <div className="mb-3"><ImpactPanel action="price.advanced" /></div>
           <form action={advancedPriceAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><input type="hidden" name="offerId" value={offer.id} />
             <FieldLabel label="Preço regular (R$)"><Input name="price" required inputMode="decimal" defaultValue={brl(cp?.regularPriceCents)} /></FieldLabel>
             <FieldLabel label="Preço promocional (R$)"><Input name="promo" inputMode="decimal" defaultValue={brl(cp?.promoPriceCents)} /></FieldLabel>
@@ -83,6 +84,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
           <h2 className="text-sm font-semibold">Preço por quantidade (faixas)</h2>
           {cp.tiers.length > 0 && <ul className="my-3 flex flex-wrap gap-2">{cp.tiers.map((t) => <li key={t.id} className="rounded-lg border border-ad-line bg-ad-subtle px-3 py-1.5 text-sm">
             <span className="text-ad-muted">a partir de</span> <b className="tabular-nums">{t.minQty}</b> <span className="text-ad-muted">un. →</span> <b className="tabular-nums">{formatBRL(t.unitPriceCents)}</b></li>)}</ul>}
+          <div className="mt-2 sm:max-w-md"><ImpactPanel action="price.tiers" compact /></div>
           <form action={tiersAction} className="mt-2 grid gap-2 sm:max-w-md"><input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="channelPriceId" value={cp.id} />
             <FieldLabel label="Faixas" hint="Uma faixa por linha: quantidade = preço unitário. Cada faixa deve ser mais barata que a anterior.">
               <Textarea name="tiers" rows={3} className="font-mono" placeholder={"5 = 45,00\n10 = 40,00"} defaultValue={cp.tiers.map((t) => `${t.minQty} = ${brl(t.unitPriceCents)}`).join("\n")} /></FieldLabel>

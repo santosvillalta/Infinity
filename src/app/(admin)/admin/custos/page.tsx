@@ -7,6 +7,7 @@ import { PageHeader, Section, StatCard, Feedback, FilterTabs, EmptyState, DataTa
 import { cn } from "@/components/admin/ui/cn";
 import { COST_SITUATION, costCounts, costSituation, filterCostRows, type CostRow } from "@/components/admin/finance-model";
 import { setCostAction } from "./actions";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,8 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       <StatCard label="Abaixo do mínimo" value={counts.abaixoMinimo} tone={counts.abaixoMinimo ? "warning" : undefined} href={href(q, "abaixo-do-minimo")} hint="margem abaixo da configurada" />
       <StatCard label="Sem preço no site" value={counts.semPreco} href={href(q, "sem-preco")} hint="a margem não é estimada" />
     </section>
+
+    {canWrite && <div className="mb-3"><ImpactPanel action="cost.set" /></div>}
 
     <Section landmark title="Produtos" description="Custo atual por unidade base e, por opção de venda, o preço no site e a margem estimada (frete fora: é por pedido).">
       <Toolbar>
