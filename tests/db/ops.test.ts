@@ -212,7 +212,7 @@ describe("Etapa 22 — imagens persistentes", () => {
 
 describe("Etapa 22 — jobs e health", () => {
   it("jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada", async () => {
-    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código
+    expect(JOBS.map((j) => j.name)).toEqual(["expire-reservations", "poll-payments", "expire-quotes", "purge-analytics", "observe-attention", "sync-tracking", "retry-notifications", "reconcile-refunds", "checkout-pro", "purge-access-code-failures", "payment-reminders"]);   // Etapa 25: rastreio · Etapa 26: reenvio de avisos · 26C.3: conciliação de estornos · Checkout Pro: sessões e cobranças · R-88: limpeza das tentativas erradas de código · lembrete de pagamento
     for (const job of JOBS) {
       expect((await runWithLock(job)).status).toBe("ok");
       expect((await runWithLock(job)).status).toBe("ok");
