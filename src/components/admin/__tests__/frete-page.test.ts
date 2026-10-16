@@ -1,0 +1,102 @@
+/**
+ * Página de Frete mais fácil (docs/03-funcionalidades/UIUX_FRETE_MAIS_FACIL.md): lê o código das telas (como `finance-pages.test.ts`).
+ * Só a APRESENTAÇÃO muda — a ordem das seções, os textos e os exemplos. As ações, os campos enviados, os painéis de impacto e as
+ * âncoras continuam EXATAMENTE os de antes, e nenhum outro campo da página pode atrapalhar os nomes que o teste de ponta a ponta
+ * (`fluxos-criticos`: "frete: testar CEP coberto e não coberto") procura por trecho.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const page = readFileSync("src/app/(admin)/admin/frete/page.tsx", "utf8");
+const teste = readFileSync("src/components/admin/shipping-test.tsx", "utf8");
+const acoes = readFileSync("src/app/(admin)/admin/frete/actions.ts", "utf8");
+const pos = (s: string) => { const i = page.indexOf(s); expect(i, `não achei: ${s}`).toBeGreaterThanOrEqual(0); return i; };
+
+describe("Frete — a ordem em que as coisas acontecem", () => {
+  it("quatro seções numeradas: 1 De onde sai e retirada → 2 Melhor Envio → 3 Tabela própria → 4 Testar frete", () => {
+    const ordem = ["1. De onde sai e retirada", "2. Melhor Envio", "3. Tabela própria", "4. Testar frete"].map(pos);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+  });
+  it("o Melhor Envio é o principal: a cotação é automática e precisa do CEP de origem e do peso e das medidas dos produtos", () => {
+    expect(page).toMatch(/\(principal\)/);
+    expect(page).toMatch(/cotação é automática|calcula o frete sozinho/);
+    expect(page).toMatch(/peso e as medidas de cada produto/);
+    expect(page).toMatch(/Frete e medidas/);   // onde cadastrar (a seção do produto)
+  });
+  it("a tabela própria é opcional e diz que quem usa o Melhor Envio não precisa dela; e é a reserva (só entra se o Melhor Envio falha)", () => {
+    expect(page).toMatch(/\(opcional\)/);
+    expect(page).toContain("Usa o Melhor Envio? Então não precisa desta tabela.");
+    expect(page).toMatch(/só entra no checkout quando o Melhor Envio não está configurado ou não responde/);
+  });
+  it("o produto sem peso/medidas aparece na seção do Melhor Envio (e não só no teste), com link para cada um", () => {
+    const me = page.slice(pos("2. Melhor Envio"), pos("3. Tabela própria"));
+    expect(me).toMatch(/activeProductsWithoutDimensions/);
+    expect(me).toMatch(/\/admin\/produtos\/\$\{p\.id\}/);
+  });
+});
+
+describe("Frete — nada do que o frete faz mudou", () => {
+  it("as mesmas cinco ações, nas mesmas formas", () => {
+    expect(page).toMatch(/import \{ saveOriginAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction \} from "\.\/actions"/);
+    for (const a of ["saveOriginAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction"]) expect(page).toMatch(new RegExp(`<form action=\\{${a}\\}`));
+    expect(page).toMatch(/<ShippingTest action=\{testQuoteAction\}/);
+    for (const a of ["saveOriginAction", "addRuleAction", "removeRuleAction", "saveTableOptionsAction", "testQuoteAction"]) expect(acoes).toContain(`export async function ${a}`);
+  });
+  it("os mesmos campos enviados (nome de cada <input>)", () => {
+    for (const campo of ["originZip", "pickupAddress", "displayName", "freeAbove", "isActive", "zipFrom", "zipTo", "maxWeightKg", "price", "etaDays", "index"]) expect(page).toContain(`name="${campo}"`);
+    for (const campo of ["destinationZip", "offerId", "quantity", "subtotal", "weightKg", "heightCm", "widthCm", "lengthCm"]) expect(teste).toContain(`name="${campo}"`);
+  });
+  it("os três painéis de impacto do #59, cada um onde estava (origem, opções da tabela, faixas)", () => {
+    expect(page).toContain('<ImpactPanel action="shipping.origin" />');
+    expect(page).toContain('<ImpactPanel action="shipping.free_above" />');
+    expect(page).toContain('<ImpactPanel action="shipping.table" compact />');
+  });
+  it("as âncoras #tabela e #testar (outras telas apontam para elas) e a confirmação ao remover uma faixa", () => {
+    expect(page).toContain('<div id="tabela" />'); expect(page).toContain('<div id="testar" />');
+    expect(page).toMatch(/<ConfirmButton message=\{`Remover a faixa /);
+    expect(acoes).toMatch(/backWith\(`\/admin\/frete\$\{hash\}`/);
+  });
+  it("a página continua exigindo a permissão pelo serviço e a frase de que sem cobertura a compra fica bloqueada", () => {
+    expect(page).toMatch(/getShippingSettings\(user\)/);
+    expect(page).toMatch(/a compra fica bloqueada — nunca vira frete grátis/);
+  });
+});
+
+describe("Frete — um exemplo em cada campo, com texto simples e verdadeiro", () => {
+  it("origem e retirada: CEP e endereço de exemplo", () => {
+    expect(page).toContain('placeholder="01001-000"');
+    expect(page).toContain("Rua das Flores, 100");
+    expect(page).toMatch(/Deixe vazio para não oferecer retirada/);
+  });
+  it("tabela: o exemplo completo de faixa e um exemplo em cada campo", () => {
+    expect(page).toContain("CEP 01000-000 a 05999-999, até 5 kg, R$ 20,00, 1 dia útil — Motoboy SP");
+    for (const ex of ['placeholder="Motoboy SP"', 'placeholder="300,00"', 'placeholder="01000-000"', 'placeholder="05999-999"', 'placeholder="5"', 'placeholder="20,00"', 'placeholder="1"']) expect(page).toContain(ex);
+  });
+  it("texto verdadeiro: vale a faixa cadastrada primeiro (não 'a mais barata') e o frete grátis é 'a partir de' (>=)", () => {
+    expect(page).not.toMatch(/mais barata/);
+    expect(page).toMatch(/vale a que foi cadastrada primeiro/);
+    expect(page).not.toMatch(/Frete grátis acima de/);
+    expect(page).toMatch(/Frete grátis a partir de \(R\$\)/);
+  });
+  it("testar frete: exemplos nos campos (CEP, pedido, pacote manual)", () => {
+    for (const ex of ['placeholder="04567-000"', 'placeholder="350,00"', 'placeholder="0,5"', 'placeholder="10"', 'placeholder="15"', 'placeholder="20"']) expect(teste).toContain(ex);
+    expect(teste).not.toContain('placeholder="00000-000"');
+  });
+});
+
+describe("Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula)", () => {
+  /** O texto que dá nome a cada controle: <FieldLabel …> (rótulo + ajuda), aria-label e <label>…</label> da página e do teste. */
+  const nomes = [...[page, teste].flatMap((src) => [
+    ...[...src.matchAll(/<FieldLabel\b[^>]*>/g)].map((m) => m[0]),
+    ...[...src.matchAll(/aria-label="[^"]*"/g)].map((m) => m[0]),
+    ...[...src.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/g)].map((m) => m[0]),
+  ])];
+  const quantos = (trecho: string) => nomes.filter((n) => n.toLowerCase().includes(trecho.toLowerCase())).length;
+  it.each(["CEP de destino", "Produto", "Quantidade", "Peso (kg)", "Altura (cm)", "Largura (cm)", "Comprimento (cm)"])("só UM controle da página tem '%s' no nome", (trecho) => {
+    expect(quantos(trecho)).toBe(1);
+  });
+  it("o botão e o resumo que o teste clica continuam com o mesmo nome", () => {
+    expect(teste).toContain('"Testar frete"');
+    expect(teste).toContain("Ou informe o pacote manualmente");
+  });
+});
