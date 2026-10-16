@@ -40,7 +40,7 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
 | segurança da conta (confirmar e-mail, redefinir senha, "você já tem conta", senha alterada — este ganhou um link fixo de "Atendimento", B-5) | `sendAccountSecurityEmail` |
 | orçamento pronto / atualizado (B-10) | `sendQuoteNoticeEmail` + `quoteNoticeEmail` |
 | pós-venda (cancelamento/devolução solicitados e mudanças de situação) | `sendAfterSalesEmail` |
-| devolução (autorizada, etiqueta, recebida, concluída) e reembolso (iniciado, concluído) | `sendReturnEmail`, `sendRefundEmail` (**o reembolso e o "Pedido N estornado" saem SEM os contatos de Empresa** — R-121) |
+| devolução (autorizada, etiqueta, recebida, concluída) e reembolso (iniciado, concluído) | `sendReturnEmail`, `sendRefundEmail` (**o reembolso e, em `sendOrderEmail`, o estorno e o cancelamento saem SEM os contatos de Empresa** — R-121) |
 | atendimento (recebido, resposta, resolvido) | `supportTemplates` via `deliveries.service` |
 | lembrete de pagamento (PR #61, já na `main`) | `sendPaymentReminderEmail` + `paymentReminderEmail` — migrado para o layout (mesmas frases e ordem; o endereço vira o botão "Pagar pedido") |
 
@@ -78,12 +78,19 @@ atendimento. (A revisão do #68 apontou que isso também alcançaria **pedido es
 financeiro autêntico sair com o número do atacante ("fale conosco para receber o reembolso"). Medidas **neste PR**: o painel de
 impacto de "Dados da empresa" passou a dizer isso (fonte única `ADMIN_ACTIONS["store.company"]`, com teste); o formato é
 validado (`wa.me/<dígitos>`; e-mail simples sem `?bcc=`); e-mails de **código e de segurança da conta não levam contatos**.
-**Decisão do dono (16/10/2026), aplicada neste PR:** os e-mails do **estorno** — "Pedido N estornado" (`orderEmail`, tipo
-`order_refunded`, que remove os contatos mesmo se alguém passar uma marca com eles) e "reembolso iniciado"/"reembolso concluído"
-(`sendRefundEmail` → `loadEmailBrand({ contacts: false })`) — saem **sem o WhatsApp e o e-mail de Empresa**, só com a marca, até existirem
-alerta + reautenticação (abaixo). Os de pagamento aprovado, lembrete, orçamento e atendimento ainda levam os contatos.
-**Fecha de verdade com:** alerta ao dono quando WhatsApp/e-mail de Empresa mudarem (PR dos alertas de segurança, R-23) +
-reautenticação para `settings.write`; só então os contatos podem voltar aos e-mails do estorno. Registrado em
+**Decisão do dono (16/10/2026), aplicada neste PR:** os e-mails do **estorno** — "Pedido N estornado" e "Pedido N cancelado" (que
+fala do estorno; N-8 da conferência) em `orderEmail` (`NO_CONTACTS_KINDS`: tira os contatos mesmo se alguém passar uma marca com eles) e
+"reembolso iniciado"/"reembolso concluído" (`sendRefundEmail` → `loadEmailBrand({ contacts: false })`) — saem **sem o WhatsApp e o
+e-mail de Empresa**, só com a marca, até existirem alerta + reautenticação (abaixo). Os de pagamento aprovado, lembrete, orçamento e
+atendimento ainda levam os contatos.
+**O aviso aparece na tela da Empresa** (N-1 da conferência): o painel de impacto da página usa o modo *compacto*, que só mostra o campo
+`risk`; `ADMIN_ACTIONS["store.company"].risk` diz "vão no rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento (não
+nos de estorno, reembolso e cancelamento): confira o número antes de salvar", e um teste fixa o campo, o uso do painel compacto e que o
+`risk` fica fora do bloco que o modo compacto esconde.
+**Condição para os contatos voltarem aos e-mails do estorno e do cancelamento (só por nova decisão do dono):** (1) o alerta ao dono
+quando WhatsApp/e-mail de Empresa mudarem estar em produção (PR dos alertas de segurança, R-23) **e** (2) a reautenticação para
+`settings.write` na ação de Empresa (2FA do painel, B1). Voltar é tirar `order_refunded`/`order_cancelled` de `NO_CONTACTS_KINDS` e o
+`contacts: false` de `sendRefundEmail`, e ajustar o `risk` e os testes. Registrado em
 [`RISK_REGISTER.md`](../06-riscos-e-bugs/RISK_REGISTER.md) (R-121).
 
 ## 4. Cenários de falha
@@ -159,8 +166,8 @@ reautenticação para `settings.write`; só então os contatos podem voltar aos 
 - `src/modules/notifications/__tests__/email-layout.test.ts` — escape de tudo, link só do site (botão, texto, `javascript:`),
   imagem só do site, texto sempre, contatos presentes/ausentes, escuro/celular/600 px, sem script, bloco de itens.
 - `src/modules/notifications/__tests__/email-single-layout.test.ts` — um layout só: nenhum arquivo de `src/modules` monta HTML à mão.
-- `config/__tests__/admin-action-impact.test.ts` — o painel de impacto de "Dados da empresa" cita os e-mails e diz que o estorno/reembolso ficam fora (M-2, R-121).
-- `tests/db/r121-refund-emails-contacts.test.ts` — com WhatsApp e e-mail em Empresa, "estornado", "reembolso iniciado" e "reembolso concluído" (total e parcial) saem sem os contatos; o pagamento aprovado do mesmo pedido continua levando.
+- `config/__tests__/admin-action-impact.test.ts` — o painel de impacto de "Dados da empresa" cita os e-mails e diz que estorno, reembolso e cancelamento ficam fora; o aviso mora no `risk`, o único texto do painel compacto (M-2, N-1, R-121).
+- `tests/db/r121-refund-emails-contacts.test.ts` — com WhatsApp e e-mail em Empresa, "estornado", "reembolso iniciado" e "reembolso concluído" (total e parcial) e "cancelado" saem sem os contatos; o pagamento aprovado do mesmo pedido continua levando.
 - `src/modules/payments/__tests__/payment-reminder.test.ts` e `tests/db/payment-reminder.test.ts` — o lembrete no layout da marca (botão, frases e ordem de antes, só links do site).
 - `src/modules/notifications/__tests__/email-brand-catalog.test.ts` — **cada e-mail** (os 6 de pedido, código, segurança,
   orçamento, pós-venda, devolução/reembolso, atendimento) usa o layout da marca e tem versão texto; o texto de cada um
@@ -168,8 +175,8 @@ reautenticação para `settings.write`; só então os contatos podem voltar aos 
 - Banco: `tests/db/orders.test.ts` (contatos de Empresa no rodapé; configurações fora do ar → sai sem contatos) e as suítes que
   leem o código do e-mail logo após a emissão (`quote-admin-flow`, `r104`, `sec01*`, `quote-email-lookup`, `r88*`, `r99`,
   `customer-account`, `google-sign-in`, `r87-delta-review`) — todas passam com o envio do código na mesma volta.
-- Evidência: `docs/evidence/emails-identidade/before.log`, `before-timing.log` e `before-review.log` e `before-merge-61.log` (falham antes: as quatro rodadas
-  — layout, envio do código, correções da revisão independente, migração do lembrete + estorno sem contatos) e `after-unit.log`, `after-db.log`.
+- Evidência: `docs/evidence/emails-identidade/before.log`, `before-timing.log` e `before-review.log` e `before-merge-61.log` e `before-n1-n8.log` (falham antes: as cinco rodadas
+  — layout, envio do código, correções da revisão independente, migração do lembrete + estorno sem contatos, aviso na tela da Empresa + cancelamento sem contatos) e `after-unit.log`, `after-db.log`.
 
 ## 9. Capturas para o "sim" do dono
 `coordenacao\capturas\emails\` — cada e-mail, computador e celular, claro e escuro, com `LEIA-ME.md`. O "sim" do dono é

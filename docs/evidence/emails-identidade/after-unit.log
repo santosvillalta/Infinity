@@ -3,7 +3,7 @@
 === src/modules/notifications/__tests__/email-layout.test.ts ===
  Test Files  1 passed (1)
       Tests  33 passed (33)
-=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===  (rodada da correção N-1/N-8: o teste do R-121 cobre também o cancelamento)
  Test Files  1 passed (1)
       Tests  23 passed (23)
 === src/modules/notifications/__tests__/email-single-layout.test.ts ===
@@ -24,6 +24,6 @@
 === src/modules/payments/__tests__/payment-reminder.test.ts ===
  Test Files  1 passed (1)
       Tests  15 passed (15)
-=== config/__tests__/admin-action-impact.test.ts ===
+=== config/__tests__/admin-action-impact.test.ts ===  (rodada de cf054e2 → correção N-1/N-8: 38 testes)
  Test Files  1 passed (1)
-      Tests  37 passed (37)
+      Tests  38 passed (38)

@@ -1,6 +1,6 @@
 /**
  * R-121 (revisão do PR #68; decisão do dono, 16/10/2026) — os três e-mails do ESTORNO ("Pedido N estornado", "reembolso iniciado"
- * e "reembolso concluído") saem SEM o WhatsApp e o e-mail de Empresa no rodapé, enquanto não houver alerta + reautenticação ao
+ * e "reembolso concluído") e o aviso "Pedido N cancelado" (que promete o estorno; N-8 da revisão) saem SEM o WhatsApp e o e-mail de Empresa no rodapé, enquanto não houver alerta + reautenticação ao
  * mudar esses contatos (alertas de segurança, R-23): quem trocasse o número em Empresa faria o cliente falar com outra pessoa
  * justamente no e-mail do dinheiro. Banco `_test`, serviços reais, gateway de TESTE, remetente em memória.
  * Controle: o aviso de pagamento aprovado do MESMO pedido continua levando os contatos.
@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { db, truncateAll } from "./setup";
 import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import { setGatewayForTests } from "@/modules/payments/payments.service";
-import { refundOrder } from "@/modules/orders/orders.service";
+import { cancelOrder, refundOrder } from "@/modules/orders/orders.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
@@ -68,6 +68,17 @@ describe("R-121 — e-mails do estorno sem os contatos de Empresa", () => {
       expect(m!.html + m!.text, `${re} contatos`).not.toMatch(CONTACTS);
       expect(m!.text, `${re} nome da loja`).toContain("Infinity");
     }
+  });
+
+  it("N-8: 'Pedido N cancelado' (cancelamento de pedido não pago) sai no layout da marca, sem os contatos de Empresa", async () => {
+    const o = await orderFor(cid, EMAIL, "awaiting_payment");
+    const antes = mine().length;
+    await cancelOrder(admin, o.orderId, "cliente desistiu");
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("cancelled");
+    const m = mine().slice(antes).find((x) => /cancelado/i.test(x.subject));
+    expect(m, "e-mail de pedido cancelado").toBeTruthy();
+    expect(m!.html).toContain("#ff4a5a");
+    expect(m!.html + m!.text).not.toMatch(CONTACTS);
   });
 
   it("estorno PARCIAL pelo pedido: os avisos também saem sem os contatos", async () => {

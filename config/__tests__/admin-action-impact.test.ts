@@ -260,9 +260,20 @@ describe("revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financei
     const c = def("store.company")!.customer;
     expect(c).toMatch(/rodapé dos e-mails/);
     expect(c).toMatch(/pagamento/);
-    expect(c).toMatch(/FORA dos e-mails de estorno e reembolso/);
+    expect(c).toMatch(/FORA dos e-mails de estorno, reembolso e cancelamento/);
     expect(c).toMatch(/códigos de acesso e de segurança/);
     expect(c).not.toMatch(/\(pedido, pagamento, estorno, reembolso/);                       // o texto antigo dizia que o estorno levava o número
-    expect(def("store.company")!.money).toMatch(/estorno e reembolso não levam/);
+    expect(def("store.company")!.money).toMatch(/estorno, reembolso e cancelamento não levam/);
+  });
+  it("N-1 (revisão do #68): o aviso está em `risk` — o ÚNICO texto que o painel COMPACTO da Empresa mostra — e a página usa o painel compacto", () => {
+    const risk = (def("store.company") as { risk?: string }).risk ?? "";
+    expect(risk).toMatch(/rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento/);
+    expect(risk).toMatch(/não nos de estorno, reembolso e cancelamento/);
+    expect(risk).toMatch(/confira o número antes de salvar/i);
+    expect(read(join(ADMIN, "empresa", "page.tsx"))).toMatch(/<ImpactPanel action="store\.company" compact \/>/);
+    const panel = read(join("src", "components", "admin", "impact-panel.tsx"));
+    const full = panel.slice(panel.indexOf("{!compact &&"), panel.indexOf("</ul>}"));
+    expect(full).not.toContain("a.risk");                                   // o `risk` NÃO está no bloco que o modo compacto esconde
+    expect(panel).toMatch(/\{"risk" in a && a\.risk && /);                   // e é mostrado fora dele
   });
 });

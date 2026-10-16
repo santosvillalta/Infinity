@@ -41,6 +41,13 @@ const SUBJECTS: Record<OrderEmailKind, (n: string) => string> = {
   order_refunded: (n) => `Pedido ${n} estornado`,
 };
 
+/**
+ * R-121 (decisão do dono, 16/10/2026; N-8 da conferência do #68): os avisos que falam do estorno saem SEM o WhatsApp e o e-mail de
+ * Empresa — o do estorno e o do cancelamento ("o estorno é feito pelo mesmo meio") — até existirem o alerta e a reautenticação ao
+ * mudar esses contatos. Os de reembolso (`sendRefundEmail`) fazem o mesmo por `loadEmailBrand({ contacts: false })`.
+ */
+const NO_CONTACTS_KINDS: ReadonlySet<OrderEmailKind> = new Set<OrderEmailKind>(["order_refunded", "order_cancelled"]);
+
 /** A linha da nota fiscal sob pedido em trechos (negrito + links): MESMAS palavras de `fiscalNotice.text/html` (um teste compara). */
 export function fiscalInline({ whatsappUrl, supportUrl }: { whatsappUrl: string | null | undefined; supportUrl: string }): Inline[] {
   return [{ b: fiscalNotice.lead }, ` ${fiscalNotice.body} ${fiscalNotice.ask} `, ...(whatsappUrl ? ["pelo ", { a: "WhatsApp", href: whatsappUrl }, " ou "] : []),
@@ -64,7 +71,7 @@ export function orderEmail(kind: OrderEmailKind, o: { number: string; totalCents
   };
   const subject = SUBJECTS[kind](o.number);
   const marca = brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl });
-  return renderEmail({ subject, title: subject, brand: kind === "order_refunded" ? withoutContacts(marca) : marca, blocks: [
+  return renderEmail({ subject, title: subject, brand: NO_CONTACTS_KINDS.has(kind) ? withoutContacts(marca) : marca, blocks: [
     { kind: "p", text: intro[kind] },
     { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [{ label: "Total", value: formatBRL(o.totalCents), strong: true }] },
     ...(kind === "order_placed" ? [{ kind: "note", text: fiscalInline(channels) } as const] : []),

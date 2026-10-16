@@ -54,7 +54,7 @@ describe("pedido: os seis avisos", () => {
   for (const [kind, subject, intro] of KINDS) {
     it(`${kind}: layout da marca; frase de antes; itens em tabela escapada; total`, () => {
       const e = orderEmail(kind, order, channels, brand);
-      expectBranded(kind, e, kind !== "order_refunded");                    // estorno: sem WhatsApp/e-mail de Empresa (R-121)
+      expectBranded(kind, e, kind !== "order_refunded" && kind !== "order_cancelled");   // estorno e cancelamento: sem WhatsApp/e-mail de Empresa (R-121)
       expect(e.subject).toBe(subject);
       expect(e.text).toContain(intro);
       expect(e.html).toContain("Placa &lt;P39&gt;");                       // nome de produto escapado (antes ia cru)
@@ -68,15 +68,17 @@ describe("pedido: os seis avisos", () => {
       expect(e.html + e.text).not.toMatch(/custo|margem|tarifa|cost/i);     // nada interno
     });
   }
-  it("R-121 (decisão do dono, 16/10): 'Pedido N estornado' NÃO leva o WhatsApp nem o e-mail de Empresa, nem com os contatos na marca; os outros avisos levam", () => {
+  it("R-121 (decisão do dono, 16/10; N-8 da revisão): 'Pedido N estornado' e 'Pedido N cancelado' (que fala do estorno) NÃO levam o WhatsApp nem o e-mail de Empresa, nem com os contatos na marca; os outros avisos levam", () => {
     const contacts = /wa\.me|mailto:|WhatsApp:|E-mail:|contato@loja|99999-0000/;
-    const e = orderEmail("order_refunded", order, channels, brand);
-    expect(e.html + e.text).not.toMatch(contacts);
-    expect(e.html).toContain("#ff4a5a");                                    // o layout sai igual: só os contatos somem
-    expect(e.text).toContain("Infinity Technology");
-    const semMarca = orderEmail("order_refunded", order, channels);          // caminho sem marca explícita: o canal dos parâmetros também não entra
-    expect(semMarca.html + semMarca.text).not.toMatch(contacts);
-    for (const k of ["order_placed", "payment_approved", "order_shipped", "order_delivered", "order_cancelled"] as const) expect(orderEmail(k, order, channels, brand).text, k).toContain("WhatsApp: https://wa.me/5511999990000");
+    for (const kind of ["order_refunded", "order_cancelled"] as const) {
+      const e = orderEmail(kind, order, channels, brand);
+      expect(e.html + e.text, kind).not.toMatch(contacts);
+      expect(e.html, kind).toContain("#ff4a5a");                             // o layout sai igual: só os contatos somem
+      expect(e.text, kind).toContain("Infinity Technology");
+      const semMarca = orderEmail(kind, order, channels);                     // caminho sem marca explícita: o canal dos parâmetros também não entra
+      expect(semMarca.html + semMarca.text, kind).not.toMatch(contacts);
+    }
+    for (const k of ["order_placed", "payment_approved", "order_shipped", "order_delivered"] as const) expect(orderEmail(k, order, channels, brand).text, k).toContain("WhatsApp: https://wa.me/5511999990000");
   });
   it("pedido recebido: nota fiscal sob pedido com os dois caminhos, links válidos", () => {
     const e = orderEmail("order_placed", order, channels, brand);
