@@ -104,8 +104,8 @@ Exatamente uma:
 - **APROVADO COM RISCO RESIDUAL DOCUMENTADO** — pode avançar, desde que os riscos listados estejam registrados
   (`docs/06-riscos-e-bugs/RISK_REGISTER.md` ou HANDOFF) com dono e condição de fechamento.
 - **CORREÇÃO OBRIGATÓRIA ANTES DE AVANÇAR** — há bug confirmado ou risco plausível grave no escopo do PR.
-- **BLOCKER DE PRODUÇÃO** — pode ir para `main`, mas impede lançamento real até ser resolvido (ex.: NF-e,
-  homologação do provedor).
+- **BLOCKER DE PRODUÇÃO** — pode ir para `main`, mas impede lançamento real até ser resolvido (ex.: trava
+  `FISCAL` sem a declaração da nota emitida à mão, homologação do provedor).
 
 A decisão é recomendação técnica. **Merge continua sendo decisão humana.**
 
