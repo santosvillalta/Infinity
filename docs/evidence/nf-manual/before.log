@@ -1,0 +1,184 @@
+=== nota emitida à mão (decisão do dono, 15/10): testes escritos ANTES do código, sobre o plano (c4043d9, main 2f7b49b)
+=== esperado: FISCAL sem declaração não diz como declarar e com data + responsável não fica PRONTO (sempre BLOQUEADO hoje); no ops, com tudo declarado ainda sobra o FISCAL — as outras 2 falhas do ops são só deste Windows (CRLF e zip)
+=== tests/db/production-blockers.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ tests/db/production-blockers.test.ts (15 tests | 2 failed) 21665ms
+   × R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar) 472ms
+     → expected 'a emissão fiscal ainda não existe (St…' to match /FISCAL_MANUAL_INVOICE_DECLARED_AT/
+   × R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data válida + responsável → PRONTO, com o texto da decisão (à mão, sob pedido, CNPJ, Etapa 27 pós-lançamento, limite do MEI) 281ms
+     → expected { id: 'FISCAL', area: 'fiscal', …(5) } to match object { status: 'READY', ref: 'R-39' }
+(5 matching properties omitted from actual)
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO 838ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 2079ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 2043ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar)
+AssertionError: expected 'a emissão fiscal ainda não existe (St…' to match /FISCAL_MANUAL_INVOICE_DECLARED_AT/
+
+- Expected: 
+/FISCAL_MANUAL_INVOICE_DECLARED_AT/
+
++ Received: 
+"a emissão fiscal ainda não existe (Stage 27): nenhuma venda real sem nota — a liberação é uma mudança de código revisada, junto com a emissão"
+
+ ❯ tests/db/production-blockers.test.ts:36:23
+     34|     const c = await check(PROD, "FISCAL");
+     35|     expect(c).toMatchObject({ status: "BLOCKED", ref: "R-39" });
+     36|     expect(c?.detail).toMatch(/FISCAL_MANUAL_INVOICE_DECLARED_AT/);
+       |                       ^
+     37|   });
+     38|   it("FISCAL: data válida + responsável → PRONTO, com o texto da decis…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/production-blockers.test.ts > R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data válida + responsável → PRONTO, com o texto da decisão (à mão, sob pedido, CNPJ, Etapa 27 pós-lançamento, limite do MEI)
+AssertionError: expected { id: 'FISCAL', area: 'fiscal', …(5) } to match object { status: 'READY', ref: 'R-39' }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "ref": "R-39",
+-   "status": "READY",
++   "status": "BLOCKED",
+  }
+
+ ❯ tests/db/production-blockers.test.ts:40:15
+     38|   it("FISCAL: data válida + responsável → PRONTO, com o texto da decis…
+     39|     const c = await check({ ...PROD, FISCAL_MANUAL_INVOICE_DECLARED_AT…
+     40|     expect(c).toMatchObject({ status: "READY", ref: "R-39" });
+       |               ^
+     41|     for (const t of ["à mão", "sob pedido", "CNPJ", "2026-10-15", "Edu…
+     42|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+   Start at  21:18:04
+   Duration  32.62s (transform 3.36s, setup 144ms, collect 6.86s, tests 21.67s, environment 0ms, prepare 2.44s)
+
+=== exit 1 tests/db/production-blockers.test.ts
+=== tests/db/ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/ops.test.ts (17 tests | 3 failed) 103961ms
+   ✓ Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos 369ms
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 1359ms
+   × Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 2155ms
+     → expected [ 'FISCAL' ] to deeply equal []
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 1319ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 516ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 822ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 6ms
+     → scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 739ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 328ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 1053ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 81214ms
+     → Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83)
+AssertionError: expected [ 'FISCAL' ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "FISCAL",
++ ]
+
+ ❯ tests/db/ops.test.ts:104:78
+    102|       CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "producti…
+    103|       .finally(() => setCheckoutProForTests({ contracts: null, observe…
+    104|     expect(r2.checks.filter((c) => c.status === "BLOCKED").map((c) => …
+       |                                                                              ^
+    105|     expect(r.checks.find((c) => c.id === "RUNTIME")).toMatchObject({ s…
+    106|     expect(r.checks.find((c) => c.id === "PAYMENT_PATH")).toMatchObjec…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/** Verificação HTTP-equivalente do fluxo prévia → confirmação usando os serviços reais. */
+import { db } from \"@/lib/db\";
+import { roles } from \"@config/roles\";
+import { previewMercadoLivreSales, applyMercadoLivreSales, parseSalesCsv } from \"@/modules/imports/imports.service\";
+import { readFileSync } from \"node:fs\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+async function main() {
+  assertNotProduction(\"scripts/dev/import-http-check.ts\");
+  const u = { id: (await db.user.findFirstOrThrow()).id, email: \"a\", name: \"a\", roles: [\"admin\"], permissions: [...roles.admin] } as never;
+  const rows = parseSalesCsv(readFileSync(\"/tmp/vendas.csv\", \"utf8\"));
+  const p = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  console.log(\"PREVIA\", JSON.stringify(p.counts), \"pedidos_antes=\", await db.channelOrder.count());
+  const r = await applyMercadoLivreSales(u, p.importId);
+  console.log(\"APLICADA criados=\", r.created.channelOrders.length, \"itens=\", r.created.items);
+  const p2 = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  const r2 = await applyMercadoLivreSales(u, p2.importId);
+  console.log(\"REIMPORT criados=\", r2.created.channelOrders.length, \"duplicados=\", r2.skipped.duplicated.length, \"total_pedidos=\", await db.channelOrder.count());
+  const k = await db.$queryRaw`SELECT revenue_cents, cost_cents, channel_fee_cents, shipping_cost_cents, profit_cents, orders_count, items_count FROM v_weekly_kpis WHERE week_start='2026-09-07' AND channel_code='mercado_livre'`;
+  console.log(\"KPI\", JSON.stringify(k, (_, v) => (typeof v === \"bigint\" ? Number(v) : v)));
+  console.log(\"ID_PREVIA\", p2.importId);
+  await db.$disconnect();
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:167:66
+    165|     const { readdirSync, readFileSync } = await import("node:fs");
+    166|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    167|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    168|   });
+    169| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:250:5
+    248|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    249|     const zip = path.join(dir, "pacote.zip");
+    250|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    251|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    252|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 14 passed (17)
+   Start at  21:18:42
+   Duration  117.12s (transform 5.15s, setup 71ms, collect 11.09s, tests 103.96s, environment 2ms, prepare 694ms)
+
+=== exit 1 tests/db/ops.test.ts
+=== DONE

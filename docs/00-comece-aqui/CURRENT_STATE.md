@@ -47,9 +47,9 @@
 - CI real verde no conteúdo do `main` (run 36517492741, commit `cf3bc21`, `ubuntu-latest`): migrations 21/21, typecheck,
   lint (0 erros; 1 aviso conhecido — R-32), Vitest 91 arquivos / 988 testes, build, E2E `main` 98 passados + 3 pulados por
   desenho, E2E `endereco` 6/6, nenhuma integração externa real, 0 `ECONNRESET`, 0 #418.
-- Veredito de lançamento: **NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)): fluxo fiscal
-  inexistente (gate `G-FISCAL`, R-39) + `pnpm ops:readiness` BLOCKED (configuração de produção e `PAYMENT_HOMOLOGATION`).
-  Observação: a readiness ainda NÃO tem checagem fiscal automática — incluir no STAGE 27.
+- Veredito de lançamento: **NÃO PRONTO PARA PRODUÇÃO** ([`LAUNCH_READINESS.md`](../07-lancamento/LAUNCH_READINESS.md)): nota fiscal
+  emitida à mão ainda sem a declaração (gate `G-FISCAL`, R-39 — decisão do dono de 15/10/2026, sem confirmação do Sebrae; NF-e
+  automática é pós-lançamento) + `pnpm ops:readiness` BLOCKED (configuração de produção e `PAYMENT_HOMOLOGATION`).
 
 ## CONCLUÍDO
 | Bloco | O que entregou | Onde |
@@ -73,12 +73,12 @@
 ## ABERTO (principais — a lista completa e a severidade estão em `RISK_REGISTER.md` / `BUG_TRIAGE.md`)
 | ID | Situação | Próximo passo |
 |---|---|---|
-| **Fiscal / NF-e** (R-39) | **não existe emissão fiscal**; o site NÃO é operacional para venda real sem ela | Stage 27 ([`NEXT_STEPS.md`](NEXT_STEPS.md)) |
+| **Fiscal / NF-e** (R-39, HIGH) | no lançamento a nota é **emitida à mão**, sob pedido e sempre para comprador CNPJ (decisão do dono, 15/10/2026, sem confirmação do Sebrae); a trava `FISCAL` exige a declaração | declarar na prontidão ([`NF_EMITIDA_A_MAO.md`](../07-lancamento/NF_EMITIDA_A_MAO.md)); NF-e automática (Stage 27) pós-lançamento |
 | R-06 | Mercado Pago nunca homologado com credenciais reais (readiness `PAYMENT_HOMOLOGATION` BLOCKED) | roteiro de homologação |
 | R-37 | **corrigido no código e incorporado à `main`** (PR #4, merge `3f41054`, CI pós-merge verde run 36648354392). Pendente só o que depende de R-06 (inclusive o tratamento operacional de cobrança `unknown` permanente) | homologação (R-06) |
 | R-40 | Checkout Pro: validade do pagamento = reserva + 30 min e a reserva não é estendida → pagamento tardio possível (realoca ou exceção visível); se o MP respeita a validade é K2 | homologação (K2/H-04) |
 | R-01 | código pronto; falta configurar proxy (`CLIENT_IP_SOURCE`) e bloquear acesso direto ao origin em produção | configuração de produção |
-| R-83, R-85, R-86 | **corrigidos no código** (PR dos bloqueios de produção): prontidão com `FISCAL`, `BACKUP_RESTORE` e `ALERTS`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada BLOQUEADA na prontidão em produção (resíduo: a flag ainda liga a cobrança no app — R-86) | `FISCAL` só com o Stage 27; datas de backup e alertas só depois de fazer |
+| R-83, R-85, R-86 | **corrigidos no código** (PR dos bloqueios de produção): prontidão com `FISCAL`, `BACKUP_RESTORE` e `ALERTS`; produção não sobe com segredo fraco, público ou trivial; cobrança direta religada BLOQUEADA na prontidão em produção (resíduo: a flag ainda liga a cobrança no app — R-86) | `FISCAL` só com a declaração da nota emitida à mão (R-39); datas de backup e alertas só depois de fazer |
 | R-84 | **mitigado** (mesmo PR): `RUNTIME` na prontidão; Checkout Pro `homologation` só no servidor `APP_ENV=homologation`; scripts só em banco `_test` | resíduo: o `server.js` força `NODE_ENV=production`, então a tela Status não denuncia um arquivo de ambiente com `NODE_ENV=development` (que deixa worker e scripts como "não produção"); só o `pnpm ops:readiness` rodado com o MESMO arquivo do worker denuncia |
 | R-87 | checkout sem login altera conta confirmada | decidido pelo dono (~20:05); implementado no PR #38 (decisões de 11/10: troca como motivo da devolução, fotos pelo WhatsApp ou e-mail, pedidos antigos marcados; cancelamento, troca e devolução pelo site sem conta — lei) |
 | R-88 | sem teto de tentativas de código | **corrigido** no PR #34 (teto de 10 erradas por e-mail e finalidade em 24 h, sem oráculo, também nos logins seguintes; teto diário de 20 códigos, com códigos de conta e de consulta em grupos separados); resíduo de bloqueio por terceiros aceito e reconfirmado pelo dono ("sim, com o botão no painel") |

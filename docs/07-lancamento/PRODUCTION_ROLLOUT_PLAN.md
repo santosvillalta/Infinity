@@ -8,7 +8,7 @@
 ## Fase 0 — Pré-produção / homologação
 - **Volume**: zero pedidos reais. **Produtos**: catálogo real em rascunho + 1–2 publicados para teste. **Usuários**: dono + 1 operador.
 - **Entrada**: R-01 corrigido; B-03 (E2E autocontido) e CI verde; domínio HTTPS, `AUTH_URL`, segredos gerados no cofre; senha do admin trocada.
-- **Fazer**: homologar Pix/boleto no sandbox MP com webhook no domínio real; homologar a emissão de NF-e no ambiente de homologação da SEFAZ/provedor (STAGE 27E); Resend com domínio verificado; `ops:readiness` sem BLOCKED de config; restore provado com ARQUIVOS; alertas mínimos (G-OBSERVABILITY).
+- **Fazer**: homologar Pix/boleto no sandbox MP com webhook no domínio real; nota fiscal: declarar a emissão à mão (G-FISCAL; a homologação da NF-e automática, STAGE 27E, é pós-lançamento); Resend com domínio verificado; `ops:readiness` sem BLOCKED de config; restore provado com ARQUIVOS; alertas mínimos (G-OBSERVABILITY).
 - **Monitoring**: logs + alertas das chaves de falha; `/api/health` externo.
 - **Rollback**: não há dado de cliente; recriar ambiente.
 - **Saída**: gates G-SECURITY, G-CI, G-RECOVERY fechados; G-PAYMENT fechado em sandbox.
@@ -16,7 +16,7 @@
 ## Fase 1 — Produção interna
 - **Volume**: pedidos feitos pela própria equipe (≤ 10), pagos com dinheiro real de baixo valor e estornados.
 - **Produtos**: poucos, com preço/estoque/foto/medidas reais. **Usuários**: equipe.
-- **Entrada**: Fase 0 concluída; **fluxo fiscal funcional — NF-e emitida para toda venda (STAGE 27, gate G-FISCAL)**; R-37 corrigido; Mercado Pago homologado (R-06); políticas e dados da empresa publicados. (R-03 e R-12 já corrigidos na 26C.3.)
+- **Entrada**: Fase 0 concluída; **nota fiscal emitida à mão, sob pedido e sempre para comprador CNPJ, com a declaração na prontidão (gate G-FISCAL — decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae))**; R-37 corrigido; Mercado Pago homologado (R-06); políticas e dados da empresa publicados. (R-03 e R-12 já corrigidos na 26C.3.)
 - **Monitoring**: revisão diária de auditoria (`refund.*`, `payment.webhook.*`, `email.failed`, `auth.login.rate_limited`).
 - **Rollback**: `git revert` + deploy da imagem anterior; banco: backup pré-deploy + restore em banco novo; migrations só aditivas (rollback SQL por migration, como `scripts/dev/rollback-*.sql`).
 - **Saída**: 100% dos pedidos operados do início ao fim sem intervenção no banco; conciliação MP × `payments` bate; nenhum e-mail perdido.
