@@ -49,6 +49,8 @@ prova**. "Deveria" não é resposta. Se não houver teste, isso é achado.
 | o **e-mail do dono** | redefinição de senha do painel e alertas não bastam sozinhos para tomar o painel se houver 2FA | fluxo de senha do painel | R-02, R-23 |
 | o **GitHub do dono** | nenhum segredo no repositório; CI sem credenciais reais; `ci.yml` não exporta segredo | `.github/`, `.env.example` | 2FA no GitHub (dever de casa) |
 | o **PC do dono** (runner do CI) | runner sem credenciais de produção; contêiner isolado | `docs/00-comece-aqui/CI_LOCAL.md` | conta do Windows protegida |
+| o **painel**, para trocar os **dados da Empresa** (WhatsApp, e-mail, endereço de retirada) | editar Empresa pede reautenticação e gera **alerta ao dono**; a mudança fica na auditoria | `config/admin-actions.ts`, tela Empresa, alertas | reautenticação (R-02), alertas (R-23) |
+| o **domínio/e-mail da loja** (phishing em nome da Infinity) | SPF, DKIM e DMARC configurados no domínio do remetente; e-mails da loja só com links do próprio site e sem dado sensível | DNS do domínio, provedor de e-mail, `src/modules/notifications/templates.ts` | checagem de produção |
 | a **conta do Mercado Pago** | fora do alcance da loja: `MP_ACCESS_TOKEN` **só no env do servidor**, sem campo no painel, sem tela, banco, log ou backup; estorno só volta ao **pagador original** | `config/env.ts`, `src/integrations/payments/mercadopago/*`, `readiness.ts` | 2FA no MP (dever de casa) |
 
 Fato que esta skill deve reconfirmar a cada revisão completa: **o painel não tem nenhum caminho para ler, trocar ou
@@ -103,7 +105,13 @@ Para a mudança revisada, percorra os roteiros que se aplicam e descreva o passo
 - **Revisão de segurança completa antes do lançamento**, com o **Fable 5.1**, junto da bateria final: todas as linhas
   da §2, todas as camadas da §3 e todos os roteiros da §4.
 - **Checagem de produção**, quando houver domínio e hospedagem (cabeçalhos reais, HTTPS, IP confiável, segredos,
-  backup restaurável, alertas chegando).
+  backup restaurável, alertas chegando, SPF/DKIM/DMARC do domínio de e-mail).
+
+## 7. Manter esta skill viva
+
+A cada etapa, a coordenação anota vulnerabilidades e possibilidades novas (pedido do dono, 15/10/2026). Lição de
+ataque ou de processo que se repete vira linha nova na §2, camada na §3 ou roteiro na §4, em PR próprio e revisado. Ao
+revisar, registre no relatório qualquer ideia de ataque nova que esta skill ainda não cubra.
 - Depois, **a cada 3 meses** ou em mudança grande de acesso, pagamento ou infraestrutura.
 
 ## 6. Saída
