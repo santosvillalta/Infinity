@@ -48,7 +48,7 @@ export function StaffReplyForm({ action, caseId, number, canResolve, max }: { ac
 }
 
 /** "Falar com o cliente" na tela da entidade: primeira mensagem (abre a conversa) ou as seguintes. Mesmo cuidado com o texto e a chave. */
-export function StaffConversationForm({ action, kind, entityId, first, max }: { action: (p: SupportFormState, fd: FormData) => Promise<SupportFormState>; kind: "quote" | "order"; entityId: string; first: boolean; max: number }) {
+export function StaffConversationForm({ action, kind, entityId, first, max }: { action: (p: SupportFormState, fd: FormData) => Promise<SupportFormState>; kind: "quote" | "order" | "after_sales"; entityId: string; first: boolean; max: number }) {
   const c = useComposer(action); const id = useId();
   const empty = c.text.trim().length < 2;
   return (<form action={c.run} className="grid gap-2" data-testid="falar-com-cliente-form">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { requireCurrentUser } from "@/lib/auth";
+import { StaffConversationPanel } from "@/components/admin/staff-conversation";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getAfterSales } from "@/modules/after-sales/after-sales.service";
@@ -275,5 +276,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
         </Card>}
       </div>
     </div>
+    {/* "Falar com o cliente" — parte 2: a conversa da loja sobre ESTA solicitação (cobre a devolução e o estorno dela) */}
+    <StaffConversationPanel user={user} entity={{ kind: "after_sales", id: r.id }} />
   </div>);
 }
