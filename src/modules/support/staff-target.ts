@@ -57,9 +57,16 @@ export async function staffTargetForCase(c: { quoteId: string | null; orderId: s
   return null;
 }
 
+/**
+ * M-1 da revisão do PR #62: a conversa abre pela CONTA só se o cliente do CASO for o do e-mail atual da entidade. O caso de
+ * orçamento passa ao cliente do e-mail novo na próxima mensagem da equipe; até lá (ex.: aviso na fila e e-mail trocado antes da
+ * entrega), o link é o do código — nunca uma conta que ainda não vê a conversa.
+ */
+export const staffLinkInAccount = (t: Pick<StaffTarget, "inAccount" | "customerId">, caseCustomerId: string) => t.inAccount && t.customerId === caseCustomerId;
+
 /** Link do aviso: conta → a conversa no Atendimento; sem conta → a página que pede o código (nunca um link que dispense o código). */
-export function staffCustomerLink(t: Pick<StaffTarget, "kind" | "number" | "inAccount">, caseNumber: string, base: string) {
-  if (t.inAccount) return `${base}/minha-conta/suporte/${caseNumber}`;
+export function staffCustomerLink(t: Pick<StaffTarget, "kind" | "number" | "inAccount" | "customerId">, caseNumber: string, base: string, caseCustomerId: string) {
+  if (staffLinkInAccount(t, caseCustomerId)) return `${base}/minha-conta/suporte/${caseNumber}`;
   return t.kind === "quote" ? `${base}/orcamento?numero=${t.number}` : `${base}/meus-pedidos?numero=${t.number}`;
 }
 

@@ -27,10 +27,13 @@ const HIST: Record<string, string> = {
   "support.priority": "Prioridade alterada (antes da 26A)", "support.priority.escalated": "Prioridade elevada manualmente", "support.priority.override_removed": "Elevação de prioridade removida",
   "support.note.added": "Nota interna registrada", "support.email.resend": "Aviso por e-mail reenviado",
   "support.status.waiting_customer": "Passou a aguardar o cliente", "support.status.waiting_staff": "Passou a aguardar a equipe", "support.status.resolved": "Marcada como resolvida",
+  "support.case.started_by_staff": "Conversa iniciada pela loja", "support.staff_message": "Mensagem da equipe (Falar com o cliente)",
+  "support.case.customer_relinked": "Conversa passou ao cliente do e-mail atual do orçamento",
 };
-const TEMPLATE: Record<string, string> = { support_case_created: "Confirmação de abertura", support_reply: "Aviso de nova resposta", support_case_resolved: "Aviso de resolvido" };
+const TEMPLATE: Record<string, string> = { support_case_created: "Confirmação de abertura", support_reply: "Aviso de nova resposta", support_case_resolved: "Aviso de resolvido",
+  staff_conversation: "Aviso de mensagem da equipe (sem o texto)" };
 const DELIVERY: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = { sent: { label: "Enviado", tone: "success" }, pending: { label: "Pendente", tone: "warning" }, failed: { label: "Falhou", tone: "danger" } };
-const DELIVERY_ERROR: Record<string, string> = { not_configured: "e-mail transacional não configurado (Resend)", send_failed: "o provedor recusou ou não respondeu", no_recipient: "cliente sem e-mail", no_public_url: "endereço público do site não configurado", entity_missing: "atendimento inexistente" };
+const DELIVERY_ERROR: Record<string, string> = { not_configured: "e-mail transacional não configurado (Resend)", send_failed: "o provedor recusou ou não respondeu", no_recipient: "sem destinatário (cliente sem e-mail, conta excluída ou consulta de orçamentos fechada)", no_public_url: "endereço público do site não configurado", entity_missing: "atendimento inexistente" };
 const MOVE_LABEL: Record<SupportStatus, string> = { waiting_customer: "Marcar aguardando cliente", waiting_staff: "Marcar aguardando equipe", resolved: "Marcar como resolvido" };
 
 type Msg = Awaited<ReturnType<typeof getSupportCaseForStaff>>["messages"][number];

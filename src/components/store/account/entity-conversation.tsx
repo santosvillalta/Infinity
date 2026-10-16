@@ -1,4 +1,5 @@
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, ShieldCheck } from "lucide-react";
+import { STAFF_CONVERSATION_SAFETY_NOTE } from "@/modules/support/support-model";
 import { ReplyToEntity } from "./support-ui";
 
 type Conv = { caseNumber: string; statusLabel: string; hasOlder: boolean; maxChars: number;
@@ -15,6 +16,8 @@ export function EntityConversation({ conv, endpoint, fields, kind, number }: { c
   return (<section id="conversa" aria-labelledby="conversa-t" className="mt-4 scroll-mt-24 rounded-2xl border border-st-line-strong bg-st-surface p-5 text-sm" data-testid="conversa-loja">
     <h2 id="conversa-t" className="flex items-center gap-2 text-lg font-semibold"><MessageSquare className="h-5 w-5" aria-hidden />Conversa com a loja</h2>
     <p className="mt-1 text-st-muted">A equipe Infinity tem uma mensagem sobre o {word} nº {number}. Responda por aqui — a conversa não muda nada sozinha no {word}.</p>
+    {/* M-3 (revisão do PR #62): aviso fixo de segurança — o texto da equipe aparece numa página legítima da loja */}
+    <p role="note" className="mt-3 flex items-start gap-2 rounded-xl border border-st-line bg-st-soft px-3 py-2 text-xs" data-testid="conversa-seguranca"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{STAFF_CONVERSATION_SAFETY_NOTE}</p>
     <ol className="mt-4 grid gap-2.5" aria-label="Mensagens">{conv.messages.map((m) => (
       <li key={m.id} className={`rounded-xl border px-3.5 py-2.5 ${m.author === "customer" ? "ml-auto max-w-[92%] border-st-line bg-st-soft" : m.author === "system" ? "border-dashed border-st-line text-st-muted" : "max-w-[92%] border-st-line-strong bg-st-surface"}`}>
         <p className="text-xs text-st-muted"><span className="font-semibold text-st-ink">{m.authorLabel}</span> · {fmt(m.at)}</p>

@@ -15,7 +15,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { supportConfig } from "@config/support";
 import { getEmailSender } from "./notifications.service";
 import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTemplate } from "./templates";
-import { staffCustomerLink, staffTargetForCase } from "@/modules/support/staff-target";
+import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -30,7 +30,7 @@ export async function enqueueDelivery(tx: Tx, d: { eventKey: string; template: S
 
 /** Monta o e-mail do atendimento lendo o estado ATUAL (destinatário resolvido na hora; nada guardado). */
 async function renderSupport(template: SupportTemplate, caseId: string, eventKey: string) {
-  const c = await db.supportCase.findUnique({ where: { id: caseId }, select: { number: true, category: true, status: true, origin: true, quoteId: true, orderId: true,
+  const c = await db.supportCase.findUnique({ where: { id: caseId }, select: { number: true, category: true, status: true, origin: true, quoteId: true, orderId: true, customerId: true,
     customer: { select: { email: true, deletedAt: true } }, order: { select: { number: true } } } });
   if (!c) return { error: "entity_missing" as const };
   if (!c.customer.email || c.customer.deletedAt) return { error: "no_recipient" as const };
@@ -42,7 +42,7 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
     const t = await staffTargetForCase(c);
     if (!t) return { error: "entity_missing" as const };
     if (t.blocked) return { error: "no_recipient" as const };
-    return { to: t.recipient, mail: staffConversationEmail({ kind: t.kind, number: t.number, link: staffCustomerLink(t, String(c.number), base), viaCode: !t.inAccount }) };
+    return { to: t.recipient, mail: staffConversationEmail({ kind: t.kind, number: t.number, link: staffCustomerLink(t, String(c.number), base, c.customerId), viaCode: !staffLinkInAccount(t, c.customerId) }) };
   }
   const ctx = { number: String(c.number), category: c.category, orderNumber: c.order ? String(c.order.number) : null, link: `${base}/minha-conta/suporte/${c.number}` };
   const mail = template === "support_reply" ? supportTemplates.support_reply({ ...ctx, resolved: eventKey.endsWith(":resolved") }) : supportTemplates[template](ctx);

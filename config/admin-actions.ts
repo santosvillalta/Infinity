@@ -12,6 +12,9 @@
  * própria (ex.: `after_sales.decide.approved`). Toda server action do painel está classificada em `admin-action-impact.ts`.
  */
 import type { Permission } from "./roles";
+import { supportConfig } from "./support";
+
+const STAFF_LIMITS = supportConfig.staffConversation.limits;
 
 /** `record`/`none` (painel de impacto, 11/10): só CONSULTA ou REGISTRO — nada muda para cliente, operação ou dinheiro por este botão;
  *  sem o destaque vermelho de "irreversível" (que fica para o que de fato não volta). */
@@ -308,7 +311,8 @@ export const ADMIN_ACTIONS = {
     customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
     operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
     money: "Nenhum.", permission: "support.reply",
-    risk: "Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso." },
+    // M-3 (revisão do PR #62): o volume tem teto e trilha — quem abre, quando e para qual destino (mascarado), nunca o texto
+    risk: `Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso. Limites contra uso indevido: ${STAFF_LIMITS.newPerUserDay} conversas novas por pessoa e ${STAFF_LIMITS.newGlobalDay} da loja em 24 h; ${STAFF_LIMITS.staffMessagesPerCaseDay} mensagens da equipe por conversa em 24 h — tudo fica na auditoria.` },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
   "support.deescalate": { label: "Remover elevação de prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Eleve de novo, com motivo.",

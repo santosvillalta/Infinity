@@ -32,7 +32,7 @@ export function StaffReplyForm({ action, caseId, number, canResolve, max }: { ac
   const empty = c.text.trim().length < 2;
   return (<form action={c.run} className="grid gap-2">
     <input type="hidden" name="caseId" value={caseId} /><input type="hidden" name="number" value={number} /><input type="hidden" name="k" value={c.key} />
-    <label htmlFor={`${id}-t`} className="text-sm font-medium">Resposta ao cliente <span className="font-normal text-ad-muted">(o cliente vê nesta conversa e recebe aviso por e-mail)</span></label>
+    <label htmlFor={`${id}-t`} className="text-sm font-medium">Resposta ao cliente <span className="font-normal text-ad-muted">(o cliente vê nesta conversa; o aviso por e-mail segue o limite de avisos — nem toda resposta gera um e-mail)</span></label>
     <textarea id={`${id}-t`} name="message" rows={4} maxLength={max} value={c.text} onChange={(e) => c.setText(e.target.value)} required placeholder="Escreva a resposta…"
       className={cn(inputClass, "h-auto min-h-28 py-2.5 sm:h-auto")} />
     <div className="flex flex-wrap items-center justify-between gap-2">

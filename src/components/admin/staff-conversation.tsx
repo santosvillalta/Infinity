@@ -10,6 +10,14 @@ import { ImpactPanel } from "./impact-panel";
 import { StaffConversationForm } from "./support-forms";
 
 const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+/** B-2 (revisão do PR #62): o job só tenta de novo falha do provedor ou e-mail não configurado, até o limite de tentativas. */
+const RETRIED = new Set(["send_failed", "not_configured"]);
+const NOT_RETRIED: Record<string, string> = { no_recipient: "sem destinatário", no_public_url: "endereço do site não configurado", entity_missing: "vínculo inexistente" };
+function failedText(n: { lastError: string | null; attempts: number }) {
+  if (n.lastError && RETRIED.has(n.lastError) && n.attempts < supportConfig.emailRetry.maxAttempts)
+    return `O último aviso por e-mail falhou — o sistema tenta de novo (tentativa ${n.attempts} de ${supportConfig.emailRetry.maxAttempts}).`;
+  return `O último aviso por e-mail falhou e não será reenviado sozinho (${NOT_RETRIED[n.lastError ?? ""] ?? "tentativas esgotadas"}). Reenvie pelo Atendimento.`;
+}
 
 /**
  * "Falar com o cliente" — UM componente para todas as telas com cliente (parte 1: orçamento e pedido). Mostra só a conversa
@@ -33,7 +41,7 @@ export async function StaffConversationPanel({ user, entity }: { user: SessionUs
       <div className="grid gap-3" data-testid="conversa-cliente">
         {v.case && <p className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info">Iniciada pela loja</Badge><Badge tone={SUPPORT_STATUS_ADMIN[v.case.status].tone}>{SUPPORT_STATUS_ADMIN[v.case.status].label}</Badge>
           {v.notice && <span className={v.notice.status === "failed" ? "text-ad-danger" : "text-ad-muted"}>
-            {v.notice.status === "sent" && v.notice.sentAt ? `Último aviso por e-mail: ${fmt(v.notice.sentAt)}.` : v.notice.status === "failed" ? "O último aviso por e-mail falhou — o sistema tenta de novo." : "Aviso por e-mail na fila."}</span>}</p>}
+            {v.notice.status === "sent" && v.notice.sentAt ? `Último aviso por e-mail: ${fmt(v.notice.sentAt)}.` : v.notice.status === "failed" ? failedText(v.notice) : "Aviso por e-mail na fila."}</span>}</p>}
         {v.messages.length > 0 && <ol className="grid gap-2" aria-label="Mensagens">{v.messages.map((m) => (
           <li key={m.id} className={`rounded-lg border px-3 py-2 text-sm ${m.author === "customer" ? "border-ad-info/30 bg-ad-info-bg/40" : m.author === "system" ? "border-dashed border-ad-line text-ad-muted" : "border-ad-line bg-ad-subtle"}`}>
             <p className="text-xs text-ad-muted"><span className="font-medium text-ad-ink">{m.author === "customer" ? `Cliente — ${m.authorLabel}` : m.authorLabel}</span> · {fmt(m.at)}</p>
