@@ -33,7 +33,7 @@ const stepUpActions = () => Object.entries(ACTION_IMPACT)
 describe("reautenticação nas ações críticas", () => {
   it("as chaves com reautenticação são exatamente as do documento", () => {
     expect(STEP_UP_KEYS).toEqual([
-      "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.roles", "access.user_create",
+      "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
       "cancellation.refund", "customer.unlock_codes", "promotion.publish", "promotion.resume", "promotion.update_live",
       "refund.confirm_manual", "refund.execute", "refund.return", "store.company",
     ]);
@@ -45,7 +45,7 @@ describe("reautenticação nas ações críticas", () => {
       "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
       "promocoes/resumePromotionAction", "promocoes/savePromotionAction",
       "seguranca/regenerateRecoveryCodesAction", "seguranca/startMfaChangeAction",
-      "usuarios/createUserAction", "usuarios/resetMfaAction", "usuarios/resetPasswordAction", "usuarios/setActiveAction", "usuarios/setRolesAction",
+      "usuarios/createUserAction", "usuarios/resetMfaAction", "usuarios/resetPasswordAction", "usuarios/revokeAllSessionsAction", "usuarios/setActiveAction", "usuarios/setRolesAction",
     ]);
   });
 
