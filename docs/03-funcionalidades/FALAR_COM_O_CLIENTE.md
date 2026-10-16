@@ -9,7 +9,7 @@ independente; capturas para o "sim" do dono. Risco residual: **R-120**.
 | Parte | O que entra |
 |---|---|
 | **1 (este PR)** | o serviço único no módulo `support`; o componente único do painel; **orçamento** e **pedido**; a separação no Atendimento (abas e vínculo); a migration (já com as regras de unicidade das quatro entidades) |
-| **2 (PR seguinte)** | solicitação de pós-venda (cancelamento/troca/devolução) e devolução/estorno — mesmo serviço, mesmo componente, só o vínculo muda |
+| **2 (PR seguinte — §10)** | solicitação de pós-venda (cancelamento ou devolução) — que já cobre a devolução e o estorno dela; mesmo serviço, mesmo componente, só o vínculo muda |
 
 ## 1. O que a equipe vê e faz
 
@@ -210,3 +210,52 @@ e-mail foi trocado ou digitado errado (R-111/R-120). Por isso:
   Atendimento, migration `20261028170000` + rollback, `config/admin-actions.ts` (`support.staff_message`).
 - No detalhe do caso iniciado pela loja: "Iniciada pela loja em …", sem o selo de tipo (Dúvida/Problema/Reclamação, que é do
   cliente) e "Aberta a partir de: Iniciada pela loja — Orçamento #N".
+
+## 10. Parte 2 — pós-venda (cancelamento e devolução)
+
+Escrito **antes** do código da parte 2 (rito completo: acesso e dados pessoais). Branch `claude/staff-conversation-part2`,
+empilhada sobre a parte 1 (#62). Sem migration nova: os índices únicos da parte 1 já valem para a pós-venda.
+
+### 10.1 Decisões
+- **Âncora = a solicitação de pós-venda** (`after_sales_requests`: cancelamento ou devolução). A devolução (`return_cases`)
+  pertence a **uma** solicitação (`after_sales_request_id` único) — a conversa da solicitação cobre também a devolução e o
+  estorno dela. **Não** se abre uma segunda conversa para a devolução (o histórico não se parte em dois); o índice único
+  "uma conversa da loja por devolução" da migration fica reservado, sem uso.
+- **Uma conversa por solicitação**, separada da conversa do pedido (o pedido pode ter a sua). Caso da loja com
+  `order_id` (o pedido da solicitação) + `after_sales_request_id`; assunto gerado no servidor: "Cancelamento do pedido #N" /
+  "Devolução do pedido #N".
+- **Painel:** o mesmo bloco "Conversa com o cliente" em `/admin/pos-venda/[id]` (mesmo componente, mesma ação
+  `support.staff_message` do painel de impacto, mesmas permissões).
+- **Destino e link = os do pedido da solicitação** (a mesma função do C1): e-mail do cliente do pedido; pela **conta** se o
+  pedido foi feito com ela (R-87), senão "Meus pedidos" com o número (código por e-mail → página do pedido).
+- **E-mail sem o texto:** assunto "Mensagem da equipe sobre a sua solicitação de cancelamento do pedido nº N" (ou "de
+  devolução"); corpo "A equipe da Infinity enviou uma mensagem sobre a sua solicitação de cancelamento do pedido nº N. Toque para
+  ver a mensagem e responder." Mesma regra de limite de e-mails (§3).
+- **Cliente:** na **página do pedido** (mesmo acesso: cookie assinado do pedido neste navegador ou conta dona), um bloco
+  "Conversa com a loja — sua solicitação de cancelamento/devolução" para cada solicitação que tem conversa; resposta pelo
+  mesmo endereço do pedido (`/pedido/[id]/conversa`) levando o id da solicitação — o servidor confere que a solicitação é
+  **deste** pedido. Com conta: no Atendimento da conta (mesma regra de visibilidade do pedido).
+- **Atendimento:** na aba "Iniciados pela loja", o filtro ganha **"Pós-venda"**; o vínculo mostra "Cancelamento do pedido #N"
+  / "Devolução do pedido #N" com link para `/admin/pos-venda/[id]`.
+- **Nada na conversa altera** a solicitação (situação, versão), a devolução, o estorno ou o estoque — só texto (teste).
+
+### 10.2 Cenários de falha (além do §6)
+| Cenário | Resultado |
+|---|---|
+| Id de solicitação de **outro** pedido no envio do cliente (com o acesso do meu pedido) | "não encontrado": o caso é procurado pela solicitação **e** pelo pedido do acesso |
+| Solicitação de pedido feito **sem conta**, vista por quem tem a conta do mesmo e-mail (R-87) | não aparece na conta; só pela página do pedido com código |
+| Dois atendentes abrem a conversa da mesma solicitação ao mesmo tempo | índice único (`support_cases_staff_after_sales_uq`): o segundo reaproveita |
+| Conversa do pedido × conversa da solicitação | casos diferentes (o filtro do pedido exige `after_sales_request_id` nulo); nenhum se mistura |
+| Solicitação concluída/recusada | a conversa continua possível (a equipe pode precisar explicar); nada muda na solicitação |
+| Conta do cliente excluída | bloqueado, como na parte 1 |
+
+### 10.3 Impacto e rollback
+- Código: `staff-target.ts` (alvo, destino, link e vínculo da solicitação), `support.service.ts` (entidade nova no serviço
+  único, conversas da página do pedido), `support-model.ts` (assunto), `templates.ts` (texto do e-mail), `deliveries.service.ts`
+  (alvo pelo caso), ação do Atendimento (aceita a solicitação), página `/admin/pos-venda/[id]`, página do pedido e a rota de
+  resposta, filtro da lista do Atendimento.
+- Rollback: reverter o PR — sem migration; casos já abertos continuam "iniciados pela loja" com o vínculo da solicitação (a
+  lista mostra o pedido); o rollback da parte 1 (`docs/rollback/20261028170000_…down.sql`) continua válido.
+- Testes (antes do código): abrir/reaproveitar pela solicitação; separada da conversa do pedido; destino e texto do e-mail
+  (cancelamento × devolução, sem o texto da mensagem); cliente lê e responde pela página do pedido e é recusado com o pedido
+  errado/sem acesso; R-87 na conta; nada muda na solicitação/devolução; filtro "Pós-venda" e vínculo na lista.
