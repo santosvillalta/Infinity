@@ -16,6 +16,7 @@ import { AiPanel } from "@/components/admin/ai-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AliasForm, MiniBars, SearchKpis, StateBadge, TermLink, type TargetOption } from "@/components/admin/search-intel";
 import { addAliasAction, discardAction, generateSearchAiAction } from "../actions";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Busca — termo" };
@@ -90,6 +91,7 @@ export default async function SearchTermPage({ searchParams }: { searchParams: P
     </div>
 
     {canWrite && <Section title="Adicionar ao vocabulário da busca" description={candidate ? "Revise a evidência acima. Se for relação e não sinônimo, escolha “termo relacionado”." : "Sem sugestão automática para este termo — adicione só se a evidência justificar."}>
+      <div className="mb-3"><ImpactPanel action="search.alias" compact /></div>
       <AliasForm action={addAliasAction} term={q} targets={targets} insightId={candidate?.id} suggestedKind={suggestedKind} back={self} />
     </Section>}
   </div>);

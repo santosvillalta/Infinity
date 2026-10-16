@@ -1,6 +1,7 @@
 import { requireCurrentUser } from "@/lib/auth";
 import { getCompany } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge } from "@/components/admin/ui";
+import { ImpactPanel } from "@/components/admin/impact-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { saveCompanyAction } from "./actions";
 
@@ -16,6 +17,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
     <PageFeedback sp={sp} />
     <Section title="Identificação e contato" actions={pendentes ? <Badge tone="warning">{pendentes} pendente(s)</Badge> : <Badge tone="success">Completo</Badge>}>
       <form action={saveCompanyAction} className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2"><ImpactPanel action="store.company" compact /></div>
         {fields.map((f) => (
           <FieldLabel key={f.key} label={`${f.label}${f.pending ? " — pendente" : ""}`} hint={f.hint} className={f.key === "store.address" ? "md:col-span-2" : undefined}>
             {f.key === "store.address"

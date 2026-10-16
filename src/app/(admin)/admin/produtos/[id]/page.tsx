@@ -70,6 +70,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           {p.status !== "active" && falta && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Este produto ainda não pode aparecer na loja porque falta: {falta}.</p>}
         </div>
         {canWrite && (p.status === "active" || !falta) && <div className="basis-full"><ImpactPanel action={p.status === "active" ? "product.unpublish" : "product.publish"} /></div>}
+        {canWrite && p.status !== "archived" && <div className="basis-full"><p className="mb-1 text-xs font-medium">Arquivar</p><ImpactPanel action="product.archive" compact /></div>}
         {canWrite && <div className="flex flex-wrap gap-2">
           {p.status !== "active" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="active" /><Button type="submit" disabled={!!falta} title={falta ? `Falta: ${falta}` : undefined}>Publicar na loja</Button></form>}
           {p.status === "active" && <form action={A.setStatusAction}><H /><input type="hidden" name="status" value="inactive" /><ConfirmButton message="Tirar o produto da loja? Ele continua cadastrado e pode ser publicado de novo.">Tirar da loja</ConfirmButton></form>}
@@ -102,6 +103,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
     {tab === "informacoes" && <Section title="Informações do produto">
       <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H /><input type="hidden" name="$checks" value="isFeatured,needsReview" />
+        {canWrite && p.status === "active" && <div className="md:col-span-2"><ImpactPanel action="product.edit_live" compact /></div>}
         <FieldLabel label="Nome"><Input name="name" required defaultValue={p.name} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Código (SKU)" hint="Não muda depois de criado: é a referência do histórico."><Input value={p.sku} disabled readOnly /></FieldLabel>
         <FieldLabel label="Categoria"><Select name="categoryId" defaultValue={p.categoryId ?? ""} disabled={!canWrite}><option value="">— sem categoria —</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></FieldLabel>
@@ -144,6 +146,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
     {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete.">
       <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />
+        {canWrite && p.status === "active" && <div className="sm:col-span-2 lg:col-span-4"><ImpactPanel action="product.edit_live" compact /></div>}
         <FieldLabel label="Peso (kg)" hint="Ex.: 0,250 para 250 g"><Input name="weightKg" inputMode="decimal" defaultValue={num(p.weightGrams, 1000)} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" defaultValue={num(p.heightMm, 10)} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" defaultValue={num(p.widthMm, 10)} disabled={!canWrite} /></FieldLabel>
@@ -177,6 +180,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <Badge tone={a.status === "resolved" ? "success" : "warning"}>{a.status === "resolved" ? "confirmado" : "a confirmar"}</Badge>
             {canWrite && <form action={A.removeAliasAction} className="ml-auto"><H /><input type="hidden" name="alias" value={a.alias} /><ConfirmButton size="sm" message="Remover este identificador?">Remover</ConfirmButton></form>}</li>))}
           {p.aliases.length === 0 && <li className="text-slate-500">Nenhum.</li>}</ul>
+        {canWrite && <div className="mb-3"><ImpactPanel action="alias.change" compact /></div>}
         {canWrite && <form action={A.addAliasAction} className="flex flex-wrap items-end gap-2"><H /><FieldLabel label="Novo identificador"><Input name="alias" required /></FieldLabel><input type="hidden" name="source" value="manual" /><Button type="submit" variant="secondary">Adicionar</Button></form>}
       </Section>
     </>}
@@ -191,6 +195,8 @@ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () 
   const comps = p.kind === "bundle" ? await db.product.findMany({ where: { kind: "simple", deletedAt: null, id: { not: p.id } }, select: { id: true, sku: true, name: true }, orderBy: { name: "asc" } }) : [];
   return (<>
     <Section title="Opções de venda e preços" description="Cada opção é uma forma de vender (ex.: 100 unidades). O preço vale para a loja própria; o Mercado Livre tem preço separado.">
+      {/* painel de impacto do preço (o mesmo da tela Preços — setChannelPrice) e da opção de venda */}
+      {canWrite && <div className="mb-3 grid gap-2 md:grid-cols-2"><ImpactPanel action="price.set" /><div className="grid content-start gap-2"><ImpactPanel action="offer.toggle" compact /><ImpactPanel action="offer.add" compact /></div></div>}
       <DataTable caption="Opções de venda">
         <THead><TH>Opção</TH><TH>Unidades</TH><TH>Mín. por pedido</TH><TH>Preço no site</TH><TH>Situação</TH></THead>
         <TBody>{p.offers.map((o) => { const cp = prices.find((x) => x.offerId === o.id);
@@ -224,6 +230,7 @@ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () 
           <span>{b.quantity} × {b.component.name} <span className="font-mono text-xs text-slate-500">{b.component.sku}</span></span>
           {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
         </li>))}</ul>
+      {canWrite && <div className="mb-3"><ImpactPanel action="bundle.change" compact /></div>}
       {canWrite && <form action={A.addBundleComponentAction} className="flex flex-wrap items-end gap-2"><H />
         <FieldLabel label="Peça"><Select name="componentProductId" required defaultValue=""><option value="" disabled>Escolha…</option>{comps.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.sku})</option>)}</Select></FieldLabel>
         <FieldLabel label="Quantidade no kit"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
@@ -246,6 +253,7 @@ async function EstoqueTab({ productId, kind, stockMin, canAdjust, user, H }: { p
       <ul className="text-sm">{(s.components ?? []).map((c) => <li key={c.productId}>{c.quantityPerKit} × {c.sku}: {c.available} disponível(is)</li>)}</ul>
     </Section> : canAdjust && <Section title="Ajustar estoque" description="Cada ajuste vira um registro no histórico — nada é apagado.">
       <form action={A.adjustStockAction} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><H />
+        <div className="sm:col-span-2 lg:col-span-4"><ImpactPanel action="inventory.adjust" /></div>
         <FieldLabel label="Tipo"><Select name="kind" defaultValue="entrada">
           <option value="entrada">Entrada (chegou mercadoria)</option><option value="saida">Saída (perda, uso, amostra)</option><option value="correcao">Correção (contei e o certo é…)</option></Select></FieldLabel>
         <FieldLabel label="Quantidade" hint="Na correção, informe o total contado."><Input name="quantity" type="number" min={0} required /></FieldLabel>
