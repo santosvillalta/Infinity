@@ -68,7 +68,8 @@ export function staffNoticeDecision(p: { lastNoticeAt: Date | null; lastCustomer
 }
 
 /** Assunto da conversa iniciada pela loja (gerado no servidor): "Orçamento #3", "Pedido #8". */
-export function staffConversationSubject(kind: "quote" | "order", number: string): string {
+export function staffConversationSubject(kind: "quote" | "order" | "after_sales", number: string, afterSalesType?: "cancel" | "return"): string {
+  if (kind === "after_sales") return `${afterSalesType === "cancel" ? "Cancelamento" : "Devolução"} do pedido #${number}`;
   return kind === "quote" ? `Orçamento #${number}` : `Pedido #${number}`;
 }
 

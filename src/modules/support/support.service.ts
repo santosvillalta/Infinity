@@ -562,7 +562,7 @@ export async function listSupportQueue(user: SessionUser, raw: unknown, now = ne
   }
   const rows = pageIds.length ? await db.supportCase.findMany({ where: { id: { in: pageIds } },
     select: { id: true, number: true, subject: true, lastMessageAt: true, lastCustomerMessageAt: true, staffLastReadAt: true, createdAt: true, ...PRIORITY_SELECT,
-      customer: { select: { name: true } }, order: { select: { id: true, number: true } }, quote: { select: { id: true, number: true } }, origin: true,
+      customer: { select: { name: true } }, order: { select: { id: true, number: true } }, quote: { select: { id: true, number: true } }, afterSalesRequest: { select: { id: true, type: true } }, origin: true,
       assignedTo: { select: { id: true, name: true } }, returnCaseId: true } }) : [];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const last = rows.length ? await db.$queryRaw<{ case_id: string; author_type: string; body: string }[]>`
@@ -650,7 +650,10 @@ export const waitingStaffCount = () => db.supportCase.count({ where: { status: "
 type StaffCaseRow = { id: string; number: bigint; status: string; customerId: string };
 const STAFF_CASE_SELECT = { id: true, number: true, status: true, customerId: true } as const;
 const staffCaseWhere = (e: ConversationEntity): Prisma.SupportCaseWhereInput =>
-  ({ origin: "staff", ...(e.kind === "quote" ? { quoteId: e.id } : { orderId: e.id, afterSalesRequestId: null, returnCaseId: null }) });
+  ({ origin: "staff", ...(e.kind === "quote" ? { quoteId: e.id } : e.kind === "after_sales" ? { afterSalesRequestId: e.id, returnCaseId: null }
+    : { orderId: e.id, afterSalesRequestId: null, returnCaseId: null }) });
+const ENTITY_NAME = { quote: "Orçamento", order: "Pedido", after_sales: "Solicitação" } as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const staffCaseFor = (e: ConversationEntity, client: Tx | typeof db = db): Promise<StaffCaseRow | null> =>
   client.supportCase.findFirst({ where: staffCaseWhere(e), select: STAFF_CASE_SELECT });
 
@@ -679,7 +682,7 @@ export async function sendStaffConversationMessage(user: SessionUser, entity: Co
   requirePermission(user, "support.reply");
   const i = staffMessageSchema.parse(raw);
   const t = await staffTargetForEntity(entity);
-  if (!t) throw new NotFoundError(entity.kind === "quote" ? "Orçamento" : "Pedido");
+  if (!t) throw new NotFoundError(ENTITY_NAME[entity.kind] ?? "Pedido");
   if (t.blocked) throw new ValidationError(t.blocked, "message");
   const body = bodyOrThrow(i.message);
   staffHit(user);
@@ -690,8 +693,10 @@ export async function sendStaffConversationMessage(user: SessionUser, entity: Co
     const now = opts.now ?? new Date();
     if (!c) {
       c = await tx.supportCase.create({ data: { customerId, origin: "staff", intent: "question", status: "waiting_customer", waitingSince: null,
-        category: t.quoteKind === "maintenance" ? "maintenance" : "other", subject: staffConversationSubject(t.kind, t.number),
-        ...(t.kind === "quote" ? { quoteId: t.entityId } : { orderId: t.entityId }), lastMessageAt: now, createdAt: now, updatedAt: now }, select: STAFF_CASE_SELECT });
+        category: t.quoteKind === "maintenance" ? "maintenance" : "other", subject: staffConversationSubject(t.kind, t.number, t.afterSalesType),
+        // pós-venda (parte 2): o pedido da solicitação + a solicitação (o índice único é por solicitação)
+        ...(t.kind === "quote" ? { quoteId: t.entityId } : t.kind === "after_sales" ? { orderId: t.orderId, afterSalesRequestId: t.entityId } : { orderId: t.entityId }),
+        lastMessageAt: now, createdAt: now, updatedAt: now }, select: STAFF_CASE_SELECT });
       created = true;
       await audit({ actorType: "user", actorId: user.id, action: "support.case.started_by_staff", entityType: "support_case", entityId: c.id, after: { link: t.kind, entityId: t.entityId } }, tx);
     }
@@ -719,7 +724,7 @@ export type StaffConversationMessage = { id: string; author: "customer" | "staff
 export async function getStaffConversation(user: SessionUser, entity: ConversationEntity) {
   requirePermission(user, "support.read");
   const t = await staffTargetForEntity(entity);
-  if (!t) throw new NotFoundError(entity.kind === "quote" ? "Orçamento" : "Pedido");
+  if (!t) throw new NotFoundError(ENTITY_NAME[entity.kind] ?? "Pedido");
   const c = await db.supportCase.findFirst({ where: staffCaseWhere(entity), select: { ...STAFF_CASE_SELECT, customer: { select: { name: true } } } });
   const [thread, notice] = c ? await Promise.all([loadThread(c.id, "public", false),
     db.notificationDelivery.findFirst({ where: { entityType: "support_case", entityId: c.id, template: "staff_conversation" }, orderBy: { createdAt: "desc" }, select: { status: true, createdAt: true, sentAt: true, lastError: true } })]) : [null, null];
@@ -734,7 +739,8 @@ export async function getStaffConversation(user: SessionUser, entity: Conversati
 }
 
 // ------------------------------------------------------------------ lado do cliente (página do pedido / consulta do orçamento)
-export type CustomerEntityRef = { kind: "order"; orderId: string } | { kind: "quote"; quoteNumber: string };
+/** Parte 2: `after_sales` = a solicitação de pós-venda, sempre COM o pedido do acesso (a solicitação tem de ser deste pedido). */
+export type CustomerEntityRef = { kind: "order"; orderId: string } | { kind: "quote"; quoteNumber: string } | { kind: "after_sales"; orderId: string; requestId: string };
 export type CustomerEntityAccess = { order?: OrderAccess; quote?: QuoteAccess };
 
 /** Caso da loja da entidade SÓ para quem tem o acesso da página: cookie assinado do pedido ou conta dona (R-71); código/conta do e-mail do orçamento (SEC-01). */
@@ -742,6 +748,12 @@ async function staffCaseForCustomer(ref: CustomerEntityRef, access: CustomerEnti
   if (ref.kind === "order") {
     if (!(await canAccessOrder(ref.orderId, access.order ?? {}))) return null;
     return staffCaseFor({ kind: "order", id: ref.orderId.toLowerCase() });
+  }
+  if (ref.kind === "after_sales") {
+    if (!UUID_RE.test(ref.requestId) || !(await canAccessOrder(ref.orderId, access.order ?? {}))) return null;
+    // a solicitação tem de ser DESTE pedido: o acesso de um pedido nunca abre a conversa de outro
+    const r = await db.afterSalesRequest.findFirst({ where: { id: ref.requestId.toLowerCase(), orderId: ref.orderId.toLowerCase() }, select: { id: true } });
+    return r ? staffCaseFor({ kind: "after_sales", id: r.id }) : null;
   }
   const q = await findCustomerQuote({ quoteNumber: ref.quoteNumber }, access.quote ?? {});   // consulta aberta + acesso, ou null
   return q ? staffCaseFor({ kind: "quote", id: q.id }) : null;
@@ -757,6 +769,23 @@ export async function getEntityConversationForCustomer(ref: CustomerEntityRef, a
   return { caseNumber: String(c.number), statusLabel: st.label, hasOlder: more, maxChars: supportConfig.messageMax,
     messages: msgs.map((m) => ({ id: m.id, author: m.authorType as CustomerMessageDTO["author"], authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? "Equipe Infinity" : "Infinity",
       body: m.authorType === "system" ? SYSTEM_TEXT[m.systemCode ?? ""] ?? "Atualização do atendimento." : m.body, at: m.createdAt })) };
+}
+
+/**
+ * Parte 2: as conversas da loja sobre as SOLICITAÇÕES de pós-venda deste pedido, para a página do pedido (mesmo acesso da
+ * página). Uma por solicitação que tem conversa; abrir marca como lida, como no pedido.
+ */
+export async function afterSalesConversationsForCustomer(orderId: string, access: CustomerEntityAccess, now = new Date()) {
+  if (!UUID_RE.test(orderId) || !(await canAccessOrder(orderId, access.order ?? {}))) return [];
+  const cases = await db.supportCase.findMany({ where: { origin: "staff", orderId: orderId.toLowerCase(), afterSalesRequestId: { not: null }, returnCaseId: null },
+    orderBy: { createdAt: "asc" }, select: { afterSalesRequest: { select: { id: true, type: true } } } });
+  const out: { requestId: string; typeLabel: string; conv: NonNullable<Awaited<ReturnType<typeof getEntityConversationForCustomer>>> }[] = [];
+  for (const c of cases) {
+    if (!c.afterSalesRequest) continue;
+    const conv = await getEntityConversationForCustomer({ kind: "after_sales", orderId, requestId: c.afterSalesRequest.id }, access, now);
+    if (conv) out.push({ requestId: c.afterSalesRequest.id, typeLabel: c.afterSalesRequest.type === "cancel" ? "cancelamento" : "devolução", conv });
+  }
+  return out;
 }
 
 const entityReplySchema = z.object({ message: z.string().max(20_000), clientKey: z.string().uuid() }).strict();

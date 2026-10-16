@@ -18,7 +18,7 @@ const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paul
 export async function StaffConversationPanel({ user, entity }: { user: SessionUser; entity: ConversationEntity }) {
   if (!hasPermission(user, "support.read")) return null;
   const v = await getStaffConversation(user, entity);
-  const where = entity.kind === "quote" ? "orçamento" : "pedido";
+  const where = entity.kind === "quote" ? "orçamento" : "pedido";       // pós-venda: abre pela página do PEDIDO da solicitação
   const how = v.inAccount ? "pela conta dele (Minha conta → Atendimento)" : `pela página do ${where}, com um código enviado a esse e-mail`;
   const composer = (<div className="grid gap-3">
     {/* C1 (R-111/R-120): o destino à vista antes de enviar */}
@@ -28,7 +28,7 @@ export async function StaffConversationPanel({ user, entity }: { user: SessionUs
     <StaffConversationForm action={staffConversationAction} kind={entity.kind} entityId={entity.id} first={!v.case} max={supportConfig.messageMax} />
   </div>);
   return (
-    <Section title="Conversa com o cliente" anchorId="conversa" description={`Só a conversa deste ${where}. Nada aqui muda o ${where}, o pagamento ou o estoque.`}
+    <Section title="Conversa com o cliente" anchorId="conversa" description={entity.kind === "after_sales" ? "Só a conversa desta solicitação. Nada aqui muda a solicitação, a devolução, o estorno ou o estoque." : `Só a conversa deste ${where}. Nada aqui muda o ${where}, o pagamento ou o estoque.`}
       actions={v.case && <Link href={`/admin/atendimento/${v.case.number}`} className="inline-flex min-h-11 items-center text-sm underline sm:min-h-8">Abrir no Atendimento #{v.case.number}</Link>}>
       <div className="grid gap-3" data-testid="conversa-cliente">
         {v.case && <p className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info">Iniciada pela loja</Badge><Badge tone={SUPPORT_STATUS_ADMIN[v.case.status].tone}>{SUPPORT_STATUS_ADMIN[v.case.status].label}</Badge>

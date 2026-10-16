@@ -58,10 +58,13 @@ export const supportTemplates = {
  * "Falar com o cliente" — aviso da conversa INICIADA PELA LOJA. NUNCA leva o texto da mensagem (mesmo motivo do R-111/C1: um
  * e-mail digitado errado não entrega o conteúdo); só o vínculo e o link, que pede a conta ou o código (`viaCode`).
  */
-export function staffConversationEmail(c: { kind: "quote" | "order"; number: string; link: string; viaCode: boolean }): RenderedEmail {
-  const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : `o seu pedido nº ${c.number}`;
+export function staffConversationEmail(c: { kind: "quote" | "order" | "after_sales"; number: string; link: string; viaCode: boolean; afterSalesType?: "cancel" | "return" }): RenderedEmail {
+  // parte 2: a solicitação de pós-venda (`number` = o pedido dela)
+  const sol = `a sua solicitação de ${c.afterSalesType === "cancel" ? "cancelamento" : "devolução"} do pedido nº ${c.number}`;
+  const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : c.kind === "after_sales" ? sol : `o seu pedido nº ${c.number}`;
   const body = c.kind === "quote"
     ? `A equipe que está preparando o seu orçamento nº ${c.number} precisa de mais algumas informações. Toque para ver a mensagem e responder.`
+    : c.kind === "after_sales" ? `A equipe da Infinity enviou uma mensagem sobre ${sol}. Toque para ver a mensagem e responder.`
     : `A equipe da Infinity enviou uma mensagem sobre o seu pedido nº ${c.number}. Toque para ver a mensagem e responder.`;
   return renderEmail({
     subject: `Mensagem da equipe sobre ${what}`, title: "Você tem uma mensagem da equipe Infinity",

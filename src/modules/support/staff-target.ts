@@ -5,10 +5,15 @@
  */
 import { db, type Prisma } from "@/lib/db";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
+import { TYPE_LABEL } from "@config/after-sales";
 
-export type ConversationEntity = { kind: "quote" | "order"; id: string };
+/** Parte 2 (§10): `after_sales` = a solicitação de pós-venda (cancelamento ou devolução), que cobre a devolução e o estorno dela. */
+export type ConversationEntity = { kind: "quote" | "order" | "after_sales"; id: string };
 export type StaffTarget = {
-  kind: "quote" | "order"; entityId: string; number: string;
+  /** `number` = o número do orçamento ou do PEDIDO (na pós-venda, o pedido da solicitação) */
+  kind: "quote" | "order" | "after_sales"; entityId: string; number: string;
+  /** pós-venda: o pedido e o tipo da solicitação */
+  orderId?: string; afterSalesType?: "cancel" | "return";
   /** e-mail do aviso: orçamento → e-mail ATUAL do orçamento; pedido → e-mail do cliente do pedido */
   recipient: string;
   /** cliente do caso (orçamento: o do e-mail do orçamento, se existir — senão é criado como visitante ao abrir a conversa) */
@@ -40,6 +45,16 @@ export async function staffTargetForEntity(entity: ConversationEntity, client: C
       blocked: c?.deletedAt ? STAFF_BLOCKED.deleted : !quotePublicAccessOpen() ? STAFF_BLOCKED.quoteClosed : null,
       quoteKind: q.kind === "maintenance" ? "maintenance" : "products", label: `Orçamento #${n}`, adminHref: `/admin/orcamentos/${q.id}` };
   }
+  if (entity.kind === "after_sales") {
+    const r = await client.afterSalesRequest.findUnique({ where: { id: entity.id }, select: { id: true, type: true, orderId: true,
+      order: { select: { number: true, placedWithoutAccount: true, customerId: true, customer: { select: { email: true, emailVerifiedAt: true, deletedAt: true } } } } } });
+    if (!r) return null;
+    const n = String(r.order.number); const type = r.type === "cancel" ? "cancel" : "return";
+    // destino, conta (R-87) e bloqueio: os do PEDIDO da solicitação — a mesma regra do aviso do pedido
+    return { kind: "after_sales", entityId: r.id, orderId: r.orderId, afterSalesType: type, number: n, recipient: normEmail(r.order.customer.email), customerId: r.order.customerId,
+      inAccount: !r.order.placedWithoutAccount && !!r.order.customer.emailVerifiedAt && !r.order.customer.deletedAt,
+      blocked: r.order.customer.deletedAt ? STAFF_BLOCKED.deleted : null, label: `${TYPE_LABEL[type]} do pedido #${n}`, adminHref: `/admin/pos-venda/${r.id}` };
+  }
   const o = await client.order.findUnique({ where: { id: entity.id }, select: { id: true, number: true, placedWithoutAccount: true, customerId: true,
     customer: { select: { email: true, emailVerifiedAt: true, deletedAt: true } } } });
   if (!o) return null;
@@ -50,8 +65,9 @@ export async function staffTargetForEntity(entity: ConversationEntity, client: C
     blocked: o.customer.deletedAt ? STAFF_BLOCKED.deleted : null, label: `Pedido #${n}`, adminHref: `/admin/pedidos/${o.id}` };
 }
 
-/** Alvo pela conversa (entrega do e-mail): o vínculo raiz do caso da loja. */
-export async function staffTargetForCase(c: { quoteId: string | null; orderId: string | null }, client: Client = db) {
+/** Alvo pela conversa (entrega do e-mail): o vínculo do caso da loja (a solicitação de pós-venda vem antes do pedido dela). */
+export async function staffTargetForCase(c: { quoteId: string | null; orderId: string | null; afterSalesRequestId?: string | null }, client: Client = db) {
+  if (c.afterSalesRequestId) return staffTargetForEntity({ kind: "after_sales", id: c.afterSalesRequestId }, client);
   if (c.quoteId) return staffTargetForEntity({ kind: "quote", id: c.quoteId }, client);
   if (c.orderId) return staffTargetForEntity({ kind: "order", id: c.orderId }, client);
   return null;
@@ -64,8 +80,10 @@ export function staffCustomerLink(t: Pick<StaffTarget, "kind" | "number" | "inAc
 }
 
 /** Vínculo para o painel (lista e detalhe do Atendimento). */
-export function staffLinkOf(c: { origin: string; quote: { id: string; number: bigint } | null; order: { id: string; number: bigint } | null }) {
+export function staffLinkOf(c: { origin: string; quote: { id: string; number: bigint } | null; order: { id: string; number: bigint } | null; afterSalesRequest?: { id: string; type: string } | null }) {
   if (c.origin !== "staff") return null;
+  if (c.afterSalesRequest && c.order)
+    return { label: `${TYPE_LABEL[c.afterSalesRequest.type === "cancel" ? "cancel" : "return"]} do pedido #${c.order.number}`, href: `/admin/pos-venda/${c.afterSalesRequest.id}` };
   if (c.quote) return { label: `Orçamento #${c.quote.number}`, href: `/admin/orcamentos/${c.quote.id}` };
   if (c.order) return { label: `Pedido #${c.order.number}`, href: `/admin/pedidos/${c.order.id}` };
   return null;
