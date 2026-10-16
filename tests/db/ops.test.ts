@@ -84,6 +84,11 @@ describe("Etapa 22 — readiness", () => {
       ["policies.privacy_html", "<p>teste</p>"], ["policies.returns_html", "<p>teste</p>"], ["policies.shipping_html", "<p>teste</p>"]] as const) await updateSetting(admin, k, v);
     await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 30000, priceCents: 2500 }] } } });
     await db.user.updateMany({ data: { passwordHash: await hash("Uma-Senha-Forte-De-Teste-2026!"), email: "dono@dominio-real.com.br" } });
+    // B1 (R-02): administrador ativo sem a verificação em duas etapas → ADMIN_MFA BLOQUEADO; com o 2FA ativo (marcado aqui; o fluxo
+    // real de ativação está em tests/db/admin-2fa.test.ts) a trava libera
+    const semMfa = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production" });
+    expect(semMfa.checks.find((c) => c.id === "ADMIN_MFA")).toMatchObject({ status: "BLOCKED", ref: "R-02" });
+    await db.user.updateMany({ data: { totpEnabledAt: new Date(), totpSecret: Buffer.from("segredo-cifrado-de-teste") } });
     // produção decidida pelo dono: pagamento SÓ pelo Checkout Pro, ligado em `production` — com a homologação concluída
     // (contratos K1–K8 comprovados e valores observados de K6 registrados por mudança de código revisada), aqui simulada
     setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,

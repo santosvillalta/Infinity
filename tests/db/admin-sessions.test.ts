@@ -1,5 +1,5 @@
 /**
- * B1 (R-02, R-121) — sessão do painel guardada no SERVIDOR (`admin_sessions`): bilhete de uso único para o Auth.js, prazo de
+ * B1 (R-02, R-125) — sessão do painel guardada no SERVIDOR (`admin_sessions`): bilhete de uso único para o Auth.js, prazo de
  * 30 min parada e 8 h no total, revogação por saída, troca/redefinição de senha, desativação e "encerrar as outras", e a lista
  * de sessões da própria conta. docs/05-seguranca/R-02_2FA_PAINEL.md §3 e §4.1.
  */
@@ -10,8 +10,7 @@ import { hashPassword } from "@/lib/password";
 import { loadSessionUser } from "@/modules/auth/session-user";
 import { resetAdminLoginLimitsForTests } from "@/modules/auth/auth.service";
 import { beginAdminLogin } from "@/modules/auth/admin-login.service";
-import { consumeLoginTicket, listOwnSessions, resolveAdminSession, revokeOtherOwnSessions, revokeOwnSession, revokeSession } from "@/modules/auth/admin-sessions.service";
-import { setSecurityNoticeDispatchForTests } from "@/modules/auth/admin-security-notices";
+import { consumeLoginTicket, listOwnSessions, resolveAdminSession, revokeOtherOwnSessions, revokeOwnSession, revokeSession, sha256 } from "@/modules/auth/admin-sessions.service";
 import * as Users from "@/modules/users/users.service";
 import type { SessionUser } from "@/modules/auth/rbac";
 
@@ -35,12 +34,11 @@ async function login(email: string, now?: Date) {
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
   await truncateAll(); await runSeed();
-  setSecurityNoticeDispatchForTests(false);
   adminId = (await db.user.findFirstOrThrow({ where: { email: "admin@infinity.local" } })).id;
   admin = (await loadSessionUser(adminId))!;                             // ator de serviço (os serviços de usuário não pedem sessão)
   atId = await staff("atendente@exemplo.com", "atendimento");
 });
-afterAll(async () => { setSecurityNoticeDispatchForTests(true); await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
 describe("bilhete do Auth.js", () => {
   it("uso único; vence em 2 min; sessão revogada antes do uso não ativa", async () => {
@@ -58,7 +56,7 @@ describe("bilhete do Auth.js", () => {
     expect(await consumeLoginTicket(r2.ticket, now)).toBeNull();
     const r3 = await beginAdminLogin({ email: "atendente@exemplo.com", password: SENHA }, { ip: null, limitKey: null, userAgent: UA }, null, now);
     if (r3.kind !== "session") throw new Error(r3.kind);
-    const pendente = await db.adminSession.findFirstOrThrow({ where: { userId: atId, activatedAt: null, revokedAt: null, ticketExpiresAt: { gt: now } } });
+    const pendente = await db.adminSession.findFirstOrThrow({ where: { ticketHash: sha256(r3.ticket) } });
     await revokeSession(pendente.id, "user_revoked");
     expect(await consumeLoginTicket(r3.ticket, now)).toBeNull();
   });
@@ -113,7 +111,7 @@ describe("prazo da sessão", () => {
   });
 });
 
-describe("revogação (R-121: a sessão antiga não volta)", () => {
+describe("revogação (R-125: a sessão antiga não volta)", () => {
   it("trocar a própria senha encerra TODAS as sessões da pessoa no banco (não depende do iat do JWT)", async () => {
     const a = await login("atendente@exemplo.com"); const b = await login("atendente@exemplo.com");
     const NOVA = "Outra-Senha-Forte-2026!!";

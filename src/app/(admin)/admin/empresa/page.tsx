@@ -3,6 +3,8 @@ import { getCompany } from "@/modules/store-settings/store-settings.service";
 import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { saveCompanyAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
               ? <Textarea name={f.key} rows={2} defaultValue={f.value} />
               : <Input name={f.key} defaultValue={f.value} type={f.key === "store.email" ? "email" : "text"} inputMode={f.key === "store.cnpj" || f.key === "store.whatsapp_number" ? "numeric" : undefined} />}
           </FieldLabel>))}
+        <div className="md:col-span-2"><StepUpField stepUp={stepUpView(user)} id="su-empresa" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar dados</Button></div>
       </form>
     </Section>

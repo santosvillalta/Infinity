@@ -16,6 +16,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { verify } from "@node-rs/argon2";
 import { passwordPolicyError } from "@/lib/runtime-guard";
+import { revokeUserSessions } from "@/modules/auth/admin-sessions.service";
 
 export const ROLE_LABELS: Record<string, { label: string; description: string }> = {
   admin: { label: "Administrador", description: "Acesso total, inclusive usuários e configurações." },
@@ -58,9 +59,9 @@ async function activeAdminCount(excludeUserId?: string) {
 export async function listUsers(actor: SessionUser) {
   requirePermission(actor, "users.write");
   const users = await db.user.findMany({ orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, email: true, isActive: true, mustChangePassword: true, lastLoginAt: true, createdAt: true, roles: { select: { role: { select: { code: true } } } } } });
+    select: { id: true, name: true, email: true, isActive: true, mustChangePassword: true, lastLoginAt: true, createdAt: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
   return users.map((u) => ({ id: u.id, name: u.name, email: u.email, isActive: u.isActive, mustChangePassword: u.mustChangePassword, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt,
-    roles: u.roles.map((r) => r.role.code), isSelf: u.id === actor.id }));
+    roles: u.roles.map((r) => r.role.code), isSelf: u.id === actor.id, mfaEnabled: !!u.totpEnabledAt }));
 }
 
 /** Papéis exibidos na tela; a checagem de escalada acontece no servidor em `assertCanGrant`. */
@@ -117,6 +118,8 @@ export async function setUserActive(actor: SessionUser, userId: string, active: 
   await assertCanGrant(actor, target.roles.map((r) => r.role.code));
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { isActive: active } });
+    // B1 (R-125): desativar encerra as sessões NO SERVIDOR — reativar depois não ressuscita nenhuma
+    if (!active) await revokeUserSessions(userId, "deactivated", { tx });
     await audit({ actorType: "user", actorId: actor.id, action: active ? "user.activated" : "user.deactivated", entityType: "user", entityId: userId, before: { isActive: target.isActive }, after: { isActive: active } }, tx);
   });
 }
@@ -131,6 +134,7 @@ export async function resetUserPassword(actor: SessionUser, userId: string) {
   await db.$transaction(async (tx) => {
     // provisória + sessões anteriores encerradas: quem estava logado precisa entrar de novo e trocar
     await tx.user.update({ where: { id: userId }, data: { passwordHash: await hash(temporaryPassword), mustChangePassword: true, passwordChangedAt: new Date() } });
+    await revokeUserSessions(userId, "password_reset", { tx });   // B1 (R-125): revogação no servidor, não pelo `iat` do JWT
     await audit({ actorType: "user", actorId: actor.id, action: "user.password.reset", entityType: "user", entityId: userId, after: { by: actor.id } }, tx);
   });
   return { temporaryPassword };
@@ -141,7 +145,7 @@ export async function resetUserPassword(actor: SessionUser, userId: string) {
  * Não depende de permissão — só da identidade da sessão —, mas:
  *  - só aceita senha atual, nova e confirmação (qualquer outro campo é descartado);
  *  - exige a senha atual correta, política forte e nova ≠ atual;
- *  - encerra todas as sessões emitidas antes (inclusive a atual): é preciso entrar de novo;
+ *  - encerra TODAS as sessões da pessoa no servidor (inclusive a atual): é preciso entrar de novo (B1 — R-125);
  *  - audita a conclusão sem registrar senha nem hash.
  */
 const changeSchema = z.object({
@@ -160,6 +164,7 @@ export async function changeOwnPassword(identity: Pick<SessionUser, "id">, raw: 
   if (await verify(u.passwordHash, i.newPassword).catch(() => false)) throw new ValidationError("A nova senha precisa ser diferente da atual.", "newPassword");
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: u.id }, data: { passwordHash: await hash(i.newPassword), mustChangePassword: false, passwordChangedAt: new Date() } });
+    await revokeUserSessions(u.id, "password_changed", { tx });
     await audit({ actorType: "user", actorId: u.id, action: "user.password.changed", entityType: "user", entityId: u.id, after: { wasTemporary: u.mustChangePassword } }, tx);
   });
 }

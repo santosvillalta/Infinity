@@ -14,7 +14,7 @@
 | Cookies da sessão | Auth.js (httpOnly; `__Secure-` com HTTPS) | ok com `AUTH_URL` HTTPS |
 | CSRF | Origin×Host das Server Actions (Next) + Origin nas rotas `POST` | ok |
 | Session fixation | JWT emitido no login | ok |
-| Revogação | **B1**: sessão no servidor (`admin_sessions`, R-121 corrigido); troca/redefinição de senha, desativação e 2FA revogam; "Sair" revoga; lista de sessões e "encerrar as outras" em Segurança; 30 min parada / 8 h | feito; "derrubar TODAS as sessões do painel" no B3 |
+| Revogação | **B1**: sessão no servidor (`admin_sessions`, R-125 corrigido); troca/redefinição de senha, desativação e 2FA revogam; "Sair" revoga; lista de sessões e "encerrar as outras" em Segurança; 30 min parada / 8 h | feito; "derrubar TODAS as sessões do painel" no B3 |
 | Mudança de papel | Efeito imediato; último admin protegido; auditado | falta step-up → **POST-LAUNCH** |
 | Mudança de e-mail de staff | Não existe (superfície ausente) | ok — quando existir: confirmação no e-mail antigo + step-up |
 | **MFA obrigatório para admins** | **B1 (15/10/2026, `R-02_2FA_PAINEL.md`)**: TOTP obrigatório para Administrador, trava `ADMIN_MFA` na prontidão | feito no código; ativação pelos administradores antes da produção |

@@ -7,6 +7,8 @@ import { cn } from "./ui/cn";
 import { ImpactPanel } from "./impact-panel";
 import type { ImpactPreview } from "@/modules/promotions/promotions.service";
 import type { PreviewState, SaveState } from "@/app/(admin)/admin/promocoes/actions";
+import type { StepUpView } from "@/modules/auth/step-up";
+import { StepUpField } from "./step-up-field";
 
 /**
  * ASSISTENTE DE PROMOÇÃO (26A.4/26A.5): 1 Informações · 2 Escopo · 3 Desconto · 4 Período · 5 Revisão.
@@ -28,9 +30,11 @@ const pct = (r: number | null) => (r == null ? "—" : `${(r * 100).toFixed(1).r
 function toCents(v: string) { const s = v.replace(/[^\d,.-]/g, "").trim(); if (!s) return NaN; const n = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s); return Math.round(n * 100); }
 const toIso = (local: string) => (local ? new Date(`${local}:00-03:00`).toISOString() : null);
 
-export function PromotionWizard({ initial, products, categories, previewAction, saveAction }: {
+export function PromotionWizard({ initial, products, categories, previewAction, saveAction, stepUp }: {
   initial: WizardInitial; products: Opt[]; categories: Opt[];
   previewAction: (draft: unknown, excludeId?: string) => Promise<PreviewState>; saveAction: (payload: unknown) => Promise<SaveState>;
+  /** B1 (R-02): salvar/publicar promoção = ação crítica (preço em massa) — o código do aplicativo vai junto */
+  stepUp: StepUpView;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -66,7 +70,8 @@ export function PromotionWizard({ initial, products, categories, previewAction, 
     setPv(r.preview!); setPvFor(draftKey); setAck([]);
   });
   const save = (mode: "draft" | "publish") => start(async () => {
-    const r = await saveAction({ mode, id: f.id, version: f.version, fingerprint: mode === "publish" || f.published ? pv?.fingerprint : undefined, ack, draft });
+    const stepUpCode = (document.getElementById("su-promocao") as HTMLInputElement | null)?.value ?? "";
+    const r = await saveAction({ mode, id: f.id, version: f.version, fingerprint: mode === "publish" || f.published ? pv?.fingerprint : undefined, ack, draft, stepUpCode });
     if (r.error) { setMsg({ kind: "error", text: r.error }); if (/impacto mudou/.test(r.error)) { setPv(null); setPvFor(""); } return; }
     router.push(`/admin/promocoes/${r.id}?msg=${encodeURIComponent(mode === "draft" && !f.published ? "Rascunho salvo — nada mudou na loja." : r.status === "scheduled" ? "Promoção publicada e agendada." : "Promoção publicada: já vale na loja.")}`);
   });
@@ -165,6 +170,7 @@ export function PromotionWizard({ initial, products, categories, previewAction, 
 
     {/* "Salvar rascunho" (em todos os passos): o painel compacto do rascunho — publicar tem o painel completo na prévia */}
     {!live && <ImpactPanel action="promotion.draft" compact />}
+    <StepUpField stepUp={stepUp} id="su-promocao" />
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ad-line pt-4">
       <Button type="button" variant="ghost" onClick={() => go(Math.max(0, step - 1))} disabled={step === 0 || pending}>Voltar</Button>
       <div className="flex flex-wrap gap-2">

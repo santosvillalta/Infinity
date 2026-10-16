@@ -18,6 +18,8 @@ import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.ser
 import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, HELD_CHARGE_CANCEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor } from "@config/labels";
@@ -37,6 +39,7 @@ const STEP_IMPACT = { preparing: "order.prepare", shipped: "order.ship", deliver
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string; msg?: string; aviso?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);                                       // B1: estornar pede o código do aplicativo de novo
   const { id } = await params; const { erro, ok, msg, aviso } = await searchParams;
   let o; try { o = await getOrder(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const thumbs = await orderProductThumbs(user, [o.id]);   // foto atual do produto (só leitura; o pedido não muda)
@@ -174,6 +177,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           {summary.unknown + summary.processing > 0 && <p className="text-xs font-medium text-ad-warning">Há {formatBRL(summary.unknown + summary.processing)} em estorno sem resultado confirmado — esse valor está reservado e NÃO entra no disponível. Não repita aquele estorno: use “Verificar situação no Mercado Pago” abaixo.</p>}
           <p className="text-xs text-slate-500"><b>Estornar</b> = devolver dinheiro pelo meio de pagamento (disponível: {formatBRL(summary.availableCents)}). Não é devolução de mercadoria: se o pedido já saiu, NADA volta ao estoque — o retorno físico segue o pós-venda (recebimento e inspeção).</p>
           <ImpactPanel action="refund.execute" />
+          <StepUpField stepUp={su} id="su-estorno" />
           <div className="flex items-end gap-1"><label className="sr-only" htmlFor="valor-estorno">Valor parcial</label><input id="valor-estorno" name="amount" placeholder={`Valor (vazio = ${formatBRL(summary.availableCents)})`} className={input} /><ConfirmButton message="Estornar este pagamento? Esta ação envia a devolução do dinheiro ao meio de pagamento.">Estornar</ConfirmButton></div></form>}
         {openExceptions.length === 0 && !cpChargeAction && o.status !== "awaiting_payment" && !(summary && summary.availableCents > 0) && summary?.refundChannel !== "provider_panel" && <p className="text-sm text-slate-500">Nenhuma ação de pagamento disponível nesta situação.</p>}
       </div>}

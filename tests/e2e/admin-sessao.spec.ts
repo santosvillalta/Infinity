@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
 
 /**
- * R-121 (B1 — docs/05-seguranca/R-02_2FA_PAINEL.md §3): a sessão antiga do painel NÃO volta a valer depois que a pessoa troca a
+ * R-125 (B1 — docs/05-seguranca/R-02_2FA_PAINEL.md §3): a sessão antiga do painel NÃO volta a valer depois que a pessoa troca a
  * senha. Antes da correção, o Auth.js reemitia o JWT com `iat` novo a cada requisição; a regra `passwordChangedAt > iat` só
  * barrava a 1ª requisição da sessão antiga e a 2ª já passava (o painel aparecia de novo para quem tinha roubado a sessão).
  * Conta própria do teste (`sessao@e2e.local`, scripts/e2e/prepare-db.ts): a senha dela muda aqui.
@@ -27,7 +27,7 @@ async function foraDoPainel(page: Page) {
   await expect(page.getByRole("navigation", { name: "Seções do painel" })).toHaveCount(0);
 }
 
-test("R-121: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição)", async ({ browser }) => {
+test("R-125: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição)", async ({ browser }) => {
   test.setTimeout(300_000);
   const roubada = await browser.newContext(); const a = await roubada.newPage();
   await entrar(a, PESSOA.password);                                  // a sessão que "alguém roubou"

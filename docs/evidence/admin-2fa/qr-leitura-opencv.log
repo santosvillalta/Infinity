@@ -1,0 +1,9 @@
+# B1 (R-02) — o QR code gerado NO SERVIDOR (src/lib/qr.ts) é lido por um decodificador independente (OpenCV QRCodeDetector, Python).
+# Matrizes geradas pelo qrMatrix() deste PR para 5 textos (curto, otpauth:// de 158 e de ~190 caracteres, UTF-8 com acentos, 400 bytes),
+# desenhadas com zona de silêncio de 4 módulos e lidas de volta; o texto lido tem de ser IGUAL ao original.
+versao  1 (21x21) lido=SIM :: HELLO
+versao  9 (53x53) lido=SIM :: otpauth://totp/Infinity%20Technology:dono%40exemplo.com?secret=JBSWY3D...
+versao 10 (57x57) lido=SIM :: otpauth://totp/Infinity%20Technology:uma.pessoa.com.email.bem.comprido...
+versao  3 (29x29) lido=SIM :: Atenção: acentuação ✓ — UTF-8
+versao 15 (77x77) lido=SIM :: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+5/5 QR lidos e iguais ao texto

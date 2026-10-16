@@ -7,6 +7,10 @@
  * Reversibilidade (docs/05-seguranca/REVERSIBILITY_POLICY.md): reversível · reversível até um evento · irreversível · compensável.
  * Regra: ação irreversível NUNCA ganha botão "desfazer"; o texto diz qual é o caminho (duplicar, compensar, devolução…).
  *
+ * Reautenticação (B1 — R-02, docs/05-seguranca/R-02_2FA_PAINEL.md §2.1): `stepUp: true` = ação crítica (estorno, preço em massa,
+ * Empresa/WhatsApp, liberar códigos, usuários e papéis, a própria segurança). A server action chama `requireStepUp` (código do
+ * aplicativo de novo, vale 5 min) e a tela mostra o campo `<StepUpField>` — `config/__tests__/admin-step-up.test.ts` trava os dois.
+ *
  * Painel de impacto em TODA ação sensível (pedido do dono, 11/10/2026 — docs/03-funcionalidades/PAINEL_IMPACTO_ACOES.md):
  * cada texto foi escrito a partir do SERVIÇO que a ação chama (citado no comentário do grupo). Variante por situação = chave
  * própria (ex.: `after_sales.decide.approved`). Toda server action do painel está classificada em `admin-action-impact.ts`.
@@ -35,6 +39,8 @@ export type AdminActionDef = {
   customer: string; operation: string; money: string;
   /** permissão que o SERVIÇO exige (todas, quando forem mais de uma); "self" = qualquer pessoa logada, sobre a própria conta */
   permission: Permission | "self" | readonly Permission[]; risk?: string;
+  /** B1 (R-02): ação crítica — pede o código do aplicativo de novo (reautenticação) */
+  stepUp?: true;
 };
 
 /** M3 da revisão do #59: o resumo do "Cancelar o pedido (ainda não pago)" — o mesmo que o painel diz (A2): só PEDE, sem garantia (K2). */
@@ -44,14 +50,14 @@ export const ADMIN_ACTIONS = {
   // ------------------------------------------------------------------ promoções (promotions.service, calendar)
   "promotion.draft": { label: "Salvar rascunho de promoção", cls: "safe_reversible", reversibility: "reversible", undo: "Edite ou descarte o rascunho quando quiser.",
     customer: "Nada muda para o cliente: rascunho não vale na loja.", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
-  "promotion.publish": { label: "Publicar promoção", cls: "financial", reversibility: "reversible_until", undo: "Pause ou encerre a qualquer momento — mas pedidos feitos durante a promoção mantêm o preço pago (isso não volta).",
+  "promotion.publish": { stepUp: true, label: "Publicar promoção", cls: "financial", reversibility: "reversible_until", undo: "Pause ou encerre a qualquer momento — mas pedidos feitos durante a promoção mantêm o preço pago (isso não volta).",
     customer: "O preço promocional passa a valer na loja no início da promoção.", operation: "Nenhuma mudança de estoque; o volume de pedidos pode subir.", money: "Receita por unidade menor nos produtos afetados.", permission: "products.write",
     risk: "Confira a prévia: margem, conflito com outras promoções e faixa por quantidade." },
-  "promotion.update_live": { label: "Alterar promoção publicada", cls: "financial", reversibility: "reversible_until", undo: "Volte a alterar (com nova prévia). Pedidos já feitos mantêm o preço pago.",
+  "promotion.update_live": { stepUp: true, label: "Alterar promoção publicada", cls: "financial", reversibility: "reversible_until", undo: "Volte a alterar (com nova prévia). Pedidos já feitos mantêm o preço pago.",
     customer: "O preço promocional muda na loja imediatamente (ou no início, se agendada).", operation: "Nenhuma.", money: "Receita por unidade muda nos produtos afetados.", permission: "products.write" },
   "promotion.pause": { label: "Pausar promoção", cls: "sensitive", reversibility: "reversible", undo: "Reative com uma nova prévia de impacto.",
     customer: "Volta o preço sem promoção imediatamente.", operation: "Nenhuma.", money: "Receita por unidade volta ao normal.", permission: "products.write" },
-  "promotion.resume": { label: "Reativar promoção", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
+  "promotion.resume": { stepUp: true, label: "Reativar promoção", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
     customer: "O preço promocional volta a valer imediatamente.", operation: "Nenhuma.", money: "Receita por unidade menor nos produtos afetados.", permission: "products.write" },
   // encerrar: irreversível no REGISTRO (o período e o desempenho medido ficam fechados, sem "reabrir" que misture
   // janelas); o efeito comercial se refaz duplicando — é uma escolha para manter as métricas limpas, não um efeito externo.
@@ -134,22 +140,22 @@ export const ADMIN_ACTIONS = {
     customer: "Recebe o e-mail de pedido cancelado. Se havia link de pagamento do Mercado Pago aberto, a Infinity pede o fim do link e o cancelamento das cobranças pendentes — sem garantia de que o link pare: se o cliente pagar depois, o dinheiro aparece neste pedido como pendência, preservado.",
     operation: "Libera a reserva de estoque (mercadoria não saiu). Recusado enquanto a cobrança ou o link estiverem com resultado não confirmado — use “Verificar” antes. Pelo pós-venda, a solicitação de cancelamento também é concluída.",
     money: "Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão).", permission: "orders.status" },
-  "cancellation.refund": { label: "Cancelar com estorno total", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
+  "cancellation.refund": { stepUp: true, label: "Cancelar com estorno total", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
     customer: "Recebe “reembolso iniciado” na hora; quando concluir, “reembolso concluído”. “Pedido estornado” e o e-mail da solicitação só se concluir na hora — se concluir depois, só “reembolso concluído”.",
     operation: "Reserva na hora todo o valor disponível. Quando o dinheiro volta por inteiro, o pedido fica “Estornado”, a venda volta ao estoque (a mercadoria não saiu) e a solicitação é concluída. Mercadoria saindo: recusado — o caminho é devolução.",
     money: "Saída de dinheiro pelo meio de pagamento. Resultado desconhecido deixa o valor reservado (nunca vira “falhou”); sem gateway = pendente manual; recusado = nada sai — o cliente já recebeu “reembolso iniciado”: avise pelo atendimento.", permission: "refunds.execute",
     risk: "Irreversível e financeiro. Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago." },
-  "refund.execute": { label: "Estornar pagamento", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
+  "refund.execute": { stepUp: true, label: "Estornar pagamento", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
     customer: "Recebe “reembolso iniciado” na hora; quando concluir, “reembolso concluído”. “Pedido estornado” só se concluir na hora (também no estorno parcial). O prazo no extrato depende do banco ou da operadora.",
     operation: "O valor fica reservado na hora (não pode ser estornado duas vezes). Estorno total concluído: pedido “Estornado” e, se a mercadoria não saiu, a venda volta ao estoque. Mercadoria já enviada não volta ao estoque — isso é pela devolução.",
     money: "Saída de dinheiro pelo meio de pagamento. Resultado desconhecido = reservado e verificado sem repetir; sem gateway = pendente manual; recusado = nada sai — o cliente já recebeu “reembolso iniciado”: avise pelo atendimento.", permission: "refunds.execute",
     risk: "Irreversível e financeiro. Pagamento do Checkout Pro não é estornado pela Infinity (só no painel do Mercado Pago)." },
-  "refund.return": { label: "Reembolsar devolução", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz. Confira o valor antes.",
+  "refund.return": { stepUp: true, label: "Reembolsar devolução", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz. Confira o valor antes.",
     customer: "Recebe “reembolso iniciado” na hora e “reembolso concluído” quando o meio de pagamento confirmar.",
     operation: "Só depois do recebimento; o teto são os itens RECEBIDOS pelo valor pago. Reembolsar não repõe estoque (isso é a inspeção).",
     money: "Saída de dinheiro pelo meio de pagamento. Desconhecido = reservado; sem gateway = pendente manual; recusado = nada sai — o cliente já recebeu “reembolso iniciado”: avise pelo atendimento.", permission: "refunds.execute",
     risk: "Irreversível e financeiro. Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago." },
-  "refund.confirm_manual": { label: "Confirmar estorno manual", cls: "financial", reversibility: "irreversible", undo: "Não dá para “desconfirmar”. Use só com o comprovante da devolução em mãos.",
+  "refund.confirm_manual": { stepUp: true, label: "Confirmar estorno manual", cls: "financial", reversibility: "irreversible", undo: "Não dá para “desconfirmar”. Use só com o comprovante da devolução em mãos.",
     customer: "Recebe “reembolso concluído”.",
     operation: "Confirma que alguém devolveu o dinheiro FORA do sistema. Mesmos efeitos do estorno concluído: pedido estornado se for total, venda de volta ao estoque se a mercadoria não saiu, solicitação concluída.",
     money: "Registra a saída de dinheiro (este botão não move dinheiro).", permission: "refunds.execute" },
@@ -270,26 +276,44 @@ export const ADMIN_ACTIONS = {
     customer: "O valor do frete pela tabela (reserva quando a cotação real falha) muda para essas faixas de CEP e peso.", operation: "Nenhuma.", money: "O frete cobrado muda.", permission: "settings.write" },
   "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
     customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
-  "store.company": { label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
+  "store.company": { stepUp: true, label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
     customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // ------------------------------------------------------------------ acesso (users.service)
-  "access.user_create": { label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
+  "access.user_create": { stepUp: true, label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
     customer: "Nada.", operation: "A pessoa entra no painel com os papéis escolhidos, usando a senha provisória mostrada UMA vez, e troca a senha no primeiro acesso.",
     money: "Conforme os papéis (ex.: estorno só com permissão de estorno).", permission: "users.write" },
-  "access.password_reset": { label: "Gerar nova senha provisória", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta; passe a nova à pessoa por um canal seguro.",
+  "access.password_reset": { stepUp: true, label: "Gerar nova senha provisória", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta; passe a nova à pessoa por um canal seguro.",
     customer: "Nada.", operation: "A senha anterior deixa de funcionar na hora; a nova provisória é mostrada uma vez.", money: "Nenhum.", permission: "users.write" },
-  "access.roles": { label: "Alterar papéis", cls: "sensitive", reversibility: "reversible", undo: "Troque de novo.",
+  "access.roles": { stepUp: true, label: "Alterar papéis", cls: "sensitive", reversibility: "reversible", undo: "Troque de novo.",
     customer: "Nada.", operation: "Os papéis novos valem a partir da próxima página que a pessoa abrir. Recusado ao tirar o último administrador ou o seu próprio papel de administrador.",
     money: "Conforme os papéis.", permission: "users.write" },
-  "access.deactivate": { label: "Desativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Reative quando quiser.",
+  "access.deactivate": { stepUp: true, label: "Desativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Reative quando quiser.",
     customer: "Nada.", operation: "O acesso é encerrado na hora. Recusado para você mesmo e para o último administrador.", money: "Nenhum.", permission: "users.write" },
-  "access.reactivate": { label: "Reativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Desative de novo.",
+  "access.reactivate": { stepUp: true, label: "Reativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Desative de novo.",
     customer: "Nada.", operation: "A pessoa volta a entrar com os papéis que tinha.", money: "Nenhum.", permission: "users.write" },
   "access.own_password": { label: "Trocar a própria senha", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta.",
     customer: "Nada.", operation: "Todas as suas sessões, inclusive esta, deixam de valer: você entra de novo com a senha nova.", money: "Nenhum.", permission: "self" },
-  "customer.unlock_codes": { label: "Liberar códigos de um e-mail", cls: "sensitive", reversibility: "irreversible",
+  // ------------------------------------------------------------------ verificação em duas etapas (B1 — admin-mfa.service, admin-sessions.service)
+  "access.mfa_enroll": { label: "Ativar a verificação em duas etapas", cls: "sensitive", reversibility: "reversible",
+    undo: "Para usar outro celular, “Trocar de celular” (pede o código atual). Para tirar, só um administrador, em Usuários.",
+    customer: "Nada.", operation: "Entrar no painel passa a pedir a senha e o código do aplicativo. As suas outras sessões abertas são encerradas. Os 10 códigos de recuperação aparecem uma única vez.",
+    money: "Nenhum.", permission: "self" },
+  "access.mfa_change": { stepUp: true, label: "Trocar de celular (novo QR code)", cls: "sensitive", reversibility: "reversible",
+    undo: "Enquanto o celular novo não for confirmado, o antigo continua valendo; o QR novo vence em 15 minutos.",
+    customer: "Nada.", operation: "Mostra um QR code novo. Ao confirmar com o código do celular novo, o antigo deixa de valer, os códigos de recuperação são trocados e as outras sessões são encerradas.",
+    money: "Nenhum.", permission: "self" },
+  "access.recovery_regenerate": { stepUp: true, label: "Gerar novos códigos de recuperação", cls: "sensitive", reversibility: "irreversible",
+    undo: "Os códigos antigos não voltam: guarde os novos (aparecem uma única vez).",
+    customer: "Nada.", operation: "Os 10 códigos antigos deixam de valer na hora; os 10 novos aparecem uma única vez.", money: "Nenhum.", permission: "self" },
+  "access.session_revoke": { label: "Encerrar sessão", cls: "sensitive", reversibility: "reversible", undo: "Entre de novo naquele aparelho (com senha e código).",
+    customer: "Nada.", operation: "O aparelho escolhido sai do painel na próxima página que abrir. Só mexe nas sessões da sua própria conta.", money: "Nenhum.", permission: "self" },
+  "access.mfa_reset": { stepUp: true, label: "Redefinir a verificação em duas etapas de outra pessoa", cls: "sensitive", reversibility: "irreversible",
+    undo: "O 2FA antigo não volta: a pessoa ativa de novo no próximo acesso, com o celular dela. A redefinição não dá acesso a ninguém.",
+    customer: "Nada.", operation: "Apaga o 2FA e os códigos de recuperação da pessoa, encerra as sessões dela e avisa por e-mail a pessoa e os administradores. Para quando ela perder o celular e os códigos.",
+    money: "Nenhum.", permission: "users.write", risk: "Confira a identidade da pessoa por outro canal antes (ligação ou pessoalmente)." },
+  "customer.unlock_codes": { stepUp: true, label: "Liberar códigos de um e-mail", cls: "sensitive", reversibility: "irreversible",
     undo: "Não há o que desfazer: as tentativas erradas e os códigos apagados não voltam, e o cliente só pede um código novo. Se foi o e-mail errado, nada foi liberado a ninguém (um código novo ainda chega só nesse e-mail).",
     customer: "Pode pedir e usar um código novo na hora, sem esperar as 24 h. Liberar “Confirmar cadastro” (ou todas) encerra o cadastro em andamento: ele refaz o cadastro ou usa “Esqueci minha senha”.",
     operation: "Apaga as tentativas erradas e os códigos já enviados desse e-mail. Fica registrado quem liberou.", money: "Nenhum.", permission: "customers.write",

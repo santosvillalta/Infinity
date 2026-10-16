@@ -19,6 +19,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   // ---------------------------------------------------------------- entrar e sair
   "./signInAction": { fora: "Entrar no painel: a própria autenticação." },
   "./signOutAction": { fora: "Sair do painel: encerra só a sua sessão." },
+  "./verifyLoginCodeAction": { fora: "Entrar no painel: 2º passo (código do celular) da própria autenticação." },
   "trocar-senha/changePasswordAction": ["access.own_password"],
   // ---------------------------------------------------------------- pedido
   "pedidos/changeStatusAction": ["order.prepare", "order.ship", "order.deliver"],
@@ -110,6 +111,13 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "usuarios/setRolesAction": ["access.roles"],
   "usuarios/setActiveAction": ["access.deactivate", "access.reactivate"],
   "atendimento/codigos/unlockCodesAction": ["customer.unlock_codes"],
+  "usuarios/resetMfaAction": ["access.mfa_reset"],
+  // ---------------------------------------------------------------- a própria segurança (B1 — R-02)
+  "seguranca/confirmMfaAction": ["access.mfa_enroll"],
+  "seguranca/startMfaChangeAction": ["access.mfa_change"],
+  "seguranca/regenerateRecoveryCodesAction": ["access.recovery_regenerate"],
+  "seguranca/revokeSessionAction": ["access.session_revoke"],
+  "seguranca/revokeOtherSessionsAction": ["access.session_revoke"],
   // ---------------------------------------------------------------- atendimento
   "atendimento/staffReplyAction": ["support.reply"],
   "atendimento/internalNoteAction": INTERNO,

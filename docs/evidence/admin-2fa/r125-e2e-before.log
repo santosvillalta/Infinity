@@ -1,12 +1,12 @@
-# R-121 — ANTES (E2E contra o build de d2f017e + a conta da prova): a sessão antiga, depois da troca de senha, abre /admin/pedidos, é mandada para /admin?sem-permissao=1 e lá VÊ O PAINEL (captura r121-antes-sessao-antiga-ve-o-painel.png).
+# R-125 — ANTES (E2E contra o build de d2f017e + a conta da prova): a sessão antiga, depois da troca de senha, abre /admin/pedidos, é mandada para /admin?sem-permissao=1 e lá VÊ O PAINEL (captura r125-antes-sessao-antiga-ve-o-painel.png).
 ◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
 
 Running 1 test using 1 worker
 
 [1A[2K◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
 
-[1A[2K[1/1] tests\e2e\admin-sessao.spec.ts:30:5 › R-121: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição)
-[1A[2K  1) tests\e2e\admin-sessao.spec.ts:30:5 › R-121: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição) 
+[1A[2K[1/1] tests\e2e\admin-sessao.spec.ts:30:5 › R-125: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição)
+[1A[2K  1) tests\e2e\admin-sessao.spec.ts:30:5 › R-125: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição) 
 
     Error: destino inesperado: /admin?sem-permissao=1
 
@@ -26,21 +26,21 @@ Running 1 test using 1 worker
         at <repo>\tests\e2e\admin-sessao.spec.ts:47:9
 
     attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
-    e2e-artifacts\main\results\admin-sessao-R-121-depois--a9ca8-valer-nem-na-2ª-requisição-\test-failed-2.png
+    e2e-artifacts\main\results\admin-sessao-R-125-depois--a9ca8-valer-nem-na-2ª-requisição-\test-failed-2.png
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
     attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
-    e2e-artifacts\main\results\admin-sessao-R-121-depois--a9ca8-valer-nem-na-2ª-requisição-\test-failed-1.png
+    e2e-artifacts\main\results\admin-sessao-R-125-depois--a9ca8-valer-nem-na-2ª-requisição-\test-failed-1.png
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
     attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
-    e2e-artifacts\main\results\admin-sessao-R-121-depois--a9ca8-valer-nem-na-2ª-requisição-\trace.zip
+    e2e-artifacts\main\results\admin-sessao-R-125-depois--a9ca8-valer-nem-na-2ª-requisição-\trace.zip
     Usage:
 
-        pnpm exec playwright show-trace e2e-artifacts\main\results\admin-sessao-R-121-depois--a9ca8-valer-nem-na-2ª-requisição-\trace.zip
+        pnpm exec playwright show-trace e2e-artifacts\main\results\admin-sessao-R-125-depois--a9ca8-valer-nem-na-2ª-requisição-\trace.zip
 
     ────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 [1A[2K  1 failed
-    tests\e2e\admin-sessao.spec.ts:30:5 › R-121: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição) 
+    tests\e2e\admin-sessao.spec.ts:30:5 › R-125: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição) 

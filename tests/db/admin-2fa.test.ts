@@ -1,25 +1,23 @@
 /**
  * B1 (R-02) — verificação em duas etapas do painel, no banco: login em dois passos, ativação obrigatória do administrador,
- * anti-repetição, bloqueio progressivo com aviso, códigos de recuperação, aparelho novo, reautenticação, redefinição por
- * administrador, break-glass e a trava ADMIN_MFA da prontidão. docs/05-seguranca/R-02_2FA_PAINEL.md.
+ * anti-repetição, bloqueio progressivo, códigos de recuperação, aparelho novo, reautenticação, redefinição por administrador,
+ * break-glass e a trava ADMIN_MFA da prontidão. docs/05-seguranca/R-02_2FA_PAINEL.md.
+ * Avisos por e-mail (aparelho novo, bloqueio, código de recuperação usado, 2FA redefinido): o B1 GRAVA a auditoria
+ * (`auth.login.new_device`, `auth.mfa.*`) e os alertas da sessão de E-mails (R-23) mandam o e-mail — aqui se prova a auditoria.
  * Relógio: os serviços recebem `now` — cada código usa um passo de 30 s próprio (o mesmo código não vale duas vezes).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
 import { hashPassword } from "@/lib/password";
-import { RecordingSender } from "./helpers/stage26";
-import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
-import { deliver } from "@/modules/notifications/deliveries.service";
 import { resetAdminLoginLimitsForTests } from "@/modules/auth/auth.service";
 import { loadSessionUser } from "@/modules/auth/session-user";
 import { beginAdminLogin, completeAdminLogin } from "@/modules/auth/admin-login.service";
 import { consumeLoginTicket, resolveAdminSession } from "@/modules/auth/admin-sessions.service";
 import { breakGlassResetMfa, confirmMfaEnrollment, regenerateRecoveryCodes, resetUserMfa, startMfaEnrollment } from "@/modules/auth/admin-mfa.service";
 import { requireStepUp, StepUpError } from "@/modules/auth/step-up";
-import { setSecurityNoticeDispatchForTests } from "@/modules/auth/admin-security-notices";
 import { totpCode } from "@/modules/auth/totp";
-import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
+import { ForbiddenError } from "@/modules/auth/rbac";
 import { runReadiness } from "@/modules/ops/readiness";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
@@ -41,12 +39,12 @@ async function staff(email: string, role: "admin" | "financeiro" | "estoque" | "
   await db.userRole.create({ data: { userId: u.id, roleId: r.id } });
   return u.id;
 }
-/** Login completo SEM 2FA: senha → bilhete → sessão. */
-async function loginNoMfa(email: string, password = SENHA, ua = UA) {
+/** Login completo SEM 2FA: senha → bilhete → sessão (no relógio dos testes: a sessão não "envelhece" à toa). */
+async function loginNoMfa(email: string, password = SENHA, ua = UA, now = tick()) {
   resetAdminLoginLimitsForTests(null, email);
-  const r = await beginAdminLogin({ email, password }, { ...ctx, userAgent: ua }, null);
+  const r = await beginAdminLogin({ email, password }, { ...ctx, userAgent: ua }, null, now);
   if (r.kind !== "session") throw new Error(`esperava sessão, veio ${r.kind}`);
-  const t = await consumeLoginTicket(r.ticket);
+  const t = await consumeLoginTicket(r.ticket, now);
   return { ...t!, deviceToken: r.deviceToken };
 }
 async function sessionUser(userId: string, sessionId: string, now = new Date()) {
@@ -73,10 +71,9 @@ async function loginMfa(email: string, secret: string, opts: { password?: string
   const t = await consumeLoginTicket(c.ticket, now);
   return { ...t!, deviceToken: c.deviceToken, newDevice: c.newDevice, now };
 }
-const deliveries = (template: string) => db.notificationDelivery.findMany({ where: { template }, orderBy: { createdAt: "asc" } });
+const audits = (action: string, entityId?: string) => db.auditLog.findMany({ where: { action, ...(entityId ? { entityId } : {}) }, orderBy: { createdAt: "asc" } });
 
-let adminId = ""; let finId = ""; let admin2Id = ""; let estoqueId = "";
-const sender = new RecordingSender();
+let adminId = ""; let finId = ""; let admin2Id = "";
 
 beforeAll(async () => {
   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
@@ -85,12 +82,9 @@ beforeAll(async () => {
   await db.user.update({ where: { id: adminId }, data: { passwordHash: await hashPassword(SENHA), mustChangePassword: false } });
   finId = await staff("financeiro@exemplo.com", "financeiro");
   admin2Id = await staff("admin2@exemplo.com", "admin");
-  estoqueId = await staff("estoque@exemplo.com", "estoque");
-  setEmailSenderForTests(sender);
-  setSecurityNoticeDispatchForTests(false);          // o teste entrega à mão (sem envio em segundo plano disputando a fila)
+  await staff("estoque@exemplo.com", "estoque");
 });
-beforeEach(() => { sender.sent = []; sender.fail = false; });
-afterAll(async () => { setEmailSenderForTests(null); setSecurityNoticeDispatchForTests(true); await truncateAll(); await db.$disconnect(); });
+afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
 describe("1º acesso e ativação obrigatória do administrador", () => {
   it("administrador sem 2FA entra só com a senha, mas a sessão sai SEM permissões e com ativação obrigatória", async () => {
@@ -214,7 +208,7 @@ describe("login com 2FA", () => {
     expect(await completeAdminLogin(b.challengeToken, totpCode(secrets.admin, tarde.getTime()), ctx, null, tarde)).toMatchObject({ kind: "error", reason: "challenge_invalid" });
   });
 
-  it("5 erros seguidos → bloqueio de 15 min + e-mail para a pessoa e para os outros administradores; no bloqueio nem o código certo entra; depois volta e zera", async () => {
+  it("5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera", async () => {
     resetAdminLoginLimitsForTests(null, ADMIN_EMAIL);
     const now = tick();
     const b = await beginAdminLogin({ email: ADMIN_EMAIL, password: SENHA }, ctx, null, now);
@@ -227,14 +221,14 @@ describe("login com 2FA", () => {
     expect(rs[4]).toMatchObject({ kind: "error", reason: "locked" });
     const row = await db.user.findUniqueOrThrow({ where: { id: adminId } });
     expect(row.mfaLockedUntil?.getTime()).toBe(now.getTime() + 15 * 60_000);
-    // aviso: uma entrega por destinatário (a pessoa + o outro administrador ativo); nada de código, senha ou IP na fila
-    const avisos = await deliveries("admin_mfa_locked");
-    expect(avisos.map((d) => d.eventKey.split(":").pop()).sort()).toEqual([adminId, admin2Id].sort());
-    for (const d of avisos) expect(await deliver(d.id)).toBe("sent");
-    expect(sender.sent.map((m) => m.to).sort()).toEqual(["admin2@exemplo.com", ADMIN_EMAIL].sort());
-    expect(sender.sent[0].subject).toMatch(/código errado|bloque/i);
-    expect(sender.sent[0].text).toMatch(/troque a senha/i);
-    expect(sender.sent[0].text).not.toContain(certo);
+    // auditoria (fonte do alerta "alguém acertou a senha e errou o código"): uma linha, com a contagem e o fim do bloqueio; sem código
+    const lk = await audits("auth.mfa.locked", adminId);
+    expect(lk).toHaveLength(1);
+    expect(lk[0].after).toMatchObject({ failures: 5 });
+    expect(JSON.stringify(lk[0].after)).not.toContain(certo);
+    expect(JSON.stringify(lk[0].after)).not.toContain(errado);
+    // a pessoa nada vê do bloqueio por e-mail aqui: o B1 não enfileira entrega (os alertas é que mandam)
+    expect(await db.notificationDelivery.count()).toBe(0);
     // durante o bloqueio: novo desafio + código certo → recusado
     resetAdminLoginLimitsForTests(null, ADMIN_EMAIL);
     const now2 = at(now, 5 * 60_000);
@@ -250,7 +244,7 @@ describe("login com 2FA", () => {
 });
 
 describe("códigos de recuperação", () => {
-  it("entram uma vez só (também em dois envios simultâneos) e o uso manda e-mail", async () => {
+  it("entram uma vez só (também em dois envios simultâneos) e o uso fica na auditoria (fonte do alerta)", async () => {
     resetAdminLoginLimitsForTests(null, ADMIN_EMAIL);
     const now = tick();
     const b1 = await beginAdminLogin({ email: ADMIN_EMAIL, password: SENHA }, ctx, null, now);
@@ -261,7 +255,7 @@ describe("códigos de recuperação", () => {
     expect(rs.filter((r) => r.kind === "session")).toHaveLength(1);
     expect(rs.find((r) => r.kind === "session")).toMatchObject({ via: "recovery" });
     expect(await db.adminRecoveryCode.count({ where: { userId: adminId, usedAt: { not: null } } })).toBe(1);
-    expect(await deliveries("admin_recovery_used")).toHaveLength(2);       // a pessoa + o outro administrador
+    expect(await audits("auth.mfa.recovery_used", adminId)).toHaveLength(1);
     // o mesmo código de novo, num desafio novo: não
     const b3 = await beginAdminLogin({ email: ADMIN_EMAIL, password: SENHA }, ctx, null, tick());
     if (b3.kind !== "second_factor") throw new Error(b3.kind);
@@ -285,54 +279,46 @@ describe("códigos de recuperação", () => {
 });
 
 describe("aparelho novo", () => {
-  it("1º login completo num navegador: aviso para a pessoa e os administradores ativos (uma entrega por destinatário); com o cookie, não avisa de novo; outro navegador avisa", async () => {
-    await db.notificationDelivery.deleteMany({ where: { template: "admin_new_device" } });
-    const inativo = await staff("admin-inativo@exemplo.com", "admin");
-    await db.user.update({ where: { id: inativo }, data: { isActive: false } });
+  it("1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra", async () => {
+    await db.auditLog.deleteMany({ where: { action: "auth.login.new_device" } });
     const s1 = await loginMfa(ADMIN_EMAIL, secrets.admin, { device: null });
     expect(s1.newDevice).toBe(true);
     expect(s1.deviceToken).toMatch(/^[A-Za-z0-9_-]{40,}$/);
-    let avisos = await deliveries("admin_new_device");
-    expect(avisos.map((d) => d.eventKey.split(":").pop()).sort()).toEqual([adminId, admin2Id].sort());   // o inativo não
+    let reg = await audits("auth.login.new_device");
+    expect(reg).toHaveLength(1);
+    expect(reg[0]).toMatchObject({ actorType: "user", actorId: adminId, entityType: "user", entityId: adminId, ip: null, userAgent: UA });
+    expect(reg[0].after).toEqual({ method: "totp", device: "Chrome no Windows" });
     const s2 = await loginMfa(ADMIN_EMAIL, secrets.admin, { device: s1.deviceToken });
     expect(s2.newDevice).toBe(false);
     expect(s2.deviceToken).toBe(s1.deviceToken);
-    expect(await deliveries("admin_new_device")).toHaveLength(2);
+    expect(await audits("auth.login.new_device")).toHaveLength(1);
     const s3 = await loginMfa(ADMIN_EMAIL, secrets.admin, { device: null, ua: UA_CEL });
     expect(s3.newDevice).toBe(true);
-    avisos = await deliveries("admin_new_device");
-    expect(avisos).toHaveLength(4);
-    // o e-mail: quando, navegador/sistema, 2 etapas confirmadas, o que fazer — sem token, sem user-agent inteiro
-    sender.sent = [];
-    for (const d of avisos.slice(2)) expect(await deliver(d.id)).toBe("sent");
-    const m = sender.sent.find((x) => x.to === ADMIN_EMAIL)!;
-    expect(m.subject).toMatch(/novo acesso/i);
-    expect(m.text).toContain("Safari no iPhone");
-    expect(m.text).toMatch(/duas etapas/i);
-    expect(m.text).toMatch(/não foi você/i);
-    expect(m.text).not.toContain(s3.deviceToken);
-    expect(m.text).not.toContain("AppleWebKit");
+    reg = await audits("auth.login.new_device");
+    expect(reg).toHaveLength(2);
+    expect(reg[1].after).toEqual({ method: "totp", device: "Safari no iPhone" });
+    // nada de segredo, token do aparelho, código ou hash na auditoria
+    for (const r of reg) for (const proibido of [s1.deviceToken, s3.deviceToken, secrets.admin]) expect(JSON.stringify(r)).not.toContain(proibido);
   });
 
-  it("navegador compartilhado: conhecido para uma pessoa, novo para outra → aviso só para a outra", async () => {
+  it("navegador compartilhado: conhecido para uma pessoa, novo para outra → registro só para a outra (login sem 2FA = method password)", async () => {
     const s = await loginMfa(ADMIN_EMAIL, secrets.admin, { device: null });
-    await db.notificationDelivery.deleteMany({ where: { template: "admin_new_device" } });
+    await db.auditLog.deleteMany({ where: { action: "auth.login.new_device" } });
     resetAdminLoginLimitsForTests(null, "financeiro@exemplo.com");
     const r = await beginAdminLogin({ email: "financeiro@exemplo.com", password: SENHA }, ctx, s.deviceToken);
     if (r.kind !== "session") throw new Error(r.kind);
     expect(r.newDevice).toBe(true);
     expect(r.deviceToken).toBe(s.deviceToken);                           // o navegador é o mesmo
-    const avisos = await deliveries("admin_new_device");
-    expect(avisos.map((d) => d.eventKey.split(":").pop()).sort()).toEqual([finId, adminId, admin2Id].sort());
+    const reg = await audits("auth.login.new_device");
+    expect(reg.map((r) => r.entityId)).toEqual([finId]);
+    expect(reg[0].after).toEqual({ method: "password", device: "Chrome no Windows" });
   });
 
-  it("e-mail fora do ar não impede o login: a entrega fica como falha recuperável", async () => {
-    sender.fail = true;
+  it("o login não depende de e-mail: nenhum aviso entra na fila de entregas pelo login", async () => {
+    const antes = await db.notificationDelivery.count();
     const s = await loginMfa(ADMIN_EMAIL, secrets.admin, { device: null, ua: UA_CEL });
     expect(s.sessionId).toBeTruthy();
-    const d = (await deliveries("admin_new_device")).at(-1)!;
-    expect(await deliver(d.id, { force: true })).toBe("failed");
-    expect((await db.notificationDelivery.findUniqueOrThrow({ where: { id: d.id } })).lastError).toBe("send_failed");
+    expect(await db.notificationDelivery.count()).toBe(antes);
   });
 });
 
@@ -393,7 +379,6 @@ describe("redefinir o 2FA de outra pessoa e break-glass", () => {
     expect(await db.adminRecoveryCode.count({ where: { userId: admin2Id } })).toBe(0);
     expect(await resolveAdminSession(sessaoDele.userId, sessaoDele.sessionId, tick())).toBeNull();
     expect(await db.auditLog.count({ where: { action: "auth.mfa.reset", entityId: admin2Id, actorId: adminId } })).toBe(1);
-    expect((await deliveries("admin_mfa_reset")).map((d) => d.eventKey.split(":").pop()).sort()).toEqual([adminId, admin2Id].sort());
     // e ele volta a cair na ativação obrigatória
     const de = await loginNoMfa("admin2@exemplo.com");
     expect((await sessionUser(de.userId, de.sessionId)).mustEnrollMfa).toBe(true);
@@ -415,6 +400,8 @@ describe("redefinir o 2FA de outra pessoa e break-glass", () => {
 describe("prontidão: trava ADMIN_MFA", () => {
   it("BLOQUEADO com administrador ativo sem 2FA; PRONTO quando todos ativaram; administrador desativado não conta", async () => {
     const check = async () => (await runReadiness({ ...process.env, NODE_ENV: "test" } as never)).checks.find((c) => c.id === "ADMIN_MFA");
+    const inativo = await staff("admin-inativo@exemplo.com", "admin");
+    await db.user.update({ where: { id: inativo }, data: { isActive: false } });
     const c1 = await check();
     expect(c1).toMatchObject({ status: "BLOCKED", ref: "R-02" });
     expect(c1?.detail).toMatch(/2 administrador/);                        // admin (break-glass) e admin2 (redefinido)

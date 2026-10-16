@@ -10,6 +10,7 @@ import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
 import { checkoutChargeAttentionCounts } from "@/modules/payments/checkout-charges.service";
 import { EXTERNAL_CONTRACTS } from "@config/checkout-pro";
+import { adminSecurity } from "@config/admin-security";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { verify } from "@node-rs/argon2";
@@ -30,6 +31,7 @@ const RESOLUCAO: Record<string, { scope: "comercial" | "tecnica"; action?: { lab
   SEED_PASSWORD_ENV: { scope: "tecnica" },
   MELHOR_ENVIO: { scope: "tecnica", action: { label: "Configurar frete", href: "/admin/frete" } },
   ADMIN: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
+  ADMIN_MFA: { scope: "comercial", action: { label: "Usuários e acessos", href: "/admin/usuarios" } },
   CATALOG_READY: { scope: "comercial", action: { label: "Revisar produtos", href: "/admin/produtos?status=draft" } },
   CATALOG_PRICES: { scope: "comercial", action: { label: "Configurar preços", href: "/admin/precos?sem=1" } },
   CATALOG_STOCK: { scope: "comercial", action: { label: "Ajustar estoque", href: "/admin/estoque" } },
@@ -256,6 +258,14 @@ async function migrationsCheck(): Promise<Check> {
   return { id: "MIGRATIONS", area: "banco", label: "Migrations aplicadas", status: pending.length ? "BLOCKED" : "READY", detail: pending.length ? `${pending.length} pendente(s): ${pending.join(", ")} — rode \`pnpm db:migrate\`` : `${expected.length} aplicada(s)` };
 }
 
+/** B1 (R-02): produção não sobe com administrador ativo sem a verificação em duas etapas (docs/05-seguranca/R-02_2FA_PAINEL.md §4.7). */
+async function adminMfaCheck(): Promise<Check> {
+  const base = { id: "ADMIN_MFA", area: "segurança", label: "Verificação em duas etapas dos administradores", ref: "R-02" } as const;
+  const missing = await db.user.count({ where: { isActive: true, totpEnabledAt: null, roles: { some: { role: { code: { in: [...adminSecurity.mfaRequiredRoles] } } } } } });
+  if (missing > 0) return { ...base, status: "BLOCKED", detail: `${missing} administrador(es) ativo(s) sem verificação em duas etapas — cada um ativa no primeiro acesso ao painel (QR code no celular)` };
+  return { ...base, status: "READY", detail: "todos os administradores ativos com verificação em duas etapas" };
+}
+
 async function adminCheck(): Promise<Check> {
   const admins = await db.user.findMany({ where: { isActive: true, roles: { some: { role: { code: "admin" } } } }, select: { email: true, passwordHash: true } });
   if (admins.length === 0) return { id: "ADMIN", area: "segurança", label: "Administrador com senha forte", status: "BLOCKED", detail: "nenhum administrador ativo — rode o bootstrap (`pnpm db:seed` com SEED_ADMIN_PASSWORD forte)" };
@@ -328,7 +338,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

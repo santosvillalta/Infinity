@@ -3,6 +3,7 @@ import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /**
  * Orçamento ponta a ponta pelas TELAS: cliente pede (vários itens + relato de conserto) → admin encontra, lê, precifica,
@@ -24,11 +25,7 @@ async function codeFor(email: string, after: number): Promise<string> {
   throw new Error(`nenhum código para ${email}`);
 }
 async function login(page: Page, who: { email: string; password: string }) {
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(who.email);
-  await page.getByLabel(/senha/i).fill(who.password);
-  await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/admin(\?.*)?$/);
+  await staffLogin(page, who);                                // B1: senha + código do aplicativo (admin de teste com 2FA)
 }
 async function abrirNoAdmin(page: Page, numero: string) {
   await page.goto(`/admin/orcamentos?q=${numero}`);

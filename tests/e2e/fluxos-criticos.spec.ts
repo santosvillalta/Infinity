@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
 import { pastImportDate, YEAR_TURN_GUARD_MS } from "../../scripts/e2e/analytics-clock";
+import { fillStepUp, staffLogin } from "./helpers/staff-login";
 
 /**
  * Analytics "Este ano" (23C.1/23C.2): as vendas fictícias do ML (criadas pelo teste do importador) são alinhadas para dentro
@@ -20,11 +21,7 @@ const PRODUTO = "/p/pixel-led-p3-9-outdoor";
 const INTERNOS = ["unitCost", "costCents", "marginRatio", "profitCents", "stockOnHand", "stockReserved", "marketplaceFee", "gatewayFee", "needsReview", "notesInternal", "idempotencyKey", "externalPriceCents"];
 
 async function login(page: Page, who: { email: string; password: string }) {
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(who.email);
-  await page.getByLabel(/senha/i).fill(who.password);
-  await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/admin(\?.*)?$/);
+  await staffLogin(page, who);                                // B1: senha + código do aplicativo quando a conta tem 2FA
 }
 
 /** Log do `next start` do webServer (playwright.config.ts); com E2E_BASE_URL (servidor externo) não há log local. */
@@ -376,10 +373,12 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await login(page, ADMIN);
     await page.goto("/admin/empresa");
     await page.getByLabel(/^CNPJ/).fill("11.111.111/1111-11");
+    await fillStepUp(page);                                    // B1: dados da Empresa (e WhatsApp) pedem o código do aplicativo
     await page.getByRole("button", { name: "Salvar dados" }).click();
     await expect(page.getByText(/CNPJ inválido/)).toBeVisible();
     await page.getByLabel(/^CNPJ/).fill("");
     await page.getByLabel(/^Razão social/).fill("Razão Social de Teste E2E");
+    await fillStepUp(page);
     await page.getByRole("button", { name: "Salvar dados" }).click();
     await expect(page.getByText(/Salvo: Razão social/)).toBeVisible();
     await page.goto("/");
@@ -394,6 +393,7 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await novo.getByLabel("Nome completo").fill("Atendente E2E");
     await novo.getByLabel("E-mail (login)").fill("atendente.e2e@exemplo.com");
     await novo.getByLabel(/Atendimento/).check();
+    await fillStepUp(page);                                    // B1: usuários e papéis pedem o código do aplicativo
     await novo.getByRole("button", { name: "Criar usuário" }).click();
     const codigo = page.locator("code").first();
     await expect(codigo).toBeVisible();
@@ -445,6 +445,7 @@ test.describe.serial("23B — autonomia do administrador", () => {
 
     const cartao = page.locator("div").filter({ hasText: "atendente.e2e@exemplo.com" }).filter({ has: page.getByText("Gerenciar acesso") }).last();
     await cartao.getByText("Gerenciar acesso").click();
+    await fillStepUp(page);
     page.once("dialog", (d) => d.accept());
     await cartao.getByRole("button", { name: "Desativar" }).click();
     await expect(page.getByText(/desativado: o acesso foi encerrado/)).toBeVisible();

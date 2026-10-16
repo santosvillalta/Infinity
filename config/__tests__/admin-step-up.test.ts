@@ -66,7 +66,7 @@ describe("reautenticação nas ações críticas", () => {
     }
     expect(semCampo, "telas com action crítica e sem o campo do código").toEqual([]);
     // quem recebe a prop `stepUp` desenha o campo
-    const recebem = screens.filter((f) => /\bstepUp\??:\s*StepUpView\b/.test(read(f)));
+    const recebem = screens.filter((f) => !f.endsWith("step-up-field.tsx") && /\bstepUp\??:\s*StepUpView\b/.test(read(f)));
     expect(recebem.length).toBeGreaterThan(0);
     for (const f of recebem) expect(read(f), f).toMatch(/<StepUpField\b/);
   });

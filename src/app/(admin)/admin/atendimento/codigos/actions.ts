@@ -1,5 +1,6 @@
 "use server";
 import { runAdminAction } from "@/lib/admin-action";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { unlockAccessCodesFromPanel } from "@/modules/customers/access-codes-admin.service";
 
 /**
@@ -11,6 +12,7 @@ export type UnlockState = { ok?: boolean; error?: string; message?: string; at?:
 export async function unlockCodesAction(_prev: UnlockState, fd: FormData): Promise<UnlockState> {
   let message = "";
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd);                                      // B1: ação crítica (código do aplicativo de novo)
     message = (await unlockAccessCodesFromPanel(u, { email: String(fd.get("email") ?? ""), purpose: String(fd.get("purpose") ?? "all"),
       confirmed: fd.get("confirmed") === "1" ? "1" : undefined })).message;
   });

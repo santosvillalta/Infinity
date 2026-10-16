@@ -11,7 +11,8 @@ import { addImage, setProductStatus, updateProduct } from "@/modules/products/pr
 import { recordMovement } from "@/modules/inventory/inventory.service";
 import { updateSetting } from "@/modules/settings/settings.service";
 import { assertNotProduction } from "@/lib/runtime-guard";
-import { E2E_STAFF } from "./accounts";
+import { sealTotpSecret } from "@/modules/auth/admin-mfa.service";
+import { E2E_STAFF, E2E_TOTP } from "./accounts";
 
 export const E2E = { adminEmail: E2E_STAFF.admin.email, adminPassword: E2E_STAFF.admin.password, stockEmail: E2E_STAFF.estoque.email, stockPassword: E2E_STAFF.estoque.password };
 
@@ -35,9 +36,15 @@ async function main() {
   const atendimentoRole = await db.role.findUniqueOrThrow({ where: { code: "atendimento" } });
   const at = await db.user.create({ data: { email: E2E_STAFF.atendimento.email, name: "Atendimento (teste)", passwordHash: await hash(E2E_STAFF.atendimento.password), isActive: true } });
   await db.userRole.create({ data: { userId: at.id, roleId: atendimentoRole.id } });
-  // B1 (R-121): conta da prova de sessão (tests/e2e/admin-sessao.spec.ts troca a senha dela)
+  // B1 (R-125): conta da prova de sessão (tests/e2e/admin-sessao.spec.ts troca a senha dela)
   const se = await db.user.create({ data: { email: E2E_STAFF.sessao.email, name: "Prova de sessão (teste)", passwordHash: await hash(E2E_STAFF.sessao.password), isActive: true } });
   await db.userRole.create({ data: { userId: se.id, roleId: atendimentoRole.id } });
+  // B1 (R-02): 2FA obrigatório para administrador — o admin de teste já nasce com o 2FA ativo (segredo de TESTE, cifrado com a
+  // APP_ENCRYPTION_KEY do mesmo ambiente do servidor); o admin2fa nasce SEM, para o spec da ativação obrigatória
+  await db.user.update({ where: { email: E2E.adminEmail }, data: { totpSecret: sealTotpSecret(E2E_TOTP[E2E.adminEmail]), totpEnabledAt: new Date() } });
+  const adminRole = await db.role.findUniqueOrThrow({ where: { code: "admin" } });
+  const a2 = await db.user.create({ data: { email: E2E_STAFF.admin2fa.email, name: "Administrador sem 2FA (teste)", passwordHash: await hash(E2E_STAFF.admin2fa.password), isActive: true } });
+  await db.userRole.create({ data: { userId: a2.id, roleId: adminRole.id } });
   console.log("banco E2E pronto");
   await db.$disconnect();
 }

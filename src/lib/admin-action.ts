@@ -2,12 +2,15 @@ import { ZodError } from "zod";
 import { currentUser } from "@/lib/auth";
 import { DomainError } from "@/lib/errors";
 import { ForbiddenError } from "@/modules/auth/rbac";
-import type { SessionUser } from "@/modules/auth/rbac";
+import type { AdminSessionUser } from "@/modules/auth/admin-sessions.service";
 
 export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string };
 
-/** Envelopa uma Server Action do painel: exige sessão, converte erros de domínio em mensagens, nunca vaza stack. */
-export async function runAdminAction(fn: (user: SessionUser) => Promise<ActionState | void>): Promise<ActionState> {
+/**
+ * Envelopa uma Server Action do painel: exige sessão (a do servidor — B1), converte erros de domínio em mensagens, nunca vaza
+ * stack. O usuário traz a reautenticação (`requireStepUp`) e a situação do 2FA.
+ */
+export async function runAdminAction(fn: (user: AdminSessionUser) => Promise<ActionState | void>): Promise<ActionState> {
   const user = await currentUser();
   if (!user) return { error: "Sessão expirada. Entre novamente." };
   try {

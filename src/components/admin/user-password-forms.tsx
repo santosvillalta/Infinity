@@ -2,6 +2,8 @@
 import { useActionState } from "react";
 import { Button, Input, FieldLabel, Feedback } from "./ui";
 import type { PasswordState } from "@/app/(admin)/admin/usuarios/actions";
+import type { StepUpView } from "@/modules/auth/step-up";
+import { StepUpField } from "./step-up-field";
 
 /** Mostra a senha provisória uma única vez, com orientação. Some ao recarregar a página. */
 function TemporaryPassword({ s }: { s: PasswordState }) {
@@ -16,7 +18,7 @@ function TemporaryPassword({ s }: { s: PasswordState }) {
   );
 }
 
-export function CreateUserForm({ action, roles }: { action: (s: PasswordState, fd: FormData) => Promise<PasswordState>; roles: { code: string; label: string; description: string }[] }) {
+export function CreateUserForm({ action, roles, stepUp }: { action: (s: PasswordState, fd: FormData) => Promise<PasswordState>; roles: { code: string; label: string; description: string }[]; stepUp: StepUpView }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
     <form action={formAction} className="space-y-3">
@@ -28,17 +30,19 @@ export function CreateUserForm({ action, roles }: { action: (s: PasswordState, f
       <fieldset className="space-y-1"><legend className="text-sm font-medium">Papel</legend>
         {roles.map((r) => <label key={r.code} className="flex items-start gap-2 text-sm"><input type="checkbox" name="roles" value={r.code} className="mt-1 h-4 w-4" /><span><b>{r.label}</b> — {r.description}</span></label>)}
       </fieldset>
+      <StepUpField stepUp={stepUp} id="su-novo-usuario" />
       <Button type="submit" disabled={pending}>{pending ? "Criando…" : "Criar usuário"}</Button>
     </form>
   );
 }
 
-export function ResetPasswordForm({ action, userId, email }: { action: (s: PasswordState, fd: FormData) => Promise<PasswordState>; userId: string; email: string }) {
+export function ResetPasswordForm({ action, userId, email, stepUp }: { action: (s: PasswordState, fd: FormData) => Promise<PasswordState>; userId: string; email: string; stepUp: StepUpView }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
     <form action={formAction} onSubmit={(e) => { if (!window.confirm(`Gerar nova senha para ${email}? A senha atual deixa de funcionar.`)) e.preventDefault(); }}>
       <input type="hidden" name="userId" value={userId} /><input type="hidden" name="$email" value={email} />
       <TemporaryPassword s={state} />
+      <div className="mb-2"><StepUpField stepUp={stepUp} id={`su-senha-${userId}`} /></div>
       <Button size="sm" variant="secondary" type="submit" disabled={pending}>Gerar nova senha</Button>
     </form>
   );
