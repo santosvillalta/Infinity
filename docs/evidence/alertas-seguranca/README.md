@@ -1,0 +1,21 @@
+# Evidência — alertas de segurança por e-mail ao dono (R-23, 15–16/10/2026)
+
+Doc: [`ALERTAS_SEGURANCA_EMAIL.md`](../../05-seguranca/ALERTAS_SEGURANCA_EMAIL.md).
+
+| Arquivo | O que prova |
+|---|---|
+| `before.log` | ANTES da implementação (1ª rodada): as três suítes (regras, e-mail, banco) não carregam — os módulos não existem. |
+| `before-round2.log` | ANTES da 2ª rodada (campo próprio `notifications.alerts_email` e eventos `auth.mfa.*` do 2FA): regras (2 falhas), e-mail (3), painel de impacto (1), banco da varredura (3: destino próprio, troca avisa novo+anterior, 2FA) e o serviço do campo (não carrega). |
+| `after-unit.log` | DEPOIS: regras 18, e-mail 16, layout 33, catálogo 22, um-layout-só 3, painel de impacto 38 — arquivo a arquivo. |
+| `after-db.log` | DEPOIS: banco — alertas 18, campo da tela Empresa 5, prontidão (`production-blockers` 13), atendimento (`stage26` 24 + `stage26a` 10), pedidos 13; `ops.test.ts` 15/17 (as 2 falhas são do AMBIENTE Windows local, anteriores ao PR: comando `zip` ausente e a guarda de scripts por CRLF; passam no CI Linux; o teste "jobs cadastrados", que inclui `security-alerts`, passa). |
+
+## O que os testes garantem
+- **Regras:** limiares exatos (4 falhas não alertam, 5 sim; estorno de R$ 999,99 não, R$ 1.000,00 sim; 2 estornos em 60 min não, 3 sim), janela de 15 min, agrupamento (5.000 falhas → UM grupo), janela por tipo, histórico de mais de 2 h não dispara, valor/ação estranha nunca derruba.
+- **E-mail:** máscaras (IP `203.0.113.*`, conta `d***@…`, WhatsApp `(11) 9****-2222`, endereço 8 letras), nada de senha/hash/token/código/segredo/user-agent/IP completo/e-mail de cliente, tudo escapado, link só do próprio site, nunca lança.
+- **Banco (serviços reais, remetente falso):** uma vez só (varredura repetida e três varreduras ao mesmo tempo → 1 aviso), sem destino nada sai, destino próprio × queda para o e-mail de avisos de venda, troca do destino → vai ao NOVO e ao ANTERIOR, enxurrada (400 → 1 e-mail com a contagem; o que vier na janela espera), provedor fora → `failed` + reenvio, a varredura **não escreve** em auditoria/usuários/pedidos/configurações, campos proibidos plantados na auditoria nunca chegam ao e-mail, linha de auditoria com lixo não derruba.
+- **Campo da tela Empresa:** só `settings.write`; e-mail simples (recusa `?bcc=`, vírgula, espaço, grande); vazio permitido; cria a chave se faltar; audita; repetir não grava.
+- **Painel de impacto:** a action nova está registrada, com texto e risco.
+
+## Também rodado
+- `typecheck` e `eslint` limpos. Fluxo real na tela (servidor local, conta de TESTE, banco de teste próprio): salvar → "Salvo", o selo vira "Ligado", a auditoria `setting.updated` grava antes/depois, esvaziar volta, e-mail inválido é recusado com mensagem; sem erro no console nem no servidor.
+- **Não rodado:** build de produção, E2E e CI completo (pedido da coordenação: PC sobrecarregado; o CI do PR roda).

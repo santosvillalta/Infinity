@@ -37,7 +37,7 @@ export function maskCompanyValue(key: string, value: unknown): string {
   const s = typeof value === "string" ? value.trim() : "";
   if (!s || s.startsWith("[CONFIGURAR")) return NOT_CONFIGURED;
   if (key === "store.whatsapp_number") return maskPhone(s);
-  if (key === "store.email" || key === "notifications.owner_email") return maskAccount(s);
+  if (key === "store.email" || key === "notifications.owner_email" || key === "notifications.alerts_email") return maskAccount(s);
   if (key === "store.address" || key === "store.pickup_address") return maskAddress(s);
   if (key === "store.origin_zip") { const d = s.replace(/\D/g, ""); return d.length >= 5 ? `${d.slice(0, 5)}-***` : "alterado"; }
   return "alterado";

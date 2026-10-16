@@ -18,6 +18,7 @@ export function alertKindOf(action: string, entityId: string | null): AlertKind 
   const c = alertConfig;
   if ((c.loginActions as readonly string[]).includes(action)) return "login_failures";
   if (action === c.newDeviceAction) return "new_device";
+  if ((c.mfaActions as readonly string[]).includes(action)) return "mfa";
   if (action === c.refundAction) return "refunds";
   if ((c.paymentActions as readonly string[]).includes(action) || action.startsWith(c.paymentExceptionPrefix)) return "payment_anomaly";
   if ((c.roleActions as readonly string[]).includes(action)) return "role_change";

@@ -264,3 +264,14 @@ describe("revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financei
     expect(c).toMatch(/exceto (os )?códigos|exceto código/);
   });
 });
+
+describe("alertas de segurança por e-mail (R-23) — o campo de destino na tela Empresa", () => {
+  it("a action do campo está registrada, com painel de impacto, e o texto diz o efeito (alertas de login, estorno, papéis e dados da Empresa) e o risco de errar o destino", () => {
+    const d = def("store.security_alerts")!;
+    expect(d).toMatchObject({ cls: "sensitive", reversibility: "reversible", permission: "settings.write" });
+    expect(d.operation).toMatch(/alertas?/i);
+    expect(d.operation).toMatch(/login|estorno|papéis|dados da empresa/i);
+    expect((d as { risk?: string }).risk ?? "").toMatch(/destino|e-mail/i);
+    expect(read(join(ADMIN, "empresa", "page.tsx"))).toContain('"store.security_alerts"');
+  });
+});

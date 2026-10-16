@@ -141,6 +141,11 @@ describe("papel de usuário", () => {
 
 describe("dados da Empresa", () => {
   const change = (key: string, before: unknown, after: unknown, min = 1) => row("setting.updated", min, { actorType: "user", actorId: "a1", entityType: "setting", entityId: key, before: { value: before }, after: { value: after } });
+  it("o destino dos alertas ('notifications.alerts_email') também é dado de Empresa: rótulo próprio e valores mascarados", () => {
+    const e = mail("company_change", [change("notifications.alerts_email", "dono@exemplo.com", "outro@mail.com", 1)]);
+    expect(e.text).toContain("E-mail de alertas de segurança: d***@exemplo.com → o***@mail.com");
+    expect(e.text + e.html).not.toMatch(/dono@exemplo\.com|outro@mail\.com/);
+  });
   it("campo, valor antigo e novo MASCARADOS, quem mudou; botão para Dados da empresa", () => {
     const e = mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444"), change("store.email", "loja@exemplo.com", "outro@dominio.com", 2), change("notifications.owner_email", "dono@exemplo.com", "invasor@mail.com", 3)]);
     expect(e.subject).toBe("Alerta de segurança: dados da empresa mudaram");
@@ -152,6 +157,26 @@ describe("dados da Empresa", () => {
     expect(e.html).toContain(`href="${BASE}/admin/empresa"`);
     expect(e.text).not.toMatch(/11911112222|21933334444|invasor@mail\.com|outro@dominio\.com|loja@exemplo\.com/);
     expectClean("empresa", e);
+  });
+});
+
+describe("segundo fator", () => {
+  it("o que houve, com quem, IP mascarado e horário; nunca código, segredo nem o texto cru do auditor; botão para Usuários", () => {
+    const evs = [
+      row("auth.mfa.locked", 1, { actorType: "user", actorId: "u1", entityId: "u1", after: { failures: 5, lockedUntil: "2026-10-15T15:15:00Z", code: "123456", secret: "SEGREDO-2FA" }, userAgent: UA }),
+      row("auth.mfa.recovery_used", 2, { actorType: "user", actorId: "u1", entityId: "u1", after: { recoveryCode: "ABCD-EFGH" } }),
+      row("auth.mfa.reset", 3, { actorType: "user", actorId: "a1", entityId: "u1" }),
+      row("auth.mfa.reset_breakglass", 4, { actorType: "user", actorId: "a1", entityId: "a1" })];
+    const e = mail("mfa", evs);
+    expect(e.subject).toBe("Alerta de segurança: segundo fator (2FA) do painel");
+    expect(e.text).toMatch(/Ana Souza[\s\S]*bloqueada[\s\S]*5 erros/);
+    expect(e.text).toMatch(/código de recuperação usado/);
+    expect(e.text).toMatch(/redefin.*por Eduardo/);
+    expect(e.text).toMatch(/emergência/);
+    expect(e.text).toContain("203.0.113.*");
+    expect(e.html).toContain(`href="${BASE}/admin/usuarios"`);
+    expect(e.text + e.html).not.toMatch(/123456|SEGREDO-2FA|ABCD-EFGH/);
+    expectClean("mfa", e);
   });
 });
 
@@ -169,7 +194,7 @@ describe("agrupado", () => {
     expect(e.html).toContain("prefers-color-scheme: dark");
   });
   it("linha de auditoria com campos ausentes/estranhos nunca lança", () => {
-    for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change"] as AlertKind[]) {
+    for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as AlertKind[]) {
       const weird = row(kind === "company_change" ? "setting.updated" : "auth.login.failed", 1, { before: "x" as never, after: 5 as never, ip: null, entityId: null, actorId: "inexistente" });
       expect(() => mail(kind, [weird]), kind).not.toThrow();
     }

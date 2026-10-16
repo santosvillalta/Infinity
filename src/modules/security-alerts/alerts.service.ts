@@ -19,10 +19,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCAN_LOCK = 22_021;
 export const isAlertTemplate = (t: string) => kindOfTemplate(t) !== null;
 
-/** E-mail do dono para avisos/alertas (vazio, marcador "[CONFIGURAR…]" ou inválido = não envia). */
+const validEmail = (v: unknown): string | null => { const s = String(v ?? "").trim(); return s && !s.startsWith("[CONFIGURAR") && EMAIL.test(s) ? s.toLowerCase() : null; };
+
+/**
+ * Destino dos alertas: o campo PRÓPRIO (`notifications.alerts_email`) ou, vazio/marcador/inválido, o e-mail de avisos de venda do dono
+ * (`notifications.owner_email`, PR #64). Os dois vazios = não envia nada (a prontidão avisa).
+ */
 export async function alertsDestination(): Promise<string | null> {
-  const v = String((await getSetting<unknown>(alertConfig.settings.destination, "").catch(() => "")) ?? "").trim();
-  return v && !v.startsWith("[CONFIGURAR") && EMAIL.test(v) ? v.toLowerCase() : null;
+  for (const key of [alertConfig.settings.alertsEmail, alertConfig.settings.ownerEmail]) {
+    const v = validEmail(await getSetting<unknown>(key, "").catch(() => ""));
+    if (v) return v;
+  }
+  return null;
 }
 
 const SELECT = { id: true, action: true, actorType: true, actorId: true, entityType: true, entityId: true, before: true, after: true, ip: true, userAgent: true, createdAt: true } as const;
@@ -31,7 +39,7 @@ async function loadRows(since: Date, until: Date): Promise<AuditRow[]> {
   const c = alertConfig;
   return db.auditLog.findMany({
     where: { createdAt: { gt: since, lte: until }, OR: [
-      { action: { in: [...c.loginActions, c.newDeviceAction, c.refundAction, ...c.paymentActions, ...c.roleActions] } },
+      { action: { in: [...c.loginActions, c.newDeviceAction, c.refundAction, ...c.paymentActions, ...c.roleActions, ...c.mfaActions] } },
       { action: { startsWith: c.paymentExceptionPrefix } },
       { action: c.settingAction, entityId: { in: [...c.companyKeys] } },
     ] },
@@ -39,14 +47,13 @@ async function loadRows(since: Date, until: Date): Promise<AuditRow[]> {
 }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-/** E-mails ANTERIORES de avisos nas mudanças do campo de destino (distintos, diferentes do atual). */
+/** E-mails ANTERIORES nas mudanças dos campos de destino (alertas e avisos de venda): distintos e diferentes do atual. */
 function previousDestinations(events: AuditRow[], current: string): string[] {
   const out: string[] = [];
   for (const e of events) {
-    if (e.entityId !== alertConfig.settings.destination) continue;
-    const v = obj(e.before).value;
-    const a = typeof v === "string" ? v.trim().toLowerCase() : "";
-    if (a && EMAIL.test(a) && a !== current && !out.includes(a)) out.push(a);
+    if (e.entityId !== alertConfig.settings.alertsEmail && e.entityId !== alertConfig.settings.ownerEmail) continue;
+    const a = validEmail(obj(e.before).value);
+    if (a && a !== current && !out.includes(a)) out.push(a);
   }
   return out;
 }
@@ -108,7 +115,7 @@ export async function renderAlertDelivery(template: string, auditId: string, eve
   let to = dest; let previousDestination = false;
   const old = /:old:(\d+)$/.exec(eventKey);
   if (old) { const p = previousDestinations(events, dest)[Number(old[1])]; if (!p) return { error: "no_recipient" }; to = p; previousDestination = true; }
-  const ids = [...new Set(events.flatMap((e) => [e.actorId, e.action.startsWith("user.") ? e.entityId : null]).filter((x): x is string => !!x && UUID.test(x)))];
+  const ids = [...new Set(events.flatMap((e) => [e.actorId, e.action.startsWith("user.") || e.action.startsWith("auth.mfa.") ? e.entityId : null]).filter((x): x is string => !!x && UUID.test(x)))];
   const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
   const mail = buildAlertEmail({ kind, events, total: events.length, now: anchor.createdAt, base, names: Object.fromEntries(users.map((u) => [u.id, u.name])), brand: await loadEmailBrand(), previousDestination });
   return { to, mail };

@@ -104,6 +104,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "frete/testQuoteAction": CONSULTA,
   "empresa/saveCompanyAction": ["store.company"],
   "empresa/savePolicyAction": ["store.policy"],
+  "empresa/saveAlertsEmailAction": ["store.security_alerts"],
   // ---------------------------------------------------------------- acesso
   "usuarios/createUserAction": ["access.user_create"],
   "usuarios/resetPasswordAction": ["access.password_reset"],

@@ -8,8 +8,9 @@
 > o alerta é detecção de segurança e lê o que toca acesso, dinheiro e dados da Empresa.
 
 ## 1. O que o dono passa a receber
-Um e-mail curto, com a identidade da loja, para o **e-mail de avisos do dono** (o mesmo campo "E-mail para avisos de venda",
-`notifications.owner_email`, do PR #64 — sem campo novo; vazio ⇒ nada sai e a prontidão avisa).
+Um e-mail curto, com a identidade da loja, para o **e-mail para alertas de segurança** — campo PRÓPRIO na tela Empresa
+(`notifications.alerts_email`, decisão da coordenação, 16/10). Campo vazio, marcador ou inválido ⇒ usa o "E-mail para avisos de
+venda" (`notifications.owner_email`, PR #64); os dois vazios ⇒ nada sai e a prontidão avisa (`ALERTS_DESTINATION`, AVISO).
 
 | Alerta | O que dispara (sinal na auditoria) | Janela / limite |
 |---|---|---|
@@ -18,7 +19,8 @@ Um e-mail curto, com a identidade da loja, para o **e-mail de avisos do dono** (
 | **Estornos fora do normal** | um `refund.requested` com valor ≥ limite (padrão R$ 1.000,00; configurável) ou ≥ 3 estornos em 60 min | 1 e-mail por 30 min |
 | **Atenção no dinheiro** (pagamento/webhook) | `payment.webhook.amount_mismatch`, `payment.exception.opened.*`, `checkout_session.failed_but_charged`, `checkout_charge.orphan`, `checkout_session.create.unknown`, `refund.provider_amount_divergence` | 1 e-mail por 15 min |
 | **Papel de usuário mudou** | `user.roles.changed`, `user.created`, `user.password.reset` (de outra pessoa) | 1 e-mail por 5 min |
-| **Dados da Empresa mudaram** | `setting.updated` com chave `store.whatsapp_number`, `store.email`, `store.address`, `store.pickup_address`, `store.origin_zip`, `notifications.owner_email` | 1 e-mail por 5 min; vai também ao e-mail ANTERIOR |
+| **Dados da Empresa mudaram** | `setting.updated` com chave `store.whatsapp_number`, `store.email`, `store.address`, `store.pickup_address`, `store.origin_zip`, `notifications.owner_email`, `notifications.alerts_email` | 1 e-mail por 5 min; vai também ao e-mail ANTERIOR (de alertas ou de avisos de venda) |
+| **Segundo fator (2FA) do painel** | `auth.mfa.locked` (senha certa, código errado várias vezes — sinal de senha vazada), `auth.mfa.recovery_used`, `auth.mfa.reset` (por administrador), `auth.mfa.reset_breakglass` — gravados pelo B1 do Arquiteto; sem esse registro o alerta fica dormente | 1 e-mail por 5 min |
 
 **Agrupar contra enxurrada:** no máximo **um e-mail por tipo por janela**; o e-mail seguinte cobre TODOS os eventos desde o
 anterior ("N ocorrências desde o último aviso", lista dos 10 mais recentes). Nada é descartado em silêncio: o que caiu dentro
@@ -32,9 +34,14 @@ da janela entra no e-mail da janela seguinte.
   tentativas, nunca duas vezes o mesmo aviso. O e-mail é montado **na hora do envio**, lendo a auditoria (nada de conteúdo na fila).
 - **Falha de e-mail, de job ou de leitura nunca afeta a operação:** login, estorno, pagamento, usuários e configurações nem sabem
   que o alerta existe.
+- **Limite de estorno** configurável em `alerts.refund_limit_cents` (sem chave = R$ 1.000,00); a tela para editá-lo fica para depois.
 - **Sem migration.** Reusa `audit_logs` (leitura) e `notification_deliveries` (que já aceita qualquer `entity_id` uuid).
-- **Sem e-mail do dono** (vazio, marcador `[CONFIGURAR…]` ou inválido) ⇒ não enfileira nada; a prontidão mostra AVISO
-  (`ALERTS_DESTINATION`).
+- **Sem destino** (campo de alertas e e-mail de avisos de venda vazios, marcador `[CONFIGURAR…]` ou inválidos) ⇒ não enfileira
+  nada; a prontidão mostra AVISO (`ALERTS_DESTINATION`).
+- **Campo na tela Empresa** (seção "Alertas de segurança por e-mail"): `settings.write`, e-mail simples (sem `?bcc=`, `&`, `%`,
+  vírgula), vazio permitido, painel de impacto (`store.security_alerts`), auditado por `updateSetting` — então a troca do destino
+  também gera o alerta de "dados da Empresa mudaram" para o novo e o anterior. Serviço próprio do módulo
+  (`alerts-settings.service.ts`) para não colidir com o aviso de venda (#64) na tela Empresa.
 
 ## 3. O que o e-mail leva — e o que NÃO leva
 - **Leva:** o tipo, quantas ocorrências, quando (horário de Brasília), de onde só **mascarado** (IP com o final oculto), quem
@@ -53,7 +60,8 @@ da janela entra no e-mail da janela seguinte.
 | Varredura roda duas vezes / dois workers | `event_key` único ⇒ um aviso só; trava de sessão do job |
 | Enxurrada (ataque de força bruta, 5.000 falhas) | 1 e-mail por janela com a contagem; nunca uma caixa de entrada inundada |
 | Rajada que termina dentro da janela | entra no e-mail da janela seguinte; o PRIMEIRO e-mail já avisou |
-| Atacante troca o e-mail de avisos | o alerta de "Dados da Empresa mudaram" vai ao e-mail NOVO e ao ANTERIOR |
+| Atacante troca o e-mail de alertas ou de avisos | o alerta de "Dados da Empresa mudaram" vai ao e-mail NOVO e ao ANTERIOR (mascarados) |
+| Alguém acerta a senha de um usuário do painel e erra o código do 2FA várias vezes | alerta do 2FA (bloqueio): sinal de senha vazada; o e-mail NÃO leva código nem segredo |
 | Atacante troca o WhatsApp da loja | alerta com valor antigo e novo mascarados |
 | E-mail do dono removido depois de enfileirar | entrega falha `no_recipient`; não repete |
 | Auditoria sem linha (evento não auditado) | sem alerta — por isso as regras só usam ações que o sistema já grava |
@@ -62,14 +70,18 @@ da janela entra no e-mail da janela seguinte.
 
 ## 5. Impacto
 - **Código:** módulo novo `src/modules/security-alerts/` (regras puras, montagem do e-mail, serviço de varredura),
-  `config/security-alerts.ts` (janelas e limites), job `src/jobs/security-alerts.ts` + linha em `runner.ts`,
+  `config/security-alerts.ts` (janelas e limites), `alerts-settings.service.ts` + seção na tela Empresa (`empresa/page.tsx`, `actions.ts`), `prisma/seed/seed.ts` (chave `notifications.alerts_email`), `config/admin-actions.ts` + `admin-action-impact.ts` (painel de impacto `store.security_alerts`), job `src/jobs/security-alerts.ts` + linha em `runner.ts`,
   ramo `alert_*` em `notifications/deliveries.service.ts`, item `ALERTS_DESTINATION` em `ops/readiness.ts`, e
   `scripts/dev/alert-previews.ts` (monta os 8 alertas de exemplo para as capturas). Trava do job: `22_020` (a do `runner`);
   trava da varredura em si: `22_021` (pedida de dentro do job, por isso outra chave).
 - **Sem migration, sem mudança em login/estorno/pagamento/usuários/configurações, sem tela nova.**
 - **Limite de estorno configurável:** chave opcional `alerts.refund_limit_cents` na tabela `settings` (sem chave = R$ 1.000,00).
   A tela para editar fica para depois que o #64 (que mexe na tela Empresa) entrar.
-- **Fora do escopo:** 2FA e e-mail de "aparelho novo" (Arquiteto; aqui só o modelo do e-mail), monitor externo de 5xx/`/api/health`
+- **Contrato com o 2FA do Arquiteto (B1):** ele só GRAVA a auditoria (`auth.login.new_device` com `actorType "user"`, `actorId` = `entityId` = usuário,
+  `ip`, `userAgent`, `after { method, device }`; e `auth.mfa.locked/recovery_used/reset/reset_breakglass`) — sem segredo, código, token ou hash;
+  o e-mail é daqui. Cópia do alerta ao e-mail da própria conta afetada: **não feita** (exigiria filtrar os eventos por pessoa para não
+  expor aparelhos de outros usuários; sugestão para depois).
+- **Fora do escopo:** o 2FA em si e o e-mail de "aparelho novo" (Arquiteto; aqui só o modelo do e-mail), monitor externo de 5xx/`/api/health`
   (continua pendente em G-OBSERVABILITY), SPF/DKIM/DMARC (checagem de produção à parte).
 
 ## 6. Rollback
@@ -77,7 +89,7 @@ da janela entra no e-mail da janela seguinte.
 - **Com deploy:** reverter o PR (sem migration; linhas de `notification_deliveries` já criadas ficam inertes — template
   desconhecido vira `entity_missing`, sem reenvio).
 
-## 7. Testes (escritos antes do código)
+## 7. Testes (escritos antes do código; 2ª rodada em 16/10: campo próprio e 2FA)
 Puros: cada regra (limiares exatos, janela, grupo), mascaramento (IP, e-mail, telefone, endereço), montagem do e-mail (tudo
 escapado, link só do site, sem dado proibido), destinatários (novo + anterior). Banco: varredura enfileira uma vez; repetir não
 duplica; throttle por janela e contagem acumulada; sem e-mail do dono nada sai; provedor fora ⇒ `failed` e a operação intacta;
@@ -86,4 +98,7 @@ e-mail do dono trocado ⇒ vai aos dois; auditoria com lixo não derruba o job; 
 ## 8. Capturas e revisão
 `coordenacao\capturas\alertas\` (computador/celular, claro/escuro, um por alerta) para o "sim" visual do dono. Revisão
 independente obrigatória (segurança/acesso/dinheiro: `infinity-reviewer`, `infinity-financial-review`,
-`infinity-visual-accessibility-review`). Riscos residuais novos serão registrados no `RISK_REGISTER` com os números da coordenação.
+`infinity-visual-accessibility-review`). Riscos residuais registrados no `RISK_REGISTER`: **R-122** (depende do worker e da
+auditoria; sem destino nada sai), **R-123** (ataque lento abaixo dos limiares não alerta), **R-124** (destino único; troca fora da tela
+não avisa). Além dos e-mails, a tela Empresa ganha a seção "Alertas de segurança por e-mail" (capturas em
+`coordenacao\capturas\alertas\10-tela-empresa`).

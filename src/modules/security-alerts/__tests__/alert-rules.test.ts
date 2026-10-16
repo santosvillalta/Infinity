@@ -23,7 +23,8 @@ describe("de qual alerta é cada linha de auditoria", () => {
     for (const a of ["payment.webhook.amount_mismatch", "payment.exception.opened.paid_without_stock", "checkout_session.failed_but_charged", "checkout_charge.orphan", "checkout_session.create.unknown", "refund.provider_amount_divergence"])
       expect(alertKindOf(a, null), a).toBe("payment_anomaly");
     for (const a of ["user.roles.changed", "user.created", "user.password.reset"]) expect(alertKindOf(a, null), a).toBe("role_change");
-    for (const k of ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email"])
+    for (const a of ["auth.mfa.locked", "auth.mfa.recovery_used", "auth.mfa.reset", "auth.mfa.reset_breakglass"]) expect(alertKindOf(a, null), a).toBe("mfa");
+    for (const k of ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email", "notifications.alerts_email"])
       expect(alertKindOf("setting.updated", k), k).toBe("company_change");
     for (const k of ["pricing.min_margin_percent", "finance.tax_rate", "store.name", "checkout.min_order_cents", null]) expect(alertKindOf("setting.updated", k as string | null), String(k)).toBeNull();
     for (const a of ["auth.login.success", "order.placed", "product.updated", "payment.exception.resolved.paid_without_stock", "email.sent.order_placed"]) expect(alertKindOf(a, null), a).toBeNull();
@@ -106,6 +107,17 @@ describe("estornos", () => {
   });
   it("valor ausente ou estranho na auditoria não derruba nem alerta por valor", () => {
     expect(groups([row("refund.requested", 5, { after: null }), row("refund.requested", 6, { after: { amountCents: "abc" } })])).toEqual([]);
+  });
+});
+
+describe("segundo fator (2FA do painel): qualquer evento alerta", () => {
+  it("bloqueio por erros de código, código de recuperação usado, redefinição por administrador e de emergência — um e-mail só por janela de 5 min", () => {
+    const rows = ["auth.mfa.locked", "auth.mfa.recovery_used", "auth.mfa.reset", "auth.mfa.reset_breakglass"].map((a, i) => row(a, i + 1, { actorType: "user", actorId: "u1", entityId: "u1", after: { failures: 5 } }));
+    const g = groups(rows);
+    expect(g).toHaveLength(1);
+    expect(g[0]).toMatchObject({ kind: "mfa", count: 4 });
+    expect(groups(rows, { mfa: ago(3) })).toEqual([]);
+    expect(groups(rows, { mfa: ago(6) })).toHaveLength(1);
   });
 });
 

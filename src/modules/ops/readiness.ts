@@ -328,7 +328,7 @@ async function alertsDestinationCheck(): Promise<Check> {
   const { alertsDestination } = await import("@/modules/security-alerts/alerts.service");
   const ok = !!(await alertsDestination());
   return { id: "ALERTS_DESTINATION", area: "segurança", label: "Alertas de segurança por e-mail ao dono", status: ok ? "READY" : "WARNING",
-    detail: ok ? "e-mail de avisos definido" : "sem e-mail de avisos do dono — nenhum alerta de segurança é enviado (R-23)", ref: "R-23" };
+    detail: ok ? "e-mail definido (alertas ou avisos de venda)" : "sem e-mail em Empresa → “Alertas de segurança por e-mail” (nem o de avisos de venda) — nenhum alerta de segurança é enviado (R-23)", ref: "R-23" };
 }
 
 /** Executa todas as verificações. `env` é injetável para teste; o padrão é o ambiente do processo. */

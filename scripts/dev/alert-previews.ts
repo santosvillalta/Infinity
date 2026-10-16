@@ -35,7 +35,9 @@ const emails: [string, RenderedEmail][] = [
   ["05-papel-de-usuario", mail("role_change", [row("user.roles.changed", 2, { actorType: "user", actorId: "a1", entityId: "u2", before: { roles: ["atendimento"] }, after: { roles: ["atendimento", "admin"] } }),
     row("user.created", 11, { actorType: "user", actorId: "a1", entityId: "u1", after: { name: "Ana Souza", roles: ["atendimento"] } })])],
   ["06-dados-da-empresa", mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444", 1), change("store.pickup_address", "Rua das Flores, 100, Centro", "Av. Brasil, 9000, Distrito", 3)])],
-  ["07-dados-da-empresa-email-anterior", mail("company_change", [change("notifications.owner_email", "dono@exemplo.com", "outra.pessoa@mail.com", 1)], 1, true)],
+  ["07-dados-da-empresa-email-anterior", mail("company_change", [change("notifications.alerts_email", "dono@exemplo.com", "outra.pessoa@mail.com", 1)], 1, true)],
+  ["09-segundo-fator", mail("mfa", [row("auth.mfa.locked", 2, { actorType: "user", actorId: "u1", entityId: "u1", after: { failures: 5 } }), row("auth.mfa.recovery_used", 6, { actorType: "user", actorId: "u1", entityId: "u1" }),
+    row("auth.mfa.reset", 12, { actorType: "user", actorId: "a1", entityId: "u2" })])],
   ["08-enxurrada-agrupada", mail("login_failures", Array.from({ length: 10 }, (_, i) => row("auth.login.failed", i + 1, { after: { email: "dono@exemplo.com" } })), 412)],
 ];
 

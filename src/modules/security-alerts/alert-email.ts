@@ -16,15 +16,17 @@ const SUBJECT: Record<AlertKind, string> = {
   payment_anomaly: "Alerta de segurança: atenção no dinheiro (pagamento ou webhook)",
   role_change: "Alerta de segurança: acesso de usuário do painel mudou",
   company_change: "Alerta de segurança: dados da empresa mudaram",
+  mfa: "Alerta de segurança: segundo fator (2FA) do painel",
 };
 const TITLE: Record<AlertKind, string> = {
   login_failures: "Tentativas de login erradas no painel", new_device: "Login novo no painel", refunds: "Estornos fora do normal",
-  payment_anomaly: "Atenção no dinheiro (pagamento ou webhook)", role_change: "Acesso de usuário do painel mudou", company_change: "Dados da empresa mudaram",
+  payment_anomaly: "Atenção no dinheiro (pagamento ou webhook)", role_change: "Acesso de usuário do painel mudou", company_change: "Dados da empresa mudaram", mfa: "Segundo fator (2FA) do painel",
 };
 const CTA: Record<AlertKind, { label: string; path: string }> = {
   login_failures: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, new_device: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
   refunds: { label: "Ver pedidos", path: "/admin/pedidos" }, payment_anomaly: { label: "Abrir o Centro de atenção", path: "/admin/atencao" },
   role_change: { label: "Ver usuários e acessos", path: "/admin/usuarios" }, company_change: { label: "Ver dados da empresa", path: "/admin/empresa" },
+  mfa: { label: "Ver usuários e acessos", path: "/admin/usuarios" },
 };
 const IF_NOT_YOU: Record<AlertKind, string> = {
   login_failures: "Se não foi você ou sua equipe, troque as senhas do painel e confira quem tem acesso.",
@@ -33,10 +35,11 @@ const IF_NOT_YOU: Record<AlertKind, string> = {
   payment_anomaly: "Confira cada ocorrência no Centro de atenção antes de preparar ou enviar o pedido.",
   role_change: "Se não foi você, troque as senhas do painel e confira quem tem acesso.",
   company_change: "Se não foi você ou alguém da sua equipe, troque as senhas do painel e confira os dados da empresa agora.",
+  mfa: "Bloqueio por erros de código = alguém acertou a senha e errou o segundo fator: troque a senha dessa conta. Se não foi você ou sua equipe, confira quem tem acesso.",
 };
 const FIELD_LABEL: Record<string, string> = {
   "store.whatsapp_number": "WhatsApp", "store.email": "E-mail de contato", "store.address": "Endereço", "store.pickup_address": "Endereço de retirada",
-  "store.origin_zip": "CEP de origem", "notifications.owner_email": "E-mail de avisos",
+  "store.origin_zip": "CEP de origem", "notifications.owner_email": "E-mail de avisos", "notifications.alerts_email": "E-mail de alertas de segurança",
 };
 const PAYMENT_LABEL: Record<string, string> = {
   "payment.webhook.amount_mismatch": "valor do pagamento diferente do esperado", "checkout_session.failed_but_charged": "cobrança aprovada em sessão que falhou",
@@ -88,6 +91,17 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   } else if (kind === "new_device") {
     blocks.push({ kind: "p", text: count }, { kind: "facts", rows: listed.map((e) => ({ label: brt(e.createdAt),
       value: `${name(e.actorId, "um usuário do painel")} · ${deviceLabel(e.userAgent)} · ${maskIp(e.ip)}` })) });
+  } else if (kind === "mfa") {
+    const lines = listed.map((e) => {
+      const after = obj(e.after); const t = brt(e.createdAt);
+      const who = name(e.entityId ?? e.actorId, "um usuário do painel"); const by = name(e.actorId, "um administrador");
+      if (e.action === "auth.mfa.locked") { const n = typeof after.failures === "number" && Number.isFinite(after.failures) ? after.failures : null; return `${t} — a conta de ${who} foi bloqueada por ${n ?? "vários"} erros do código do segundo fator (alguém acertou a senha e errou o código).`; }
+      if (e.action === "auth.mfa.recovery_used") return `${t} — ${who}: código de recuperação usado para entrar.`;
+      if (e.action === "auth.mfa.reset_breakglass") return `${t} — redefinição de emergência do segundo fator de ${who} (feita por ${by}).`;
+      return `${t} — o segundo fator de ${who} foi redefinido por ${by}.`;
+    });
+    const ips = [...new Set(events.map((e) => maskIp(e.ip)))].slice(0, 3);
+    blocks.push({ kind: "p", text: count }, { kind: "p", text: lines.join("\n") }, { kind: "facts", rows: [{ label: "Origem (IP mascarado)", value: ips.join(", ") }] });
   } else if (kind === "refunds") {
     const cents = events.map(refundCents).filter((c): c is number => c !== null);
     const who = [...new Set(events.map((e) => name(e.actorId, "")).filter(Boolean))].slice(0, 3);
@@ -113,7 +127,7 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   }
   // tipos com lista (aparelho, papéis, Empresa): o que passou do limite listado; tipos resumidos (login, estorno, dinheiro): o que
   // ficou fora da contagem detalhada (varredura limitada pelo teto de linhas)
-  const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change";
+  const itemized = kind === "new_device" || kind === "role_change" || kind === "company_change" || kind === "mfa";
   const rest = total - (itemized ? listed.length : events.length);
   if (rest > 0) blocks.push({ kind: "p", text: `… e mais ${rest} ocorrências (veja o histórico no painel).` });
   if (i.previousDestination) blocks.push({ kind: "note", text: "Você recebe este aviso porque este era o e-mail de avisos da loja antes da mudança." });

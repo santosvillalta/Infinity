@@ -22,6 +22,9 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 async function setOwner(v: string) {
   await db.setting.upsert({ where: { key: "notifications.owner_email" }, update: { value: v as never }, create: { key: "notifications.owner_email", value: v as never, type: "string", group: "notifications", label: "E-mail para avisos de venda" } });
 }
+async function setAlerts(v: string) {
+  await db.setting.upsert({ where: { key: "notifications.alerts_email" }, update: { value: v as never }, create: { key: "notifications.alerts_email", value: v as never, type: "string", group: "notifications", label: "E-mail para alertas de segurança" } });
+}
 const audit = (action: string, at: Date, o: { actorId?: string | null; entityType?: string; entityId?: string | null; before?: unknown; after?: unknown; ip?: string | null; userAgent?: string | null } = {}) =>
   db.auditLog.create({ data: { actorType: o.actorId ? "user" : "system", actorId: o.actorId ?? null, action, entityType: o.entityType ?? "user", entityId: o.entityId ?? null, before: o.before as never, after: o.after as never, ip: o.ip ?? "203.0.113.45", userAgent: o.userAgent ?? UA, createdAt: at } });
 const fails = (n: number, at: Date, email = "admin@exemplo.com") => Promise.all(Array.from({ length: n }, (_, i) => audit("auth.login.failed", new Date(at.getTime() - i * 1000), { after: { email } })));
@@ -32,7 +35,7 @@ beforeAll(async () => { await truncateAll(); }, 120_000);
 afterAll(async () => { setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
 beforeEach(async () => {
   sent.length = 0; down = false; setEmailSenderForTests(fake);
-  await db.notificationDelivery.deleteMany({}); await db.auditLog.deleteMany({}); await db.user.deleteMany({}); await setOwner(OWNER);
+  await db.notificationDelivery.deleteMany({}); await db.auditLog.deleteMany({}); await db.user.deleteMany({}); await db.setting.deleteMany({ where: { key: "notifications.alerts_email" } }); await setOwner(OWNER);
 });
 
 describe("destino e uma vez só", () => {
@@ -89,6 +92,50 @@ describe("enxurrada: agrupar, janela e contagem acumulada", () => {
   it("linhas de auditoria com mais de 2 h (sem aviso anterior) não viram alerta: o histórico não dispara depois de um deploy", async () => {
     await fails(8, min(-130));
     expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 0 });
+  });
+});
+
+describe("destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda", () => {
+  const ALERTS = "alertas@exemplo.com";
+  it("com e-mail de alertas: o alerta vai SÓ a ele (não ao e-mail de avisos de venda)", async () => {
+    await setAlerts(ALERTS); await fails(6, min(-1));
+    await scanSecurityAlerts(NOW);
+    expect(sent.map((m) => m.to)).toEqual([ALERTS]);
+  });
+  it("e-mail de alertas vazio, marcador ou inválido: cai no e-mail de avisos de venda", async () => {
+    for (const v of ["", "[CONFIGURAR_EMAIL_ALERTAS]", "isso-nao-e-email"]) {
+      sent.length = 0; await db.notificationDelivery.deleteMany({}); await db.auditLog.deleteMany({});
+      await setAlerts(v); await fails(6, min(-1));
+      await scanSecurityAlerts(NOW);
+      expect(sent.map((m) => m.to), v).toEqual([OWNER]);
+    }
+  });
+  it("os dois vazios: nada sai", async () => {
+    await setAlerts(""); await setOwner(""); await fails(6, min(-1));
+    expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 0, reason: "no_destination" });
+    expect(sent).toHaveLength(0);
+  });
+  it("trocar o e-mail de alertas: o aviso de 'dados da empresa mudaram' vai ao NOVO e ao ANTERIOR (valores mascarados)", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await setAlerts("invasor@mail.com");
+    await audit("setting.updated", min(-1), { actorId: admin.id, entityType: "setting", entityId: "notifications.alerts_email", before: { value: ALERTS }, after: { value: "invasor@mail.com" } });
+    await scanSecurityAlerts(NOW);
+    expect(sent.map((m) => m.to).sort()).toEqual([ALERTS, "invasor@mail.com"].sort());
+    for (const m of sent) { expect(m.text).toContain("E-mail de alertas de segurança: a***@exemplo.com → i***@mail.com"); expect(m.text + m.html).not.toMatch(/invasor@mail\.com|alertas@exemplo\.com/); }
+  });
+});
+
+describe("segundo fator (eventos do 2FA do painel)", () => {
+  it("bloqueio por erros de código e código de recuperação usado: UM e-mail, sem código nem segredo", async () => {
+    const ana = await db.user.create({ data: { email: "ana@exemplo.com", passwordHash: "x", name: "Ana Souza" } });
+    await audit("auth.mfa.locked", min(-2), { actorId: ana.id, entityId: ana.id, after: { failures: 5, lockedUntil: "2026-10-15T15:15:00Z", code: "654321" } });
+    await audit("auth.mfa.recovery_used", min(-1), { actorId: ana.id, entityId: ana.id, after: { recoveryCode: "ABCD-EFGH-IJKL" } });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()).toHaveLength(1);
+    const m = toOwner()[0]!;
+    expect(m.subject).toBe("Alerta de segurança: segundo fator (2FA) do painel");
+    expect(m.text).toContain("Ana Souza");
+    expect(m.text + m.html).not.toMatch(/654321|ABCD-EFGH|argon2/);
   });
 });
 

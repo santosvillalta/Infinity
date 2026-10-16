@@ -274,6 +274,10 @@ export const ADMIN_ACTIONS = {
     customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora — e o WhatsApp e o e-mail de contato vão no rodapé dos e-mails aos clientes (pedido, pagamento, estorno, reembolso, orçamento, atendimento; exceto os códigos de acesso).", operation: "Nenhuma.", money: "Nenhum, mas o número de um e-mail de pagamento ou de reembolso é o que o cliente procura: confira antes de salvar.", permission: "settings.write" },
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+  // alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
+  "store.security_alerts": { label: "E-mail para alertas de segurança", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; vazio volta a usar o e-mail de avisos de venda.",
+    customer: "Nada muda para o cliente.", operation: "Os alertas de login errado, login novo, estorno alto, dinheiro (pagamento/webhook), papéis de usuário e dados da empresa passam a ir para este e-mail (vazio: para o e-mail de avisos de venda). A troca do destino avisa também o e-mail anterior.",
+    money: "Nenhum.", permission: "settings.write", risk: "Confira o destino: quem recebe os alertas vê quem entrou, quando e de onde (mascarado). Se os dois e-mails ficarem vazios, nenhum alerta sai." },
   // ------------------------------------------------------------------ acesso (users.service)
   "access.user_create": { label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
     customer: "Nada.", operation: "A pessoa entra no painel com os papéis escolhidos, usando a senha provisória mostrada UMA vez, e troca a senha no primeiro acesso.",
