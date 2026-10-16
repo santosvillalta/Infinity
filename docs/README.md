@@ -71,6 +71,7 @@
 | **Lançamento** | [`LAUNCH_READINESS.md`](07-lancamento/LAUNCH_READINESS.md) | veredito e gates de lançamento (G-*) | vivo — **fonte de verdade da prontidão** |
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |
+| | [`PLANO_DE_EMERGENCIA.md`](07-lancamento/PLANO_DE_EMERGENCIA.md) | o que fazer se alguém invadir a loja: derrubar todas as sessões, trocar senhas, girar segredos do Mercado Pago e do app (efeitos do R-77), revisar a auditoria, avisar clientes/ANPD | vivo |
 | | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |
 | **Histórico das etapas** | [`HANDOFF_24B3.md`](08-historico/HANDOFF_24B3.md) · [`HANDOFF_25.md`](08-historico/HANDOFF_25.md) · [`HANDOFF_26.md`](08-historico/HANDOFF_26.md) · [`HANDOFF_26A.md`](08-historico/HANDOFF_26A.md) · [`HANDOFF_26C.md`](08-historico/HANDOFF_26C.md) | o que cada etapa entregou, como foi provado e o que ficou pendente | histórico (consulta) |
