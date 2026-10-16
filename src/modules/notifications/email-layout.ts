@@ -148,12 +148,15 @@ const lnkStyle = `color:${C.ink};text-decoration:underline`;
 const anchor = (label: string, href: string) => `<a href="${escapeHtml(href)}" class="em-lnk" style="${lnkStyle}">${escapeHtml(label)}</a>`;
 const withBreaks = (escaped: string) => escaped.replace(/\r?\n/g, "<br>");
 
-/** Texto solto → HTML escapado; endereços do PRÓPRIO site viram link (o ponto final/parêntese depois do endereço não entra nele). */
+/**
+ * Texto solto → HTML escapado; endereços do PRÓPRIO site e o WhatsApp da loja (`https://wa.me/<dígitos>`) viram link (o ponto
+ * final/parêntese depois do endereço não entra nele); qualquer outro endereço fica como texto.
+ */
 function linkify(s: string, ctx: Ctx): string {
   let out = ""; let last = 0;
   for (const m of s.matchAll(/https?:\/\/[^\s<>"']+/g)) {
     const url = m[0].replace(/[.,;:!?)\]]+$/, "");
-    out += withBreaks(escapeHtml(s.slice(last, m.index))) + (ownSite(url, ctx) ? anchor(url, url) : escapeHtml(url));
+    out += withBreaks(escapeHtml(s.slice(last, m.index))) + (linkOk(url, ctx, true) ? anchor(url, url) : escapeHtml(url));
     last = m.index + url.length;
   }
   return out + withBreaks(escapeHtml(s.slice(last)));
@@ -247,6 +250,9 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
   const ctx: Ctx = { siteUrl: brand.siteUrl };
   const blocks: EmailBlock[] = [...(spec.paragraphs ?? []).map((text): EmailBlock => ({ kind: "p", text })), ...(spec.blocks ?? [])];
   const cta = spec.cta && linkOk(spec.cta.href, ctx, false) ? spec.cta : null;       // endereço de fora: sem botão (HTML e texto)
+  // texto de prévia na caixa de entrada (oculto): a 1ª frase do e-mail, em vez do nome da loja do cabeçalho. Nunca o código.
+  const lead = blocks[0]?.kind === "p" || blocks[0]?.kind === "lead" ? richText((blocks[0] as { text: Rich }).text, ctx).replace(/\s+/g, " ").trim().slice(0, 110) : "";
+  const preheader = lead ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(lead)}${"&nbsp;&zwnj;".repeat(40)}</div>` : "";
 
   const hintHtml = cta?.hint ? row(`<p ${P("em-ink", C.ink, 16)}>${linkify(cta.hint, ctx)}</p>`) : "";
   const ctaHtml = cta ? hintHtml + row(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="em-cta"><tr><td class="em-btn" bgcolor="${C.ink}" style="background:${C.ink};border-radius:10px">`
@@ -256,7 +262,7 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
 
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(spec.subject)}</title><style>${STYLE}</style></head>`
-    + `<body class="em-page" style="margin:0;padding:0;background:${C.page};font-family:${FONT}">`
+    + `<body class="em-page" style="margin:0;padding:0;background:${C.page};font-family:${FONT}">${preheader}`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="em-page" bgcolor="${C.page}" style="background:${C.page}"><tr><td align="center" class="em-outer" style="padding:24px 12px">`
     + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="em-card em-line" bgcolor="${C.card}" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.line};border-radius:14px;border-collapse:separate;border-spacing:0;overflow:hidden">`
     // faixa RGB da marca (cores sólidas lado a lado: o gradiente não é confiável em e-mail)

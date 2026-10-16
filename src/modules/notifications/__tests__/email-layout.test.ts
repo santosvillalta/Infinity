@@ -116,6 +116,32 @@ describe("link só do próprio site", () => {
   });
 });
 
+describe("texto de prévia (caixa de entrada)", () => {
+  it("oculto, com a 1ª frase do e-mail escapada e curta — nunca o código", () => {
+    const e = renderEmail({ subject: "s", title: "t", brand: full, blocks: [{ kind: "p", text: `Seu código para entrar: <b> ${"x".repeat(200)}` }, { kind: "code", code: "482913" }] });
+    const m = /<div style="display:none[^>]*>([^<]*)<\/div>/.exec(e.html);
+    expect(m).not.toBeNull();
+    expect(m![1]).toContain("Seu código para entrar: &lt;b&gt; xxx");
+    expect(m![1].replace(/(&nbsp;|&zwnj;)/g, "").length).toBeLessThanOrEqual(110 + 20);
+    expect(m![1]).not.toContain("482913");
+    expect(e.html.indexOf('display:none')).toBeLessThan(e.html.indexOf("<h1"));          // vem antes do cabeçalho
+  });
+  it("sem frase de abertura (o 1º bloco é o código ou não há blocos): sem prévia", () => {
+    expect(renderEmail({ subject: "s", title: "t", brand: full, blocks: [{ kind: "code", code: "482913" }] }).html).not.toContain("display:none");
+    expect(renderEmail({ subject: "s", title: "t", brand: full }).html).not.toContain("display:none");
+  });
+});
+
+describe("WhatsApp da loja dentro do texto", () => {
+  it("wa.me/dígitos vira link; wa.me de outro host ou sem dígitos fica texto", () => {
+    const e = mail({ blocks: [{ kind: "p", text: "Fale em https://wa.me/5511999990000. Não: https://wa.me.evil.example/5511999990000 nem https://wa.me/abc" }] });
+    const l = links(e.html);
+    expect(l).toContain("https://wa.me/5511999990000");
+    expect(l.some((x) => /evil|abc/.test(x))).toBe(false);
+    expect(e.html).toContain("https://wa.me.evil.example/5511999990000");                   // continua legível, sem link
+  });
+});
+
 describe("frase antes e depois do botão", () => {
   it("hint: no HTML antes do botão; no texto só quando não há textLine. after: depois do botão, nos dois", () => {
     const href = `${SITE}/meus-pedidos`;
