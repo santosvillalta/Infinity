@@ -32,7 +32,7 @@ describe("estrutura do layout", () => {
     for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(html).toContain(c);
     expect(html).toContain("Infinity");
     expect(html).toContain("Technology");
-    expect(html).toContain('alt="∞"');
+    expect(html).toContain('alt=""');                                     // imagem decorativa: o nome da loja já está em texto ao lado (WCAG 1.1.1)
     expect(html).toContain(`src="${SITE}/email/infinity-mark.png"`);
     expect(links(html)).toContain(SITE);                                  // a marca leva ao site
   });
@@ -113,6 +113,33 @@ describe("link só do próprio site", () => {
     expect(e.html).toContain("Fora");
     expect(e.text).toContain("WhatsApp (https://wa.me/5511999990000)");
     expect(e.text).not.toMatch(/evil\.example|wa\.me\/abc/);
+  });
+});
+
+describe("endereço longo no celular", () => {
+  it("parágrafos e a linha 'copie o endereço' quebram em vez de estourar a largura", () => {
+    const e = mail({ cta: { label: "Ver", href: `${SITE}/minha-conta/pedidos/${"x".repeat(80)}` } });
+    expect(e.html).toMatch(/overflow-wrap:anywhere/);
+    expect(e.html.match(/overflow-wrap:anywhere/g)!.length).toBeGreaterThanOrEqual(3);     // p do conteúdo, linha do endereço, rodapé
+  });
+});
+
+describe("`extra` (compatível com o aviso de venda do PR #64) e `footer`", () => {
+  it("HTML pronto entra entre o conteúdo e o botão; o texto, na mesma ordem; footer substitui a assinatura", () => {
+    const e = renderEmail({ subject: "s", title: "Nova venda", brand: full, paragraphs: ["Prepare o pacote."], footer: "Aviso automático da loja.",
+      extra: { html: '<p class="x">2× Placa &lt;P39&gt;</p>', text: ["2× Placa <P39>"] }, cta: { label: "Ver pedido no painel", href: `${SITE}/admin/pedidos/1` } });
+    expect(e.html.indexOf("Prepare o pacote.")).toBeLessThan(e.html.indexOf("2× Placa &lt;P39&gt;"));
+    expect(e.html.indexOf("2× Placa &lt;P39&gt;")).toBeLessThan(e.html.indexOf("Ver pedido no painel"));
+    expect(e.text).toMatch(/Prepare o pacote\.\n\n2× Placa <P39>\n\nVer pedido no painel: /);
+    expect(e.text.trimEnd().split("\n").at(-1)).toBe("Aviso automático da loja.");
+  });
+  it("HTML pronto com script, iframe, handler inline ou javascript: é DESCARTADO (HTML e texto); o resto do e-mail sai", () => {
+    for (const html of ["<script>alert(1)</script>", '<iframe src="https://evil.example"></iframe>', '<img src="x" onerror="alert(1)">', '<a href="javascript:alert(1)">x</a>', "<style>a{}</style>", "<form action=x></form>"]) {
+      const e = renderEmail({ subject: "s", title: "t", brand: full, paragraphs: ["ok"], extra: { html, text: ["LINHA-EXTRA"] } });
+      expect(e.html, html).not.toContain(html);
+      expect(e.text, html).not.toContain("LINHA-EXTRA");
+      expect(e.html, html).toContain("ok");
+    }
   });
 });
 

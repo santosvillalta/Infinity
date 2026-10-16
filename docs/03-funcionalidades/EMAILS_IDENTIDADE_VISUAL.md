@@ -54,7 +54,8 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
    não derruba a mudança de status do pedido que o chamou).
 3. **Imagem só do próprio site (https público).** A marca vem de `<site>/email/infinity-mark.png` (arquivo estático do repo);
    em produção com o site em `localhost` não há imagem (só texto). O Gmail não mostra `data:`; por isso nunca se usa. Sem a
-   imagem o cabeçalho continua legível: o nome da loja é TEXTO nas cores da loja e o `alt` é "∞".
+   imagem o cabeçalho continua legível: o nome da loja é TEXTO nas cores da loja. A imagem é decorativa (o nome já está em texto ao lado): `alt=""`
+   (WCAG 1.1.1), sem ícone quebrado nem texto repetido quando o cliente de e-mail a bloqueia.
 4. **Sem script, sem CSS externo, sem fonte externa, sem pixel de rastreio.**
 5. **Nenhum dado novo no e-mail.** O layout só recebe o que cada e-mail já levava + o nome e os contatos de Empresa.
 6. **Configurações fora do ar não calam o e-mail:** a leitura de Empresa falha → sai sem os contatos no rodapé.
@@ -101,7 +102,18 @@ botão, nome de produto sem escape). Nenhum tem a marca Infinity, nenhum aparece
   reescreve em partes. Migrar assim que o #61 entrar na `main` (PR curto à parte) para não criar conflito de merge.
 - **"Falar com o cliente" (PR #62)** acrescenta `staffConversationEmail` chamando `renderEmail(…, footer)`: o layout aceita o
   parâmetro `footer`; ele herda a identidade sem mudança.
-- **Aviso de venda ao dono (item 2)** usará o bloco de itens com foto/preço já pronto aqui.
+- **Aviso de venda ao dono (item 2, é do Arquiteto — PR #64)** estende o `renderEmail` com `footer` e `extra` (HTML pronto,
+  já escapado por quem chama). O layout aceita os dois: `extra` entra entre o conteúdo e o botão (HTML e texto) e é a ÚNICA porta
+  que não confere o que passa (descarta HTML com script/iframe/formulário/estilo/`on…=`/`javascript:`). Conteúdo novo deve usar
+  `blocks` — o bloco `items` já traz foto (só do próprio site, sem foto = quadro "sem foto"), opção, quantidade e valor, tudo
+  escapado — em vez de montar HTML à mão.
+- **Revisão visual/acessibilidade (skill `infinity-visual-accessibility-review`), o que foi verificado:** computador e celular
+  (390 px), claro e escuro, em Chromium (capturas); contraste calculado (WCAG 1.4.3, mínimo AA 4,5:1): tinta/branco 17,8; texto
+  secundário/branco 6,3; secundário/quadro cinza 5,5 (o menor); escuro: tinta/card 15,3, secundário/card 7,3, secundário/quadro 6,8;
+  botão 16,4 (claro) e 16,2 (escuro); botão com 48 px de altura (alvo > 44 px);
+  link sempre sublinhado (significado além da cor); um só `<h1>`; `lang="pt-BR"`; tabelas de layout com `role="presentation"`;
+  endereço longo quebra (`overflow-wrap:anywhere`). **Não verificado:** Gmail/Outlook/Apple Mail reais, leitor de tela, zoom do
+  cliente de e-mail.
 - Se algum texto parecer ruim (ex.: "Seu pedido foi enviado." sem link para acompanhar), **propor à parte** — não foi mudado.
 
 ## 8. Testes (escritos antes do código)

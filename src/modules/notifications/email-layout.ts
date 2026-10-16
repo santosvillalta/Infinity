@@ -97,8 +97,17 @@ export type EmailSpec = {
   after?: string;
   /** Frase final do rodapé (padrão: o nome da loja). */
   footer?: string;
+  /**
+   * Bloco de HTML PRONTO entre o conteúdo e o botão — compatibilidade com o aviso de venda do PR #64, que o chama de `extra`:
+   * `html` JÁ ESCAPADO por quem chama e `text` = as mesmas linhas na versão texto. É a única porta do layout que NÃO confere o
+   * que passa (só descarta, por precaução, HTML com script/iframe/formulário/estilo, `on…=` ou `javascript:`): conteúdo novo
+   * deve usar `blocks` (ex.: o bloco `items` com foto e valor, que escapa e confere imagem e link).
+   */
+  extra?: { html: string; text: string[] };
   brand?: EmailBrand;
 };
+
+const UNSAFE_EXTRA = /<\s*(script|iframe|object|embed|form|link|meta|style|base)\b|\bon[a-z]+\s*=|javascript:|data:text\/html/i;
 
 // ---------------------------------------------------------------- cores da loja (as mesmas de `.store` em globals.css)
 const C = { page: "#f6f6f3", card: "#ffffff", soft: "#efefeb", ink: "#16181d", muted: "#5b606a", line: "#e3e3de", btnText: "#f6f6f3", r: "#ff4a5a", g: "#19c37d", b: "#3b7bff" } as const;
@@ -173,7 +182,8 @@ function richText(t: Rich, ctx: Ctx): string {
 
 // ---------------------------------------------------------------- blocos
 const row = (inner: string) => `<tr><td style="padding:0 0 16px">${inner}</td></tr>`;
-const P = (cls: string, color: string, size: number, extra = "") => `class="${cls}" style="margin:0;font-size:${size}px;line-height:${Math.round(size * 1.5)}px;color:${color};${extra}"`;
+// `overflow-wrap:anywhere`: endereço por extenso (rodapé do botão) quebra no celular em vez de estourar a largura
+const P = (cls: string, color: string, size: number, extra = "") => `class="${cls}" style="margin:0;font-size:${size}px;line-height:${Math.round(size * 1.5)}px;color:${color};word-wrap:break-word;overflow-wrap:anywhere;${extra}"`;
 
 function itemRow(it: EmailItem, photos: boolean, hasAmount: boolean, first: boolean, ctx: Ctx): string {
   const td = (inner: string, style = "", cls = "em-line") => `<td class="${cls}" valign="middle" style="padding:12px 14px;${first ? "" : `border-top:1px solid ${C.line};`}${style}">${inner}</td>`;
@@ -224,7 +234,7 @@ function blockText(b: EmailBlock, ctx: Ctx): string[] {
 function headerHtml(brand: EmailBrand): string {
   const [first, ...rest] = brand.name.split(" ");
   const logo = brand.logoUrl
-    ? `<img src="${escapeHtml(brand.logoUrl)}" width="40" height="25" alt="∞" style="display:block;width:40px;height:25px;font-size:22px;line-height:24px;color:${C.g}">`
+    ? `<img src="${escapeHtml(brand.logoUrl)}" width="40" height="25" alt="" style="display:block;width:40px;height:25px">`
     : `<span style="font-size:26px;line-height:24px;font-weight:700;color:${C.g}">∞</span>`;
   return `<a href="${escapeHtml(brand.siteUrl)}" style="text-decoration:none;color:${C.ink}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>`
     + `<td valign="middle" style="padding-right:10px">${logo}</td>`
@@ -254,6 +264,8 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
   const lead = blocks[0]?.kind === "p" || blocks[0]?.kind === "lead" ? richText((blocks[0] as { text: Rich }).text, ctx).replace(/\s+/g, " ").trim().slice(0, 110) : "";
   const preheader = lead ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(lead)}${"&nbsp;&zwnj;".repeat(40)}</div>` : "";
 
+  const extra = spec.extra && !UNSAFE_EXTRA.test(spec.extra.html) ? spec.extra : null;      // HTML "pronto" suspeito: descartado (HTML e texto)
+  const extraHtml = extra ? row(extra.html) : "";
   const hintHtml = cta?.hint ? row(`<p ${P("em-ink", C.ink, 16)}>${linkify(cta.hint, ctx)}</p>`) : "";
   const ctaHtml = cta ? hintHtml + row(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="em-cta"><tr><td class="em-btn" bgcolor="${C.ink}" style="background:${C.ink};border-radius:10px">`
     + `<a href="${escapeHtml(cta.href)}" class="em-btn-a" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:600;color:${C.btnText};text-decoration:none;border-radius:10px">${escapeHtml(cta.label)}</a></td></tr></table>`
@@ -271,7 +283,7 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
     + `<tr><td class="em-px" style="padding:24px 32px 4px">${headerHtml(brand)}</td></tr>`
     + `<tr><td class="em-px" style="padding:20px 32px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">`
     + (spec.title ? `<tr><td style="padding:0 0 16px"><h1 class="em-h1 em-ink" style="margin:0;font-size:22px;line-height:28px;font-weight:700;color:${C.ink}">${escapeHtml(spec.title)}</h1></td></tr>` : "")
-    + blocks.map((b) => blockHtml(b, ctx)).join("") + ctaHtml + afterHtml
+    + blocks.map((b) => blockHtml(b, ctx)).join("") + extraHtml + ctaHtml + afterHtml
     + `</table></td></tr>`
     + `<tr><td class="em-px em-line" style="padding:18px 32px 26px;border-top:1px solid ${C.line}">${footerHtml(brand, spec.footer)}</td></tr>`
     + `</table></td></tr></table></body></html>`;
@@ -280,6 +292,7 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
   const text = [
     ...(spec.title ? [spec.title, ""] : []),
     ...blocks.flatMap((b) => { const l = blockText(b, ctx); return l.length ? [...l, ""] : []; }),
+    ...(extra ? [...extra.text, ""] : []),
     ...(cta ? [...(cta.textLine ? [cta.textLine] : [...(cta.hint ? [cta.hint, ""] : []), `${cta.label}: ${cta.href}`]), ""] : []),
     ...(spec.after ? [spec.after, ""] : []),
     ...contactLines, spec.footer ?? brand.name,
