@@ -17,9 +17,9 @@ export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, f
   };
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <FieldLabel label="CEP de destino"><Input name="destinationZip" required inputMode="numeric" placeholder="04567-000" /></FieldLabel>
-        <FieldLabel label="Produto" hint="Usa as medidas cadastradas do produto."><Select name="offerId" defaultValue=""><option value="">— informar pacote manualmente —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Select></FieldLabel>
+        <FieldLabel label="Produto" hint="Usa as medidas cadastradas do produto." className="lg:col-span-2"><Select name="offerId" defaultValue=""><option value="">— informar pacote manualmente —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Select></FieldLabel>
         <FieldLabel label="Quantidade"><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
         <FieldLabel label="Valor do pedido (R$)" hint="Para testar frete grátis. Exemplo: 350,00."><Input name="subtotal" inputMode="decimal" placeholder="350,00" /></FieldLabel>
       </div>

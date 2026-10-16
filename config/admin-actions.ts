@@ -269,7 +269,7 @@ export const ADMIN_ACTIONS = {
   "shipping.table": { label: "Faixas da tabela de frete", cls: "financial", reversibility: "reversible", undo: "Remova ou recrie a faixa.",
     customer: "O valor do frete pela tabela (reserva quando a cotação real falha) muda para essas faixas de CEP e peso.", operation: "Nenhuma.", money: "O frete cobrado muda.", permission: "settings.write" },
   "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
-    customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
+    customer: "Pedidos a partir do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
   "store.company": { label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
     customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
