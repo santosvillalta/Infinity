@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /**
  * R-125 (B1 — docs/05-seguranca/R-02_2FA_PAINEL.md §3): a sessão antiga do painel NÃO volta a valer depois que a pessoa troca a
@@ -10,11 +11,8 @@ import { E2E_STAFF } from "../../scripts/e2e/accounts";
 const PESSOA = E2E_STAFF.sessao;
 
 async function entrar(page: Page, password: string) {
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(PESSOA.email);
-  await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  // revisão do #69 (P-1): a conta (papel Atendimento) tem ação crítica → 2FA de TESTE; o ajudante faz senha + código, sempre do zero
+  await staffLogin(page, { email: PESSOA.email, password }, { fresh: true });
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
 }
 

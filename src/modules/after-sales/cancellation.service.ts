@@ -25,7 +25,11 @@ export type CancellationOutcome =
   | { kind: "refund"; refund: RefundOutcome }   // pedido pago: estorno total (concluído, pendente manual ou falhou)
   | { kind: "already_done" };
 
-export async function executeCancellation(user: SessionUser, raw: unknown): Promise<CancellationOutcome> {
+/**
+ * `beforeRefund` (B1 — revisão do #69, B-7/B-8): a reautenticação do estorno, chamada DEPOIS de decidido o plano sob a trava e de
+ * conferida a permissão do efeito, e ANTES de qualquer efeito. Cancelamento não pago não a chama (é operação, como em Pedidos).
+ */
+export async function executeCancellation(user: SessionUser, raw: unknown, opts: { beforeRefund?: () => Promise<void> } = {}): Promise<CancellationOutcome> {
   // 26A.0: a permissão é a do EFEITO. Pedido não pago = operação (orders.status); pago = dinheiro (refunds.execute,
   // revalidada dentro de requestRefund). Sem nenhuma das duas, falha antes de ler qualquer coisa (fail closed).
   if (!hasPermission(user, "orders.status") && !hasPermission(user, "refunds.execute")) requirePermission(user, "refunds.execute");
@@ -50,6 +54,7 @@ export async function executeCancellation(user: SessionUser, raw: unknown): Prom
     return { kind: "already_done" };
   }
   requirePermission(user, plan === "cancel" ? "orders.status" : "refunds.execute");
+  if (plan === "refund") await opts.beforeRefund?.();
   if (await orderHasLeftStock(r0.orderId)) throw new ConflictError("A mercadoria já saiu: use o fluxo de devolução.", "requestId");
 
   if (plan === "cancel") {

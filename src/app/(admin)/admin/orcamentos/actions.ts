@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { runAdminAction } from "@/lib/admin-action";
 import { fromDecimal } from "@/lib/money";
 import { addQuoteItem, updateQuoteItem, removeQuoteItem, updateQuoteTerms, changeQuoteStatus, convertQuoteToOrder } from "@/modules/quotes/quotes.service";
@@ -32,12 +33,17 @@ export async function termsAction(fd: FormData) {
 }
 export async function statusAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
-  done(id, await runAdminAction(async (u) => { await changeQuoteStatus(u, id, String(fd.get("status")) as QuoteStatus, undefined, seen(fd)); }));
+  done(id, await runAdminAction(async (u) => {
+    const to = String(fd.get("status")) as QuoteStatus;
+    if (to === "sent") await requireStepUp(u, fd, "quote.send");     // revisão do #69 (P-2): o preço enviado vira o que o cliente aprova
+    await changeQuoteStatus(u, id, to, undefined, seen(fd));
+  }));
 }
 export async function convertAction(fd: FormData) {
   const id = String(fd.get("quoteId"));
   let orderId = "";
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "quote.convert");                    // revisão do #69 (P-2): vira pedido com os valores do orçamento
     const out = await convertQuoteToOrder(u, id, {
       name: fd.get("name"), email: fd.get("email"), phone: fd.get("phone"), notes: fd.get("notes") || null,
       address: { zip: fd.get("zip"), street: fd.get("street"), number: fd.get("number"), complement: fd.get("complement") || null, district: fd.get("district"), city: fd.get("city"), state: fd.get("state"), recipient: fd.get("recipient") || null },

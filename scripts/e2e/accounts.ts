@@ -14,10 +14,16 @@ export const E2E_STAFF = {
 } as const;
 
 /**
- * B1 (R-02): segredo TOTP de TESTE do admin do E2E (o 2FA é obrigatório para administrador). `prepare-db.ts` grava ele cifrado;
- * `tests/e2e/helpers/staff-login.ts` calcula o código. Só bancos `_test`; nunca usado fora da prévia/E2E.
+ * B1 (R-02): segredos TOTP de TESTE da equipe do E2E — o 2FA é obrigatório para toda a equipe com ação crítica (revisão do #69,
+ * P-1: Administrador, Estoque, Atendimento…). `prepare-db.ts` grava cada um cifrado; `tests/e2e/helpers/staff-login.ts` calcula
+ * o código. O `admin2fa` fica de fora de propósito (nasce SEM 2FA para o spec da ativação). Só bancos `_test`; nunca fora do E2E.
  */
-export const E2E_TOTP: Record<string, string> = { "admin@infinity.local": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" };
+export const E2E_TOTP: Record<string, string> = {
+  "admin@infinity.local": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  "estoque@e2e.local": "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU",
+  "atendimento@e2e.local": "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U",
+  "sessao@e2e.local": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+};
 
 /** Senhas FICTÍCIAS das contas de teste (só bancos `_test`; nunca usadas fora da prévia/E2E). Sem efeitos ao importar. */
 export const E2E_ACCOUNTS = {

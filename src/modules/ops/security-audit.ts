@@ -1,6 +1,6 @@
 /**
  * RESUMO DA AUDITORIA DE SEGURANÇA (B3 — docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.5): o que aconteceu de sensível num período,
- * para quem tem o servidor rodar (`pnpm ops:security-audit`) e mostrar ao dono — hoje não há tela de auditoria no painel (R-126).
+ * para quem tem o servidor rodar (`pnpm ops:security-audit`) e mostrar ao dono — hoje não há tela de auditoria no painel (R-127).
  * Só LEITURA. Nunca mostra segredo, código, token ou hash: só a ação, quando, quem agiu (nome e e-mail da equipe), o IP confiável
  * (ou nada) e, nas tentativas erradas de login, o e-mail digitado (para enxergar ataque de senha).
  */

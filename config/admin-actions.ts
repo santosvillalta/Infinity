@@ -7,9 +7,11 @@
  * Reversibilidade (docs/05-seguranca/REVERSIBILITY_POLICY.md): reversível · reversível até um evento · irreversível · compensável.
  * Regra: ação irreversível NUNCA ganha botão "desfazer"; o texto diz qual é o caminho (duplicar, compensar, devolução…).
  *
- * Reautenticação (B1 — R-02, docs/05-seguranca/R-02_2FA_PAINEL.md §2.1): `stepUp: true` = ação crítica (estorno, preço em massa,
- * Empresa/WhatsApp, liberar códigos, usuários e papéis, a própria segurança). A server action chama `requireStepUp` (código do
- * aplicativo de novo, vale 5 min) e a tela mostra o campo `<StepUpField>` — `config/__tests__/admin-step-up.test.ts` trava os dois.
+ * Reautenticação (B1 — R-02, docs/05-seguranca/R-02_2FA_PAINEL.md §2.1 e §11): `stepUp: true` = ação crítica (estorno, preço —
+ * promoção, preço por item, faixas —, orçamento enviado e convertido, frete, retirada, Empresa/WhatsApp, política, liberar códigos,
+ * usuários e papéis, a própria segurança). A server action chama `requireStepUp(u, entrada, "<chave>")` (permissão primeiro; código
+ * do aplicativo de novo, vale 5 min — em `access.*`, toda vez) e cada formulário mostra o campo `<StepUpField>`; quem tem permissão
+ * de alguma dessas chaves precisa do 2FA ativo (P-1). `config/__tests__/admin-step-up.test.ts` trava tudo isso.
  *
  * Painel de impacto em TODA ação sensível (pedido do dono, 11/10/2026 — docs/03-funcionalidades/PAINEL_IMPACTO_ACOES.md):
  * cada texto foi escrito a partir do SERVIÇO que a ação chama (citado no comentário do grupo). Variante por situação = chave
@@ -39,8 +41,10 @@ export type AdminActionDef = {
   customer: string; operation: string; money: string;
   /** permissão que o SERVIÇO exige (todas, quando forem mais de uma); "self" = qualquer pessoa logada, sobre a própria conta */
   permission: Permission | "self" | readonly Permission[]; risk?: string;
-  /** B1 (R-02): ação crítica — pede o código do aplicativo de novo (reautenticação) */
+  /** B1 (R-02): ação crítica — pede o código do aplicativo de novo (reautenticação); `access.*` pede toda vez (revisão do #69, P-3) */
   stepUp?: true;
+  /** revisão do #69 (P-9): chave financeira, de acesso, da loja ou de cliente SEM `stepUp` diz por quê (o teste estático exige) */
+  stepUpExempt?: string;
 };
 
 /** M3 da revisão do #59: o resumo do "Cancelar o pedido (ainda não pago)" — o mesmo que o painel diz (A2): só PEDE, sem garantia (K2). */
@@ -70,12 +74,12 @@ export const ADMIN_ACTIONS = {
   "calendar.event": { label: "Adicionar data ao calendário", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a data do calendário (fica no histórico).",
     customer: "Nada — o calendário só lembra.", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
   // ------------------------------------------------------------------ preços e catálogo (pricing.service, products.service, categories, brands)
-  "price.set": { label: "Alterar preço", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo (o histórico de preço guarda o anterior). Pedidos já feitos mantêm o preço pago.",
+  "price.set": { stepUp: true, label: "Alterar preço", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo (o histórico de preço guarda o anterior). Pedidos já feitos mantêm o preço pago.",
     customer: "O novo preço vale na loja imediatamente — e salvar reativa o preço desta opção se ele estava inativo.", operation: "Nenhuma.", money: "Muda a receita e a margem por unidade.", permission: "products.write" },
-  "price.advanced": { label: "Preço promocional, atacado e preço ativo", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo; pedidos já feitos mantêm o preço pago.",
+  "price.advanced": { stepUp: true, label: "Preço promocional, atacado e preço ativo", cls: "financial", reversibility: "reversible_until", undo: "Altere de novo; pedidos já feitos mantêm o preço pago.",
     customer: "O preço promocional vale no período informado; o de atacado, a partir da quantidade mínima. Preço inativo tira esta opção de venda da loja.", operation: "Nenhuma.",
     money: "Muda a receita por unidade nas vendas do período e nas de atacado.", permission: "products.write" },
-  "price.tiers": { label: "Faixas de preço por quantidade", cls: "financial", reversibility: "reversible_until", undo: "Altere as faixas; pedidos já feitos mantêm o preço pago.",
+  "price.tiers": { stepUp: true, label: "Faixas de preço por quantidade", cls: "financial", reversibility: "reversible_until", undo: "Altere as faixas; pedidos já feitos mantêm o preço pago.",
     customer: "Preço por unidade menor a partir de cada quantidade, na hora.", operation: "Nenhuma.", money: "Receita por unidade menor nas compras maiores.", permission: "products.write" },
   "product.publish": { label: "Publicar produto", cls: "sensitive", reversibility: "reversible", undo: "Tire da loja a qualquer momento.",
     customer: "O produto passa a aparecer e pode ser comprado.", operation: "Pode gerar pedidos e reservar estoque.", money: "Nenhum direto.", permission: "products.write" },
@@ -109,7 +113,7 @@ export const ADMIN_ACTIONS = {
     customer: "Muda a disponibilidade na loja.", operation: "Altera o disponível para venda.", money: "Nenhum direto.", permission: "inventory.write" },
   "inventory.reverse": { label: "Estornar movimento de estoque", cls: "sensitive", reversibility: "compensable", undo: "Cria um movimento inverso que referencia o original; para corrigir de novo, outro movimento.",
     customer: "Muda a disponibilidade na loja.", operation: "O movimento errado não se apaga: o estorno fica ao lado dele no histórico.", money: "Nenhum direto.", permission: "inventory.write" },
-  "cost.set": { label: "Informar custo do produto", cls: "financial", reversibility: "compensable", undo: "Informe outro custo; o histórico guarda o anterior.",
+  "cost.set": { stepUpExempt: "Custo é interno: não muda o que o cliente paga nem move dinheiro, só a margem calculada (auditado).", label: "Informar custo do produto", cls: "financial", reversibility: "compensable", undo: "Informe outro custo; o histórico guarda o anterior.",
     customer: "Nada.", operation: "Nenhuma.", money: "Novo custo a partir de agora: margem e lucro das PRÓXIMAS vendas usam este valor; as já feitas guardam o custo da data.", permission: "costs.write" },
   // ------------------------------------------------------------------ pedido (orders.service, payments.service, refunds.service)
   "order.prepare": { label: "Marcar em preparação", cls: "sensitive", reversibility: "irreversible",
@@ -212,7 +216,7 @@ export const ADMIN_ACTIONS = {
   "return.authorize": { label: "Autorizar devolução", cls: "sensitive", reversibility: "reversible_until", undo: "“Cancelar devolução” enquanto não houver envio reverso registrado nem recebimento.",
     customer: "Recebe o e-mail de devolução autorizada.", operation: "Cria a devolução com os itens e as quantidades escolhidos. Estoque e dinheiro não mudam.",
     money: "Nenhum.", permission: "orders.status" },
-  "return.label": { label: "Gerar etiqueta de devolução", cls: "financial", reversibility: "irreversible",
+  "return.label": { stepUpExempt: "Etiqueta de uma devolução já aprovada: custo de frete limitado àquela devolução, nada a pagar pelo cliente (auditado).", label: "Gerar etiqueta de devolução", cls: "financial", reversibility: "irreversible",
     undo: "Etiqueta emitida não se cancela por aqui — só na transportadora (e, com ela emitida, a devolução também não se cancela por aqui).",
     customer: "Recebe o e-mail com a etiqueta.", operation: "A devolução ganha o envio reverso e o rastreio. Repetir não gera outra etiqueta.",
     money: "A etiqueta pode ser cobrada da loja pela transportadora.", permission: "orders.status" },
@@ -243,11 +247,11 @@ export const ADMIN_ACTIONS = {
     operation: "Nenhuma.", money: "Nenhum: vale o que o cliente aprovou.", permission: "quotes.write" },
   "quote.start": { label: "Começar (ou voltar à) análise", cls: "safe_reversible", reversibility: "reversible", undo: "Siga para enviar, recusar ou expirar.",
     customer: "Vê a situação “em análise” no site; nenhum e-mail.", operation: "Nenhuma.", money: "Nenhum.", permission: "quotes.write" },
-  "quote.send": { label: "Enviar orçamento ao cliente", cls: "sensitive", reversibility: "irreversible",
+  "quote.send": { stepUp: true, label: "Enviar orçamento ao cliente", cls: "sensitive", reversibility: "irreversible",
     undo: "Não volta para análise: para mudar, edite (o cliente vê na hora) ou marque como recusado ou expirado.",
     customer: "Recebe o e-mail com o link do orçamento (sem valores) e pode aprovar pelo site, com o código de acesso, até a validade.",
     operation: "Exige itens com preço, frete definido e validade futura. Depois de enviado, o frete não pode mais ficar em branco; o valor ainda pode mudar até o cliente aprovar — e ele vê na hora.", money: "Nenhum até virar pedido.", permission: "quotes.write" },
-  "quote.send_offline": { label: "Enviar orçamento (consulta do site fechada)", cls: "sensitive", reversibility: "irreversible",
+  "quote.send_offline": { stepUp: true, label: "Enviar orçamento (consulta do site fechada)", cls: "sensitive", reversibility: "irreversible",
     undo: "Não volta para análise: para mudar, edite ou marque como recusado ou expirado.",
     customer: "Nenhum e-mail sai: a consulta de orçamentos do site está fechada — combine com o cliente diretamente.",
     operation: "Exige itens com preço, frete definido e validade futura. Depois de enviado, o frete não pode mais ficar em branco; o valor ainda pode mudar até o cliente aprovar.", money: "Nenhum até virar pedido.", permission: "quotes.write" },
@@ -263,22 +267,22 @@ export const ADMIN_ACTIONS = {
     customer: "Nenhum e-mail; o orçamento deixa de poder virar pedido.", operation: "A aprovação do cliente fica no histórico, mas não vale mais.", money: "Nenhum.", permission: "quotes.write" },
   "quote.reopen": { label: "Reabrir orçamento aceito", cls: "sensitive", reversibility: "compensable", undo: "Reenvie para o cliente aprovar outra vez.",
     customer: "Perde a aprovação que tinha dado.", operation: "Apaga a foto dos valores aprovados; para virar pedido, envie de novo e o cliente aprova outra vez.", money: "Nenhum.", permission: "quotes.write" },
-  "quote.convert": { label: "Converter orçamento em pedido", cls: "sensitive", reversibility: "compensable", undo: "Cancele o pedido; o orçamento não volta (converter de novo devolve o mesmo pedido).",
+  "quote.convert": { stepUp: true, label: "Converter orçamento em pedido", cls: "sensitive", reversibility: "compensable", undo: "Cancele o pedido; o orçamento não volta (converter de novo devolve o mesmo pedido).",
     customer: "Recebe o e-mail de pedido recebido e pode pagar pela página do pedido.",
     operation: "Cria o pedido “aguardando pagamento” com os valores aprovados e reserva o estoque (a reserva vence no prazo normal). O orçamento vira “convertido”, definitivo.",
     money: "Nenhum até o pagamento.", permission: "quotes.write" },
   "quote.whatsapp": { label: "Avisar pelo WhatsApp", cls: "record", reversibility: "none", undo: "O sistema não manda nada: a mensagem é enviada por você, no WhatsApp.",
     customer: "Abre o WhatsApp com a mensagem pronta para este cliente.", operation: "Nada no sistema.", money: "Nenhum.", permission: "quotes.write" },
   // ------------------------------------------------------------------ frete, empresa e políticas (shipping-admin, store-settings)
-  "shipping.origin": { label: "Origem e retirada", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo.",
+  "shipping.origin": { stepUp: true, label: "Origem e retirada", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo.",
     customer: "Muda o frete calculado e a opção de retirada no checkout dos próximos pedidos.", operation: "Nenhuma.", money: "O frete cobrado muda nos próximos pedidos.", permission: "settings.write" },
-  "shipping.table": { label: "Faixas da tabela de frete", cls: "financial", reversibility: "reversible", undo: "Remova ou recrie a faixa.",
+  "shipping.table": { stepUp: true, label: "Faixas da tabela de frete", cls: "financial", reversibility: "reversible", undo: "Remova ou recrie a faixa.",
     customer: "O valor do frete pela tabela (reserva quando a cotação real falha) muda para essas faixas de CEP e peso.", operation: "Nenhuma.", money: "O frete cobrado muda.", permission: "settings.write" },
-  "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
+  "shipping.free_above": { stepUp: true, label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
     customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
   "store.company": { stepUp: true, label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
     customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
-  "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
+  "store.policy": { stepUp: true, label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // ------------------------------------------------------------------ acesso (users.service)
   "access.user_create": { stepUp: true, label: "Criar usuário do painel", cls: "sensitive", reversibility: "reversible", undo: "Desative o usuário.",
@@ -293,10 +297,10 @@ export const ADMIN_ACTIONS = {
     customer: "Nada.", operation: "O acesso é encerrado na hora. Recusado para você mesmo e para o último administrador.", money: "Nenhum.", permission: "users.write" },
   "access.reactivate": { stepUp: true, label: "Reativar usuário", cls: "sensitive", reversibility: "reversible", undo: "Desative de novo.",
     customer: "Nada.", operation: "A pessoa volta a entrar com os papéis que tinha.", money: "Nenhum.", permission: "users.write" },
-  "access.own_password": { label: "Trocar a própria senha", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta.",
+  "access.own_password": { stepUpExempt: "Pede a senha ATUAL (é a própria reautenticação) e encerra todas as sessões da pessoa.", label: "Trocar a própria senha", cls: "sensitive", reversibility: "irreversible", undo: "A senha antiga não volta.",
     customer: "Nada.", operation: "Todas as suas sessões, inclusive esta, deixam de valer: você entra de novo com a senha nova.", money: "Nenhum.", permission: "self" },
   // ------------------------------------------------------------------ verificação em duas etapas (B1 — admin-mfa.service, admin-sessions.service)
-  "access.mfa_enroll": { label: "Ativar a verificação em duas etapas", cls: "sensitive", reversibility: "reversible",
+  "access.mfa_enroll": { stepUpExempt: "É a própria ativação do 2º fator: confirma com um código do celular novo, numa ativação presa à sessão que a começou.", label: "Ativar a verificação em duas etapas", cls: "sensitive", reversibility: "reversible",
     undo: "Para usar outro celular, “Trocar de celular” (pede o código atual). Para tirar, só um administrador, em Usuários.",
     customer: "Nada.", operation: "Entrar no painel passa a pedir a senha e o código do aplicativo. As suas outras sessões abertas são encerradas. Os 10 códigos de recuperação aparecem uma única vez.",
     money: "Nenhum.", permission: "self" },
@@ -307,11 +311,11 @@ export const ADMIN_ACTIONS = {
   "access.recovery_regenerate": { stepUp: true, label: "Gerar novos códigos de recuperação", cls: "sensitive", reversibility: "irreversible",
     undo: "Os códigos antigos não voltam: guarde os novos (aparecem uma única vez).",
     customer: "Nada.", operation: "Os 10 códigos antigos deixam de valer na hora; os 10 novos aparecem uma única vez.", money: "Nenhum.", permission: "self" },
-  "access.session_revoke": { label: "Encerrar sessão", cls: "sensitive", reversibility: "reversible", undo: "Entre de novo naquele aparelho (com senha e código).",
+  "access.session_revoke": { stepUpExempt: "Só encerra sessões da própria conta: reduz acesso, nunca concede.", label: "Encerrar sessão", cls: "sensitive", reversibility: "reversible", undo: "Entre de novo naquele aparelho (com senha e código).",
     customer: "Nada.", operation: "O aparelho escolhido sai do painel na próxima página que abrir. Só mexe nas sessões da sua própria conta.", money: "Nenhum.", permission: "self" },
   "access.mfa_reset": { stepUp: true, label: "Redefinir a verificação em duas etapas de outra pessoa", cls: "sensitive", reversibility: "irreversible",
     undo: "O 2FA antigo não volta: a pessoa ativa de novo no próximo acesso, com o celular dela. A redefinição não dá acesso a ninguém.",
-    customer: "Nada.", operation: "Apaga o 2FA e os códigos de recuperação da pessoa, encerra as sessões dela e avisa por e-mail a pessoa e os administradores. Para quando ela perder o celular e os códigos.",
+    customer: "Nada.", operation: "Apaga o 2FA e os códigos de recuperação da pessoa e encerra as sessões dela. Fica registrado na auditoria; o aviso por e-mail chega com os alertas da loja. Para quando ela perder o celular e os códigos.",
     money: "Nenhum.", permission: "users.write", risk: "Confira a identidade da pessoa por outro canal antes (ligação ou pessoalmente)." },
   // B3 — plano de emergência (admin-sessions.service: revokeAllAdminSessions)
   "access.revoke_all_sessions": { stepUp: true, label: "Encerrar TODAS as sessões do painel", cls: "sensitive", reversibility: "reversible",
@@ -338,10 +342,10 @@ export const ADMIN_ACTIONS = {
   "support.resend_email": { label: "Reenviar aviso por e-mail", cls: "safe_irreversible", reversibility: "irreversible", undo: "E-mail enviado não volta; aviso já entregue é recusado (não duplica).",
     customer: "Recebe de novo o aviso que tinha falhado.", operation: "Fica registrado no histórico de avisos.", money: "Nenhum.", permission: "support.manage" },
   // ------------------------------------------------------------------ importação e integração (imports.service, marketplace.service)
-  "import.apply": { label: "Aplicar importação de vendas", cls: "financial", reversibility: "reversible_until", undo: "“Desfazer importação” remove de vez as vendas desta importação (sem verificação de dependência).",
+  "import.apply": { stepUpExempt: "Registra vendas já pagas em outro canal: não cobra nem estorna aqui; só o Administrador, com prévia e desfazer próprios.", label: "Aplicar importação de vendas", cls: "financial", reversibility: "reversible_until", undo: "“Desfazer importação” remove de vez as vendas desta importação (sem verificação de dependência).",
     customer: "Nada.", operation: "Cria as vendas do Mercado Livre no sistema; pedido já importado é pulado; pedido com linha inválida é pulado inteiro. Nada de estoque, produto ou anúncio.",
     money: "Faturamento, custos, tarifas e lucro do período passam a incluir essas vendas.", permission: "integrations.write" },
-  "import.rollback": { label: "Desfazer importação", cls: "financial", reversibility: "irreversible", undo: "Para voltar, gere a prévia e aplique de novo.",
+  "import.rollback": { stepUpExempt: "Desfaz uma importação (volta ao estado anterior, auditado); não cobra nem estorna.", label: "Desfazer importação", cls: "financial", reversibility: "irreversible", undo: "Para voltar, gere a prévia e aplique de novo.",
     customer: "Nada.", operation: "Remove de vez as vendas criadas por esta importação — sem verificação de dependência.", money: "As vendas importadas saem dos relatórios.", permission: "integrations.write" },
   "ml.connect": { label: "Conectar o Mercado Livre", cls: "sensitive", reversibility: "reversible", undo: "Desconecte quando quiser.",
     customer: "Nada.", operation: "A loja passa a ler anúncios e pedidos do Mercado Livre com esta conta (token guardado cifrado; só leitura — nada é escrito no canal).", money: "Nenhum.", permission: "integrations.write" },

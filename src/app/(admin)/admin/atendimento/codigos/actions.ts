@@ -12,7 +12,7 @@ export type UnlockState = { ok?: boolean; error?: string; message?: string; at?:
 export async function unlockCodesAction(_prev: UnlockState, fd: FormData): Promise<UnlockState> {
   let message = "";
   const r = await runAdminAction(async (u) => {
-    await requireStepUp(u, fd);                                      // B1: ação crítica (código do aplicativo de novo)
+    await requireStepUp(u, fd, "customer.unlock_codes");                                      // B1: ação crítica (código do aplicativo de novo)
     message = (await unlockAccessCodesFromPanel(u, { email: String(fd.get("email") ?? ""), purpose: String(fd.get("purpose") ?? "all"),
       confirmed: fd.get("confirmed") === "1" ? "1" : undefined })).message;
   });

@@ -27,9 +27,10 @@ export type CompleteResult = { kind: "error"; reason: "invalid_code" | "replay" 
   | (SessionOut & { via: "totp" | "recovery" });
 
 async function landingFor(userId: string): Promise<Landing> {
-  const u = await db.user.findUnique({ where: { id: userId }, select: { mustChangePassword: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
+  const u = await db.user.findUnique({ where: { id: userId }, select: { mustChangePassword: true, totpEnabledAt: true,
+    roles: { select: { role: { select: { permissions: { select: { permission: { select: { code: true } } } } } } } } } });
   if (u?.mustChangePassword) return "change_password";
-  if (u && !u.totpEnabledAt && requiresMfa(u.roles.map((r) => r.role.code))) return "enroll_mfa";
+  if (u && !u.totpEnabledAt && requiresMfa(u.roles.flatMap((r) => r.role.permissions.map((p) => p.permission.code)))) return "enroll_mfa";
   return "panel";
 }
 

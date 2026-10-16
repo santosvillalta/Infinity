@@ -1,0 +1,123 @@
+# DEPOIS — com o código (mesmo ambiente; vitest um arquivo por vez)
+# Unidade: finance-model 12/12 · finance-pages 8/8 · orders-list-period 3/3 (a faixa de atalhos do #56 não mudou).
+# Banco: finance-ui-reads 7/7 (a soma do frete e a visão dos custos); regressão: tests/db/finance 10/10 e tests/db/pricing 12/12.
+# pnpm typecheck: sem erros · pnpm lint: 0 erros (5 avisos antigos, fora dos arquivos deste PR) · build de produção compilado.
+# E2E local (build de produção, servidor externo, banco _test recriado): fluxos-criticos + stage26a.
+# Capturas: coordenacao/capturas/financeiro (antes e depois; computador e celular).
+== src/components/admin/__tests__/finance-pages.test.ts (19:54:42)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > sem Prisma nem db na tela: a leitura vem de listCostOverview (que reúne costAt, bundleCostAt e estimateMargin)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o formulário "Novo custo" usa a MESMA action e os MESMOS campos, só com permissão de escrita e só em produto simples
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > o período anterior vem de previousRange (o mesmo da Visão Geral) e a variação do componente Delta
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > frete cobrado × pago: a leitura nova (só soma) e o saldo da parte pura
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > gráfico do painel (barras com rótulo e tabela equivalente), não o MiniBars que só mostrava o valo…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > custo e lucro desconhecidos ficam como 'desconhecido' (nunca zero) e o aviso leva a Custos
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > a faixa de atalhos do #41/#56 continua a mesma e a permissão do serviço continua exigida
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+== status=0 (19:54:57)
+== src/components/admin/__tests__/finance-model.test.ts (19:54:57)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > as seis partes em ordem fixa, cada uma com R$ e % do faturamento; com custo conhecido elas somam o faturamento
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > venda sem custo: custo e lucro DESCONHECIDOS (null, nunca zero) e sem %
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > prejuízo: lucro negativo fica na lista e marca a perda
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > faturamento zero: nenhuma % (sem divisão por zero)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > a barra só aparece quando as partes somam o faturamento: custo conhecido, sem prejuízo e sem parte negativa
+ ✓ src/components/admin/__tests__/finance-model.test.ts > frete da loja própria: cobrado do cliente × pago pela loja > diferença = cobrado − pago, com o sentido em palavras
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por dia: preenche os dias sem venda entre De e Até (dias de Brasília) e mantém os que existem
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por semana: começa na segunda-feira e anda de 7 em 7
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > o fim do período é o dia de Brasília (23h de São Paulo já é o dia seguinte em UTC)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > situação: sem custo > sem preço no site > prejuízo > abaixo do mínimo > ok
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > filtros: aba de situação e busca por nome ou código (sem diferenciar maiúscula nem acento)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > contagens do resumo: cada produto conta numa situação só
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (19:55:01)
+== src/components/admin/__tests__/orders-list-period.test.ts (19:55:01)
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (19:55:07)
+== tests/db/finance-ui-reads.test.ts (19:37:28)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis 984ms
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > filtro só Mercado Livre: não há frete cobrado da loja própria (null — a tela explica)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > período sem venda do site: zero pedidos e zero frete (não inventa)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > exige finance.read
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > custo vigente e, por opção de venda, a MESMA margem estimada da tela de Preços; produto sem custo fica sem custo (null)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > opção sem preço no site: preço e margem null (não estima)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > exige costs.read (quem só tem finance.read não abre)
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+== status=0 (19:37:44)
+== tests/db/finance.test.ts (19:38:22)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > regressão da planilha: semana de 07/09/2026 continua batendo pelos serviços do sistema
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > KPIs por período usam a visão unificada e reproduzem os mesmos totais
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > imposto sai de settings.finance.tax_rate e entra no lucro quando o pedido é criado com alíquota
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > frete negativo do Mercado Livre é somado como está (não vira zero)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > custo ausente → custo, lucro e margem NULL (nunca zero), com contagem das linhas sem custo
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais 813ms
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > RBAC: dados financeiros exigem finance.read; custo por produto exige costs.read
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > desempenho por produto ordena por receita e por margem, e lista produtos sem venda
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > dashboard traz hoje/semana/mês, canais e alertas coerentes
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > série semanal usa segunda-feira e não mistura semanas
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+== status=0 (19:38:39)
+== tests/db/pricing.test.ts (19:38:42)
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > produto sem preço no canal site não é vendável; permissão exigida para definir preço; preço em centavos inteiros
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > preço do site nunca vem do ML: definir site não toca ML e vice-versa; preço do ML fica só como dado externo
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promo_price com janela: futura → regular; vigente → promo; expirada → regular; regular nunca é destruído; validações
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > tiers: validação de min_qty/passo/ordem/preço; maior faixa atingida vence; oferta inativa e quantidade fora do passo bloqueiam
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > atacado: exige preço + quantidade, abaixo do regular e alcançável; precedência tier > atacado
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > promoção (entidade): validações; precedência estrita sobre tier/atacado/promo; aplicada sobre o regular; candidates transparentes
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > cupom: nível de pedido, validado no servidor (janela, mínimo, esgotado); combinação com preço resolvido
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > custos: versionados por data; alteração cria nova vigência sem reescrever a anterior; kit deriva dos componentes; permissão costs.write
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > alterar custo e preço NÃO altera pedido antigo (snapshots) e a margem usa o custo da data da venda
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > margem estimada: custo NULL → margem NULL + alerta; alerta abaixo do mínimo; imposto vem de settings (configurável, não hard-coded) 306ms
+ ✓ tests/db/pricing.test.ts > Etapa 9 — preços (dado financeiro crítico) > timezone: venda às 23h de domingo em SP cai na semana anterior; promoção começa à meia-noite de SP, não de UTC
+ ✓ tests/db/pricing.test.ts > Regressão financeira — semana de 07/09/2026 (docs/01-negocio-e-dados/01-ANALISE-DADOS.md §1.1, fórmula da planilha) > reproduz receita, custo, tarifa, frete, lucro, margem, 6 pedidos e 8 itens a partir das 11 linhas do fixture
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (19:38:57)
+== reset (20:00:12)
+== start (20:01:54) PIDs antes []
+== servidor PIDs [6624 ]
+== playwright (20:02:01)
+  ok 1 tests\e2e\fluxos-criticos.spec.ts:52:7 › loja: catálogo → carrinho → checkout → pedido › catálogo e página de produto, com preço do servidor e sem dado interno (4.0s)
+  ok 2 tests\e2e\fluxos-criticos.spec.ts:63:7 › loja: catálogo → carrinho → checkout → pedido › trocar de oferta atualiza o preço pelo servidor; adicionar ao carrinho (4.0s)
+  ok 3 tests\e2e\fluxos-criticos.spec.ts:78:7 › loja: catálogo → carrinho → checkout → pedido › checkout: cotação de frete no servidor e criação do pedido (4.6s)
+  ok 4 tests\e2e\fluxos-criticos.spec.ts:111:7 › loja: catálogo → carrinho → checkout → pedido › IDOR: o link do pedido sozinho não abre em outro navegador (1.5s)
+  ok 5 tests\e2e\fluxos-criticos.spec.ts:124:7 › loja: catálogo → carrinho → checkout → pedido › meus pedidos (sem conta): resposta neutra para e-mail certo ou errado; nada do pedido aparece sem o código (2.4s)
+  ok 6 tests\e2e\fluxos-criticos.spec.ts:139:5 › orçamento público: solicitar e acompanhar (2.9s)
+  ok 7 tests\e2e\fluxos-criticos.spec.ts:161:7 › painel administrativo › login e lista de pedidos mostra o pedido da loja (4.0s)
+  ok 8 tests\e2e\fluxos-criticos.spec.ts:170:7 › painel administrativo › importação: prévia não grava nada; confirmação cria os pedidos; reimportar não duplica (6.1s)
+  ok 9 tests\e2e\fluxos-criticos.spec.ts:196:7 › painel administrativo › RBAC: operador de estoque não abre financeiro, importação nem integrações por URL direta (3.0s)
+  ok 10 tests\e2e\fluxos-criticos.spec.ts:211:7 › painel administrativo › HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece (3.7s)
+  ok 11 tests\e2e\fluxos-criticos.spec.ts:226:7 › painel administrativo › HUD no celular: menu vira gaveta e a tabela não estoura a tela (4.0s)
+  ok 12 tests\e2e\fluxos-criticos.spec.ts:243:7 › painel administrativo › sem sessão, qualquer rota do painel manda para o login (1.1s)
+  ok 13 tests\e2e\fluxos-criticos.spec.ts:251:5 › acessibilidade do painel: pular para o conteúdo, rótulos e situação com texto (4.9s)
+  ok 14 tests\e2e\fluxos-criticos.spec.ts:270:7 › 23B — autonomia do administrador › rascunho → publicado só pela interface: checklist, preço, medidas, estoque e foto (10.0s)
+  ok 15 tests\e2e\fluxos-criticos.spec.ts:326:7 › 23B — autonomia do administrador › frete: testar CEP coberto e não coberto — sem cotação nunca vira grátis (3.8s)
+  ok 16 tests\e2e\fluxos-criticos.spec.ts:375:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja (3.3s)
+  ok 17 tests\e2e\fluxos-criticos.spec.ts:390:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso (8.9s)
+  ok 18 tests\e2e\fluxos-criticos.spec.ts:470:7 › 23B — autonomia do administrador › produto no celular: abas e formulários sem estouro horizontal (8.5s)
+  ok 19 tests\e2e\fluxos-criticos.spec.ts:488:7 › 23C.1 — visão geral e drill-down › card → detalhe: total do card = soma das linhas; pedido do detalhe abre (4.4s)
+  ok 20 tests\e2e\fluxos-criticos.spec.ts:505:7 › 23C.1 — visão geral e drill-down › filtros no detalhe e navegação por teclado até um card (9.6s)
+  ok 21 tests\e2e\fluxos-criticos.spec.ts:519:7 › 23C.1 — visão geral e drill-down › operação de hoje: pedido e item clicáveis; contexto do item sem endereço completo (3.3s)
+  ok 22 tests\e2e\fluxos-criticos.spec.ts:530:7 › 23C.1 — visão geral e drill-down › sem acesso financeiro: sem cards de faturamento e detalhe bloqueado por URL (1.5s)
+  ok 23 tests\e2e\fluxos-criticos.spec.ts:540:7 › 23C.1 — visão geral e drill-down › visão geral e operação no celular sem estouro horizontal (5.4s)
+  ok 24 tests\e2e\fluxos-criticos.spec.ts:555:7 › 23C.2 — analytics, funil e canais › visita real ao produto cria sessão pseudônima (httpOnly); Sec-GPC não cria nada (3.2s)
+  ok 25 tests\e2e\fluxos-criticos.spec.ts:571:7 › 23C.2 — analytics, funil e canais › navegador não fabrica compra: evento forjado é ignorado e o funil não muda (3.0s)
+  ok 26 tests\e2e\fluxos-criticos.spec.ts:585:7 › 23C.2 — analytics, funil e canais › visão geral → canal → detalhe; Mercado Livre sem métricas inventadas; etapa e comparação abrem (5.8s)
+  ok 27 tests\e2e\fluxos-criticos.spec.ts:606:7 › 23C.2 — analytics, funil e canais › aba Desempenho do produto abre com funil, estoque e vendas (3.3s)
+  ok 28 tests\e2e\fluxos-criticos.spec.ts:616:7 › 23C.2 — analytics, funil e canais › RBAC e celular: estoque não abre analytics nem canais; páginas cabem na tela (5.4s)
+  ok 29 tests\e2e\fluxos-criticos.spec.ts:633:5 › SEO com domínio provisório: robots bloqueia tudo e páginas privadas são noindex (783ms)
+  ok 30 tests\e2e\stage26a.spec.ts:44:7 › 26A.2 — conversa de ida e volta › CLIENTE abre conversa: Minha Conta → Atendimento → Nova conversa → Reclamação → Entrega → pedido → mensagem → enviar (4.5s)
+  ok 31 tests\e2e\stage26a.spec.ts:63:7 › 26A.2 — conversa de ida e volta › ADMIN vê na fila 'Precisa responder' com prioridade CALCULADA e motivo; responde → vai para 'Aguardando cliente' (9.0s)
+  ok 32 tests\e2e\stage26a.spec.ts:84:7 › 26A.2 — conversa de ida e volta › CLIENTE vê a resposta ('Equipe Infinity', 'Aguardando sua resposta') e responde de novo (5.7s)
+  ok 33 tests\e2e\stage26a.spec.ts:100:7 › 26A.2 — conversa de ida e volta › ADMIN vê a conversa voltar para 'Precisa responder' (relógio recomeçou) (3.9s)
+  ok 34 tests\e2e\stage26a.spec.ts:112:7 › 26A.2 — prioridade: cenários e segurança › fila mostra Urgente (espera) antes de Alta; elevação manual explica quem/por quê; cliente não manipula pela rota (9.3s)
+  34 passed (2.8m)
+== fim (20:04:51) status=0
+== depois PIDs []

@@ -1,0 +1,57 @@
+# Revisão completa do PR #69 — DEPOIS da correção (merge da main a662d2f + desenho 13cf27c + testes c123540 + correção).
+# typecheck (tsc --noEmit): sem erros · lint dos arquivos alterados: 0 erros (1 aviso que já existia: import não usado em pos-venda/actions.ts)
+
+## Unidade (src + config):  Test Files 82 passed (82)  Tests 653 passed (653) 
+stdout | config/__tests__/admin-action-impact.test.ts
+ ✓ config/__tests__/admin-action-impact.test.ts (36 tests) 914ms
+stdout | config/__tests__/admin-step-up.test.ts
+ ✓ config/__tests__/admin-step-up.test.ts (10 tests) 471ms
+stdout | src/modules/auth/__tests__/admin-security-rules.test.ts
+ ✓ src/modules/auth/__tests__/admin-security-rules.test.ts (13 tests) 15ms
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+ ✓ src/components/admin/__tests__/step-up-field.test.ts (5 tests) 413ms
+stdout | config/__tests__/admin-security-texts.test.ts
+ ✓ config/__tests__/admin-security-texts.test.ts (3 tests) 10ms
+
+## Banco, um arquivo por vez (--no-file-parallelism), banco _test do container local
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
+      Tests  22 passed (22)
+=== exit 0 tests/db/admin-2fa.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/admin-sessions.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/r82-ip-followup.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-hud.test.ts
+      Tests  6 passed (6)
+=== exit 0 tests/db/rbac-26a-refunds.test.ts
+      Tests  5 passed (5)
+=== exit 0 tests/db/rbac-26a.test.ts
+      Tests  3 passed (3)
+=== exit 0 tests/db/quote-actions.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/password-change.test.ts
+      Tests  27 passed (27)
+=== exit 0 tests/db/admin-ops.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+=== exit 1 tests/db/ops.test.ts
+(admin-2fa-review rodado de novo depois de atualizar o CHECK de admin_sessions no banco de teste local — a migration ainda não aplicada em produção ganhou 'step_up_failed'):
+ ✓ tests/db/admin-2fa-review.test.ts (13 tests) 16869ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > financeiro só com a senha: vai para a ativação, sessão SEM permissões, ação crítica recusada pela permissão 356ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > estoque só com a senha: vai para a ativação, sessão SEM permissões, ação crítica recusada pela permissão 315ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 778ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 699ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 1447ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 967ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 1509ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 1758ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 869ms
+   ✓ P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 635ms
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 1335ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 734ms
+      Tests  13 passed (13)
+=== exit 0 tests/db/admin-2fa-review.test.ts
+
+ops.test: as 2 falhas são as conhecidas só do Windows (CRLF no guarda dos scripts de demonstração e o zip do pacote de exportação); passam no CI (Linux).

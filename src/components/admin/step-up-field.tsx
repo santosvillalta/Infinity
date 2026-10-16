@@ -4,12 +4,17 @@ import type { StepUpView } from "@/modules/auth/step-up";
 import { inputClass } from "./ui";
 
 /**
- * Campo de REAUTENTICAÇÃO das ações críticas (B1 — R-02; docs/05-seguranca/R-02_2FA_PAINEL.md §4.6). Vai DENTRO do formulário
- * da ação; o servidor confere (`requireStepUp`). `stepUp` vem da página (`stepUpView(user)`): o campo aparece quando a última
- * confirmação venceu ou vence em menos de 90 s; senão, só informa. Sem `required` no navegador: quem confirmou há pouco em
- * outro formulário da mesma página envia sem digitar (o servidor decide). Sem hooks: serve em componente de servidor e de cliente.
+ * Campo de REAUTENTICAÇÃO das ações críticas (B1 — R-02; docs/05-seguranca/R-02_2FA_PAINEL.md §4.6 e §11). Vai DENTRO do
+ * formulário da ação; o servidor confere (`requireStepUp`). `stepUp` vem da página (`stepUpView(user)`).
+ * Revisão do #69 (P-8): com 2FA ativo o campo aparece SEMPRE — opcional enquanto a confirmação recente vale, obrigatório quando
+ * vence (ou em ações de acesso, que pedem toda vez) — e nunca "some" se a janela vencer com o formulário aberto.
+ * `data-step-up-required` marca o estado na hora da página (o ajudante do E2E só preenche quando é obrigatório).
+ * Sem `required` no navegador: quem confirmou há pouco envia sem digitar (o servidor decide). `compact`: linha de tabela.
+ * Sem hooks: serve em componente de servidor e de cliente.
  */
-export function StepUpField({ stepUp, id = "stepUpCode" }: { stepUp: StepUpView; id?: string }) {
+export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always = false }: { stepUp: StepUpView; id?: string; compact?: boolean;
+  /** ação de acesso (`access.*`): pede o código toda vez, mesmo com confirmação recente */
+  always?: boolean }) {
   if (!stepUp.mfaEnabled) {
     return (
       <p className="flex gap-2 rounded-lg border border-ad-warning/30 bg-ad-warning-bg px-3 py-2 text-sm text-ad-warning">
@@ -18,20 +23,20 @@ export function StepUpField({ stepUp, id = "stepUpCode" }: { stepUp: StepUpView;
       </p>
     );
   }
-  if (!stepUp.required) {
-    return (
-      <p className="flex gap-2 text-xs text-ad-muted">
-        <KeyRound aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>Você confirmou com o código há pouco: esta ação não pede o código agora (vale por mais {stepUp.remainingMinutes} min).</span>
-      </p>
-    );
-  }
+  const required = always || stepUp.required;
+  const input = (<input id={id} name="stepUpCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} spellCheck={false}
+    data-step-up-required={required ? "true" : "false"} placeholder={compact ? "código" : undefined}
+    {...(compact ? { "aria-label": "Código do aplicativo autenticador" } : { "aria-describedby": `${id}-ajuda` })}
+    className={`${inputClass} ${compact ? "w-24" : "max-w-[12rem]"} tracking-[0.3em]`} />);
+  if (compact) return input;
   return (
     <label htmlFor={id} className="grid gap-1 text-sm font-medium">
-      <span className="flex items-center gap-1.5"><KeyRound aria-hidden="true" className="h-4 w-4 text-ad-muted" />Código do aplicativo autenticador</span>
-      <input id={id} name="stepUpCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} spellCheck={false}
-        aria-describedby={`${id}-ajuda`} className={`${inputClass} max-w-[12rem] tracking-[0.3em]`} />
-      <span id={`${id}-ajuda`} className="text-xs font-normal text-ad-muted">Ação crítica: confirme que é você com os 6 dígitos do celular. Depois disso, por {stepUp.validMinutes} minutos não pede de novo.</span>
+      <span className="flex items-center gap-1.5"><KeyRound aria-hidden="true" className="h-4 w-4 text-ad-muted" />Código do aplicativo autenticador{!required && <span className="font-normal text-ad-muted"> (opcional agora)</span>}</span>
+      {input}
+      <span id={`${id}-ajuda`} className="text-xs font-normal text-ad-muted">{always
+        ? "Ação de acesso: confirme com os 6 dígitos do celular. Ela pede o código toda vez."
+        : required ? `Ação crítica: confirme que é você com os 6 dígitos do celular. Depois disso, por ${stepUp.validMinutes} minutos não pede de novo.`
+        : `Você confirmou com o código há pouco (vale por mais ${stepUp.remainingMinutes} min): pode enviar sem digitar. Se a confirmação vencer antes, digite aqui.`}</span>
     </label>
   );
 }

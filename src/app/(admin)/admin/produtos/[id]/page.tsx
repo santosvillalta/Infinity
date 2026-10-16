@@ -14,6 +14,8 @@ import { productStatusLabels } from "@config/labels";
 import { Feedback, PageHeader, Section, StatusBadge, Button, ButtonLink, Input, Select, Textarea, FieldLabel, Card, Badge, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView, type StepUpView } from "@/modules/auth/step-up";
 import { ImageDropzone } from "@/components/admin/image-dropzone";
 import * as A from "../actions";
 import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
@@ -33,6 +35,7 @@ const num = (v: number | null | undefined, div: number) => (v == null ? "" : Str
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-2): preço por opção de venda pede o código
   const { id } = await params; const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.key === sp.aba)?.key ?? "informacoes");
   let p; try { p = await getProduct(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
@@ -121,7 +124,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       </form>
     </Section>}
 
-    {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} />}
+    {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} su={su} />}
     {tab === "estoque" && <EstoqueTab productId={p.id} kind={p.kind} stockMin={p.stockMin} canAdjust={user.permissions.includes("inventory.write")} user={user} H={H} />}
 
     {tab === "fotos" && <Section title="Fotos" description="A primeira foto marcada como principal aparece no catálogo. JPG, PNG ou WEBP, até 5 MB cada.">
@@ -189,7 +192,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
 type Prod = Awaited<ReturnType<typeof getProduct>>;
 
-async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () => React.ReactNode }) {
+async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H: () => React.ReactNode; su: StepUpView }) {
   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
   const prices = await db.channelPrice.findMany({ where: { productId: p.id, channelId: site.id } });
   const comps = p.kind === "bundle" ? await db.product.findMany({ where: { kind: "simple", deletedAt: null, id: { not: p.id } }, select: { id: true, sku: true, name: true }, orderBy: { name: "asc" } }) : [];
@@ -208,6 +211,7 @@ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () 
               <form action={A.setOfferPriceAction} className="flex items-center gap-1"><H /><input type="hidden" name="offerId" value={o.id} />
                 <label className="sr-only" htmlFor={`preco-${o.id}`}>Preço de {o.label}</label>
                 <Input id={`preco-${o.id}`} name="price" inputMode="decimal" placeholder="0,00" defaultValue={brl(cp?.regularPriceCents)} className="w-28" />
+                <StepUpField stepUp={su} id={`su-preco-${o.id}`} compact />
                 <Button size="sm" type="submit" variant="secondary">Salvar</Button></form>)
               : (cp ? formatBRL(cp.regularPriceCents) : "—")}
               {cp?.promoPriceCents != null && <span className="block text-xs text-slate-500">promocional {formatBRL(cp.promoPriceCents)}</span>}

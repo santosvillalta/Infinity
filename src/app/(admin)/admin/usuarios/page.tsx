@@ -45,7 +45,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   {roles.map((r) => <label key={r.code} className="flex items-start gap-2"><input type="checkbox" name="roles" value={r.code} defaultChecked={u.roles.includes(r.code)} className="mt-1 h-4 w-4" /><span>{r.label}</span></label>)}
                 </fieldset>
                 <ImpactPanel action="access.roles" compact />
-                <StepUpField stepUp={su} id={`su-papeis-${u.id}`} />
+                <StepUpField stepUp={su} id={`su-papeis-${u.id}`} always />
                 <Button size="sm" type="submit" variant="secondary">Salvar papéis</Button>
               </form>
               <div className="space-y-3">
@@ -54,14 +54,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 {!u.isSelf && <form action={setActiveAction}>
                   <input type="hidden" name="userId" value={u.id} /><input type="hidden" name="$email" value={u.email} /><input type="hidden" name="active" value={String(!u.isActive)} />
                   <div className="mb-2"><ImpactPanel action={u.isActive ? "access.deactivate" : "access.reactivate"} compact /></div>
-                  <div className="mb-2"><StepUpField stepUp={su} id={`su-ativo-${u.id}`} /></div>
+                  <div className="mb-2"><StepUpField stepUp={su} id={`su-ativo-${u.id}`} always /></div>
                   {u.isActive ? <ConfirmButton message={`Desativar ${u.email}? O acesso é encerrado imediatamente.`}>Desativar</ConfirmButton> : <Button size="sm" variant="secondary" type="submit">Reativar</Button>}
                 </form>}
                 {/* B1 (R-02): celular e códigos perdidos — nunca o próprio (o próprio 2FA se troca em Segurança) */}
                 {!u.isSelf && u.mfaEnabled && <form action={resetMfaAction}>
                   <input type="hidden" name="userId" value={u.id} /><input type="hidden" name="$email" value={u.email} />
                   <div className="mb-2"><ImpactPanel action="access.mfa_reset" compact /></div>
-                  <div className="mb-2"><StepUpField stepUp={su} id={`su-2fa-${u.id}`} /></div>
+                  <div className="mb-2"><StepUpField stepUp={su} id={`su-2fa-${u.id}`} always /></div>
                   <ConfirmButton message={`Redefinir a verificação em duas etapas de ${u.email}? As sessões dela são encerradas e ela ativa de novo no próximo acesso.`}>Redefinir 2 etapas</ConfirmButton>
                 </form>}
               </div>
@@ -77,7 +77,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     <Section title="Emergência" description="Suspeita de invasão (alerta de aparelho novo que ninguém reconhece, código errado várias vezes, algo mudado sem ninguém ter mudado)? Encerre todas as sessões e siga o plano de emergência: trocar as senhas e revisar a auditoria.">
       <form action={revokeAllSessionsAction} className="grid max-w-xl gap-3">
         <ImpactPanel action="access.revoke_all_sessions" />
-        <StepUpField stepUp={su} id="su-emergencia" />
+        <StepUpField stepUp={su} id="su-emergencia" always />
         <ConfirmButton message="Encerrar TODAS as sessões do painel? Todas as pessoas, inclusive você, saem agora e entram de novo com senha e código.">Encerrar todas as sessões do painel</ConfirmButton>
       </form>
     </Section>

@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { adminSecurity } from "@config/admin-security";
-import { deviceLabel, generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, normalizeRecoveryCode, requiresMfa, sessionVerdict, shouldTouch,
+import { ADMIN_ACTIONS } from "@config/admin-actions";
+import { roles } from "@config/roles";
+import { deviceLabel, generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, MFA_CRITICAL_PERMISSIONS, normalizeRecoveryCode, requiresMfa, sessionVerdict, shouldTouch,
   stepUpFieldRequired, stepUpFresh, stepUpRemainingMs } from "../admin-security-rules";
 
 const T0 = new Date("2026-10-15T12:00:00Z");
@@ -18,7 +20,7 @@ describe("configuração (os números que o documento promete)", () => {
     expect(adminSecurity.challenge).toMatchObject({ minutes: 5, maxAttempts: 5 });
     expect(adminSecurity.lock).toMatchObject({ everyFailures: 5, baseMinutes: 15, maxHours: 24 });
     expect(adminSecurity.recovery.count).toBe(10);
-    expect(adminSecurity.mfaRequiredRoles).toEqual(["admin"]);
+    expect(adminSecurity.stepUp.maxFailuresPerSession).toBe(5);              // revisão do #69 (P-5); a lista de papéis saiu (P-1)
   });
 });
 
@@ -90,11 +92,16 @@ describe("códigos de recuperação", () => {
 });
 
 describe("papéis e aparelho", () => {
-  it("2FA obrigatório só para Administrador (os outros podem ativar)", () => {
-    expect(requiresMfa(["admin"])).toBe(true);
-    expect(requiresMfa(["financeiro", "admin"])).toBe(true);
-    expect(requiresMfa(["financeiro"])).toBe(false);
+  it("revisão do #69 (P-1): 2FA obrigatório para quem tem QUALQUER permissão de ação crítica — derivado das chaves stepUp do catálogo", () => {
+    for (const r of ["admin", "financeiro", "estoque", "atendimento"] as const) expect(requiresMfa(roles[r]), r).toBe(true);
     expect(requiresMfa([])).toBe(false);
+    expect(requiresMfa(["orders.read", "finance.read", "audit.read", "products.read"])).toBe(false);
+    for (const [key, d] of Object.entries(ADMIN_ACTIONS) as [string, { stepUp?: true; permission: string | readonly string[] }][]) {
+      if (!d.stepUp) continue;
+      const perms = d.permission === "self" ? [] : typeof d.permission === "string" ? [d.permission] : [...d.permission];
+      for (const p of perms) expect(MFA_CRITICAL_PERMISSIONS.has(p), `${key} → ${p}`).toBe(true);
+    }
+    expect((adminSecurity as Record<string, unknown>).mfaRequiredRoles).toBeUndefined();     // nada de lista solta de papéis
   });
   it("rótulo do aparelho: navegador + sistema, nunca a string inteira; desconhecido vira texto neutro", () => {
     expect(deviceLabel("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")).toBe("Chrome no Windows");

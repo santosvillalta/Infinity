@@ -70,9 +70,16 @@ export function PromotionWizard({ initial, products, categories, previewAction, 
     setPv(r.preview!); setPvFor(draftKey); setAck([]);
   });
   const save = (mode: "draft" | "publish") => start(async () => {
-    const stepUpCode = (document.getElementById("su-promocao") as HTMLInputElement | null)?.value ?? "";
+    const field = document.getElementById("su-promocao") as HTMLInputElement | null;
+    const stepUpCode = field?.value ?? "";
     const r = await saveAction({ mode, id: f.id, version: f.version, fingerprint: mode === "publish" || f.published ? pv?.fingerprint : undefined, ack, draft, stepUpCode });
-    if (r.error) { setMsg({ kind: "error", text: r.error }); if (/impacto mudou/.test(r.error)) { setPv(null); setPvFor(""); } return; }
+    if (r.error) {
+      setMsg({ kind: "error", text: r.error }); if (/impacto mudou/.test(r.error)) { setPv(null); setPvFor(""); }
+      // revisão do #69 (P-8): o código digitado não vale de novo (vence em 30 s) — limpa e relê a página (o estado do assistente fica)
+      if (field) { field.value = ""; field.focus(); }
+      router.refresh();
+      return;
+    }
     router.push(`/admin/promocoes/${r.id}?msg=${encodeURIComponent(mode === "draft" && !f.published ? "Rascunho salvo — nada mudou na loja." : r.status === "scheduled" ? "Promoção publicada e agendada." : "Promoção publicada: já vale na loja.")}`);
   });
 

@@ -50,7 +50,7 @@ CREATE TABLE "admin_sessions" (
     CONSTRAINT "admin_sessions_ticket_chk" CHECK (("activated_at" IS NULL AND "ticket_hash" IS NOT NULL AND "ticket_expires_at" IS NOT NULL) OR ("activated_at" IS NOT NULL AND "ticket_hash" IS NULL) OR "revoked_at" IS NOT NULL),
     CONSTRAINT "admin_sessions_revoke_chk" CHECK (("revoked_at" IS NULL) = ("revoke_reason" IS NULL)),
     CONSTRAINT "admin_sessions_reason_chk" CHECK ("revoke_reason" IS NULL OR "revoke_reason" IN
-      ('logout','idle','expired','password_changed','password_reset','deactivated','mfa_enrolled','mfa_reset','user_revoked','other_sessions','all_sessions'))
+      ('logout','idle','expired','password_changed','password_reset','deactivated','mfa_enrolled','mfa_reset','user_revoked','other_sessions','all_sessions','step_up_failed'))
 );
 CREATE UNIQUE INDEX "admin_sessions_ticket_hash_key" ON "admin_sessions"("ticket_hash");
 CREATE INDEX "admin_sessions_user_id_revoked_at_idx" ON "admin_sessions"("user_id", "revoked_at");

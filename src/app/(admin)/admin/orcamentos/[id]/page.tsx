@@ -19,6 +19,8 @@ import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-not
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { historyLabel } from "../labels";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import type { AdminActionKey } from "@config/admin-actions";
 
 /** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
@@ -35,6 +37,7 @@ const NEXT_LABEL: Partial<Record<QuoteStatus, string>> = { in_progress: "Começa
  */
 export default async function QuoteDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-2): enviar ao cliente e converter em pedido pedem o código
   const { id } = await params; const { erro, ok } = await searchParams;
   let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: "asc" } }, take: 200 });
@@ -172,6 +175,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             {moves.filter((s) => s !== "rejected").map((s) => (
               <form key={s} action={statusAction} className="grid gap-2"><H /><input type="hidden" name="status" value={s} />
                 <ImpactPanel action={statusImpact(s)} compact={s === "in_progress" ? !accepted : s !== "sent" && !accepted} />
+                {s === "sent" && <StepUpField stepUp={su} id="su-enviar" />}
                 {s === "in_progress" && q.status === "accepted"
                   ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
                   : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
@@ -216,6 +220,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <FieldLabel label="Bairro"><Input name="district" required /></FieldLabel>
         <FieldLabel label="Cidade"><Input name="city" required /></FieldLabel>
         <FieldLabel label="UF"><Input name="state" maxLength={2} required /></FieldLabel>
+        <div className="sm:col-span-2 lg:col-span-3"><StepUpField stepUp={su} id="su-converter" /></div>
         <div className="sm:col-span-2 lg:col-span-3"><Button type="submit">Criar pedido</Button></div></form>
     </Section>}
 

@@ -85,7 +85,7 @@ Não troque os dois ao mesmo tempo sem códigos de recuperação à mão: troque
 - O que procurar: entradas de aparelho novo fora do horário da equipe; código errado repetido; papéis ou senhas mudados sem pedido;
   estornos que ninguém fez; WhatsApp/e-mail da Empresa trocado; Mercado Livre conectado a outra conta.
 - Mais detalhe (quem tem o banco): a tabela `audit_logs` (consulta só de leitura, por `created_at` e `action`).
-- Hoje **não há tela de auditoria no painel** (R-126): o dono pede a quem tem o servidor para rodar o comando e mostrar.
+- Hoje **não há tela de auditoria no painel** (R-127): o dono pede a quem tem o servidor para rodar o comando e mostrar.
 
 ### 3.6 Avisar clientes e a ANPD (passo 6 — LGPD)
 - Se dados pessoais de clientes (nome, e-mail, telefone, endereço, CPF/CNPJ) podem ter vazado: **falar com o advogado no mesmo
@@ -126,6 +126,6 @@ Não troque os dois ao mesmo tempo sem códigos de recuperação à mão: troque
 - Rollback: reverter o PR; nada a desfazer no banco (o comando só marca sessões como encerradas — quem foi tirado entra de novo).
 
 ## 7. Riscos residuais
-- **R-126 (LOW):** sem tela de auditoria no painel — a revisão depende de quem tem o servidor (o comando novo mitiga).
+- **R-127 (LOW):** sem tela de auditoria no painel — a revisão depende de quem tem o servidor (o comando novo mitiga).
 - **R-77 (LOW, já registrado):** trocar o `AUTH_SECRET` derruba todos os acessos assinados de uma vez (sem chave anterior).
 - O plano não automatiza a troca no Mercado Pago, no cofre nem nas contas externas: são passos humanos, listados aqui.

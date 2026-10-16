@@ -3,12 +3,15 @@
  * etapas, da sessão do painel e da reautenticação. Mudar aqui muda o comportamento (os testes conferem os valores prometidos).
  */
 export const adminSecurity = {
-  /** papéis com 2FA OBRIGATÓRIO: sem 2FA ativo, a sessão sai sem permissões e leva à ativação (os outros podem ativar) */
-  mfaRequiredRoles: ["admin"] as readonly string[],
   /** sessão guardada no servidor: vence parada ou pelo total, o que vier primeiro */
   session: { idleMinutes: 30, absoluteHours: 8, touchEverySeconds: 60, ticketSeconds: 120 },
-  /** reautenticação: vale por alguns minutos na sessão; o campo fica obrigatório quando falta pouco para vencer */
-  stepUp: { validMinutes: 5, requireFieldBelowSeconds: 90 },
+  /**
+   * reautenticação: vale por alguns minutos na sessão; o campo fica obrigatório quando falta pouco para vencer. Erros contam POR
+   * SESSÃO (não no bloqueio do login — revisão do #69, P-5): no `maxFailuresPerSession`º a sessão é encerrada.
+   * 2FA OBRIGATÓRIO (revisão do #69, P-1): não há lista de papéis — vale para quem tem qualquer permissão de uma chave `stepUp`
+   * de `config/admin-actions.ts` (`MFA_CRITICAL_PERMISSIONS`, em `admin-security-rules.ts`).
+   */
+  stepUp: { validMinutes: 5, requireFieldBelowSeconds: 90, maxFailuresPerSession: 5 },
   /** 2º passo do login (senha já conferida): prazo e tentativas do desafio */
   challenge: { minutes: 5, maxAttempts: 5 },
   /** ativação em andamento (QR mostrado, código ainda não confirmado) */

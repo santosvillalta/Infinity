@@ -53,10 +53,16 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     expect(adminLoginContext!(new Headers({ "x-forwarded-for": "203.0.113.50" }))).toEqual({ ip: null, limitKey: null, userAgent: null });
   });
 
-  it("o `authorize` do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
-    const src = code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"));
-    expect(src).toMatch(/loginWithCredentials\(\s*credentials\s*,\s*adminLoginContext\(\s*request\.headers\s*\)\s*,?\s*\)/);
-    expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);                // nada montado à mão no auth.ts
+  it("o login do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
+    // B1 (R-02; revisão do #69, P-7): a senha é conferida no 1º passo do login em dois passos — `signInAction` monta o contexto
+    // com `adminLoginContext(await headers())` e `beginAdminLogin` o repassa intacto ao `loginWithCredentials` (o `authorize` do
+    // Auth.js só aceita o bilhete de uso único). Trocar o contexto por `{}` em qualquer ponto desliga o limite e quebra aqui.
+    const action = code(readFileSync(path.resolve("src/app/(admin)/admin/actions.ts"), "utf8"));
+    expect(action).toMatch(/beginAdminLogin\(\s*\{[^}]*\}\s*,\s*adminLoginContext\(\s*await headers\(\)\s*\)\s*,/);
+    const begin = code(readFileSync(path.resolve("src/modules/auth/admin-login.service.ts"), "utf8"));
+    expect(begin).toMatch(/export async function beginAdminLogin\(raw: unknown, ctx: LoginCtx[^)]*\)[^{]*\{\s*const r = await loginWithCredentials\(\s*raw\s*,\s*ctx\s*\)/);
+    for (const src of [action, begin, code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"))])
+      expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);              // nada montado à mão
   });
 });
 

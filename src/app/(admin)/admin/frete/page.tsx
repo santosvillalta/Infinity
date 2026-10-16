@@ -7,6 +7,8 @@ import { PageHeader, Section, Input, Textarea, FieldLabel, Button, Badge, EmptyS
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { ShippingTest } from "@/components/admin/shipping-test";
 import { saveOriginAction, addRuleAction, removeRuleAction, saveTableOptionsAction, testQuoteAction } from "./actions";
 
@@ -15,6 +17,7 @@ const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
 
 export default async function ShippingPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-2/P-11): frete, frete grátis e retirada pedem o código
   const sp = await searchParams;
   const s = await getShippingSettings(user);
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { deletedAt: null, status: { in: ["active", "draft"] } } }, include: { product: { select: { name: true } } }, orderBy: [{ product: { name: "asc" } }, { packQty: "asc" }] });
@@ -28,6 +31,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <div className="md:col-span-2"><ImpactPanel action="shipping.origin" /></div>
         <FieldLabel label="CEP de onde os pedidos saem" hint={s.originZip ? undefined : "Pendente — sem ele o Melhor Envio não cota."}><Input name="originZip" defaultValue={s.originZip ?? ""} inputMode="numeric" placeholder="00000-000" /></FieldLabel>
         <FieldLabel label="Endereço para retirada na loja" hint="Deixe vazio para não oferecer retirada." className="md:col-span-2"><Textarea name="pickupAddress" rows={2} defaultValue={s.pickupAddress} /></FieldLabel>
+        <div className="md:col-span-2"><StepUpField stepUp={su} id="su-origem" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
       </form>
     </Section>
@@ -39,6 +43,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <FieldLabel label="Nome mostrado ao cliente"><Input name="displayName" defaultValue={s.table.displayName} required /></FieldLabel>
         <FieldLabel label="Frete grátis acima de (R$)" hint="Vazio = sem frete grátis. Só vale se preenchido."><Input name="freeAbove" inputMode="decimal" defaultValue={s.table.freeAboveCents ? (s.table.freeAboveCents / 100).toFixed(2).replace(".", ",") : ""} /></FieldLabel>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={s.table.isActive} className="h-4 w-4" /> Usar esta tabela no checkout</label>
+        <div className="md:col-span-3"><StepUpField stepUp={su} id="su-tabela" /></div>
         <div className="md:col-span-3"><Button type="submit" variant="secondary">Salvar opções</Button></div>
       </form>
       <DataTable caption="Faixas de frete">
@@ -48,7 +53,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
           <TD label="Peso até">{(r.maxWeightGrams / 1000).toLocaleString("pt-BR")} kg</TD>
           <TD label="Valor">{r.priceCents === 0 ? <Badge tone="info">Grátis nesta faixa</Badge> : formatBRL(r.priceCents)}</TD>
           <TD label="Prazo">{r.etaDays != null ? `${r.etaDays} dia(s) úteis` : "—"}</TD>
-          <TD label="Ações"><form action={removeRuleAction}><input type="hidden" name="index" value={i} /><ConfirmButton message={`Remover a faixa ${cep(r.zipFrom)} a ${cep(r.zipTo)}?`}>Remover</ConfirmButton></form></TD>
+          <TD label="Ações"><form action={removeRuleAction} className="flex items-center gap-1"><input type="hidden" name="index" value={i} /><StepUpField stepUp={su} id={`su-faixa-${i}`} compact /><ConfirmButton message={`Remover a faixa ${cep(r.zipFrom)} a ${cep(r.zipTo)}?`}>Remover</ConfirmButton></form></TD>
         </TR>))}</TBody>
       </DataTable>
       {s.table.rules.length === 0 && <EmptyState title="Nenhuma faixa cadastrada" description="Cadastre ao menos uma faixa para oferecer entrega com sua tabela." />}
@@ -59,6 +64,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         <FieldLabel label="Peso até (kg)"><Input name="maxWeightKg" required inputMode="decimal" /></FieldLabel>
         <FieldLabel label="Valor (R$)" hint="0 = grátis nesta faixa, de propósito."><Input name="price" required inputMode="decimal" /></FieldLabel>
         <FieldLabel label="Prazo (dias úteis)"><Input name="etaDays" type="number" min={0} /></FieldLabel>
+        <div className="sm:col-span-2 lg:col-span-5"><StepUpField stepUp={su} id="su-nova-faixa" /></div>
         <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" variant="secondary">Adicionar faixa</Button></div>
       </form>
     </Section>

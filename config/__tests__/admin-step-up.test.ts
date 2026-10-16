@@ -16,6 +16,8 @@ const ADMIN = join("src", "app", "(admin)", "admin");
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const read = (p: string) => readFileSync(p, "utf8");
 const STEP_UP_KEYS = Object.entries(ADMIN_ACTIONS).filter(([, d]) => (d as { stepUp?: boolean }).stepUp === true).map(([k]) => k).sort();
+/** Sem comentários (um `requireStepUp(` comentado não conta — revisão do #69, P-9). */
+const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/.*$/gm, "$1");
 
 /** Corpo de uma action exportada: do `export` dela até o próximo `export` do arquivo. */
 function actionBody(file: string, name: string) {
@@ -34,24 +36,85 @@ describe("reautenticação nas ações críticas", () => {
   it("as chaves com reautenticação são exatamente as do documento", () => {
     expect(STEP_UP_KEYS).toEqual([
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
-      "cancellation.refund", "customer.unlock_codes", "promotion.publish", "promotion.resume", "promotion.update_live",
-      "refund.confirm_manual", "refund.execute", "refund.return", "store.company",
+      "cancellation.refund", "customer.unlock_codes",
+      "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
+      "promotion.publish", "promotion.resume", "promotion.update_live",
+      "quote.convert", "quote.send", "quote.send_offline",                                   // P-2
+      "refund.confirm_manual", "refund.execute", "refund.return",
+      "shipping.free_above", "shipping.origin", "shipping.table",                            // P-2 e P-11
+      "store.company", "store.policy",                                                       // P-11
     ]);
   });
 
   it("as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
-      "atendimento/codigos/unlockCodesAction", "empresa/saveCompanyAction",
+      "atendimento/codigos/unlockCodesAction", "empresa/saveCompanyAction", "empresa/savePolicyAction",
+      "frete/addRuleAction", "frete/removeRuleAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
+      "orcamentos/convertAction", "orcamentos/statusAction",
       "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
+      "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction", "produtos/setOfferPriceAction",
       "promocoes/resumePromotionAction", "promocoes/savePromotionAction",
       "seguranca/regenerateRecoveryCodesAction", "seguranca/startMfaChangeAction",
       "usuarios/createUserAction", "usuarios/resetMfaAction", "usuarios/resetPasswordAction", "usuarios/revokeAllSessionsAction", "usuarios/setActiveAction", "usuarios/setRolesAction",
     ]);
   });
 
-  it("toda action ligada a uma chave com reautenticação chama requireStepUp", () => {
-    const faltando = stepUpActions().filter(({ dir, name }) => !/\brequireStepUp\(/.test(actionBody(join(ADMIN, ...dir.split("/"), "actions.ts"), name)));
-    expect(faltando.map((a) => a.id), "actions críticas sem requireStepUp").toEqual([]);
+  it("toda action ligada a uma chave com reautenticação chama requireStepUp com a CHAVE escrita (permissão antes do código; comentário não conta)", () => {
+    const faltando = stepUpActions().filter(({ dir, name, id }) => {
+      const body = code(actionBody(join(ADMIN, ...dir.split("/"), "actions.ts"), name));
+      const keys = (ACTION_IMPACT[id as keyof typeof ACTION_IMPACT] as readonly string[]).filter((k) => STEP_UP_KEYS.includes(k));
+      const calls = [...body.matchAll(/\bawait requireStepUp\(([^;]*)\)/g)].map((m) => m[1]);
+      return !calls.some((args) => keys.some((k) => args.includes(`"${k}"`)));
+    });
+    expect(faltando.map((a) => a.id), "actions críticas sem `await requireStepUp(…, \"<chave>\")`").toEqual([]);
+  });
+
+  /** Onde a reautenticação não é a 1ª espera da action, o motivo fica escrito (revisão do #69, P-9). */
+  const STEP_UP_NOT_FIRST: Record<string, string> = {
+    "pos-venda/executeCancellationAction": "estorno decidido DEPOIS do plano travado no banco: o serviço chama a reautenticação antes de qualquer efeito; cancelamento não pago não pede (B-8)",
+  };
+  it("a reautenticação é a PRIMEIRA espera da action (antes de qualquer serviço), salvo as exceções com motivo", () => {
+    const fora = stepUpActions().filter(({ dir, name, id }) => {
+      if (STEP_UP_NOT_FIRST[id]) return false;
+      const body = code(actionBody(join(ADMIN, ...dir.split("/"), "actions.ts"), name));
+      const cb = body.indexOf("runAdminAction(async");
+      const first = /\bawait\s+([\w.]+)\(/.exec(body.slice(cb < 0 ? 0 : cb + "runAdminAction(async".length));
+      return first?.[1] !== "requireStepUp";
+    });
+    expect(fora.map((a) => a.id), "actions em que algo roda antes da reautenticação").toEqual([]);
+    for (const [id, motivo] of Object.entries(STEP_UP_NOT_FIRST)) expect(motivo.length, id).toBeGreaterThan(20);
+  });
+
+  it("chave financeira, de acesso, da loja ou de cliente SEM reautenticação tem o motivo escrito (`stepUpExempt`)", () => {
+    const semMotivo = Object.entries(ADMIN_ACTIONS as Record<string, { cls: string; stepUp?: true; stepUpExempt?: string }>)
+      .filter(([k, d]) => !d.stepUp && (d.cls === "financial" || /^(access|store|customer)\./.test(k)))
+      .filter(([, d]) => !d.stepUpExempt || d.stepUpExempt.trim().length < 15)
+      .map(([k]) => k);
+    expect(semMotivo, "chaves sensíveis sem `stepUp` e sem `stepUpExempt`").toEqual([]);
+  });
+
+  it("POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp)", () => {
+    const screens = [...walk(ADMIN), ...walk(join("src", "components", "admin"))].filter((f) => f.endsWith(".tsx"));
+    const semCampo: string[] = [];
+    // só as actions em que TODA chave pede o código; as mistas (ex.: status do orçamento — só "enviar" pede) ficam com a checagem por arquivo
+    const always = stepUpActions().filter(({ id }) => (ACTION_IMPACT[id as keyof typeof ACTION_IMPACT] as readonly string[]).every((k) => STEP_UP_KEYS.includes(k)));
+    expect(always.length).toBeGreaterThan(15);
+    for (const { name } of always) {
+      for (const f of screens) {
+        const src = code(read(f));
+        for (const m of src.matchAll(new RegExp(`\\baction=\\{${name}\\}`, "g"))) {
+          const start = src.lastIndexOf("<", m.index);
+          const tag = /^<([\w.]+)/.exec(src.slice(start))?.[1] ?? "";
+          // o elemento inteiro: até o fechamento dele (`</form>`, `</OpsAction>`…) — ou só a tag, se ela se fecha sozinha (`<X … />`)
+          const close = src.indexOf("/>", m.index); const nextOpen = src.indexOf("<", m.index + 1);
+          const selfClosing = close >= 0 && (nextOpen < 0 || close < nextOpen);
+          const end = selfClosing ? close + 2 : src.indexOf(`</${tag}>`, m.index);
+          const scope = src.slice(start, end < 0 ? undefined : end);
+          if (!/<StepUpField\b/.test(scope) && !/\bstepUp=\{/.test(scope)) semCampo.push(`${f.split(sep).slice(-3).join("/")} → ${name}`);
+        }
+      }
+    }
+    expect(semCampo, "formulários de ação crítica sem o campo do código").toEqual([]);
   });
 
   it("toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário)", () => {
