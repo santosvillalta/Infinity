@@ -1,0 +1,108 @@
+# DEPOIS (código e282a1b): suítes de banco que enviam e-mail ou leem o código do e-mail (banco de teste próprio, um arquivo por vez, --testTimeout=30000 --hookTimeout=60000)
+# Inclui as 4 suítes que falharam antes da correção do envio do código (quote-admin-flow 5, r104 1, sec01-quote-access 3, quote-email-lookup 1: ver before-timing.log)
+
+
+=== tests/db/quote-admin-flow.test.ts ===
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+
+=== tests/db/r104-account-guest-data.test.ts ===
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+=== tests/db/sec01-quote-access.test.ts ===
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+
+=== tests/db/quote-email-lookup.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+=== tests/db/sec01-review.test.ts ===
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+
+=== tests/db/r88-unlock-panel.test.ts ===
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+
+=== tests/db/customer-account.test.ts ===
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+
+=== tests/db/google-sign-in.test.ts ===
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+
+=== tests/db/r87-delta-review.test.ts ===
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+
+=== tests/db/r88-code-attempt-cap.test.ts ===
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+
+=== tests/db/r99-signup-login-enumeration.test.ts ===
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+
+=== tests/db/orders.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+=== tests/db/stage26-support.test.ts ===
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+
+=== tests/db/stage26a-support.test.ts ===
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+
+=== tests/db/stage26-route.test.ts ===
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+
+=== tests/db/b10-quote-ready-notice.test.ts ===
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+=== tests/db/after-sales.test.ts ===
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+
+=== tests/db/r103-withdraw-in-transit.test.ts ===
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+
+=== tests/db/r87-guest-orders.test.ts ===
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+
+=== tests/db/refund-stock.test.ts ===
+ Test Files  1 passed (1)
+      Tests  8 passed (8)   (linha de resumo conferida à parte: o filtro da rodada a cortou)
+
+=== tests/db/password-change.test.ts ===
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+
+=== tests/db/payments.test.ts ===
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+
+=== tests/db/quote-review-fixes.test.ts ===
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+=== tests/db/r71-order-access.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+=== tests/db/checkout.test.ts ===
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+
+=== tests/db/hardening.test.ts ===
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+FIM
