@@ -14,16 +14,16 @@
 | Cookies da sessão | Auth.js (httpOnly; `__Secure-` com HTTPS) | ok com `AUTH_URL` HTTPS |
 | CSRF | Origin×Host das Server Actions (Next) + Origin nas rotas `POST` | ok |
 | Session fixation | JWT emitido no login | ok |
-| Revogação | Troca de senha e desativação derrubam sessão (revalida no banco a cada requisição) | parcial → **POST-LAUNCH**: "sair de todos", `sessionsValidAfter`, lista de dispositivos |
+| Revogação | **B1**: sessão no servidor (`admin_sessions`, R-121 corrigido); troca/redefinição de senha, desativação e 2FA revogam; "Sair" revoga; lista de sessões e "encerrar as outras" em Segurança; 30 min parada / 8 h | feito; "derrubar TODAS as sessões do painel" no B3 |
 | Mudança de papel | Efeito imediato; último admin protegido; auditado | falta step-up → **POST-LAUNCH** |
 | Mudança de e-mail de staff | Não existe (superfície ausente) | ok — quando existir: confirmação no e-mail antigo + step-up |
-| **MFA obrigatório para admins** | Não existe | **PRODUCTION BLOCKER para Fase 3 (público)**; aceitável na Fase 1–2 com poucos admins e R-01 configurado |
+| **MFA obrigatório para admins** | **B1 (15/10/2026, `R-02_2FA_PAINEL.md`)**: TOTP obrigatório para Administrador, trava `ADMIN_MFA` na prontidão | feito no código; ativação pelos administradores antes da produção |
 | Cookie de dispositivo assinado (OWASP) contra DoS de bloqueio (R-34) | Não existe | POST-LAUNCH (antes, se houver ataque sustentado); não usar IP como identidade |
 | WebAuthn/passkeys + 2ª chave reserva | Não existe | POST-LAUNCH (preferido ao TOTP como fator principal) |
-| TOTP | Não existe | Fase 3 (fator mínimo viável) |
-| Recovery codes offline | Não existe | Fase 3 (junto com MFA) — o dono não pode depender só do e-mail |
-| Break-glass | Não existe | Fase 3: procedimento documentado (acesso ao banco + `scripts` com auditoria), guardado offline |
-| Step-up auth (papéis, estorno alto, config de pagamento) | Não existe | POST-LAUNCH |
+| TOTP | **B1**: RFC 6238 sem dependência nova, anti-repetição, bloqueio progressivo no banco | feito |
+| Recovery codes offline | **B1**: 10 códigos de uso único (argon2) | feito |
+| Break-glass | **B1**: `pnpm ops:admin-reset-2fa` (acesso ao banco, auditado); procedimento completo no plano de emergência (B3) | feito (script); B3 documenta |
+| Step-up auth (papéis, estorno alto, config de pagamento) | **B1**: reautenticação (código de novo, vale 5 min) em estorno, promoção, Empresa/WhatsApp, liberar códigos, usuários e papéis — `stepUp` em `config/admin-actions.ts` | feito |
 
 ## 2. Rede / cabeçalhos
 - IP de cliente (painel): `lib/client-ip.ts` com política explícita `CLIENT_IP_SOURCE`/`TRUSTED_PROXY_HOPS` — **feito em 26C.1**; falta configurar no deploy e fechar o origin (Fase 1). Loja: **feito no PR #25** (R-33/R-57) — todos os limitadores da loja e o login do painel usam `rateLimitIpKey`, com o balde `ip-indisponivel` para IP desconhecido; sem política, ver R-52.

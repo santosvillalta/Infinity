@@ -1,0 +1,214 @@
+# R-02 — verificação em duas etapas no painel (2FA), sessão com prazo e reautenticação
+
+> [Índice da documentação](../README.md) › **Segurança**
+
+> Pedido do dono (15/10/2026): "segurança tanto interna como externa deve ser um dos focos da loja" e "não deve ser possível,
+> caso uma pessoa pegue o painel do admin, que essa pessoa tenha acesso à conta do Mercado Pago". Item **B1** da fila da
+> coordenação. Branch `claude/admin-2fa`, base `main` `2f7b49b`. Documento escrito **antes** do código (rito completo: acesso
+> e dados pessoais). Riscos: R-02 (este), R-121 (achado ao desenhar — §3).
+
+## 1. Em uma frase (para o dono)
+Entrar no painel passa a pedir **senha + um código de 6 dígitos do celular** (aplicativo autenticador, como o Google
+Authenticator). Ações que mexem em dinheiro ou em acesso pedem o código **de novo**. Login em aparelho novo manda **e-mail**.
+A sessão do painel **expira** sozinha (30 minutos parada ou 8 horas no total).
+
+**Mercado Pago:** a chave de acesso (`MP_ACCESS_TOKEN`) fica só no ambiente do servidor — não existe campo, tela, registro de
+log, coluna no banco nem backup com ela (conferido por leitura em 15/10). Quem entra no painel **não vê nem troca** a conta do
+Mercado Pago. Este item fecha o outro lado: fica muito mais difícil alguém entrar no painel com uma senha roubada.
+
+## 2. O que muda
+
+| Tema | Como fica |
+|---|---|
+| **Login** | 1º passo: e-mail e senha (com os limites que já existem, R-01). 2º passo: código de 6 dígitos do aplicativo (ou um código de recuperação). A sessão só nasce depois dos dois. |
+| **Obrigatório para administrador** | Papel **Administrador** sem 2FA ativo entra só na tela de ativação: **nenhuma permissão** até ativar (como a senha provisória hoje). Os outros papéis podem ativar quando quiserem — e precisam ter ativado para fazer as ações críticas (§2.1). |
+| **Ativação** | Tela **Segurança → Ativar verificação em duas etapas**: QR code (gerado no próprio servidor — o segredo nunca vai para serviço de fora) e a chave em texto; confirma com um código; mostra **10 códigos de recuperação uma única vez**. |
+| **Códigos de recuperação** | 10 códigos `xxxxx-xxxxx`, uso único, guardados só como hash (argon2). Servem se o celular sumir. "Gerar novos" invalida os antigos (pede reautenticação). Usar um código manda e-mail. |
+| **Aparelho novo** | Cookie de aparelho (aleatório, `httpOnly`) + tabela. Login completo num navegador que ainda não era conhecido para aquela conta → e-mail para a própria pessoa **e para todos os administradores ativos** (o dono é administrador): quando, navegador/sistema, IP (só com a política de IP confiável), e o que fazer se não foi ela. |
+| **Sessão com prazo** | Sessão guardada no servidor (`admin_sessions`): vence com **30 min sem uso** ou **8 h** desde o login, o que vier primeiro. "Sair" encerra a sessão no servidor. Troca/redefinição de senha, desativação e redefinição do 2FA **encerram todas as sessões** da pessoa. |
+| **Reautenticação** | Ações críticas pedem o código do aplicativo de novo; vale por **5 minutos** naquela sessão (várias ações seguidas não pedem o celular a cada clique). O login com código conta como reautenticação. |
+| **Sessões e aparelhos** | Tela **Segurança** lista as sessões abertas da própria conta, com "Encerrar" e "Encerrar todas as outras". |
+| **Redefinir o 2FA de outra pessoa** | Administrador, na tela **Usuários**, com reautenticação: apaga o 2FA e os códigos da pessoa, encerra as sessões dela e manda e-mail; ela ativa de novo no próximo login. |
+| **Emergência (break-glass)** | Se o único administrador perder o celular **e** os códigos: `pnpm ops:admin-reset-2fa --email … --by "nome"` no servidor (precisa de acesso ao banco), auditado. Entra no plano de emergência (B3). |
+| **Prontidão** | Nova trava `ADMIN_MFA`: produção BLOQUEADA enquanto houver administrador ativo sem 2FA. |
+
+### 2.1 Ações que pedem reautenticação
+Marcadas no catálogo único `config/admin-actions.ts` (`stepUp: true`) — o painel de impacto mostra "Pede o código do
+aplicativo" e um teste estático exige que toda server action ligada a essas chaves chame `requireStepUp`.
+
+| Pedido do dono | Chaves (`ADMIN_ACTIONS`) | Server actions |
+|---|---|---|
+| Estorno | `refund.execute`, `refund.return`, `refund.confirm_manual`, `cancellation.refund` | `pedidos/refundAction`, `pos-venda/refundAction`, `pos-venda/confirmManualRefundAction`, `pos-venda/executeCancellationAction` (inteira: o cancelamento sem dinheiro também pede — lado seguro) |
+| Preço em massa | `promotion.publish`, `promotion.update_live`, `promotion.resume` (a promoção muda o preço de muitos produtos de uma vez; não existe outro editor em massa) | `promocoes/savePromotionAction` (inteira, inclusive rascunho — lado seguro), `promocoes/resumePromotionAction` |
+| Dados da Empresa e WhatsApp | `store.company` (o WhatsApp é campo da Empresa) | `empresa/saveCompanyAction` (o aviso de venda do PR #64, `store.owner_notices`, entra quando o #64 for incorporado) |
+| Liberar códigos | `customer.unlock_codes` | `atendimento/codigos/unlockCodesAction` |
+| Usuários e papéis | `access.user_create`, `access.password_reset`, `access.roles`, `access.deactivate`, `access.reactivate`, `access.mfa_reset` (novo) | `usuarios/*` |
+| A própria segurança | `access.recovery_regenerate`, `access.mfa_change` (novos) | `seguranca/*` (trocar de celular e gerar novos códigos) |
+
+Não pedem (fora da lista do dono; ficam como estão): preço de uma opção (`price.set`), estoque, pedido, frete, políticas,
+integração do Mercado Livre. Ampliar a lista = acrescentar `stepUp: true` na chave + `requireStepUp` na action (o teste guia).
+
+## 3. Achado ao desenhar — R-121 (HIGH): a sessão antiga voltava a valer depois da troca de senha
+A regra atual "sessão emitida antes da troca de senha é recusada" compara `passwordChangedAt` com o `iat` do JWT
+(`loadSessionUser`). Mas o Auth.js **reemite o JWT a cada requisição** que passa pelo middleware (renova o prazo) e, ao
+reemitir, grava um `iat` **novo** (`@auth/core/jwt.js`: `encode` → `setIssuedAt()`; `lib/actions/session.js` reemite sempre;
+o middleware do `next-auth` repassa o `set-cookie`). Resultado: depois da troca, a 1ª requisição da sessão antiga é barrada,
+mas a resposta já leva um cookie com `iat` posterior à troca — na 2ª requisição a sessão antiga passa. Quem roubou a sessão
+continua dentro mesmo depois de o dono trocar a senha.
+- **Prova antes da correção:** `tests/e2e/admin-sessao.spec.ts` (sessão A aberta; a mesma pessoa troca a senha na sessão B;
+  a sessão A abre `/admin/pedidos` e depois `/admin`) — falha antes (o painel aparece), passa depois.
+- **Correção:** sessão no servidor (`admin_sessions`, §4.1). O JWT carrega só o id da sessão (`sid`), que não muda na
+  reemissão; troca de senha **revoga** as sessões no banco. O `iat` deixa de ser a barreira.
+
+## 4. Desenho técnico
+
+### 4.1 Sessão no servidor (`admin_sessions`)
+- Linha criada no fim do login (todos os fatores conferidos) com um **bilhete** de uso único (32 bytes aleatórios; no banco só
+  o SHA-256; vale 2 min). O `authorize` do Auth.js aceita **só** o bilhete: consome numa única instrução
+  (`UPDATE … SET activated_at = now(), ticket_hash = NULL WHERE ticket_hash = $1 AND activated_at IS NULL AND
+  revoked_at IS NULL AND ticket_expires_at > now() RETURNING …`) e devolve `{ id, sid }`. O endpoint público do Auth.js
+  (`/api/auth/callback/credentials`) deixa de aceitar e-mail e senha — sem bilhete, nada.
+- O bilhete nunca sai do servidor: é criado e consumido dentro da mesma server action (`signIn("credentials", { ticket })`).
+- `resolveAdminSession(id, sid)` (usado por `currentUser()` e pelo middleware — teste estático garante): recusa sessão
+  inexistente, de outra pessoa, não ativada, revogada, vencida (8 h) ou parada há mais de 30 min (marca `revoked_at`,
+  motivo `idle`/`expired`). Atualiza `last_seen_at` no máximo 1 vez por minuto (UPDATE condicional). Depois relê usuário e
+  permissões com o `loadSessionUser` de sempre (fonte única) e acrescenta `sessionId`, `stepUpAt`, `mfaEnabled`,
+  `mustEnrollMfa`.
+- JWT sem `sid` (emitido antes deste deploy) → recusado: **todo mundo entra de novo depois do deploy** (intencional).
+- Revogação: "Sair" (a própria), "Encerrar"/"Encerrar todas as outras" (Segurança), troca de senha, redefinição de senha,
+  desativação, redefinição do 2FA e ativação do 2FA (as outras sessões da pessoa, que eram só com senha). O comando
+  "derrubar TODAS as sessões do painel" fica para o B3 (plano de emergência), sobre esta mesma tabela.
+
+### 4.2 Login em dois passos
+1. `signInAction` (e-mail + senha) → `beginAdminLogin`: confere a senha pelo `loginWithCredentials` de sempre (limites R-01,
+   mesma resposta para conta inexistente). Se a pessoa **tem 2FA**: cria um **desafio** (`admin_login_challenges`: token
+   aleatório, só o hash no banco, vale 5 min, até 5 tentativas, uso único) num cookie `httpOnly`/`SameSite=Strict`/`path=/admin`
+   e manda para `/admin/login/codigo`. Se **não tem 2FA**: segue direto para o bilhete (o administrador cai na ativação).
+2. `verifyLoginCodeAction` (código) → `completeAdminLogin`: confere desafio (não vencido, não usado, tentativas < 5) e o código
+   (TOTP **ou** código de recuperação, pelo formato); na mesma transação consome o desafio, cria a sessão com `mfa = true` e
+   `step_up_at = agora`, registra o aparelho e enfileira o e-mail de aparelho novo. Depois o `signIn` com o bilhete.
+
+### 4.3 TOTP (RFC 6238) sem dependência nova
+- `node:crypto`: HMAC-SHA1, 6 dígitos, passo de 30 s, **janela ±1 passo** (relógio do celular até ~30 s adiantado/atrasado).
+  Segredo de 160 bits (RFC 4226 §4), base32. Testado com os vetores do RFC 6238 (apêndice B).
+- **Anti-repetição:** `users.totp_last_step` — o código só vale se o passo for **maior** que o último aceito, gravado num
+  UPDATE condicional (`… WHERE totp_last_step IS NULL OR totp_last_step < $passo`). Dois envios do mesmo código (clique duplo,
+  duas abas, atacante que viu o código) → só um passa.
+- **Segredo cifrado** com `APP_ENCRYPTION_KEY` (AES-256-GCM, `lib/crypto.ts`, o mesmo dos tokens de integração). Trocar a chave
+  (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (hash argon2, não depende da chave) e ativa
+  de novo. Isso vai para o plano de emergência (B3).
+- Comparação em tempo constante (`timingSafeEqual`).
+- **QR code** gerado no servidor por um codificador próprio (`src/lib/qr.ts`, modo byte, correção M) → SVG. Nada de serviço
+  externo de QR (vazaria o segredo). A chave em texto aparece junto (para digitar, se a câmera não ler).
+
+### 4.4 Bloqueio progressivo e alerta
+- Erro de código (login, reautenticação ou ativação) conta em `users.mfa_failed_count` (persistente — não some com reinício,
+  diferente dos limites em memória). A cada **5 erros seguidos**, bloqueio do 2º fator por 15 min, dobrando a cada novo bloco
+  (15 → 30 → 60 min … teto 24 h). Acerto zera.
+- Errar o código depois de acertar a senha é sinal de **senha vazada**: ao bloquear, e-mail para a pessoa e para os
+  administradores ("alguém acertou a senha e errou o código; troque a senha").
+- Conta: com 5 tentativas por bloco e o bloco dobrando, chutar 1 entre ~333 mil (3 códigos válidos por janela) fica
+  inviável (dezenas de tentativas por dia, no máximo).
+
+### 4.5 Aparelho novo
+- Cookie `adm_device` (32 bytes aleatórios, `httpOnly`, `Secure` com HTTPS, `SameSite=Lax`, `path=/admin`, 1 ano) identifica o
+  **navegador**; `admin_devices` guarda (pessoa, hash do token). Navegador conhecido de A e novo para B → e-mail só para B.
+- O cookie **não autentica nada** — só decide o aviso. Quem copiar o cookie evita o e-mail, mas continua precisando de senha +
+  código. Limpar os cookies = "aparelho novo" de novo (aviso a mais, nunca a menos).
+- E-mail pela fila de entregas existente (`notification_deliveries`: chave de evento única, tentativas, job
+  `retry-notifications`): uma entrega por destinatário (`admin.new_device:<aparelho>:<destinatário>`), destinatário resolvido
+  na hora do envio (só usuários ativos). Nada de e-mail, IP ou navegador gravado na fila (regra da fila).
+- Os outros avisos de segurança usam o mesmo caminho: 2FA bloqueado, código de recuperação usado, 2FA redefinido por outra
+  pessoa.
+
+### 4.6 Reautenticação (step-up)
+- `requireStepUp(user, formData)` na server action, **antes** do serviço: sessão com `step_up_at` há menos de 5 min → segue;
+  senão exige o campo `stepUpCode` (TOTP válido, com anti-repetição e bloqueio) e grava `step_up_at = agora` na sessão.
+  Sem 2FA ativo → recusa com "Ative a verificação em duas etapas (Segurança) para fazer esta ação".
+- Componente único `<StepUpField>` nos formulários dessas ações: campo obrigatório quando a confirmação venceu ou vence em
+  menos de 90 s; senão aparece como "confirmado há pouco — não precisa do código".
+- Por que na action e não no serviço: os serviços são chamados por testes e por fluxos internos sem sessão; as únicas portas
+  humanas são as server actions do painel (não há rota de API do painel que mude dados — conferido). O teste estático
+  (`config/__tests__/admin-step-up.test.ts`) garante a cobertura: toda action ligada a uma chave `stepUp` chama
+  `requireStepUp`, e toda tela que usa essas actions tem o `<StepUpField>`.
+
+### 4.7 Ativação obrigatória do administrador
+- `mustEnrollMfa` = papel Administrador e sem 2FA ativo → permissões vazias (todo serviço barra, qualquer rota) e o layout
+  leva para `/admin/seguranca/ativar`. Invariante de defesa: pessoa **com** 2FA numa sessão aberta **sem** 2º fator →
+  sessão recusada.
+- Janela de risco do 1º acesso (alguém com a senha ativar antes do dono): a trava `ADMIN_MFA` bloqueia a produção até todos os
+  administradores ativarem; o login dispara o e-mail de aparelho novo; a ativação é auditada. Recomendação no manual: ativar
+  logo depois do deploy.
+
+## 5. Dados (migration `20261028180000_admin_mfa`, só aditiva)
+- `users`: `totp_secret` (bytea, cifrado), `totp_enabled_at`, `totp_last_step` (bigint), `totp_pending_secret` (bytea,
+  cifrado; ativação em andamento, vale 15 min), `totp_pending_at`, `mfa_failed_count` (int, padrão 0), `mfa_locked_until`.
+- `admin_sessions`, `admin_login_challenges`, `admin_devices`, `admin_recovery_codes` (índices únicos nos hashes; FK para
+  `users`; CHECKs de coerência: sessão ativada não tem bilhete; código usado tem data).
+- Nada apagado nem renomeado. Nenhum dado pessoal novo além do navegador resumido ("Chrome no Windows") e do IP **confiável**
+  (ou nulo) da sessão, para a lista de sessões e o aviso — mesma política de IP da auditoria (R-33/R-82).
+
+## 6. Cenários de falha
+
+| Cenário | O que acontece |
+|---|---|
+| Senha vazada | Sem o código, não entra. Errar o código bloqueia e manda e-mail (§4.4). |
+| Código visto por alguém (ombro, print) | Vale uma vez só (anti-repetição) e no máximo ~90 s. |
+| Clique duplo / duas abas / concorrência no código | UPDATE condicional do passo e do desafio: só um envio passa; o outro recebe "código já usado — espere o próximo". |
+| Resposta perdida no login | O bilhete só é consumido pelo Auth.js; se a resposta se perder, a pessoa repete o login (desafio novo). Nunca duas sessões pelo mesmo bilhete. |
+| Relógio do celular errado | Até ±30 s aceito. Mais que isso: a tela diz para acertar a hora automática do celular, ou usar um código de recuperação. |
+| Celular perdido | Código de recuperação → entra → "Trocar de celular" e "Gerar novos códigos". E-mail avisa o uso do código. |
+| Celular e códigos perdidos | Outro administrador redefine (Usuários). Único administrador: script break-glass no servidor (§2), auditado. |
+| `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → código de recuperação → ativar de novo. Documentado no plano de emergência. |
+| E-mail fora do ar / não configurado | O login não depende do e-mail. A entrega fica `failed` com código e o job tenta de novo (mesma fila do atendimento). |
+| Banco cai no meio do login | Tudo do 2º passo numa transação: ou cria sessão + consome desafio + registra aparelho, ou nada. |
+| Sessão roubada (cookie) | Ações críticas pedem o código; a sessão vence com 30 min parada; "Encerrar" e troca de senha derrubam no servidor (R-121 corrigido). |
+| Desafio roubado (cookie do 2º passo) | Sozinho não serve: falta o código; vale 5 min e 5 tentativas; amarrado à pessoa. |
+| Alguém tenta o endpoint do Auth.js direto | Sem bilhete válido, `authorize` devolve nulo. Bilhete: 256 bits, 2 min, uso único, nunca enviado ao navegador. |
+| Atacante bloqueia o 2FA do dono de propósito | Precisa da senha certa (aí o e-mail avisa para trocar). Bloqueio máximo de 24 h; outro administrador ou o break-glass resolvem. |
+| Administrador mal-intencionado redefine o 2FA do dono | Exige reautenticação, fica na auditoria e manda e-mail ao dono e aos administradores. A redefinição só zera o 2FA e encerra as sessões da pessoa — não dá acesso a ninguém; a própria pessoa ativa de novo no próximo login. Ninguém redefine o próprio 2FA pela tela de Usuários (usa Segurança, com reautenticação). |
+| Acesso de outra pessoa às sessões | A lista e o "Encerrar" só mostram e mexem nas sessões **da própria conta** (o id vem da sessão, nunca do formulário sem conferência). |
+| Navegador compartilhado por duas pessoas | Cada pessoa tem o seu registro de aparelho; aviso para cada uma na 1ª vez. |
+
+## 7. Impacto
+- **Todos entram de novo** depois do deploy (sessões antigas sem `sid`). **Administradores ativam o 2FA** no 1º acesso.
+- Financeiro, Estoque e Atendimento: entram como hoje; para estorno, promoção, liberar códigos etc. precisam ativar o 2FA.
+- E2E: um ajudante único de login (`tests/e2e/helpers/staff-login.ts`) faz o 2º passo com o segredo de TESTE do admin
+  (`scripts/e2e/accounts.ts`) e reaproveita a sessão entre specs (o mesmo código não vale duas vezes); o preparo do banco de
+  E2E ativa o 2FA do admin de teste. Specs que fazem ações críticas preenchem o código pelo mesmo ajudante.
+- Telas novas/alteradas (capturas para o "sim" do dono): login (2º passo), ativação (QR + chave + códigos), Segurança
+  (sessões), campo de reautenticação nas ações críticas, coluna de 2FA em Usuários; e-mail de aparelho novo (e os outros
+  avisos de segurança).
+- Conflitos previstos: `templates.ts` (`footer?` igual ao do #62), `deliveries.service.ts` (mesma linha de despacho do #64),
+  `admin-actions.ts`/`admin-action-impact.ts` (entradas novas), `RISK_REGISTER.md`, `ops.test.ts` (trava `ADMIN_MFA`; o #67
+  mexe no mesmo teste).
+
+## 8. Rollback
+- **Código:** reverter o PR. A migration é **só aditiva** — com o código antigo, tabelas e colunas novas ficam sem uso e nada
+  quebra; sessões emitidas pelo código novo continuam válidas no antigo (ele ignora o `sid`). Não precisa desfazer a migration.
+- **Desfazer o banco (só se necessário):** `DROP TABLE admin_recovery_codes, admin_devices, admin_login_challenges,
+  admin_sessions;` e `ALTER TABLE users DROP COLUMN totp_secret, …` (lista em §5) — apaga os 2FA ativados (todos ativariam de
+  novo). Script no comentário do fim da migration.
+- **Emergência sem reverter:** break-glass por pessoa (`ops:admin-reset-2fa`).
+- **Atenção:** reverter reabre o R-121 (sessão antiga revive) e o R-02. Só com motivo forte.
+
+## 9. Testes (antes → depois) — `docs/evidence/admin-2fa/`
+- **Puro:** TOTP com os vetores do RFC 6238; janela ±1; base32; formato e normalização do código de recuperação; QR (estrutura:
+  padrões de posição, formato, tamanho por versão) + leitura do QR por decodificador externo (evidência); prazos da sessão;
+  regra do bloqueio progressivo; texto dos e-mails (sem segredo, sem token).
+- **Banco:** login sem 2FA (admin → `mustEnrollMfa`, sem permissões); login com 2FA (sem código não há bilhete; código certo →
+  sessão; errado → contagem; 5 erros → bloqueio + e-mail; repetição do mesmo código → recusada; 2 envios simultâneos → 1);
+  recuperação (uso único, concorrência); bilhete (uso único, vencido, revogado); sessão (parada 30 min, 8 h, revogada, de outra
+  pessoa, sem `sid`); troca/redefinição de senha e desativação revogam; ativação (código certo, errado, pendente vencida,
+  revoga as outras sessões, gera 10 códigos); reautenticação (fresca, vencida, sem 2FA, código errado); aparelho novo (e-mail
+  para a pessoa e os administradores, uma vez; navegador conhecido não manda; compartilhado); redefinição por administrador;
+  break-glass; trava `ADMIN_MFA`.
+- **Estático:** cobertura do `requireStepUp` e do `<StepUpField>`; `currentUser`/middleware usam `resolveAdminSession`;
+  `authorize` só aceita bilhete.
+- **E2E:** `admin-sessao.spec.ts` (R-121, antes/depois) e `admin-2fa.spec.ts` (ativação obrigatória, login com código, código
+  errado, recuperação, reautenticação, aparelho novo no outbox de e-mail); suíte inteira com o ajudante novo.
+
+## 10. Riscos residuais (registrados)
+- Limites de login continuam em memória (R-13): com várias instâncias, por instância. O bloqueio do 2FA é no banco.
+- Passkeys/WebAuthn (melhor que TOTP contra phishing em tempo real) ficam para depois do lançamento.
+- O 1º acesso do administrador depende só da senha até ativar (§4.7), mitigado pela trava `ADMIN_MFA` e pelo e-mail.
