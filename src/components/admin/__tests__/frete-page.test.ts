@@ -30,7 +30,8 @@ describe("Frete — a ordem em que as coisas acontecem", () => {
   });
   it("o produto sem peso/medidas aparece na seção do Melhor Envio (e não só no teste), com link para cada um", () => {
     const me = page.slice(pos("2. Melhor Envio"), pos("3. Tabela própria"));
-    expect(me).toMatch(/activeProductsWithoutDimensions/);
+    expect(page).toMatch(/const semMedidas = s\.activeProductsWithoutDimensions/);   // a lista que o serviço já devolvia
+    expect(me).toMatch(/semMedidas\.length > 0/);
     expect(me).toMatch(/\/admin\/produtos\/\$\{p\.id\}/);
   });
 });
