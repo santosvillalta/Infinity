@@ -271,7 +271,7 @@ export const ADMIN_ACTIONS = {
   "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
     customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
   "store.company": { label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
-    customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
+    customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora — e o WhatsApp e o e-mail de contato vão no rodapé dos e-mails aos clientes (pedido, pagamento, estorno, reembolso, orçamento, atendimento; exceto os códigos de acesso).", operation: "Nenhuma.", money: "Nenhum, mas o número de um e-mail de pagamento ou de reembolso é o que o cliente procura: confira antes de salvar.", permission: "settings.write" },
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // ------------------------------------------------------------------ acesso (users.service)

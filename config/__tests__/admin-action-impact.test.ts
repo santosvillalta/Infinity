@@ -254,3 +254,13 @@ describe("telas de dinheiro e pedido — as chaves certas", () => {
     ["quote.edit", "quote.start", "quote.send", "quote.send_offline", "quote.reject", "quote.expire", "quote.reopen", "quote.convert", "quote.whatsapp"]));
   it("usuários (acesso)", () => expectKeys(join(ADMIN, "usuarios", "page.tsx"), ["access.user_create", "access.password_reset", "access.roles", "access.deactivate", "access.reactivate"]));
 });
+
+describe("revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financeiros", () => {
+  it("o painel de impacto de \"Dados da empresa\" diz que WhatsApp e e-mail vão no rodapé dos e-mails aos clientes, inclusive pagamento, estorno e reembolso (exceto códigos)", () => {
+    const c = def("store.company")!.customer;
+    expect(c).toMatch(/rodapé dos e-mails/);
+    expect(c).toMatch(/pagamento/);
+    expect(c).toMatch(/estorno|reembolso/);
+    expect(c).toMatch(/exceto (os )?códigos|exceto código/);
+  });
+});

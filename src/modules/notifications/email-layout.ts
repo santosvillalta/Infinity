@@ -7,10 +7,12 @@
  *
  * Regras de segurança (testadas em `__tests__/email-layout.test.ts`):
  *  - TUDO que vem de fora é escapado (título, texto, nome de produto, opção, código, nome da loja, contatos);
- *  - link só do PRÓPRIO site (mesma origem do `NEXT_PUBLIC_SITE_URL`); o único externo é o WhatsApp da loja
- *    (`https://wa.me/<dígitos>`) e o `mailto:` do e-mail de Empresa, ambos validados; qualquer outro endereço vira texto,
- *    sem link, e o botão correspondente é descartado (HTML e texto);
- *  - imagem só do próprio site (a marca e as fotos do bloco de itens); nunca `data:`;
+ *  - link só do PRÓPRIO site (mesma origem do `NEXT_PUBLIC_SITE_URL`); os únicos externos são o WhatsApp DA LOJA (o mesmo
+ *    `https://wa.me/<dígitos>` de Empresa — outro número digitado em texto livre fica texto) e o `mailto:` do e-mail de
+ *    Empresa (endereço simples, sem `?bcc=`), ambos validados; qualquer outro endereço vira texto, sem link, e o botão
+ *    correspondente é descartado (HTML e texto) com um aviso no log SEM o endereço;
+ *  - imagem só do próprio site ou da origem pública de imagens configurada (S3/R2); nunca `data:`;
+ *  - NENHUMA porta de HTML cru (revisão do #68, M-1): todo conteúdo vem de blocos estruturados e escapados;
  *  - sem script, sem CSS/fonte externa, sem pixel de rastreio.
  */
 import { env } from "@config/env";
@@ -36,6 +38,8 @@ export type EmailBrand = {
   siteUrl: string;
   /** Imagem da marca (PNG público do próprio site); `null` = só texto (ex.: produção ainda em localhost). */
   logoUrl: string | null;
+  /** Origens de onde uma FOTO pode vir: o próprio site e (se configurada) a origem pública de imagens (S3/R2). */
+  imageOrigins: string[];
   whatsappUrl: string | null;
   whatsappDisplay: string | null;
   email: string | null;
@@ -43,7 +47,8 @@ export type EmailBrand = {
 
 export const EMAIL_LOGO_PATH = "/email/infinity-mark.png";
 const WA_RE = /^https:\/\/wa\.me\/\d{8,15}(\?[^\s"'<>]*)?$/;
-const EMAIL_RE = /^[^\s<>"'@,;()]+@[^\s<>"'@,;()]+\.[^\s<>"'@,;()]+$/;
+/** Endereço SIMPLES: vira `mailto:`, então nada de `?bcc=`, `&`, `%`, vírgula, aspas ou espaço (revisão do #68, M-2d). */
+const EMAIL_RE = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 
 function phoneDisplay(digits: string | null | undefined): string | null {
   let d = (digits ?? "").replace(/\D/g, "");
@@ -55,12 +60,15 @@ function phoneDisplay(digits: string | null | undefined): string | null {
 }
 
 /** Contato público da loja (`storeContact`) → marca do e-mail. Contato inválido é ignorado (nunca vira link). */
-export function buildBrand(c?: { name?: string | null; whatsappUrl?: string | null; whatsappDigits?: string | null; email?: string | null } | null, site: string = env.NEXT_PUBLIC_SITE_URL): EmailBrand {
+export function buildBrand(c?: { name?: string | null; whatsappUrl?: string | null; whatsappDigits?: string | null; email?: string | null } | null, site: string = env.NEXT_PUBLIC_SITE_URL,
+  imageHost: string | undefined = env.S3_PUBLIC_URL): EmailBrand {
   const siteUrl = site.replace(/\/+$/, "");
+  const origins = new Set<string>();
+  for (const u of [siteUrl, imageHost]) { try { if (u) { const o = new URL(u); if (o.protocol === "https:" || o.protocol === "http:") origins.add(o.origin); } } catch { /* ignora endereço inválido */ } }
   const whatsappUrl = c?.whatsappUrl && WA_RE.test(c.whatsappUrl) ? c.whatsappUrl : null;
   return {
     name: (c?.name ?? "").trim() || "Infinity Technology", siteUrl,
-    logoUrl: publicBaseUrl(siteUrl) ? `${siteUrl}${EMAIL_LOGO_PATH}` : null,
+    logoUrl: publicBaseUrl(siteUrl) ? `${siteUrl}${EMAIL_LOGO_PATH}` : null, imageOrigins: [...origins],
     whatsappUrl, whatsappDisplay: whatsappUrl ? phoneDisplay(c?.whatsappDigits) : null,
     email: c?.email && EMAIL_RE.test(c.email) ? c.email : null,
   };
@@ -72,7 +80,8 @@ export type Inline = string | { b: string } | { a: string; href: string };
 /** Texto de um bloco. Uma string solta liga sozinha os endereços DO SITE que aparecem nela. */
 export type Rich = string | Inline[];
 
-export type EmailItem = { name: string; option?: string | null; qty: number; amount?: string | null; imageUrl?: string | null };
+/** `unit`: "R$ 10,00 cada" (linha miúda sob a opção); `amount`: valor da linha; `imageUrl`: foto (só do site/origem de imagens). */
+export type EmailItem = { name: string; option?: string | null; qty: number; unit?: string | null; amount?: string | null; imageUrl?: string | null };
 export type EmailBlock =
   | { kind: "p"; text: Rich }
   | { kind: "lead"; text: Rich }
@@ -97,17 +106,8 @@ export type EmailSpec = {
   after?: string;
   /** Frase final do rodapé (padrão: o nome da loja). */
   footer?: string;
-  /**
-   * Bloco de HTML PRONTO entre o conteúdo e o botão — compatibilidade com o aviso de venda do PR #64, que o chama de `extra`:
-   * `html` JÁ ESCAPADO por quem chama e `text` = as mesmas linhas na versão texto. É a única porta do layout que NÃO confere o
-   * que passa (só descarta, por precaução, HTML com script/iframe/formulário/estilo, `on…=` ou `javascript:`): conteúdo novo
-   * deve usar `blocks` (ex.: o bloco `items` com foto e valor, que escapa e confere imagem e link).
-   */
-  extra?: { html: string; text: string[] };
   brand?: EmailBrand;
 };
-
-const UNSAFE_EXTRA = /<\s*(script|iframe|object|embed|form|link|meta|style|base)\b|\bon[a-z]+\s*=|javascript:|data:text\/html/i;
 
 // ---------------------------------------------------------------- cores da loja (as mesmas de `.store` em globals.css)
 const C = { page: "#f6f6f3", card: "#ffffff", soft: "#efefeb", ink: "#16181d", muted: "#5b606a", line: "#e3e3de", btnText: "#f6f6f3", r: "#ff4a5a", g: "#19c37d", b: "#3b7bff" } as const;
@@ -141,24 +141,31 @@ a{color:${C.ink}}
 }`.trim();
 
 // ---------------------------------------------------------------- links e imagens seguros
-type Ctx = { siteUrl: string };
+type Ctx = { siteUrl: string; whatsappUrl: string | null; imageOrigins: string[] };
 
-/** Mesma origem do site (https/http), sem credencial embutida e sem espaço/controle no endereço. */
+/** Mesma origem do site (https/http), sem credencial embutida e sem espaço, controle ou barra invertida no endereço (B-3). */
 function ownSite(href: string, ctx: Ctx): boolean {
-  if (!href || /[\u0000- \u007f]/.test(href)) return false;
+  if (!href || /[\u0000- \u007f\\]/.test(href)) return false;
   try {
     const u = new URL(href); const s = new URL(ctx.siteUrl);
     return (u.protocol === "https:" || u.protocol === "http:") && u.origin === s.origin && !u.username && !u.password;
   } catch { return false; }
 }
-const linkOk = (href: string, ctx: Ctx, allowWhatsapp: boolean) => ownSite(href, ctx) || (allowWhatsapp && WA_RE.test(href));
+/** O WhatsApp DA LOJA (o de Empresa): mesmo `wa.me/<dígitos>`, com ou sem `?text=`. Outro número em texto livre NÃO (B-2). */
+const sameWhatsapp = (href: string, ctx: Ctx) => !!ctx.whatsappUrl && WA_RE.test(href) && href.split("?")[0] === ctx.whatsappUrl.split("?")[0];
+const linkOk = (href: string, ctx: Ctx, allowWhatsapp: boolean) => ownSite(href, ctx) || (allowWhatsapp && sameWhatsapp(href, ctx));
+/** Foto: http(s) de uma origem permitida (o site ou a origem pública de imagens), sem barra invertida, credencial nem controle. */
+function ownImage(src: string, ctx: Ctx): boolean {
+  if (!src || /[\u0000- \u007f\\]/.test(src)) return false;
+  try { const u = new URL(src); return (u.protocol === "https:" || u.protocol === "http:") && ctx.imageOrigins.includes(u.origin) && !u.username && !u.password; } catch { return false; }
+}
 
 const lnkStyle = `color:${C.ink};text-decoration:underline`;
 const anchor = (label: string, href: string) => `<a href="${escapeHtml(href)}" class="em-lnk" style="${lnkStyle}">${escapeHtml(label)}</a>`;
 const withBreaks = (escaped: string) => escaped.replace(/\r?\n/g, "<br>");
 
 /**
- * Texto solto → HTML escapado; endereços do PRÓPRIO site e o WhatsApp da loja (`https://wa.me/<dígitos>`) viram link (o ponto
+ * Texto solto → HTML escapado; endereços do PRÓPRIO site e o WhatsApp DA LOJA (`https://wa.me/<dígitos>` de Empresa) viram link (o ponto
  * final/parêntese depois do endereço não entra nele); qualquer outro endereço fica como texto.
  */
 function linkify(s: string, ctx: Ctx): string {
@@ -187,13 +194,13 @@ const P = (cls: string, color: string, size: number, extra = "") => `class="${cl
 
 function itemRow(it: EmailItem, photos: boolean, hasAmount: boolean, first: boolean, ctx: Ctx): string {
   const td = (inner: string, style = "", cls = "em-line") => `<td class="${cls}" valign="middle" style="padding:12px 14px;${first ? "" : `border-top:1px solid ${C.line};`}${style}">${inner}</td>`;
-  const img = photos ? (it.imageUrl && ownSite(it.imageUrl, ctx)
+  const img = photos ? (it.imageUrl && ownImage(it.imageUrl, ctx)
     ? `<img src="${escapeHtml(it.imageUrl)}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:8px;object-fit:cover">`
     : `<div class="em-soft em-muted" style="width:56px;height:56px;border-radius:8px;background:${C.soft};color:${C.muted};font-size:10px;line-height:56px;text-align:center">sem foto</div>`) : "";
   // foto (opcional) · quantidade · nome e opção · valor (opcional)
   return `<tr>${photos ? td(img, "width:56px;padding-right:0") : ""}`
     + td(`<span class="em-ink" style="font-size:15px;font-weight:700;color:${C.ink};white-space:nowrap">${Math.max(0, Math.round(it.qty || 0))}×</span>`, `width:1%;text-align:left;padding-right:0`)
-    + td(`<span class="em-ink" style="font-size:15px;line-height:21px;font-weight:600;color:${C.ink}">${escapeHtml(it.name)}</span>${it.option ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.option)}</span>` : ""}`)
+    + td(`<span class="em-ink" style="font-size:15px;line-height:21px;font-weight:600;color:${C.ink}">${escapeHtml(it.name)}</span>${it.option ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.option)}</span>` : ""}${it.unit ? `<br><span class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted}">${escapeHtml(it.unit)}</span>` : ""}`)
     + (hasAmount ? td(it.amount ? `<span class="em-ink" style="font-size:15px;font-weight:600;color:${C.ink};white-space:nowrap">${escapeHtml(it.amount)}</span>` : "", "width:1%;text-align:right") : "")
     + `</tr>`;
 }
@@ -225,7 +232,7 @@ function blockText(b: EmailBlock, ctx: Ctx): string[] {
     case "p": case "lead": case "note": return [richText(b.text, ctx)];
     case "code": return [b.code];
     case "facts": return b.rows.map((r) => `${r.label}: ${r.value}`);
-    case "items": return b.rows.length === 0 ? [] : [...b.rows.map((r) => `${Math.max(0, Math.round(r.qty || 0))}× ${r.name}${r.option ? ` (${r.option})` : ""}${r.amount ? ` — ${r.amount}` : ""}`),
+    case "items": return b.rows.length === 0 ? [] : [...b.rows.map((r) => `${Math.max(0, Math.round(r.qty || 0))}× ${r.name}${r.option ? ` (${r.option})` : ""}${r.unit ? ` — ${r.unit}` : ""}${r.amount ? ` — ${r.amount}` : ""}`),
       ...((b.totals ?? []).length ? ["", ...(b.totals ?? []).map((t) => `${t.label}: ${t.value}`)] : [])];
   }
 }
@@ -257,15 +264,15 @@ function footerHtml(brand: EmailBrand, footer: string | undefined): string {
  */
 export function renderEmail(spec: EmailSpec): RenderedEmail {
   const brand = spec.brand ?? buildBrand();
-  const ctx: Ctx = { siteUrl: brand.siteUrl };
+  const ctx: Ctx = { siteUrl: brand.siteUrl, whatsappUrl: brand.whatsappUrl, imageOrigins: brand.imageOrigins };
   const blocks: EmailBlock[] = [...(spec.paragraphs ?? []).map((text): EmailBlock => ({ kind: "p", text })), ...(spec.blocks ?? [])];
   const cta = spec.cta && linkOk(spec.cta.href, ctx, false) ? spec.cta : null;       // endereço de fora: sem botão (HTML e texto)
+  // B-7: o botão sumido não pode passar em silêncio (um NEXT_PUBLIC_SITE_URL divergente apagaria TODOS) — só o rótulo vai ao log, nunca o endereço
+  if (spec.cta && !cta) console.warn(`[e-mail] botão "${String(spec.cta.label).slice(0, 40)}" descartado: o endereço não é do site da loja`);
   // texto de prévia na caixa de entrada (oculto): a 1ª frase do e-mail, em vez do nome da loja do cabeçalho. Nunca o código.
   const lead = blocks[0]?.kind === "p" || blocks[0]?.kind === "lead" ? richText((blocks[0] as { text: Rich }).text, ctx).replace(/\s+/g, " ").trim().slice(0, 110) : "";
   const preheader = lead ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(lead)}${"&nbsp;&zwnj;".repeat(40)}</div>` : "";
 
-  const extra = spec.extra && !UNSAFE_EXTRA.test(spec.extra.html) ? spec.extra : null;      // HTML "pronto" suspeito: descartado (HTML e texto)
-  const extraHtml = extra ? row(extra.html) : "";
   const hintHtml = cta?.hint ? row(`<p ${P("em-ink", C.ink, 16)}>${linkify(cta.hint, ctx)}</p>`) : "";
   const ctaHtml = cta ? hintHtml + row(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="em-cta"><tr><td class="em-btn" bgcolor="${C.ink}" style="background:${C.ink};border-radius:10px">`
     + `<a href="${escapeHtml(cta.href)}" class="em-btn-a" style="display:inline-block;padding:14px 26px;font-size:16px;line-height:20px;font-weight:600;color:${C.btnText};text-decoration:none;border-radius:10px">${escapeHtml(cta.label)}</a></td></tr></table>`
@@ -283,7 +290,7 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
     + `<tr><td class="em-px" style="padding:24px 32px 4px">${headerHtml(brand)}</td></tr>`
     + `<tr><td class="em-px" style="padding:20px 32px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">`
     + (spec.title ? `<tr><td style="padding:0 0 16px"><h1 class="em-h1 em-ink" style="margin:0;font-size:22px;line-height:28px;font-weight:700;color:${C.ink}">${escapeHtml(spec.title)}</h1></td></tr>` : "")
-    + blocks.map((b) => blockHtml(b, ctx)).join("") + extraHtml + ctaHtml + afterHtml
+    + blocks.map((b) => blockHtml(b, ctx)).join("") + ctaHtml + afterHtml
     + `</table></td></tr>`
     + `<tr><td class="em-px em-line" style="padding:18px 32px 26px;border-top:1px solid ${C.line}">${footerHtml(brand, spec.footer)}</td></tr>`
     + `</table></td></tr></table></body></html>`;
@@ -292,7 +299,6 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
   const text = [
     ...(spec.title ? [spec.title, ""] : []),
     ...blocks.flatMap((b) => { const l = blockText(b, ctx); return l.length ? [...l, ""] : []; }),
-    ...(extra ? [...extra.text, ""] : []),
     ...(cta ? [...(cta.textLine ? [cta.textLine] : [...(cta.hint ? [cta.hint, ""] : []), `${cta.label}: ${cta.href}`]), ""] : []),
     ...(spec.after ? [spec.after, ""] : []),
     ...contactLines, spec.footer ?? brand.name,

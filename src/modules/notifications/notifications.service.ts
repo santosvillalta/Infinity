@@ -62,7 +62,7 @@ export function orderEmail(kind: OrderEmailKind, o: { number: string; totalCents
     order_refunded: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
   };
   const subject = SUBJECTS[kind](o.number);
-  return renderEmail({ subject, title: subject, brand, blocks: [
+  return renderEmail({ subject, title: subject, brand: brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl }), blocks: [
     { kind: "p", text: intro[kind] },
     { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [{ label: "Total", value: formatBRL(o.totalCents), strong: true }] },
     ...(kind === "order_placed" ? [{ kind: "note", text: fiscalInline(channels) } as const] : []),
@@ -322,7 +322,7 @@ export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand
       ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
       : m.kind === "signup_existing"
         ? ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
-        : ["A senha da sua conta Infinity acabou de ser alterada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`];
+        : ["A senha da sua conta Infinity acabou de ser alterada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
   const subject = SECURITY_SUBJECTS[m.kind];
   return renderEmail({ subject, title: subject, brand, blocks: paras.map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }) });
 }

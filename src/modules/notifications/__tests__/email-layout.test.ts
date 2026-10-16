@@ -3,7 +3,7 @@
  * texto sempre, TUDO escapado, link e imagem só do próprio site (WhatsApp/e-mail de Empresa validados), nunca lança erro.
  * Funções puras (sem banco).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildBrand, escapeHtml, renderEmail, type EmailBlock } from "../email-layout";
 
 const SITE = "https://loja.exemplo.com";
@@ -124,22 +124,56 @@ describe("endereço longo no celular", () => {
   });
 });
 
-describe("`extra` (compatível com o aviso de venda do PR #64) e `footer`", () => {
-  it("HTML pronto entra entre o conteúdo e o botão; o texto, na mesma ordem; footer substitui a assinatura", () => {
-    const e = renderEmail({ subject: "s", title: "Nova venda", brand: full, paragraphs: ["Prepare o pacote."], footer: "Aviso automático da loja.",
-      extra: { html: '<p class="x">2× Placa &lt;P39&gt;</p>', text: ["2× Placa <P39>"] }, cta: { label: "Ver pedido no painel", href: `${SITE}/admin/pedidos/1` } });
-    expect(e.html.indexOf("Prepare o pacote.")).toBeLessThan(e.html.indexOf("2× Placa &lt;P39&gt;"));
-    expect(e.html.indexOf("2× Placa &lt;P39&gt;")).toBeLessThan(e.html.indexOf("Ver pedido no painel"));
-    expect(e.text).toMatch(/Prepare o pacote\.\n\n2× Placa <P39>\n\nVer pedido no painel: /);
-    expect(e.text.trimEnd().split("\n").at(-1)).toBe("Aviso automático da loja.");
-  });
-  it("HTML pronto com script, iframe, handler inline ou javascript: é DESCARTADO (HTML e texto); o resto do e-mail sai", () => {
-    for (const html of ["<script>alert(1)</script>", '<iframe src="https://evil.example"></iframe>', '<img src="x" onerror="alert(1)">', '<a href="javascript:alert(1)">x</a>', "<style>a{}</style>", "<form action=x></form>"]) {
-      const e = renderEmail({ subject: "s", title: "t", brand: full, paragraphs: ["ok"], extra: { html, text: ["LINHA-EXTRA"] } });
-      expect(e.html, html).not.toContain(html);
+describe("sem HTML cru (revisão do #68, M-1): `extra` não existe; `footer` sim", () => {
+  const evil = [
+    '<a href="https://evil.example/pix">Confirme o PIX</a>', '<img src="https://tracker.example/p.gif">', '<a href="&#106;avascript:alert(1)">x</a>',
+    '<div style="background:url(https://evil.example/x)">x</div>', '<!--[if mso]><a href="https://evil.example">Pague aqui</a><![endif]-->',
+    '</td></tr></table><a href="https://wa.me/5599999999999">Outro WhatsApp</a>', "<script>alert(1)</script>",
+  ];
+  it("um `extra` passado por engano (JS, versão antiga do #64) é IGNORADO: nada dele chega ao HTML nem ao texto", () => {
+    for (const html of evil) {
+      const e = renderEmail({ subject: "s", title: "t", brand: full, paragraphs: ["ok"], extra: { html, text: ["LINHA-EXTRA"] } } as never);
+      expect(e.html, html).not.toContain("evil.example");
+      expect(e.html, html).not.toContain("tracker.example");
+      expect(e.html, html).not.toContain("5599999999999");
+      expect(e.html, html).not.toContain("javascript");
+      expect(e.html, html).not.toContain("<script");
       expect(e.text, html).not.toContain("LINHA-EXTRA");
       expect(e.html, html).toContain("ok");
     }
+  });
+  it("falso positivo antigo: cidade 'Campinas onclick=1' num bloco ESTRUTURADO sai inteira (escapada), sem apagar nada", () => {
+    const e = mail({ blocks: [{ kind: "facts", rows: [{ label: "Destino", value: "Campinas onclick=1" }] }, { kind: "items", rows: [{ name: "Placa onboard =5V", qty: 1 }] }] });
+    expect(e.html).toContain("Campinas onclick=1");
+    expect(e.html).toContain("Placa onboard =5V");
+    expect(e.text).toContain("Destino: Campinas onclick=1");
+  });
+  it("footer substitui a assinatura (usado pelo atendimento e pelo 'Falar com o cliente', #62)", () => {
+    const e = renderEmail({ subject: "s", title: "t", brand: full, paragraphs: ["ok"], footer: "Aviso automático da loja." });
+    expect(e.text.trimEnd().split("\n").at(-1)).toBe("Aviso automático da loja.");
+    expect(e.html).toContain("Aviso automático da loja.");
+  });
+});
+
+describe("tabela de itens para o aviso de venda (#64): foto, opção, valor unitário, total, frete e destino — tudo estruturado", () => {
+  it("linha com 'N × preço' abaixo do nome, valor da linha, foto do site; frete/destino em fatos; total em destaque; tudo escapado", () => {
+    const e = mail({ blocks: [
+      { kind: "items", photos: true, rows: [{ name: "Placa <P39>", option: "Kit & cabo", qty: 2, unit: "R$ 10,00 cada", amount: "R$ 20,00", imageUrl: `${SITE}/uploads/a.jpg` }, { name: "Fonte", qty: 1, unit: "R$ 30,00 cada", amount: "R$ 30,00", imageUrl: null }],
+        totals: [{ label: "Total do pedido", value: "R$ 50,00", strong: true }] },
+      { kind: "facts", rows: [{ label: "Frete", value: "PAC <b>" }, { label: "Destino", value: "Campinas/SP (endereço completo no painel)" }] }] });
+    for (const s of ["Placa &lt;P39&gt;", "Kit &amp; cabo", "R$ 10,00 cada", "R$ 20,00", "R$ 50,00", "PAC &lt;b&gt;", "Campinas/SP"]) expect(e.html, s).toContain(s);
+    expect(e.html).toContain(`src="${SITE}/uploads/a.jpg"`);
+    expect(e.html).toContain("sem foto");
+    for (const t of ["2× Placa <P39> (Kit & cabo) — R$ 10,00 cada — R$ 20,00", "Total do pedido: R$ 50,00", "Frete: PAC <b>", "Destino: Campinas/SP (endereço completo no painel)"]) expect(e.text, t).toContain(t);
+  });
+  it("foto de origem configurada (S3/R2) vale; qualquer outra origem vira 'sem foto'", () => {
+    const b = buildBrand({ name: "Infinity Technology" }, SITE, "https://cdn.exemplo.com/loja");
+    const e = renderEmail({ subject: "s", title: "t", brand: b, blocks: [{ kind: "items", photos: true, rows: [
+      { name: "A", qty: 1, imageUrl: "https://cdn.exemplo.com/loja/a.jpg" }, { name: "B", qty: 1, imageUrl: "https://cdn.exemplo.com.evil.example/b.jpg" }, { name: "C", qty: 1, imageUrl: "https://outro.exemplo.com/c.jpg" }] }] });
+    expect(e.html).toContain('src="https://cdn.exemplo.com/loja/a.jpg"');
+    expect(e.html).not.toContain("evil.example");
+    expect(e.html).not.toContain("outro.exemplo.com");
+    expect(e.html.match(/sem foto/g)).toHaveLength(2);
   });
 });
 
@@ -159,13 +193,52 @@ describe("texto de prévia (caixa de entrada)", () => {
   });
 });
 
-describe("WhatsApp da loja dentro do texto", () => {
-  it("wa.me/dígitos vira link; wa.me de outro host ou sem dígitos fica texto", () => {
-    const e = mail({ blocks: [{ kind: "p", text: "Fale em https://wa.me/5511999990000. Não: https://wa.me.evil.example/5511999990000 nem https://wa.me/abc" }] });
+describe("WhatsApp: só o DA LOJA vira link (B-2); outro número em texto livre fica texto", () => {
+  it("o número da loja vira link; outro wa.me — também com dígitos, ex.: código de rastreio digitado por um operador — fica como texto", () => {
+    const e = mail({ blocks: [{ kind: "p", text: "Fale em https://wa.me/5511999990000. Não: https://wa.me/5599999999999 nem https://wa.me.evil.example/5511999990000 nem https://wa.me/abc" }] });
     const l = links(e.html);
-    expect(l).toContain("https://wa.me/5511999990000");
-    expect(l.some((x) => /evil|abc/.test(x))).toBe(false);
-    expect(e.html).toContain("https://wa.me.evil.example/5511999990000");                   // continua legível, sem link
+    expect(l.filter((x) => x.startsWith("https://wa.me/"))).toEqual(["https://wa.me/5511999990000", "https://wa.me/5511999990000"]);   // o do texto + o do rodapé
+    expect(e.html).toContain("https://wa.me/5599999999999");                                   // legível, sem link
+    expect(e.html).toContain("https://wa.me.evil.example/5511999990000");
+  });
+  it("link explícito: outro número também vira texto; sem WhatsApp na loja, nenhum wa.me vira link", () => {
+    const e = mail({ blocks: [{ kind: "p", text: [{ a: "outro", href: "https://wa.me/5599999999999" }] }] });
+    expect(links(e.html).some((x) => x.includes("5599999999999"))).toBe(false);
+    const sem = renderEmail({ subject: "s", title: "t", brand: brand(), blocks: [{ kind: "p", text: "https://wa.me/5511999990000" }] });
+    expect(links(sem.html).some((x) => x.startsWith("https://wa.me/"))).toBe(false);
+  });
+});
+
+describe("endereço com barra invertida (B-3) e e-mail de contato com '?' (M-2d)", () => {
+  it("endereço com barra invertida (o parser WHATWG lê um host, outro parser lê outro): descartado no botão e no texto", () => {
+    for (const href of ["https://loja.exemplo.com\\@evil.example/x", "https://loja.exemplo.com/a\\b", `${SITE}/x\\y`]) {
+      const e = mail({ cta: { label: "Clique", href }, blocks: [{ kind: "p", text: `veja ${href}` }] });
+      expect(e.html.includes("Clique"), href).toBe(false);
+      expect(links(e.html).filter((l) => l !== SITE && !l.startsWith("https://wa.me/") && !l.startsWith("mailto:")), href).toEqual([]);
+    }
+  });
+  it("e-mail de Empresa só vira mailto: se for um endereço simples — nada de ?bcc=, &, %, aspas ou vírgula", () => {
+    for (const bad of ["a@loja.exemplo.com?bcc=x@evil.example", "a@loja.exemplo.com?subject=oi", "a&b@loja.exemplo.com", "a%40evil@x.com", "a@x.com,b@evil.example", "a b@x.com", "a@x"]) {
+      const b = buildBrand({ name: "Loja", email: bad });
+      expect(b.email, bad).toBeNull();
+      expect(mail({ brand: b }).html, bad).not.toMatch(/mailto:/);
+    }
+    for (const ok of ["contato@loja.exemplo.com", "joao.silva+loja@exemplo.com.br", "a-b_c@sub.exemplo.com"]) expect(buildBrand({ name: "Loja", email: ok }).email, ok).toBe(ok);
+  });
+});
+
+describe("rastro quando algo é descartado (B-7): aviso no log, sem dado pessoal", () => {
+  it("botão de fora do site descartado → console.warn com o RÓTULO do botão, nunca o endereço", () => {
+    const spy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      mail({ cta: { label: "Ver pedido", href: "https://evil.example/x?token=SEGREDO" } });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const msg = String(spy.mock.calls[0]!.join(" "));
+      expect(msg).toMatch(/botão/);
+      expect(msg).not.toMatch(/evil|SEGREDO|token/);
+      spy.mockClear(); mail({ cta: { label: "Ver", href: `${SITE}/ok` } });
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
   });
 });
 
