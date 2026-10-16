@@ -1,22 +1,21 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
-import { civilDayBounds, toCivilDate } from "@/lib/dates";
+import { toCivilDate } from "@/lib/dates";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getKpis, getSeries, getChannelComparison, getProductPerformance, getProductsWithoutSales, getSiteShippingCharged } from "@/modules/finance/finance.service";
 import { previousRange } from "@/modules/insights/insights.service";
 import { money, pct } from "@/components/admin/finance-ui";
 import { PageHeader, Section, StatCard, Feedback, DataTable, THead, TH, TBody, TR, TD, Select, Button, inputClass } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
+import type { ReactNode } from "react";
 import { DateShortcutNav } from "@/components/admin/date-shortcut-nav";
 import { Delta } from "@/components/admin/insights-ui";
 import { BarChart, RankBars, SplitBar } from "@/components/admin/charts";
-import { barParts, fillSeries, revenueBreakdown, shippingBalance, type BreakdownKey } from "@/components/admin/finance-model";
+import { barParts, fillSeries, financePeriod, revenueBreakdown, seriesBucketCount, shippingBalance, shippingPendingText, type BreakdownKey } from "@/components/admin/finance-model";
 
 export const dynamic = "force-dynamic";
 // dia de Brasília (não o de UTC): "Até 11/10" lido como 23:59 de Brasília voltava ao campo como 12/10 e cada "Aplicar" somava um dia
 const iso = (d: Date) => toCivilDate(d);
-/** Data do filtro → limites do dia de Brasília (os mesmos da Visão Geral); valor inválido é ignorado (vale o padrão). */
-const bound = (s: string | undefined, edge: "start" | "end") => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; try { return civilDayBounds(s)[edge]; } catch { return null; } };
 /** Eixo e rótulos do gráfico em reais inteiros ("R$ 1.000"): cabem no eixo; os centavos estão na tabela logo abaixo. */
 const reais = (cents: number) => `R$ ${Math.round(cents / 100).toLocaleString("pt-BR")}`;
 const fmtDay = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -33,6 +32,15 @@ function MarginList({ items }: { items: { productId: string; sku: string; name: 
 }
 const CHANNEL = { site: "Loja própria", mercado_livre: "Mercado Livre" } as Record<string, string>;
 
+/** Cor do resultado do frete: só sobra/falta EXATAS têm cor; o "incompleto" (custo de frete desconhecido) fica neutro. */
+const TOM_SALDO = { sobra: "text-ad-success", falta: "text-ad-danger", empate: "", incompleto: "" } as const;
+/** Uma linha do bloco de frete: rótulo, valor e uma nota curta. */
+function Linha({ rotulo, valor, nota, className }: { rotulo: string; valor: string; nota?: ReactNode; className?: string }) {
+  return (<div className="flex items-baseline justify-between gap-3 border-b border-ad-line py-2 last:border-b-0">
+    <dt className="min-w-0 text-sm"><span className="block">{rotulo}</span>{nota && <span className="block text-xs text-ad-muted">{nota}</span>}</dt>
+    <dd className={cn("shrink-0 text-base font-semibold tabular-nums", className)}>{valor}</dd></div>);
+}
+
 /**
  * Financeiro (visual do painel — docs/03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md). Só lê os serviços que já existem
  * (finance.service; período anterior = `previousRange`, o mesmo da Visão Geral); a tela só monta e explica.
@@ -40,8 +48,8 @@ const CHANNEL = { site: "Loja própria", mercado_livre: "Mercado Livre" } as Rec
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; channel?: string; g?: string }> }) {
   const user = await requireCurrentUser(); requirePermission(user, "finance.read");
   const sp = await searchParams;
-  const from = bound(sp.from, "start") ?? new Date(Date.now() - 29 * 86_400_000);
-  const to = bound(sp.to, "end") ?? new Date();
+  const periodo = financePeriod(sp);   // M-1: o mesmo sentido da Visão Geral — Até limitado a agora; padrão = início do dia de hoje − 29
+  const { from, to } = periodo;
   const channel = (["all", "site", "mercado_livre"] as const).find((c) => c === sp.channel) ?? "all";   // só valores conhecidos (vão para links e filtros)
   const granularity = sp.g === "week" ? "week" : "day";
   const period = { from, to, channel };
@@ -53,9 +61,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const b = revenueBreakdown(kpis); const bar = barParts(b);
   const pontos = fillSeries(serie.map((s) => ({ bucket: s.bucket, revenueCents: s.revenueCents })), from, to, granularity, (bucket) => ({ bucket, revenueCents: 0 }))
     .map((s) => ({ key: s.bucket, label: `${s.bucket.slice(8, 10)}/${s.bucket.slice(5, 7)}`, value: s.revenueCents }));
-  // frete pago pela loja NA LOJA PRÓPRIA: o mesmo número dos KPIs/canais (custo real registrado na expedição)
+  // frete pago pela loja NA LOJA PRÓPRIA: o mesmo número dos KPIs/canais (o custo informado na expedição; a view conta o ausente como R$ 0 — por isso a pendência abaixo)
   const fretePagoSite = channel === "site" ? kpis.shippingCostCents : canais.find((c) => c.channel === "site")?.shippingCents ?? 0;
-  const saldo = freteCobrado ? shippingBalance(freteCobrado.chargedCents, fretePagoSite) : null;
+  const receitaSite = channel === "site" ? kpis.revenueCents : canais.find((c) => c.channel === "site")?.revenueCents ?? 0;
+  const saldo = freteCobrado ? shippingBalance(freteCobrado.chargedCents, fretePagoSite, freteCobrado.ordersWithoutShippingCost) : null;   // M-2: com pedido sem custo de frete registrado, não conclui
+  const pendencia = freteCobrado ? shippingPendingText(freteCobrado.ordersWithoutShippingCost, freteCobrado.ordersCount) : null;
+  const omitidos = seriesBucketCount(from, to, granularity) - pontos.length;   // B-2: período longo — o gráfico traz os últimos; a tabela é completa
   const totalCanais = canais.reduce((s, c) => s + c.revenueCents, 0);
 
   return (<div>
@@ -74,7 +85,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </form>
     </div>
 
-    {kpis.missingCostLines > 0 && <Feedback kind="warning">{kpis.missingCostLines} venda(s) do período sem custo cadastrado: custo, lucro e margem ficam <b>desconhecidos</b> (nunca zero) até o custo ser informado.{" "}
+    {kpis.missingCostLines > 0 && <Feedback kind="warning">{kpis.missingCostLines} venda(s) do período sem custo gravado: custo, lucro e margem ficam <b>desconhecidos</b> (nunca zero). O custo de uma venda é gravado na hora da venda: informar o custo agora vale para as próximas vendas, não para as já feitas. Kits vendidos no site ainda não gravam custo (R-129).{" "}
       <Link href="/admin/custos?situacao=sem-custo" className="font-medium underline">Ver produtos sem custo</Link></Feedback>}
 
     {/* ===== resumo, com a comparação ao período anterior de mesma duração ===== */}
@@ -88,7 +99,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           hint={<>{kpis.profitCents == null ? <span className="block">há venda sem custo</span> : <Delta cur={kpis.profitCents} prev={kPrev.profitCents} />}{b.loss && <span className="mt-1 block font-medium text-ad-danger">prejuízo no período</span>}</>} />
         <StatCard accent="var(--ad-c-profit)" label="Margem" value={kpis.marginRatio == null ? "Desconhecida" : pct(kpis.marginRatio)} hint={<><Delta cur={kpis.marginRatio} prev={kPrev.marginRatio} kind="ratio" /><span className="mt-1 block">lucro ÷ faturamento</span></>} />
       </div>
-      <p className="mt-2 text-xs text-ad-muted">Comparado com {fmtDay(prev.from)} a {fmtDay(prev.to)} — mesma duração, logo antes{channel !== "all" ? `, ${CHANNEL[channel]}` : ""}.</p>
+      <p className="mt-2 text-xs text-ad-muted">{periodo.inProgress ? <>Período em andamento (até agora): comparado com o mesmo tempo decorrido logo antes, {fmtDay(prev.from)} a {fmtDay(prev.to)}</> : <>Comparado com {fmtDay(prev.from)} a {fmtDay(prev.to)} — mesma duração, logo antes</>}{channel !== "all" ? `, ${CHANNEL[channel]}` : ""}.</p>
     </section>
 
     {/* ===== para onde vai o faturamento ===== */}
@@ -108,6 +119,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     {/* ===== faturamento no tempo ===== */}
     <Section landmark title={granularity === "week" ? "Faturamento por semana (segunda a domingo)" : "Faturamento por dia"} description="Dia sem venda aparece como zero. A tabela completa fica logo abaixo do gráfico.">
+      {omitidos > 0 && <p className="mb-2 text-xs text-ad-muted">O gráfico mostra só os {pontos.length} {granularity === "week" ? "semana(s)" : "dia(s)"} mais recentes; {omitidos} ficaram de fora. A tabela abaixo é completa.</p>}
       <BarChart title="Faturamento" points={pontos} format={reais} color="var(--ad-c-revenue)" />
       <div className="mt-4">
         <DataTable caption={granularity === "week" ? "Resultado por semana" : "Resultado por dia"}>
@@ -124,16 +136,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     <div className="grid gap-x-6 2xl:grid-cols-2">
       {/* ===== frete da loja própria ===== */}
-      <Section landmark title="Frete da loja própria" description="O que o cliente pagou de frete × o que a loja pagou para enviar.">
-        {freteCobrado && saldo ? (<>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div><dt className="text-xs text-ad-muted">Cobrado do cliente</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(freteCobrado.chargedCents)}</dd><dd className="text-xs text-ad-muted">{freteCobrado.ordersCount} pedido(s)</dd></div>
-            <div><dt className="text-xs text-ad-muted">Pago pela loja</dt><dd className="mt-0.5 text-lg font-semibold tabular-nums">{money(fretePagoSite)}</dd><dd className="text-xs text-ad-muted">custo real registrado</dd></div>
-            <div><dt className="text-xs text-ad-muted">Diferença</dt><dd className={cn("mt-0.5 text-lg font-semibold tabular-nums", saldo.kind === "falta" && "text-ad-danger", saldo.kind === "sobra" && "text-ad-success")}>{money(saldo.diffCents)}</dd>
-              <dd className="text-xs text-ad-muted">{saldo.kind === "sobra" ? "a loja cobrou mais do que pagou" : saldo.kind === "falta" ? "a loja bancou essa parte do frete" : "cobrado = pago"}</dd></div>
-          </dl>
-          <p className="mt-3 text-xs text-ad-muted">“Pago pela loja” é o custo real informado em “Salvar expedição”; pedido sem esse registro conta R$ 0. No Mercado Livre o frete vem nas vendas importadas e entra em “Frete pago pela loja”, acima.</p>
-        </>) : <p className="text-sm text-ad-muted">Com o filtro “Mercado Livre” não há frete cobrado pela loja própria: o frete do Mercado Livre vem nas vendas importadas e entra em “Frete pago pela loja”, acima.</p>}
+      <Section landmark title="Frete da loja própria" description="O que o cliente pagou de frete × o que a loja pagou para enviar. O frete cobrado do cliente não entra no faturamento.">
+        {freteCobrado && saldo ? (<dl>
+          <Linha rotulo="Faturamento dos itens" valor={money(receitaSite)} nota="sem o frete: o frete cobrado não entra no faturamento" />
+          <Linha rotulo="Frete cobrado do cliente" valor={money(freteCobrado.chargedCents)} nota={`${freteCobrado.ordersCount} pedido(s)`} />
+          <Linha rotulo="Frete pago pela loja" valor={money(fretePagoSite)} nota={pendencia ? <span className="text-ad-warning">só com o custo registrado · {pendencia}</span> : "custo registrado em “Salvar expedição”"} />
+          <Linha rotulo="Resultado do frete" valor={money(saldo.shownCents)} nota={saldo.sentence} className={TOM_SALDO[saldo.kind]} />
+        </dl>) : <p className="text-sm text-ad-muted">Com o filtro “Mercado Livre” não há frete cobrado pela loja própria: o frete do Mercado Livre vem nas vendas importadas e entra em “Frete pago pela loja”, na divisão do faturamento.</p>}
+        <p className="mt-3 text-xs text-ad-muted"><b>Como o lucro é calculado:</b> faturamento dos itens − custo dos produtos − tarifa do canal − taxa do meio de pagamento − frete pago pela loja − imposto. O frete cobrado do cliente não entra no faturamento nem no lucro; por isso o resultado do frete acima não está somado ao lucro.</p>
+        <p className="mt-2 text-xs text-ad-muted">“Frete pago pela loja” é o custo informado em “Salvar expedição”. Pedido sem esse registro tem custo desconhecido: a conta acima avisa, em vez de contar R$ 0 como se fosse certo.</p>
       </Section>
 
       {/* ===== canais e taxas ===== */}
@@ -153,7 +164,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     {/* ===== produtos ===== */}
     <div className="grid gap-x-6 2xl:grid-cols-2">
       <Section landmark title="Mais vendidos" description="Por faturamento no período.">
-        <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${p.itemsCount} un. · ${p.ordersCount} pedido(s)`, href: `/admin/produtos/${p.productId}` }))}
+        <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${p.itemsCount} item(ns) · ${p.ordersCount} pedido(s)`, href: `/admin/produtos/${p.productId}` }))}
           format={money} empty="Sem vendas no período." />
       </Section>
       <Section landmark title="Margem por produto" description="Lucro ÷ faturamento de cada produto no período.">

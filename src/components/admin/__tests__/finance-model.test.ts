@@ -48,9 +48,9 @@ describe("para onde vai o faturamento", () => {
 
 describe("frete da loja própria: cobrado do cliente × pago pela loja", () => {
   it("diferença = cobrado − pago, com o sentido em palavras", () => {
-    expect(shippingBalance(15_000, 12_000)).toEqual({ diffCents: 3_000, kind: "sobra" });
-    expect(shippingBalance(5_000, 9_000)).toEqual({ diffCents: -4_000, kind: "falta" });
-    expect(shippingBalance(7_000, 7_000)).toEqual({ diffCents: 0, kind: "empate" });
+    expect(shippingBalance(15_000, 12_000)).toMatchObject({ diffCents: 3_000, kind: "sobra" });
+    expect(shippingBalance(5_000, 9_000)).toMatchObject({ diffCents: -4_000, kind: "falta" });
+    expect(shippingBalance(7_000, 7_000)).toMatchObject({ diffCents: 0, kind: "empate" });
   });
 });
 

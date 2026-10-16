@@ -151,17 +151,21 @@ export async function getChannelComparison(user: SessionUser, raw: unknown) {
  * autorizada pela coordenação): SÓ soma `orders.shipping_cents` dos MESMOS pedidos que os KPIs contam (`v_sale_lines_profit`:
  * canal site, pedido pago/em preparação/enviado/entregue, pela data do pedido). Nenhuma regra muda; o frete PAGO pela loja
  * continua em `getKpis` (custo real registrado na expedição). Filtro só Mercado Livre → null (não há frete da loja própria).
+ * `ordersWithoutShippingCost` (rodada de correção do #63, M-2): quantos desses pedidos NÃO têm nenhuma expedição com custo
+ * informado (sem expedição, ou custo NULL; custo 0 informado conta como informado). A view conta esse custo ausente como R$ 0 em
+ * "frete pago pela loja"; a tela usa a contagem para NÃO concluir "sobra" sobre um custo desconhecido. Só leitura.
  */
-export async function getSiteShippingCharged(user: SessionUser, raw: unknown): Promise<{ ordersCount: number; chargedCents: number } | null> {
+export async function getSiteShippingCharged(user: SessionUser, raw: unknown): Promise<{ ordersCount: number; chargedCents: number; ordersWithoutShippingCost: number } | null> {
   requirePermission(user, "finance.read");
   const p = periodSchema.parse(raw ?? {});
   if (p.channel === "mercado_livre") return null;
   const { from, to } = range(p);
   const [row] = await db.$queryRaw<Record<string, unknown>[]>`
-    SELECT COUNT(*) AS orders_count, COALESCE(SUM(o.shipping_cents),0) AS charged_cents
+    SELECT COUNT(*) AS orders_count, COALESCE(SUM(o.shipping_cents),0) AS charged_cents,
+           COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.cost_cents IS NOT NULL)) AS without_shipping_cost
       FROM orders o
      WHERE o.id IN (SELECT DISTINCT order_ref FROM v_sale_lines_profit WHERE channel_code = 'site' AND ordered_at >= ${from} AND ordered_at <= ${to})`;
-  return { ordersCount: n(row?.orders_count), chargedCents: n(row?.charged_cents) };
+  return { ordersCount: n(row?.orders_count), chargedCents: n(row?.charged_cents), ordersWithoutShippingCost: n(row?.without_shipping_cost) };
 }
 
 /** Desempenho por produto: mais vendidos, melhores e piores margens. Custo exige `costs.read`. */

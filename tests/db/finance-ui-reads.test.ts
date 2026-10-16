@@ -117,7 +117,7 @@ describe("frete cobrado do cliente (loja própria) — só soma, mesmos pedidos 
   });
   it("período sem venda do site: zero pedidos e zero frete (não inventa)", async () => {
     expect(await Fin.getSiteShippingCharged(soFinanceiro, { from: new Date("2020-01-01T00:00:00-03:00"), to: new Date("2020-01-31T23:59:59-03:00") }))
-      .toEqual({ ordersCount: 0, chargedCents: 0 });
+      .toEqual({ ordersCount: 0, chargedCents: 0, ordersWithoutShippingCost: 0 });
   });
   it("exige finance.read", async () => {
     await expect(Fin.getSiteShippingCharged(atend, {})).rejects.toThrow(ForbiddenError);
