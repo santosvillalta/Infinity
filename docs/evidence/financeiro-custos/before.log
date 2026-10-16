@@ -1,0 +1,24 @@
+# ANTES — main def5eab + doc e testes novos, SEM o código (vitest um arquivo por vez; banco _test local)
+# Unidade (finance-model): o módulo das contas de tela não existe → a suíte não carrega.
+# Banco (finance-ui-reads): sem getSiteShippingCharged e sem cost-overview.service → a suíte não carrega.
+# Telas (finance-pages): as 7 verificações abaixo, feitas sobre o código das telas da main, falham todas.
+== src/components/admin/__tests__/finance-model.test.ts (19:26:35)
+Error: Failed to load url ../finance-model (resolved id: ../finance-model) in <local> Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+== status=1 (19:26:49)
+== tests/db/finance-ui-reads.test.ts (19:37:56)
+Error: Cannot find module '@/modules/costs/cost-overview.service' imported from '<local>'.
+ Test Files  1 failed (1)
+      Tests  no tests
+== status=1 (19:38:05)
+
+# Verificações do teste finance-pages sobre as telas da main (def5eab):
+FALHA Custos: sem Prisma nem db na tela
+FALHA Custos: a leitura vem de listCostOverview
+FALHA Custos: destaque para os sem custo + filtros por situação e busca
+FALHA Financeiro: período anterior de previousRange + Delta
+FALHA Financeiro: frete cobrado × pago (getSiteShippingCharged)
+FALHA Financeiro: gráfico do painel (BarChart) e sem MiniBars
+FALHA Financeiro: custo/lucro desconhecidos escritos como 'desconhecido'
+7 de 7 verificações falham na tela da main (def5eab)

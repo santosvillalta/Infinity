@@ -1,0 +1,177 @@
+# #63 — 2ª rodada — DEPOIS: código no commit ba190d7 (sobre 79f1555; nenhum teste da rodada foi alterado depois de escrito)
+# Unidade: finance-review 29, finance-pages 18, finance-model 12, orders-list-period 3, date-shortcut-nav 5, date-shortcuts 9, admin-action-impact 36.
+# Banco _test: finance-ui-reads 15, finance 10 (a leitura do serviço não mudou nesta rodada).
+# typecheck e lint: revisao2-checks.log.
+== src/components/admin/__tests__/finance-review.test.ts (09:49:00)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > 'Hoje' às 10h vai de 00:00 de hoje até AGORA (não até 23:59 de hoje) e está em andamento
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > '7 dias' e 'Este mês' (o Até do atalho é hoje) também terminam em agora
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > sem parâmetros: De = início do dia de hoje − 29 (o dia 16/09 NÃO sai pela metade) e Até = agora
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > 'Aplicar' sem mudar nada devolve o MESMO período (os campos mostram o dia de Brasília de De e de Até)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > Até já passado: o fim do dia (23:59:59.999), como antes — período fechado não muda um centavo
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > Até no futuro é limitado a agora
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > só Até (sem De): De = hoje − 29; só De: Até = agora
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > De no futuro: a janela vale só o instante De (vazia), nunca de cabeça para baixo; nada em andamento
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > De depois de Até (os dois no passado): janela vazia, sem inverter
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > data inválida ou fora do formato é ignorada (vale o padrão), nunca um período inventado
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > virada do dia: às 00:30 de Brasília 'Hoje' tem 30 minutos (não o dia inteiro)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > sem pendência: exato, como antes — sobra, falta ou empate
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pelo menos um pedido sem custo registrado: 'incompleto', NUNCA 'sobra' (nem a frase 'cobrou mais do que pagou')
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pendência e resultado já negativo: a loja bancou PELO MENOS isso (custo ausente nunca é negativo)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pendência e empate aparente: continua incompleto (não afirma 'cobrado = pago')
+ ✓ src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > o texto da pendência diz quantos pedidos faltam; sem pendência não aparece
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-1 — período sem venda não desenha barra vazia > faturamento zero (e tudo zero): barParts devolve null (nunca [] — que é 'verdadeiro' no JSX)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-1 — período sem venda não desenha barra vazia > com faturamento e custo conhecido, a barra continua como antes
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > de 01/01/2025 até hoje, por dia: 653 dias; o gráfico traz os 400 mais recentes (o último é hoje) e 253 fi…
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > período curto não muda: todos os dias, nada de fora
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > por semana: a contagem acompanha a segunda-feira de cada semana
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > o limite pode ser dado (aqui, 3 dias): vêm os 3 mais recentes
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número exibido é testado) > o valor mostrado é o próprio resultado, com sinal: positivo, negativo e zero
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número exibido é testado) > o mesmo fato mantém o sinal em todos os estados: falta exata e falta incompleta são ambas negativas
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número exibido é testado) > sem pendência o número exibido é o de sempre (sobra, falta e empate)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-1: o resultado incompleto mantém o SINAL (o número exibido é testado) > resultado zero com pendência: 'no máximo isso' (o real é ≤ 0), não 'a loja bancou pelo menos isso'
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-2 / P-4(b): a pendência ao lado do lucro e do frete pago > lucro e margem: 'pode ser menor' — o custo de frete ausente conta R$ 0 e o lucro real é igual ou menor
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-2 / P-4(b): a pendência ao lado do lucro e do frete pago > frete pago: 'pode ser maior' — o custo real é igual ou maior que o registrado
+ ✓ src/components/admin/__tests__/finance-review.test.ts > 2ª rodada — N-2 / P-4(b): a pendência ao lado do lucro e do frete pago > sem pendência, nenhuma nota
+ Test Files  1 passed (1)
+      Tests  29 passed (29)
+== status=0 (09:49:02)
+== src/components/admin/__tests__/finance-pages.test.ts (09:49:03)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > sem Prisma nem db na tela: a leitura vem de listCostOverview (que reúne costAt, bundleCostAt e estimateMargin)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o formulário "Novo custo" usa a MESMA action e os MESMOS campos, só com permissão de escrita e só em produto simples
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o painel de impacto da ação cost.set (#59) fica acima da lista, só para quem pode gravar custo
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > o período anterior vem de previousRange (o mesmo da Visão Geral) e a variação do componente Delta
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > frete cobrado × pago: a leitura nova (só soma) e o saldo da parte pura
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > gráfico do painel (barras com rótulo e tabela equivalente), não o MiniBars que só mostrava o valo…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > custo e lucro desconhecidos ficam como 'desconhecido' (nunca zero) e o aviso leva a Custos
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > a faixa de atalhos do #41/#56 continua a mesma e a permissão do serviço continua exigida
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > M-1: o período vem de financePeriod (Até limitado a agora, padrão no início do dia) e a tela avisa quando …
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > M-2: a diferença usa a contagem de pedidos sem custo de frete; a tela NÃO escreve 'cobrou mais do que pago…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > P-1: as quatro linhas do frete e a nota 'Como o lucro é calculado' (o frete cobrado não entra no faturamen…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > P-2/B-6: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que kit ainda não grava (…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > B-1/B-2: sem venda não há barra vazia nem gráfico sem aviso; período longo avisa quantos dias ficaram de fora
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > B-5: 'Mais vendidos' conta itens (soma de quantity), não 'un.'
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6) > P-4(b): a contagem de pedidos sem custo de frete vem da MESMA leitura e aparece ao lado do lucro, da margem e, na divisão, d…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6) > N-2: o texto que dizia que 'a conta acima avisa, em vez de contar R$ 0' (só vale para o bloco de frete) saiu; o novo diz que…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6) > N-6: as duas notas do bloco de frete ficam DENTRO do ramo da loja própria (com o filtro Mercado Livre não há 'resultado acima')
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+== status=0 (09:49:07)
+== src/components/admin/__tests__/finance-model.test.ts (09:49:07)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > as seis partes em ordem fixa, cada uma com R$ e % do faturamento; com custo conhecido elas somam o faturamento
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > venda sem custo: custo e lucro DESCONHECIDOS (null, nunca zero) e sem %
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > prejuízo: lucro negativo fica na lista e marca a perda
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > faturamento zero: nenhuma % (sem divisão por zero)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > a barra só aparece quando as partes somam o faturamento: custo conhecido, sem prejuízo e sem parte negativa
+ ✓ src/components/admin/__tests__/finance-model.test.ts > frete da loja própria: cobrado do cliente × pago pela loja > diferença = cobrado − pago, com o sentido em palavras
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por dia: preenche os dias sem venda entre De e Até (dias de Brasília) e mantém os que existem
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por semana: começa na segunda-feira e anda de 7 em 7
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > o fim do período é o dia de Brasília (23h de São Paulo já é o dia seguinte em UTC)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > situação: sem custo > sem preço no site > prejuízo > abaixo do mínimo > ok
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > filtros: aba de situação e busca por nome ou código (sem diferenciar maiúscula nem acento)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > contagens do resumo: cada produto conta numa situação só
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (09:49:10)
+== src/components/admin/__tests__/orders-list-period.test.ts (09:49:10)
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (09:49:12)
+== src/components/admin/__tests__/date-shortcut-nav.test.ts (09:49:12)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > lista de pedidos: 'Todo o período' primeiro e marcado quando não há período; os filtros da tela vão junto
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > o atalho do período da tela fica marcado (e só ele)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > intervalo digitado que não é atalho (ou só 'De'): nenhum marcado
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > Financeiro: sem 'Todo o período' e com os MESMOS links de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcut-nav.test.ts > DateShortcutNav > celular: alvo de toque de 40 px; o marcado não depende de hover
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (09:49:16)
+== src/components/admin/__tests__/date-shortcuts.test.ts (09:49:17)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > hoje, 7 e 30 dias, este mês e mês passado
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > perto da meia-noite vale o dia de Brasília, não o de UTC
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > atalhos de data do painel (dias no horário de Brasília) > janeiro: mês passado é dezembro do ano anterior
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > período primeiro, depois os filtros da tela (vazios ficam de fora)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > sem período (Todo o período): só os filtros; sem nada: o caminho puro
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > só De ou só Até: leva o que houver (paginação)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > busca com espaço e & é codificada (nunca vira outro parâmetro)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > Financeiro: o mesmo link de antes (from, to, channel, g)
+ ✓ src/components/admin/__tests__/date-shortcuts.test.ts > periodHref: link com período mantendo os outros filtros > o 'hoje' dos atalhos é o dia da loja (toCivilDate), em qualquer hora
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+== status=0 (09:49:19)
+== config/__tests__/admin-action-impact.test.ts (09:49:19)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe 365ms
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 523ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (09:49:24)
+== tests/db/finance-ui-reads.test.ts (09:53:02)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis 954ms
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam…
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: o filtro 'todos os canais' conta o mesmo conjunto do site (a contagem não olha o Mercado Livre)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > filtro só Mercado Livre: não há frete cobrado da loja própria (null — a tela explica)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > período sem venda do site: zero pedidos e zero frete (não inventa)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > exige finance.read
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho 'Hoje': De, Até e o período anterior iguais aos da Visão Geral
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho '7 dias': De, Até e o período anterior iguais aos da Visão Geral
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho '30 dias': De, Até e o período anterior iguais aos da Visão Geral
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho 'Este mês': De, Até e o período anterior iguais aos da Visão Geral
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > o padrão (sem parâmetros) é o '30 dias' da Visão Geral
+ ✓ tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > 'Hoje' às 10h: o anterior termina à meia-noite de ontem e tem a MESMA duração do atual (10 h), não o dia inteiro
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > custo vigente e, por opção de venda, a MESMA margem estimada da tela de Preços; produto sem custo fica sem custo (null)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > opção sem preço no site: preço e margem null (não estima)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > exige costs.read (quem só tem finance.read não abre)
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+== status=0 (09:53:24)
+== tests/db/finance.test.ts (09:53:24)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > regressão da planilha: semana de 07/09/2026 continua batendo pelos serviços do sistema
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > KPIs por período usam a visão unificada e reproduzem os mesmos totais
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > imposto sai de settings.finance.tax_rate e entra no lucro quando o pedido é criado com alíquota
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > frete negativo do Mercado Livre é somado como está (não vira zero)
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > custo ausente → custo, lucro e margem NULL (nunca zero), com contagem das linhas sem custo
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais 676ms
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > RBAC: dados financeiros exigem finance.read; custo por produto exige costs.read
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > desempenho por produto ordena por receita e por margem, e lista produtos sem venda
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > dashboard traz hoje/semana/mês, canais e alertas coerentes
+ ✓ tests/db/finance.test.ts > Etapa 17 — financeiro > série semanal usa segunda-feira e não mistura semanas
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+== status=0 (09:53:43)
