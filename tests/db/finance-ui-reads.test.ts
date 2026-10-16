@@ -22,6 +22,8 @@ import * as Pay from "@/modules/payments/payments.service";
 import { registerShipment } from "@/modules/orders/orders.service";
 import * as Fin from "@/modules/finance/finance.service";
 import { listCostOverview } from "@/modules/costs/cost-overview.service";
+import { resolveRange, previousRange, periodInput } from "@/modules/insights/insights.service";
+import { financePeriod } from "@/components/admin/finance-model";
 import type { PaymentGateway, PaymentResult, PaymentStatusResult } from "@/modules/payments/ports/payment-gateway";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000b", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
@@ -75,12 +77,40 @@ describe("frete cobrado do cliente (loja própria) — só soma, mesmos pedidos 
     await registerShipment(admin, pago, { provider: "Transportadora", serviceName: "PAC", costCents: 1200 });
     const periodo = { from: new Date(Date.now() - 86_400_000), to: new Date(Date.now() + 86_400_000) };
     const cobrado = await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "all" });
-    expect(cobrado).toEqual({ ordersCount: 1, chargedCents: 1500 });
+    expect(cobrado).toEqual({ ordersCount: 1, chargedCents: 1500, ordersWithoutShippingCost: 0 });   // custo de frete informado (R$ 12,00): nada pendente
     // mesmo conjunto de pedidos do Financeiro: o número de pedidos bate com os KPIs do site
     const kpis = await Fin.getKpis(soFinanceiro, { ...periodo, channel: "site" });
     expect(kpis.ordersCount).toBe(1);
     expect(kpis.shippingCostCents).toBe(1200);   // frete pago pela loja (custo real registrado na expedição) — já existia
-    expect(await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "site" })).toEqual({ ordersCount: 1, chargedCents: 1500 });
+    expect(await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "site" })).toEqual({ ordersCount: 1, chargedCents: 1500, ordersWithoutShippingCost: 0 });
+  });
+  it("M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados", async () => {
+    {
+      const periodo = { from: new Date(Date.now() - 86_400_000), to: new Date(Date.now() + 86_400_000) };
+      const base = await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "site" });
+      const semExpedicao = await pedido("frete.sem.exp@exemplo.com", 700, true);           // pago, ainda sem expedição → desconhecido
+      const custoNulo = await pedido("frete.nulo@exemplo.com", 800, true);                  // expedido, mas o custo não foi informado → desconhecido
+      await registerShipment(admin, custoNulo, { provider: "Transportadora", serviceName: "PAC" });
+      const custoZero = await pedido("frete.zero@exemplo.com", 0, true);                    // retirada/frete grátis: custo 0 INFORMADO → registrado
+      await registerShipment(admin, custoZero, { provider: "Retirada", serviceName: "Retirada", costCents: 0 });
+      const duas = await pedido("frete.duas@exemplo.com", 1000, true);                      // duas expedições, só uma com custo → registrado (o que falta não se sabe)
+      await registerShipment(admin, duas, { provider: "Transportadora", serviceName: "PAC", costCents: 900 });
+      await db.shipment.create({ data: { orderId: duas, provider: "Transportadora", serviceName: "Sedex" } });
+      expect(semExpedicao).not.toBe(custoNulo);
+      const depois = await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "site" });
+      expect(depois!.ordersCount).toBe(base!.ordersCount + 4);
+      expect(depois!.chargedCents).toBe(base!.chargedCents + 700 + 800 + 0 + 1000);
+      expect(depois!.ordersWithoutShippingCost).toBe(base!.ordersWithoutShippingCost + 2);
+      // o "pago pela loja" dos KPIs trata o desconhecido como 0 (é a view): por isso a tela precisa da contagem para não concluir
+      const kpis = await Fin.getKpis(soFinanceiro, { ...periodo, channel: "site" });
+      expect(kpis.shippingCostCents).toBe(1200 + 900);
+    }
+  });
+  it("M-2: o filtro 'todos os canais' conta o mesmo conjunto do site (a contagem não olha o Mercado Livre)", async () => {
+    const periodo = { from: new Date(Date.now() - 86_400_000), to: new Date(Date.now() + 86_400_000) };
+    const site = await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "site" });
+    const todos = await Fin.getSiteShippingCharged(soFinanceiro, { ...periodo, channel: "all" });
+    expect(todos).toEqual(site);
   });
   it("filtro só Mercado Livre: não há frete cobrado da loja própria (null — a tela explica)", async () => {
     expect(await Fin.getSiteShippingCharged(soFinanceiro, { channel: "mercado_livre" })).toBeNull();
@@ -91,6 +121,32 @@ describe("frete cobrado do cliente (loja própria) — só soma, mesmos pedidos 
   });
   it("exige finance.read", async () => {
     await expect(Fin.getSiteShippingCharged(atend, {})).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe("M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também)", () => {
+  const agora = new Date("2026-10-15T13:00:00.000Z");   // 10:00 em Brasília
+  const vg = (periodo: "hoje" | "7d" | "30d" | "mes") => resolveRange(periodInput.parse({ periodo }), agora);
+  const anterior = (r: { from: Date; to: Date }) => previousRange({ ...r, label: "", days: 0 });
+  it.each([
+    ["Hoje", "hoje", { from: "2026-10-15", to: "2026-10-15" }],
+    ["7 dias", "7d", { from: "2026-10-09", to: "2026-10-15" }],
+    ["30 dias", "30d", { from: "2026-09-16", to: "2026-10-15" }],
+    ["Este mês", "mes", { from: "2026-10-01", to: "2026-10-15" }],
+  ] as const)("atalho '%s': De, Até e o período anterior iguais aos da Visão Geral", (_nome, periodo, sp) => {
+    const fin = financePeriod(sp, agora); const geral = vg(periodo);
+    expect(fin.from).toEqual(geral.from); expect(fin.to).toEqual(geral.to);
+    const a = anterior(fin); const b = anterior(geral);
+    expect(a.from).toEqual(b.from); expect(a.to).toEqual(b.to);
+  });
+  it("o padrão (sem parâmetros) é o '30 dias' da Visão Geral", () => {
+    const fin = financePeriod({}, agora); const geral = vg("30d");
+    expect(fin.from).toEqual(geral.from); expect(fin.to).toEqual(geral.to);
+  });
+  it("'Hoje' às 10h: o anterior termina à meia-noite de ontem e tem a MESMA duração do atual (10 h), não o dia inteiro", () => {
+    const a = anterior(financePeriod({ from: "2026-10-15", to: "2026-10-15" }, agora));
+    expect(a.to).toEqual(new Date("2026-10-15T02:59:59.999Z"));         // 23:59:59.999 de 14/10 em Brasília
+    expect(a.to.getTime() - a.from.getTime()).toBe(10 * 3_600_000);     // começa às 13:59:59.999 de ontem: 10 h exatas, como o atual
   });
 });
 
