@@ -264,7 +264,7 @@ Referência: `docker-compose.prod.yml` (db, `migrate`, `app`, `worker`; segredos
 
 **Imagens** — `LocalFileStorage` grava em `UPLOAD_DIR` (padrão `./storage/uploads`), **fora de `public/`** (o Next só serve arquivos de `public` existentes no build), e a rota `app/uploads/[...path]` serve só imagens, sem traversal. Em container: volume persistente em `/data/uploads` (instância única). Várias instâncias ou disco efêmero → configurar S3/R2 (`S3_*`, já implementado).
 
-**Jobs** — `pnpm jobs:run` (serviço `worker`): `expire-reservations` (1 min), `poll-payments` (5 min), `expire-quotes` (1 h). Cada job é idempotente; `pg_try_advisory_xact_lock` impede execução simultânea entre cópias do worker; logs JSON de uma linha; SIGTERM encerra após a rodada. `pnpm jobs:once` roda uma vez (cron externo/verificação).
+**Jobs** — `pnpm jobs:run` (serviço `worker`): `expire-reservations` (1 min), `poll-payments` (5 min), `expire-quotes` (1 h); lista completa em `src/jobs/runner.ts` (inclui `payment-reminders`, 1 min: o lembrete de pagamento — `docs/04-pagamentos/LEMBRETE_PAGAMENTO.md`). Cada job é idempotente; `pg_try_advisory_xact_lock` impede execução simultânea entre cópias do worker; logs JSON de uma linha; SIGTERM encerra após a rodada. `pnpm jobs:once` roda uma vez (cron externo/verificação).
 
 **Health** — `GET /api/health`: 200 com `db:"ok"`, **503** se o banco não responde; sem configuração nem versões.
 
