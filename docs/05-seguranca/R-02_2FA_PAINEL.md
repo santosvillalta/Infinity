@@ -214,3 +214,39 @@ continua dentro mesmo depois de o dono trocar a senha.
 - Limites de login continuam em memória (R-13): com várias instâncias, por instância. O bloqueio do 2FA é no banco.
 - Passkeys/WebAuthn (melhor que TOTP contra phishing em tempo real) ficam para depois do lançamento.
 - O 1º acesso do administrador depende só da senha até ativar (§4.7), mitigado pela trava `ADMIN_MFA` e pelo registro de aparelho novo (alerta).
+
+## 11. Revisão completa do PR #69 — o que muda (desenho ANTES do código)
+
+Revisão independente de 16/10 (conteúdo `1dcc6f5`, head `6008b57`; adendo no `c43c130`): **CORREÇÃO OBRIGATÓRIA**, 3 ALTA e
+8 MÉDIA, mais 3 testes vermelhos no CI do `c43c130`. A coordenação passou a decisão principal: **2FA obrigatório para todo papel
+com ação crítica, derivado de `config/admin-actions.ts`** (é a recomendação da revisão; o dono delegou o recomendável). Ordem:
+este desenho → testes que falham antes → código → depois. Impacto e rollback no fim desta seção.
+
+| Achado | Decisão |
+|---|---|
+| **P-1** (ALTA) 2FA opcional para 3 dos 4 papéis | O 2FA é obrigatório para **quem tem qualquer permissão de uma ação crítica** — as permissões das chaves `stepUp` do catálogo (`MFA_CRITICAL_PERMISSIONS`, derivado; nunca lista solta). Hoje isso cobre Administrador, Financeiro (`refunds.execute`), Estoque (`products.write`) e Atendimento (`quotes.write`, `customers.write`). Sem 2FA ativo, a sessão sai **sem permissões** e vai para a ativação (como já era com o administrador). A prontidão `ADMIN_MFA` passa a contar toda pessoa ativa nessa condição. Some `mfaRequiredRoles`. |
+| **P-2** (ALTA) preço, orçamento e frete sem código | `stepUp: true` em `price.set`, `price.advanced`, `price.tiers`, `quote.send`, `quote.send_offline`, `quote.convert`, `shipping.table`, `shipping.free_above`. `quote.edit` fica de fora **de propósito**: editar um orçamento enviado só muda o que o cliente vê, e ele só vira pedido pelo `quote.convert`, que pede o código. |
+| **P-3** (ALTA) sessão roubada logo depois do login troca o 2FA | (a) toda chave `access.*` pede o código **digitado agora**: o login e a janela de 5 min não valem, e o código repetido é recusado (sem o atalho do clique duplo); (b) a ativação pendente (QR) fica **presa à sessão que a começou** (o id da sessão vai dentro do segredo pendente cifrado): outra sessão da mesma pessoa não vê o QR nem confirma; (c) coberto por (a); (d) os alertas de `auth.mfa.enabled/changed/recovery_regenerated` são da sessão de E-mails (R-122–R-124). |
+| **P-4** (MÉDIA) 1º cadastro só com a senha | Fica como risco registrado (**R-126**): com o P-1 a janela vale para toda pessoa nova da equipe até o primeiro acesso. Mitigação de hoje: ativação obrigatória no 1º acesso, sessões só com senha caem ao ativar, auditoria `auth.mfa.enabled`. Próxima ação: código de ativação de uso único fora da banda + alerta imediato. |
+| **P-5** (MÉDIA) trancar o dono errando códigos | Erro na **reautenticação** conta **por sessão** (auditoria `auth.stepup.failed`) e **não** alimenta o bloqueio do login; no 5º a sessão é encerrada (motivo `step_up_failed`, novo no CHECK da migration ainda não aplicada em produção). Com o código do aplicativo bloqueado, o **código de recuperação continua entrando**. O break-glass **também troca a senha** (provisória mostrada uma vez, troca obrigatória). A redefinição de senha pelo administrador **zera o bloqueio**. §6 corrigido. |
+| **P-6** (MÉDIA) atualização automática mantém a sessão viva | O `AutoRefresh` **para** depois de 25 min sem tecla, toque ou clique (abaixo dos 30 min de sessão parada); volta quando a pessoa interage. Regra pura testada. |
+| **P-7** (MÉDIA) teste do R-82 contradiz o novo | A asserção do R-82 passa a vigiar `signInAction` (`adminLoginContext(await headers())` → `beginAdminLogin`) e `beginAdminLogin` (o contexto → `loginWithCredentials`). |
+| **P-8** (MÉDIA) campo do código some quando a janela vence | Com 2FA ativo, o `<StepUpField>` **sempre** mostra o campo (opcional enquanto a confirmação recente vale, obrigatório quando vence ou em `access.*`); o assistente de promoção atualiza a página e limpa o campo no erro. |
+| **P-9** (MÉDIA) teste estático contornável; repetição sem teste | Toda chave `financial` e toda `access.*`/`store.*`/`customer.*` sem `stepUp` precisa de `stepUpExempt: "<motivo>"`; a action chama `requireStepUp(u, entrada, "<chave>")` com a chave escrita (comentários ignorados) **como primeira espera**, salvo exceções listadas com motivo; a conferência do campo é **por formulário**. Testes de banco do ramo de repetição (mesma sessão aceita, outra sessão recusada, duas abas juntas). |
+| **P-10** (MÉDIA) textos prometem e-mail | Textos condicionais: "fica registrado; o aviso por e-mail chega com os alertas da loja" (catálogo, bloqueio, R-02, títulos de teste). |
+| **P-11** (MÉDIA) retirada e política sem código | `stepUp: true` em `shipping.origin` e `store.policy`. |
+| **B-7** permissão depois do código | `requireStepUp(usuário, entrada, chave)` confere **primeiro a permissão da chave**; quem não pode a ação não gasta código nem soma erro. Conserta o `rbac-26a-refunds` do CI. |
+| **B-8** cancelamento sem dinheiro com e sem código | Separado: o cancelamento de pedido **não pago** não pede código em nenhum dos dois caminhos; o **pago** (estorno) pede, decidido **depois** do plano travado no banco (o serviço chama a reautenticação antes de qualquer efeito). |
+| **B-1** troca de senha confiava só no JWT | `changePasswordAction` usa a sessão do servidor (`currentUser`). |
+| **B-4** rollback sem ensaio | Ensaio em banco `_test` descartável, com log (`docs/evidence/admin-2fa/rollback.log`). |
+| `admin-hud` (CI) | `/admin/seguranca` exige só identidade (quem ainda não ativou, sem permissões, precisa chegar à ativação), como `/admin/trocar-senha`: entra na exceção do teste com o motivo. |
+
+**Impacto.** Toda a equipe com ação crítica passa a precisar do celular no 1º acesso depois do deploy (a prontidão `ADMIN_MFA`
+avisa quem falta); mais formulários pedem o código (preço, orçamento enviado/convertido, frete, retirada, política); as ações de
+acesso pedem o código toda vez. E2E: as contas de teste de Estoque, Atendimento e sessão nascem com 2FA (segredos de TESTE em
+`scripts/e2e/accounts.ts`), e o ajudante só preenche o campo quando ele é obrigatório.
+
+**Rollback.** Código: reverter este conjunto volta ao comportamento do `c43c130` (2FA só do administrador, cache do login para
+tudo) — **não** reabre o R-125. Banco: a mudança é só o valor `step_up_failed` no CHECK de `admin_sessions` da migration ainda
+não aplicada em produção; o `down.sql` dela continua apagando as tabelas inteiras. Dados: nenhum dado existente muda; quem já
+tinha 2FA continua com ele.
