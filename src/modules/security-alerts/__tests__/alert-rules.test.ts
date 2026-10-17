@@ -26,8 +26,34 @@ describe("de qual alerta é cada linha de auditoria", () => {
     for (const a of ["auth.mfa.locked", "auth.mfa.recovery_used", "auth.mfa.reset", "auth.mfa.reset_breakglass"]) expect(alertKindOf(a, null), a).toBe("mfa");
     for (const k of ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email", "notifications.alerts_email"])
       expect(alertKindOf("setting.updated", k), k).toBe("company_change");
-    for (const k of ["pricing.min_margin_percent", "finance.tax_rate", "store.name", "checkout.min_order_cents", null]) expect(alertKindOf("setting.updated", k as string | null), String(k)).toBeNull();
+    // M-5 da revisão do #70: nome da loja, razão social e CNPJ também são dados de Empresa (o nome vai no cabeçalho de TODO e-mail)
+    for (const k of ["store.name", "store.legal_name", "store.cnpj"]) expect(alertKindOf("setting.updated", k), k).toBe("company_change");
+    for (const k of ["pricing.min_margin_percent", "finance.tax_rate", "checkout.min_order_cents", null]) expect(alertKindOf("setting.updated", k as string | null), String(k)).toBeNull();
     for (const a of ["auth.login.success", "order.placed", "product.updated", "payment.exception.resolved.paid_without_stock", "email.sent.order_placed"]) expect(alertKindOf(a, null), a).toBeNull();
+  });
+});
+
+describe("revisão do #70 — mais sinais que o sistema já grava (M-4, M-6)", () => {
+  it("dinheiro: divergência na conferência, ambiente inesperado, estorno sem liquidação, disputa, cobrança retida e efeitos de estorno retidos", () => {
+    for (const a of ["payment.attach.amount_mismatch", "checkout_session.env_mismatch", "payment.refunded.without_settlement", "checkout_charge.dispute_open", "checkout_charge.held", "payment.refund_effects_held"])
+      expect(alertKindOf(a, null), a).toBe("payment_anomaly");
+  });
+  it("2FA e acesso: ativado, trocado, códigos de recuperação refeitos, cadastro do 2FA iniciado, sessão revogada na reautenticação, todas as sessões encerradas", () => {
+    for (const a of ["auth.mfa.enabled", "auth.mfa.changed", "auth.mfa.recovery_regenerated", "auth.stepup.session_revoked", "auth.sessions.revoked_all"]) expect(alertKindOf(a, null), a).toBe("mfa");
+    for (const a of ["user.deactivated", "user.activated"]) expect(alertKindOf(a, null), a).toBe("role_change");
+  });
+  it("código do 2FA errado na entrada: UM erro não alerta; dois, sim (um engano é normal; senha certa + código errado repetido é sinal)", () => {
+    const f = (m: number) => row("auth.login.second_factor_failed", m, { entityId: "u1", after: { reason: "invalid" } });
+    expect(alertKindOf("auth.login.second_factor_failed", null)).toBe("mfa");
+    expect(groups([f(1)])).toEqual([]);
+    expect(groups([f(1), f(2)])[0]).toMatchObject({ kind: "mfa", count: 2 });
+    expect(groups([f(1), row("auth.mfa.enabled", 2, { entityId: "u1", actorId: "u1" })])[0]).toMatchObject({ kind: "mfa", count: 2 });   // com outro sinal do 2FA, alerta
+  });
+  it("B-3: 'salvar' sem mudar nada (valor antes = valor depois) não é alerta e não gasta a janela", () => {
+    const same = row("setting.updated", 2, { entityType: "setting", entityId: "store.origin_zip", before: { value: "01001000" }, after: { value: "01001000" } });
+    expect(groups([same])).toEqual([]);
+    const real = row("setting.updated", 1, { entityType: "setting", entityId: "store.origin_zip", before: { value: "01001000" }, after: { value: "01001999" } });
+    expect(groups([same, real])[0]).toMatchObject({ kind: "company_change", count: 1 });
   });
 });
 

@@ -339,11 +339,12 @@ async function legalChecks(): Promise<Check[]> {
 }
 
 /** R-23: sem o e-mail de avisos do dono, os alertas de segurança (login errado, estorno, papéis, dados da Empresa) não saem. */
-async function alertsDestinationCheck(): Promise<Check> {
+async function alertsDestinationCheck(env: Env): Promise<Check> {
   // import tardio: o módulo de alertas chega ao `runtime-guard`, que importa este arquivo (evita ciclo de módulos)
   const { alertsDestination } = await import("@/modules/security-alerts/alerts.service");
   const ok = !!(await alertsDestination());
-  return { id: "ALERTS_DESTINATION", area: "segurança", label: "Alertas de segurança por e-mail ao dono", status: ok ? "READY" : "WARNING",
+  // A-2 da revisão do #70: sem destino o alarme está desligado e ninguém sabe — em produção BLOQUEIA (fora dela, só avisa)
+  return { id: "ALERTS_DESTINATION", area: "segurança", label: "Alertas de segurança por e-mail ao dono", status: ok ? "READY" : isProductionRuntime(env) ? "BLOCKED" : "WARNING",
     detail: ok ? "e-mail definido (alertas ou avisos de venda)" : "sem e-mail em Empresa → “Alertas de segurança por e-mail” (nem o de avisos de venda) — nenhum alerta de segurança é enviado (R-23)", ref: "R-23" };
 }
 
@@ -354,7 +355,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
     checks.push(await databaseTimezoneCheck());
-    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
+    checks.push(await migrationsCheck(), await adminCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await alertsDestinationCheck(env), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "BLOCKED", detail: "não foi possível conectar" });
   }

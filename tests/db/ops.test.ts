@@ -81,7 +81,8 @@ describe("Etapa 22 — readiness", () => {
     await recordMovement(admin, { productId: pix.id, type: "in_", quantity: 100 });
     await setProductStatus(admin, pix.id, "active");
     for (const [k, v] of [["store.legal_name", "Razão Social de Teste LTDA"], ["store.cnpj", "00.000.000/0001-00"], ["store.address", "Endereço de teste"], ["store.origin_zip", "01001-000"], ["store.email", "contato@dominio-real.com.br"],
-      ["policies.privacy_html", "<p>teste</p>"], ["policies.returns_html", "<p>teste</p>"], ["policies.shipping_html", "<p>teste</p>"]] as const) await updateSetting(admin, k, v);
+      ["policies.privacy_html", "<p>teste</p>"], ["policies.returns_html", "<p>teste</p>"], ["policies.shipping_html", "<p>teste</p>"],
+      ["notifications.alerts_email", "alertas@dominio-real.com.br"]] as const) await updateSetting(admin, k, v);     // A-2 da revisão do #70: sem destino dos alertas a prontidão de produção BLOQUEIA
     await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 30000, priceCents: 2500 }] } } });
     await db.user.updateMany({ data: { passwordHash: await hash("Uma-Senha-Forte-De-Teste-2026!"), email: "dono@dominio-real.com.br" } });
     // produção decidida pelo dono: pagamento SÓ pelo Checkout Pro, ligado em `production` — com a homologação concluída

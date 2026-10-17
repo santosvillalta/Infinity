@@ -30,10 +30,10 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
       </form>
     </Section>
     {/* alertas de segurança por e-mail (R-23): docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md */}
-    <Section title="Alertas de segurança por e-mail" description="Um e-mail curto quando algo pede atenção: login errado no painel, login novo, estorno alto ou em sequência, dinheiro (pagamento ou webhook), mudança de papel de usuário e mudança dos dados da empresa. Nada de senha, código ou dado de cliente vai no e-mail; no máximo um por tipo a cada poucos minutos."
+    <Section title="Alertas de segurança por e-mail" description="Um e-mail curto quando algo pede atenção: login errado no painel, login novo, estorno alto ou em sequência pedido pelo painel da Infinity (o estorno feito direto no painel do Mercado Pago ainda não gera alerta), dinheiro em dúvida (pagamento, cobrança retida, disputa), mudança de papel, ativação ou desativação de usuário, segundo fator (2FA) e mudança dos dados da empresa. Nada de senha, código ou dado de cliente vai no e-mail; no máximo um por tipo a cada poucos minutos."
       actions={effective ? <Badge tone="success">Ligado</Badge> : <Badge tone="warning">Sem e-mail — nenhum alerta sai</Badge>}>
       <form action={saveAlertsEmailAction} className="grid gap-4 md:grid-cols-2" data-testid="alertas-seguranca">
-        <FieldLabel label="E-mail para alertas de segurança" hint="Vazio = usa o e-mail para avisos de venda. Use um e-mail que só você lê com atenção; se mudar este campo, o aviso vai também ao e-mail anterior.">
+        <FieldLabel label="E-mail para alertas de segurança" hint="Vazio = usa o e-mail para avisos de venda (e só dá para esvaziar se ele estiver preenchido). Use um e-mail que só você lê com atenção; se mudar este campo, o aviso vai também ao e-mail que recebia antes.">
           <Input name="email" type="email" defaultValue={alerts.email} placeholder="ex.: seguranca@suaempresa.com.br" /></FieldLabel>
         <div className="md:col-span-2"><ImpactPanel action="store.security_alerts" compact /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar alertas</Button></div>

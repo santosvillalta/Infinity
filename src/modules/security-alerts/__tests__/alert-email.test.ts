@@ -180,6 +180,66 @@ describe("segundo fator", () => {
   });
 });
 
+describe("revisão do #70 — o e-mail não pode esconder a troca nem carregar texto de fora", () => {
+  const change = (key: string, before: unknown, after: unknown, min = 1) => row("setting.updated", min, { actorType: "user", actorId: "a1", entityType: "setting", entityId: key, before: { value: before }, after: { value: after } });
+  it("M-1: máscara IGUAL com valor DIFERENTE vira 'MUDOU' — a troca camuflada não parece 'nada mudou'", () => {
+    for (const [key, a, b] of [["store.whatsapp_number", "11912345678", "11987655678"], ["store.email", "dono.loja@gmail.com", "d.golpe@gmail.com"], ["store.origin_zip", "01001-000", "01001-999"], ["store.address", "Rua das Flores 10", "Rua das Flores 99"]] as const) {
+      const e = mail("company_change", [change(key, a, b)]);
+      expect(e.text, key).toMatch(/MUDOU[^\n]*confira no painel/i);
+    }
+    const ok = mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444")]);
+    expect(ok.text).not.toMatch(/MUDOU/);                              // máscaras diferentes: o próprio antes → depois já mostra
+  });
+  it("M-5: nome da loja, razão social e CNPJ: o valor (público) aparece antes e depois, escapado", () => {
+    const e = mail("company_change", [change("store.name", "Infinity Technology", "Infinity — fale no 21 93333-4444 <b>")]);
+    expect(e.text).toContain("Nome da loja: Infinity Technology → ");
+    expect(e.html).toContain("&lt;b&gt;");
+    expect(e.html).not.toContain("<b>");
+    expectClean("nome da loja", e);
+  });
+  it("B-1: o domínio do e-mail digitado no login errado é texto de quem tentou entrar: só letras, números, ponto e hífen, cortado em 24", () => {
+    const e = mail("login_failures", [1, 2, 3, 4, 5].map((m) => row("auth.login.failed", m, { after: { email: "x@infinity-painel-bloqueado-ligue-21933334444.com" } })));
+    expect(e.text).not.toMatch(/ligue|21933334444|painel-bloqueado/);
+    expect(e.text).toMatch(/x\*\*\*@infinity-painel-bloquead…/);
+  });
+  it("B-2: nome vindo do cadastro (quebra de linha, direção de texto, tamanho) não forja linha nem engana: uma linha, até 60 caracteres", () => {
+    const bidi = String.fromCharCode(0x202e);
+    const e = buildAlertEmail({ kind: "role_change", events: [row("user.roles.changed", 1, { actorType: "user", actorId: "a1", entityId: "u2", before: { roles: ["atendimento"] }, after: { roles: ["admin"] } })], total: 1, now: NOW, base: BASE,
+      names: { a1: `Eduardo\n12:00 — Maria virou administradora${bidi}${"x".repeat(100)}`, u2: "Maria" }, brand: buildBrand({}, BASE) });
+    expect(e.text).not.toContain(bidi);
+    expect(e.text).not.toMatch(/Eduardo\n12:00/);
+    expect(e.text).not.toMatch(/x{61}/);
+  });
+  it("M-3: lista cortada pelo teto de leitura diz '… ou mais' (nunca uma contagem exata que não é)", () => {
+    const e = buildAlertEmail({ kind: "login_failures", events: [1, 2, 3, 4, 5].map((m) => row("auth.login.failed", m, { after: { email: "a@exemplo.com" } })), total: 5000, capped: true, now: NOW, base: BASE, names, brand: buildBrand({}, BASE) });
+    expect(e.text).toMatch(/5\.?000 ou mais/);
+  });
+  it("M-6: 2FA ativado/trocado, códigos refeitos, sessão revogada, sessões encerradas; usuário desativado/ativado", () => {
+    const e = mail("mfa", [row("auth.mfa.enabled", 1, { actorType: "user", actorId: "u1", entityId: "u1" }), row("auth.mfa.changed", 2, { actorType: "user", actorId: "u1", entityId: "u1" }),
+      row("auth.mfa.recovery_regenerated", 3, { actorType: "user", actorId: "u1", entityId: "u1" }), row("auth.stepup.session_revoked", 4, { entityType: "admin_session", entityId: "s1", after: { userId: "u1", failures: 3 } }),
+      row("auth.sessions.revoked_all", 5, { actorType: "user", actorId: "a1", entityType: "admin_session", after: { count: 4 } }), row("auth.login.second_factor_failed", 6, { entityId: "u1", after: { reason: "invalid" } })]);
+    expect(e.text).toMatch(/Ana Souza[^\n]*(ativou|ligou)[^\n]*segundo fator/i);
+    expect(e.text).toMatch(/Ana Souza[^\n]*(trocou|trocado)[^\n]*segundo fator/i);
+    expect(e.text).toMatch(/códigos de recuperação[^\n]*(novos|refeitos|gerados)/i);
+    expect(e.text).toMatch(/sessão[^\n]*(revogada|encerrada)[^\n]*(código|reautentica)/i);
+    expect(e.text).toMatch(/4 sessões[^\n]*encerradas|encerradas[^\n]*4/i);
+    expect(e.text).toMatch(/código do segundo fator[^\n]*errado/i);
+    const r = mail("role_change", [row("user.deactivated", 1, { actorType: "user", actorId: "a1", entityId: "u1", before: { isActive: true }, after: { isActive: false } }), row("user.activated", 2, { actorType: "user", actorId: "a1", entityId: "u2", before: { isActive: false }, after: { isActive: true } })]);
+    expect(r.text).toMatch(/Eduardo[^\n]*desativou[^\n]*Ana Souza/);
+    expect(r.text).toMatch(/Eduardo[^\n]*reativou[^\n]*Maria/);
+    expectClean("mfa novos", e);
+  });
+  it("B-5/B-12: a instrução de ação vem ANTES do 'só informativo' (a urgência não é diluída)", () => {
+    for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as AlertKind[]) {
+      const e = mail(kind, [row(kind === "company_change" ? "setting.updated" : "auth.login.failed", 1, { entityId: kind === "company_change" ? "store.email" : null, before: { value: "a@exemplo.com" }, after: { value: "b@exemplo.com" } })]);
+      expect(e.text, kind).toMatch(/(Se não foi|Se você não reconhece|Confira cada|Bloqueio por erros)[\s\S]*só informativo/);
+    }
+    const bg = mail("mfa", [row("auth.mfa.reset_breakglass", 1, { actorType: "system", actorId: null, entityId: "u1" })]);
+    expect(bg.text).toMatch(/emergência/);
+    expect(bg.text).not.toMatch(/feita por um administrador/);
+  });
+});
+
 describe("agrupado", () => {
   it("mais de 10 eventos: lista os 10 mais recentes e diz quantos ficaram de fora; cobre o total", () => {
     const evs = Array.from({ length: 10 }, (_, i) => row("auth.login.failed", i + 1, { after: { email: "dono@exemplo.com" } }));

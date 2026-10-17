@@ -16,6 +16,7 @@ export type AlertGroup = { kind: AlertKind; count: number; anchorId: string; /**
 /** De qual alerta é esta linha de auditoria? (`entityId` = chave da configuração quando a ação é `setting.updated`.) */
 export function alertKindOf(action: string, entityId: string | null): AlertKind | null {
   const c = alertConfig;
+  if (action === c.secondFactorFailedAction) return "mfa";
   if ((c.loginActions as readonly string[]).includes(action)) return "login_failures";
   if (action === c.newDeviceAction) return "new_device";
   if ((c.mfaActions as readonly string[]).includes(action)) return "mfa";
@@ -27,6 +28,19 @@ export function alertKindOf(action: string, entityId: string | null): AlertKind 
 }
 
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+/**
+ * Tipo de alerta de uma linha COMPLETA. Igual a `alertKindOf`, mas "salvar" uma configuração SEM mudar nada (valor antes = valor
+ * depois, B-3 da revisão do #70: o formulário do Frete regrava o CEP e a retirada a cada salvamento) não é alerta — e não gasta a janela.
+ */
+export function kindOfRow(r: Pick<AuditRow, "action" | "entityId" | "before" | "after">): AlertKind | null {
+  const kind = alertKindOf(r.action, r.entityId);
+  if (kind === "company_change" && r.action === alertConfig.settingAction) {
+    const b = asObj(r.before).value; const a = asObj(r.after).value;
+    if (b !== undefined && b === a) return null;
+  }
+  return kind;
+}
 /** Valor do estorno na auditoria (`after.amountCents`), ou `null` se ausente/estranho. */
 export const refundCents = (r: AuditRow): number | null => { const v = asObj(r.after).amountCents; return typeof v === "number" && Number.isFinite(v) ? v : null; };
 /** Conta (e-mail) de uma tentativa de login na auditoria, minúscula; ausente → "?". */
@@ -53,6 +67,8 @@ function triggered(kind: AlertKind, events: AuditRow[], refundLimitCents: number
     if (events.some((e) => (refundCents(e) ?? -1) >= refundLimitCents)) return true;
     return maxInSpan(events.map((e) => e.createdAt.getTime()), alertConfig.refunds.burstMinutes * 60_000) >= alertConfig.refunds.burstCount;
   }
+  // código do 2FA errado na entrada: um erro é engano; N erros (ou qualquer outro sinal do 2FA junto) é sinal
+  if (kind === "mfa") return events.some((e) => e.action !== alertConfig.secondFactorFailedAction) || events.length >= alertConfig.secondFactorFailedMin;
   return events.length > 0;
 }
 
@@ -68,7 +84,7 @@ export function selectAlertGroups(rows: AuditRow[], o: { now: Date; lastSentAt: 
     const last = o.lastSentAt[kind]?.getTime();
     if (last !== undefined && now - last < alertConfig.windowMinutes[kind] * 60_000) continue;           // dentro da janela: segura
     const boundary = last !== undefined && last > lookbackStart ? last : lookbackStart;
-    const events = rows.filter((r) => { const t = r.createdAt.getTime(); return t > boundary && t <= now && alertKindOf(r.action, r.entityId) === kind; })
+    const events = rows.filter((r) => { const t = r.createdAt.getTime(); return t > boundary && t <= now && kindOfRow(r) === kind; })
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     if (events.length && triggered(kind, events, refundLimit)) out.push({ kind, count: events.length, anchorId: events[0]!.id, events });
   }

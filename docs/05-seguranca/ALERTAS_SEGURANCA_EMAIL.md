@@ -10,21 +10,27 @@
 ## 1. O que o dono passa a receber
 Um e-mail curto, com a identidade da loja, para o **e-mail para alertas de segurança** — campo PRÓPRIO na tela Empresa
 (`notifications.alerts_email`, decisão da coordenação, 16/10). Campo vazio, marcador ou inválido ⇒ usa o "E-mail para avisos de
-venda" (`notifications.owner_email`, PR #64); os dois vazios ⇒ nada sai e a prontidão avisa (`ALERTS_DESTINATION`, AVISO).
+venda" (`notifications.owner_email`, PR #64); os dois vazios ⇒ **nada sai**, exceto o aviso de que o destino mudou ou foi esvaziado
+(vai ao destino que valia ANTES — A-1/A-2 da revisão de 17/10), e a prontidão de produção **BLOQUEIA** (`ALERTS_DESTINATION`; fora de
+produção, AVISO). A tela **não deixa esvaziar o único destino**: o campo de alertas só pode ficar vazio se o e-mail de avisos de venda estiver preenchido.
 
 | Alerta | O que dispara (sinal na auditoria) | Janela / limite |
 |---|---|---|
 | **Tentativas de login erradas no painel** | ≥ 5 `auth.login.failed` para a mesma conta em 15 min, ou ≥ 10 no total, ou qualquer `auth.login.rate_limited` | 1 e-mail por 30 min |
 | **Login novo no painel** (aparelho novo) | `auth.login.new_device` (gravado pelo 2FA do Arquiteto; sem esse registro o alerta fica dormente) | 1 e-mail por 5 min |
-| **Estornos fora do normal** | um `refund.requested` com valor ≥ limite (padrão R$ 1.000,00; configurável) ou ≥ 3 estornos em 60 min | 1 e-mail por 30 min |
-| **Atenção no dinheiro** (pagamento/webhook) | `payment.webhook.amount_mismatch`, `payment.exception.opened.*`, `checkout_session.failed_but_charged`, `checkout_charge.orphan`, `checkout_session.create.unknown`, `refund.provider_amount_divergence` | 1 e-mail por 15 min |
-| **Papel de usuário mudou** | `user.roles.changed`, `user.created`, `user.password.reset` (de outra pessoa) | 1 e-mail por 5 min |
-| **Dados da Empresa mudaram** | `setting.updated` com chave `store.whatsapp_number`, `store.email`, `store.address`, `store.pickup_address`, `store.origin_zip`, `notifications.owner_email`, `notifications.alerts_email` | 1 e-mail por 5 min; vai também ao e-mail ANTERIOR (de alertas ou de avisos de venda) |
-| **Segundo fator (2FA) do painel** | `auth.mfa.locked` (senha certa, código errado várias vezes — sinal de senha vazada), `auth.mfa.recovery_used`, `auth.mfa.reset` (por administrador), `auth.mfa.reset_breakglass` — gravados pelo B1 do Arquiteto; sem esse registro o alerta fica dormente | 1 e-mail por 5 min |
+| **Estornos fora do normal** | um `refund.requested` com valor ≥ limite (padrão R$ 1.000,00; configurável) ou ≥ 3 estornos em 60 min. **Só o estorno PEDIDO pelo painel da Infinity**: no Checkout Pro o estorno é feito no painel do Mercado Pago e o sistema só o observa (sem `refund.requested`) — esse **ainda não alerta** (M-4 da revisão de 17/10; R-122) | 1 e-mail por 30 min |
+| **Atenção no dinheiro** (pagamento/webhook) | `payment.webhook.amount_mismatch`, `payment.exception.opened.*`, `checkout_session.failed_but_charged`, `checkout_charge.orphan`, `checkout_session.create.unknown`, `refund.provider_amount_divergence` e, desde a revisão de 17/10 (M-4), `payment.attach.amount_mismatch`, `checkout_session.env_mismatch` (conta/ambiente inesperado), `payment.refunded.without_settlement`, `checkout_charge.dispute_open` (disputa), `checkout_charge.held`, `payment.refund_effects_held` | 1 e-mail por 15 min |
+| **Papel de usuário mudou** | `user.roles.changed`, `user.created`, `user.password.reset` (de outra pessoa), `user.deactivated`, `user.activated` | 1 e-mail por 5 min |
+| **Dados da Empresa mudaram** | `setting.updated` com chave `store.whatsapp_number`, `store.email`, `store.address`, `store.pickup_address`, `store.origin_zip`, `notifications.owner_email`, `notifications.alerts_email` e, desde 17/10 (M-5), `store.name`, `store.legal_name`, `store.cnpj`. "Salvar" sem mudar o valor não é alerta (B-3) | 1 e-mail por 5 min; vai também ao destino EFETIVO que valia antes da troca (o campo de alertas ou, se estava vazio, o de avisos de venda) |
+| **Segundo fator (2FA) do painel** | `auth.mfa.locked` (senha certa, código errado várias vezes — sinal de senha vazada), `auth.mfa.recovery_used`, `auth.mfa.reset` (por administrador), `auth.mfa.reset_breakglass` e, desde 17/10 (M-6), `auth.mfa.enabled`, `auth.mfa.changed`, `auth.mfa.recovery_regenerated`, `auth.stepup.session_revoked`, `auth.sessions.revoked_all` e `auth.login.second_factor_failed` (só a partir de 2 erros na janela) — gravados pelo 2FA do painel (#69/#72); sem esse registro o alerta fica dormente | 1 e-mail por 5 min |
 
 **Agrupar contra enxurrada:** no máximo **um e-mail por tipo por janela**; o e-mail seguinte cobre TODOS os eventos desde o
-anterior ("N ocorrências desde o último aviso", lista dos 10 mais recentes). Nada é descartado em silêncio: o que caiu dentro
-da janela entra no e-mail da janela seguinte.
+anterior ("N ocorrências desde o último aviso", lista dos 10 mais recentes). O que caiu dentro da janela entra no e-mail da janela
+seguinte; um aviso que **falhou de vez** (sem destinatário, 4 tentativas do provedor) não gasta a janela. **Ressalvas conhecidas
+(R-122, não é "nada se perde" absoluto):** o relógio do banco (`created_at` da auditoria) e o do aplicativo (marca do aviso) podem
+divergir, e uma auditoria gravada em transação longa pode chegar depois do limite; e um worker parado por mais de 2 h perde os eventos
+mais velhos que a janela de leitura. A leitura é **uma consulta por tipo**, cada uma com o teto de 5.000 linhas: uma enxurrada de login
+errado não esconde um sinal raro, e quando o teto é atingido o e-mail diz "N **ou mais**".
 
 ## 2. Como funciona (e por que não mexe em login, estorno, pagamento nem usuários)
 - **Nenhuma chamada nos fluxos.** Um job (`security-alerts`, a cada 60 s, sob trava de sessão como os outros) **lê** as
@@ -56,7 +62,12 @@ da janela entra no e-mail da janela seguinte.
   Por isso `renderAlertDelivery` carrega a marca com `loadEmailBrand({ contacts: false })` e `buildAlertEmail` ainda aplica
   `withoutContacts` por dentro (defesa em profundidade: um chamador que passe a marca completa continua sem contatos). O rodapé
   fica só com o nome da loja e o endereço do site.
-- Valores da Empresa: WhatsApp `(11) 9••••-5678`; e-mail `j***@dominio`; endereço só as 8 primeiras letras + "…".
+- Valores da Empresa: WhatsApp `(11) 9••••-5678`; e-mail `j***@dominio`; endereço só as 8 primeiras letras + "…". **A máscara não pode
+  esconder a troca** (M-1): se os dois valores têm a MESMA máscara mas são diferentes (mesmo DDD e final, mesma inicial e domínio), a
+  linha diz "MUDOU — os trechos visíveis coincidem: confira no painel". Nome da loja, razão social e CNPJ são públicos e vão como estão.
+- **Texto de fora num e-mail autêntico** (B-1/B-2): o domínio do e-mail digitado no login errado só leva letras, números, ponto e hífen,
+  cortado em 24 caracteres; nomes do cadastro da equipe vão em uma linha, sem controle nem direção de texto, até 60 caracteres.
+- A **instrução de ação** ("se não foi você, troque a senha…") vem ANTES de "este aviso é só informativo" (B-12).
 
 ## 4. Cenários de falha
 | Cenário | Resultado |
@@ -66,7 +77,10 @@ da janela entra no e-mail da janela seguinte.
 | Varredura roda duas vezes / dois workers | `event_key` único ⇒ um aviso só; trava de sessão do job |
 | Enxurrada (ataque de força bruta, 5.000 falhas) | 1 e-mail por janela com a contagem; nunca uma caixa de entrada inundada |
 | Rajada que termina dentro da janela | entra no e-mail da janela seguinte; o PRIMEIRO e-mail já avisou |
-| Atacante troca o e-mail de alertas ou de avisos | o alerta de "Dados da Empresa mudaram" vai ao e-mail NOVO e ao ANTERIOR (mascarados) |
+| Atacante troca o e-mail de alertas ou de avisos | o alerta de "Dados da Empresa mudaram" vai ao e-mail NOVO e ao destino **efetivo** ANTERIOR (mascarados) — **mesmo quando o campo de alertas estava vazio** e os alertas iam ao e-mail de avisos de venda (A-1) |
+| Atacante esvazia o destino (um dos campos ou os dois) | a tela recusa esvaziar o único destino; esvaziado por outro caminho, o aviso da limpeza vai ao destino que valia antes (A-2) e a prontidão de produção BLOQUEIA |
+| Atacante troca o WhatsApp para um número de mesmo DDD e final | a linha diz "MUDOU … confira no painel" (M-1) |
+| Estorno feito direto no painel do Mercado Pago (Checkout Pro) | **não alerta** hoje (só o pedido pelo painel da Infinity) — R-122 |
 | Alguém acerta a senha de um usuário do painel e erra o código do 2FA várias vezes | alerta do 2FA (bloqueio): sinal de senha vazada; o e-mail NÃO leva código nem segredo |
 | Atacante troca o WhatsApp da loja | alerta com valor antigo e novo mascarados |
 | E-mail do dono removido depois de enfileirar | entrega falha `no_recipient`; não repete |
@@ -90,8 +104,10 @@ da janela entra no e-mail da janela seguinte.
 - **Fora do escopo:** o 2FA em si e o e-mail de "aparelho novo" (Arquiteto; aqui só o modelo do e-mail), monitor externo de 5xx/`/api/health`
   (continua pendente em G-OBSERVABILITY), SPF/DKIM/DMARC (checagem de produção à parte).
 
+- **Pendente (M-7 da revisão): reautenticação.** `store.security_alerts` ainda NÃO tem `stepUp`/`requireStepUp` (a infraestrutura é do #69, ainda fora da `main`). **Obrigatório na junção com o #69:** `stepUp: true` na entrada de `config/admin-actions.ts`, `requireStepUp(…, "store.security_alerts")` em `saveAlertsEmailAction`, o campo do código na seção, e as duas listas do `admin-step-up.test.ts` do #69 (que reprova toda chave `store.*` sem `stepUp` ou `stepUpExempt`).
+
 ## 6. Rollback
-- **Sem deploy:** esvaziar "E-mail para avisos de venda" (nada mais é enfileirado) ou parar o job `security-alerts`.
+- **Sem deploy:** parar o job `security-alerts` (nada mais é enfileirado). Esvaziar os e-mails de destino **não** é rollback: é o caminho de um atacante (a tela recusa esvaziar o único destino e a limpeza avisa o destino anterior).
 - **Com deploy:** reverter o PR (sem migration; linhas de `notification_deliveries` já criadas ficam inertes — template
   desconhecido vira `entity_missing`, sem reenvio).
 
@@ -111,6 +127,15 @@ Puros: cada regra (limiares exatos, janela, grupo), mascaramento (IP, e-mail, te
 escapado, link só do site, sem dado proibido), destinatários (novo + anterior). Banco: varredura enfileira uma vez; repetir não
 duplica; throttle por janela e contagem acumulada; sem e-mail do dono nada sai; provedor fora ⇒ `failed` e a operação intacta;
 e-mail do dono trocado ⇒ vai aos dois; auditoria com lixo não derruba o job; nenhum dado proibido no e-mail enviado.
+
+## 7b. Revisão independente de 17/10/2026 (sobre `3409a86`) — o que mudou
+**Corrigido neste PR (teste antes em `docs/evidence/alertas-seguranca/before-revisao-17-10.log`, depois em `after-revisao-17-10.log`):** A-1 e A-2 (o "anterior" é o destino
+EFETIVO; limpar o destino avisa e a prontidão de produção BLOQUEIA; a tela recusa esvaziar o único destino), M-1 (máscara igual com valor
+diferente vira "MUDOU"), M-2(c) (falha definitiva não gasta a janela), M-3 (uma consulta por tipo; "N ou mais"), M-4 (mais ações de dinheiro; textos
+corrigidos: o estorno feito direto no Mercado Pago não alerta), M-5 (nome da loja, razão social, CNPJ), M-6 (mais eventos do 2FA e de usuário), B-1, B-2, B-3,
+B-5 e B-12. **Fica pendente, com dono:** M-7 (`stepUp`, na junção com o #69 — ver §5), M-2(a/b) (relógios e transação longa; R-122), o alerta do estorno
+**observado** no Checkout Pro (R-122), B-4 (o e-mail pode listar evento de mais de 2 h), B-6 (`deviceLabel` duplicado), B-7 (reenvio manual aceita id `alert_*`),
+B-8 (`validEmail` mais frouxo que `isSimpleEmail`), B-9 (worker parado > 2 h), B-11 (rito: teste e correção no mesmo commit nas rodadas 2 e 3 — esta rodada separa).
 
 ## 8. Capturas e revisão
 `coordenacao\capturas\alertas\` (computador/celular, claro/escuro, um por alerta) para o "sim" visual do dono. Revisão

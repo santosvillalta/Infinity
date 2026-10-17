@@ -19,16 +19,26 @@ export const alertConfig = {
   /** destino: o campo PRÓPRIO dos alertas e, vazio/inválido, o e-mail de avisos de venda (PR #64); limite de estorno opcional */
   settings: { alertsEmail: "notifications.alerts_email", ownerEmail: "notifications.owner_email", refundLimit: "alerts.refund_limit_cents" },
   /** dados da Empresa cuja mudança alerta (chave da tabela `settings`) */
-  companyKeys: ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email", "notifications.alerts_email"],
+  // M-5 da revisão do #70: nome da loja, razão social e CNPJ também (o nome vai no cabeçalho de TODO e-mail: vetor do R-121 por outro campo)
+  companyKeys: ["store.whatsapp_number", "store.email", "store.address", "store.pickup_address", "store.origin_zip", "notifications.owner_email", "notifications.alerts_email", "store.name", "store.legal_name", "store.cnpj"],
+  /** os dois campos que decidem PARA ONDE vão os alertas (a troca avisa o destino efetivo ANTERIOR, mesmo vindo do campo vazio) */
+  destinationKeys: ["notifications.alerts_email", "notifications.owner_email"],
   /** sinais de "atenção no dinheiro" (ação da auditoria) */
-  paymentActions: ["payment.webhook.amount_mismatch", "checkout_session.failed_but_charged", "checkout_charge.orphan", "checkout_session.create.unknown", "refund.provider_amount_divergence"],
+  paymentActions: ["payment.webhook.amount_mismatch", "checkout_session.failed_but_charged", "checkout_charge.orphan", "checkout_session.create.unknown", "refund.provider_amount_divergence",
+    // M-4 da revisão do #70 (todas já auditadas pelo sistema): divergência na conferência, conta/ambiente inesperado, estorno sem liquidação, disputa, cobrança retida
+    "payment.attach.amount_mismatch", "checkout_session.env_mismatch", "payment.refunded.without_settlement", "checkout_charge.dispute_open", "checkout_charge.held", "payment.refund_effects_held"],
   paymentExceptionPrefix: "payment.exception.opened.",
   loginActions: ["auth.login.failed", "auth.login.rate_limited"],
   newDeviceAction: "auth.login.new_device",
   /** 2FA do painel (B1 do Arquiteto): erros de código até bloquear, código de recuperação usado, redefinição por administrador e de emergência */
-  mfaActions: ["auth.mfa.locked", "auth.mfa.recovery_used", "auth.mfa.reset", "auth.mfa.reset_breakglass"],
+  mfaActions: ["auth.mfa.locked", "auth.mfa.recovery_used", "auth.mfa.reset", "auth.mfa.reset_breakglass",
+    // M-6 da revisão do #70 (gravados pelo 2FA do painel, #69/#72): ativado/trocado, códigos de recuperação refeitos, sessão revogada na reautenticação, todas as sessões encerradas
+    "auth.mfa.enabled", "auth.mfa.changed", "auth.mfa.recovery_regenerated", "auth.stepup.session_revoked", "auth.sessions.revoked_all"],
+  /** código do 2FA errado na entrada (senha certa): sozinho só alerta a partir de N erros na janela — um engano é normal */
+  secondFactorFailedAction: "auth.login.second_factor_failed",
+  secondFactorFailedMin: 2,
   refundAction: "refund.requested",
-  roleActions: ["user.roles.changed", "user.created", "user.password.reset"],
+  roleActions: ["user.roles.changed", "user.created", "user.password.reset", "user.deactivated", "user.activated"],
   settingAction: "setting.updated",
 } as const;
 

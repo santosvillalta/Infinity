@@ -9,6 +9,12 @@ Doc: [`ALERTAS_SEGURANCA_EMAIL.md`](../../05-seguranca/ALERTAS_SEGURANCA_EMAIL.m
 | `after-unit.log` | DEPOIS: regras 18, e-mail 16, layout 33, catálogo 22, um-layout-só 3, painel de impacto 38 — arquivo a arquivo. |
 | `after-db.log` | DEPOIS: banco — alertas 18, campo da tela Empresa 5, prontidão (`production-blockers` 13), atendimento (`stage26` 24 + `stage26a` 10), pedidos 13; `ops.test.ts` 15/17 (as 2 falhas são do AMBIENTE Windows local, anteriores ao PR: comando `zip` ausente e a guarda de scripts por CRLF; passam no CI Linux; o teste "jobs cadastrados", que inclui `security-alerts`, passa). |
 
+## Revisão independente de 17/10/2026 (sobre `3409a86`)
+| Arquivo | O que prova |
+|---|---|
+| `before-revisao-17-10.log` | ANTES: os testes novos falham no código atual — regras (5: store.name, ações novas do dinheiro e do 2FA, 2 erros do código do 2FA, "salvar sem mudar"), e-mail (7: máscara igual × valor diferente, nome da loja, domínio digitado, nome com quebra de linha e direção de texto, "ou mais", textos novos do 2FA, ordem da instrução), banco (7: o destino efetivo anterior, a limpeza do destino, o e-mail de avisos esvaziado, a falha definitiva que gasta a janela, a enxurrada que esconde a troca de papéis, nome da loja, 2FA e usuário desativado) e a tela/prontidão (2: esvaziar o único destino, prontidão BLOQUEADA em produção). |
+| `after-revisao-17-10.log` | DEPOIS: regras 22, e-mail 24, banco da varredura 27, tela Empresa 7, painel de impacto 39, prontidão (`production-blockers` 15, `ops` 15/17 — as 2 falhas são do Windows), lembrete e vizinhas. `typecheck` e `eslint` limpos. |
+
 ## O que os testes garantem
 - **Regras:** limiares exatos (4 falhas não alertam, 5 sim; estorno de R$ 999,99 não, R$ 1.000,00 sim; 2 estornos em 60 min não, 3 sim), janela de 15 min, agrupamento (5.000 falhas → UM grupo), janela por tipo, histórico de mais de 2 h não dispara, valor/ação estranha nunca derruba.
 - **E-mail:** máscaras (IP `203.0.113.*`, conta `d***@…`, WhatsApp `(11) 9****-2222`, endereço 8 letras), nada de senha/hash/token/código/segredo/user-agent/IP completo/e-mail de cliente, tudo escapado, link só do próprio site, nunca lança.

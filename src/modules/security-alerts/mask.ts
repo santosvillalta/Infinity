@@ -17,8 +17,23 @@ export function maskIp(ip: string | null | undefined): string {
   return NOT_INFORMED;
 }
 
-/** `dono@exemplo.com` → `d***@exemplo.com` (mesma máscara do aviso de orçamento). */
-export const maskAccount = (email: unknown): string => (typeof email === "string" ? maskEmail(email) : null) ?? "conta não identificada";
+/**
+ * `dono@exemplo.com` → `d***@exemplo.com` (mesma máscara do aviso de orçamento). O DOMÍNIO pode ser texto de quem tentou entrar
+ * sem login (B-1 da revisão do #70: "x@infinity-bloqueado-ligue-2193…com"): só letras, números, ponto e hífen, cortado em 24.
+ */
+export function maskAccount(email: unknown): string {
+  const m = typeof email === "string" ? maskEmail(email) : null;
+  if (!m) return "conta não identificada";
+  const at = m.lastIndexOf("@");
+  const domain = m.slice(at + 1).replace(/[^A-Za-z0-9.-]/g, "");
+  return `${m.slice(0, at)}@${domain.length > 24 ? `${domain.slice(0, 24)}…` : domain}`;
+}
+
+/** Texto vindo do cadastro ou de fora (nome, valor) num e-mail ao dono: uma linha, sem controle nem direção de texto, até `max` caracteres. */
+export function plainLine(v: unknown, max = 60): string {
+  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
 
 /** Telefone brasileiro: DDD + final. `+55 11 91234-5678` → `(11) 9****-5678`; fixo → `(11) ****-4444`. */
 export function maskPhone(v: unknown): string {
@@ -40,6 +55,8 @@ export function maskCompanyValue(key: string, value: unknown): string {
   if (key === "store.email" || key === "notifications.owner_email" || key === "notifications.alerts_email") return maskAccount(s);
   if (key === "store.address" || key === "store.pickup_address") return maskAddress(s);
   if (key === "store.origin_zip") { const d = s.replace(/\D/g, ""); return d.length >= 5 ? `${d.slice(0, 5)}-***` : "alterado"; }
+  // nome da loja, razão social e CNPJ são PÚBLICOS (rodapé e páginas da loja): vão como estão (uma linha, até 80)
+  if (key === "store.name" || key === "store.legal_name" || key === "store.cnpj") return plainLine(s, 80);
   return "alterado";
 }
 

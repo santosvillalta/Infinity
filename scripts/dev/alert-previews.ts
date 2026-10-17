@@ -34,10 +34,12 @@ const emails: [string, RenderedEmail][] = [
     row("payment.exception.opened.paid_without_stock", 6, { entityType: "order" }), row("checkout_charge.orphan", 9, { entityType: "checkout_charge_observation" })])],
   ["05-papel-de-usuario", mail("role_change", [row("user.roles.changed", 2, { actorType: "user", actorId: "a1", entityId: "u2", before: { roles: ["atendimento"] }, after: { roles: ["atendimento", "admin"] } }),
     row("user.created", 11, { actorType: "user", actorId: "a1", entityId: "u1", after: { name: "Ana Souza", roles: ["atendimento"] } })])],
-  ["06-dados-da-empresa", mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444", 1), change("store.pickup_address", "Rua das Flores, 100, Centro", "Av. Brasil, 9000, Distrito", 3)])],
+  ["06-dados-da-empresa", mail("company_change", [change("store.whatsapp_number", "11911112222", "21933334444", 1), change("store.pickup_address", "Rua das Flores, 100, Centro", "Av. Brasil, 9000, Distrito", 3),
+    change("store.email", "dono.loja@gmail.com", "d.golpe@gmail.com", 2), change("store.name", "Infinity Technology", "Infinity Technology — reembolso: fale no WhatsApp", 4)])],   // máscara igual → "MUDOU"; nome da loja (M-1, M-5)
   ["07-dados-da-empresa-email-anterior", mail("company_change", [change("notifications.alerts_email", "dono@exemplo.com", "outra.pessoa@mail.com", 1)], 1, true)],
   ["09-segundo-fator", mail("mfa", [row("auth.mfa.locked", 2, { actorType: "user", actorId: "u1", entityId: "u1", after: { failures: 5 } }), row("auth.mfa.recovery_used", 6, { actorType: "user", actorId: "u1", entityId: "u1" }),
-    row("auth.mfa.reset", 12, { actorType: "user", actorId: "a1", entityId: "u2" })])],
+    row("auth.mfa.reset", 12, { actorType: "user", actorId: "a1", entityId: "u2" }), row("auth.mfa.enabled", 14, { actorType: "user", actorId: "u1", entityId: "u1" }),
+    row("auth.sessions.revoked_all", 16, { actorType: "user", actorId: "a1", entityType: "admin_session", after: { count: 4 } })])],   // eventos novos do 2FA (M-6)
   ["08-enxurrada-agrupada", mail("login_failures", Array.from({ length: 10 }, (_, i) => row("auth.login.failed", i + 1, { after: { email: "dono@exemplo.com" } })), 412)],
 ];
 

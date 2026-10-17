@@ -5,6 +5,7 @@
  * provedor fora (retry, operação intacta), e-mail do dono trocado (vai aos dois), duas varreduras ao mesmo tempo, lixo na auditoria.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { db, truncateAll } from "./setup";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { retryDeliveries } from "@/modules/notifications/deliveries.service";
@@ -122,6 +123,92 @@ describe("destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail d
     await scanSecurityAlerts(NOW);
     expect(sent.map((m) => m.to).sort()).toEqual([ALERTS, "invasor@mail.com"].sort());
     for (const m of sent) { expect(m.text).toContain("E-mail de alertas de segurança: a***@exemplo.com → i***@mail.com"); expect(m.text + m.html).not.toMatch(/invasor@mail\.com|alertas@exemplo\.com/); }
+  });
+});
+
+describe("revisão do #70 — A-1 e A-2: quem toma o painel não desvia nem cala o alarme", () => {
+  const ALERTS = "alertas@exemplo.com";
+  const destChange = (key: "notifications.alerts_email" | "notifications.owner_email", before: string, after: string, actorId: string, at = min(-1)) =>
+    audit("setting.updated", at, { actorId, entityType: "setting", entityId: key, before: { value: before }, after: { value: after } });
+
+  it("A-1: o campo de alertas estava VAZIO (os alertas iam ao e-mail de avisos de venda) e o atacante grava o dele: o aviso vai ao NOVO e ao destino efetivo ANTERIOR", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await setAlerts("invasor@mail.com");                                       // já é o destino atual; o de avisos de venda (OWNER) segue preenchido
+    await destChange("notifications.alerts_email", "", "invasor@mail.com", admin.id);
+    await scanSecurityAlerts(NOW);
+    expect(sent.map((m) => m.to).sort()).toEqual([OWNER, "invasor@mail.com"].sort());
+    for (const m of sent) { expect(m.subject).toBe("Alerta de segurança: dados da empresa mudaram"); expect(m.text + m.html).not.toMatch(/invasor@mail\.com|dono@exemplo\.com/); }
+    expect(sent.find((m) => m.to === OWNER)!.text).toMatch(/este era o e-mail de avisos/);
+    await scanSecurityAlerts(min(1));
+    expect(sent).toHaveLength(2);                                              // repetir não manda de novo
+  });
+
+  it("A-2: esvaziar o campo de alertas (e o de avisos de venda também está vazio): quem recebia antes recebe o aviso da limpeza — o alarme não é calado em silêncio", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await setOwner(""); await setAlerts("");
+    await destChange("notifications.alerts_email", ALERTS, "", admin.id);
+    expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 1 });
+    expect(sent.map((m) => m.to)).toEqual([ALERTS]);
+    expect(sent[0]!.text).toContain("E-mail de alertas de segurança: a***@exemplo.com → não configurado");
+    expect(sent[0]!.text + sent[0]!.html).not.toMatch(/alertas@exemplo\.com/);
+  });
+
+  it("A-2: esvaziar o e-mail de AVISOS DE VENDA (com o de alertas vazio) também avisa o que recebia antes", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await setOwner(""); await setAlerts("");
+    await destChange("notifications.owner_email", OWNER, "", admin.id);
+    await scanSecurityAlerts(NOW);
+    expect(sent.map((m) => m.to)).toEqual([OWNER]);
+  });
+
+  it("sem destino e sem troca de destino na auditoria: nada sai (o que não é aviso da limpeza continua parado)", async () => {
+    await setOwner(""); await setAlerts(""); await fails(8, min(-1));
+    expect(await scanSecurityAlerts(NOW)).toMatchObject({ enqueued: 0, reason: "no_destination" });
+    expect(sent).toHaveLength(0);
+  });
+
+  it("M-2: um aviso que falhou DE VEZ (sem destinatário) não gasta a janela: o evento seguinte ainda alerta", async () => {
+    await db.notificationDelivery.create({ data: { eventKey: "alert:login_failures:antigo-falhou", template: "alert_login_failures", entityType: "audit_log", entityId: randomUUID(), channel: "email",
+      status: "failed", lastError: "no_recipient", attempts: 1, nextAttemptAt: min(-10), createdAt: min(-10), updatedAt: min(-10) } });
+    await fails(6, min(-1));
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()).toHaveLength(1);                                         // antes: a falha de 10 min atrás segurava o tipo por 30 min
+  });
+});
+
+describe("revisão do #70 — M-3, M-5, M-6", () => {
+  it("M-3: uma enxurrada de login errado (5.200 linhas mais novas) não esconde a troca de papéis mais antiga; e o e-mail da enxurrada diz 'ou mais'", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    const maria = await db.user.create({ data: { email: "maria@exemplo.com", passwordHash: "x", name: "Maria Lima" } });
+    await audit("user.roles.changed", min(-90), { actorId: admin.id, entityId: maria.id, before: { roles: ["atendimento"] }, after: { roles: ["atendimento", "admin"] } });
+    await db.auditLog.createMany({ data: Array.from({ length: 5200 }, (_, i) => ({ actorType: "system" as const, action: "auth.login.failed", entityType: "user", after: { email: "a@exemplo.com" }, ip: "203.0.113.45", createdAt: new Date(NOW.getTime() - (i % 60) * 1000) })) });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner().some((m) => /acesso de usuário do painel mudou/.test(m.subject))).toBe(true);
+    const login = toOwner().find((m) => /login erradas/.test(m.subject));
+    expect(login, "e-mail da enxurrada").toBeTruthy();
+    expect(login!.text).toMatch(/5\.?000 ou mais/);
+  }, 60_000);
+
+  it("M-5: trocar o NOME DA LOJA alerta (o nome vai no cabeçalho de todo e-mail), mostrando antes e depois", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    await audit("setting.updated", min(-1), { actorId: admin.id, entityType: "setting", entityId: "store.name", before: { value: "Infinity Technology" }, after: { value: "Infinity — reembolso pelo (21) 93333-4444" } });
+    await scanSecurityAlerts(NOW);
+    expect(toOwner()).toHaveLength(1);
+    expect(toOwner()[0]!.text).toContain("Nome da loja: Infinity Technology → Infinity");
+  });
+
+  it("M-6: 2FA ativado por alguém, usuário desativado e todas as sessões encerradas alertam, com o NOME de quem (cadastro) e nunca o e-mail", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    const ana = await db.user.create({ data: { email: "ana@exemplo.com", passwordHash: "x", name: "Ana Souza" } });
+    await audit("auth.mfa.enabled", min(-3), { actorId: ana.id, entityId: ana.id, after: { recoveryCodes: 8 } });
+    await audit("user.deactivated", min(-2), { actorId: admin.id, entityId: ana.id, before: { isActive: true }, after: { isActive: false } });
+    await audit("auth.sessions.revoked_all", min(-1), { actorId: admin.id, entityType: "admin_session", after: { count: 3 } });
+    await scanSecurityAlerts(NOW);
+    const subjects = toOwner().map((m) => m.subject).sort();
+    expect(subjects).toEqual(["Alerta de segurança: acesso de usuário do painel mudou", "Alerta de segurança: segundo fator (2FA) do painel"]);
+    const all = toOwner().map((m) => m.text).join("\n");
+    expect(all).toMatch(/Ana Souza/);
+    expect(all).not.toMatch(/ana@exemplo\.com|admin@exemplo\.com/);
   });
 });
 
