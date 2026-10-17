@@ -30,8 +30,9 @@ link para entrar é golpe — não clique; entre digitando o endereço do painel
 | # | O quê | Quem faz | Onde |
 |---|---|---|---|
 | 0 | Anotar a hora e o que foi visto | dono | papel ou celular |
-| 1 | **Derrubar TODAS as sessões do painel** | dono (painel) ou quem tem o servidor | Usuários → "Encerrar todas as sessões do painel" · ou no servidor (§3.0) `pnpm ops:admin-revoke-sessions "<quem — motivo>"` |
-| 2 | **Trocar as senhas** (painel e contas externas). Se a **conta do dono** foi tomada: receita do §3.1 (senha → 2FA → sessões) | dono e equipe · quem tem o servidor | §3.1 e §3.2 |
+| 1 | **Derrubar TODAS as sessões do painel** | quem tem o servidor (saída principal) · ou o dono no painel | no servidor (§3.0) `pnpm ops:admin-revoke-sessions "<quem — motivo>"` · ou Usuários → "Encerrar todas as sessões do painel" |
+| 1b | **Conferir a lista de Usuários**: conta que ninguém reconhece → **Desativar**; papel de administrador que ninguém deu → **tirar**. Antes de trocar senhas | dono (painel) ou quem tem o servidor | §3.1a · no servidor `pnpm ops:admin-deactivate <e-mail> "<quem — motivo>"` |
+| 2 | **Trocar as senhas** (painel e contas externas). Se a **conta do dono** foi tomada: receita do §3.1 (senha → 2FA → sessões → contas do invasor) | dono e equipe · quem tem o servidor | §3.1 e §3.2 |
 | 3 | **Mercado Pago:** renovar a chave de acesso e o segredo do webhook; conferir estornos (**não estornar durante a troca**) | quem tem o servidor + dono no painel do MP | §3.3 |
 | 4 | Trocar `AUTH_SECRET` / `APP_ENCRYPTION_KEY` **só se a própria chave pode ter vazado** (servidor, `.env.production`, cofre, máquina com o arquivo) — **nunca** por "backup vazou" | quem tem o servidor | §3.4 |
 | 5 | **Revisar a auditoria** | quem tem o servidor (mostra ao dono) | `pnpm ops:security-audit --horas 72` |
@@ -62,25 +63,38 @@ Conferir com uma ação real, não só com o relatório de prontidão (que confe
 situação no Mercado Pago" num pedido recente depois de trocar a chave do Mercado Pago.
 
 ### 3.1 Derrubar todas as sessões do painel (passo 1) e a conta do dono tomada
-- **No painel** (administrador com 2FA ativo): **Usuários → Emergência → "Encerrar todas as sessões do painel"**. Pede o código
-  do aplicativo **toda vez** (ação de acesso). Encerra **todas** as sessões abertas de **todas** as pessoas, **inclusive a sua**;
-  recusa os logins que estavam no meio (código ainda não digitado) e esquece os aparelhos conhecidos — a próxima entrada de
-  qualquer um, inclusive do invasor, aparece como **aparelho novo** na auditoria.
-- **No servidor** (quando ninguém consegue entrar no painel, ou o administrador está sem 2FA): `pnpm ops:admin-revoke-sessions
-  "Nome — motivo"` (§3.0). Mesmo efeito.
+- **No servidor (saída principal):** `pnpm ops:admin-revoke-sessions "Nome — motivo"` (§3.0). Encerra **todas** as sessões abertas
+  de **todas** as pessoas, recusa os logins que estavam no meio (código ainda não digitado) e **neutraliza** os aparelhos
+  conhecidos — a próxima entrada de qualquer um, inclusive do invasor, aparece como **aparelho novo** na auditoria; o histórico
+  dos aparelhos continua lá para a revisão (§3.5).
+- **No painel** (administrador com 2FA ativo): **Usuários → Emergência → "Encerrar todas as sessões do painel"**. Mesmo efeito,
+  **inclusive a sua sessão**. Pede o código do aplicativo **toda vez** (ação de acesso). Se o seu código não confere (2FA trocado
+  pelo invasor, chave do servidor girada), use o servidor.
 - Fica na auditoria (`auth.sessions.revoked_all`, com quem fez e quantas sessões).
 - **Conta do dono tomada** (2FA trocado por outra pessoa, ou senha + código roubados) — **ordem: senha → 2FA → sessões**:
   1. no servidor, `pnpm ops:admin-reset-2fa <e-mail do dono> "Nome — motivo"` (§3.0). Numa transação só, ele **troca a senha**
      (mostra uma senha provisória **uma vez**, no terminal), **zera o 2FA** e **encerra as sessões** dessa conta. Quem tinha a senha
      antiga não entra mais;
   2. `pnpm ops:admin-revoke-sessions "Nome — motivo"` (as sessões de todo mundo);
-  3. o dono entra com a senha provisória → o painel **obriga a trocar a senha primeiro** → depois **obriga a ativar o 2FA** com o
-     celular dele. A ativação fica presa à sessão do dono: outra sessão não vê o QR nem confirma (B1, revisão do #69, P-3).
+  3. **contas do invasor:** para cada conta que ninguém reconhece (ou administrador que ninguém criou),
+     `pnpm ops:admin-deactivate <e-mail> "Nome — motivo"` — desativa, encerra as sessões e os logins no meio dela. Se o invasor
+     **desativou o dono**, `pnpm ops:admin-reactivate <e-mail do dono> "Nome — motivo"`;
+  4. o dono entra com a senha provisória → o painel **obriga a trocar a senha primeiro** → depois **obriga a ativar o 2FA** com o
+     celular dele. A ativação fica presa à sessão do dono: outra sessão não vê o QR nem confirma (B1, revisão do #69, P-3);
+  5. já no painel: **Usuários** → conferir de novo a lista e os papéis (§3.1a).
+
+### 3.1a Conferir Usuários (passo 1b)
+- **Usuários**: olhar a lista **inteira**. Conta que ninguém reconhece → **Desativar** (ou, no servidor, `ops:admin-deactivate`).
+  Papel de administrador que ninguém deu → **Alterar papéis** e tirar. Faça isso **antes** de trocar senhas: senão o invasor
+  volta pela conta que ele mesmo criou.
+- A desativação encerra as sessões da pessoa na hora e recusa os logins que estavam no meio. Fica na auditoria (`user.deactivated`).
 
 ### 3.2 Trocar as senhas (passo 2)
-- **Painel:** cada pessoa em **Trocar senha** (a troca já encerra as sessões dela); para a equipe, **Usuários → Gerar nova senha
-  provisória** (a pessoa troca no 1º acesso; a senha nova também zera o bloqueio do código). Se a conta de alguém foi usada pelo
-  invasor, **Usuários → Redefinir 2 etapas** também. As ações de Usuários pedem o código do aplicativo toda vez.
+- **Painel:** cada pessoa em **Trocar senha** (a troca já encerra as sessões dela e recusa os logins que estavam no meio); para a
+  equipe, **Usuários → Gerar nova senha provisória** (a pessoa troca no 1º acesso; a senha nova também zera o bloqueio do código).
+- **Conta que o invasor usou:** **Desativar**, ou **Gerar nova senha provisória** pelo administrador — **não** a troca pela própria
+  pessoa (que é mais lenta e deixa a conta com todas as permissões enquanto isso). Funcionário: **primeiro a senha, depois o 2FA**
+  (Redefinir 2 etapas), nunca só o 2FA. As ações de Usuários pedem o código do aplicativo toda vez.
 - **Contas externas**, com a verificação em duas etapas ligada em todas: e-mail do dono, hospedagem/servidor, banco de dados,
   cofre de segredos, GitHub, **Mercado Pago**, Mercado Livre, Resend (e-mail), domínio/DNS.
 - Depois: conferir em **Segurança** (painel) que só as suas sessões estão abertas.
@@ -126,8 +140,14 @@ Não troque os dois ao mesmo tempo: troque o `AUTH_SECRET`, confirme que entra, 
   orçamentos** (preço, faixas, opção de venda, cupom, faixa e opções de frete, orçamento enviado e convertido, promoções) e
   **loja e integrações** (dados da Empresa — com o **campo** que mudou —, política, Mercado Livre, importação, códigos de cliente
   liberados). As últimas ocorrências vêm **por grupo** (uma enxurrada de logins errados não esconde a criação de um usuário).
-- O que procurar: entradas de aparelho novo fora do horário da equipe; código errado repetido; papéis ou senhas mudados sem pedido;
-  estornos que ninguém fez; preço ou frete grátis mudado; WhatsApp/e-mail da Empresa trocado; Mercado Livre conectado a outra conta.
+- O que procurar, e o que fazer:
+  - entrada de aparelho novo fora do horário da equipe, ou código errado repetido → §3.1 e §3.2 para aquela conta;
+  - **conta criada** ou **papel de administrador dado** sem pedido → **Desativar** / tirar o papel (§3.1a);
+  - **preço, cupom ou promoção** mudados → desfazer na tela de Preços/Promoções (com o código);
+  - **frete** (faixa, frete grátis) ou **endereço de retirada** mudados → refazer em Frete;
+  - **WhatsApp/e-mail/política da Empresa** mudados → corrigir em Empresa/Políticas e avisar os clientes (golpe);
+  - **Mercado Livre** conectado a outra conta → desconectar em Integrações;
+  - **estorno** que ninguém fez → tratar com o Mercado Pago (§3.3).
 - Mais detalhe (quem tem o banco): a tabela `audit_logs` (consulta só de leitura, por `created_at` e `action`).
 - Hoje **não há tela de auditoria no painel** (R-127): o dono pede a quem tem o servidor para rodar o comando e mostrar.
 
@@ -163,7 +183,7 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 | `APP_ENCRYPTION_KEY` | gerar | 2FA de toda a equipe e token do Mercado Livre (§3.4) |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | painel do Mercado Pago | cobranças e avisos do MP (§3.3) |
 | `RESEND_API_KEY` | painel do Resend | e-mails da loja (quem tem a chave manda e-mail **como a loja**) |
-| `DATABASE_URL` (senha do banco) | banco/hospedagem | o app até recriar |
+| `DATABASE_URL` (senha do banco) | **no banco** (`ALTER USER … PASSWORD …`) **e** nas duas variáveis (`DATABASE_URL` e `POSTGRES_PASSWORD`) — mudar só a variável não muda a senha de um banco já criado | o app até recriar |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | provedor de arquivos | envio de fotos e anexos |
 | `ME_CLIENT_SECRET` | Melhor Envio | cotação e etiquetas |
 | `ML_CLIENT_SECRET` | Mercado Livre | integração |
@@ -177,7 +197,8 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 |---|---|---|
 | Painel: **Usuários → Emergência → "Encerrar todas as sessões do painel"** | revoga **todas** as sessões abertas de todas as pessoas (inclusive a de quem clicou), **recusa os logins no meio** (desafios do código abertos) e **esquece os aparelhos conhecidos**; manda para o login | só administrador (`users.write`); código do aplicativo **toda vez**; auditoria `auth.sessions.revoked_all` com quem fez e quantas |
 | `pnpm ops:admin-revoke-sessions "<quem — motivo>"` | o mesmo, no servidor (quando ninguém entra no painel) | precisa do acesso ao servidor/banco; "quem — motivo" obrigatório; auditoria como sistema |
-| `pnpm ops:admin-reset-2fa <e-mail> "<quem — motivo>"` (B1) | troca a senha (provisória mostrada uma vez), zera o 2FA e encerra as sessões da conta | só no servidor; auditoria como sistema com o nome de quem fez; a senha nunca vai para log ou auditoria |
+| `pnpm ops:admin-reset-2fa <e-mail> "<quem — motivo>"` (B1) | troca a senha (provisória mostrada uma vez), zera o 2FA e encerra as sessões da conta | só no servidor; auditoria como sistema com o nome de quem fez; a senha **não** vai para a auditoria, mas aparece no terminal — rode num terminal interativo (num contêiner com log centralizado, a saída pode ficar guardada); a troca no 1º acesso é obrigatória |
+| `pnpm ops:admin-deactivate <e-mail> "<quem — motivo>"` · `pnpm ops:admin-reactivate <e-mail> "<quem — motivo>"` | desativa (encerra sessões e logins no meio) ou reativa uma conta do painel | só no servidor; auditoria como sistema com quem fez; não desativa o **último** administrador ativo (reative o dono antes) |
 | `pnpm ops:security-audit [--horas N \| --desde AAAA-MM-DD [--ate AAAA-MM-DD]] [--limite N]` | resumo da auditoria de segurança do período: contagens por ação e últimas ocorrências **por grupo** | só leitura; nunca mostra segredo, código, token ou hash; e-mail só o de quem agiu (e o digitado nas tentativas erradas de login); texto limpo de caracteres de controle; data inválida recusada |
 
 ## 5. Cenários de falha
@@ -189,7 +210,9 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 | Invasor volta pelo mesmo navegador depois do "Encerrar" | aparece como **aparelho novo** (os aparelhos conhecidos foram esquecidos) |
 | Clique duplo / dois administradores ao mesmo tempo | idempotente: a 2ª vez encerra 0 sessões; as duas ficam na auditoria |
 | Banco fora do ar | o comando falha com erro (nada pela metade: uma transação só); repetir quando voltar |
-| Ninguém consegue entrar no painel | comandos de servidor (§3.0): `ops:admin-reset-2fa` (senha + 2FA) e `ops:admin-revoke-sessions` |
+| Ninguém consegue entrar no painel | comandos de servidor (§3.0): `ops:admin-reset-2fa` (senha + 2FA), `ops:admin-revoke-sessions` e `ops:admin-reactivate` |
+| Invasor criou um administrador (ou desativou o dono) | `ops:admin-deactivate` na conta dele, `ops:admin-reactivate` no dono; depois Usuários (§3.1a) |
+| Login em andamento enquanto a pessoa troca a senha (o atacante já tinha senha e código) | o login que conferiu a senha antiga é recusado: o desafio e a sessão são comparados com a hora da troca de senha |
 | Enxurrada de logins errados no período | não esconde nada: as últimas ocorrências vêm por grupo |
 | Nome de funcionário com caracteres de controle (tentando reescrever a linha no terminal) | o resumo remove os caracteres de controle e corta textos longos |
 | Dado pessoal no resumo | só o e-mail de quem agiu e o digitado em tentativas erradas (para ver ataque de senha); nada de cliente além disso; o resumo fica no terminal de quem tem o servidor |
@@ -208,7 +231,9 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 - **R-126 (MEDIUM, do B1):** o 1º cadastro do 2FA pede só a senha — por isso a receita do §3.1 troca a senha **antes**.
 - Girar a `APP_ENCRYPTION_KEY` destrói o 2FA de todos e o token do Mercado Livre (sem recifragem): por isso só com a chave vazada.
 - O plano não automatiza a troca no Mercado Pago, no cofre nem nas contas externas: são passos humanos, listados aqui.
-- Alertas por e-mail de "sessões derrubadas" e de "2FA ativado/trocado" são do PR de alertas (R-122–R-124), ainda fora.
+- Alertas por e-mail de "sessões derrubadas", "2FA ativado/trocado" e "administrador desativado" são do PR de alertas (R-122–R-124), ainda fora.
+- O corte do "Encerrar todas" é **agora**: quem tem senha e código entra de novo até a credencial mudar (por isso §3.1/§3.2).
+- Acompanhamentos do B3 sem número próprio de cada um: **R-128** (lista no RISK_REGISTER).
 
 ## 8. Revisão completa do PR #72 (16/10, conteúdo `6969cfa`, head `b062d23`) — o que mudou
 
@@ -218,9 +243,24 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 | **A-2** (ALTA) girar as chaves por "backup vazou" destruía o 2FA e o token do ML sem proteger nada | §3.4: gatilho só "a própria chave vazou", com o aviso "girar = perder"; §3.8 nova para "backup vazou" (LGPD, senhas, aviso de golpe, sem girar) |
 | **A-3** (ALTA) a receita pós-giro dependia da janela de 5 min do login | §3.4: por pessoa, o break-glass (senha + 2FA); nada de recuperação ou "Trocar de celular" (pedem o código, que não confere mais) |
 | **M-1** o resumo não mostrava qual dado da loja mudou | mostra `campo: <chave>` a partir do `entityId`; teste com o escritor real (`updateSetting`) |
-| **M-2** lista de ações incompleta | grupo novo "Preços, cupons, frete e orçamentos" (preço, faixas, opção de venda, cupom, frete, orçamento enviado/convertido, promoções); início de 2FA, pedido de código, reautenticação errada, importação; teste com o escritor real (preço) |
-| **M-3** logins errados escondiam as últimas ocorrências | últimas ocorrências **por grupo** e `--limite`; teste com 100 falhas + 1 usuário criado |
-| **M-4** "Encerrar todas" não barrava desafios abertos nem aparelhos | consome os desafios abertos e apaga os aparelhos conhecidos na mesma transação; por pessoa, as revogações (troca/redefinição de senha, 2FA) também consomem os desafios dela; testes |
+| **M-2** lista de ações incompleta | **PARCIAL.** Grupos novos (preços/cupons/frete/orçamentos; na 2ª revisão, também anomalias de pagamento e itens/condições do orçamento). **Fica:** a lista ainda é separada da dos alertas (#70) — unificar em `config/` quando o #70 entrar — e não há o teste estático "toda ação crítica cai num grupo" (R-128) |
+| **M-3** logins errados escondiam as últimas ocorrências | **FEITO na 2ª revisão.** Últimas ocorrências por grupo, `--limite`, e as tentativas erradas num grupo próprio (um robô sem login não empurra o "aparelho novo" para fora). `--acao` fica no R-128 |
+| **M-4** "Encerrar todas" não barrava desafios abertos nem aparelhos | **FEITO na 2ª revisão.** Desafios abertos consumidos **antes** das sessões; aparelhos **neutralizados** (sem apagar o histórico); login em voo comparado com a hora da troca de senha (N-2). **Fica:** por pessoa, os aparelhos não são neutralizados (R-128) |
 | **M-5**, **M-6** onde rodar, "reiniciar" não aplica, segredos incompletos | §3.0 (comandos Docker copiáveis, `--force-recreate app worker`, conferir com ação real); §3.9 (tabela de todos os segredos; servidor tomado = reconstruir) |
-| **M-7** testes e evidência | testes da sessão de quem clicou, concorrência, conteúdo hostil e "sem segredo" com sentinela; log novo dos comandos |
+| **M-7** testes e evidência | **PARCIAL.** Testes da sessão de quem clicou, concorrência, conteúdo hostil e sentinela; na 2ª revisão, da server action e do login em voo. **Fica:** scripts automatizados (hoje `comandos.log`, transcrição não literal) — R-128 |
 | Baixos: B-1 (controle no terminal), B-4, B-5, B-6, B-7 (datas), B-8 (`por` do sistema), B-10, B-11, B-12 (R-127) | feitos neste ciclo; B-2, B-3, B-9, B-13, B-14 ficam para acompanhamento |
+
+## 9. 2ª revisão do PR #72 (delta `b062d23..fbcf176`, comentário 6227009467) — desenho ANTES do código
+
+| Achado | Decisão |
+|---|---|
+| **N-1** (ALTA) o plano não tirava o acesso criado pelo invasor; não havia comando de servidor | Passo **1b** (§2, §3.1a): conferir Usuários e desativar o desconhecido antes de trocar senhas; receita do §3.1 com o passo das contas do invasor. Comandos `ops:admin-deactivate` e `ops:admin-reactivate` (servidor, auditados como sistema com quem fez; desativar encerra sessões e logins no meio; não desativa o último administrador ativo). Testes de banco: administrador intruso desativado não entra; dono desativado pelo intruso é reativado. |
+| **N-2** login "em voo" sobrevivia à troca de senha | O 1º passo do login guarda a hora da última troca de senha que viu **antes** de conferir a senha e só cria o desafio (ou a sessão) se ela não mudou; o 2º passo recusa desafio criado antes da troca; o bilhete e a sessão também são comparados com a hora da troca. No "Encerrar todas", desafios são consumidos **antes** das sessões. Plano: conta usada pelo invasor → Desativar ou senha provisória pelo administrador (§3.2). |
+| N-3 apagar os aparelhos apagava evidência | Os aparelhos são **neutralizados** (o identificador do cookie deixa de valer), sem apagar linhas nem vínculos; a auditoria registra quantas sessões, desafios e aparelhos foram afetados. |
+| M-3, M-2 (parte) | Grupo próprio para tentativas erradas (login, código, recuperação); grupo de anomalias de pagamento; itens e condições do orçamento; `product.cost.set`, `product.bundle.set` e `payment.refunded.without_settlement` entram; `inventory.movement.*` fica de fora de propósito (operação diária de estoque, volume alto). |
+| N-4, N-5, N-6, N-7, N-8, N-10 | `--limite` até 200 (avisa acima disso) e opção desconhecida recusada; nota do `POSTGRES_PASSWORD`; o que fazer com cada achado (§3.5); texto honesto sobre a senha no terminal; transação do "Encerrar todas" com prazo de 20 s; `termSafe` tira também caracteres bidirecionais e de largura zero. |
+| N-9 e os adiados | **R-128** (reservado ao B3) registra os acompanhamentos com dono: B-2, B-3, B-9, B-13, B-14, M-2 (lista única com o #70 e teste estático), M-3 (`--acao`), M-4 (aparelhos por pessoa), M-7 (scripts automatizados). A linha do R-127 volta para a ordem e não cita alertas que ainda não existem. |
+| Enquanto o N-2 do #69 não estiver na `main` | O plano mantém o **comando de servidor** como saída principal para derrubar as sessões (§2, §3.1). |
+
+**Impacto.** Dois comandos de servidor novos (desativar/reativar). O login passa a comparar o desafio e a sessão com a hora da troca de senha. O "Encerrar todas" neutraliza os aparelhos em vez de apagá-los. O resumo da auditoria ganha grupos. **Sem migration.**
+**Rollback.** Reverter o código. Nada a desfazer no banco: aparelhos neutralizados só obrigam a 1ª entrada de cada um a aparecer como aparelho novo.
