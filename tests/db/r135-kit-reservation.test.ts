@@ -123,7 +123,7 @@ describe("R-135 — orçamento com kit de estoque pelas peças", () => {
     const q = await orcamentoAceito(kitVazioOffer, 1);
     await expect(converter(q)).rejects.toThrow(/composição do kit não confirmada/i);
     expect(await db.order.count({ where: { quoteId: q.quoteId } })).toBe(0);
-    void kitVazio;
+    void kitVazio; void kitRcv;   // ids guardados para depurar; o teste usa as ofertas
   });
 });
 

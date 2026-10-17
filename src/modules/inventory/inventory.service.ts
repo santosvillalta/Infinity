@@ -73,6 +73,33 @@ async function physicalLines(tx: Tx, productId: string, quantity: number): Promi
 }
 
 /**
+ * R-135 (docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md) — o que reservar FISICAMENTE para as linhas de um pedido: fonte única
+ * do checkout do site e da conversão do orçamento. Kit de estoque pelas peças → cada peça × quantidade da peça × nº de kits (a unidade
+ * base da linha); o resto → o próprio produto. Soma por produto. Kit sem composição → `ValidationError` (campo `bundle`).
+ */
+export async function physicalNeeds(tx: Tx, lines: readonly { productId: string; baseUnits: number }[]): Promise<Map<string, number>> {
+  const need = new Map<string, number>();
+  for (const l of lines) for (const p of await physicalLines(tx, l.productId, l.baseUnits)) need.set(p.productId, (need.get(p.productId) ?? 0) + p.quantity);
+  return need;
+}
+
+/** R-135: as PEÇAS dos kits de estoque pelas peças entre `productIds` (para travar ANTES de conferir e reservar) e os kits sem composição. */
+export async function kitParts(tx: Tx, productIds: readonly string[]): Promise<{ partIds: string[]; kitsWithoutParts: string[] }> {
+  const kits = await tx.product.findMany({ where: { id: { in: [...new Set(productIds)] }, kind: "bundle", bundleStockMode: "from_components" },
+    select: { id: true, bundleItems: { select: { componentProductId: true } } } });
+  return { partIds: [...new Set(kits.flatMap((k) => k.bundleItems.map((b) => b.componentProductId)))], kitsWithoutParts: kits.filter((k) => k.bundleItems.length === 0).map((k) => k.id) };
+}
+
+/**
+ * R-135: trava, numa instrução só e em ordem de id, as linhas de produto do pedido E as que serão reservadas (as peças) — a 1ª barreira
+ * do R5 (a 2ª é o trigger `stock_reservations_within_available`, que sozinho não vê a reserva ainda não confirmada de outra compra).
+ */
+export async function lockProductRows(tx: Tx, ids: Iterable<string>) {
+  const sorted = [...new Set(ids)].sort();
+  if (sorted.length) await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(sorted.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+}
+
+/**
  * Reserva transacional e idempotente. Para o mesmo (orderId, productId) ativo, devolve a reserva existente.
  * Concorrência: FOR UPDATE nas linhas de produto (ordem determinística por id → sem deadlock) + recálculo dentro da transação
  * + índice único parcial + trigger `stock_reservations_within_available` como segunda barreira.
