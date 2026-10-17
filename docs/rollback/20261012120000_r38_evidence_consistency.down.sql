@@ -1,5 +1,6 @@
 -- ROLLBACK de 20261012120000_r38_evidence_consistency (R-38, 3ª revisão). Manual, junto com o rollback do CÓDIGO e ANTES do
 -- rollback de 20261011 (sequência: 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 → 06; cada script recusa se o seguinte ainda está aplicado).
+-- Com o pacote financeiro aplicado (20261028190000), o rollback dele vem ANTES deste: as views do Financeiro leem a evidência daqui.
 -- FAIL-CLOSED: o código anterior não conhece a evidência externa persistente nem o valor informado pelo gateway — teto,
 -- estado do pagamento e barreira voltariam a ignorar estornos do painel e divergências de valor. Se houver qualquer evidência
 -- gravada, divergência ou id rebaixado por esta migration, o script ABORTA sem alterar nada. Requer drenagem. Backup antes.
@@ -15,6 +16,11 @@ LOCK TABLE "orders", "payments", "payment_refunds", "provider_refund_observation
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261013120000_r38_refund_effects_obligation' AND "rolled_back_at" IS NULL) THEN
     RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261013120000_r38_refund_effects_obligation';
+  END IF;
+  -- pacote financeiro (docs/03-funcionalidades/PACOTE_FINANCEIRO.md §12): as views da 20261028190000 leem as funções e a tabela
+  -- que este script derruba — o rollback delas (só views, nenhum dado) vem antes; nunca CASCADE (apagaria as views em silêncio)
+  IF EXISTS (SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = '20261028190000_finance_net_revenue' AND "rolled_back_at" IS NULL) THEN
+    RAISE EXCEPTION 'rollback recusado: reverta antes a migration 20261028190000_finance_net_revenue (docs/rollback/20261028190000_finance_net_revenue.down.sql) — as views do Financeiro leem a evidência desta migration';
   END IF;
   IF EXISTS (SELECT 1 FROM "provider_refund_observations") THEN
     RAISE EXCEPTION 'rollback recusado: há estornos do gateway gravados como evidência — o código anterior os ignoraria no teto, no estado do pagamento e na expedição';

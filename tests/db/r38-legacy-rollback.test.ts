@@ -31,6 +31,8 @@ const DOWN_10 = down("20261010120000_r38_financial_identity");
 const DOWN_09 = down("20261009120000_payment_exception_guards");
 const DOWN_08 = down("20261008120000_payment_exceptions");
 const DOWN_07 = down("20261007120000_payment_creation_reconciliation");
+// pacote financeiro (PACOTE_FINANCEIRO.md §12): as views da 20261028190000 leem a evidência do R-38 — o rollback delas vem antes do da 12
+const DOWN_FIN = down("20261028190000_finance_net_revenue");
 let c: PgClient;
 
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
@@ -95,6 +97,7 @@ beforeAll(async () => {
   expect(await runDown(DOWN_15)).toBeNull();
   expect(await runDown(DOWN_14)).toBeNull();
   expect(await runDown(DOWN_13)).toBeNull();
+  expect(await runDown(DOWN_FIN)).toBeNull();                         // pacote financeiro antes da 12 (§12)
   expect(await runDown(DOWN_12)).toBeNull();                          // estado anterior à R-38-identidade (formato antigo)
   expect(await runDown(DOWN_11)).toBeNull();
   expect(await runDown(DOWN_10)).toBeNull();
@@ -228,6 +231,7 @@ describe("10 — compatibilidade de rollout/rollback (troca COORDENADA, nunca s�
 
 describe("9 — rollback fail-closed", () => {
   it("recusa com operação externa não resolvida, efeito pendente, revisão, exceções múltiplas ou dois aprovados — banco inalterado", async () => {
+    expect(await runDown(DOWN_FIN)).toBeNull();                       // o upgrade reaplicou o pacote financeiro: sai antes da 12 (§12)
     const before = await snapshot();
     // (6ª revisão) a 15 recusa com obrigação pendente; a 14 exige a 15 revertida antes
     expect(await runDown(DOWN_15)).toMatch(/obrigação de efeitos de estorno\/contestação pendente ou retida/);
@@ -352,7 +356,7 @@ describe("9 — rollback fail-closed", () => {
     expect((await one<{ t: string | null }>(`SELECT to_regclass('public.r38_rollback_preserved_settlement')::text AS t`)).t).toBeNull();
   });
 
-  it("sequência 15 → 14 → 13 → 12 → 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
+  it("sequência 15 → 14 → 13 → (pacote financeiro) → 12 → 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica", async () => {
     await c.query(`UPDATE orders SET settled_payment_id = NULL`);
     for (const t of ["provider_refund_observations", "payment_refunds", "payment_exceptions", "payment_transactions", "payments"]) await c.query(`DELETE FROM ${t}`);
     await c.query(`DELETE FROM audit_logs WHERE action = 'refund.legacy_identity_demoted'`);
@@ -363,6 +367,9 @@ describe("9 — rollback fail-closed", () => {
     expect(await runDown(DOWN_15)).toBeNull();
     expect(await runDown(DOWN_14)).toBeNull();
     expect(await runDown(DOWN_13)).toBeNull();
+    // PACOTE_FINANCEIRO §12: a 12 recusa enquanto as views da 20261028190000 (que leem a evidência do R-38) estiverem aplicadas
+    expect(await runDown(DOWN_12)).toMatch(/reverta antes a migration 20261028190000_finance_net_revenue/);
+    expect(await runDown(DOWN_FIN)).toBeNull();
     expect(await runDown(DOWN_12)).toBeNull();
     expect(await runDown(DOWN_11)).toBeNull();
     expect(await runDown(DOWN_10)).toBeNull();
@@ -377,6 +384,7 @@ describe("9 — rollback fail-closed", () => {
     expect(await runDown(DOWN_15)).toBeNull();
     expect(await runDown(DOWN_14)).toBeNull();
     expect(await runDown(DOWN_13)).toBeNull();
+    expect(await runDown(DOWN_FIN)).toBeNull();                        // pacote financeiro antes da 12 (§12)
     expect(await runDown(DOWN_12)).toBeNull();                         // banco no estado "10/11 aplicadas" (sem a 12)
     const o = await newOrder("paid"); const p = await payment(o, "approved");
     const done = await refund(p, o, "processing", 2_000, { provider: "909", code: "not_listed_by_id" });   // sem prova de POST

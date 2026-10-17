@@ -1,0 +1,122 @@
+# PACOTE_FINANCEIRO §12 — ANTES (sobre d6269e6, testes novos, script da 20261012 sem a recusa): com a 20261028190000 aplicada, o rollback da 20261012 falha com o erro cru do Postgres (cannot drop function payment_refunded_out…), não com a recusa clara; no r38-legacy, o 2º × é consequência do 1º (o banco do teste ficou no meio da sequência). O CI do e7de363 falhou nos três (run 39025399520)
+=== tests/db/r37-rollback.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/r37-rollback.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/r37-rollback.test.ts (11 tests | 11 skipped)
+ ❯ tests/db/r37-rollback.test.ts (11 tests | 11 skipped) 7783ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r37-rollback.test.ts [ tests/db/r37-rollback.test.ts ]
+AssertionError: expected 'cannot drop function payment_refunded…' to match /reverta antes a migration 20261028190…/
+
+- Expected: 
+/reverta antes a migration 20261028190000_finance_net_revenue/
+
++ Received: 
+"cannot drop function payment_refunded_out(uuid) because other objects depend on it"
+
+ ❯ tests/db/r37-rollback.test.ts:77:36
+     75|   // CASCADE: nenhuma view é apagada em silêncio); a função que as vie…
+     76|   const antes = await snapshot();
+     77|   expect(await runDown(DOWN_R38C)).toMatch(/reverta antes a migration …
+       |                                    ^
+     78|   expect(await snapshot()).toEqual(antes);
+     79|   expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  11 skipped (11)
+   Start at  08:30:50
+   Duration  8.44s (transform 61ms, setup 36ms, collect 191ms, tests 7.78s, environment 0ms, prepare 185ms)
+
+=== exit 1 tests/db/r37-rollback.test.ts
+=== tests/db/r38-legacy-rollback.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/r38-legacy-rollback.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/db/r38-legacy-rollback.test.ts (16 tests | 2 failed) 22648ms
+   ✓ 9 — rollback fail-closed > recusa com operação externa não resolvida, efeito pendente, revisão, exceções múltiplas ou dois aprovados — banco inalterado 347ms
+   ✓ 9 — rollback fail-closed > sem dependência: reverte, PRESERVA as identidades e a reaplicação as restaura exatamente 6430ms
+   × 9 — rollback fail-closed > sequência 15 → 14 → 13 → (pacote financeiro) → 12 → 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica 67ms
+     → expected 'cannot drop function payment_refunded…' to match /reverta antes a migration 20261028190…/
+   × 9 — rollback fail-closed > (3ª revisão, item 2) linha que JÁ passou pelas 20261010/11 com marcador sobrescrito: a 20261012 a rebaixa na reaplicação; a do POST mantém a identidade 5ms
+     → expected 'relation "payment_provider_confirmati…' to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r38-legacy-rollback.test.ts > 9 — rollback fail-closed > sequência 15 → 14 → 13 → (pacote financeiro) → 12 → 11 → 10 → 09 → 08 → 07 com dados representáveis: cada passo reverte; depois tudo reaplica
+AssertionError: expected 'cannot drop function payment_refunded…' to match /reverta antes a migration 20261028190…/
+
+- Expected: 
+/reverta antes a migration 20261028190000_finance_net_revenue/
+
++ Received: 
+"cannot drop function payment_refunded_out(uuid) because other objects depend on it"
+
+ ❯ tests/db/r38-legacy-rollback.test.ts:371:36
+    369|     expect(await runDown(DOWN_13)).toBeNull();
+    370|     // PACOTE_FINANCEIRO §12: a 12 recusa enquanto as views da 2026102…
+    371|     expect(await runDown(DOWN_12)).toMatch(/reverta antes a migration …
+       |                                    ^
+    372|     expect(await runDown(DOWN_FIN)).toBeNull();
+    373|     expect(await runDown(DOWN_12)).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r38-legacy-rollback.test.ts > 9 — rollback fail-closed > (3ª revisão, item 2) linha que JÁ passou pelas 20261010/11 com marcador sobrescrito: a 20261012 a rebaixa na reaplicação; a do POST mantém a identidade
+AssertionError: expected 'relation "payment_provider_confirmati…' to be null
+
+- Expected: 
+null
+
++ Received: 
+"relation \"payment_provider_confirmations\" does not exist"
+
+ ❯ tests/db/r38-legacy-rollback.test.ts:384:36
+    382| 
+    383|   it("(3ª revisão, item 2) linha que JÁ passou pelas 20261010/11 com m…
+    384|     expect(await runDown(DOWN_15)).toBeNull();
+       |                                    ^
+    385|     expect(await runDown(DOWN_14)).toBeNull();
+    386|     expect(await runDown(DOWN_13)).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 14 passed (16)
+   Start at  08:31:00
+   Duration  23.33s (transform 97ms, setup 39ms, collect 176ms, tests 22.65s, environment 0ms, prepare 170ms)
+
+=== exit 1 tests/db/r38-legacy-rollback.test.ts
+=== tests/db/r38-concurrency.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/r38-concurrency.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/r38-concurrency.test.ts (3 tests) 15024ms
+   ✓ B — trigger de cumprimento × reserva de estorno concorrente (SQL direto, duas conexões) > SEM a 20261012 (barreira do SHA revisado): a expedição NÃO espera, não enxerga a reserva em curso e as duas confirmam (inconsistência reproduzida) 6443ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  08:31:25
+   Duration  15.69s (transform 73ms, setup 38ms, collect 160ms, tests 15.02s, environment 0ms, prepare 171ms)
+
+=== exit 0 tests/db/r38-concurrency.test.ts
+=== DONE

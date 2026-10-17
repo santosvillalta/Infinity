@@ -1,0 +1,71 @@
+# Revisão do PR #77 (doc §9) — DEPOIS da correção, com o #78 incorporado
+## Base: 9db4157 (correção b4bfc1d + #78 9957902). Suítes afetadas, uma por vez, banco _test do Arquiteto 2 recriado com a migration corrigida
+      Tests  19 passed (19)
+=== exit 0 tests/db/finance-net-revenue.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/finance.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/finance-ui-reads.test.ts
+      Tests  5 passed (5)
+=== exit 0 tests/db/stage26a-overview.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/stage26a-promotions.test.ts
+      Tests  20 passed (20)
+=== exit 0 tests/db/analytics.test.ts
+      Tests  16 passed (16)
+=== exit 0 tests/db/insights.test.ts
+      Tests  15 passed (15)
+=== exit 0 tests/db/insights-engine.test.ts
+      Tests  14 passed (14)
+=== exit 0 tests/db/ai-insights.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/ai-guardrails-attention.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/attention.test.ts
+      Tests  16 passed (16)
+=== exit 0 tests/db/attention-tracking.test.ts
+      Tests  16 passed (16)
+=== exit 0 tests/db/search-insights.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/orders-date-filter.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/pricing.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/domain-rules.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/checkout.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/checkout-ux.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/quote-admin-flow.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/r135-kit-reservation.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/imports.test.ts
+
+## finance-net-revenue (detalhe)
+ ✓ tests/db/finance-net-revenue.test.ts (19 tests) 16822ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00) 548ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento 593ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando 759ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem 535ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento 493ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado') 433ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133) 635ms
+   ✓ R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado 448ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero) 907ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma 413ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit 452ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido 803ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01) 1532ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido 2348ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado' 386ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato 364ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado 398ms
+      Tests  19 passed (19)
+
+## Rollback ensaiado de novo: rollback.log (ida e volta sem tocar dados; views iguais às da main)
+
+## Unidade (src, config, tests/scripts), typecheck e lint limpos
+ Test Files  81 passed (81)
+      Tests  684 passed (684)

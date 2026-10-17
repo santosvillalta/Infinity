@@ -116,7 +116,7 @@ stdout | tests/db/admin-ops.test.ts
 stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\inventory\inventory.service.ts:315:42
+<repo>\src\modules\inventory\inventory.service.ts:315:42
 
   312 return db.$transaction(async (tx) => {
   313   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -186,7 +186,7 @@ stdout | tests/db/analytics.test.ts
 stdout | tests/db/analytics.test.ts > 23C.2 — coleta de eventos > navegador NÃO fabrica carrinho, pagamento ou compra — nem pela aplicação, nem direto no banco
 prisma:error 
 Invalid `expect(db.analyticsEvent.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\analytics.test.ts:97:36
+<repo>\tests\db\analytics.test.ts:97:36
 
   94 for (const type of ["purchase_completed", "payment_started", "add_to_cart", "order_placed"]) {
   95   expect(await C.ingestBrowserEvent(ctx(randomUUID()), { type, eventId: randomUUID(), productId: pixA })).toEqual({ accepted: false, reason: "invalid" });
@@ -262,7 +262,7 @@ stdout | tests/db/attention-tracking.test.ts
 stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
 prisma:error 
 Invalid `tx.attentionItem.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\attention\tracking.service.ts:42:46
+<repo>\src\modules\attention\tracking.service.ts:42:46
 
   39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
   40 try {
@@ -273,7 +273,7 @@ Unique constraint failed on the fields: (`attention_id`)
 stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
 prisma:error 
 Invalid `tx.attentionItem.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\attention\tracking.service.ts:42:46
+<repo>\src\modules\attention\tracking.service.ts:42:46
 
   39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
   40 try {
@@ -284,7 +284,7 @@ Unique constraint failed on the fields: (`attention_id`)
 stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
 prisma:error 
 Invalid `tx.attentionItem.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\attention\tracking.service.ts:42:46
+<repo>\src\modules\attention\tracking.service.ts:42:46
 
   39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
   40 try {
@@ -295,7 +295,7 @@ Unique constraint failed on the fields: (`attention_id`)
 stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
 prisma:error 
 Invalid `tx.attentionItem.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\attention\tracking.service.ts:42:46
+<repo>\src\modules\attention\tracking.service.ts:42:46
 
   39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
   40 try {
@@ -306,7 +306,7 @@ Unique constraint failed on the fields: (`attention_id`)
 stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
 prisma:error 
 Invalid `tx.attentionItem.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\attention\tracking.service.ts:42:46
+<repo>\src\modules\attention\tracking.service.ts:42:46
 
   39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
   40 try {
@@ -746,7 +746,7 @@ stdout | tests/db/inventory.test.ts
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\inventory\inventory.service.ts:315:42
+<repo>\src\modules\inventory\inventory.service.ts:315:42
 
   312 return db.$transaction(async (tx) => {
   313   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -758,7 +758,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:50:39
+<repo>\tests\db\inventory.test.ts:50:39
 
   47 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
@@ -770,7 +770,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.delete()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:51:39
+<repo>\tests\db\inventory.test.ts:51:39
 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
   49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
@@ -782,7 +782,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
 prisma:error 
 Invalid `expect(db.stockReservation.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:75:38
+<repo>\tests\db\inventory.test.ts:75:38
 
   72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
   73 expect((await I.getStock(pcb)).reserved).toBe(6);
@@ -793,7 +793,7 @@ Unique constraint failed on the fields: (`order_id`,`product_id`)
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
 prisma:error 
 Invalid `expect(db.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:96:39
+<repo>\tests\db\inventory.test.ts:96:39
 
   93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
   94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
@@ -854,7 +854,7 @@ stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra 
 stdout | tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
 prisma:error 
 Invalid `db.payment.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:498:35
+<repo>\src\modules\payments\payments.service.ts:498:35
 
   495     after: { orderId: order.id, method: input.method, amountCents: order.totalCents, code, externalReference: payment.externalReference } });
   496   if (definitive && moved.count) throw new PaymentUnavailableError();
@@ -870,7 +870,7 @@ An operation failed because it depends on one or more records that were required
    × Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado 1747ms
      → 
 Invalid `db.payment.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:498:35
+<repo>\src\modules\payments\payments.service.ts:498:35
 
   495     after: { orderId: order.id, method: input.method, amountCents: order.totalCents, code, externalReference: payment.externalReference } });
   496   if (definitive && moved.count) throw new PaymentUnavailableError();
@@ -897,7 +897,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/orders.test.ts > Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado
 PrismaClientKnownRequestError: 
 Invalid `db.payment.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:498:35
+<repo>\src\modules\payments\payments.service.ts:498:35
 
   495     after: { orderId: order.id, method: input.method, amountCents: order.totalCents, code, externalReference: payment.externalReference } });
   496   if (definitive && moved.count) throw new PaymentUnavailableError();
@@ -1324,7 +1324,7 @@ stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatur
 stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:632:27
+<repo>\src\modules\payments\payments.service.ts:632:27
 
   629 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   630 let duplicated = false;
@@ -1463,7 +1463,7 @@ stdout | tests/db/quote-admin-flow.test.ts
 stdout | tests/db/quote-admin-flow.test.ts
 prisma:error 
 Invalid `db.permission.upsert()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\prisma\seed\seed.ts:22:55
+<repo>\prisma\seed\seed.ts:22:55
 
   19 const COST_VALID_FROM = new Date("2026-08-30T00:00:00-03:00");
   20 
@@ -1478,7 +1478,7 @@ Unique constraint failed on the fields: (`code`)
  FAIL  tests/db/quote-admin-flow.test.ts [ tests/db/quote-admin-flow.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.permission.upsert()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\prisma\seed\seed.ts:22:55
+<repo>\prisma\seed\seed.ts:22:55
 
   19 const COST_VALID_FROM = new Date("2026-08-30T00:00:00-03:00");
   20 
@@ -2243,7 +2243,7 @@ stdout | tests/db/r96-reused-guest-order.test.ts
 stdout | tests/db/r96-reused-guest-order.test.ts
 prisma:error 
 Invalid `db.marketplaceListing.upsert()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\prisma\seed\seed.ts:145:33
+<repo>\prisma\seed\seed.ts:145:33
 
   142 const productId = l.sku ? productIdBySku[l.sku] : null;
   143 const offerId = l.sku && l.offerPackQty ? offerIdByKey[`${l.sku}:${l.offerPackQty}`] : (l.sku ? offerIdByKey[`${l.sku}:1`] ?? null : null);
@@ -2259,7 +2259,7 @@ Foreign key constraint violated on the constraint: `marketplace_listings_channel
  FAIL  tests/db/r96-reused-guest-order.test.ts [ tests/db/r96-reused-guest-order.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.marketplaceListing.upsert()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\prisma\seed\seed.ts:145:33
+<repo>\prisma\seed\seed.ts:145:33
 
   142 const productId = l.sku ? productIdBySku[l.sku] : null;
   143 const offerId = l.sku && l.offerPackQty ? offerIdByKey[`${l.sku}:${l.offerPackQty}`] : (l.sku ? offerIdByKey[`${l.sku}:1`] ?? null : null);
@@ -2301,7 +2301,7 @@ stdout | tests/db/r99-signup-login-enumeration.test.ts
 stdout | tests/db/r99-signup-login-enumeration.test.ts > R-99 — sequências: o mesmo navegador, reenvio, teto cheio, clique duplo e limite de login > corrida (BAIXA-I): dois cadastros simultâneos do e-mail novo → os dois respondem "enviado", uma linha só, e só UMA das senhas leva a "Falta confirmar" (como numa linha existente)
 prisma:error 
 Invalid `tx.customer.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\customers\customer-auth.service.ts:294:35
+<repo>\src\modules\customers\customer-auth.service.ts:294:35
 
   291 if (existing?.emailVerifiedAt) { void sendAccountSecurityEmail(email.data, { kind: "signup_existing" }); return { status: "sent", ticket }; }
   292 if (!existing) {
@@ -2505,7 +2505,7 @@ stdout | tests/db/inventory.test.ts
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\inventory\inventory.service.ts:315:42
+<repo>\src\modules\inventory\inventory.service.ts:315:42
 
   312 return db.$transaction(async (tx) => {
   313   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
@@ -2517,7 +2517,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:50:39
+<repo>\tests\db\inventory.test.ts:50:39
 
   47 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
@@ -2529,7 +2529,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
 prisma:error 
 Invalid `expect(db.inventoryMovement.delete()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:51:39
+<repo>\tests\db\inventory.test.ts:51:39
 
   48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
   49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
@@ -2541,7 +2541,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
 prisma:error 
 Invalid `expect(db.stockReservation.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:75:38
+<repo>\tests\db\inventory.test.ts:75:38
 
   72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
   73 expect((await I.getStock(pcb)).reserved).toBe(6);
@@ -2552,7 +2552,7 @@ Unique constraint failed on the fields: (`order_id`,`product_id`)
 stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
 prisma:error 
 Invalid `expect(db.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\inventory.test.ts:96:39
+<repo>\tests\db\inventory.test.ts:96:39
 
   93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
   94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
@@ -2641,7 +2641,7 @@ stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travado
 stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
 prisma:error 
 Invalid `db.order.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\r102-quote-accepted-values.test.ts:80:27
+<repo>\tests\db\r102-quote-accepted-values.test.ts:80:27
 
   77 const email = "r102-foto@exemplo.com"; const id = await aceito(email);
   78 expect(await snap(id)).toMatchObject({ totalCents: 11450, discountCents: 500, shippingCents: 2000, items: [{ quantity: 2, unitPriceCents: 4975 }] });
@@ -2654,7 +2654,7 @@ An operation failed because it depends on one or more records that were required
    × R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 1302ms
      → 
 Invalid `db.order.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\r102-quote-accepted-values.test.ts:80:27
+<repo>\tests\db\r102-quote-accepted-values.test.ts:80:27
 
   77 const email = "r102-foto@exemplo.com"; const id = await aceito(email);
   78 expect(await snap(id)).toMatchObject({ totalCents: 11450, discountCents: 500, shippingCents: 2000, items: [{ quantity: 2, unitPriceCents: 4975 }] });
@@ -2703,7 +2703,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
 PrismaClientKnownRequestError: 
 Invalid `db.order.findUniqueOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\r102-quote-accepted-values.test.ts:80:27
+<repo>\tests\db\r102-quote-accepted-values.test.ts:80:27
 
   77 const email = "r102-foto@exemplo.com"; const id = await aceito(email);
   78 expect(await snap(id)).toMatchObject({ totalCents: 11450, discountCents: 500, shippingCents: 2000, items: [{ quantity: 2, unitPriceCents: 4975 }] });
@@ -3339,7 +3339,7 @@ stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a re
 stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
 prisma:error 
 Invalid `db.webhookInbox.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:703:27
+<repo>\src\modules\payments\payments.service.ts:703:27
 
   700 // 26C.3: o Mercado Pago avisa o PAGAMENTO quando um estorno acontece — evidência nova para estornos sem resultado final.
   701 // Só consulta (nunca cria estorno); falha aqui não derruba o webhook (o job concilia depois).
@@ -3350,7 +3350,7 @@ An operation failed because it depends on one or more records that were required
 stdout | tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
 prisma:error 
 Invalid `db.webhookInbox.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:720:27
+<repo>\src\modules\payments\payments.service.ts:720:27
 
   717   return { accepted: true, duplicated, processed: false, reason: "pagamento inexistente no gateway", httpStatus: 200 };
   718 }
@@ -3366,7 +3366,7 @@ An operation failed because it depends on one or more records that were required
    × 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo 2193ms
      → 
 Invalid `db.webhookInbox.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:703:27
+<repo>\src\modules\payments\payments.service.ts:703:27
 
   700 // 26C.3: o Mercado Pago avisa o PAGAMENTO quando um estorno acontece — evidência nova para estornos sem resultado final.
   701 // Só consulta (nunca cria estorno); falha aqui não derruba o webhook (o job concilia depois).
@@ -3403,7 +3403,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/r37-stock-settlement.test.ts > 3/4 — Pix pago DEPOIS de a reserva expirar (sem UNKNOWN) > OBRIGATÓRIO 4 (B): estoque vendido a outro cliente → pago SEM estoque, exceção aberta, sem negativo
 PrismaClientKnownRequestError: 
 Invalid `db.webhookInbox.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:703:27
+<repo>\src\modules\payments\payments.service.ts:703:27
 
   700 // 26C.3: o Mercado Pago avisa o PAGAMENTO quando um estorno acontece — evidência nova para estornos sem resultado final.
   701 // Só consulta (nunca cria estorno); falha aqui não derruba o webhook (o job concilia depois).
@@ -4412,7 +4412,7 @@ stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatur
 stdout | tests/db/payments.test.ts > Etapa 14 — pagamento > webhook: assinatura inválida é registrada e rejeitada; repetido é ignorado; status vem da consulta ao gateway
 prisma:error 
 Invalid `db.webhookInbox.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\payments\payments.service.ts:632:27
+<repo>\src\modules\payments\payments.service.ts:632:27
 
   629 const minimalHeaders = { "x-request-id": (headers["x-request-id"] ?? null)?.slice(0, 128) ?? null };
   630 let duplicated = false;
