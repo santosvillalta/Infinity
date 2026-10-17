@@ -66,7 +66,9 @@ async function physicalLines(tx: Tx, productId: string, quantity: number): Promi
   const p = await tx.product.findUnique({ where: { id: productId }, select: { kind: true, bundleStockMode: true, status: true, deletedAt: true, bundleItems: { select: { componentProductId: true, quantity: true } } } });
   if (!p || p.deletedAt) throw new NotFoundError("Produto");
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") {
-    if (p.bundleItems.length === 0) throw new ValidationError("Kit sem composição confirmada — não é possível reservar estoque (ver docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7)", "bundle");
+    // dados pendentes da composição: docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7. A mensagem pode chegar ao CLIENTE (checkout):
+    // sem caminho de documento interno (revisão do PR #78, B-1n)
+    if (p.bundleItems.length === 0) throw new ValidationError("Não é possível reservar o estoque agora: composição do kit não confirmada.", "bundle");
     return p.bundleItems.map((b) => ({ productId: b.componentProductId, quantity: b.quantity * quantity }));
   }
   return [{ productId, quantity }];

@@ -172,7 +172,8 @@ async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string |
  * Revisão do PR #78 (M-1): a composição que decidiu O QUE TRAVAR foi lida antes da trava. Depois de travar o kit e as peças, ela é lida
  * de novo: se apareceu peça fora do conjunto travado (peça nova no kit, kit que passou a "estoque pelas peças") ou kit que ficou sem
  * composição, recusa sem gravar nada — senão a peça nova seria reservada sem trava (a corrida do R-135 de volta). Com o kit travado,
- * a composição não muda mais até o fim da transação (a gravação da composição espera a trava do kit).
+ * a composição não muda mais até o fim da transação: `setBundleItems` trava o kit antes de gravar (2ª revisão, B-1n — antes, esvaziar
+ * a composição não inseria nada e não esperava).
  */
 async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds: readonly string[], before: { partIds: string[]; kitsWithoutParts: string[] }) {
   const again = await kitParts(tx, productIds);

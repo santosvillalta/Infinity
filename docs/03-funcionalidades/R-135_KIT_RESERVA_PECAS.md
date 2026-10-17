@@ -69,8 +69,19 @@ o código anterior volta a recusar orçamento com kit e a reservar sem travar as
 | B-5 (junção com o #77) | O #78 entra antes (decisão da coordenação); o #77 ajusta o teste e a linha do R-135 ao incorporar. |
 | I-2 | Já existia para o kit (impasse carrinho × produto aborta uma das duas, sem pedido nem reserva): registrado aqui, sem mudança. |
 
-**Cenários de falha.** Composição muda antes da trava: a releitura vê e recusa. Composição muda depois da trava: espera o fim do pedido.
+**Cenários de falha.** Composição muda antes da trava: a releitura vê e recusa. Composição muda depois da trava: espera o fim do pedido
+— **toda** gravação, inclusive esvaziar a composição, porque `setBundleItems` trava o kit antes de gravar (2ª revisão do #78, B-1n; antes,
+remover a última peça não inseria nada e não esperava). Se ainda assim faltar composição na reserva, a mensagem ao cliente é
+"composição do kit não confirmada", sem caminho de documento interno.
 Kit vira "pelas peças" no meio: mesma releitura. Impasse com a edição do kit: o Postgres desfaz uma das duas inteira.
 
 **Impacto.** Uma leitura a mais da composição dentro da transação do pedido. Nada muda no pagamento, no estorno, na expiração nem no
 banco. **Rollback:** reverter o código (nenhum dado muda).
+
+**2ª revisão do PR #78 (6232283878) — o que fica registrado (BAIXAS, falha fechada):**
+- **B-2n** testes que faltam: a mensagem agregada do orçamento ("Peça SKU (nome): estoque insuficiente…"), as outras 3 células da
+  matriz "vender sem estoque" kit × peça, a ordem inversa do M-1 e o fluxo real orçamento × orçamento pela última peça (o teste usa
+  uma transação de apoio, equivalente na trava). O B-1n (esvaziar) passou a ter teste.
+- **B-3n** o `revisao-after.log` não nomeia o SHA do #78 que rodou: a prova por SHA é o CI.
+- **B-4n** a recusa agregada do orçamento chama de "Peça" qualquer produto (inclusive um simples em duas linhas com embalagens
+  diferentes); só a equipe vê. Ajuste de texto num PR de baixos.
