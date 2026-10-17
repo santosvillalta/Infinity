@@ -1,0 +1,22 @@
+# 2ª revisão do PR #78 (B-1n) — DEPOIS da correção
+## 2ª revisão do PR #78 (B-1n) — DEPOIS, em 9957902 + a correção: suítes afetadas, uma por vez, banco _test do Arquiteto 2
+      Tests  10 passed (10)
+=== exit 0 tests/db/r135-kit-reservation.test.ts
+      Tests  9 passed (9)
+=== exit 0 tests/db/products.test.ts
+      Tests  1 failed | 13 passed (14)
+      Tests  13 passed (13)
+=== exit 0 tests/db/checkout.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/quote-admin-flow.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/cart.test.ts
+## inventory e r135 depois do ajuste da frase (a suíte do estoque procura 'composição' em minúscula)
+      Tests  14 passed (14)
+=== exit 0 tests/db/inventory.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/r135-kit-reservation.test.ts
+
+## Unidade, typecheck e lint limpos
+ Test Files  81 passed (81)
+      Tests  681 passed (681)

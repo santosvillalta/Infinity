@@ -66,10 +66,39 @@ async function physicalLines(tx: Tx, productId: string, quantity: number): Promi
   const p = await tx.product.findUnique({ where: { id: productId }, select: { kind: true, bundleStockMode: true, status: true, deletedAt: true, bundleItems: { select: { componentProductId: true, quantity: true } } } });
   if (!p || p.deletedAt) throw new NotFoundError("Produto");
   if (p.kind === "bundle" && p.bundleStockMode === "from_components") {
-    if (p.bundleItems.length === 0) throw new ValidationError("Kit sem composição confirmada — não é possível reservar estoque (ver docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7)", "bundle");
+    // dados pendentes da composição: docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7. A mensagem pode chegar ao CLIENTE (checkout):
+    // sem caminho de documento interno (revisão do PR #78, B-1n)
+    if (p.bundleItems.length === 0) throw new ValidationError("Não é possível reservar o estoque agora: composição do kit não confirmada.", "bundle");
     return p.bundleItems.map((b) => ({ productId: b.componentProductId, quantity: b.quantity * quantity }));
   }
   return [{ productId, quantity }];
+}
+
+/**
+ * R-135 (docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md) — o que reservar FISICAMENTE para as linhas de um pedido: fonte única
+ * do checkout do site e da conversão do orçamento. Kit de estoque pelas peças → cada peça × quantidade da peça × nº de kits (a unidade
+ * base da linha); o resto → o próprio produto. Soma por produto. Kit sem composição → `ValidationError` (campo `bundle`).
+ */
+export async function physicalNeeds(tx: Tx, lines: readonly { productId: string; baseUnits: number }[]): Promise<Map<string, number>> {
+  const need = new Map<string, number>();
+  for (const l of lines) for (const p of await physicalLines(tx, l.productId, l.baseUnits)) need.set(p.productId, (need.get(p.productId) ?? 0) + p.quantity);
+  return need;
+}
+
+/** R-135: as PEÇAS dos kits de estoque pelas peças entre `productIds` (para travar ANTES de conferir e reservar) e os kits sem composição. */
+export async function kitParts(tx: Tx, productIds: readonly string[]): Promise<{ partIds: string[]; kitsWithoutParts: string[] }> {
+  const kits = await tx.product.findMany({ where: { id: { in: [...new Set(productIds)] }, kind: "bundle", bundleStockMode: "from_components" },
+    select: { id: true, bundleItems: { select: { componentProductId: true } } } });
+  return { partIds: [...new Set(kits.flatMap((k) => k.bundleItems.map((b) => b.componentProductId)))], kitsWithoutParts: kits.filter((k) => k.bundleItems.length === 0).map((k) => k.id) };
+}
+
+/**
+ * R-135: trava, numa instrução só e em ordem de id, as linhas de produto do pedido E as que serão reservadas (as peças) — a 1ª barreira
+ * do R5 (a 2ª é o trigger `stock_reservations_within_available`, que sozinho não vê a reserva ainda não confirmada de outra compra).
+ */
+export async function lockProductRows(tx: Tx, ids: Iterable<string>) {
+  const sorted = [...new Set(ids)].sort();
+  if (sorted.length) await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(sorted.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
 }
 
 /**
