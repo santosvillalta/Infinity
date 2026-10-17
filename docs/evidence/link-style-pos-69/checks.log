@@ -1,0 +1,6 @@
+typecheck e lint (saida bruta, sem caminhos locais)
+== pnpm typecheck (tsc --noEmit)
+exit=0
+== eslint nos 4 arquivos + teste
+exit=0
+Build e E2E nao rodados (pedido da coordenacao); o CI roda.

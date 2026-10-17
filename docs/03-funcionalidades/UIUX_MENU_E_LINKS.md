@@ -89,7 +89,7 @@ Esta revisão não certifica conformidade WCAG integral; o foco e o teclado são
 não por leitor de tela real.
 
 ### 4.4 Arquivos que ficam de fora desta rodada (dívida registrada)
-**14 arquivos, 29 links.** Arquivos que **PRs abertos** tocam (#64, #69, #70, #72, #71) e o **Financeiro/Custos** mantêm o padrão antigo por
+**14 arquivos, 29 links** (na entrega do #76; hoje são 13: o login saiu da lista e as telas novas do 2FA foram migradas no §7). Arquivos que **PRs abertos** tocam (#64, #69, #70, #72, #71) e o **Financeiro/Custos** mantêm o padrão antigo por
 enquanto, para não gerar conflito: a lista exata está em `EXCECOES` no teste `link-style.test.ts`. O teste **falha**
 se um arquivo novo usar o padrão antigo e se uma exceção ficar velha (já migrada), então a lista só encolhe. Cada um migra no PR
 seguinte, depois de o PR que o toca entrar.
@@ -107,3 +107,43 @@ Reverter o PR. Não há migration, dado, configuração nem rota nova; só a org
   dentro de `ui-link` nada de sublinhado/azul avulso).
 - `tests/e2e/fluxos-criticos.spec.ts`: a verificação dos grupos do menu passa para os novos nomes (o CI roda o E2E).
 - Evidência: `docs/evidence/menu-e-links/`. Capturas antes/depois em `coordenacao\capturas\menu-e-links\`.
+
+## 7. Rodada pós-#69 (2FA): 4 links das telas novas e o login saem da lista
+**Por quê.** O #69 (verificação em duas etapas) entrou na `main` (`d1f95a0`) depois do #76 e trouxe **4 links de texto com o padrão
+antigo** (sublinhado avulso, `hover:text-ad-ink`) em telas que não existiam quando a varredura foi escrita, e **reescreveu o login**
+(`admin/login/page.tsx` não tem mais link com padrão antigo). O teste `link-style.test.ts` faz o seu trabalho e **falha na `main`**:
+(a) "nenhum link fora das exceções usa o padrão antigo" (os 4 links) e (b) "cada exceção ainda tem o padrão antigo" (o login já migrou).
+
+**O que muda (só a aparência de 4 links e a lista do teste):**
+| Arquivo | Link (texto e destino não mudam) | Antes → depois |
+|---|---|---|
+| `src/components/admin/login-shell.tsx` | "Voltar para a loja" → `/` | sublinhado avulso + cinza que escurece no hover → `ui-link` |
+| `src/components/admin/login-code-form.tsx` | "Entrar com outra conta" → `/admin/login` | igual ao anterior → `ui-link` |
+| `src/components/admin/step-up-field.tsx` | "Ative em Segurança" → `/admin/seguranca` | negrito + sublinhado avulso → `ui-link` (peso 500 do estilo) |
+| `src/app/(admin)/admin/seguranca/ativar/page.tsx` | "Segurança" → `/admin/seguranca` | sublinhado avulso → `ui-link` |
+
+`EXCECOES` perde `src/app/(admin)/admin/login/page.tsx` (agora **13 arquivos**; os outros 13 foram conferidos um a um e **continuam com o
+padrão antigo**, então ficam). **Nada além disso:** nenhuma regra, rota, permissão, texto, ordem, tamanho de alvo, migration ou
+dado muda. O estilo é o `.ui-link` já aprovado pelo dono (§3); o CSS não é tocado.
+
+**Impacto.** Tocam telas de **acesso** (login com código, verificação em duas etapas), mas só o atributo `className` de `<Link>`; nada de
+lógica de autenticação, sessão, código, permissão ou dado pessoal. O dono vai ver: os dois links do rodapé do login ficam na cor do texto
+principal e sublinhados o tempo todo (antes cinza, e só escureciam ao passar o mouse); o aviso âmbar do "passo extra" mostra o link
+em cor de texto principal, sublinhado (contraste ≥ 4,5:1 sobre o fundo âmbar, calculado pelo teste).
+
+| Cenário | Como fica |
+|---|---|
+| Celular/toque (sem hover) | O sublinhado está sempre lá; a pista do link não depende de hover (antes, nos 2 links do login, dependia da cor cinza) |
+| Escuro | Mesmos tokens do tema escuro (`--ad-ink`); contraste calculado no teste, inclusive sobre o fundo de aviso |
+| Teclado | Anel de foco de 2 px do painel (`.adm :focus-visible`), que o `.ui-link` nunca esconde |
+| Alvo de toque | Igual ao de antes (não mudei `padding`/`min-h`): link isolado em `text-xs` continua pequeno; **sugestão fora desta rodada** (decisão do dono): `inline-flex min-h-10 items-center` nos 2 links do login |
+| Outro PR aberto trouxer link antigo depois | O mesmo teste falha no PR dele (não na `main`); migra-se com `codemod-links.cjs` |
+| Tela de login com resposta lenta, 2FA indisponível, código errado, bloqueio | **Não tocados**: nada de lógica muda, só a classe do link |
+
+**Teste (antes e depois).** O teste já existe e **reproduz o problema**: contra a `main` `d1f95a0` falha com 2 testes vermelhos
+(`docs/evidence/link-style-pos-69/before.log`); depois da migração e da retirada do login de `EXCECOES`, os 13 testes passam
+(`after.log`). Não afrouxei nenhum teste: só `EXCECOES` encolheu (de 14 para 13 arquivos), como o próprio teste manda.
+
+**Rollback.** Reverter o PR (4 `className` e uma linha de lista). Sem migration, dado, configuração nem rota. Reverter **deixa a `main`
+vermelha de novo** no `link-style.test.ts`; se for preciso reverter só a aparência e manter o CI verde, o caminho é pôr os 4 arquivos
+em `EXCECOES` (dívida visível), não afrouxar o teste.

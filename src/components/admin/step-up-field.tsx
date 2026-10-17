@@ -22,7 +22,7 @@ export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always
     return (
       <p className="flex gap-2 rounded-lg border border-ad-warning/30 bg-ad-warning-bg px-3 py-2 text-sm text-ad-warning">
         <KeyRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>Esta ação pede a verificação em duas etapas, que ainda não está ativa na sua conta. <Link href="/admin/seguranca" className="font-medium underline underline-offset-2">Ative em Segurança</Link> e volte aqui.</span>
+        <span>Esta ação pede a verificação em duas etapas, que ainda não está ativa na sua conta. <Link href="/admin/seguranca" className="ui-link">Ative em Segurança</Link> e volte aqui.</span>
       </p>
     );
   }
