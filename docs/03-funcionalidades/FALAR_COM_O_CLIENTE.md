@@ -298,3 +298,10 @@ para o golpe do "falso reembolso" não encontrarem um roteiro pronto, ficam escr
   (`docs/evidence/falar-com-o-cliente/parte2-texto-before.log`) e passam depois (`parte2-texto-after.log`).
 - **Rollback:** reverter o commit (só texto: o aviso volta à frase antiga e o e-mail perde o parágrafo); sem migration.
 - **Regra para a equipe (processo, não código):** estorno manual só ao pagador; dados bancários não vão pela conversa nem ficam em `support_messages`.
+
+### 10.7 Junção com a `main` `64a0c07` (17/10/2026)
+A `main` já tem o #68 (layout único), o #69 (2FA do painel), o #72 e o #80 (estilo único de link). A parte 2 foi atualizada por **merge** (sem rebase): o único conflito de
+código foi o bloco de `import`s de `admin/pos-venda/[id]/page.tsx` (ficam os dois lados: `StaffConversationPanel` e `StepUpField`/`stepUpView`) e a
+`<Section>` da conversa (`staff-conversation.tsx`: a descrição da pós-venda da parte 2 + o `ui-link` do #80). **I-3 da revisão:** o painel de impacto de
+`support.staff_message` agora cita a solicitação de pós-venda. Falar com o cliente **não** pede o código do 2FA (não move dinheiro). Provas:
+`docs/evidence/falar-com-o-cliente/parte2-main-before.log` (1 falha) e `parte2-main-after.log`.

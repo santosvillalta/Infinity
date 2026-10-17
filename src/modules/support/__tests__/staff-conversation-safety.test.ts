@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as model from "../support-model";
+import { ADMIN_ACTIONS } from "@config/admin-actions";
 
 const PAGES = [
   "src/components/store/account/entity-conversation.tsx",            // bloco na página do pedido e na consulta do orçamento
@@ -29,6 +30,12 @@ describe("aviso fixo de segurança na conversa com a loja", () => {
     expect(note).toMatch(/dados banc[áa]rios/i);
     expect(note).toMatch(/estornar|estorno/i);
     expect(note.length, "aviso curto o bastante para ler no celular").toBeLessThan(420);
+  });
+
+  it("I-3 da revisão do PR #79: o painel de impacto de 'Falar com o cliente' cita também a solicitação de pós-venda", () => {
+    const d = (ADMIN_ACTIONS as Record<string, { customer: string; operation: string }>)["support.staff_message"]!;
+    expect(d.customer).toMatch(/solicitação de pós-venda/i);
+    expect(d.operation).toMatch(/solicitação/i);
   });
 
   it.each(PAGES)("%s mostra o aviso (fonte única, não um texto copiado)", (file) => {

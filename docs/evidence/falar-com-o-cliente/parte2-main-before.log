@@ -1,0 +1,11 @@
+# ANTES (17/10/2026, #79 sobre a main 64a0c07): o painel de impacto de 'Falar com o cliente' (do #69) só cita pedido/orçamento — I-3 da revisão
+
+=== src/modules/support/__tests__/staff-conversation-safety.test.ts ===
+   × aviso fixo de segurança na conversa com a loja > I-3 da revisão do PR #79: o painel de impacto de 'Falar com o cliente' cita também a solicitação de pós-venda 12ms
+     → expected 'Recebe um aviso por e-mail SEM o text…' to match /solicitação de pós-venda/i
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/support/__tests__/staff-conversation-safety.test.ts > aviso fixo de segurança na conversa com a loja > I-3 da revisão do PR #79: o painel de impacto de 'Falar com o cliente' cita também a solicitação de pós-venda
+AssertionError: expected 'Recebe um aviso por e-mail SEM o text…' to match /solicitação de pós-venda/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+=== FIM ===
