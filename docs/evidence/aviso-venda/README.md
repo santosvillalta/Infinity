@@ -19,3 +19,10 @@ compacto na seção, como o `store.company`). Depois: registro 36/36, aviso 5 + 
 
 Capturas (e-mails de venda, de orçamento e de manutenção; seção nova da tela Empresa; computador e celular): pasta da
 coordenação `capturas/aviso-venda/`.
+
+**Migração para o layout único do #68 (17/10/2026)** — doc `AVISO_DE_VENDA.md` §10 (escrito antes do código):
+| Arquivo | O que prova |
+|---|---|
+| `before-layout-68.log` | ANTES: sobre o #68 `d0ae056`, o `extra` não existe mais e o aviso de venda sai sem os itens; os testes novos (blocos, textos explicativos, sem contatos de Empresa) falham — unitário 5, banco 2. |
+| `after-layout-68.log` | DEPOIS: unitário 9, banco 12, layout 33, um-layout-só 3, textos 17, catálogo 23, painel de impacto 38; vizinhas (prontidão, lembrete, estornos sem contatos, orçamento, pedidos). `typecheck` e `eslint` limpos; `ops.test.ts` 15/17 (2 falhas só do Windows). |
+Também: `readiness.ts` e `owner-notices.ts` passaram a importar `owner-notices`/`insights.service` de forma tardia (o layout do #68 fecha um ciclo de módulos com `ops/readiness`; sem isso nenhum teste que importa o layout carregava).

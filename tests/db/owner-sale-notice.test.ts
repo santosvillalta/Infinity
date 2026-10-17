@@ -56,6 +56,21 @@ describe("aviso de venda — no ponto em que o pedido vira pago", () => {
     for (const secret of ["Cliente Teste", b.email, "11999990000", "Rua Teste", "04567"]) expect(`${m.text}${m.html}`, secret).not.toContain(secret);
   });
 
+  it("layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site", async () => {
+    for (const [key, value] of [["store.whatsapp_number", "11912345678"], ["store.email", "contato@r121venda.exemplo.com"]] as const)
+      await db.setting.upsert({ where: { key }, update: { value: value as never }, create: { key, value: value as never, type: "string", group: "store", label: key } });
+    try {
+      const b = await buyer();
+      const before = sales().length;
+      await orderFor(b.id, b.email, "paid");
+      const m = sales().slice(before)[0]!;
+      expect(m, "aviso de venda").toBeTruthy();
+      expect(m.html).toContain("#ff4a5a");                                              // layout único (barra de cores da marca)
+      expect(m.html + m.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:|contato@r121venda|91234-5678|11912345678/);
+      for (const t of ["O que fazer agora:", "Por que o cliente não aparece aqui?", "Ver pedido no painel"]) expect(m.text, t).toContain(t);
+    } finally { await db.setting.deleteMany({ where: { key: { in: ["store.whatsapp_number", "store.email"] } } }); }
+  });
+
   it("reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail", async () => {
     const b = await buyer();
     const o = await orderFor(b.id, b.email, "paid");

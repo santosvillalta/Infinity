@@ -5,7 +5,6 @@
  * Uso: `pnpm ops:readiness` (CLI, código de saída 1 se houver BLOCKED).
  */
 import { unconfirmedRefundCount, refundAttentionCounts } from "@/modules/payments/refunds.service";
-import { ownerNoticeEmail } from "@/modules/notifications/owner-notices";
 import { unconfirmedPaymentCount } from "@/modules/payments/payment-creation.service";
 import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions.service";
 import { checkoutSessionAttentionCounts, productionBlockers } from "@/modules/payments/checkout-sessions.service";
@@ -329,6 +328,8 @@ async function shippingCheck(env: Env): Promise<Check[]> {
 
 /** Aviso de venda por e-mail para a loja (AVISO_DE_VENDA.md): sem e-mail, vendas pagas não geram aviso — só um aviso, não bloqueia. */
 async function ownerSaleNoticeCheck(): Promise<Check> {
+  // import tardio: o aviso de venda chega ao layout dos e-mails e ao `runtime-guard`, que importa este arquivo (evita ciclo de módulos — o #68 trouxe o layout)
+  const { ownerNoticeEmail } = await import("@/modules/notifications/owner-notices");
   const on = await ownerNoticeEmail();
   return { id: "OWNER_SALE_NOTICE", area: "operação", label: "Aviso de venda por e-mail para a loja", status: on ? "READY" : "WARNING",
     detail: on ? "e-mail configurado" : "sem e-mail em Empresa → “Avisos por e-mail para a loja”: vendas pagas não geram aviso" };

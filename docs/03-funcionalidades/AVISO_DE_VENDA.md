@@ -94,3 +94,27 @@ cria pelo painel não gera aviso.
 - `renderEmail` ganhou dois parâmetros opcionais — `footer` (o mesmo do PR #62) e `extra` (bloco já escapado, aqui os itens com
   foto) — sem mudar os e-mails que já existem.
 - Manutenção sem foto: "sem fotos".
+
+## 10. Migração para o layout único do #68 (17/10/2026) — escrito antes do código
+**O que muda.** O #68 (identidade da Infinity em todos os e-mails) **retirou o `extra`** (HTML cru) do `renderEmail`: nenhum arquivo de
+`src/modules` monta `<p>`/`<table>` à mão (teste `email-single-layout.test.ts`). Por isso o aviso de venda e o de novo pedido
+de orçamento/manutenção passam a descrever o conteúdo em **blocos** (`items` com foto, valor unitário e total; `facts`; `totals`; botão),
+no layout e com os **textos explicativos** do #68. O assunto, o gatilho, a fila, a regra do prazo e os dados que vão (ou não) no e-mail
+**não mudam**.
+
+**Textos (nada inventado).** Cada aviso diz: o que aconteceu ("Pagamento confirmado"), o que fazer agora (separar, embalar e registrar o
+envio no painel; o cliente só recebe o aviso de envio quando o pedido for marcado como enviado), de onde vem o prazo (o prazo de despacho
+do produto, ou o padrão da loja, em dias úteis a partir do pagamento — a frase some quando não há prazo), por que não vêm os dados do cliente
+(ficam no painel) e onde ver (o botão). Nenhum número digitado à mão.
+
+**Segurança.** O destinatário é o dono: o e-mail sai **sem os contatos de Empresa** no rodapé (`loadEmailBrand({ contacts: false })`, a mesma
+regra do R-121 e dos alertas do #70: o WhatsApp/e-mail de Empresa não têm o que fazer num aviso interno e um atacante que os troque não os
+faz aparecer ali). Foto só do próprio site ou da origem pública de imagens configurada (S3/R2); botão só do próprio site; tudo escapado pelo
+layout. O texto livre do cliente (orçamento) continua fora.
+
+**Impacto e falhas.** Só apresentação de dois e-mails internos; sem migration, sem mudança em pedido, pagamento, estoque ou tela do cliente. Falha
+de montagem = a entrega fica `failed` (código, sem destinatário) e o job de reenvio tenta de novo; nunca toca o pedido. Os testes que comparavam
+o HTML cru de `extra` passam a comparar o texto e o HTML escapado; os que usavam um domínio fixo (`loja.exemplo.com`) passam a usar
+`env.NEXT_PUBLIC_SITE_URL` (o layout descarta botão e imagem de outra origem — regra, não bug).
+
+**Rollback.** Reverter o commit desta migração devolve o `extra`, que só existe antes do #68; com o #68 na `main` o rollback é voltar o PR inteiro (sem migration).
