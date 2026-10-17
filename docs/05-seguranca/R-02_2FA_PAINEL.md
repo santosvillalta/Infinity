@@ -357,3 +357,26 @@ o aplicativo. Editar orçamento enviado sem a reautenticação passa a ser impos
 
 **Rollback.** Só código: reverter volta ao head anterior. Os códigos de recuperação continuam valendo para entrar; quem perdeu o
 celular volta a depender de outro administrador ou do break-glass. Nenhum dado é apagado.
+
+## 16. 5ª revisão do PR #69 (head `b42ff46`, comentário 6230609365) — o que muda (desenho ANTES do código)
+
+Duas MÉDIAS (A-1, A-2) e baixas. Ordem: este desenho → testes que falham antes (`tests/db/admin-2fa-review5.test.ts`,
+`docs/evidence/admin-2fa/revisao5-before.log`) → código → depois.
+
+| Achado | Decisão |
+|---|---|
+| **A-1** texto que não é código do aplicativo nem código de recuperação ("abc", "0189", um código com `0`/`1`/`8`/`9` digitado por engano) em "Trocar de celular" ou "Gerar novos códigos" somava no bloqueio do **login** (`registerFailure` ignorava `countFailure: false`) — uma sessão roubada trancava o código do aplicativo do dono e gerava alerta falso; o próprio dono podia se trancar no fluxo "perdi o celular" | Na reautenticação, esse texto é um erro **da sessão** (conta no limite de 5 dela) e nunca toca o bloqueio do login. O login continua como era (lixo no 2º passo conta no desafio e no bloqueio do código, P-5). |
+| **A-2** sessão roubada + 1 código de recuperação trocava o 2FA **sem a senha** | **Decisão da coordenação (delegação do dono):** nessas duas ações, o código de recuperação só vale **junto com a senha** da conta, no mesmo formulário. Assim o piso volta a ser o do login: senha + código. Detalhes: sem a senha, o código de recuperação é recusado com mensagem própria, **sem ser gasto e sem contar erro**; senha errada conta erro da sessão e o código **não** é gasto; a senha é conferida (argon2) **fora** da transação travada, depois de uma conferência barata do limite da sessão (uma sessão com 5 erros não gasta argon2), e a transação confere que a senha não mudou nesse meio-tempo. Com o código do aplicativo, nada muda (a senha não é pedida). |
+| **A-3** textos | `verifyLocked` (docstring "só no login"), R-02 §6 "Sessão roubada" e "Atacante bloqueia o 2FA", docstring de `step-up.ts`, o "custo aceito" do §15 (passa a valer a regra com a senha). |
+| A-6 | O rótulo do campo nessas duas ações passa a "Código do aplicativo ou de recuperação" (muda tela: entra nas capturas S). |
+| A-8 | Registrado no R-134: quem tem a cópia do cookie lê o QR pendente enquanto o dono troca de celular (anterior a este PR). |
+| Celular **e** todos os códigos perdidos | A tela de entrar diz o caminho inteiro: outro administrador (Usuários → Redefinir 2 etapas) ou, sendo o único, o comando de servidor do plano de emergência (`ops:admin-reset-2fa`). |
+| A-4, A-5, A-7 | Nos vizinhos: A-4 no #70 (texto do alerta por propósito); A-5 e A-7 no #72 (§3.4 da `APP_ENCRYPTION_KEY`; o B-9 num só risco). |
+
+**Cenários de falha.** Clique duplo com senha + código: só um envio gasta o código. Senha trocada entre a conferência e a
+transação: recusado ("entre de novo"). Senha certa e código errado: erro da sessão, nada gasto. Cinco erros: a sessão cai. Sessão
+roubada sem a senha: o código de recuperação não serve; o código do aplicativo, ela não tem.
+
+**Impacto.** Quem perdeu o celular digita a senha junto do 2º código de recuperação (mais uma caixa no formulário). Sem migration.
+
+**Rollback.** Só código: reverter volta ao `b42ff46` (recuperação sem a senha e o lixo somando no bloqueio do login). Nenhum dado muda.

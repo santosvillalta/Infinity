@@ -6,7 +6,8 @@
  *  - B4-1: editar orçamento ENVIADO pelo serviço sem a reautenticação (`beforeEdit`) é recusado (falha fechada);
  *  - B4-7: `quoteId` trocado ou vazio com a confirmação recente VÁLIDA (isola a conferência do item); adicionar e remover em
  *    orçamento enviado sem código.
- * Server actions reais com sessão simulada, como em `admin-2fa-review3.test.ts`.
+ * Server actions reais com sessão simulada, como em `admin-2fa-review3.test.ts`. 5ª revisão (A-2): o código de recuperação nessas
+ * duas ações vai junto com a senha (`stepUpPassword`).
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,7 +85,7 @@ describe("M-1 — perdi o celular: o código de recuperação leva até o celula
     const u = await login(p.email, () => p.recoveryCodes[0]);
     expect(u).not.toBeNull();
     session.user = u;
-    expect(await run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1] })))).toBe("/admin/seguranca/ativar");
+    expect(await run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1], stepUpPassword: SENHA })))).toBe("/admin/seguranca/ativar");
     const v = (await enrollmentView(u!, new Date()))!;
     expect(v.change).toBe(true);
     const now = new Date();
@@ -100,7 +101,7 @@ describe("M-1 — perdi o celular: o código de recuperação leva até o celula
   it("gerar novos códigos confirmando com um código de recuperação: 10 novos, os antigos deixam de valer", async () => {
     const p = await withMfa("admin");
     session.user = await login(p.email, () => p.recoveryCodes[0]);
-    const r = await S.regenerateRecoveryCodesAction({}, form({ stepUpCode: p.recoveryCodes[1] }));
+    const r = await S.regenerateRecoveryCodesAction({}, form({ stepUpCode: p.recoveryCodes[1], stepUpPassword: SENHA }));
     expect(r.error).toBeUndefined();
     expect(r.recoveryCodes).toHaveLength(10);
     expect(await login(p.email, () => p.recoveryCodes[2])).toBeNull();
@@ -112,7 +113,7 @@ describe("M-1 — perdi o celular: o código de recuperação leva até o celula
     const u = await login(p.email, () => p.recoveryCodes[0]);
     session.user = u;
     const before = session.redirects.length;
-    await Promise.all([0, 1].map(() => run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1] })))));
+    await Promise.all([0, 1].map(() => run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1], stepUpPassword: SENHA })))));
     const got = session.redirects.slice(before);
     expect(got).toHaveLength(2);
     expect(got.filter((x) => x === "/admin/seguranca/ativar")).toHaveLength(1);
@@ -134,7 +135,7 @@ describe("M-1 — perdi o celular: o código de recuperação leva até o celula
   it("código de recuperação ERRADO na troca de celular conta como erro da sessão (o limite de 5 vale)", async () => {
     const p = await withMfa("admin");
     const u = (await login(p.email, (t) => totpCode(p.secret, t.getTime())))!;
-    await expect(requireStepUp(u, "aaaaa-bbbbb", "access.mfa_change")).rejects.toThrow(/recuperação|incorreto/i);
+    await expect(requireStepUp(u, form({ stepUpCode: "aaaaa-bbbbb", stepUpPassword: SENHA }), "access.mfa_change")).rejects.toThrow(/recuperação|incorreto/i);
     expect(await stepUpFailures(u.sessionId!)).toBe(1);
     expect(await unused(p.id)).toBe(10);
   });

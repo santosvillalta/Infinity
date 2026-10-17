@@ -52,6 +52,18 @@ describe("campo do código (P-8)", () => {
     // nas demais ações críticas o campo continua só para os 6 dígitos
     expect(html({ required: true, mfaEnabled: true }, { always: true })).toMatch(/pattern="\[0-9 \]\{6,7\}"/);
   });
+  it("5ª revisão do #69 (A-2/A-6): com recuperação, a SENHA vai junto no mesmo formulário e o rótulo diz os dois códigos", async () => {
+    const h = html({ required: true, mfaEnabled: true }, { always: true, recovery: true, id: "su-trocar" });
+    expect(h).toMatch(/Código do aplicativo ou de recuperação/);
+    expect(h).toMatch(/name="stepUpPassword"/);
+    expect(h).toMatch(/type="password"/);
+    expect(h).toMatch(/autoComplete="current-password"|autocomplete="current-password"/i);
+    expect(h).toMatch(/senha/i);
+    expect(html({ required: true, mfaEnabled: true }, { always: true })).not.toMatch(/stepUpPassword/);
+    // celular E códigos perdidos: a tela de entrar diz o caminho inteiro (outro administrador ou o comando de servidor)
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/components/admin/login-code-form.tsx", "utf8")).toMatch(/comando de emergência no servidor/);
+  });
 });
 
 describe("atualização automática não mantém a sessão viva (P-6)", () => {
