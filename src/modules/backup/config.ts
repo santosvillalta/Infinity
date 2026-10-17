@@ -99,11 +99,11 @@ export async function backupOffsiteCheck(env: Env = process.env, now = new Date(
   const failNote = failed && (!ok || failed.createdAt > ok.createdAt)
     ? `; a última tentativa falhou há ${hours(failed.createdAt)} h: ${String((failed.after as { reason?: string } | null)?.reason ?? "sem motivo").slice(0, 120)}` : "";
   const blocked = (detail: string) => ({ ...base, status: "BLOCKED" as const, detail: detail + failNote });
-  if (!ok) return blocked("nenhum backup fora do servidor registrado — ligue o serviço `backup` (pnpm ops:backup-offsite)");
+  if (!ok) return blocked("nenhum backup fora do servidor registrado — ligue o serviço de backup (pnpm ops:backup-offsite)");
   const h = hours(ok.createdAt);
   if (h > OFFSITE_MAX_HOURS) return blocked(`último backup fora do servidor há ${h} h (mais de ${OFFSITE_MAX_HOURS} h)`);
   const a = (ok.after ?? {}) as { includesFiles?: boolean; files?: number; keyId?: string };
-  if (a.includesFiles !== true) return blocked("o último backup não incluiu os arquivos (anexos e documentos) — confira os volumes do serviço `backup`");
+  if (a.includesFiles !== true) return blocked("o último backup não incluiu os arquivos (anexos e documentos) — confira os volumes do serviço de backup");
   const envKey = publicKeyProblem(env.BACKUP_PUBLIC_KEY) ? null : publicKeyId(String(env.BACKUP_PUBLIC_KEY));
   if (!envKey || a.keyId !== envKey)
     return blocked("a chave pública do servidor (BACKUP_PUBLIC_KEY) não é a do último backup — se ela foi trocada, rode um backup e refaça o teste de restauração com a chave nova; se ninguém trocou, trate como incidente");
@@ -116,6 +116,6 @@ export async function backupOffsiteCheck(env: Env = process.env, now = new Date(
   if (Number.isNaN(backupAt) || verified.createdAt.getTime() - backupAt > PROOF_BACKUP_MAX_AGE_DAYS * DAY)
     return blocked(`a última restauração verificada foi de um backup com mais de ${PROOF_BACKUP_MAX_AGE_DAYS} dias — refaça o teste com um backup recente`);
   const detail = `último backup há ${h} h, com ${a.files ?? 0} arquivo(s); restauração verificada em ${verified.createdAt.toISOString().slice(0, 10)} com a chave atual${failNote}`;
-  if ((a.files ?? 0) === 0) return { ...base, status: "WARNING", detail: `${detail} — 0 arquivos: confira se a pasta dos anexos está montada no serviço \`backup\`` };
+  if ((a.files ?? 0) === 0) return { ...base, status: "WARNING", detail: `${detail} — 0 arquivos: confira se a pasta dos anexos está montada no serviço de backup` };
   return { ...base, status: "READY", detail };
 }
