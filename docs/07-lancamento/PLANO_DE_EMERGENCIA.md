@@ -100,9 +100,11 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
      comandos; e uma requisição do painel que já tinha passado da reautenticação espera as travas e é recusada — M4-1);
   2. o dono entra com a senha provisória → o painel **obriga a trocar a senha primeiro** → depois **obriga a ativar o 2FA** com o
      celular dele. A ativação fica presa à sessão do dono: outra sessão não vê o QR nem confirma (B1, revisão do #69, P-3);
-  3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). A equipe legítima que o comando desativou volta **pela tela**:
-     **Gerar senha provisória** e **Redefinir 2 etapas** de cada pessoa, depois **Reativar** — a tela **recusa** reativar conta
-     desativada pelo servidor sem as duas coisas (4ª revisão, M4-3). Nunca pela reativação do servidor.
+  3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). **Avise a equipe** (o comando lembra): as contas foram
+     desativadas de propósito. A equipe legítima volta **uma pessoa por vez, depois de conferir a auditoria** (§3.5): pela tela,
+     **Gerar senha provisória** e **Redefinir 2 etapas** de cada pessoa, depois **Reativar**; sem o painel, no servidor,
+     `ops:admin-reset-2fa <e-mail>` e depois `ops:admin-reactivate <e-mail>`. A tela **e** o servidor recusam reativar conta
+     desativada no incidente sem senha provisória nova e 2FA zerado (4ª revisão, M4-3; §12).
 - **Não** use `ops:admin-reactivate` no dono nem `ops:admin-reset-2fa` seguido de reativação: são dois comandos, com uma janela
   entre eles, e o dono rebaixado continuaria sem o papel de administrador.
 
@@ -116,7 +118,8 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
   administrador), **Gerar nova senha provisória** e **Redefinir 2 etapas** — o invasor pode ter trocado a senha ou o 2FA dela. Na dúvida,
   desative primeiro e reative depois, já com senha e 2FA novos.
 - **Nunca reative** uma conta que o invasor pode ter tocado sem antes trocar a senha e o 2FA dela. Conta desativada **pelo servidor**
-  (`restore-owner` ou `ops:admin-deactivate`): a tela só reativa depois de uma senha provisória nova **e** do 2FA redefinido.
+  (`restore-owner` ou `ops:admin-deactivate`): a tela e o `ops:admin-reactivate` só reativam depois de uma senha provisória nova **e** do 2FA
+  redefinido (no servidor: `ops:admin-reset-2fa` antes).
 
 ### 3.2 Trocar as senhas (passo 3)
 - **Painel:** cada pessoa em **Trocar senha** (a troca já encerra as sessões dela e recusa os logins que estavam no meio); para a
@@ -157,7 +160,7 @@ Gerar o valor novo com `openssl rand -base64 32`, trocar no `.env.production`, r
 | Segredo | O que deixa de valer na hora | O que fazer depois |
 |---|---|---|
 | `AUTH_SECRET` | **Os códigos de recuperação do 2FA** de toda a equipe (guardados com HMAC dessa chave, B1 §13: gere novos em Segurança logo depois) e **todos os logins do painel** (todos entram de novo; rode também o "Encerrar todas", senão as sessões aparecem como abertas na tela Segurança). **Códigos de verificação já enviados a clientes**, os **acessos a pedido e orçamento abertos por código** (cookies assinados — R-77: sem chave anterior aceita por um período), os **tetos de código errado por e-mail** (R-88: recomeçam do zero) e **logins com o Google em andamento**. As contas de cliente continuam logadas | avisar a equipe; clientes que estavam vendo um pedido/orçamento pedem um código novo (a tela já explica) |
-| `APP_ENCRYPTION_KEY` | **Segredos do 2FA** de toda a equipe e o **token do Mercado Livre** ficam ilegíveis — o código do aplicativo não confere mais | para **cada pessoa** da equipe, no servidor: `pnpm ops:admin-reset-2fa <e-mail> "Nome — chave girada"` (§3.0), que troca a senha e zera o 2FA; a pessoa entra com a senha provisória, troca e ativa o 2FA de novo. **Não** dependa de código de recuperação nem de "Trocar de celular" (pede o código do aplicativo, que não confere mais). Reconectar o Mercado Livre em **Integrações** |
+| `APP_ENCRYPTION_KEY` | **Segredos do 2FA** de toda a equipe e o **token do Mercado Livre** ficam ilegíveis — o código do aplicativo não confere mais | para **cada pessoa** da equipe, no servidor: `pnpm ops:admin-reset-2fa <e-mail> "Nome — chave girada"` (§3.0), que troca a senha e zera o 2FA; a pessoa entra com a senha provisória, troca e ativa o 2FA de novo. Quem tem os **códigos de recuperação** (eles não dependem desta chave) também pode sair sozinho: entra com um e, em Segurança → "Trocar de celular", confirma com **outro código + a senha** (B1, R-02 §15/§16); sem os códigos, o comando acima. **Não** gire o `AUTH_SECRET` junto: ele invalida os códigos. Reconectar o Mercado Livre em **Integrações** |
 
 Não troque os dois ao mesmo tempo: troque o `AUTH_SECRET`, confirme que entra, depois a `APP_ENCRYPTION_KEY`.
 

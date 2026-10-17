@@ -69,6 +69,8 @@ async function main() {
   console.log(`Senha provisória (anote agora, ela não aparece de novo): ${r.temporaryPassword}`);
   console.log("Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.");
   console.log("O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).");
+  console.log("Avise a equipe: as contas foram desativadas de propósito. Cada pessoa volta uma por vez, depois de conferir a auditoria,");
+  console.log("com senha provisória nova e o 2FA refeito (§3.1 do plano).");
   console.log("Se o app foi parado para o comando (§3.0), suba-o de novo agora.");
 }
 

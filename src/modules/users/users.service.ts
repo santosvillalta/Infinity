@@ -132,7 +132,7 @@ export async function setUserRoles(actor: SessionUser, userId: string, rawRoles:
  * tela com uma senha provisória gerada DEPOIS da desativação e o 2FA redefinido (o invasor pode ter trocado os dela). Desativação
  * feita pela tela (férias, desligamento) volta como sempre. A linha da conta fica travada até a reativação gravar.
  */
-async function assertReactivationAllowed(tx: Prisma.TransactionClient, userId: string) {
+async function assertReactivationAllowed(tx: Prisma.TransactionClient, userId: string, via: "tela" | "servidor" = "tela") {
   const u = (await tx.$queryRaw<{ password_changed_at: Date | null; must_change_password: boolean; totp_enabled_at: Date | null }[]>`
     SELECT password_changed_at, must_change_password, totp_enabled_at FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0];
   if (!u) throw new NotFoundError("Usuário");
@@ -141,7 +141,9 @@ async function assertReactivationAllowed(tx: Prisma.TransactionClient, userId: s
   const falta: string[] = [];
   if (!u.must_change_password || !u.password_changed_at || u.password_changed_at.getTime() <= last!.createdAt.getTime()) falta.push("gere uma senha provisória nova");
   if (u.totp_enabled_at) falta.push("redefina as 2 etapas");
-  if (falta.length) throw new ConflictError(`Esta conta foi desativada pelo servidor (incidente). Antes de reativar, ${falta.join(" e ")} dela — o invasor pode ter trocado a senha ou o celular.`, "isActive");
+  if (!falta.length) return;
+  if (via === "servidor") throw new ConflictError("Esta conta foi desativada no incidente. Antes de reativar pelo servidor, rode `pnpm ops:admin-reset-2fa <e-mail> \"Nome — motivo\"` (senha provisória nova e 2 etapas zeradas): o invasor pode ter trocado a senha ou o celular.", "isActive");
+  throw new ConflictError(`Esta conta foi desativada pelo servidor (incidente). Antes de reativar, ${falta.join(" e ")} dela — o invasor pode ter trocado a senha ou o celular.`, "isActive");
 }
 
 export async function setUserActive(actor: SessionUser, userId: string, active: boolean) {
@@ -176,6 +178,9 @@ export async function serverSetUserActive(email: string, active: boolean, by: st
   if (!target) throw new NotFoundError("Usuário");
   const activeAdminsLeft = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${target.id}::uuid FOR UPDATE`;
+    // §12 do plano (coordenação, 17/10): pelo servidor vale a mesma regra da tela (M4-3) — conta desativada no incidente só volta
+    // depois do `ops:admin-reset-2fa` (senha provisória nova e 2FA zerado)
+    if (active) await assertReactivationAllowed(tx, target.id, "servidor");
     await tx.user.update({ where: { id: target.id }, data: { isActive: active } });
     if (!active) await revokeUserSessions(target.id, "deactivated", { tx, now });
     await audit({ actorType: "system", action: active ? "user.activated" : "user.deactivated", entityType: "user", entityId: target.id,
