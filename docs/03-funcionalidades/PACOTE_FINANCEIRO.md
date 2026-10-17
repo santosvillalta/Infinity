@@ -136,7 +136,7 @@ Mais o ensaio do rollback (§5) e as suítes que leem a view (`finance`, `financ
 
 ## 7. Fica para depois (não neste PR)
 
-- **Achado ao escrever os testes (anterior, fora deste pacote; número R-134 a confirmar com a coordenação):** o orçamento com
+- **Achado ao escrever os testes (anterior, fora deste pacote) — R-135 (MEDIUM; número pedido à coordenação):** o orçamento com
   kit de estoque **pelos componentes** (o padrão do kit) não vira pedido. `placeOrderFromQuote` reserva o **próprio kit**, que
   não tem estoque próprio, em vez dos componentes (o checkout do site já reserva os componentes); o banco recusa a reserva
   ("Estoque insuficiente") e nada é criado. Falha **fechada** (sem pedido pago sem estoque, sem baixa errada), mas a equipe não
@@ -151,3 +151,18 @@ Mais o ensaio do rollback (§5) e as suítes que leem a view (`finance`, `financ
 - Custo do item devolvido ao estoque depois de um estorno parcial não volta a reduzir o custo (o lucro fica, no máximo, menor que
   o real — conservador).
 - Contestação (chargeback) não muda nesta entrega.
+
+## 8. Implementação e evidência
+
+| Commit | O quê |
+|---|---|
+| `703be03` | este plano e os testes antes (`tests/db/finance-net-revenue.test.ts`: 12 falham na `main` `708181d`; `docs/evidence/pacote-financeiro/before.log`) |
+| `101f9b1` | migration `20261028190000_finance_net_revenue` (só views), `saleUnitCostAt` (kit) no checkout, no orçamento e na importação do ML, `finance.service` (partes do faturamento, estimado, margem sem `costs.read`), script de rollback |
+| `5f34006` | rollback **ensaiado** (`rollback-rehearsal.sh` + `rollback.log`): as quatro views voltam exatamente à definição da `main`, nenhuma linha de tabela muda, e a migration reaplica (ida e volta) |
+| (este commit) | tela do Financeiro (de onde vem o faturamento; lucro e margem "estimados" com as contagens; "estimado" na tabela por dia e na de canais; textos do frete e do kit), testes da tela, RISK_REGISTER e `after.log` |
+
+**Testes que mudaram de expectativa (a regra mudou, não o teste afrouxou):** a Visão Geral (`stage26a-overview`) passou a esperar o frete
+cobrado no faturamento; os testes estáticos da tela do Financeiro passaram a exigir o frete DENTRO do faturamento e o kit gravando custo.
+
+**Falta para o merge:** CI verde no SHA, revisão independente (`infinity-reviewer` + `infinity-financial-review`) e o "sim" do dono nas
+capturas da tela (computador e celular).
