@@ -42,7 +42,7 @@ export async function staffReplyAction(_prev: SupportFormState, fd: FormData): P
  * entidade. O formulário manda só o vínculo (tipo + id da própria tela), o texto e a chave; a tela de volta é recalculada aqui.
  */
 export async function staffConversationAction(_prev: SupportFormState, fd: FormData): Promise<SupportFormState> {
-  const kind = fd.get("kind") === "quote" ? "quote" : fd.get("kind") === "order" ? "order" : null;
+  const kind = fd.get("kind") === "quote" ? "quote" : fd.get("kind") === "order" ? "order" : fd.get("kind") === "after_sales" ? "after_sales" : null;
   const id = String(fd.get("entityId") ?? "");
   if (!kind || !/^[0-9a-f-]{36}$/i.test(id)) return { error: "Tela inválida.", at: Date.now() };
   let info = "";
@@ -55,7 +55,7 @@ export async function staffConversationAction(_prev: SupportFormState, fd: FormD
       : "Sem novo e-mail agora: limite de avisos desta conversa (o cliente vê a mensagem ao abrir a conversa)."}`;
   });
   if (r.error) return { error: r.error, at: Date.now() };
-  revalidatePath(kind === "quote" ? `/admin/orcamentos/${id}` : `/admin/pedidos/${id}`);
+  revalidatePath(kind === "quote" ? `/admin/orcamentos/${id}` : kind === "after_sales" ? `/admin/pos-venda/${id}` : `/admin/pedidos/${id}`);
   return { ok: true, info, at: Date.now() };
 }
 
