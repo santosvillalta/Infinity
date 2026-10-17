@@ -1,0 +1,17 @@
+# Ensaio do rollback da migration 20261028190000_finance_net_revenue — banco _test descartável no container local (17/10/2026).
+# Comando: PSQL="docker exec -i <container> psql -U infinity" bash docs/evidence/pacote-financeiro/rollback-rehearsal.sh <novo>_test infinity_store_test
+# Referência: banco _test com só as migrations da main (até 20261028170000).
+
+   seed: 14 produtos, 4 custos
+1. migrations aplicadas: 43 (última: 20261028190000_finance_net_revenue)
+   colunas de v_sale_lines: 19
+2. rollback rodado
+   colunas de v_sale_lines: 13
+   linha da migration em _prisma_migrations: 0
+   v_sale_lines: igual à main
+   v_sale_lines_profit: igual à main
+   v_orders_summary: igual à main
+   v_weekly_kpis: igual à main
+3. nenhuma tabela mudou (contagem exata de linhas por tabela igual; fora a linha da própria migration em _prisma_migrations)
+4. aplicada de novo: colunas de v_sale_lines = 19; linha da migration = 1
+OK: ida e volta sem tocar dados
