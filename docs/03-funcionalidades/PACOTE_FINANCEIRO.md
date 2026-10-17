@@ -189,3 +189,14 @@ somar frete na receita nem no custo.
 
 **Impacto.** Os números por produto (faturamento, preço por unidade, margem) passam a ser **dos itens**, sem o frete: o frete
 continua no total da loja, do canal e da série. **Rollback:** como no §5 (reverter o código primeiro e depois a migration).
+
+## 10. 2ª revisão do PR #77 (head `c9c7438`, comentário 6232418854) — o que muda (desenho ANTES do código)
+
+| Achado | Decisão |
+|---|---|
+| **M1** com filtro de **produto** ou **categoria**, os indicadores (cards e detalhe: `totals`/`getMetricDrill`) ainda somavam o frete — o card do produto (itens) e o indicador para onde ele leva davam dois números | **Um fragmento SQL só** para "receita do produto" (`itens − desconto − estorno` da linha, sem o frete cobrado; lucro sem o frete pago), usado por `moneyByProduct`, o "por produto" do Financeiro, o resumo do produto **e** pelos indicadores quando vier filtro de produto ou categoria. Sem filtro, os indicadores seguem com o frete (resultado da loja). Teste: card do produto = indicador filtrado = detalhe = `moneyByProduct`, para o mesmo pedido. |
+| **B-n1** o lucro por produto do **Mercado Livre** deixou de descontar o frete real por linha | **Decisão escrita:** por produto, nos dois canais, vale a **margem dos itens, antes do frete** (o frete é do pedido/canal, que o mostra à parte). Efeito no ML: a margem por produto sobe (ex.: receita 6000, custo 3000, tarifa 600, frete ML 800 → 40,0 % em vez de 26,7 %), e a soma dos lucros por produto deixa de bater com o lucro do canal — como já era no site. O alerta site × ML, o `dMargem` e o contexto da IA comparam margem **dos itens** nos dois canais (comparação justa, sem o frete de um lado só). Registrado no R-130. |
+| **B-n3** associação legada (observação aprovada cujo id está em `legacy_provider_refund_id`) deixa o pedido "estimado" para sempre | Lado conservador e correto (a exposição do R-38 conta a observação; a saída não). Registrado no R-131 (item do "estimado"). |
+| B-n2 | Imposto 0 em todos os testes e o ramo "todas as linhas a R$ 0" sem teste: risco baixo (mesma fórmula e mesmos pesos); registrado no R-133. |
+| B-n4 | `pay_id` nulo com pagamentos aprovados todos excluídos por exceção: a view diz "exato, estorno 0" e a barreira do R-38 diz `ambiguous_payment`. Anterior ao pacote; registrado no R-130 (mexer na migration de novo pediria outro ensaio de rollback). |
+| B-n6 | O `rollback.log` passa a citar o SHA e o hash (SHA-256) da migration ensaiada. |

@@ -32,6 +32,7 @@ import * as Fin from "@/modules/finance/finance.service";
 import * as Q from "@/modules/quotes/quotes.service";
 import * as Imp from "@/modules/imports/imports.service";
 import { moneyByProduct } from "@/modules/analytics/analytics.service";
+import { getMetricDrill, periodTotals } from "@/modules/insights/insights.service";
 import type { PaymentGateway, ProviderRefund, RefundResult } from "@/modules/payments/ports/payment-gateway";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000001f1", email: "pf@x", name: "Admin PF", roles: ["admin"], permissions: [...roles.admin] };
@@ -381,5 +382,23 @@ describe("revisão do PR #77 — rateio exato de verdade, por produto sem o fret
     expect(perf.topByRevenue.find((x) => x.productId === pix)).toMatchObject({ revenueCents: 4975, profitCents: 4975 - 1000 });
     // o total da loja continua com o frete
     expect((await Fin.getKpis(admin, o.periodo)).revenueCents).toBe(7475);
+  });
+
+  it("M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete", async () => {
+    const o = await pedido("pf.m1@exemplo.com", [{ offerId: off100, qty: 1 }]);   // R$ 49,75 + frete R$ 25,00; custo R$ 10,00
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    const range = { from: o.periodo.from, to: o.periodo.to, days: 1, label: "" };
+    const t = await periodTotals(range, "all", pix);
+    const m = (await moneyByProduct(range, [pix])).get(pix)!;
+    expect(t.revenueCents).toBe(4975);
+    expect(m.revenueCents).toBe(4975);
+    expect(t.profitCents).toBe(m.profitCents);
+    expect(t.shippingCostCents).toBe(0);   // o frete pago é do pedido, não do produto
+    const dia = o.periodo.from.toISOString().slice(0, 10);
+    const d = await getMetricDrill(admin, "faturamento", { periodo: "personalizado", de: dia, ate: dia, produto: pix });
+    expect(d.value).toBe(4975);
+    expect(d.rows.find((x) => x.orderRef === o.orderId)).toMatchObject({ revenueCents: 4975, shippingCostCents: 0 });
+    // sem filtro de produto, o total da loja segue com o frete cobrado e o pago
+    expect(await periodTotals(range, "all")).toMatchObject({ revenueCents: 7475, shippingCostCents: 1800 });
   });
 });
