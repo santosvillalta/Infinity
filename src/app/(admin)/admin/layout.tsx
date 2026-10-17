@@ -1,4 +1,5 @@
-import { auth, currentUser } from "@/lib/auth";
+import Link from "next/link";
+import { currentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { hasPermission } from "@/modules/auth/rbac";
@@ -11,8 +12,8 @@ import { signOutAction } from "./actions";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   if (!user) {
-    // sessão válida mas usuário desativado/removido: encerra o acesso já nesta requisição (Etapa 23B)
-    if ((await auth())?.user) redirect("/api/auth/signout?callbackUrl=/admin/login");
+    // sem sessão do servidor (B1): só as telas de entrada chegam aqui — o middleware manda as rotas protegidas para o login
+    // (sessão vencida, revogada ou de usuário desativado), e cada página protegida usa `requireCurrentUser`
     return <div className="adm min-h-screen bg-ad-base text-ad-ink">{children}</div>; // /admin/login (mesmo tema do painel)
   }
   // senha provisória: nada do painel antes da troca (os services também barram — isto é só a experiência)
@@ -21,13 +22,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (path !== "/admin/trocar-senha") redirect("/admin/trocar-senha");
     return <main id="conteudo" className="adm min-h-screen bg-ad-base p-4 text-ad-ink"><div className="mx-auto max-w-md pt-10">{children}</div></main>;
   }
+  // B1 (R-02): administrador sem verificação em duas etapas — nada do painel antes de ativar (permissões já vêm vazias do servidor)
+  if (user.mustEnrollMfa) {
+    const path = (await headers()).get("x-admin-pathname") ?? "";
+    if (path !== "/admin/seguranca/ativar") redirect("/admin/seguranca/ativar");
+    return <main id="conteudo" className="adm min-h-screen bg-ad-base p-4 text-ad-ink"><div className="mx-auto max-w-xl pt-6">{children}</div></main>;
+  }
   const nav = visibleNav((p) => hasPermission(user, p));
   const badges = await getNavBadges(user).catch(() => ({}));
+  const link = "rounded text-slate-600 underline underline-offset-2 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-400 dark:hover:text-slate-100";
   const sair = (
     // `key`: o shell renderiza este elemento ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
-    <form key="sair" action={signOutAction}>
-      <button type="submit" className="rounded text-slate-600 underline underline-offset-2 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-400 dark:hover:text-slate-100">Sair</button>
-    </form>
+    <div key="conta" className="flex items-center gap-3">
+      {/* B1: a própria segurança (2 etapas, códigos, sessões) — para qualquer papel */}
+      <Link href="/admin/seguranca" className={link}>Segurança</Link>
+      <form action={signOutAction}><button type="submit" className={link}>Sair</button></form>
+    </div>
   );
   return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} badges={badges}>{children}</AdminShell>;
 }

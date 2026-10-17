@@ -1,0 +1,115 @@
+# B3 — DEPOIS: comandos de emergência sobre os testes de 22edd88. Typecheck e lint limpos. Captura do bloco Emergência em coordenacao/capturas/plano-de-emergencia/.
+=== tests/db/emergency-commands.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-commands.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 5216ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:39:58
+   Duration  11.05s (transform 1.44s, setup 142ms, collect 4.36s, tests 5.22s, environment 0ms, prepare 904ms)
+
+=== exit 0 tests/db/emergency-commands.test.ts
+=== DONE
+
+##### suítes do B1 tocadas pelo B3 (reautenticação, painel de impacto, sessões)
+=== tests/db/emergency-commands.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-commands.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 7291ms
+   ✓ derrubar TODAS as sessões do painel > no servidor: encerra as sessões abertas de todas as pessoas (inclusive pendentes), audita como sistema com quem fez e quantas 334ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:29:36
+   Duration  13.47s (transform 1.98s, setup 88ms, collect 5.08s, tests 7.29s, environment 1ms, prepare 461ms)
+
+=== exit 0 tests/db/emergency-commands.test.ts
+=== config/__tests__/admin-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ config/__tests__/admin-step-up.test.ts (7 tests) 551ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 522ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:29:53
+   Duration  1.97s (transform 239ms, setup 73ms, collect 364ms, tests 551ms, environment 0ms, prepare 449ms)
+
+=== exit 0 config/__tests__/admin-step-up.test.ts
+=== config/__tests__/admin-action-impact.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ config/__tests__/admin-action-impact.test.ts (36 tests) 3686ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 3190ms
+
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+   Start at  09:29:58
+   Duration  5.30s (transform 437ms, setup 91ms, collect 399ms, tests 3.69s, environment 1ms, prepare 513ms)
+
+=== exit 0 config/__tests__/admin-action-impact.test.ts
+=== tests/db/admin-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-sessions.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/admin-sessions.test.ts (12 tests) 12186ms
+   ✓ bilhete do Auth.js > uso único; vence em 2 min; sessão revogada antes do uso não ativa 306ms
+   ✓ prazo da sessão > 8 h desde o login: vence mesmo em uso 947ms
+   ✓ revogação (R-125: a sessão antiga não volta) > trocar a própria senha encerra TODAS as sessões da pessoa no banco (não depende do iat do JWT) 635ms
+   ✓ revogação (R-125: a sessão antiga não volta) > redefinir a senha de outra pessoa e desativá-la encerram as sessões dela 639ms
+   ✓ sessões da própria conta (tela Segurança) > lista só as da própria conta, ativas, com o aparelho resumido — nunca bilhete, hash ou user-agent inteiro 321ms
+   ✓ sessões da própria conta (tela Segurança) > 'Encerrar' só mexe em sessão da própria conta; 'Encerrar as outras' mantém a atual 665ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  09:30:06
+   Duration  17.25s (transform 1.46s, setup 63ms, collect 3.90s, tests 12.19s, environment 0ms, prepare 491ms)
+
+=== exit 0 tests/db/admin-sessions.test.ts
+=== DONE
+
+##### comandos no servidor (banco _test): resumo e mensagens de uso/erro
+Auditoria de segurança — de 14/10/2026, 09:40 a 16/10/2026, 09:40 (horário de Brasília)
+
+Entradas no painel:
+  auth.login.success                   4
+  auth.login.new_device                3
+  auth.login.second_factor_ok          3
+
+Contas, 2FA e sessões:
+  auth.mfa.enabled                     1
+
+Dinheiro:
+  refund.requested                     2
+Node.js v22.23.2
+Node.js v22.23.2

@@ -1,0 +1,39 @@
+# Achados C-1/C-2 das capturas (R-02 §14) — DEPOIS da correção: reautenticação, campo do código e as outras suítes que leem a tela do orçamento (typecheck e lint limpos)
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ config/__tests__/admin-action-impact.test.ts (36 tests) 681ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 526ms
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 1142ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 474ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 444ms
+stdout | config/__tests__/quote-notice-panel.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ config/__tests__/quote-notice-panel.test.ts (8 tests) 16ms
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/components/admin/__tests__/step-up-field.test.ts (6 tests) 322ms
+stdout | src/lib/__tests__/quote-validity-date.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/quote-validity-date.test.ts (3 tests) 52ms
+
+ Test Files  5 passed (5)
+      Tests  65 passed (65)
+   Start at  02:41:04
+   Duration  5.27s (transform 281ms, setup 97ms, collect 653ms, tests 2.21s, environment 2ms, prepare 991ms)
+

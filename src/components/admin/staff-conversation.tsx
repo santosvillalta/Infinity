@@ -37,7 +37,7 @@ export async function StaffConversationPanel({ user, entity }: { user: SessionUs
   </div>);
   return (
     <Section title="Conversa com o cliente" anchorId="conversa" description={entity.kind === "after_sales" ? "Só a conversa desta solicitação. Nada aqui muda a solicitação, a devolução, o estorno ou o estoque." : `Só a conversa deste ${where}. Nada aqui muda o ${where}, o pagamento ou o estoque.`}
-      actions={v.case && <Link href={`/admin/atendimento/${v.case.number}`} className="inline-flex min-h-11 items-center text-sm underline sm:min-h-8">Abrir no Atendimento #{v.case.number}</Link>}>
+      actions={v.case && <Link href={`/admin/atendimento/${v.case.number}`} className="ui-link inline-flex min-h-11 items-center text-sm sm:min-h-8">Abrir no Atendimento #{v.case.number}</Link>}>
       <div className="grid gap-3" data-testid="conversa-cliente">
         {v.case && <p className="flex flex-wrap items-center gap-1.5 text-sm"><Badge tone="info">Iniciada pela loja</Badge><Badge tone={SUPPORT_STATUS_ADMIN[v.case.status].tone}>{SUPPORT_STATUS_ADMIN[v.case.status].label}</Badge>
           {v.notice && <span className={v.notice.status === "failed" ? "text-ad-danger" : "text-ad-muted"}>
@@ -46,7 +46,7 @@ export async function StaffConversationPanel({ user, entity }: { user: SessionUs
           <li key={m.id} className={`rounded-lg border px-3 py-2 text-sm ${m.author === "customer" ? "border-ad-info/30 bg-ad-info-bg/40" : m.author === "system" ? "border-dashed border-ad-line text-ad-muted" : "border-ad-line bg-ad-subtle"}`}>
             <p className="text-xs text-ad-muted"><span className="font-medium text-ad-ink">{m.author === "customer" ? `Cliente — ${m.authorLabel}` : m.authorLabel}</span> · {fmt(m.at)}</p>
             <p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p></li>))}</ol>}
-        {v.hasOlder && v.case && <p className="text-xs text-ad-muted">Mensagens mais antigas no <Link className="underline" href={`/admin/atendimento/${v.case.number}`}>Atendimento #{v.case.number}</Link>.</p>}
+        {v.hasOlder && v.case && <p className="text-xs text-ad-muted">Mensagens mais antigas no <Link className="ui-link" href={`/admin/atendimento/${v.case.number}`}>Atendimento #{v.case.number}</Link>.</p>}
         {v.blocked ? <p className="rounded-lg border border-ad-warning/30 bg-ad-warning-bg px-3 py-2 text-sm" data-testid="conversa-bloqueada">{v.blocked}</p>
           : !v.canWrite ? (!v.case && <p className="text-sm text-ad-muted">Nenhuma conversa com o cliente sobre este {where}.</p>)
           : v.case ? composer

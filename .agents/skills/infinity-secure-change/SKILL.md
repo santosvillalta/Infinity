@@ -37,6 +37,7 @@ mesmo PR.
 | Algum texto do painel manda fazer o que o sistema não faz ("registrar manualmente", "estornar automaticamente")? | `R-90_PEDIDO_SEM_SAIDA.md`, `R-101_TEXTOS_PAINEL.md` |
 | Texto provisório entre colchetes pode chegar à loja? | `TEXTO_PROVISORIO_PUBLICACAO.md` |
 | Corridas: clique duplo, duas abas, webhook × retorno, job × usuário. Tem trava e teste de concorrência? | revisões dos PRs #34, #43 e #48 |
+| A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação. A lista do que travar veio de uma leitura ANTERIOR à trava? (releia sob a trava e recuse se mudou) | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
 
 ## 3. Banco e migrations
 

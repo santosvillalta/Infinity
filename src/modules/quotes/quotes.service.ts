@@ -307,8 +307,22 @@ function assertEditable(status: QuoteStatus) {
 }
 
 /** Edição a partir de uma tela do painel. `expectedFrom` = estado que o atendente VIU (campo `from` do formulário). */
-export type QuoteEditOpts = { expectedFrom?: QuoteStatus };
+export type QuoteEditOpts = { expectedFrom?: QuoteStatus;
+  /** 3ª revisão do #69 (R3-3): o orçamento da tela — item de OUTRO orçamento é "não encontrado" */
+  quoteId?: string;
+  /**
+   * 3ª revisão do #69 (R3-3/R3-8): chamado DENTRO da trava, com o estado do orçamento que de fato será editado (o do item); a action
+   * passa a reautenticação por aqui (`quote.edit_sent` no enviado). 4ª revisão (B4-1): sem ele, orçamento ENVIADO não muda (falha
+   * fechada) — chamador que esquecer a reautenticação não edita.
+   */
+  beforeEdit?: (status: QuoteStatus) => Promise<void> };
 const STALE_EDIT = "O orçamento mudou desde que você abriu a página (o cliente ou outra pessoa agiu antes). Recarregue e confira.";
+const SENT_NEEDS_STEP_UP = "Orçamento enviado: mudar itens ou condições pede a confirmação com o código do aplicativo, pelo painel.";
+/**
+ * 4ª revisão do #69 (B4-1): a reautenticação roda dentro da transação da edição (em outra conexão) — prazo explícito, o mesmo das
+ * transações do 2FA, para não estourar os 5 s padrão. Reautenticar fora e reconferir sob a trava fica no R-134.
+ */
+const EDIT_TX = { timeout: 20_000, maxWait: 10_000 } as const;
 
 /**
  * Trava a linha do orçamento na transação da edição e confere estado e editabilidade. Mesma trava de `respondToQuote`:
@@ -324,8 +338,12 @@ async function lockQuoteForEdit(tx: Prisma.TransactionClient, quoteId: string, o
   if (!status) throw new NotFoundError("Orçamento");
   if (opts.expectedFrom && opts.expectedFrom !== status) throw new ConflictError(STALE_EDIT, "status");
   assertEditable(status);
+  if (opts.beforeEdit) await opts.beforeEdit(status);
+  else if (status === "sent") throw new ConflictError(SENT_NEEDS_STEP_UP, "stepUpCode");
   return status;
 }
+/** R3-3: o item precisa ser do orçamento da tela (quando a tela informa qual é — vazio também é "outro"; 4ª revisão, B4-7). */
+const assertItemOf = (opts: QuoteEditOpts, itemQuoteId: string) => { if (opts.quoteId !== undefined && opts.quoteId !== itemQuoteId) throw new NotFoundError("Item do orçamento"); };
 
 export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
@@ -344,7 +362,7 @@ export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unkn
     await recalcQuote(quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.added", entityType: "quote", entityId: quoteId, after: { description, quantity: input.quantity, unitPriceCents } }, tx);
     return item;
-  });
+  }, EDIT_TX);
 }
 
 export async function updateQuoteItem(user: SessionUser, itemId: string, raw: unknown, opts: QuoteEditOpts = {}) {
@@ -352,6 +370,7 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
   const input = quoteItemInputSchema.partial().parse(raw);
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
+  assertItemOf(opts, ref.quoteId);
   return db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
@@ -362,13 +381,14 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
     await recalcQuote(ref.quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.updated", entityType: "quote", entityId: ref.quoteId, before: { quantity: before.quantity, unitPriceCents: before.unitPriceCents }, after: { quantity, unitPriceCents } }, tx);
     return item;
-  });
+  }, EDIT_TX);
 }
 
 export async function removeQuoteItem(user: SessionUser, itemId: string, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
+  assertItemOf(opts, ref.quoteId);
   await db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
@@ -376,7 +396,7 @@ export async function removeQuoteItem(user: SessionUser, itemId: string, opts: Q
     await tx.quoteItem.delete({ where: { id: itemId } });
     await recalcQuote(ref.quoteId, tx);
     await audit({ actorType: "user", actorId: user.id, action: "quote.item.removed", entityType: "quote", entityId: ref.quoteId, before: { description: before.description, quantity: before.quantity } }, tx);
-  });
+  }, EDIT_TX);
 }
 
 export const quoteTermsSchema = z.object({
@@ -417,7 +437,7 @@ export async function updateQuoteTerms(user: SessionUser, quoteId: string, raw: 
     await audit({ actorType: "user", actorId: user.id, action: "quote.terms.updated", entityType: "quote", entityId: quoteId,
       before: { discountCents: before.discountCents, shippingCents: before.shippingCents, validUntil: before.validUntil }, after: { discountCents: input.discountCents ?? before.discountCents, shippingCents: input.shippingCents !== undefined ? input.shippingCents : before.shippingCents, totalCents: after.totalCents } }, tx);
     return after;
-  });
+  }, EDIT_TX);
 }
 
 /**

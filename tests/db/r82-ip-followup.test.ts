@@ -53,10 +53,27 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     expect(adminLoginContext!(new Headers({ "x-forwarded-for": "203.0.113.50" }))).toEqual({ ip: null, limitKey: null, userAgent: null });
   });
 
-  it("o `authorize` do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
-    const src = code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"));
-    expect(src).toMatch(/loginWithCredentials\(\s*credentials\s*,\s*adminLoginContext\(\s*request\.headers\s*\)\s*,?\s*\)/);
-    expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);                // nada montado à mão no auth.ts
+  it("o login do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui)", () => {
+    // B1 (R-02; revisão do #69, P-7): a senha é conferida no 1º passo do login em dois passos — `signInAction` monta o contexto
+    // com `adminLoginContext(await headers())` e `beginAdminLogin` o repassa intacto ao `loginWithCredentials` (o `authorize` do
+    // Auth.js só aceita o bilhete de uso único). Trocar o contexto por `{}` em qualquer ponto desliga o limite e quebra aqui.
+    const action = code(readFileSync(path.resolve("src/app/(admin)/admin/actions.ts"), "utf8"));
+    expect(action).toMatch(/beginAdminLogin\(\s*\{[^}]*\}\s*,\s*adminLoginContext\(\s*await headers\(\)\s*\)\s*,/);
+    const begin = code(readFileSync(path.resolve("src/modules/auth/admin-login.service.ts"), "utf8"));
+    // 3ª revisão do #72: o N-2 lê a hora da troca de senha ANTES da conferência — a chamada deixou de ser a 1ª linha; o que importa é
+    // o contexto chegar INTACTO, dentro da própria função
+    const body = begin.slice(begin.indexOf("export async function beginAdminLogin(raw: unknown, ctx: LoginCtx"), begin.indexOf("export async function completeAdminLogin"));
+    expect(body).toMatch(/^export async function beginAdminLogin\(raw: unknown, ctx: LoginCtx/);
+    expect(body).toMatch(/const r = await loginWithCredentials\(\s*raw\s*,\s*ctx\s*\)/);
+    expect(body).not.toMatch(/\bctx\s*=[^=>]/);                               // ninguém reescreve o contexto no caminho
+    // 4ª revisão do #72 (B4-3): nem por propriedade, nem por Object.assign, nem apagando um campo
+    expect(body).not.toMatch(/\bctx(\.\w+|\[[^\]]+\])\s*=[^=>]/);
+    expect(body).not.toMatch(/Object\.assign\(\s*ctx\b|\bdelete\s+ctx\b/);
+    // 5ª revisão do #72 (B5-7): nem por atribuição lógica, nem por Reflect/defineProperty
+    expect(body).not.toMatch(/\bctx(\.\w+|\[[^\]]+\])\s*(\?\?|\|\||&&)=/);
+    expect(body).not.toMatch(/Reflect\.(set|defineProperty|deleteProperty)\(\s*ctx\b|Object\.defineProperty\(\s*ctx\b/);
+    for (const src of [action, begin, code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"))])
+      expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);              // nada montado à mão
   });
 });
 

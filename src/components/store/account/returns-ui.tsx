@@ -24,7 +24,7 @@ export function ReturnCard({ r, instructions, orderNumber, supportHref }: { r: P
       ? <div className="mt-3 rounded-lg bg-st-soft p-3"><p className="font-medium">Como enviar o produto</p><p className="mt-1 whitespace-pre-line">{instructions}</p></div>
       : supportHref
         // página pública do pedido (conferência do delta do PR #38, B-2): não há atendimento "logo abaixo" — link para o Atendimento
-        ? <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio, no e-mail da compra. Se preferir, fale com o <a href={supportHref} className="font-medium underline underline-offset-4">atendimento</a>.</p>
+        ? <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio, no e-mail da compra. Se preferir, fale com o <a href={supportHref} className="ui-link">atendimento</a>.</p>
         : <p className="mt-3 rounded-lg bg-st-soft p-3">Aguarde o contato da nossa equipe com as instruções de envio. Se preferir, fale com o atendimento logo abaixo.</p>)}
 
     {r.shipment && <div className="mt-3 rounded-lg border border-st-line p-3">
@@ -42,7 +42,7 @@ export function ReturnCard({ r, instructions, orderNumber, supportHref }: { r: P
 
     {r.refunds.length > 0 && <ul className="mt-3 grid gap-1" aria-label="Reembolso">{r.refunds.map((x, n) => <li key={n} className="font-medium">{x.label}: {formatBRL(x.amountCents)} <span className="font-normal text-st-muted">· {dateBR(x.at, true)}</span></li>)}</ul>}
     {/* Etapa 26: conversa sobre ESTA devolução (não cria outra devolução; o servidor liga pelo pedido do próprio cliente) */}
-    {orderNumber && <a href={`/minha-conta/suporte/novo?pedido=${encodeURIComponent(orderNumber)}&assunto=return&devolucao=1`} className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-medium underline underline-offset-4">
+    {orderNumber && <a href={`/minha-conta/suporte/novo?pedido=${encodeURIComponent(orderNumber)}&assunto=return&devolucao=1`} className="ui-link mt-3 inline-flex min-h-11 items-center gap-1.5">
       <MessageCircleQuestion className="h-4 w-4 shrink-0" aria-hidden />Tenho uma dúvida sobre minha devolução</a>}
   </div>);
 }

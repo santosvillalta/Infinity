@@ -1,0 +1,273 @@
+# 4ª revisão do #72 (plano §11) — ANTES da correção, em e432cd2 (8baff52 + #69 b42ff46): os 10 testes novos falham pelo motivo certo; o intruso com revokedAt (B4-1) e a regra do r82 (B4-3) já passavam (cobertura)
+=== tests/db/emergency-review4.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review4.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/emergency-review4.test.ts (10 tests | 10 failed) 9832ms
+   × M4-1 — requisição já autorizada não grava depois do restore > R gera senha provisória para o dono DURANTE o restore: recusada; vale a senha do restore 727ms
+     → expected 'fulfilled' to be 'rejected' // Object.is equality
+   × M4-1 — requisição já autorizada não grava depois do restore > R cria um administrador DURANTE o restore: recusado; nenhuma conta nova 720ms
+     → expected 'fulfilled' to be 'rejected' // Object.is equality
+   × M4-1 — requisição já autorizada não grava depois do restore > sessão do dono roubada troca a própria senha DURANTE o restore: recusada; vale a senha do restore 667ms
+     → expected 'fulfilled' to be 'rejected' // Object.is equality
+   × M4-2 — o restore devolve a LOJA: desativa todas as outras contas ativas > contas financeiro e atendimento do invasor ficam desativadas, com as sessões encerradas, e aparecem na saída com os papéis 935ms
+     → expected true to be false // Object.is equality
+   × M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > depois do restore: reativar direto é recusado; com senha provisória nova e 2FA redefinido, volta 616ms
+     → promise resolved "undefined" instead of rejecting
+   × M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > desativada pelo `ops:admin-deactivate` também; desativada pela TELA volta como hoje (férias, desligamento) 650ms
+     → promise resolved "undefined" instead of rejecting
+   × B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > lista: troca de senha pendente, senha trocada em, sessões abertas; sem 'sistema/instalação' inventado 280ms
+     → expected { …(8) } to have property "mustChangePassword"
+   × B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > prévia da conta-alvo do restore: avisa conta criada por OUTRA conta, recente e que nunca entrou 309ms
+     → ops.serverAccountPreview is not a function
+   × B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > resumo da auditoria: o e-mail desativado aparece inteiro (até 80 caracteres) 796ms
+     → expected '  17/10/2026, 03:10  auth.owner_resto…' to contain 'pessoa.da.equipe.com.email.longo.37@e…'
+   × B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > o comando confere o e-mail de novo (terminal ou --confirmar) e diz o prazo da senha 2ms
+     → expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /isTTY/
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-1 — requisição já autorizada não grava depois do restore > R gera senha provisória para o dono DURANTE o restore: recusada; vale a senha do restore
+AssertionError: expected 'fulfilled' to be 'rejected' // Object.is equality
+
+Expected: "rejected"
+Received: "fulfilled"
+
+ ❯ tests/db/emergency-review4.test.ts:95:27
+     93|     const dono = await withMfa("admin"); const r = await withMfa("admi…
+     94|     const { restore, writer } = await restoreWith(dono.email, () => Us…
+     95|     expect(writer.status).toBe("rejected");
+       |                           ^
+     96|     expect(String((writer as PromiseRejectedResult).reason)).toMatch(/…
+     97|     expect(await canLogin(dono.email, restore.temporaryPassword)).toBe…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-1 — requisição já autorizada não grava depois do restore > R cria um administrador DURANTE o restore: recusado; nenhuma conta nova
+AssertionError: expected 'fulfilled' to be 'rejected' // Object.is equality
+
+Expected: "rejected"
+Received: "fulfilled"
+
+ ❯ tests/db/emergency-review4.test.ts:105:27
+    103|     const email = `novo.durante.restore.${++n}@exemplo.com`;
+    104|     const { writer } = await restoreWith(dono.email, () => Users.creat…
+    105|     expect(writer.status).toBe("rejected");
+       |                           ^
+    106|     expect(await db.user.count({ where: { email } })).toBe(0);
+    107|     await reactivateAll();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-1 — requisição já autorizada não grava depois do restore > sessão do dono roubada troca a própria senha DURANTE o restore: recusada; vale a senha do restore
+AssertionError: expected 'fulfilled' to be 'rejected' // Object.is equality
+
+Expected: "rejected"
+Received: "fulfilled"
+
+ ❯ tests/db/emergency-review4.test.ts:114:27
+    112|     const nova = "Outra-Senha-Do-Invasor-2026!";
+    113|     const { restore, writer } = await restoreWith(dono.email, () => Us…
+    114|     expect(writer.status).toBe("rejected");
+       |                           ^
+    115|     expect(await canLogin(dono.email, restore.temporaryPassword)).toBe…
+    116|     expect(await canLogin(dono.email, nova)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-2 — o restore devolve a LOJA: desativa todas as outras contas ativas > contas financeiro e atendimento do invasor ficam desativadas, com as sessões encerradas, e aparecem na saída com os papéis
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/emergency-review4.test.ts:126:83
+    124|     const r = await serverRestoreOwner(dono.email, "Teste — M4-2") as …
+    125|     for (const p of [fin, at]) {
+    126|       expect((await db.user.findUniqueOrThrow({ where: { id: p.id } })…
+       |                                                                                   ^
+    127|       expect(await resolveAdminSession(p.user.id, p.user.sessionId)).t…
+    128|       expect(r.deactivated).toContain(p.email);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > depois do restore: reativar direto é recusado; com senha provisória nova e 2FA redefinido, volta
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/emergency-review4.test.ts:141:58
+    139|     await serverRestoreOwner(dono.email, "Teste — M4-3");
+    140|     const owner = asActor(dono.id, dono.email);
+    141|     await expect(Users.setUserActive(owner, fin.id, true)).rejects.toT…
+       |                                                          ^
+    142|     await Users.resetUserPassword(owner, fin.id);
+    143|     await expect(Users.setUserActive(owner, fin.id, true)).rejects.toT…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > desativada pelo `ops:admin-deactivate` também; desativada pela TELA volta como hoje (férias, desligamento)
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/emergency-review4.test.ts:154:56
+    152|     const owner = asActor(dono.id, dono.email);
+    153|     await Users.serverSetUserActive(a.email, false, "Teste — servidor"…
+    154|     await expect(Users.setUserActive(owner, a.id, true)).rejects.toThr…
+       |                                                        ^
+    155|     await Users.setUserActive(owner, b.id, false);
+    156|     await Users.setUserActive(owner, b.id, true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > lista: troca de senha pendente, senha trocada em, sessões abertas; sem 'sistema/instalação' inventado
+AssertionError: expected { …(8) } to have property "mustChangePassword"
+ ❯ tests/db/emergency-review4.test.ts:166:21
+    164|     await withMfa("atendimento");
+    165|     const rows = await Users.serverListUsers() as unknown as Record<st…
+    166|     expect(rows[0]).toHaveProperty("mustChangePassword");
+       |                     ^
+    167|     expect(rows[0]).toHaveProperty("passwordChangedAt");
+    168|     expect(rows[0]).toHaveProperty("openSessions");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > prévia da conta-alvo do restore: avisa conta criada por OUTRA conta, recente e que nunca entrou
+TypeError: ops.serverAccountPreview is not a function
+ ❯ tests/db/emergency-review4.test.ts:178:26
+    176|     const email = `sosia.do.dono.${++n}@exemplo.com`;
+    177|     await Users.createUser(dono.user, { name: "Dono (sósia)", email, r…
+    178|     const pv = await ops.serverAccountPreview(email) as { email: strin…
+       |                          ^
+    179|     expect(pv.email).toBe(email);
+    180|     expect(pv.warnings.join(" | ")).toMatch(/criada por outra conta/i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > resumo da auditoria: o e-mail desativado aparece inteiro (até 80 caracteres)
+AssertionError: expected '  17/10/2026, 03:10  auth.owner_resto…' to contain 'pessoa.da.equipe.com.email.longo.37@e…'
+
+Expected: "pessoa.da.equipe.com.email.longo.37@exemplo.com"
+Received: "  17/10/2026, 03:10  auth.owner_restored  sistema (por: Teste — B4-5)  — conta: admin.emerg4.35@exemplo.com · desativados: admin.emerg4.20@exem, admin.emerg4.32@exem, admin.emerg4.24@exem"
+
+ ❯ tests/db/emergency-review4.test.ts:194:19
+    192|     const linha = txt.split("\n").find((l) => l.includes("desativados:…
+    193|     expect(linha).toBeDefined();
+    194|     expect(linha).toContain(longo);
+       |                   ^
+    195|     await reactivateAll();
+    196|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/db/emergency-review4.test.ts > B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > o comando confere o e-mail de novo (terminal ou --confirmar) e diz o prazo da senha
+AssertionError: expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /isTTY/
+
+- Expected: 
+/isTTY/
+
++ Received: 
+"/**
+ * B3 — 3ª revisão do PR #72 (A-1): DEVOLVER A LOJA AO DONO quando a conta dele foi tomada, desativada ou rebaixada pelo invasor
+ * (docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1). Uso (no servidor — em produção,
+ * `docker compose -f docker-compose.prod.yml run --rm migrate …`), num terminal INTERATIVO:
+ *   pnpm ops:admin-restore-owner <e-mail do dono> \"Nome de quem faz — motivo\"
+ * Numa transação só: desativa TODOS os outros administradores ativos, reativa o dono como administrador com senha provisória nova
+ * (mostrada UMA vez, aqui) e 2FA zerado, e encerra todas as sessões do painel. Auditado como sistema (`auth.owner_restored`); a senha
+ * nunca vai para a auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada — por isso a troca no
+ * 1º acesso é obrigatória.
+ */
+import { db } from \"@/lib/db\";
+import { serverRestoreOwner } from \"@/modules/auth/admin-mfa.service\";
+
+async function main() {
+  const [email, ...rest] = process.argv.slice(2);
+  const by = rest.join(\" \");
+  if (!email || !by.trim()) {
+    console.error('Uso: pnpm ops:admin-restore-owner <e-mail do dono> \"<quem faz — motivo>\"');
+    process.exit(2);
+  }
+  const r = await serverRestoreOwner(email, by);
+  console.log(`Conta ${r.email} restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.`);
+  console.log(r.deactivated.length ? `Administradores DESATIVADOS (o dono reativa os legítimos pela tela, com senha provisória e 2FA novos): ${r.deactivated.join(\", \")}`
+    : \"Nenhum outro administrador estava ativo.\");
+  console.log(`Sessões do painel encerradas: ${r.sessions}. Logins no meio recusados.`);
+  console.log(`Senha provisória (anote agora, ela não aparece de novo): ${r.temporaryPassword}`);
+  console.log(\"O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).\");
+}
+
+main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); }).finally(() => db.$disconnect());
+"
+
+ ❯ tests/db/emergency-review4.test.ts:200:15
+    198|   it("o comando confere o e-mail de novo (terminal ou --confirmar) e d…
+    199|     const s = readFileSync("scripts/ops/admin-restore-owner.ts", "utf8…
+    200|     expect(s).toMatch(/isTTY/);
+       |               ^
+    201|     expect(s).toMatch(/--confirmar/);
+    202|     expect(s).toMatch(/15 minutos/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 failed (10)
+   Start at  03:10:28
+   Duration  14.22s (transform 1.17s, setup 47ms, collect 3.65s, tests 9.83s, environment 0ms, prepare 244ms)
+
+=== exit 1 tests/db/emergency-review4.test.ts
+=== DONE
+=== tests/db/emergency-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/emergency-review2.test.ts (10 tests) 4276ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  03:11:08
+   Duration  8.62s (transform 1.19s, setup 39ms, collect 3.73s, tests 4.28s, environment 0ms, prepare 213ms)
+
+=== exit 0 tests/db/emergency-review2.test.ts
+=== tests/db/r82-ip-followup.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r82-ip-followup.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/r82-ip-followup.test.ts (12 tests) 5182ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > IPv4 e IPv6 da cauda com `ip: null` (cadeia recusada): `after.limit` é `ip-conta`, sem endereço 822ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada do IP (30 falhas de e-mails diferentes no mesmo IP) → `ip` 1343ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada da conta → `conta` 843ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  03:11:19
+   Duration  10.45s (transform 1.60s, setup 77ms, collect 4.61s, tests 5.18s, environment 0ms, prepare 225ms)
+
+=== exit 0 tests/db/r82-ip-followup.test.ts
+=== DONE

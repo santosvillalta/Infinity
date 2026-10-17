@@ -2,6 +2,8 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { requireCurrentUser } from "@/lib/auth";
 import { StaffConversationPanel } from "@/components/admin/staff-conversation";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/modules/auth/rbac";
 import { getAfterSales } from "@/modules/after-sales/after-sales.service";
@@ -66,6 +68,7 @@ function TrackingBlock({ title, kind, id, code, provider, url, syncedAt, error, 
 
 export default async function AfterSalesDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);                                       // B1: estorno e cancelamento pedem o código do aplicativo de novo
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const r = await getAfterSales(user, id);
   const o = r.order; const c = o.customerSnapshot as { name?: string; email?: string; phone?: string };
@@ -136,7 +139,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
                   description={heldCharge ? CANCEL_UNPAID_SUMMARY : `${CANCEL_UNPAID_SUMMARY} Não envolve dinheiro.`}
                   warning={heldCharge ? HELD_CHARGE_CANCEL.notice : undefined}
                   preview={[{ label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Cancelado" }, { label: "Solicitação", before: "Aprovada", after: "Concluída" }]}>
-                  <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
+                  <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /><StepUpField stepUp={su} id="su-cancelar" /></OpsAction>
               // A-10: pedido pago pelo Checkout Pro — sem estorno pela Infinity; orientação (cancelamento após estorno no painel = simulado)
               : summary?.refundChannel === "provider_panel" ? <CheckoutProRefundNotice cancellation />
               : canRefund && summary && refunds.some((x) => x.afterSalesRequestId === r.id && (x.status === "unknown" || x.status === "processing"))
@@ -146,7 +149,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
                     description="Pedido pago e ainda não expedido: devolve o valor pelo meio de pagamento. Quando o estorno concluir, o pedido fica estornado e a venda volta ao estoque (a mercadoria não saiu)."
                     preview={[{ label: "Estorno disponível", before: brl(summary.availableCents), after: brl(0) }, { label: "Pedido", before: orderStatusLabels[o.status]?.label ?? o.status, after: "Estornado (ao concluir)" }]}
                     warning={summary.gateway === "mercadopago" ? undefined : "Sem gateway ativo para este pagamento, o estorno fica PENDENTE (manual) até você confirmar aqui que devolveu o dinheiro."}>
-                    <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /></OpsAction>
+                    <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="k" value={k()} /><StepUpField stepUp={su} id="su-cancelar-estorno" /></OpsAction>
                 : canRefund && summary ? <p className="text-sm text-slate-500">Não há valor disponível para estornar neste pagamento (veja Reembolso).</p>
                 : <p className="text-sm text-slate-500">Pedido pago: o estorno é executado pelo financeiro ou por um administrador — encaminhe esta solicitação (já aprovada).</p>}
         </Section>}
@@ -231,7 +234,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
           {refunds.length > 0 && <ul className="mt-2 space-y-2 text-sm">{refunds.map((x) => <RefundEntry key={x.id} x={x} canVerify={canRefund} verifyAction={verifyRefundAction} reviewAction={recordUnknownRefundReviewAction} back={`/admin/pos-venda/${r.id}`}>
             {x.status === "manual_pending" && canRefund && <>
               <div className="grid basis-full gap-2 md:grid-cols-2"><ImpactPanel action="refund.confirm_manual" /><ImpactPanel action="refund.cancel_manual" /></div>
-              <form action={confirmManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" className="min-h-11 sm:min-h-9">Confirmar que devolvi</Button></form>
+              <form action={confirmManualRefundAction} className="grid gap-2"><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><StepUpField stepUp={su} id={`su-manual-${x.id}`} /><Button type="submit" size="sm" className="min-h-11 justify-self-start sm:min-h-9">Confirmar que devolvi</Button></form>
               <form action={cancelManualRefundAction}><input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="refundId" value={x.id} /><Button type="submit" size="sm" variant="secondary" className="min-h-11 sm:min-h-9">Cancelar estorno pendente</Button></form></>}
           </RefundEntry>)}</ul>}
           <ObservedRefunds items={observed} canEdit={canRefund} noteAction={observedRefundNoteAction} back={`/admin/pos-venda/${r.id}`} />
@@ -242,6 +245,7 @@ export default async function AfterSalesDetail({ params, searchParams }: { param
               preview={[{ label: "Disponível para esta devolução", before: brl(Math.min(ceiling - returnedCents, summary.availableCents)), after: "− valor informado" }, { label: "Já reembolsado nesta devolução", before: brl(returnedCents), after: "+ valor informado" }]}>
               <input type="hidden" name="requestId" value={r.id} /><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="returnCaseId" value={rc.id} /><input type="hidden" name="reason" value="return" /><input type="hidden" name="k" value={k()} />
               <FieldLabel label="Valor (R$)" hint={`Vazio = máximo (${brl(Math.min(ceiling - returnedCents, summary.availableCents))})`}><Input name="amount" inputMode="decimal" placeholder="0,00" /></FieldLabel>
+              <StepUpField stepUp={su} id="su-reembolso" />
             </OpsAction></div>}
         </Section>}
 

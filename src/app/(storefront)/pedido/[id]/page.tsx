@@ -58,12 +58,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       : <div className="mt-4 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-5">
         {/* revisão do PR #38 (M-3): nada de prometer "pagamento, envio e documentos" na conta — pedido feito sem conta aparece lá marcado */}
         <p className="font-semibold">Acompanhe este pedido</p>
-        <p className="mt-1 text-sm text-st-muted">Esta página fica disponível neste navegador. Em outro aparelho, abra pelo <Link href={`/meus-pedidos?numero=${order.number}`} className="underline underline-offset-4">Meus pedidos</Link>, com o número do pedido e um código enviado ao e-mail da compra.</p>
+        <p className="mt-1 text-sm text-st-muted">Esta página fica disponível neste navegador. Em outro aparelho, abra pelo <Link href={`/meus-pedidos?numero=${order.number}`} className="ui-link">Meus pedidos</Link>, com o número do pedido e um código enviado ao e-mail da compra.</p>
         {!me && <Link href="/criar-conta?voltar=/minha-conta/pedidos" className="st-btn st-btn-secondary mt-3 min-h-11">Criar conta para os próximos pedidos<ArrowRight className="h-4 w-4" aria-hidden /></Link>}
         {/* R-87 (lei): cancelamento, troca e devolução também por aqui, sem conta — pela permissão deste pedido */}
-        <p className="mt-3 text-sm text-st-muted">Cancelamento, troca ou devolução: você pode pedir <a href="#pos-venda" className="underline underline-offset-4">aqui mesmo, nesta página</a>, sem criar conta.</p>
+        <p className="mt-3 text-sm text-st-muted">Cancelamento, troca ou devolução: você pode pedir <a href="#pos-venda" className="ui-link">aqui mesmo, nesta página</a>, sem criar conta.</p>
       </div>}
-    {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="underline" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
+    {contact.whatsappUrl && <p className="mt-3 text-sm text-st-muted">Dúvidas? <a className="ui-link" href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer">fale conosco</a>.</p>}
     {order.reservationExpiresAt && <p className="mt-3 inline-flex items-center gap-2 rounded-xl bg-st-soft px-3.5 py-2 text-sm"><Clock className="h-4 w-4" aria-hidden />Itens separados até {at(order.reservationExpiresAt)}.</p>}
 
     {/* Checkout Pro: só com a integração LIGADA ou com sessão já existente e o pedido ainda aguardando pagamento; senão, o fluxo atual */}

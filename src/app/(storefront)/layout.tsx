@@ -33,7 +33,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         {/* checkout: rodapé mínimo — políticas e atendimento continuam a um toque, sem o mapa do site inteiro */}
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4 py-6">
           {[{ href: "/institucional/trocas", label: "Trocas e devoluções" }, { href: "/institucional/privacidade", label: "Privacidade" }, { href: "/institucional/envio", label: "Envio" }, { href: "/institucional/contato", label: "Atendimento" }]
-            .map((l) => <Link key={l.href} href={l.href} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline-offset-4 hover:text-st-ink hover:underline">{l.label}<span className="sr-only"> (abre em nova aba)</span></Link>)}
+            .map((l) => <Link key={l.href} href={l.href} target="_blank" rel="noopener" className="ui-link inline-flex min-h-10 items-center">{l.label}<span className="sr-only"> (abre em nova aba)</span></Link>)}
         </div>
       </footer>}>
       <footer className="mt-16 border-t border-st-line bg-st-surface text-sm">

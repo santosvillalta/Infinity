@@ -30,7 +30,7 @@ export function InsightCard({ i, compact = false, children }: { i: Insight; comp
         <p className="mt-2 text-sm"><span className="font-medium">Sugestão:</span> {i.suggestedAction}</p>
       </>}
       {children}
-      <Link href={i.href} className="mt-3 inline-block text-sm text-sky-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-sky-300">Ver os dados <span aria-hidden="true">→</span><span className="sr-only"> de {i.title}</span></Link>
+      <Link href={i.href} className="ui-link mt-3 inline-block text-sm">Ver os dados <span aria-hidden="true">→</span><span className="sr-only"> de {i.title}</span></Link>
     </article>
   );
 }

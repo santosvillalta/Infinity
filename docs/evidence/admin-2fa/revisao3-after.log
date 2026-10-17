@@ -1,0 +1,932 @@
+# 3ª revisão do #69 — DEPOIS (R3-1..R3-4 corrigidos). Banco _test do Arquiteto, um arquivo por vez. As 5 suítes que caíram na 1ª rodada (admin-2fa-review, admin-2fa, admin-sessions, password-change, admin-ops) caíram no beforeAll por falta de SEED_ADMIN_PASSWORD no ambiente local (o CI define); a 2ª rodada, no fim, roda as 5 com a variável: todas verdes. Unidade (vitest run src config): 665/665; tsc e eslint limpos.
+=== tests/db/admin-2fa-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stderr | tests/db/admin-2fa-review3.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/admin-2fa-review3.test.ts (7 tests) 6727ms
+   ✓ R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > rajada: 20 envios ao mesmo tempo num desafio novo → nenhum argon2, só 5 tentativas gastas 440ms
+   ✓ R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > desafio ESGOTADO: o envio com cara de recuperação é recusado sem nenhum argon2 386ms
+   ✓ R3-2 — quem só tem a senha não tranca o dono fora do login > o código de recuperação CERTO entra depois de muitos erros de recuperação e com o código do aplicativo bloqueado 842ms
+   ✓ R3-2 — quem só tem a senha não tranca o dono fora do login > erro de código de recuperação não soma no bloqueio do código do aplicativo (fica só na auditoria) 770ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  01:01:47
+   Duration  13.05s (transform 1.69s, setup 80ms, collect 5.54s, tests 6.73s, environment 0ms, prepare 260ms)
+
+=== exit 0 tests/db/admin-2fa-review3.test.ts
+=== tests/db/admin-2fa-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stderr | tests/db/admin-2fa-review2.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/admin-2fa-review2.test.ts (6 tests) 8682ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > rajada de 20 envios errados AO MESMO TEMPO na mesma sessão: no máximo 5 códigos avaliados e a sessão encerrada 711ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > depois de 5 erros, nem o código CERTO é avaliado (não é gasto) — a sessão já caiu 510ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > '5 SEGUIDOS': 4 erros, um acerto e mais 4 erros não derrubam a sessão 559ms
+   ✓ N-2 — quem só tem a senha não trava a reautenticação do dono > com o código do aplicativo BLOQUEADO por erros no login, a sessão do dono ainda reautentica com um código novo 809ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  01:02:02
+   Duration  13.10s (transform 1.26s, setup 50ms, collect 3.72s, tests 8.68s, environment 0ms, prepare 270ms)
+
+=== exit 0 tests/db/admin-2fa-review2.test.ts
+=== tests/db/admin-2fa-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/admin-2fa-review.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/admin-2fa-review.test.ts > P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator
+prisma:error 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
+
+  197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
+  198   const p = await withMfa("financeiro");
+  199   await db.user.update({ where: { id: p.id }, data: { mfaFailedCount: 7, mfaLockedUntil: new Date(Date.now() + 3_600_000) } });
+→ 200   const dono = (await loadSessionUser((await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+ ❯ tests/db/admin-2fa-review.test.ts (13 tests | 1 failed) 11240ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 364ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 446ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 687ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 422ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 762ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 949ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 477ms
+   × P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 279ms
+     → 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
+
+  197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
+  198   const p = await withMfa("financeiro");
+  199   await db.user.update({ where: { id: p.id }, data: { mfaFailedCount: 7, mfaLockedUntil: new Date(Date.now() + 3_600_000) } });
+→ 200   const dono = (await loadSessionUser((await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 741ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 448ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-2fa-review.test.ts > P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator
+PrismaClientKnownRequestError: 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
+
+  197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
+  198   const p = await withMfa("financeiro");
+  199   await db.user.update({ where: { id: p.id }, data: { mfaFailedCount: 7, mfaLockedUntil: new Date(Date.now() + 3_600_000) } });
+→ 200   const dono = (await loadSessionUser((await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/admin-2fa-review.test.ts:200:42
+    198|     const p = await withMfa("financeiro");
+    199|     await db.user.update({ where: { id: p.id }, data: { mfaFailedCount…
+    200|     const dono = (await loadSessionUser((await db.user.findFirstOrThro…
+       |                                          ^
+    201|     await resetUserPassword(dono, p.id);
+    202|     const row = await db.user.findUniqueOrThrow({ where: { id: p.id } …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  01:02:17
+   Duration  15.87s (transform 1.27s, setup 66ms, collect 3.86s, tests 11.24s, environment 0ms, prepare 286ms)
+
+=== exit 1 tests/db/admin-2fa-review.test.ts
+=== tests/db/admin-2fa.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/admin-2fa.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/admin-2fa.test.ts
+prisma:error 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-2fa.test.ts:81:28
+
+  78 beforeAll(async () => {
+  79   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
+  80   await truncateAll(); await runSeed();
+→ 81   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+ ❯ tests/db/admin-2fa.test.ts (22 tests | 22 skipped)
+ ❯ tests/db/admin-2fa.test.ts (22 tests | 22 skipped) 4361ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-2fa.test.ts [ tests/db/admin-2fa.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-2fa.test.ts:81:28
+
+  78 beforeAll(async () => {
+  79   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
+  80   await truncateAll(); await runSeed();
+→ 81   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/admin-2fa.test.ts:81:14
+     79|   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
+     80|   await truncateAll(); await runSeed();
+     81|   adminId = (await db.user.findFirstOrThrow({ where: { email: ADMIN_EM…
+       |              ^
+     82|   await db.user.update({ where: { id: adminId }, data: { passwordHash:…
+     83|   finId = await staff("financeiro@exemplo.com", "financeiro");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  22 skipped (22)
+   Start at  01:02:35
+   Duration  8.21s (transform 1.06s, setup 39ms, collect 3.33s, tests 4.36s, environment 0ms, prepare 188ms)
+
+=== exit 1 tests/db/admin-2fa.test.ts
+=== tests/db/admin-stepup-side-doors.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-stepup-side-doors.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/admin-stepup-side-doors.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3 estornado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — concluída
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4 cancelado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — concluída
+
+ ✓ tests/db/admin-stepup-side-doors.test.ts (7 tests) 5849ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado 577ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada 1178ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação) 470ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  01:02:45
+   Duration  12.33s (transform 1.84s, setup 51ms, collect 5.81s, tests 5.85s, environment 0ms, prepare 268ms)
+
+=== exit 0 tests/db/admin-stepup-side-doors.test.ts
+=== tests/db/admin-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-sessions.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/admin-sessions.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/admin-sessions.test.ts
+prisma:error 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-sessions.test.ts:37:28
+
+  34 beforeAll(async () => {
+  35   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  36   await truncateAll(); await runSeed();
+→ 37   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+ ❯ tests/db/admin-sessions.test.ts (12 tests | 12 skipped)
+ ❯ tests/db/admin-sessions.test.ts (12 tests | 12 skipped) 3703ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-sessions.test.ts [ tests/db/admin-sessions.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-sessions.test.ts:37:28
+
+  34 beforeAll(async () => {
+  35   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  36   await truncateAll(); await runSeed();
+→ 37   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/admin-sessions.test.ts:37:14
+     35|   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+     36|   await truncateAll(); await runSeed();
+     37|   adminId = (await db.user.findFirstOrThrow({ where: { email: "admin@i…
+       |              ^
+     38|   admin = (await loadSessionUser(adminId))!;                          …
+     39|   atId = await staff("atendente@exemplo.com", "atendimento");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  12 skipped (12)
+   Start at  01:03:00
+   Duration  7.89s (transform 1.19s, setup 48ms, collect 3.54s, tests 3.70s, environment 0ms, prepare 248ms)
+
+=== exit 1 tests/db/admin-sessions.test.ts
+=== tests/db/password-change.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/password-change.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/password-change.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/password-change.test.ts
+prisma:error 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\password-change.test.ts:25:27
+
+  22 beforeAll(async () => {
+  23   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  24   await truncateAll(); await runSeed();
+→ 25   const a = await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+ ❯ tests/db/password-change.test.ts (10 tests | 10 skipped)
+ ❯ tests/db/password-change.test.ts (10 tests | 10 skipped) 4467ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/password-change.test.ts [ tests/db/password-change.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\password-change.test.ts:25:27
+
+  22 beforeAll(async () => {
+  23   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  24   await truncateAll(); await runSeed();
+→ 25   const a = await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/password-change.test.ts:25:13
+     23|   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+     24|   await truncateAll(); await runSeed();
+     25|   const a = await db.user.findFirstOrThrow({ where: { email: "admin@in…
+       |             ^
+     26|   admin = (await loadSessionUser(a.id))!;
+     27|   const r = await Users.createUser(admin, { name: "Operador Provisório…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 skipped (10)
+   Start at  01:03:10
+   Duration  8.72s (transform 1.10s, setup 49ms, collect 3.59s, tests 4.47s, environment 0ms, prepare 253ms)
+
+=== exit 1 tests/db/password-change.test.ts
+=== tests/db/admin-ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/admin-ops.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/admin-ops.test.ts
+prisma:error 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-ops.test.ts:31:28
+
+  28 beforeAll(async () => {
+  29   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  30   await truncateAll(); await runSeed();
+→ 31   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+
+ ❯ tests/db/admin-ops.test.ts (27 tests | 27 skipped)
+ ❯ tests/db/admin-ops.test.ts (27 tests | 27 skipped) 3489ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-ops.test.ts [ tests/db/admin-ops.test.ts ]
+PrismaClientKnownRequestError: 
+Invalid `db.user.findFirstOrThrow()` invocation in
+<repo>\tests\db\admin-ops.test.ts:31:28
+
+  28 beforeAll(async () => {
+  29   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  30   await truncateAll(); await runSeed();
+→ 31   adminId = (await db.user.findFirstOrThrow(
+An operation failed because it depends on one or more records that were required but not found. No record was found for a query.
+ ❯ Wn.handleRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13
+ ❯ Wn.handleAndLogRequestError node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ tests/db/admin-ops.test.ts:31:14
+     29|   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+     30|   await truncateAll(); await runSeed();
+     31|   adminId = (await db.user.findFirstOrThrow({ where: { email: "admin@i…
+       |              ^
+     32|   admin.id = adminId;
+     33| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  27 skipped (27)
+   Start at  01:03:21
+   Duration  8.06s (transform 1.14s, setup 44ms, collect 3.89s, tests 3.49s, environment 0ms, prepare 286ms)
+
+=== exit 1 tests/db/admin-ops.test.ts
+=== tests/db/quote-actions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-actions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | tests/db/quote-actions.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/quote-actions.test.ts (3 tests) 5131ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:03:32
+   Duration  10.49s (transform 1.38s, setup 46ms, collect 4.67s, tests 5.13s, environment 0ms, prepare 254ms)
+
+=== exit 0 tests/db/quote-actions.test.ts
+=== tests/db/quote-admin-flow.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-admin-flow.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stderr | tests/db/quote-admin-flow.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 7131ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 573ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 423ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 383ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 370ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 354ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 582ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 453ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 716ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  01:03:44
+   Duration  12.03s (transform 1.31s, setup 70ms, collect 4.12s, tests 7.13s, environment 1ms, prepare 370ms)
+
+=== exit 0 tests/db/quote-admin-flow.test.ts
+=== tests/db/quotes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quotes.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stderr | tests/db/quotes.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual
+[e-mail:dev] para=estado@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=cliente@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam)
+[e-mail:dev] para=expirado@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=converter@exemplo.com assunto=Seu orçamento 9 foi atualizado
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente
+[e-mail:dev] para=orc@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=comlivre@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=sempreco@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=semfrete@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/quotes.test.ts > Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente
+[e-mail:dev] para=desativada@exemplo.com assunto=Seu orçamento 15 está pronto
+
+ ✓ tests/db/quotes.test.ts (10 tests) 10465ms
+   ✓ Etapa 16 — orçamentos > gestão administrativa exige quotes.write; itens e termos recalculam o total no servidor 426ms
+   ✓ Etapa 16 — orçamentos > estados: transições válidas, envio exige preço e validade, converted não é manual 341ms
+   ✓ Etapa 16 — orçamentos > cliente com acesso comprovado consulta sem ver nota interna; aceita ou recusa dentro da validade (SEC-01: número + e-mail não bastam) 737ms
+   ✓ Etapa 16 — orçamentos > expiração automática marca orçamentos vencidos e é idempotente 478ms
+   ✓ Etapa 16 — orçamentos > conversão em pedido: usa o preço negociado, reserva estoque, marca converted e é idempotente 1584ms
+   ✓ Etapa 16 — orçamentos > conversão é recusada quando o orçamento não está aceito, tem item sem preço, item livre, frete não definido ou estoque insuficiente 2678ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:03:58
+   Duration  15.13s (transform 1.22s, setup 46ms, collect 4.06s, tests 10.47s, environment 0ms, prepare 212ms)
+
+=== exit 0 tests/db/quotes.test.ts
+=== tests/db/quote-review-fixes.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-review-fixes.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stderr | tests/db/quote-review-fixes.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/quote-review-fixes.test.ts (11 tests) 10223ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > edição de preço concorrente: o pedido nunca sai com valores diferentes do orçamento 1415ms
+   ✓ A1 — conversão em pedido trava o orçamento e lê os itens dentro da transação > converter de novo (clique duplo / outra aba) devolve o MESMO pedido 457ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > pedido pela loja: reenvio do mesmo pedido e formulário inválido não gastam a cota de criação; acima do limite nada é gravado 504ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > foto recusada e produto indisponível NÃO gastam a cota de criação; esgotada, a recusa diz o tempo real e o reenvio do mesmo pedido ainda devolve o número 356ms
+   ✓ A2 — pedido de orçamento público tem limite por e-mail e por IP confiável > TENTATIVAS têm teto por IP: envio que falha na validação conta; esgotadas, a recusa vem antes da validação 1380ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  01:04:14
+   Duration  15.48s (transform 1.32s, setup 46ms, collect 4.55s, tests 10.22s, environment 0ms, prepare 230ms)
+
+=== exit 0 tests/db/quote-review-fixes.test.ts
+=== tests/db/r102-quote-accepted-values.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r102-quote-accepted-values.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/r102-quote-accepted-values.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam
+[e-mail:dev] para=r102-trava@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 foi atualizado
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-divergente@exemplo.com assunto=Seu orçamento 4 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-sem-foto@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado
+[e-mail:dev] para=r102-visto@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada
+[e-mail:dev] para=r102-mesmo-total@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa
+[e-mail:dev] para=r102-sem-visto@exemplo.com assunto=Seu orçamento 8 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B1: o painel não marca "aceito" (só o cliente aprova, pelo site)
+[e-mail:dev] para=r102-painel-aceita@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto
+[e-mail:dev] para=r102-auditoria@exemplo.com assunto=Seu orçamento 10 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-preco@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-desconto@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise)
+[e-mail:dev] para=r102-expirado@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-0@exemplo.com assunto=Seu orçamento 14 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-1@exemplo.com assunto=Seu orçamento 15 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-2@exemplo.com assunto=Seu orçamento 16 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-3@exemplo.com assunto=Seu orçamento 17 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-0@exemplo.com assunto=Seu orçamento 18 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-0@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-1@exemplo.com assunto=Seu orçamento 19 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-2@exemplo.com assunto=Seu orçamento 20 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Seu orçamento 21 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova "A definir")
+[e-mail:dev] para=r102-sem-preco@exemplo.com assunto=Seu orçamento 25 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) NÃO chega à página — a página e a aprovação calculam o total dos itens
+[e-mail:dev] para=r102-total-velho@exemplo.com assunto=Seu orçamento 26 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: a impressão da PÁGINA é a mesma do servidor (inclusive com o texto do item escondido pelo R-72 antes do envio)
+[e-mail:dev] para=r102-mesma-impressao@exemplo.com assunto=Seu orçamento 27 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-div-descricao@exemplo.com assunto=Seu orçamento 28 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-foto-sem-impressao@exemplo.com assunto=Seu orçamento 29 está pronto
+
+ ✓ tests/db/r102-quote-accepted-values.test.ts (21 tests) 13802ms
+   ✓ R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam 412ms
+   ✓ R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 456ms
+   ✓ R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos 582ms
+   ✓ R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado 591ms
+   ✓ R-102 — o cliente aprova os valores que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado 336ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado 614ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto 948ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido) 999ms
+   ✓ R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda 416ms
+   ✓ Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido) 635ms
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) NÃO chega à página — a página e a aprovação calculam o total dos itens 329ms
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão 635ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  01:04:32
+   Duration  19.36s (transform 1.81s, setup 51ms, collect 4.73s, tests 13.80s, environment 1ms, prepare 343ms)
+
+=== exit 0 tests/db/r102-quote-accepted-values.test.ts
+=== tests/db/r73e-quote-shipping-before-send.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | tests/db/r73e-quote-shipping-before-send.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-zero@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-valor@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível
+[e-mail:dev] para=r73e-depois@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (6 tests) 4837ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia 406ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível 309ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  01:04:54
+   Duration  9.92s (transform 1.40s, setup 50ms, collect 4.07s, tests 4.84s, environment 0ms, prepare 416ms)
+
+=== exit 0 tests/db/r73e-quote-shipping-before-send.test.ts
+=== tests/db/products.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/products.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stderr | tests/db/products.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ✓ tests/db/products.test.ts (9 tests) 3073ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  01:05:06
+   Duration  7.26s (transform 1.13s, setup 59ms, collect 3.53s, tests 3.07s, environment 0ms, prepare 261ms)
+
+=== exit 0 tests/db/products.test.ts
+=== tests/db/staff-conversation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stderr | tests/db/staff-conversation.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+prisma:error 
+Invalid `db.customer.create()` invocation in
+<repo>\src\modules\support\support.service.ts:704:35
+
+  701 async function ensureQuoteCustomer(t: StaffTarget): Promise<string> {
+  702   if (t.customerId) return t.customerId;
+  703   const q = await db.quote.findUniqueOrThrow({ where: { id: t.entityId }, select: { name: true, phone: true } });
+→ 704   try { return (await db.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+prisma:error 
+Invalid `tx.supportCase.create()` invocation in
+<repo>\src\modules\support\support.service.ts:735:32
+
+  732 if (!c) {
+  733   const limited = await newConversationLimit(tx, user.id, now, true);
+  734   if (limited) return { limited };
+→ 735   c = await tx.supportCase.create(
+Unique constraint failed on the fields: (`quote_id`)
+
+ ✓ tests/db/staff-conversation.test.ts (18 tests) 11528ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá 596ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87) 508ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde 1187ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro 748ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento 431ms
+   ✓ bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado) 463ms
+   ✓ Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 957ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  01:05:15
+   Duration  16.78s (transform 1.34s, setup 35ms, collect 4.74s, tests 11.53s, environment 0ms, prepare 188ms)
+
+=== exit 0 tests/db/staff-conversation.test.ts
+=== exit 0 tests/db/staff-conversation.test.ts
+=== tests/db/admin-2fa-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/admin-2fa-review.test.ts (13 tests) 8644ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 350ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 346ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 502ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 322ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 589ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 716ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 378ms
+   ✓ P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 349ms
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 584ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 344ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  01:05:44
+   Duration  12.64s (transform 1.11s, setup 70ms, collect 3.41s, tests 8.64s, environment 0ms, prepare 224ms)
+
+=== exit 0 tests/db/admin-2fa-review.test.ts
+=== tests/db/admin-2fa.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/admin-2fa.test.ts (22 tests) 10632ms
+   ✓ login com 2FA > 5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera 413ms
+   ✓ códigos de recuperação > entram uma vez só (também em dois envios simultâneos) e o uso fica na auditoria (fonte do alerta) 301ms
+   ✓ códigos de recuperação > gerar novos códigos invalida os antigos (e só com 2FA ativo) 372ms
+   ✓ aparelho novo > 1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra 383ms
+   ✓ redefinir o 2FA de outra pessoa e break-glass > administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele e audita (o aviso por e-mail é dos alertas); nunca o próprio; sem users.write, recusado 820ms
+   ✓ prontidão: trava ADMIN_MFA > BLOQUEADO com alguém da equipe com ação crítica sem 2FA (revisão do #69, P-1); PRONTO quando todos ativaram; desativado não conta 1972ms
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  01:05:59
+   Duration  15.02s (transform 1.14s, setup 72ms, collect 3.59s, tests 10.63s, environment 1ms, prepare 319ms)
+
+=== exit 0 tests/db/admin-2fa.test.ts
+=== tests/db/admin-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-sessions.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/admin-sessions.test.ts (12 tests) 6204ms
+   ✓ prazo da sessão > 8 h desde o login: vence mesmo em uso 586ms
+   ✓ revogação (R-125: a sessão antiga não volta) > redefinir a senha de outra pessoa e desativá-la encerram as sessões dela 344ms
+   ✓ sessões da própria conta (tela Segurança) > 'Encerrar' só mexe em sessão da própria conta; 'Encerrar as outras' mantém a atual 486ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  01:06:15
+   Duration  10.24s (transform 1.04s, setup 41ms, collect 3.51s, tests 6.20s, environment 0ms, prepare 188ms)
+
+=== exit 0 tests/db/admin-sessions.test.ts
+=== tests/db/password-change.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/password-change.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/password-change.test.ts (10 tests) 5162ms
+   ✓ senha provisória — a troca em si > redefinição pelo administrador volta a exigir troca e encerra sessões em curso 1256ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:06:27
+   Duration  9.79s (transform 1.13s, setup 45ms, collect 3.98s, tests 5.16s, environment 0ms, prepare 229ms)
+
+=== exit 0 tests/db/password-change.test.ts
+=== tests/db/admin-ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:288:42
+
+  285 return db.$transaction(async (tx) => {
+  286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  287   const before = await ownStock(tx, input.productId);
+→ 288   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 5da99163-9109-4001-8003-21466b419477 (atual 1, movimento -4)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 9286ms
+   ✓ 23B — frete comercial > tabela por linhas, com validação; frete grátis só quando explícito; sem cotação = sem opção (nunca zero) 512ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 727ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 571ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1337ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  01:06:39
+   Duration  14.29s (transform 1.29s, setup 53ms, collect 4.20s, tests 9.29s, environment 1ms, prepare 386ms)
+
+=== exit 0 tests/db/admin-ops.test.ts
+=== DONE

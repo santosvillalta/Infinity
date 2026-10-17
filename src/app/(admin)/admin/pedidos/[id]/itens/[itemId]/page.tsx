@@ -23,7 +23,7 @@ export default async function OrderItemPage({ params }: { params: Promise<{ id: 
       <Section title="Produto" className="mt-0"><dl>
         <Row k="Código" v={p.sku} /><Row k="Opção" v={`${p.offerLabel ?? "—"} (${p.packQty} un.)`} /><Row k="Quantidade" v={`${p.quantity}×`} />
         <Row k="Preço unitário" v={money(p.unitPriceCents)} />{p.itemDiscountCents > 0 && <Row k="Desconto no item" v={money(p.itemDiscountCents)} />}<Row k="Total do item" v={money(p.itemTotalCents)} />
-      </dl><p className="mt-2 text-sm"><Link className="underline" href={`/admin/produtos/${p.id}`}>Abrir produto</Link></p></Section>
+      </dl><p className="mt-2 text-sm"><Link className="ui-link" href={`/admin/produtos/${p.id}`}>Abrir produto</Link></p></Section>
       <Section title="Pedido" className="mt-0 lg:mt-0"><dl>
         <Row k="Subtotal" v={money(o.subtotalCents)} /><Row k="Desconto" v={o.discountCents ? `${money(o.discountCents)}${o.couponCode ? ` · cupom ${o.couponCode}` : ""}` : "—"} />
         <Row k="Frete cobrado" v={money(o.shippingChargedCents)} /><Row k="Total pago" v={<b>{money(o.totalCents)}</b>} />
@@ -44,7 +44,7 @@ export default async function OrderItemPage({ params }: { params: Promise<{ id: 
           : <Row k="Envio" v="ainda não registrado" />}
       </dl>
       {c.shipment && c.shipment.events.length > 0 && <ul className="mt-2 text-xs text-slate-600 dark:text-slate-400">{c.shipment.events.map((e, i) => <li key={i}>{e.at ? new Date(e.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""} · {e.status ?? ""}{e.source === "manual" ? " (confirmado manualmente)" : ""}</li>)}</ul>}
-      <p className="mt-2 text-xs text-slate-500">Endereço completo: <Link className="underline" href={`/admin/pedidos/${c.order.id}`}>detalhe do pedido</Link>. Previsão de entrega e eventos da transportadora dependem de rastreamento integrado (ainda não disponível).</p>
+      <p className="mt-2 text-xs text-slate-500">Endereço completo: <Link className="ui-link" href={`/admin/pedidos/${c.order.id}`}>detalhe do pedido</Link>. Previsão de entrega e eventos da transportadora dependem de rastreamento integrado (ainda não disponível).</p>
       </Section>
     </div>
   </div>);

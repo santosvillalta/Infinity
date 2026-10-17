@@ -1,0 +1,221 @@
+# 4ª revisão do #69 (R-02 §15) — DEPOIS da correção: suítes afetadas, unidade, typecheck e lint
+## 1ª passada — suítes afetadas (orçamento e 2FA), uma por vez, banco _test do Arquiteto 2
+      Tests  11 passed (11)
+=== exit 0 tests/db/b10-quote-ready-notice.test.ts
+      Tests  1 failed | 7 passed (8)
+=== exit 1 tests/db/quote-admin-flow.test.ts
+      Tests  2 passed (2)
+=== exit 0 tests/db/quote-checkout-pro.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/quote-email-lookup.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/quote-review-fixes.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/quotes.test.ts
+      Tests  2 failed | 19 passed (21)
+=== exit 1 tests/db/r102-quote-accepted-values.test.ts
+      Tests  4 passed (4)
+=== exit 0 tests/db/r72-quote-pending-view.test.ts
+      Tests  1 failed | 5 passed (6)
+=== exit 1 tests/db/r73e-quote-shipping-before-send.test.ts
+      Tests  19 passed (19)
+=== exit 0 tests/db/r87-guest-orders.test.ts
+      Tests  26 passed (26)
+=== exit 0 tests/db/r88-code-attempt-cap.test.ts
+      Tests  25 passed (25)
+=== exit 0 tests/db/sec01-quote-access.test.ts
+      Tests  30 passed (30)
+=== exit 0 tests/db/sec01-review.test.ts
+      Tests  22 passed (22)
+=== exit 0 tests/db/admin-2fa.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/admin-2fa-review.test.ts
+      Tests  6 passed (6)
+=== exit 0 tests/db/admin-2fa-review2.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-2fa-review3.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/admin-2fa-review4.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/admin-sessions.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-stepup-side-doors.test.ts
+
+## As 3 suítes que falharam editavam orçamento ENVIADO direto pelo serviço, sem a reautenticação: é a falha fechada do B4-1 funcionando. Passam a declarar a reautenticação da tela (REAUT = { beforeEdit: async () => {} }). 2ª passada:
+=== tests/db/quote-admin-flow.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/quote-admin-flow.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 6400ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 552ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 369ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 340ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 357ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 366ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 560ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 498ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 716ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  03:00:42
+   Duration  11.28s (transform 1.15s, setup 41ms, collect 4.35s, tests 6.40s, environment 0ms, prepare 189ms)
+
+=== exit 0 tests/db/quote-admin-flow.test.ts
+=== tests/db/r102-quote-accepted-values.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r102-quote-accepted-values.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam
+[e-mail:dev] para=r102-trava@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles
+[e-mail:dev] para=r102-foto@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Seu orçamento 3 foi atualizado
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos
+[e-mail:dev] para=r102-reabrir@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-divergente@exemplo.com assunto=Seu orçamento 4 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado
+[e-mail:dev] para=r102-sem-foto@exemplo.com assunto=Seu orçamento 5 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado
+[e-mail:dev] para=r102-visto@exemplo.com assunto=Seu orçamento 6 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (M2): a equipe troca quantidade e preço MANTENDO o total, com a página aberta → a aprovação é recusada
+[e-mail:dev] para=r102-mesmo-total@exemplo.com assunto=Seu orçamento 7 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — o cliente aprova os valores que VIU > revisão do PR #43 (B2): o SERVIÇO exige os valores vistos para aprovar (não só a action); recusar não precisa
+[e-mail:dev] para=r102-sem-visto@exemplo.com assunto=Seu orçamento 8 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B1: o painel não marca "aceito" (só o cliente aprova, pelo site)
+[e-mail:dev] para=r102-painel-aceita@exemplo.com assunto=Seu orçamento 9 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B3: a auditoria do aceite guarda os valores aprovados — continua provando depois que reabrir apaga a foto
+[e-mail:dev] para=r102-auditoria@exemplo.com assunto=Seu orçamento 10 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-preco@exemplo.com assunto=Seu orçamento 11 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado
+[e-mail:dev] para=r102-div-desconto@exemplo.com assunto=Seu orçamento 12 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: aceito → expirado → reabrir apaga a foto (qualquer volta para análise)
+[e-mail:dev] para=r102-expirado@exemplo.com assunto=Seu orçamento 13 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-0@exemplo.com assunto=Seu orçamento 14 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-1@exemplo.com assunto=Seu orçamento 15 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-2@exemplo.com assunto=Seu orçamento 16 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto
+[e-mail:dev] para=r102-corrida-3@exemplo.com assunto=Seu orçamento 17 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-0@exemplo.com assunto=Seu orçamento 18 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-1@exemplo.com assunto=Seu orçamento 19 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-2@exemplo.com assunto=Seu orçamento 20 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido)
+[e-mail:dev] para=r102-conv-reabre-2@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Seu orçamento 21 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda
+[e-mail:dev] para=r102-frete-zero@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D1: orçamento enviado com item SEM preço → a aprovação é recusada (o cliente não aprova "A definir")
+[e-mail:dev] para=r102-sem-preco@exemplo.com assunto=Seu orçamento 25 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D2: total gravado velho (corrida do painel) NÃO chega à página — a página e a aprovação calculam o total dos itens
+[e-mail:dev] para=r102-total-velho@exemplo.com assunto=Seu orçamento 26 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: a impressão da PÁGINA é a mesma do servidor (inclusive com o texto do item escondido pelo R-72 antes do envio)
+[e-mail:dev] para=r102-mesma-impressao@exemplo.com assunto=Seu orçamento 27 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-div-descricao@exemplo.com assunto=Seu orçamento 28 está pronto
+
+stdout | tests/db/r102-quote-accepted-values.test.ts > R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão
+[e-mail:dev] para=r102-foto-sem-impressao@exemplo.com assunto=Seu orçamento 29 está pronto
+
+ ✓ tests/db/r102-quote-accepted-values.test.ts (21 tests) 10174ms
+   ✓ R-102 — valores travados depois do aceite > aceito: preço, quantidade, item novo, item removido, desconto e frete são recusados; validade e nota interna continuam 329ms
+   ✓ R-102 — valores travados depois do aceite > a aprovação grava a foto dos valores; a conversão sai EXATAMENTE com eles 337ms
+   ✓ R-102 — valores travados depois do aceite > reabrir → mudar → enviar → aprovar de novo: a foto é refeita e o pedido sai com os valores novos 406ms
+   ✓ R-102 — valores travados depois do aceite > conversão confere a foto: divergente ou ausente → recusada e nada é criado 462ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão recusada também por PREÇO de item e por DESCONTO divergentes da foto; nada é criado 466ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: edição × aprovação ao mesmo tempo — nunca "aceito" com valores diferentes da foto 781ms
+   ✓ R-102 — revisão do PR #43: painel, auditoria, foto e concorrência > B4: conversão × reabertura ao mesmo tempo — ou vira pedido (e não reabre) ou reabre (e não há pedido) 783ms
+   ✓ R-102 (A2) — frete 0 do orçamento: "R$ 0,00", nunca "Grátis" > orçamento com frete 0 (retirada ou por conta do cliente) → o pedido guarda o frete como VALOR DEFINIDO e mostra "R$ 0,00"; o frete grátis do checkout comum não muda 303ms
+   ✓ Validade do orçamento: vence no FIM do dia de Brasília (criação, manutenção, edição) > pedido de orçamento e de manutenção nascem com a validade às 23:59 de Brasília do último dia (não no horário do pedido) 532ms
+   ✓ R-102 — conferência do delta do PR #43 (D1, D2, D5) > D5: conversão recusada quando SÓ a impressão diverge (descrição do item) e quando a foto não tem a impressão 539ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  03:00:55
+   Duration  14.76s (transform 1.16s, setup 38ms, collect 4.05s, tests 10.17s, environment 0ms, prepare 188ms)
+
+=== exit 0 tests/db/r102-quote-accepted-values.test.ts
+=== tests/db/r73e-quote-shipping-before-send.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-zero@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia
+[e-mail:dev] para=r73e-valor@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r73e-quote-shipping-before-send.test.ts > R-73(e) — frete definido antes de enviar o orçamento > depois do envio (enviado ou aceito), o frete não volta a "a combinar"; trocar o valor continua possível
+[e-mail:dev] para=r73e-depois@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r73e-quote-shipping-before-send.test.ts (6 tests) 4462ms
+   ✓ R-73(e) — frete definido antes de enviar o orçamento > frete 0 (retirada ou por conta do cliente) ou com valor: envia 360ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  03:01:11
+   Duration  9.03s (transform 1.06s, setup 44ms, collect 4.02s, tests 4.46s, environment 0ms, prepare 218ms)
+
+=== exit 0 tests/db/r73e-quote-shipping-before-send.test.ts
+=== DONE
+
+## Unidade (src, config, tests/scripts), typecheck e lint limpos
+ Test Files  87 passed (87)
+      Tests  739 passed (739)

@@ -90,7 +90,7 @@ export default async function SearchIntelligencePage({ searchParams }: { searchP
             <TD label="">{a.isActive && canWrite && <form action={deactivateAliasAction}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="back" value="/admin/busca" />
               <Button type="submit" variant="secondary" size="sm">Desativar</Button></form>}</TD></TR>); })}</TBody>
       </DataTable>}
-      <p className="mt-2 text-xs"><a className="underline" href={sp.inativos === "1" ? "/admin/busca" : "/admin/busca?inativos=1"}>{sp.inativos === "1" ? "Ocultar desativados" : "Mostrar desativados (histórico)"}</a></p>
+      <p className="mt-2 text-xs"><a className="ui-link" href={sp.inativos === "1" ? "/admin/busca" : "/admin/busca?inativos=1"}>{sp.inativos === "1" ? "Ocultar desativados" : "Mostrar desativados (histórico)"}</a></p>
       {canWrite && <Card className="mt-4 p-4"><h3 className="mb-3 text-sm font-semibold">Adicionar termo manualmente</h3>
         <div className="mb-3"><ImpactPanel action="search.alias" compact /></div>
         <AliasForm action={addAliasAction} term="" back="/admin/busca"
