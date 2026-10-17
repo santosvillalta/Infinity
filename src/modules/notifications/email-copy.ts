@@ -45,7 +45,8 @@ function trackingBlocks(t: OrderCopyInput["tracking"]): EmailBlock[] {
   if (t?.code) {
     out.push({ kind: "facts", rows: [{ label: "Código de rastreio", value: t.code }] });
     out.push(para(bold("O que é o código de rastreio?"),
-      ` É o número que identifica o seu pacote na transportadora. Digite-o no site ou no aplicativo da transportadora para ver por onde o pedido está.${t && isCorreios(t) ? " No caso dos Correios, o site é rastreamento.correios.com.br." : ""} Às vezes o código leva algumas horas para aparecer no rastreamento. Você também encontra o código na página do pedido (botão abaixo).`));
+      ` É o número que identifica o seu pacote na transportadora. Digite-o no site ou no aplicativo da transportadora para ver por onde o pedido está.${t && isCorreios(t) ? " No caso dos Correios, o site é rastreamento.correios.com.br." : ""}`));
+    out.push(para("Às vezes o código leva algumas horas para aparecer no rastreamento. Você também encontra o código na página do pedido (botão abaixo)."));
   } else {
     out.push(para("O código de rastreio ainda não foi informado. Quando a nossa equipe o registrar, ele aparece na página do pedido (botão abaixo)."));
   }
@@ -90,7 +91,9 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       before: [
         para(bold("Recebeu tudo certo?"), " Então não precisa fazer nada. Obrigado pela compra!"),
         para(bold("Não recebeu, ou veio com problema?"), " Se o pedido não chegou, veio com algo faltando, diferente do que você comprou ou com defeito, abra o pedido (botão abaixo) e use \"Cancelamento, troca e devolução\", ou fale com a gente pela página de Atendimento, informando o que aconteceu."),
-        para(bold("Direito de arrependimento."), ` Você pode desistir da compra em até ${afterSalesConfig.withdrawalDays} dias a partir do recebimento (Código de Defesa do Consumidor, art. 49). Peça a devolução no pedido (botão abaixo, em "Cancelamento, troca e devolução") — vale também para quem comprou sem criar conta: use o número do pedido e o código enviado ao seu e-mail. A nossa equipe analisa e envia as instruções por e-mail; não envie o produto antes disso. O frete de volta é por nossa conta, e o valor integral (inclusive o frete pago na compra) é devolvido quando o produto voltar à loja.`),
+        para(bold("Direito de arrependimento."), ` Você pode desistir da compra em até ${afterSalesConfig.withdrawalDays} dias a partir do recebimento (Código de Defesa do Consumidor, art. 49).`),
+        para("Para isso, peça a devolução no pedido (botão abaixo, em \"Cancelamento, troca e devolução\") — vale também para quem comprou sem criar conta: use o número do pedido e o código enviado ao seu e-mail."),
+        para("A nossa equipe analisa e envia as instruções por e-mail; não envie o produto antes disso. O frete de volta é por nossa conta, e o valor integral (inclusive o frete pago na compra) é devolvido quando o produto voltar à loja."),
       ],
       after: [help],
     };
