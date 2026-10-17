@@ -52,6 +52,32 @@ export function shouldNotifyCustomer(previousNotifiedAt: Date | null | undefined
   return !!customerLastReadAt && customerLastReadAt.getTime() >= previousNotifiedAt.getTime();
 }
 
+export type StaffNoticeReason = "first" | "customer_replied" | "unseen_after_gap" | "within_gap" | "seen";
+/**
+ * "Falar com o cliente" (§3 do doc): aviso por e-mail da conversa INICIADA PELA LOJA. Primeira mensagem avisa; o cliente
+ * respondeu depois do último aviso → avisa (a contagem recomeça); senão, só com 12 h desde o último aviso E o cliente sem ter
+ * visto a conversa desde ele. Viu e não respondeu → não avisa (leitura literal da regra; ponto aberto para o dono).
+ */
+export function staffNoticeDecision(p: { lastNoticeAt: Date | null; lastCustomerMessageAt: Date | null; customerLastReadAt: Date | null; now: Date }): { notify: boolean; reason: StaffNoticeReason } {
+  if (!p.lastNoticeAt) return { notify: true, reason: "first" };
+  const last = p.lastNoticeAt.getTime();
+  if (p.lastCustomerMessageAt && p.lastCustomerMessageAt.getTime() > last) return { notify: true, reason: "customer_replied" };
+  if (p.now.getTime() - last < supportConfig.staffConversation.noticeGapHours * 3_600_000) return { notify: false, reason: "within_gap" };
+  if (p.customerLastReadAt && p.customerLastReadAt.getTime() >= last) return { notify: false, reason: "seen" };
+  return { notify: true, reason: "unseen_after_gap" };
+}
+
+/**
+ * M-3 da revisão do PR #62: aviso FIXO em toda página de conversa com a loja (bloco do pedido/orçamento e conversa pela conta) —
+ * o texto da equipe aparece numa página legítima, então quem tomar uma sessão da equipe não pode usar a página para golpe.
+ */
+export const STAFF_CONVERSATION_SAFETY_NOTE = "A Infinity nunca pede senha, código de acesso ou pagamento por aqui. Pagamento, só no checkout do site.";
+
+/** Assunto da conversa iniciada pela loja (gerado no servidor): "Orçamento #3", "Pedido #8". */
+export function staffConversationSubject(kind: "quote" | "order", number: string): string {
+  return kind === "quote" ? `Orçamento #${number}` : `Pedido #${number}`;
+}
+
 /** Assunto gerado no servidor (sem texto livre): "Entrega · Pedido #123", "Devolução do pedido #123", "Manutenção de painel". */
 export function subjectFor(category: string, orderNumber: string | null, isReturn = false): string {
   if (isReturn && orderNumber) return `Devolução do pedido #${orderNumber}`;

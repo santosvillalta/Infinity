@@ -1,0 +1,39 @@
+# ANTES (revisão do PR #62, M-2): ensaio com o rollback ANTIGO (o do head 77bf0ca/48ba5bd) — converte as conversas da loja em 'account' e o código anterior as mostraria na conta
+== 1. banco descartável infinity_staffconv_rollback_test e migrations deste branch (48ba5bd); script: old-staffconv.down.sql
+  Applying migration `20261028170000_support_staff_conversation`
+  All migrations have been successfully applied.
+== 2. dado: orçamento de um VISITANTE com uma conversa iniciada pela loja (origin = staff)
+  CHECK de origin aceita staff: t
+  índices da conversa da loja: 4
+  registro da migration: 1
+  conversas por origem: staff=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 3. rollback COM conversa da loja
+  saída do psql: 0
+  CHECK de origin aceita staff: f
+  índices da conversa da loja: 0
+  registro da migration: 0
+  conversas por origem: account=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 4. o destino das conversas da loja é decidido FORA do rollback (aqui, no ensaio, a linha de teste é apagada) → rollback de novo
+  psql: NOTICE:  index "support_cases_staff_quote_uq" does not exist, skipping
+  psql: NOTICE:  index "support_cases_staff_order_uq" does not exist, skipping
+  psql: NOTICE:  index "support_cases_staff_after_sales_uq" does not exist, skipping
+  psql: NOTICE:  index "support_cases_staff_return_uq" does not exist, skipping
+  psql: NOTICE:  constraint "support_cases_staff_root_chk" of relation "support_cases" does not exist, skipping
+  saída do psql: 0
+  CHECK de origin aceita staff: f
+  índices da conversa da loja: 0
+  registro da migration: 0
+  conversas por origem: account=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 5. reaplicar (migrate deploy) → CHECK e índices de volta
+  Applying migration `20261028170000_support_staff_conversation`
+  All migrations have been successfully applied.
+  CHECK de origin aceita staff: t
+  índices da conversa da loja: 4
+  registro da migration: 1
+  conversas por origem: account=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 6. banco descartável apagado
+  ok

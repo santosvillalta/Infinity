@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Package, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Package, RotateCcw, ShieldCheck } from "lucide-react";
 import { requireCustomer } from "@/lib/customer-session";
 import { getCustomerCase, markCustomerRead } from "@/modules/support/support.service";
+import { STAFF_CONVERSATION_SAFETY_NOTE } from "@/modules/support/support-model";
 import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { SupportThread } from "@/components/store/account/support-thread";
 import { ReplyToCase } from "@/components/store/account/support-ui";
@@ -41,7 +42,9 @@ export default async function SupportCasePage({ params, searchParams }: { params
 
     <section aria-labelledby="conversa-t" className="rounded-2xl border border-st-line bg-st-bg p-3 sm:p-5">
       <h2 id="conversa-t" className="sr-only">Conversa</h2>
-      <p className="mb-4 text-center text-xs text-st-muted">Este é um canal de conversa com a equipe Infinity. As respostas chegam aqui e por e-mail.</p>
+      <p className="mb-2 text-center text-xs text-st-muted">Este é um canal de conversa com a equipe Infinity. As respostas chegam aqui e por e-mail.</p>
+      {/* M-3 (revisão do PR #62): aviso fixo de segurança, o mesmo do bloco do pedido/orçamento */}
+      <p role="note" className="mx-auto mb-4 flex max-w-xl items-start gap-2 rounded-xl border border-st-line bg-st-surface px-3 py-2 text-xs" data-testid="conversa-seguranca"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{STAFF_CONVERSATION_SAFETY_NOTE}</p>
       {c.hasOlder && <p className="mb-3 text-sm"><Link href={`/minha-conta/suporte/${c.number}?todas=1`} className="underline underline-offset-4">Ver mensagens anteriores</Link></p>}
       <SupportThread messages={c.messages} fileHref={(id) => `/minha-conta/suporte/anexos/${id}`} />
     </section>

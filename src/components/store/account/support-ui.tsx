@@ -32,9 +32,11 @@ async function prepare(f: File, maxBytes: number): Promise<{ blob: Blob; name: s
   return { blob: f, name: f.name };
 }
 
-function Composer({ limits, label, submitLabel, placeholder, build, onDone, disabled }: {
+function Composer({ limits, label, submitLabel, placeholder, build, onDone, disabled, endpoint = "/api/suporte", allowFiles = true }: {
   limits: Limits; label: string; submitLabel: string; placeholder?: string; disabled?: boolean;
   build: (fd: FormData, key: string) => void; onDone: (body: Record<string, unknown>) => void;
+  /** "Falar com o cliente": a resposta pela página do pedido/orçamento vai para a rota da própria página (só texto) */
+  endpoint?: string; allowFiles?: boolean;
 }) {
   const [text, setText] = useState(""); const [files, setFiles] = useState<File[]>([]);
   const [pending, setPending] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -58,7 +60,7 @@ function Composer({ limits, label, submitLabel, placeholder, build, onDone, disa
         if (p.blob.size > limits.maxBytes) throw new Error(`“${f.name}” passa de ${sizeText(limits.maxBytes)}. Escolha um arquivo menor.`);
         fd.append("files", p.blob, p.name);
       }
-      const res = await fetch("/api/suporte", { method: "POST", body: fd });
+      const res = await fetch(endpoint, { method: "POST", body: fd });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (res.ok && body.ok) { setText(""); setFiles([]); setKey(newKey()); onDone(body); }
       else setMsg({ ok: false, text: String(body.error ?? "Não foi possível enviar agora. Sua mensagem continua aqui — tente de novo.") });
@@ -74,7 +76,7 @@ function Composer({ limits, label, submitLabel, placeholder, build, onDone, disa
         className="mt-1.5 w-full rounded-xl border border-st-line bg-st-surface px-3.5 py-3 text-base outline-none focus:border-st-ink focus-visible:ring-2 focus-visible:ring-st-ink/20 sm:text-sm" />
       <p id={`${id}-h`} className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-st-muted"><span>Não envie senhas, dados de cartão ou códigos de acesso.</span><span className="tabular-nums">{text.length}/{limits.maxChars}</span></p>
     </div>
-    <div>
+    {allowFiles && <div>
       <label htmlFor={`${id}-f`} className={`st-btn st-btn-secondary min-h-11 cursor-pointer text-sm ${pending || files.length >= limits.maxFiles ? "pointer-events-none opacity-60" : ""}`}>
         <Paperclip className="h-4 w-4" aria-hidden />Anexar arquivo</label>
       <input ref={input} id={`${id}-f`} type="file" accept={ACCEPT} multiple className="sr-only" disabled={pending || files.length >= limits.maxFiles} onChange={(e) => addFiles(e.target.files)} />
@@ -85,7 +87,7 @@ function Composer({ limits, label, submitLabel, placeholder, build, onDone, disa
           <span className="min-w-0 flex-1 break-all">{f.name}</span><span className="shrink-0 text-xs text-st-muted tabular-nums">{sizeText(f.size)}</span>
           <button type="button" onClick={() => setFiles(files.filter((_, i) => i !== n))} disabled={pending} aria-label={`Remover ${f.name}`}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-st-soft"><X className="h-4 w-4" aria-hidden /></button></li>))}</ul>}
-    </div>
+    </div>}
     <div aria-live="polite" className="empty:hidden">{msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl px-3.5 py-2.5 text-sm ${msg.ok ? "bg-st-soft" : "bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100"}`}>{msg.text}</p>}</div>
     <div><button type="submit" disabled={pending || disabled} className="st-btn st-btn-primary min-h-12 w-full whitespace-normal text-center disabled:opacity-60 sm:w-auto">
       {pending ? <Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden /> : <Send className="h-4 w-4 shrink-0" aria-hidden />}{pending ? "Enviando…" : submitLabel}</button></div>
@@ -148,6 +150,20 @@ export function NewSupportCase({ intents, categories, orders, initial, limits }:
         build={(fd, key) => { fd.set("action", "create"); fd.set("intent", intent); fd.set("category", category); fd.set("createKey", key); if (order && category !== "maintenance") fd.set("orderNumber", order); if (aboutReturn) fd.set("aboutReturn", "1"); }}
         onDone={(b) => router.push(`/minha-conta/suporte/${String(b.number)}?enviado=1`)} />
     </div>}
+  </div>);
+}
+
+/**
+ * "Falar com o cliente": resposta pela página do PEDIDO ou da consulta do ORÇAMENTO (quem chega com o código). A rota da página
+ * confere o acesso de novo (cookie assinado / conta dona / sessão da consulta); o navegador só manda o texto e a chave.
+ */
+export function ReplyToEntity({ endpoint, fields, maxChars }: { endpoint: string; fields: Record<string, string>; maxChars: number }) {
+  const router = useRouter(); const [done, setDone] = useState<string | null>(null);
+  return (<div>
+    <div aria-live="polite" className="empty:hidden">{done && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">{done}</p>}</div>
+    <Composer limits={{ maxFiles: 0, maxBytes: 0, maxChars }} allowFiles={false} endpoint={endpoint} label="Sua resposta" placeholder="Escreva sua resposta…" submitLabel="Enviar resposta"
+      build={(fd, key) => { for (const [k, v] of Object.entries(fields)) fd.set(k, v); fd.set("clientKey", key); }}
+      onDone={(b) => { setDone(b.duplicate ? "Esta resposta já tinha sido enviada — nada foi repetido." : "Resposta enviada. A equipe Infinity vai responder aqui."); router.refresh(); }} />
   </div>);
 }
 

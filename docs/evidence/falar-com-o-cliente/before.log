@@ -1,0 +1,425 @@
+=== 'Falar com o cliente' (parte 1): testes escritos ANTES do código, sobre o plano (ab19837, main f40dc78)
+=== esperado: os 26 testes novos falham — a regra do aviso, o e-mail por vínculo e o serviço (abrir/reaproveitar, acesso pela entidade, fila separada) não existem
+=== src/modules/support/__tests__/staff-conversation-model.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/support/__tests__/staff-conversation-model.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts (8 tests | 8 failed) 27ms
+   × aviso por e-mail da conversa iniciada pela loja (§3) > primeira mensagem da equipe → avisa 15ms
+     → staffNoticeDecision is not a function
+   × aviso por e-mail da conversa iniciada pela loja (§3) > mensagens em sequência, cliente não viu nem respondeu, menos de 12 h → não avisa; 12 h ou mais → avisa 1ms
+     → staffNoticeDecision is not a function
+   × aviso por e-mail da conversa iniciada pela loja (§3) > cliente RESPONDEU depois do último aviso → a contagem recomeça (avisa, mesmo antes de 12 h) 1ms
+     → staffNoticeDecision is not a function
+   × aviso por e-mail da conversa iniciada pela loja (§3) > cliente VIU a conversa depois do último aviso e não respondeu → não avisa, nem depois de 12 h (leitura literal; ponto para o dono) 1ms
+     → staffNoticeDecision is not a function
+   × assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > assunto gerado no servidor 2ms
+     → staffConversationSubject is not a function
+   × assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > orçamento sem conta: assunto, texto do dono, link da consulta e o aviso do código 1ms
+     → staffConversationEmail is not a function
+   × assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > pedido com conta: assunto e link do Atendimento da conta, sem falar em código 2ms
+     → staffConversationEmail is not a function
+   × assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > o template não recebe o texto da mensagem (não há parâmetro para isso) 1ms
+     → staffConversationEmail is not a function
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > aviso por e-mail da conversa iniciada pela loja (§3) > primeira mensagem da equipe → avisa
+TypeError: staffNoticeDecision is not a function
+ ❯ decide src/modules/support/__tests__/staff-conversation-model.test.ts:12:3
+     10| const h = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+     11| const decide = (p: Partial<Parameters<typeof staffNoticeDecision>[0]>)…
+     12|   staffNoticeDecision({ lastNoticeAt: T0, lastCustomerMessageAt: null,…
+       |   ^
+     13| 
+     14| describe("aviso por e-mail da conversa iniciada pela loja (§3)", () =>…
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:16:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > aviso por e-mail da conversa iniciada pela loja (§3) > mensagens em sequência, cliente não viu nem respondeu, menos de 12 h → não avisa; 12 h ou mais → avisa
+TypeError: staffNoticeDecision is not a function
+ ❯ decide src/modules/support/__tests__/staff-conversation-model.test.ts:12:3
+     10| const h = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+     11| const decide = (p: Partial<Parameters<typeof staffNoticeDecision>[0]>)…
+     12|   staffNoticeDecision({ lastNoticeAt: T0, lastCustomerMessageAt: null,…
+       |   ^
+     13| 
+     14| describe("aviso por e-mail da conversa iniciada pela loja (§3)", () =>…
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:19:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > aviso por e-mail da conversa iniciada pela loja (§3) > cliente RESPONDEU depois do último aviso → a contagem recomeça (avisa, mesmo antes de 12 h)
+TypeError: staffNoticeDecision is not a function
+ ❯ decide src/modules/support/__tests__/staff-conversation-model.test.ts:12:3
+     10| const h = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+     11| const decide = (p: Partial<Parameters<typeof staffNoticeDecision>[0]>)…
+     12|   staffNoticeDecision({ lastNoticeAt: T0, lastCustomerMessageAt: null,…
+       |   ^
+     13| 
+     14| describe("aviso por e-mail da conversa iniciada pela loja (§3)", () =>…
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:25:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > aviso por e-mail da conversa iniciada pela loja (§3) > cliente VIU a conversa depois do último aviso e não respondeu → não avisa, nem depois de 12 h (leitura literal; ponto para o dono)
+TypeError: staffNoticeDecision is not a function
+ ❯ decide src/modules/support/__tests__/staff-conversation-model.test.ts:12:3
+     10| const h = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+     11| const decide = (p: Partial<Parameters<typeof staffNoticeDecision>[0]>)…
+     12|   staffNoticeDecision({ lastNoticeAt: T0, lastCustomerMessageAt: null,…
+       |   ^
+     13| 
+     14| describe("aviso por e-mail da conversa iniciada pela loja (§3)", () =>…
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:29:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > assunto gerado no servidor
+TypeError: staffConversationSubject is not a function
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:37:12
+     35| describe("assunto do caso e e-mail por vínculo — SEM o texto da mensag…
+     36|   it("assunto gerado no servidor", () => {
+     37|     expect(staffConversationSubject("quote", "3")).toBe("Orçamento #3"…
+       |            ^
+     38|     expect(staffConversationSubject("order", "8")).toBe("Pedido #8");
+     39|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > orçamento sem conta: assunto, texto do dono, link da consulta e o aviso do código
+TypeError: staffConversationEmail is not a function
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:41:15
+     39|   });
+     40|   it("orçamento sem conta: assunto, texto do dono, link da consulta e …
+     41|     const m = staffConversationEmail({ kind: "quote", number: "3", lin…
+       |               ^
+     42|     expect(m.subject).toBe("Mensagem da equipe sobre o seu orçamento n…
+     43|     expect(m.text).toContain("A equipe que está preparando o seu orçam…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > pedido com conta: assunto e link do Atendimento da conta, sem falar em código
+TypeError: staffConversationEmail is not a function
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:50:15
+     48|   });
+     49|   it("pedido com conta: assunto e link do Atendimento da conta, sem fa…
+     50|     const m = staffConversationEmail({ kind: "order", number: "8", lin…
+       |               ^
+     51|     expect(m.subject).toBe("Mensagem da equipe sobre o seu pedido nº 8…
+     52|     expect(m.text).toContain("A equipe da Infinity enviou uma mensagem…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  src/modules/support/__tests__/staff-conversation-model.test.ts > assunto do caso e e-mail por vínculo — SEM o texto da mensagem (§2) > o template não recebe o texto da mensagem (não há parâmetro para isso)
+TypeError: staffConversationEmail is not a function
+ ❯ src/modules/support/__tests__/staff-conversation-model.test.ts:57:15
+     55|   });
+     56|   it("o template não recebe o texto da mensagem (não há parâmetro para…
+     57|     const m = staffConversationEmail({ kind: "quote", number: "3", lin…
+       |               ^
+     58|     expect(`${m.subject}${m.text}${m.html}`).not.toContain("SEGREDO-DA…
+     59|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  02:20:17
+   Duration  11.93s (transform 3.08s, setup 226ms, collect 8.07s, tests 27ms, environment 1ms, prepare 2.49s)
+
+=== exit 1 src/modules/support/__tests__/staff-conversation-model.test.ts
+=== tests/db/staff-conversation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/staff-conversation.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/staff-conversation.test.ts (18 tests | 18 failed) 15130ms
+   × orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > primeira mensagem: caso 'iniciado pela loja' ligado ao orçamento, aguardando o cliente; UM aviso para o e-mail do orçamento, SEM o texto, com o link da consulta (sem conta) 208ms
+     → sendStaffConversationMessage is not a function
+   × orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > reaproveita: a segunda mensagem vai para o MESMO caso e, em sequência (cliente não viu, < 12 h), não manda outro e-mail 88ms
+     → sendStaffConversationMessage is not a function
+   × orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso 81ms
+     → sendStaffConversationMessage is not a function
+   × orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > clique duplo (mesma chave) → uma mensagem só 86ms
+     → sendStaffConversationMessage is not a function
+   × orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > e-mail do orçamento trocado: o aviso vai para o e-mail ATUAL 83ms
+     → sendStaffConversationMessage is not a function
+   × limite de e-mails (§3) > cliente não viu: 12 h depois do último aviso, a nova mensagem avisa de novo 94ms
+     → sendStaffConversationMessage is not a function
+   × limite de e-mails (§3) > cliente respondeu: a próxima mensagem da equipe avisa na hora (a contagem recomeça) 94ms
+     → sendStaffConversationMessage is not a function
+   × limite de e-mails (§3) > cliente VIU e não respondeu: nem 13 h depois sai outro e-mail (leitura literal da regra) 92ms
+     → sendStaffConversationMessage is not a function
+   × acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > sem prova, prova de OUTRO e-mail, ou consulta fechada → nada (leitura e resposta) 110ms
+     → sendStaffConversationMessage is not a function
+   × acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > com o código (sessão de consulta do e-mail): vê só mensagens públicas, a equipe como 'Equipe Infinity'; responde → o caso volta para a equipe 116ms
+     → sendStaffConversationMessage is not a function
+   × acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > nada na conversa altera o orçamento (R-102) 106ms
+     → sendStaffConversationMessage is not a function
+   × pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá 711ms
+     → sendStaffConversationMessage is not a function
+   × pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87) 658ms
+     → sendStaffConversationMessage is not a function
+   × pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde 2830ms
+     → sendStaffConversationMessage is not a function
+   × pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro 1222ms
+     → sendStaffConversationMessage is not a function
+   × pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento 383ms
+     → sendStaffConversationMessage is not a function
+   × bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado) 80ms
+     → sendStaffConversationMessage is not a function
+   × Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 488ms
+     → sendStaffConversationMessage is not a function
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 18 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > primeira mensagem: caso 'iniciado pela loja' ligado ao orçamento, aguardando o cliente; UM aviso para o e-mail do orçamento, SEM o texto, com o link da consulta (sem conta)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:59:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > reaproveita: a segunda mensagem vai para o MESMO caso e, em sequência (cliente não viu, < 12 h), não manda outro e-mail
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:72:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:82:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > clique duplo (mesma chave) → uma mensagem só
+TypeError: sendStaffConversationMessage is not a function
+ ❯ tests/db/staff-conversation.test.ts:91:13
+     89|     const q = await quote();
+     90|     const key = k();
+     91|     await S.sendStaffConversationMessage(atendimento, { kind: "quote",…
+       |             ^
+     92|     expect(await S.sendStaffConversationMessage(atendimento, { kind: "…
+     93|     expect(await db.supportMessage.count({ where: { case: { quoteId: q…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > e-mail do orçamento trocado: o aviso vai para o e-mail ATUAL
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:100:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > limite de e-mails (§3) > cliente não viu: 12 h depois do último aviso, a nova mensagem avisa de novo
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:110:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > limite de e-mails (§3) > cliente respondeu: a próxima mensagem da equipe avisa na hora (a contagem recomeça)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:119:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > limite de e-mails (§3) > cliente VIU e não respondeu: nem 13 h depois sai outro e-mail (leitura literal da regra)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:127:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > sem prova, prova de OUTRO e-mail, ou consulta fechada → nada (leitura e resposta)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:139:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > com o código (sessão de consulta do e-mail): vê só mensagens públicas, a equipe como 'Equipe Infinity'; responde → o caso volta para a equipe
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:151:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > nada na conversa altera o orçamento (R-102)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:166:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:175:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:189:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:201:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:214:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:222:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado)
+TypeError: sendStaffConversationMessage is not a function
+ ❯ tests/db/staff-conversation.test.ts:231:20
+    229|   it("sem `support.reply` → recusado; conta excluída → bloqueado; orça…
+    230|     const q = await quote();
+    231|     await expect(S.sendStaffConversationMessage(leitor, { kind: "quote…
+       |                    ^
+    232|     env.QUOTE_PUBLIC_ACCESS = "closed";
+    233|     expect((await S.getStaffConversation(atendimento, { kind: "quote",…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/18]⎯
+
+ FAIL  tests/db/staff-conversation.test.ts > Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link
+TypeError: sendStaffConversationMessage is not a function
+ ❯ send tests/db/staff-conversation.test.ts:41:79
+     39|   return { ...o, email, customerId };
+     40| }
+     41| const send = (entity: S.ConversationEntity, message: string, now?: Dat…
+       |                                                                               ^
+     42| const staffCase = (where: { quoteId?: string; orderId?: string }) => d…
+     43| /** O último aviso da conversa ficou `hours` horas no passado (o relóg…
+ ❯ tests/db/staff-conversation.test.ts:247:11
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/18]⎯
+
+ Test Files  1 failed (1)
+      Tests  18 failed (18)
+   Start at  02:20:36
+   Duration  33.67s (transform 9.31s, setup 96ms, collect 17.22s, tests 15.13s, environment 0ms, prepare 658ms)
+
+=== exit 1 tests/db/staff-conversation.test.ts
+=== DONE
