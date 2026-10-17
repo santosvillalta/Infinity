@@ -15,7 +15,9 @@ describe("menu do painel — grupos como listas nomeadas", () => {
   });
   it("o nome do grupo continua no DOM com o menu recolhido (só para leitor de tela), e o divisor visual separa os grupos", () => {
     expect(shell).toMatch(/compact \? "sr-only"/);
-    expect(shell).toMatch(/aria-hidden="true" className="mx-3 mb-2 border-t border-ad-line first:hidden"/);
+    // o divisor do menu recolhido era um <div first:hidden> que é SEMPRE o primeiro filho do seu grupo (nunca aparecia): agora a borda é do grupo
+    expect(shell).not.toMatch(/first:hidden/);
+    expect(shell).toMatch(/compact && "border-t border-ad-line pt-3 first:border-t-0 first:pt-0"/);
   });
   it("a lateral e a gaveta não repetem ids: o prefixo vem de quem desenha (lateral / gaveta)", () => {
     expect(shell).toMatch(/navList\(collapsed, "lateral"\)/);

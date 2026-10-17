@@ -49,8 +49,8 @@ export function AttentionCard({ item, actions }: { item: AttentionItem; actions?
       </section>}
       {actions && <div className="mt-3">{actions}</div>}
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
-        <Link href={detailHref(item.id)} className="text-sky-800 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-sky-300">Abrir item <span aria-hidden="true">→</span><span className="sr-only"> {item.title}</span></Link>
-        <Link href={item.href} className="text-slate-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:text-slate-400">Ver os dados<span className="sr-only"> de {item.title}</span></Link>
+        <Link href={detailHref(item.id)} className="ui-link">Abrir item <span aria-hidden="true">→</span><span className="sr-only"> {item.title}</span></Link>
+        <Link href={item.href} className="ui-link">Ver os dados<span className="sr-only"> de {item.title}</span></Link>
       </div>
     </article>
   );

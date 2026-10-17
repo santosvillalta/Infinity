@@ -61,11 +61,13 @@ describe("estilo único de link — contraste AA calculado com as cores do CSS (
     for (const [t, cor] of Object.entries(fundos)) expect(contraste(ink, cor), `${t} ${cor}`).toBeGreaterThanOrEqual(4.5);
     for (const t of fundosFoco) expect(contraste(foco, fundos[t]), `foco sobre ${t}`).toBeGreaterThanOrEqual(3);
   });
-  it("a faixa escura da loja (st-band), onde há links, também passa", () => {
-    const m = css.match(/\.store \.st-band \{ background: (#[0-9a-fA-F]{6})/);
-    expect(m, "fundo da faixa no escuro").not.toBeNull();
-    const b = bloco("  .store {", css.indexOf("@media (prefers-color-scheme: dark) {\n  .store {"));
-    expect(contraste(tok(b, "--st-ink"), m![1])).toBeGreaterThanOrEqual(4.5);
+  it("a faixa escura da loja (st-band, grafite nos dois temas, texto claro): o link dentro dela usa o texto da faixa, e passa", () => {
+    expect(css).toMatch(/\.store \.st-band \.ui-link \{ --link-ink: var\(--st-band-ink\)/);
+    const banda = css.match(/\.store \.st-band \{ --st-band-ink: (#[0-9a-fA-F]{6});[^}]*background: (#[0-9a-fA-F]{6})/);
+    const escuro = css.match(/@media \(prefers-color-scheme: dark\) \{ \.store \.st-band \{ background: (#[0-9a-fA-F]{6})/);
+    expect(banda, "tokens da faixa").not.toBeNull(); expect(escuro, "fundo da faixa no escuro").not.toBeNull();
+    expect(contraste(banda![1], banda![2])).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(banda![1], escuro![1])).toBeGreaterThanOrEqual(4.5);
   });
 });
 

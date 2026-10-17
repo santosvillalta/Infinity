@@ -120,7 +120,7 @@ export function LoginForm({ back, google = false, googleError = false }: { back:
       <ErrorBox id={errId} error={error} />
       <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} maxLength={254} error={bad("email")} errId={errId} />
       <PasswordField label="Senha" value={password} onChange={setPassword} autoComplete="current-password" error={bad("password")} errId={errId} />
-      <div className="mt-2 text-right"><Link href="/esqueci-minha-senha" className="inline-flex min-h-10 items-center text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline">Esqueci minha senha</Link></div>
+      <div className="mt-2 text-right"><Link href="/esqueci-minha-senha" className="ui-link inline-flex min-h-10 items-center text-sm">Esqueci minha senha</Link></div>
       <SubmitButton pending={pending} icon={<LogIn className="h-4 w-4" aria-hidden />}>Entrar</SubmitButton>
     </form>
     {google && <GoogleSignInLink back={back} />}
@@ -155,7 +155,7 @@ export function SignupForm({ back, google = false }: { back: string; google?: bo
       <SubmitButton pending={pending} icon={<UserPlus className="h-4 w-4" aria-hidden />}>Criar conta</SubmitButton>
     </form>
     {google && <GoogleSignInLink back={back} />}
-    <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Já tem conta? <Link href={withBack("/entrar", back)} className="font-medium text-st-ink underline underline-offset-4">Entrar</Link></p>
+    <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Já tem conta? <Link href={withBack("/entrar", back)} className="ui-link">Entrar</Link></p>
   </Card>);
 }
 
@@ -194,7 +194,7 @@ export function ConfirmEmailForm({ email, back, minutes }: { email: string; back
       <SubmitButton pending={pending} icon={<Check className="h-4 w-4" aria-hidden />}>Confirmar e entrar</SubmitButton>
       <button type="button" disabled={pending} onClick={resend} className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-st-muted hover:text-st-ink">Não recebeu? Enviar outro código</button>
     </form>
-    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Digitou o e-mail errado? <Link href={withBack("/criar-conta", back)} className="font-medium text-st-ink underline underline-offset-4">Refaça o cadastro</Link>.</p>
+    <p className="mt-4 border-t border-st-line pt-4 text-sm text-st-muted">Digitou o e-mail errado? <Link href={withBack("/criar-conta", back)} className="ui-link">Refaça o cadastro</Link>.</p>
   </Card>);
 }
 
@@ -224,7 +224,7 @@ export function ForgotPasswordFlow({ minutes }: { minutes: number }) {
       <Field inputRef={first} label="E-mail" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} maxLength={254} error={!!error} errId={errId} />
       <SubmitButton pending={pending}>Enviar código</SubmitButton>
     </form>
-    <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Lembrou? <Link href="/entrar" className="font-medium text-st-ink underline underline-offset-4">Entrar</Link></p>
+    <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Lembrou? <Link href="/entrar" className="ui-link">Entrar</Link></p>
   </Card>);
 }
 
@@ -267,6 +267,6 @@ export function ResetPasswordForm({ initialEmail = "", minutes, onChangeEmail }:
       <PasswordField label="Confirmar nova senha" value={v.confirm} onChange={(p) => setV({ ...v, confirm: p })} autoComplete="new-password" error={bad("confirm")} errId={errId} />
       <SubmitButton pending={pending}>Redefinir senha</SubmitButton>
     </form>
-    {!onChangeEmail && <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Não tem um código? <Link href="/esqueci-minha-senha" className="font-medium text-st-ink underline underline-offset-4">Pedir código</Link></p>}
+    {!onChangeEmail && <p className="mt-6 border-t border-st-line pt-5 text-center text-sm text-st-muted">Não tem um código? <Link href="/esqueci-minha-senha" className="ui-link">Pedir código</Link></p>}
   </Card>);
 }

@@ -25,7 +25,7 @@ Loja e empresa, Equipe e segurança.** Diferenças da sugestão da coordenação
 |---|---|
 | **Início** | Visão geral · Centro de atenção · Insights *(vinha de Inteligência)* |
 | **Vendas** | Pedidos · Orçamentos · Funil de compra *(Inteligência)* · Importação *(Canais)* |
-| **Clientes** | Atendimento *(Vendas)* · Pós-venda *(Vendas)* · [Clientes: ainda não existe, fica escondido] |
+| **Clientes** | Atendimento *(Vendas)* · Pós-venda *(Vendas)* · ["Cadastro de clientes": ainda não existe, fica escondido (o rótulo antigo, "Clientes", repetia o nome do grupo)] |
 | **Catálogo** | Produtos · Categorias e marcas · Preços · Promoções · Estoque *(Operação)* · Comparar produtos *(Inteligência)* · Busca inteligente *(Inteligência)* |
 | **Entregas** | Operação de hoje *(Vendas)* · Frete *(Operação)* |
 | **Financeiro** | Relatórios · Custos · Desempenho por canal *(Inteligência)* |
@@ -41,7 +41,8 @@ hoje" (o que despachar) vai para **Entregas** junto com o Frete; o item de segur
 - **Conflito pequeno:** a estrutura do arquivo é a mesma (um array de grupos). "Equipe e segurança" é o **último** grupo e "Usuários e
   acessos" a última linha, para o acréscimo do #69 não encostar nas linhas que mudaram.
 - **Acessibilidade do menu:** cada grupo é uma **lista nomeada** (`aria-labelledby`), com o nome do grupo também no menu recolhido
-  (só para leitor de tela); o item ativo tem `aria-current="page"`; nada essencial depende de hover (a descrição do item continua em
+  (só para leitor de tela); o **divisor entre os grupos do menu recolhido** passa a aparecer (antes era um `<div first:hidden>` que é
+  sempre o primeiro filho do seu grupo: nunca aparecia); o item ativo tem `aria-current="page"`; nada essencial depende de hover (a descrição do item continua em
   `title`, como informação extra). Desktop e celular usam a **mesma lista** (no celular, a gaveta, que rola por dentro).
 
 ## 3. Estilo único de link
@@ -55,8 +56,9 @@ hoje" (o que despachar) vai para **Entregas** junto com o Frete; o item de segur
 - **Contraste (calculado no teste, WCAG 1.4.3 e 1.4.11), com as cores efetivamente definidas:** texto do link **≥ 14,9:1** no
   painel claro, **≥ 11,8:1** no escuro e **≥ 14,0:1** na loja (claro e escuro), sobre todos os fundos onde o link aparece (página,
   cartão, área suave e as faixas de aviso, perigo, info e sucesso); anel de foco **≥ 4,1:1** (o mínimo exigido é 3:1).
-- **Migração:** os links de texto que hoje usam outros padrões (sublinhado avulso, sublinhado só no hover, azul "sky") passam a usar
-  `ui-link`. As classes de **layout** (`inline-flex min-h-10 items-center gap-1`, `mt-2`, `text-sm`) ficam: o alvo de toque dos links
+- **Migração:** **125 links de texto** (120 por regra mecânica e 5 de paginação e abas ajustados à mão) que usavam outros padrões
+  (sublinhado avulso, sublinhado só no hover, azul "sky") passam a usar `ui-link`; dois botões em forma de link (`st-btn`) perdem o
+  sublinhado de link (são botões). As classes de **layout** (`inline-flex min-h-10 items-center gap-1`, `mt-2`, `text-sm`) ficam: o alvo de toque dos links
   isolados continua ≥ 40 px; os links no meio de frase têm a exceção de alvo do WCAG 2.5.8.
 - **Mudança que o dono vai ver:** links que só sublinhavam no hover passam a ter sublinhado; os links azuis ficam na cor do texto,
   sublinhados; a paginação e as abas mantêm o item atual em **negrito, sem sublinhado**, e os outros como link.
@@ -87,8 +89,8 @@ Esta revisão não certifica conformidade WCAG integral; o foco e o teclado são
 não por leitor de tela real.
 
 ### 4.4 Arquivos que ficam de fora desta rodada (dívida registrada)
-Arquivos que **PRs abertos** tocam (#64, #69, #70, #72, #71) e o **Financeiro/Custos** mantêm o padrão antigo por enquanto, para não
-gerar conflito: a lista exata está em `EXCECOES` no teste `link-style.test.ts`, com o número de links de cada um. O teste **falha**
+**14 arquivos, 29 links.** Arquivos que **PRs abertos** tocam (#64, #69, #70, #72, #71) e o **Financeiro/Custos** mantêm o padrão antigo por
+enquanto, para não gerar conflito: a lista exata está em `EXCECOES` no teste `link-style.test.ts`. O teste **falha**
 se um arquivo novo usar o padrão antigo e se uma exceção ficar velha (já migrada), então a lista só encolhe. Cada um migra no PR
 seguinte, depois de o PR que o toca entrar.
 

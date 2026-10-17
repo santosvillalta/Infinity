@@ -37,7 +37,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">Site Infinity</option><option value="mercado_livre">Mercado Livre</option></select></label>
       <label><span className="block text-slate-500">Categoria</span><select name="categoria" defaultValue={f.categoria ?? ""} className={sel}><option value="">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <button type="submit" className="h-8 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700">Filtrar</button>
-      {produto && <Link className="self-center underline" href={`/admin/insights${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}
+      {produto && <Link className="ui-link self-center" href={`/admin/insights${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}
     </form>
     <section aria-label="Resumo dos insights" className="mb-4 grid gap-3 sm:grid-cols-4">
       {([["Total", r.counts.total, undefined], ["Importantes", r.counts.importante, "importante"], ["Atenção", r.counts.atencao, "atencao"], ["Informação", r.counts.informacao, "informacao"]] as const).map(([l, n, sev]) => (

@@ -80,7 +80,7 @@ function CartItem({ line: l }: { line: CartLine }) {
       </Link>
 
       <div className="min-w-0">
-        <Link href={`/p/${l.productSlug}`} className="font-semibold leading-snug hover:underline">{l.productName}</Link>
+        <Link href={`/p/${l.productSlug}`} className="ui-link leading-snug">{l.productName}</Link>
         <dl className="mt-1 grid gap-0.5 text-sm">
           <div className="flex flex-wrap gap-x-1.5"><dt className="text-st-muted">{pack ? "Pack:" : "Venda:"}</dt><dd>{pack ? l.offerLabel : `por ${l.baseUnit.one}`}</dd></div>
           <div className="flex items-center gap-1.5"><dt className="sr-only">Disponibilidade:</dt><span aria-hidden className={`h-2 w-2 rounded-full ${DOT[l.availabilityLabel]}`} /><dd>{l.availabilityLabel}</dd></div>

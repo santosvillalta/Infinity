@@ -4,7 +4,7 @@
  * Os PRs que acrescentam um item (ex.: #69 "Segurança") podem acrescentar ao FIM de um grupo sem quebrar este teste.
  */
 import { describe, expect, it } from "vitest";
-import { adminNav, adminMenu, routePermissions, visibleNav } from "../admin-menu";
+import { adminNav, adminMenu, permissionForAdminPath, routePermissions, visibleNav } from "../admin-menu";
 
 /** Os grupos, na ordem, e os itens de cada um (só os implementados) — a organização aprovada. */
 const GRUPOS: [string, string[]][] = [
@@ -50,8 +50,9 @@ describe("menu do painel — 8 grupos", () => {
     for (const i of adminMenu) if (i.href in PERMISSAO_ANTES) expect(i.permission, i.href).toBe(PERMISSAO_ANTES[i.href]);
   });
   it("o mapa de rotas (a 2ª barreira, do middleware) continua com TODAS as permissões de antes", () => {
-    const rotas = new Map(routePermissions.map((r) => [r.href, r.permission]));
-    for (const [href, permissao] of Object.entries(PERMISSAO_ANTES)) if (permissao) expect(rotas.get(href), href).toBe(permissao);
+    // a permissão EFETIVA da rota (a do prefixo mais longo, como o middleware): /admin/analytics/produtos herda a de /admin/analytics
+    for (const [href, permissao] of Object.entries(PERMISSAO_ANTES)) if (permissao) { expect(permissionForAdminPath(href), href).toBe(permissao); expect(permissionForAdminPath(`${href}/algum-id`), `${href}/:id`).toBe(permissao); }
+    const rotas = new Set(routePermissions.map((r) => r.href));
     for (const extra of ["/admin/marcas", "/admin/indicadores"]) expect(rotas.has(extra), `${extra} (fora do menu, mas protegida)`).toBe(true);
   });
   it("'Clientes' (ainda não existe) continua escondido; sem nenhuma permissão sobra só a visão geral, sem grupo vazio", () => {

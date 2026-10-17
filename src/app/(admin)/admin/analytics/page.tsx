@@ -22,13 +22,13 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
     {erro && <Feedback kind="error">{erro} Mostrando os últimos 30 dias.</Feedback>}
     <PeriodFilter base="/admin/analytics" f={f} />
     <AnalyticsExtraFilters base="/admin/analytics" f={f} categories={categories} keep={{ periodo: f.periodo, de: f.de, ate: f.ate, produto: f.produto }} />
-    {produto && <Feedback kind="info">Filtrado por produto. <Link className="underline" href={`/admin/analytics${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}
+    {produto && <Feedback kind="info">Filtrado por produto. <Link className="ui-link" href={`/admin/analytics${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}
     <Section title="Do interesse à compra" description="Cada etapa conta só as sessões que passaram pela anterior — por isso as taxas nunca passam de 100%. Clique numa etapa para ver de onde vêm as sessões.">
       <FunnelView funnel={r.current} previous={r.previous} stepHref={(s) => `/admin/analytics/etapa/${s}${qs(f)}`} />
     </Section>
     <Section title="Compras fora do funil">
-      <p className="text-sm">{r.untrackedPurchases} pedido(s) pago(s) no período sem sessão rastreada (visitante que recusou rastreio, pagou em outro aparelho ou comprou antes da coleta existir). Eles contam no faturamento — veja <Link className="underline" href={`/admin/indicadores/pedidos${qs({ ...f, canal: "site" })}`}>pedidos do site</Link>.</p>
+      <p className="text-sm">{r.untrackedPurchases} pedido(s) pago(s) no período sem sessão rastreada (visitante que recusou rastreio, pagou em outro aparelho ou comprou antes da coleta existir). Eles contam no faturamento — veja <Link className="ui-link" href={`/admin/indicadores/pedidos${qs({ ...f, canal: "site" })}`}>pedidos do site</Link>.</p>
     </Section>
-    <p className="mt-4 text-xs text-slate-500">Mercado Livre não aparece aqui: a integração atual não fornece visitas nem carrinho. Veja o canal em <Link className="underline" href="/admin/canais/mercado_livre">Mercado Livre</Link>.</p>
+    <p className="mt-4 text-xs text-slate-500">Mercado Livre não aparece aqui: a integração atual não fornece visitas nem carrinho. Veja o canal em <Link className="ui-link" href="/admin/canais/mercado_livre">Mercado Livre</Link>.</p>
   </div>);
 }
