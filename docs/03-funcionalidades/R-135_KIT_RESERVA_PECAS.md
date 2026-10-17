@@ -40,8 +40,8 @@ coordenação (achado ao escrever os testes do pacote financeiro, PR #77).
 | Dois pedidos (site × site, site × orçamento, orçamento × orçamento) pela última peça ao mesmo tempo | o 2º espera a trava da peça, vê a reserva do 1º e é recusado ("estoque insuficiente"); nunca reserva acima do estoque |
 | Clique duplo na conversão | a trava do orçamento e o índice único do pedido do orçamento continuam devolvendo o mesmo pedido |
 | Kit sem composição | recusado antes de criar o pedido |
-| Peça que vende sem estoque (`allow_backorder`) | reserva mesmo sem saldo (a mesma regra do trigger) |
-| Composição do kit muda no meio da conversão | a conversão usa a composição lida antes das travas; o que reserva é conferido sob a trava das peças |
+| Peça que vende sem estoque (`allow_backorder`) | orçamento: reserva mesmo sem saldo (a mesma regra do trigger, pela peça); site: só se a peça **e** todos os itens do carrinho permitem (mais restritivo; §7, B-2) |
+| Composição do kit muda no meio da compra ou da conversão | a composição é lida de novo **sob a trava**; se apareceu peça que não foi travada, o pedido é recusado ("tente de novo") sem gravar nada (revisão do PR #78, M-1, §7). Antes da correção, a peça nova era reservada sem trava |
 | Banco lento / prazo da transação | pedido e reserva nascem juntos ou nenhum (uma transação) |
 
 ## 5. Rollback
@@ -55,3 +55,22 @@ o código anterior volta a recusar orçamento com kit e a reservar sem travar as
    meio. Depois de as duas terminarem, a peça nunca fica reservada acima do estoque e a compra do kit é recusada;
 4. a mesma corrida na conversão do orçamento;
 5. kit sem composição no orçamento: recusado com a mensagem do site.
+
+## 7. Revisão do PR #78 (head `7c17925`, comentário 6230371706) — o que muda (desenho ANTES do código)
+
+| Achado | Decisão |
+|---|---|
+| **M-1** a composição que decide **o que travar** era lida antes da trava e relida depois: uma peça acrescentada ao kit (ou um kit que passou a "estoque pelas peças") no meio da compra era reservada **sem trava** | Depois de travar o kit e as peças, a composição é **lida de novo, sob a trava**. Se aparecer peça fora do conjunto travado (ou kit que ficou sem composição), a compra e a conversão são **recusadas** sem gravar nada: "A composição de um kit mudou enquanto o pedido era feito. Tente de novo." Com o kit travado, a composição não muda mais até o fim da transação (a gravação da composição espera a trava do kit). Teste determinístico: uma transação acrescenta a peça e segura sem confirmar; a compra começa, espera a trava do kit (conferida pelo `pid` da transação); a transação confirma; a compra é recusada. |
+| **B-1** o teste da corrida esperava qualquer trava do banco inteiro e só afirmava "falhou" | Espera a trava **da transação de apoio** (`pg_blocking_pids` no banco atual) e **falha** se a compra não esperar; afirma o tipo e a mensagem da recusa. Testes novos: kit + a mesma peça avulsa (cada item cabe, a soma não) e "vender sem estoque" kit sim × peça não. |
+| **B-2** "vender sem estoque" com duas regras (site pela do kit, orçamento e gatilho pela da peça) | O site passa a exigir **também** a da peça (as duas): nunca vende sem estoque o que a peça não permite e o cliente recebe "estoque insuficiente" em vez do erro cru do gatilho. A diferença que fica — o site exige que **todos** os itens do carrinho permitam vender sem estoque — é registrada (mais restritiva, lado seguro). O orçamento segue a regra do gatilho (a da peça). |
+| **B-3** `after.log` com suítes em `exit 1` | Rodada nova, limpa, das suítes de estoque, pedido, pagamento, orçamento, devolução, carrinho e gatilhos, uma por vez; a prova final é o CI do SHA. |
+| **B-4** a skill citava documentos que só existem no #69/#72 | Saem as duas linhas que não são deste PR; fica a do R-135, com a lição nova ("a lista do que travar não pode vir de uma leitura anterior à trava"). |
+| **B-6** no orçamento, faltar peça não dizia qual | A recusa diz o nome e o SKU da peça. |
+| B-5 (junção com o #77) | O #78 entra antes (decisão da coordenação); o #77 ajusta o teste e a linha do R-135 ao incorporar. |
+| I-2 | Já existia para o kit (impasse carrinho × produto aborta uma das duas, sem pedido nem reserva): registrado aqui, sem mudança. |
+
+**Cenários de falha.** Composição muda antes da trava: a releitura vê e recusa. Composição muda depois da trava: espera o fim do pedido.
+Kit vira "pelas peças" no meio: mesma releitura. Impasse com a edição do kit: o Postgres desfaz uma das duas inteira.
+
+**Impacto.** Uma leitura a mais da composição dentro da transação do pedido. Nada muda no pagamento, no estorno, na expiração nem no
+banco. **Rollback:** reverter o código (nenhum dado muda).

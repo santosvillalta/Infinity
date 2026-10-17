@@ -5,6 +5,9 @@
  *  - a reserva das peças trava as peças: uma transação que segura a última peça (reserva ainda não confirmada) e uma compra do kit
  *    ao mesmo tempo nunca terminam com a peça reservada acima do estoque (site e orçamento) — corrida DETERMINÍSTICA;
  *  - kit sem composição no orçamento é recusado com a mensagem do site.
+ * Revisão do PR #78 (doc §7): a corrida espera a trava DA transação de apoio (falha se a compra não esperar) e afirma a recusa; a
+ * composição do kit que muda no meio da compra (M-1); kit + a mesma peça avulsa (conferência agregada); "vender sem estoque" do
+ * kit sim × da peça não (B-2).
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db, truncateAll } from "./setup";
@@ -13,7 +16,7 @@ import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { addImage, setBundleItems, setProductStatus, updateProduct } from "@/modules/products/products.service";
-import { getStock, recordMovement } from "@/modules/inventory/inventory.service";
+import { getStock, InsufficientStockError, recordMovement } from "@/modules/inventory/inventory.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Cart from "@/modules/cart/cart.service";
@@ -48,23 +51,47 @@ const reservado = async (productId: string) => (await db.stockReservation.aggreg
  * correção, está esperando a trava da peça). Devolve o resultado do contender.
  */
 async function comPecaSegura<T>(productId: string, contender: () => Promise<T>) {
-  let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
-  let signal!: () => void; const holding = new Promise<void>((r) => { signal = r; });
-  const holder = db.$transaction(async (tx) => {
+  return segurando(async (tx) => {
     await tx.$queryRaw`SELECT id FROM products WHERE id = ${productId}::uuid FOR UPDATE`;   // quem reserva trava o produto antes (ordem única)
     await tx.stockReservation.create({ data: { productId, quantity: 1, expiresAt: new Date(Date.now() + 15 * 60_000) } });
-    signal(); await gate;
+  }, contender);
+}
+/** Quantas sessões do banco ATUAL esperam uma trava da sessão `pid`. */
+const waitingOn = async (pid: number) => (await db.$queryRaw<{ n: number }[]>`
+  SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND ${pid}::int = ANY(pg_blocking_pids(pid))`)[0]!.n;
+/**
+ * Uma transação de apoio faz `hold` e fica ABERTA; o `contender` começa e precisa ESPERAR uma trava dela (conferido pelo pid, no
+ * banco atual — se não esperar, o teste falha: a corrida não foi exercitada); a transação de apoio confirma e o resultado volta.
+ */
+async function segurando<T>(hold: (tx: Parameters<Parameters<typeof db.$transaction>[0]>[0]) => Promise<void>, contender: () => Promise<T>) {
+  let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+  let signal!: (pid: number) => void; const holding = new Promise<number>((r) => { signal = r; });
+  const holder = db.$transaction(async (tx) => {
+    const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid()::int AS pid`;
+    await hold(tx);
+    signal(pid); await gate;
   }, { timeout: 30_000, maxWait: 10_000 });
-  // se a transação de apoio cair antes de segurar a peça, o teste falha na hora (sem esperar o prazo)
-  await Promise.race([holding, holder.then(() => { throw new Error("a transação de apoio terminou antes de segurar a peça"); })]);
-  const c = contender().then((v) => ({ ok: true as const, v }), (e: unknown) => ({ ok: false as const, e: e as Error }));
-  for (let i = 0; i < 60; i++) {   // espera o contender chegar numa trava (ou terminar)
-    const [{ w }] = await db.$queryRaw<{ w: number }[]>`SELECT count(*)::int AS w FROM pg_locks WHERE NOT granted`;
-    if (w > 0) break;
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  // se a transação de apoio cair antes de segurar, o teste falha na hora (sem esperar o prazo)
+  const pid = await Promise.race([holding, holder.then((): number => { throw new Error("a transação de apoio terminou antes de segurar"); })]);
+  let settled = false;
+  const c = contender().then((v) => ({ ok: true as const, v }), (e: unknown) => ({ ok: false as const, e: e as Error })).finally(() => { settled = true; });
+  let waited = false;
+  for (let i = 0; i < 200 && !settled; i++) { if (await waitingOn(pid) > 0) { waited = true; break; } await new Promise((r) => setTimeout(r, 50)); }
   release(); await holder;
-  return c;
+  const r = await c;
+  if (!waited) throw new Error(`a compra não esperou a trava da transação de apoio (terminou com ok=${r.ok}${r.ok ? "" : `: ${r.e.message}`}) — a corrida não foi exercitada`);
+  return r;
+}
+
+/** Publica um produto simples do seed (preço no site, foto, medidas) e devolve a oferta. */
+async function publicar(sku: string) {
+  const pr = await db.product.findUniqueOrThrow({ where: { sku }, include: { offers: true } });
+  await db.product.update({ where: { id: pr.id }, data: { needsReview: false } });
+  await setChannelPrice(admin, { channelCode: "site", offerId: pr.offers[0].id, regularPriceCents: 9900 });
+  if (!(await db.productImage.count({ where: { productId: pr.id } }))) await addImage(admin, pr.id, { url: "/u.jpg", alt: "f" });
+  await updateProduct(admin, pr.id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+  if (pr.status !== "active") await setProductStatus(admin, pr.id, "active");
+  return pr.offers[0].id;
 }
 
 beforeAll(async () => {
@@ -115,7 +142,8 @@ describe("R-135 — orçamento com kit de estoque pelas peças", () => {
 
   it("sem peça suficiente: recusado, sem pedido", async () => {
     const q = await orcamentoAceito(kitOffer, 500);   // 500 PCBs > 100 em estoque
-    await expect(converter(q)).rejects.toThrow();
+    // revisão do PR #78 (B-6): a recusa diz QUAL peça falta (a equipe sabe o que repor)
+    await expect(converter(q)).rejects.toThrow(/PCB-P39.*estoque insuficiente|estoque insuficiente.*PCB-P39/i);
     expect(await db.order.count({ where: { quoteId: q.quoteId } })).toBe(0);
   });
 
@@ -131,6 +159,7 @@ describe("R-135 — a reserva das peças trava as peças (corrida determinístic
   it("site: a última peça segura por outra reserva ainda não confirmada → a compra do kit é recusada; nunca acima do estoque", async () => {
     const r = await comPecaSegura(rcv, () => compraSite(kitRcvOffer));
     expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.e.message).toMatch(/não está mais disponível em estoque/i);   // a conferência do item (kit = mínimo das peças)
     expect(await reservado(rcv)).toBeLessThanOrEqual((await getStock(rcv)).onHand);
   });
 
@@ -138,7 +167,42 @@ describe("R-135 — a reserva das peças trava as peças (corrida determinístic
     const q = await orcamentoAceito(kitRcvOffer, 1);
     const r = await comPecaSegura(rcv, () => converter(q));
     expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.e.message).toMatch(/estoque insuficiente/i);
     expect(await reservado(rcv)).toBeLessThanOrEqual((await getStock(rcv)).onHand);
     expect(await db.order.count({ where: { quoteId: q.quoteId } })).toBe(0);
+  });
+});
+
+describe("revisão do PR #78 — composição, conferência agregada e vender sem estoque", () => {
+  it("M-1: uma peça entra no kit NO MEIO da compra → a compra é recusada (a composição é relida sob a trava); nada reservado", async () => {
+    const r = await segurando(async (tx) => {
+      await tx.bundleItem.create({ data: { bundleProductId: kit, componentProductId: rcv, quantity: 1 } });   // a edição do dono, sem confirmar
+    }, () => compraSite(kitOffer));
+    try {
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.e.message).toMatch(/composição de um kit mudou/i);
+      expect(await reservado(rcv)).toBe(0);
+    } finally { await db.bundleItem.deleteMany({ where: { bundleProductId: kit, componentProductId: rcv } }); }
+  });
+
+  it("kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido", async () => {
+    const rcvOffer = await publicar("RCV-MRV412");
+    const t = Cart.newCartToken(); await Cart.addItem(t, null, kitRcvOffer, 1); await Cart.addItem(t, null, rcvOffer, 1);
+    const email = `r135.agregado.${++n}@exemplo.com`;
+    const e = await placeOrder(t, null, { name: "Cliente R135", email, phone: "11999990000", address: ADDR, shippingOptionId: "internal_table:table" }).then(() => null, (x: unknown) => x as Error);
+    expect(e).toBeInstanceOf(InsufficientStockError);
+    expect(await db.order.count({ where: { customerSnapshot: { path: ["email"], equals: email } } })).toBe(0);
+    expect(await reservado(rcv)).toBe(0);
+  });
+
+  it("B-2: o kit vende sem estoque mas a PEÇA não → recusado com 'estoque insuficiente' (nunca o erro cru do banco)", async () => {
+    await db.product.update({ where: { id: kitRcv }, data: { allowBackorder: true } });
+    try {
+      const t = Cart.newCartToken(); await Cart.addItem(t, null, kitRcvOffer, 2);   // 2 placas > 1 em estoque
+      const e = await placeOrder(t, null, { name: "Cliente R135", email: `r135.backorder.${++n}@exemplo.com`, phone: "11999990000", address: ADDR, shippingOptionId: "internal_table:table" })
+        .then(() => null, (x: unknown) => x as Error);
+      expect(e).toBeInstanceOf(InsufficientStockError);
+      expect(await reservado(rcv)).toBe(0);
+    } finally { await db.product.update({ where: { id: kitRcv }, data: { allowBackorder: false } }); }
   });
 });
