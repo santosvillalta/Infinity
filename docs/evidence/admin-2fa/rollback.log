@@ -1,0 +1,29 @@
+# Ensaio do rollback da 20261028180000_admin_mfa num banco DESCARTÁVEL do container local (revisão do PR #69, B-4; script: rollback-rehearsal.sh)
+== 1. banco descartável infinity_admin_mfa_rollback_test e migrations deste branch (c123540)
+  Applying migration `20261028180000_admin_mfa`
+  All migrations have been successfully applied.
+== 2. dado: uma pessoa com 2FA ativo, uma sessão, um aparelho e um código de recuperação
+  o CHECK de revogação aceita step_up_failed (revisão do #69, P-5): step_up_failed
+UPDATE 1
+  tabelas do B1: 4
+  colunas de 2FA em users: 7
+  registro da migration: 1
+  pessoas da equipe: 1
+== 3. rollback (efeito esperado e documentado: apaga 2FA, sessões, aparelhos e códigos; a pessoa continua)
+  saída do psql: 0
+  tabelas do B1: 0
+  colunas de 2FA em users: 0
+  registro da migration: 0
+  pessoas da equipe: 1
+== 4. rodar o rollback de novo (idempotente na estrutura)
+  saída do psql: 0
+== 5. reaplicar (migrate deploy) → estrutura de volta, a pessoa sem 2FA (ativa de novo no próximo acesso)
+  Applying migration `20261028180000_admin_mfa`
+  All migrations have been successfully applied.
+  tabelas do B1: 4
+  colunas de 2FA em users: 7
+  registro da migration: 1
+  pessoas da equipe: 1
+  2FA da pessoa depois de reaplicar: sem 2FA
+== 6. banco descartável apagado
+  ok

@@ -20,6 +20,8 @@ import { seenValuesFrom } from "@/modules/quotes/quote-response-input";
 import { shippingPriceLabel } from "@/components/store/product/purchase-model";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000a", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+/** 4ª revisão do #69 (B4-1): a tela já reautenticou — sem isto, orçamento ENVIADO não muda pelo serviço (falha fechada). */
+const REAUT = { beforeEdit: async () => {} };
 const futuro = () => new Date(Date.now() + 5 * 86_400_000);
 const ADDR = { zip: "01001-000", street: "Rua A", number: "1", district: "Centro", city: "São Paulo", state: "SP" };
 let off100 = "";
@@ -110,7 +112,7 @@ describe("R-102 — o cliente aprova os valores que VIU", () => {
   it("a equipe mudou o valor com a página do cliente aberta: a aprovação com o total antigo é recusada; o orçamento continua enviado", async () => {
     const email = "r102-visto@exemplo.com"; const id = await enviado(email);
     const visto = (await Q.quoteValuesFingerprintOf(id))!;
-    await Q.updateQuoteTerms(admin, id, { discountCents: 0 }, { expectedFrom: "sent" });           // muda enquanto o cliente olha
+    await Q.updateQuoteTerms(admin, id, { discountCents: 0 }, { expectedFrom: "sent", ...REAUT });           // muda enquanto o cliente olha
     await expect(aprovar(id, email, visto)).rejects.toThrow(/mudaram desde que você abriu a página/);
     expect((await quote(id)).status).toBe("sent");
     expect(await snap(id)).toBeNull();
@@ -128,7 +130,7 @@ describe("R-102 — o cliente aprova os valores que VIU", () => {
     const email = "r102-mesmo-total@exemplo.com"; const id = await enviado(email);
     const visto = (await Q.quoteValuesFingerprintOf(id))!; const total = (await quote(id)).totalCents;
     const item = await db.quoteItem.findFirstOrThrow({ where: { quoteId: id } });
-    await Q.updateQuoteItem(admin, item.id, { quantity: 1, unitPriceCents: 9950 }, { expectedFrom: "sent" });   // 2 × 49,75 → 1 × 99,50
+    await Q.updateQuoteItem(admin, item.id, { quantity: 1, unitPriceCents: 9950 }, { expectedFrom: "sent", ...REAUT });   // 2 × 49,75 → 1 × 99,50
     expect((await quote(id)).totalCents).toBe(total);                                                              // o total não muda
     await expect(aprovar(id, email, visto)).rejects.toThrow(/mudaram desde que você abriu a página/);
     expect((await quote(id)).status).toBe("sent");

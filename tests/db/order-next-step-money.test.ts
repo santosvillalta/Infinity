@@ -17,6 +17,8 @@ import { orderNextStep } from "@/modules/orders/next-step";
 import { ForbiddenError, type SessionUser } from "@/modules/auth/rbac";
 import { createAfterSalesRequest, changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 const A = { id: "", email: "rui.topo@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -140,7 +142,7 @@ describe("baixos parte 3 — revisão do #57 (MÉDIA-1, BAIXA-6): cancelar pelo 
     const r = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" });
     const v = (await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id }, select: { version: true } })).version;
     await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: v });
-    expect(await executeCancellation(admin, { requestId: r.id, idempotencyKey: `held-cancel-${r.id}` })).toEqual({ kind: "cancelled" });
+    expect(await executeCancellation(admin, { requestId: r.id, idempotencyKey: `held-cancel-${r.id}` }, SEM_REAUT)).toEqual({ kind: "cancelled" });
     expect((await orderOf(o.orderId)).status).toBe("cancelled");
     expect(await db.stockReservation.count({ where: { orderId: o.orderId, status: "active" } })).toBe(0);
     const obs = await db.checkoutChargeObservation.findMany({ where: { session: { orderId: o.orderId } }, select: { verdict: true } });

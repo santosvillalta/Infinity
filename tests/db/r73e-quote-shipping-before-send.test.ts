@@ -20,6 +20,8 @@ const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? und
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-00000000000a", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
 const atend: SessionUser = { ...admin, roles: ["atendimento"], permissions: [...roles.atendimento] };
+/** 4ª revisão do #69 (B4-1): a tela já reautenticou — sem isto, orçamento ENVIADO não muda pelo serviço (falha fechada). */
+const REAUT = { beforeEdit: async () => {} };
 const futuro = () => new Date(Date.now() + 5 * 86_400_000);
 let off100 = "";
 
@@ -70,9 +72,9 @@ describe("R-73(e) — frete definido antes de enviar o orçamento", () => {
     const id = await emAnalise("r73e-depois@exemplo.com");
     await Q.updateQuoteTerms(atend, id, { shippingCents: 1500 });
     await Q.changeQuoteStatus(atend, id, "sent");
-    await expect(Q.updateQuoteTerms(atend, id, { shippingCents: null })).rejects.toMatchObject({ field: "shipping" });
+    await expect(Q.updateQuoteTerms(atend, id, { shippingCents: null }, REAUT)).rejects.toMatchObject({ field: "shipping" });
     expect((await quote(id)).shippingCents).toBe(1500);
-    await Q.updateQuoteTerms(atend, id, { shippingCents: 1800 });
+    await Q.updateQuoteTerms(atend, id, { shippingCents: 1800 }, REAUT);
     expect((await quote(id)).shippingCents).toBe(1800);
     await Q.respondToQuote({ quoteId: id, accept: true, seenValues: await seen(id) }, { customerEmail: "r73e-depois@exemplo.com" }, { ip: "r73e" });
     expect((await quote(id)).status).toBe("accepted");

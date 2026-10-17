@@ -22,6 +22,8 @@ import { executeCancellation } from "@/modules/after-sales/cancellation.service"
 import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadopago-gateway";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { GatewayCallError, type ProviderRefund, type RefundResult } from "@/modules/payments/ports/payment-gateway";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 // ------------------------------------------------------------------ "Mercado Pago" com cobranças E estornos
 type RefundMode = "ok" | "exec_timeout" | "in_process" | "dup_id" | "panel_race";
@@ -231,7 +233,7 @@ describe("3 — identidade do estorno (dois pagamentos, as duas ordens cronológ
     const o = await paidOrder("ident-cancel");
     const add = await additionalApproved(o.orderId, String(o.orderNumber), new Date(Date.now() + 60_000));
     const req = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: o.customerId, type: "cancel", status: "approved", reason: "changed_mind" } });
-    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() });
+    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT);
     expect(out).toBeTruthy();
     const refunds = await db.paymentRefund.findMany({ where: { orderId: o.orderId } });
     expect(refunds.map((r) => r.paymentId)).toEqual([o.paymentId]);

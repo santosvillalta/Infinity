@@ -27,6 +27,7 @@
     "jobs:once": "tsx --tsconfig tsconfig.json src/jobs/runner.ts --once",
     "ops:readiness": "tsx --tsconfig tsconfig.json scripts/ops/readiness.ts",
     "ops:unlock-codes": "tsx --tsconfig tsconfig.json scripts/ops/unlock-access-codes.ts",
+    "ops:admin-reset-2fa": "tsx --tsconfig tsconfig.json scripts/ops/admin-reset-2fa.ts",
     "ops:smoke": "bash scripts/ops/smoke.sh",
     "ops:backup": "bash scripts/ops/backup.sh",
     "ops:restore": "bash scripts/ops/restore.sh",

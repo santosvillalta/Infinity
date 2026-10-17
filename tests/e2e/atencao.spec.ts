@@ -1,14 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /** E2E focado da 23D.3 — Centro de Atenção em desktop e celular. Dados: scripts/e2e/seed-attention.ts. */
 const ADMIN = E2E_STAFF.admin;
 async function login(page: Page) {
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(ADMIN.email);
-  await page.getByLabel(/senha/i).fill(ADMIN.password);
-  await page.getByRole("button", { name: /entrar/i }).click();
-  await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 90_000 });
+  await staffLogin(page, ADMIN, { timeout: 90_000 });         // B1: senha + código do aplicativo (admin de teste com 2FA)
 }
 const semOverflow = async (page: Page, w: number, onde: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), onde).toBeLessThanOrEqual(w + 1);
 

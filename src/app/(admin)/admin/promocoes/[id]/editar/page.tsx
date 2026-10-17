@@ -5,6 +5,7 @@ import { NotFoundError } from "@/lib/errors";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getPromotion } from "@/modules/promotions/promotions.service";
 import { statusOf } from "@/modules/promotions/promotion-model";
+import { stepUpView } from "@/modules/auth/step-up";
 import { PageHeader, BackLink, Feedback } from "@/components/admin/ui";
 import { PromotionWizard } from "@/components/admin/promotion-wizard";
 import { previewPromotionAction, savePromotionAction } from "../../actions";
@@ -27,7 +28,7 @@ export default async function EditPromotion({ params }: { params: Promise<{ id: 
     <BackLink href={`/admin/promocoes/${p.id}`}>{p.name}</BackLink>
     <PageHeader title="Editar promoção" description={p.publishedAt ? "Esta promoção está PUBLICADA: salvar muda o preço na loja — a revisão mostra o impacto antes." : "Rascunho: salvar não muda nada na loja."} />
     {st === "ended" ? <Feedback kind="warning">Promoção encerrada não é editada. Volte e use “Duplicar” para criar outra igual.</Feedback>
-      : <PromotionWizard previewAction={previewPromotionAction} saveAction={savePromotionAction}
+      : <PromotionWizard stepUp={stepUpView(user)} previewAction={previewPromotionAction} saveAction={savePromotionAction}
         initial={{ id: p.id, version: p.version, published: !!p.publishedAt, name: p.name, description: p.description ?? "", type: p.type,
           valueText: p.type === "percent" ? String(p.value) : (p.value / 100).toFixed(2).replace(".", ","), scope: p.scope, categoryId: p.categoryId ?? "",
           productIds: p.items.map((x) => x.productId), startsAtLocal: spLocalInput(p.startsAt), endsAtLocal: p.endsAt ? spLocalInput(p.endsAt) : "",

@@ -19,6 +19,8 @@ import { executeCancellation } from "@/modules/after-sales/cancellation.service"
 import { getCustomerOrderDetail } from "@/modules/customers/customer-account.service";
 import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadopago-gateway";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 let fake: RefundMP;
 const k = () => randomUUID();
@@ -332,7 +334,7 @@ describe("8 — cancelamento com parte EXTERNA + parte LOCAL", () => {
     fake.panel(o.ext, 4_000);
     const req = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: o.customerId, type: "cancel", status: "approved", reason: "changed_mind" } });
     const key = k();
-    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: key });
+    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT);
     expect(out).toMatchObject({ kind: "refund", refund: { status: "succeeded", amountCents: 6_000 } });
     expect(fake.posts).toBe(1);
     // R-38 (3ª revisão): os R$ 40 do painel foram gravados como evidência (por id) na consulta do próprio cancelamento ⇒ saída
@@ -343,7 +345,7 @@ describe("8 — cancelamento com parte EXTERNA + parte LOCAL", () => {
     expect(await payment(o.paymentId)).toMatchObject({ status: "refunded" });
     expect(await order(o.orderId)).toMatchObject({ status: "refunded" });
     expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "completed" });
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key })).toMatchObject({ kind: "already_done" });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT)).toMatchObject({ kind: "already_done" });
     expect(fake.posts).toBe(1);
     expect(await movements(o.orderId, "cancellation")).toBe(sales);
     expect(await db.auditLog.count({ where: { action: "after_sales.status.completed", entityId: req.id } })).toBe(1);
@@ -355,10 +357,10 @@ describe("8 — cancelamento com parte EXTERNA + parte LOCAL", () => {
     const req = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: o.customerId, type: "cancel", status: "approved", reason: "changed_mind" } });
     fake.refundModes = ["exec_timeout"];
     const key = k();
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key })).toMatchObject({ refund: { status: "unknown" } });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT)).toMatchObject({ refund: { status: "unknown" } });
     o.charge.status = "refunded"; await webhook(o.ext);
     expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "approved" });
-    await executeCancellation(admin, { requestId: req.id, idempotencyKey: key });
+    await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT);
     expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "approved" });
     expect(fake.posts).toBe(1);
   });

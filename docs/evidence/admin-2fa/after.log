@@ -1,0 +1,540 @@
+# B1 (R-02, R-125) — DEPOIS: código do B1 sobre os testes de 6237727. Typecheck limpo (tsc --noEmit). Um arquivo por vez no banco _test de revisão.
+# E2E: admin-2fa.spec (ativação obrigatória, login com código, código errado, recuperação de uso único, reautenticação), admin-sessao.spec (R-125), stage26c3 (estorno com o código) e fluxos-criticos (Empresa e usuários com o código).
+##### 1. Puro (TOTP com vetores RFC 6238/4226, QR, regras)
+=== src/modules/auth/__tests__/totp.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/auth/__tests__/totp.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ src/modules/auth/__tests__/totp.test.ts (15 tests) 14ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  09:17:45
+   Duration  2.86s (transform 122ms, setup 53ms, collect 130ms, tests 14ms, environment 0ms, prepare 1.69s)
+
+=== exit 0 src/modules/auth/__tests__/totp.test.ts
+=== src/lib/__tests__/qr.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/qr.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/qr.test.ts (7 tests) 253ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:17:50
+   Duration  1.39s (transform 168ms, setup 67ms, collect 215ms, tests 253ms, environment 0ms, prepare 349ms)
+
+=== exit 0 src/lib/__tests__/qr.test.ts
+=== src/modules/auth/__tests__/admin-security-rules.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/auth/__tests__/admin-security-rules.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/modules/auth/__tests__/admin-security-rules.test.ts (13 tests) 13ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  09:17:54
+   Duration  735ms (transform 89ms, setup 47ms, collect 139ms, tests 13ms, environment 0ms, prepare 228ms)
+
+=== exit 0 src/modules/auth/__tests__/admin-security-rules.test.ts
+=== DONE
+
+##### 2. Banco + estático do B1 (admin-2fa, admin-sessions, admin-step-up, admin-action-impact)
+=== tests/db/admin-2fa.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/admin-2fa.test.ts (22 tests) 16141ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código errado não ativa (e conta para o bloqueio); ativação pendente vencida (15 min) é recusada 467ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código certo ativa: 10 códigos de recuperação (só hash argon2 no banco), sessão atual com 2FA e reautenticada, OUTRAS sessões encerradas 531ms
+   ✓ login com 2FA > o mesmo código não vale duas vezes — nem em dois envios simultâneos (clique duplo / duas abas) 382ms
+   ✓ login com 2FA > 5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera 666ms
+   ✓ códigos de recuperação > entram uma vez só (também em dois envios simultâneos) e o uso fica na auditoria (fonte do alerta) 869ms
+   ✓ códigos de recuperação > gerar novos códigos invalida os antigos (e só com 2FA ativo) 973ms
+   ✓ aparelho novo > 1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra 444ms
+   ✓ redefinir o 2FA de outra pessoa e break-glass > administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele, audita e avisa; nunca o próprio; sem users.write, recusado 990ms
+   ✓ prontidão: trava ADMIN_MFA > BLOQUEADO com administrador ativo sem 2FA; PRONTO quando todos ativaram; administrador desativado não conta 2450ms
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  08:46:02
+   Duration  23.95s (transform 1.58s, setup 108ms, collect 5.46s, tests 16.14s, environment 0ms, prepare 1.39s)
+
+=== exit 0 tests/db/admin-2fa.test.ts
+=== tests/db/admin-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-sessions.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/admin-sessions.test.ts (12 tests) 12022ms
+   ✓ bilhete do Auth.js > uso único; vence em 2 min; sessão revogada antes do uso não ativa 503ms
+   ✓ prazo da sessão > parada 30 min deixa de valer (marcada 'idle'); em uso, o 'visto por último' anda no máximo 1 vez por minuto 391ms
+   ✓ prazo da sessão > 8 h desde o login: vence mesmo em uso 1006ms
+   ✓ revogação (R-125: a sessão antiga não volta) > trocar a própria senha encerra TODAS as sessões da pessoa no banco (não depende do iat do JWT) 514ms
+   ✓ revogação (R-125: a sessão antiga não volta) > redefinir a senha de outra pessoa e desativá-la encerram as sessões dela 564ms
+   ✓ sessões da própria conta (tela Segurança) > lista só as da própria conta, ativas, com o aparelho resumido — nunca bilhete, hash ou user-agent inteiro 318ms
+   ✓ sessões da própria conta (tela Segurança) > 'Encerrar' só mexe em sessão da própria conta; 'Encerrar as outras' mantém a atual 867ms
+   ✓ sessões da própria conta (tela Segurança) > Sair encerra só a sessão atual 303ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  08:46:30
+   Duration  18.21s (transform 2.08s, setup 83ms, collect 4.93s, tests 12.02s, environment 0ms, prepare 513ms)
+
+=== exit 0 tests/db/admin-sessions.test.ts
+=== config/__tests__/admin-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ config/__tests__/admin-step-up.test.ts (7 tests) 1242ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 1213ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  08:46:52
+   Duration  3.36s (transform 342ms, setup 123ms, collect 495ms, tests 1.24s, environment 1ms, prepare 691ms)
+
+=== exit 0 config/__tests__/admin-step-up.test.ts
+=== config/__tests__/admin-action-impact.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ config/__tests__/admin-action-impact.test.ts (36 tests) 2675ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 2317ms
+
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+   Start at  08:47:01
+   Duration  4.17s (transform 360ms, setup 77ms, collect 390ms, tests 2.68s, environment 1ms, prepare 418ms)
+
+=== exit 0 config/__tests__/admin-action-impact.test.ts
+=== DONE
+
+##### 3. Suítes já existentes afetadas (usuários, prontidão, login, currentUser, RBAC)
+=== tests/db/password-change.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/password-change.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/password-change.test.ts (10 tests) 8379ms
+   ✓ senha provisória — a troca em si > redefinição pelo administrador volta a exigir troca e encerra sessões em curso 1303ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  08:47:27
+   Duration  13.34s (transform 1.69s, setup 49ms, collect 4.24s, tests 8.38s, environment 0ms, prepare 256ms)
+
+=== exit 0 tests/db/password-change.test.ts
+=== tests/db/admin-ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:288:42
+
+  285 return db.$transaction(async (tx) => {
+  286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  287   const before = await ownStock(tx, input.productId);
+→ 288   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 02ff656c-dee6-47a5-92b7-2543345572fb (atual 1, movimento -4)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 9764ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 398ms
+   ✓ 23B — usuários e acessos > protege o último administrador e impede auto-desativação 318ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1434ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  08:47:42
+   Duration  14.91s (transform 1.68s, setup 53ms, collect 4.31s, tests 9.76s, environment 0ms, prepare 286ms)
+
+=== exit 0 tests/db/admin-ops.test.ts
+=== tests/db/ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/ops.test.ts (17 tests | 3 failed) 49793ms
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 707ms
+   × Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83) 731ms
+     → expected [ 'FISCAL', 'ADMIN_MFA' ] to deeply equal [ 'FISCAL' ]
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 540ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 378ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 3ms
+     → scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 462ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 317ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 1945ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 38428ms
+     → Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83)
+AssertionError: expected [ 'FISCAL', 'ADMIN_MFA' ] to deeply equal [ 'FISCAL' ]
+
+- Expected
++ Received
+
+  Array [
+    "FISCAL",
++   "ADMIN_MFA",
+  ]
+
+ ❯ tests/db/ops.test.ts:96:77
+     94|       .finally(() => setCheckoutProForTests({ contracts: null, observe…
+     95|     // o go-live continua impossível até a emissão fiscal existir (Sta…
+     96|     expect(r.checks.filter((c) => c.status === "BLOCKED").map((c) => c…
+       |                                                                             ^
+     97|     expect(r.checks.find((c) => c.id === "RUNTIME")).toMatchObject({ s…
+     98|     expect(r.checks.find((c) => c.id === "PAYMENT_PATH")).toMatchObjec…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/** Verificação HTTP-equivalente do fluxo prévia → confirmação usando os serviços reais. */
+import { db } from \"@/lib/db\";
+import { roles } from \"@config/roles\";
+import { previewMercadoLivreSales, applyMercadoLivreSales, parseSalesCsv } from \"@/modules/imports/imports.service\";
+import { readFileSync } from \"node:fs\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+async function main() {
+  assertNotProduction(\"scripts/dev/import-http-check.ts\");
+  const u = { id: (await db.user.findFirstOrThrow()).id, email: \"a\", name: \"a\", roles: [\"admin\"], permissions: [...roles.admin] } as never;
+  const rows = parseSalesCsv(readFileSync(\"/tmp/vendas.csv\", \"utf8\"));
+  const p = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  console.log(\"PREVIA\", JSON.stringify(p.counts), \"pedidos_antes=\", await db.channelOrder.count());
+  const r = await applyMercadoLivreSales(u, p.importId);
+  console.log(\"APLICADA criados=\", r.created.channelOrders.length, \"itens=\", r.created.items);
+  const p2 = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  const r2 = await applyMercadoLivreSales(u, p2.importId);
+  console.log(\"REIMPORT criados=\", r2.created.channelOrders.length, \"duplicados=\", r2.skipped.duplicated.length, \"total_pedidos=\", await db.channelOrder.count());
+  const k = await db.$queryRaw`SELECT revenue_cents, cost_cents, channel_fee_cents, shipping_cost_cents, profit_cents, orders_count, items_count FROM v_weekly_kpis WHERE week_start='2026-09-07' AND channel_code='mercado_livre'`;
+  console.log(\"KPI\", JSON.stringify(k, (_, v) => (typeof v === \"bigint\" ? Number(v) : v)));
+  console.log(\"ID_PREVIA\", p2.importId);
+  await db.$disconnect();
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:159:66
+    157|     const { readdirSync, readFileSync } = await import("node:fs");
+    158|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    159|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    160|   });
+    161| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:242:5
+    240|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    241|     const zip = path.join(dir, "pacote.zip");
+    242|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    243|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    244|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 14 passed (17)
+   Start at  08:48:00
+   Duration  58.45s (transform 2.27s, setup 62ms, collect 7.78s, tests 49.79s, environment 0ms, prepare 317ms)
+
+=== exit 1 tests/db/ops.test.ts
+=== tests/db/production-blockers.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/production-blockers.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/production-blockers.test.ts (13 tests) 7336ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 1028ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 739ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  08:49:01
+   Duration  11.77s (transform 1.38s, setup 63ms, collect 3.55s, tests 7.34s, environment 0ms, prepare 359ms)
+
+=== exit 0 tests/db/production-blockers.test.ts
+=== src/lib/__tests__/require-current-user.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/require-current-user.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/lib/__tests__/require-current-user.test.ts (3 tests) 1152ms
+   ✓ painel: sessão de usuário desativado > /admin (Visão geral) redireciona para /admin/login sem ler permissões de null nem consultar serviços 874ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  08:49:15
+   Duration  2.05s (transform 363ms, setup 53ms, collect 144ms, tests 1.15s, environment 0ms, prepare 294ms)
+
+=== exit 0 src/lib/__tests__/require-current-user.test.ts
+=== tests/db/auth.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/auth.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/auth.test.ts (5 tests) 5642ms
+   ✓ Etapa 6 — login > rate limit: 11ª tentativa do mesmo ip+e-mail é bloqueada mesmo com senha certa 732ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  08:49:20
+   Duration  9.86s (transform 1.22s, setup 54ms, collect 3.36s, tests 5.64s, environment 0ms, prepare 325ms)
+
+=== exit 0 tests/db/auth.test.ts
+=== tests/db/rbac-26a.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/rbac-26a.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/rbac-26a.test.ts
+[entrega] support_case_created falhou: not_configured
+
+stderr | tests/db/rbac-26a.test.ts > 26A — admin e atendimento trabalham o Atendimento (permissões do banco) > admin: menu mostra, fila e detalhe liberados, lista, abre e responde
+[entrega] support_reply falhou: not_configured
+
+ ✓ tests/db/rbac-26a.test.ts (5 tests) 6056ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  08:49:32
+   Duration  12.29s (transform 1.79s, setup 61ms, collect 5.28s, tests 6.06s, environment 1ms, prepare 376ms)
+
+=== exit 0 tests/db/rbac-26a.test.ts
+=== tests/db/stage26a-auth.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/stage26a-auth.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/stage26a-auth.test.ts (12 tests) 25469ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > sem proxy confiável (padrão): 20 falhas com um XFF diferente a cada vez → conta em espera, até com a senha certa 1109ms
+   ✓ 26C.1 — trocar X-Forwarded-For não dá tentativas novas > mesma origem real atrás do proxy: XFF 1.1.1.1 / 2.2.2.2 / 3.3.3.3 contam no MESMO limite de IP+conta 573ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > o dono já entrou de uma origem; depois do ataque, forjar essa origem NÃO libera a conta 1567ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > vários atacantes (origens reais diferentes) contra a MESMA conta → proteção por conta 1534ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > uma origem real contra MUITAS contas → barrada pelo limite de IP para qualquer conta; outra origem segue 2037ms
+   ✓ 26C.1 — IP forjado não desbloqueia, não reduz contador e não vira confiável > IP desconhecido NÃO vira balde comum: falhas numa conta não bloqueiam outra conta nem outros visitantes 3847ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > conta inexistente e existente: mesmas respostas (inválido; depois o mesmo 'em espera') 3086ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > e-mail normalizado: <admin-do-seed> e <admin-do-seed> contam juntos 1398ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > atacante que só sabe o e-mail: a espera EXPIRA sozinha (15 min) e o dono entra com a senha certa; nada fica gravado 1157ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > login legítimo sem ataque funciona com e sem IP confiável; logins certos repetidos não bloqueiam a origem 1867ms
+   ✓ 26C.1 — enumeração e bloqueio temporário (sem DoS permanente) > bloqueio é auditado UMA vez por janela, não a cada tentativa (atacante não enche a auditoria) 1013ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  08:49:47
+   Duration  30.01s (transform 1.45s, setup 72ms, collect 3.55s, tests 25.47s, environment 0ms, prepare 465ms)
+
+=== exit 0 tests/db/stage26a-auth.test.ts
+=== DONE
+
+##### 4. ops.test com a trava ADMIN_MFA ajustada (as 2 falhas restantes são só deste Windows: regex com CRLF e falta do zip)
+=== tests/db/ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ tests/db/ops.test.ts (17 tests | 2 failed) 54456ms
+   ✓ Etapa 22 — readiness > ambiente atual (dev, sem credenciais nem dados comerciais) é BLOCKED com os bloqueantes certos 648ms
+   ✓ Etapa 22 — readiness > nunca imprime valor de segredo (relatório, JSON e texto) 508ms
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 1412ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83) 2260ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 1119ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 343ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 693ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 27ms
+     → scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 771ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 330ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 588ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 34670ms
+     → Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/** Verificação HTTP-equivalente do fluxo prévia → confirmação usando os serviços reais. */
+import { db } from \"@/lib/db\";
+import { roles } from \"@config/roles\";
+import { previewMercadoLivreSales, applyMercadoLivreSales, parseSalesCsv } from \"@/modules/imports/imports.service\";
+import { readFileSync } from \"node:fs\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+async function main() {
+  assertNotProduction(\"scripts/dev/import-http-check.ts\");
+  const u = { id: (await db.user.findFirstOrThrow()).id, email: \"a\", name: \"a\", roles: [\"admin\"], permissions: [...roles.admin] } as never;
+  const rows = parseSalesCsv(readFileSync(\"/tmp/vendas.csv\", \"utf8\"));
+  const p = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  console.log(\"PREVIA\", JSON.stringify(p.counts), \"pedidos_antes=\", await db.channelOrder.count());
+  const r = await applyMercadoLivreSales(u, p.importId);
+  console.log(\"APLICADA criados=\", r.created.channelOrders.length, \"itens=\", r.created.items);
+  const p2 = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  const r2 = await applyMercadoLivreSales(u, p2.importId);
+  console.log(\"REIMPORT criados=\", r2.created.channelOrders.length, \"duplicados=\", r2.skipped.duplicated.length, \"total_pedidos=\", await db.channelOrder.count());
+  const k = await db.$queryRaw`SELECT revenue_cents, cost_cents, channel_fee_cents, shipping_cost_cents, profit_cents, orders_count, items_count FROM v_weekly_kpis WHERE week_start='2026-09-07' AND channel_code='mercado_livre'`;
+  console.log(\"KPI\", JSON.stringify(k, (_, v) => (typeof v === \"bigint\" ? Number(v) : v)));
+  console.log(\"ID_PREVIA\", p2.importId);
+  await db.$disconnect();
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:164:66
+    162|     const { readdirSync, readFileSync } = await import("node:fs");
+    163|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    164|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    165|   });
+    166| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:247:5
+    245|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    246|     const zip = path.join(dir, "pacote.zip");
+    247|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    248|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    249|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  08:51:07
+   Duration  68.01s (transform 4.34s, setup 112ms, collect 11.88s, tests 54.46s, environment 1ms, prepare 824ms)
+
+=== exit 1 tests/db/ops.test.ts
+=== DONE
+
+##### 5. E2E — só os specs necessários (fila do CI cheia), contra o build de produção do B1, banco _test recriado
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+Running 11 tests using 1 worker
+
+[1A[2K◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+[1A[2K[1/11] tests\e2e\admin-2fa.spec.ts:32:7 › 2FA do painel — administrador › 1º acesso: sem 2FA, o administrador só vê a ativação; QR + chave; confirma com o código; 10 códigos de recuperação uma vez
+[1A[2K[2/11] tests\e2e\admin-2fa.spec.ts:59:7 › 2FA do painel — administrador › login: a senha leva ao código; código errado é recusado; o certo entra
+[1A[2K[3/11] tests\e2e\admin-2fa.spec.ts:74:7 › 2FA do painel — administrador › recuperação: um código de recuperação entra uma vez; o mesmo de novo não
+[1A[2K[4/11] tests\e2e\admin-2fa.spec.ts:91:7 › 2FA do painel — administrador › reautenticação: ação crítica (dados da Empresa) volta a pedir o código; sem código recusa; com o código salva
+[1A[2K[5/11] tests\e2e\admin-sessao.spec.ts:30:5 › R-125: depois que a pessoa troca a senha, a sessão antiga não volta a valer (nem na 2ª requisição)
+[1A[2K[6/11] tests\e2e\fluxos-criticos.spec.ts:372:7 › 23B — autonomia do administrador › dados da empresa: CNPJ inválido é explicado; dado salvo aparece no rodapé da loja
+[1A[2K[7/11] tests\e2e\fluxos-criticos.spec.ts:389:7 › 23B — autonomia do administrador › usuários: senha provisória aparece uma vez e funciona; desativar encerra o acesso
+[1A[2K[8/11] tests\e2e\stage26c3.spec.ts:37:7 › 26C.3 — estorno com resultado não confirmado › resposta perdida: 'resultado ainda não confirmado', valor reservado, sem estorno duplicado, indicador no painel
+[1A[2K[9/11] tests\e2e\stage26c3.spec.ts:76:7 › 26C.3 — estorno com resultado não confirmado › cliente vê 'em processamento' — nunca 'concluído' — enquanto não há confirmação
+[1A[2K[10/11] tests\e2e\stage26c3.spec.ts:89:7 › 26C.3 — estorno com resultado não confirmado › Atendimento não executa nem verifica estorno (a ação não aparece)
+[1A[2K[11/11] tests\e2e\stage26c3.spec.ts:100:7 › 26C.3 — estorno com resultado não confirmado › 'Verificar situação no Mercado Pago' só consulta: sem prova de identidade continua reservado, sem novo estorno
+[1A[2K  11 passed (2.3m)
