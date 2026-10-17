@@ -1,9 +1,12 @@
-# DEPOIS (merge da main #61 + lembrete no layout + estorno sem contatos de Empresa, R-121): suítes unitárias afetadas, arquivo a arquivo
+# DEPOIS dos textos explicativos (pedido do dono, 16/10/2026) + merge da main 708181d (#62): suítes unitárias afetadas, arquivo a arquivo
 
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
 === src/modules/notifications/__tests__/email-layout.test.ts ===
  Test Files  1 passed (1)
       Tests  33 passed (33)
-=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===  (rodada da correção N-1/N-8: o teste do R-121 cobre também o cancelamento)
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
  Test Files  1 passed (1)
       Tests  23 passed (23)
 === src/modules/notifications/__tests__/email-single-layout.test.ts ===
@@ -12,6 +15,9 @@
 === src/modules/notifications/__tests__/templates.test.ts ===
  Test Files  1 passed (1)
       Tests  4 passed (4)
+=== src/modules/support/__tests__/staff-conversation-model.test.ts ===
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
 === src/lib/__tests__/fiscal-notice.test.ts ===
  Test Files  1 passed (1)
       Tests  4 passed (4)
@@ -24,6 +30,6 @@
 === src/modules/payments/__tests__/payment-reminder.test.ts ===
  Test Files  1 passed (1)
       Tests  15 passed (15)
-=== config/__tests__/admin-action-impact.test.ts ===  (rodada de cf054e2 → correção N-1/N-8: 38 testes)
+=== config/__tests__/admin-action-impact.test.ts ===
  Test Files  1 passed (1)
       Tests  38 passed (38)

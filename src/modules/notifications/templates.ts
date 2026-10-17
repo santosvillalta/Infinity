@@ -19,30 +19,38 @@ const SUPPORT_FOOTER = "Infinity Technology — este é um aviso automático sob
 export const supportTemplates = {
   support_case_created: (c: CaseCtx) => renderEmail({
     subject: `Recebemos seu atendimento #${c.number}`, title: `Atendimento #${c.number} recebido`, brand: c.brand, footer: SUPPORT_FOOTER,
-    paragraphs: [`Recebemos sua mensagem sobre ${about(c)}.`, "A equipe Infinity responde pela sua conta — você recebe um aviso por e-mail quando houver resposta."],
+    paragraphs: [`Recebemos sua mensagem sobre ${about(c)}.`, "A equipe Infinity responde pela sua conta — você recebe um aviso por e-mail quando houver resposta.",
+      "Você não precisa fazer nada agora. Se quiser acrescentar alguma informação, escreva na mesma conversa, pela sua conta."],
     cta: { label: "Acompanhar atendimento", href: c.link } }),
   support_reply: (c: CaseCtx & { resolved: boolean }) => renderEmail({
     subject: `Nova resposta no atendimento #${c.number}`, title: "A equipe Infinity respondeu", brand: c.brand, footer: SUPPORT_FOOTER,
     paragraphs: [`Há uma nova resposta no seu atendimento sobre ${about(c)}.`,
-      c.resolved ? "A equipe também marcou o atendimento como resolvido. Se ainda precisar de ajuda, é só responder pela sua conta." : "Leia a resposta e continue a conversa pela sua conta."],
+      c.resolved ? "A equipe também marcou o atendimento como resolvido. Se ainda precisar de ajuda, é só responder pela sua conta." : "Leia a resposta e continue a conversa pela sua conta.",
+      "Por segurança, o texto da resposta não vai por e-mail: ele fica na sua conta."],
     cta: { label: "Ver resposta", href: c.link } }),
   support_case_resolved: (c: CaseCtx) => renderEmail({
     subject: `Atendimento #${c.number} resolvido`, title: `Atendimento #${c.number} resolvido`, brand: c.brand, footer: SUPPORT_FOOTER,
-    paragraphs: [`Seu atendimento sobre ${about(c)} foi marcado como resolvido.`, "Se ainda precisar de ajuda, responda pela sua conta: o atendimento é reaberto."],
+    paragraphs: [`Seu atendimento sobre ${about(c)} foi marcado como resolvido.`, "Se ainda precisar de ajuda, responda pela sua conta: o atendimento é reaberto.",
+      "Se o problema voltar ou algo ficou sem resposta, responda na mesma conversa: o atendimento é reaberto e a equipe volta a ver."],
     cta: { label: "Ver atendimento", href: c.link } }),
 } as const;
 /**
  * "Falar com o cliente" — aviso da conversa INICIADA PELA LOJA. NUNCA leva o texto da mensagem (mesmo motivo do R-111/C1: um
  * e-mail digitado errado não entrega o conteúdo); só o vínculo e o link, que pede a conta ou o código (`viaCode`).
  */
-export function staffConversationEmail(c: { kind: "quote" | "order"; number: string; link: string; viaCode: boolean }): RenderedEmail {
+export function staffConversationEmail(c: { kind: "quote" | "order"; number: string; link: string; viaCode: boolean; brand?: EmailBrand }): RenderedEmail {
   const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : `o seu pedido nº ${c.number}`;
   const body = c.kind === "quote"
     ? `A equipe que está preparando o seu orçamento nº ${c.number} precisa de mais algumas informações. Toque para ver a mensagem e responder.`
     : `A equipe da Infinity enviou uma mensagem sobre o seu pedido nº ${c.number}. Toque para ver a mensagem e responder.`;
   return renderEmail({
-    subject: `Mensagem da equipe sobre ${what}`, title: "Você tem uma mensagem da equipe Infinity",
-    paragraphs: [body, ...(c.viaCode ? ["Para proteger seus dados, a página pede um código que enviamos para este e-mail."] : [])],
+    subject: `Mensagem da equipe sobre ${what}`, title: "Você tem uma mensagem da equipe Infinity", brand: c.brand,
+    blocks: [
+      { kind: "p", text: body },
+      { kind: "p", text: [{ b: "Por que você recebeu este e-mail?" }, ` A equipe da Infinity iniciou uma conversa sobre ${what}. Por segurança, a mensagem não vai neste e-mail: ela fica no site, na página que o botão abre.`] },
+      ...(c.viaCode ? [{ kind: "p", text: "Para proteger seus dados, a página pede um código que enviamos para este e-mail." } as const] : []),
+      { kind: "p", text: [{ b: "Se você não esperava esta mensagem," }, " não clique no botão: acesse o site digitando o endereço no navegador e entre pela sua conta. A Infinity nunca pede sua senha nem dados de cartão por e-mail."] },
+    ],
     cta: { label: "Ver a mensagem", href: c.link },
     footer: "Infinity Technology — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.",
   });

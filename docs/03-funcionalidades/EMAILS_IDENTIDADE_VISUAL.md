@@ -4,7 +4,7 @@
 
 > Pedido do dono (15/10/2026). Este documento foi escrito **antes** do código (regra do `CLAUDE.md`): a mudança passa por
 > TODOS os e-mails da loja, inclusive o código de acesso (acesso), os avisos de pedido/pagamento/estorno (dinheiro e pedido) e
-> o orçamento. **Não muda o que cada e-mail diz nem quando ele sai** — só a apresentação.
+> o orçamento. **Não muda quando cada e-mail sai** — a apresentação é nova e, desde 16/10, **o texto de cada e-mail também ganhou explicações** (pedido do dono; ver §10).
 
 ## 1. Problema
 Hoje há dois estilos: o `renderEmail` (atendimento: cinza/preto simples) e HTML cru nos demais (`<p>`, `<ul>`, sem marca, sem
@@ -181,3 +181,57 @@ quando WhatsApp/e-mail de Empresa mudarem estar em produção (PR dos alertas de
 ## 9. Capturas para o "sim" do dono
 `coordenacao\capturas\emails\` — cada e-mail, computador e celular, claro e escuro, com `LEIA-ME.md`. O "sim" do dono é
 exigido antes do merge (a mudança é visual).
+
+## 10. Textos explicativos (pedido do dono, 16/10/2026) — **substitui a frase "não muda o que cada e-mail diz"**
+Palavras do dono: "os e-mails têm que ter mais explicações dentro deles, está muito seco, caso o cliente não tenha entendido algo, vai
+ficar complicado" e "tem que avisar que saiu para entrega, e o código de rastreio tem que ter um indicativo de onde ele vai usar esse
+código". O **quando sai** continua igual (gatilhos, idempotência, auditoria); o **que diz** agora segue uma regra única: cada e-mail
+responde **o que aconteceu**, **o que acontece agora (e em quanto tempo)**, **se o cliente precisa fazer algo**, **onde ver o pedido**
+(o botão "Ver pedido", que usa a mesma regra de acesso do R-87: pedido da conta → página do pedido na conta; sem conta → "Meus
+pedidos" com o número e o código por e-mail — **nunca um link que dispense o código**) e **onde pedir ajuda** (a página de Atendimento
+do site; o WhatsApp e o e-mail de Empresa ficam só no rodapé, e **nunca** nos e-mails de estorno, reembolso, cancelamento, códigos,
+segurança da conta e "Falar com o cliente").
+
+Onde mora o texto: `src/modules/notifications/email-copy.ts` (os seis avisos do pedido), `notifications.service.ts` (código, segurança,
+pós-venda, devolução, reembolso, lembrete), `templates.ts` (atendimento e "Falar com o cliente"), `quote-notice.ts` (orçamento).
+
+### 10.1 O que o e-mail 03 mudou
+"Pedido enviado" virou **"Pedido N enviado: está a caminho"**: diz que o pedido saiu da loja e está a caminho, por qual transportadora (a
+gravada na Expedição), mostra o **código de rastreio** e explica **o que é e onde usar** (site ou aplicativo da transportadora; no caso
+dos Correios, o site `rastreamento.correios.com.br`, escrito como **texto**, nunca como link), que o código pode levar algumas horas para
+aparecer, o prazo de entrega informado na compra e que **outro e-mail chega quando a nossa equipe confirmar a entrega**. O 04 ("entregue")
+só sai quando a loja marca o pedido como entregue — e agora diz isso, o que fazer se não recebeu ou veio com problema e o **direito de
+arrependimento** (7 dias, pelo site, também sem conta).
+
+### 10.2 Cada promessa tem origem no código (nada inventado)
+| E-mail | Promessa no texto | De onde vem |
+|---|---|---|
+| 01 recebido, lembrete | itens separados por **30 minutos** | `checkoutConfig.reservationTtlMinutes` (`config/checkout.ts`); o texto lê o config |
+| 01, lembrete | se o prazo passar, os itens **voltam para a venda**; se pagar depois, a loja confere o estoque e **fala com o cliente** antes de enviar | `expireReservations` só libera a reserva (o pedido não é cancelado); pagamento tardio realoca ou abre exceção visível (R-37/R-40), e a página diz "vamos falar com você antes do envio" |
+| 01 | pagar com o Mercado Pago (cartão ou Pix), na página do Mercado Pago; a loja não recebe dados de cartão | `checkout-pro-box.tsx`, `CHECKOUT_PRO.md` |
+| 02 | "O envio é feito em até **N dias úteis**" | o maior `leadTimeDays` dos itens, ou `shipping.default_lead_time_days` — a **mesma regra** da página do produto ("Envio em até N dias úteis"); sem prazo → a frase some (nenhum número chutado). Hoje o padrão da loja é PROVISÓRIO no seed: o dono confirma |
+| 02, 03 | "você recebe outro e-mail, com o código de rastreio" | `changeOrderStatus(shipped)` → `order_shipped` com a expedição gravada |
+| 03 | transportadora e serviço; código de rastreio | `Shipment.provider/serviceName/trackingCode` (digitados na Expedição; escapados; sem código → "ainda não foi informado") |
+| 03 | **Correios → `rastreamento.correios.com.br`** | **Não existe no código**: `TRACKING_LINKS` e `trackingUrlHosts` estão vazios de propósito (Etapa 25: nenhuma URL de transportadora é "chutada"). Vai só como TEXTO, por pedido da coordenação; o Revisor/dono confirmam. Outra transportadora → o nome + "site ou aplicativo da transportadora" |
+| 03 | prazo de entrega "até N dias úteis depois do envio" | `order.shippingSelected.etaDays` (a cotação escolhida na compra), como o `deadlineText` da conta |
+| 03, 04 | "outro e-mail quando a equipe confirmar a entrega" / "este aviso sai quando a equipe marca como entregue" | `autoDeliverOrderFromTracking: false` (`config/logistics.ts`): a entrega é confirmação **manual**; `changeOrderStatus(delivered)` → `order_delivered` |
+| 04 | arrependimento: **7 dias** a partir do recebimento (CDC art. 49), pelo site, **também sem conta**; não enviar o produto antes das instruções; frete de volta da loja; valor integral quando o produto voltar | `afterSalesConfig.withdrawalDays` (o texto lê o config); R-87 ("Cancelamento, troca e devolução" na página do pedido sem conta); `afterSalesNextStep` ("Não envie o produto antes disso"); `WITHDRAWAL_HINT*` (frete de volta da loja) e R-103/F=2 (estorno quando o produto voltar) |
+| 05 cancelado, 06 estornado, reembolso | o valor volta pelo **mesmo meio**; o prazo na fatura/extrato **depende do banco ou operadora** (nenhum número de dias); nada foi cobrado se não pagou; os itens voltam para a venda | frases que já existiam + `cancelOrder` libera a reserva |
+| devolução, pós-venda | "o próximo passo é com você"; "você recebe um e-mail a cada mudança"; nada é cancelado/estornado/devolvido sem análise | `afterSalesNextStep`, `STATUS_PUBLIC`, e-mails por mudança de situação (`sendAfterSalesEmail`, `sendReturnEmail`) — **nenhum prazo** |
+| orçamento | "nada é cobrado ao aprovar": vira pedido e o pagamento é no pedido, pelo Mercado Pago, com o total à vista | `R-102_ORCAMENTO_VALORES_APOS_ACEITE.md` ("nada é cobrado sozinho… o cliente vê o total no pedido e no Mercado Pago antes de pagar") |
+| atendimento | a resposta não vai por e-mail; se o problema voltar, responder na mesma conversa reabre; **nenhum prazo de resposta** | `templates.ts` (nunca leva o texto da mensagem) e `config/support.ts` §26A.2 ("nada de prazo prometido") |
+| códigos, segurança da conta | "não compartilhe este código; a equipe nunca pede o seu código"; "a Infinity nunca pede a sua senha" | nenhum fluxo do sistema pede código ou senha ao cliente |
+| Falar com o cliente (#62) | a mensagem não vai no e-mail; "se você não esperava, acesse o site digitando o endereço" | `staffConversationEmail`; sem contatos de Empresa (M-3 do #62) |
+
+### 10.3 Cabeça de golpista (skill `infinity-security-review` §2.2)
+Nenhum e-mail ensina o cliente a confiar em link ou número que um atacante possa trocar: **links só do próprio site** (o endereço dos
+Correios é texto); **nenhum telefone ou WhatsApp no corpo** — só no rodapé, e fora dos e-mails sensíveis (R-121); o texto nunca pede
+senha, código nem dado de cartão e **nunca manda ligar**; os e-mails de código e de segurança dizem "não compartilhe este código" e "a
+Infinity nunca pede a sua senha"; o e-mail de "Falar com o cliente" (iniciado pela equipe, o mais parecido com golpe) orienta a **não
+clicar se não esperava** e a entrar pelo site. Nome de transportadora, código e serviço (digitados no painel) vão **escapados**. Os
+testes (`email-texts.test.ts`) travam tudo isso.
+
+### 10.4 Testes e capturas
+`src/modules/notifications/__tests__/email-texts.test.ts` — frases-chave por e-mail e as travas acima (os números vêm do config: se o
+config mudar, o texto muda); falhava antes (`docs/evidence/emails-identidade/before-textos.log`). Capturas: **todas** regravadas no SHA
+final, com o antes × depois do texto de cada e-mail no `LEIA-ME` da pasta de capturas.

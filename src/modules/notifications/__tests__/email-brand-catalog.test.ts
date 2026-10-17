@@ -46,8 +46,8 @@ describe("pedido: os seis avisos", () => {
   const KINDS: [OrderEmailKind, string, string][] = [
     ["order_placed", "Pedido 1042 recebido", "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio."],
     ["payment_approved", "Pagamento do pedido 1042 aprovado", "Seu pagamento foi aprovado. Já vamos preparar o envio."],
-    ["order_shipped", "Pedido 1042 enviado", "Seu pedido foi enviado. Código de rastreio: BR123456789."],
-    ["order_delivered", "Pedido 1042 entregue", "Seu pedido foi entregue. Qualquer dúvida, é só responder este e-mail."],
+    ["order_shipped", "Pedido 1042 enviado: está a caminho", "Seu pedido foi enviado e está a caminho."],   // textos explicativos (16/10): o assunto e a frase mudaram de propósito
+    ["order_delivered", "Pedido 1042 entregue", "Seu pedido foi entregue. Este aviso é enviado quando a nossa equipe marca o pedido como entregue."],
     ["order_cancelled", "Pedido 1042 cancelado", "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio."],
     ["order_refunded", "Pedido 1042 estornado", "O estorno do seu pedido foi processado pelo mesmo meio de pagamento."],
   ];
@@ -88,8 +88,10 @@ describe("pedido: os seis avisos", () => {
     const semWa = orderEmail("order_placed", order, { whatsappUrl: null, supportUrl: channels.supportUrl }, brand);
     expect(semWa.text).toContain(fiscalNotice.text({ whatsappUrl: null, supportUrl: channels.supportUrl }));
   });
-  it("sem rastreio no enviado: só 'Seu pedido foi enviado.'", () => {
-    expect(orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text).toContain("Seu pedido foi enviado.\n");
+  it("sem rastreio no enviado: diz que o código ainda não foi informado (e não inventa um)", () => {
+    const e = orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text;
+    expect(e).toContain("Seu pedido foi enviado e está a caminho.");
+    expect(e).toContain("O código de rastreio ainda não foi informado.");
   });
 });
 

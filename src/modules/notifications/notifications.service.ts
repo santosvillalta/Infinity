@@ -14,6 +14,7 @@ import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/mo
 import type { EmailSender } from "./ports/email-sender";
 import { buildBrand, renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type EmailSpec, type Inline, type RenderedEmail } from "./email-layout";
 import { loadEmailBrand } from "./email-brand";
+import { helpBlock, orderCopy } from "./email-copy";
 import { storeContact } from "@/modules/settings/store-contact";
 import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
@@ -35,7 +36,7 @@ export function getEmailSender(): EmailSender {
 const SUBJECTS: Record<OrderEmailKind, (n: string) => string> = {
   order_placed: (n) => `Pedido ${n} recebido`,
   payment_approved: (n) => `Pagamento do pedido ${n} aprovado`,
-  order_shipped: (n) => `Pedido ${n} enviado`,
+  order_shipped: (n) => `Pedido ${n} enviado: está a caminho`,
   order_delivered: (n) => `Pedido ${n} entregue`,
   order_cancelled: (n) => `Pedido ${n} cancelado`,
   order_refunded: (n) => `Pedido ${n} estornado`,
@@ -59,23 +60,23 @@ export function fiscalInline({ whatsappUrl, supportUrl }: { whatsappUrl: string 
  * `@/lib/fiscal-notice`) com os canais configurados — WhatsApp só se houver número. Itens: o que já ia (quantidade, nome,
  * opção) e o total; nada interno. Exportado para teste (sem banco).
  */
-export function orderEmail(kind: OrderEmailKind, o: { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[]; tracking?: { code: string | null; provider: string } | null },
-  channels: { whatsappUrl: string | null; supportUrl: string }, brand?: EmailBrand): RenderedEmail {
-  const intro: Record<OrderEmailKind, string> = {
-    order_placed: "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio.",
-    payment_approved: "Seu pagamento foi aprovado. Já vamos preparar o envio.",
-    order_shipped: o.tracking?.code ? `Seu pedido foi enviado. Código de rastreio: ${o.tracking.code}.` : "Seu pedido foi enviado.",
-    order_delivered: "Seu pedido foi entregue. Qualquer dúvida, é só responder este e-mail.",
-    order_cancelled: "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio.",
-    order_refunded: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
-  };
+export type OrderEmailInput = { number: string; totalCents: number; items: { nameSnapshot: string; offerLabelSnapshot: string | null; quantity: number }[];
+  tracking?: { code: string | null; provider: string; service?: string | null } | null;
+  /** Prazo de entrega escolhido na compra (dias úteis depois do envio) e prazo de despacho — só entram no texto quando existem. */
+  etaDays?: number | null; dispatchDays?: number | null;
+  /** O botão do pedido (a mesma regra de acesso do R-87: conta → pedido na conta; sem conta → Meus pedidos + código). */
+  follow?: NonNullable<EmailSpec["cta"]> };
+export function orderEmail(kind: OrderEmailKind, o: OrderEmailInput, channels: { whatsappUrl: string | null; supportUrl: string }, brand?: EmailBrand): RenderedEmail {
+  const copy = orderCopy(kind, { tracking: o.tracking, etaDays: o.etaDays, dispatchDays: o.dispatchDays, supportUrl: channels.supportUrl });
   const subject = SUBJECTS[kind](o.number);
   const marca = brand ?? buildBrand({ whatsappUrl: channels.whatsappUrl });
   return renderEmail({ subject, title: subject, brand: NO_CONTACTS_KINDS.has(kind) ? withoutContacts(marca) : marca, blocks: [
-    { kind: "p", text: intro[kind] },
+    { kind: "p", text: copy.intro },
+    ...copy.before,
     { kind: "items", rows: o.items.map((i) => ({ name: i.nameSnapshot, option: i.offerLabelSnapshot, qty: i.quantity })), totals: [{ label: "Total", value: formatBRL(o.totalCents), strong: true }] },
     ...(kind === "order_placed" ? [{ kind: "note", text: fiscalInline(channels) } as const] : []),
-  ] });
+    ...copy.after,
+  ], cta: o.follow ? { ...o.follow, label: kind === "order_placed" ? "Ver pedido e pagar" : "Ver pedido" } : undefined });
 }
 
 /** Texto e HTML do aviso do pedido (assinatura antiga, usada em testes). */
@@ -84,17 +85,37 @@ export function orderEmailBody(kind: OrderEmailKind, o: Parameters<typeof orderE
   return { text, html };
 }
 
+/**
+ * Prazo de despacho do pedido, em dias úteis: o MAIOR entre os itens — o do produto ou o padrão da loja
+ * (`shipping.default_lead_time_days`), exatamente a regra da página do produto ("Envio em até N dias úteis"). Sem prazo → `null`
+ * (o e-mail não cita número nenhum). Só é lido para o aviso de pagamento aprovado.
+ */
+async function dispatchDaysFor(items: { productId: string }[]): Promise<number | null> {
+  try {
+    const ids = [...new Set(items.map((i) => i.productId))];
+    if (!ids.length) return null;
+    const [rows, fallback] = await Promise.all([db.product.findMany({ where: { id: { in: ids } }, select: { leadTimeDays: true } }), getSetting<number>("shipping.default_lead_time_days", 0)]);
+    const d = rows.map((r) => r.leadTimeDays ?? (fallback || null)).filter((x): x is number => typeof x === "number" && x > 0);
+    return d.length ? Math.max(...d) : null;
+  } catch { return null; }
+}
+
 /** Envia um aviso do pedido. Idempotente: registra em audit_logs e não repete o mesmo tipo. */
 export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
   const already = await db.auditLog.findFirst({ where: { entityType: "order", entityId: orderId, action: `email.sent.${kind}` } });
   if (already) return { sent: false, reason: "já enviado" };
-  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, totalCents: true, customerSnapshot: true, items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true } }, shipments: { select: { trackingCode: true, provider: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, totalCents: true, customerSnapshot: true, shippingSelected: true, ...FOLLOW_SELECT, items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true, productId: true } }, shipments: { select: { trackingCode: true, provider: true, serviceName: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
   if (!order) return { sent: false, reason: "pedido inexistente" };
   const to = (order.customerSnapshot as { email?: string }).email;
   if (!to) return { sent: false, reason: "sem e-mail" };
   // configurações fora do ar não calam o aviso: sai sem os contatos de Empresa (WhatsApp, e-mail), com a página de Atendimento (revisão do PR #35)
   const contact = await storeContact().catch(() => null);
-  const content = orderEmail(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items, tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider } : null },
+  const eta = (order.shippingSelected as { etaDays?: unknown } | null)?.etaDays;
+  const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const content = orderEmail(kind, { number: String(order.number), totalCents: order.totalCents, items: order.items,
+    tracking: order.shipments[0] ? { code: order.shipments[0].trackingCode, provider: order.shipments[0].provider, service: order.shipments[0].serviceName } : null,
+    etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" ? await dispatchDaysFor(order.items) : null,
+    follow: followUp(site, String(order.number), order) },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }, buildBrand(contact));
   const sender = getEmailSender();
   try {
@@ -118,9 +139,18 @@ export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minute
   const what = purpose === "login" ? "entrar na sua conta Infinity"
     : purpose === "quote_list" ? "ver seus orçamentos na Infinity"
     : purpose === "quote_access" ? `consultar o orçamento ${number ?? ""}`.trim() : `consultar o pedido ${number ?? ""}`.trim();
+  const uses = purpose === "login" ? "Com ele você entra na sua conta e acompanha seus pedidos."
+    : purpose === "quote_list" ? "Com ele você vê os seus orçamentos."
+    : purpose === "quote_access" ? `Com ele você vê o orçamento ${number ?? ""}, sem precisar criar conta.`.replace(" ,", ",")
+    : `Com ele você vê o pedido ${number ?? ""}, sem criar conta.`.replace(" ,", ",");
+  // sem leitura de Empresa (envio fora da resposta): a ajuda é só a página de Atendimento, endereço fixo do site
+  const support = `${env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}${SUPPORT_PAGE_PATH}`;
   return renderEmail({ subject: ACCESS_CODE_SUBJECT, title: ACCESS_CODE_SUBJECT, brand, blocks: [
     { kind: "p", text: `Seu código para ${what}:` }, { kind: "code", code },
-    { kind: "p", text: `Ele vale por ${minutes} minutos e só pode ser usado uma vez.` }, { kind: "p", text: "Se você não pediu este código, ignore este e-mail." }] });
+    { kind: "p", text: uses },
+    { kind: "p", text: `Digite o código na página onde você o pediu. Ele vale por ${minutes} minutos e só pode ser usado uma vez.` },
+    { kind: "p", text: "Não compartilhe este código com ninguém: a equipe da Infinity nunca pede o seu código." },
+    { kind: "p", text: "Se você não pediu este código, ignore este e-mail." }, helpBlock(support)] });
 }
 
 /**
@@ -163,7 +193,7 @@ export async function sendAfterSalesEmail(requestId: string) {
     const ns = afterSalesNextStep(r.type, { whatsappUrl: contact?.whatsappUrl ?? null, email: contact?.email ?? null, supportUrl: `${site}/institucional/contato` }, true, before);
     steps = [ns.next, ...(ns.photos ? [ns.photos] : [])];
   }
-  const mail = afterSalesEmail({ number: n, tipo, label: s.label, hint: s.hint, steps, follow, brand: await loadEmailBrand() });
+  const mail = afterSalesEmail({ number: n, tipo, label: s.label, hint: s.hint, steps, follow, brand: await loadEmailBrand(), supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();
   try {
     await sender.send({ to, ...mail });
@@ -182,11 +212,11 @@ export async function sendAfterSalesEmail(requestId: string) {
  */
 export type ReturnEmailEvent = "authorized" | "label_ready" | "received" | "resolved";
 export type RefundEmailEvent = "requested" | "completed";
-export const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: string }> = {
-  authorized: { subject: "devolução autorizada", body: "Sua devolução foi autorizada. O próximo passo é enviar o produto de volta — veja como na página do pedido." },
-  label_ready: { subject: "etiqueta de devolução disponível", body: "A etiqueta para enviar o produto de volta está disponível na página do pedido." },
-  received: { subject: "devolução recebida", body: "Recebemos o produto devolvido. Ele vai passar por análise; avisamos quando concluir." },
-  resolved: { subject: "análise da devolução concluída", body: "A análise do produto devolvido foi concluída. Se houver reembolso, você recebe outro aviso quando ele for processado." },
+export const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: string[] }> = {
+  authorized: { subject: "devolução autorizada", body: ["Sua devolução foi autorizada. O próximo passo é enviar o produto de volta — veja como na página do pedido.", "O próximo passo é com você: siga as instruções da página do pedido (botão abaixo) para embalar e postar o produto. Não envie nada antes de ler as instruções."] },
+  label_ready: { subject: "etiqueta de devolução disponível", body: ["A etiqueta para enviar o produto de volta está disponível na página do pedido.", "Siga as instruções da página do pedido para embalar e postar o produto de volta."] },
+  received: { subject: "devolução recebida", body: ["Recebemos o produto devolvido. Ele vai passar por análise; avisamos quando concluir.", "Você não precisa fazer nada agora. Se algo mudar, avisamos por e-mail quando a análise terminar."] },
+  resolved: { subject: "análise da devolução concluída", body: ["A análise do produto devolvido foi concluída. Se houver reembolso, você recebe outro aviso quando ele for processado.", "O resultado está na página do pedido (botão abaixo)."] },
 };
 
 /**
@@ -214,25 +244,28 @@ export function followUp(site: string, n: string, o: FollowOrder): NonNullable<E
 }
 
 /** Aviso do pedido que só leva uma frase e o "acompanhe" (devolução e reembolso). */
-export function orderNoticeEmail(i: { number: string; subject: string; body: string; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand }): RenderedEmail {
+export function orderNoticeEmail(i: { number: string; subject: string; body: string | string[]; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand; supportUrl?: string }): RenderedEmail {
   const subject = `Pedido ${i.number}: ${i.subject}`;
-  return renderEmail({ subject, title: subject, brand: i.brand, blocks: [{ kind: "p", text: i.body }], cta: i.follow });
+  const paragraphs = (Array.isArray(i.body) ? i.body : [i.body]).map((text): EmailBlock => ({ kind: "p", text }));
+  return renderEmail({ subject, title: subject, brand: i.brand, blocks: [...paragraphs, ...(i.supportUrl ? [helpBlock(i.supportUrl)] : [])], cta: i.follow });
 }
 
 /** Pós-venda (cancelamento/devolução solicitados e mudanças de situação). Exportado para teste (sem banco). */
-export function afterSalesEmail(i: { number: string; tipo: string; label: string; hint: string; steps: string[]; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand }): RenderedEmail {
+export function afterSalesEmail(i: { number: string; tipo: string; label: string; hint: string; steps: string[]; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand; supportUrl?: string }): RenderedEmail {
   return renderEmail({ subject: `Pedido ${i.number}: ${i.tipo.toLowerCase()} — ${i.label.toLowerCase()}`, title: `Pedido ${i.number} — ${i.tipo.toLowerCase()}`, brand: i.brand, blocks: [
     { kind: "p", text: [{ b: `${i.label}.` }, ` ${i.hint}`] },
     ...i.steps.map((x): EmailBlock => ({ kind: "p", text: x })),
-    { kind: "p", text: "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe." }], cta: i.follow });
+    { kind: "p", text: "Solicitar não altera o pedido sozinho: nada é cancelado, estornado ou devolvido sem a análise da nossa equipe." },
+    { kind: "p", text: "Você recebe um e-mail a cada mudança nesta solicitação e pode acompanhar o andamento pelo botão abaixo." },
+    ...(i.supportUrl ? [helpBlock(i.supportUrl)] : [])], cta: i.follow });
 }
 
 /** `contacts: false` (e-mails do estorno — R-121): o rodapé sai só com a marca, sem o WhatsApp e o e-mail de Empresa. */
-async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string, order: FollowOrder, opts: { contacts?: boolean } = {}) {
+async function sendOnce(entityType: string, entityId: string, action: string, orderNumber: string, to: string | undefined, subject: string, bodyText: string | string[], order: FollowOrder, opts: { contacts?: boolean } = {}) {
   if (await db.auditLog.findFirst({ where: { entityType, entityId, action } })) return { sent: false, reason: "já enviado" };
   if (!to) return { sent: false, reason: "sem e-mail" };
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts) });
+  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts), supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();
   try {
     await sender.send({ to, ...mail });
@@ -256,8 +289,8 @@ export function refundNotice(event: RefundEmailEvent, amountCents: number) {
   return {
     subject: event === "requested" ? "reembolso iniciado" : "reembolso concluído",
     body: event === "requested"
-      ? `Iniciamos um reembolso de ${formatBRL(amountCents)} pelo mesmo meio de pagamento. Avisamos quando for concluído.`
-      : `O reembolso de ${formatBRL(amountCents)} foi concluído pelo mesmo meio de pagamento. O prazo para aparecer no extrato depende do seu banco ou operadora.`,
+      ? [`Iniciamos um reembolso de ${formatBRL(amountCents)} pelo mesmo meio de pagamento. Avisamos quando for concluído.`, "Você não precisa fazer nada: avisamos por e-mail quando ele for concluído."]
+      : [`O reembolso de ${formatBRL(amountCents)} foi concluído pelo mesmo meio de pagamento.`, "O prazo para aparecer na fatura ou no extrato depende do seu banco ou operadora. Se não aparecer, fale com a gente pela página de Atendimento, informando o número do pedido."],
   };
 }
 
@@ -281,10 +314,11 @@ export function paymentReminderEmail(o: { number: string; name: string | null; e
   const url = o.inAccount ? `${o.site}/minha-conta/pedidos/${o.number}` : `${o.site}/meus-pedidos?numero=${o.number}`;
   const how = o.inAccount ? "Para pagar, abra o pedido na sua conta:" : "Para pagar, abra o link abaixo e informe o e-mail da compra; enviaremos um código para ele.";
   const paid = "Se você já pagou, não pague de novo: a confirmação pode levar alguns minutos e aparece na página do pedido.";
+  const late = "Se esse horário passar sem o pagamento, os itens voltam para a venda; se você pagar depois, conferimos se ainda temos tudo e, se faltar algum item, falamos com você antes de enviar.";
   const only = "Este é o único lembrete deste pedido.";
   const subject = `Pedido ${o.number}: falta só o pagamento`;
   return renderEmail({ subject, title: subject, brand: o.brand ?? buildBrand(null, o.site), blocks: [{ kind: "p", text: hello }, { kind: "p", text: when }],
-    cta: { label: "Pagar pedido", href: url, hint: how, textLine: `${how}\n${url}` }, after: `${paid} ${only}` });
+    cta: { label: "Pagar pedido", href: url, hint: how, textLine: `${how}\n${url}` }, after: `${late} ${paid} ${only}` });
 }
 
 /**
@@ -347,7 +381,7 @@ export async function sendQuoteNoticeEmail(quoteId: string, ev: { sentAt: Date; 
   }
   const storeName = await getSetting("store.name", "Infinity Technology").catch(() => "Infinity Technology");
   const number = String(q.number);
-  const content = quoteNoticeEmail({ number, validUntil: q.validUntil, updated: ev.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, number), storeName, brand: await loadEmailBrand() });
+  const content = quoteNoticeEmail({ number, validUntil: q.validUntil, updated: ev.updated, link: quoteNoticeLink(env.NEXT_PUBLIC_SITE_URL, number), storeName, brand: await loadEmailBrand(), supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
   const sender = getEmailSender();
   let r: Awaited<ReturnType<typeof sender.send>>;
   try {
@@ -367,14 +401,15 @@ export async function sendQuoteNoticeEmail(quoteId: string, ev: { sentAt: Date; 
 export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand?: EmailBrand): RenderedEmail {
   const ignore = "Se não foi você, ignore este e-mail — nada muda sem o código.";
   const paras: string[] = m.kind === "verify_email"
-    ? ["Use este código para confirmar seu e-mail e ativar sua conta:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez.`, ignore]
+    ? ["Use este código para confirmar seu e-mail e ativar sua conta:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez.`, "Depois de confirmar, sua conta fica ativa e você acompanha seus pedidos por ela.", "Não compartilhe este código com ninguém.", ignore]
     : m.kind === "password_reset"
-      ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
+      ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "Escolha uma senha que você não usa em outros sites. A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", "Não compartilhe este código com ninguém.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
       : m.kind === "signup_existing"
-        ? ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
-        : ["A senha da sua conta Infinity acabou de ser alterada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
+        ? ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se foi você mesmo que tentou, não precisa fazer nada: é só entrar com a sua conta.", "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
+        : ["A senha da sua conta Infinity acabou de ser alterada.", "Se foi você, não precisa fazer nada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
   const subject = SECURITY_SUBJECTS[m.kind];
-  return renderEmail({ subject, title: subject, brand, blocks: paras.map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }) });
+  const help = m.kind === "password_changed" ? [] : [helpBlock(`${site}${SUPPORT_PAGE_PATH}`)];     // a "senha alterada" já leva o link de Atendimento no próprio texto
+  return renderEmail({ subject, title: subject, brand, blocks: [...paras.map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }), ...help] });
 }
 
 /** Fora da resposta, como o código de acesso (ver acima): sem leitura de configurações antes do envio, sem contatos no rodapé. */
