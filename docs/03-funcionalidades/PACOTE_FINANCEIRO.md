@@ -204,3 +204,12 @@ continua no total da loja, do canal e da série. **Rollback:** como no §5 (reve
 **Evidência.** O teste do M1 (`finance-net-revenue`, "M1 (2ª revisão)") falha em `0fb95b2` (`revisao2-before.log`: o indicador
 filtrado dava 7475 = itens + frete; o card do produto, 4975) e passa depois (`revisao2-after.log`, com as suítes de Financeiro,
 Análises, Insights, IA e kit). Fragmento único: `src/modules/finance/product-revenue.ts` (`productRevenueSql`).
+
+## 11. Conferência final do PR #77 (head `e7de363`, comentário 6232892140) — o que muda (desenho ANTES do código)
+
+| Achado | Decisão |
+|---|---|
+| **N-1** com filtro de produto ou categoria, o **gráfico** por dia/semana da Visão Geral (`series()` em `business-overview.service.ts`) ainda somava a receita com o frete cobrado e o lucro com o frete pago descontado: na mesma tela, o card dava 4975 e o gráfico 7475 | As colunas de dinheiro "com ou sem filtro" passam a morar junto do fragmento (`saleMoneyCols` em `product-revenue.ts`): com filtro, receita = `productRevenueSql()`, frete pago = 0 e lucro = receita do produto − custo − tarifas − imposto (como o `moneyByProduct`); sem filtro, as colunas da view (resultado da loja, com o frete), como antes. Usadas por `totals()`, `getMetricDrill()` **e** `series()` (receita, lucro e a divisão site × Mercado Livre do gráfico). Teste: com filtro de produto, a soma do gráfico (receita, lucro e divisão por canal) = o card; sem filtro, segue o `stage26a-overview`. |
+
+**Cenários de falha.** Linha sem custo: o lucro do dia fica "desconhecido" (nunca zero), como antes. Sem filtro: nada muda.
+**Impacto.** Só leitura (Visão Geral filtrada por produto ou categoria). **Rollback:** reverter o commit (sem migration).

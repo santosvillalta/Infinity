@@ -33,6 +33,7 @@ import * as Q from "@/modules/quotes/quotes.service";
 import * as Imp from "@/modules/imports/imports.service";
 import { moneyByProduct } from "@/modules/analytics/analytics.service";
 import { getMetricDrill, periodTotals } from "@/modules/insights/insights.service";
+import { getBusinessOverview } from "@/modules/insights/business-overview.service";
 import type { PaymentGateway, ProviderRefund, RefundResult } from "@/modules/payments/ports/payment-gateway";
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000001f1", email: "pf@x", name: "Admin PF", roles: ["admin"], permissions: [...roles.admin] };
@@ -400,5 +401,21 @@ describe("revisão do PR #77 — rateio exato de verdade, por produto sem o fret
     expect(d.rows.find((x) => x.orderRef === o.orderId)).toMatchObject({ revenueCents: 4975, shippingCostCents: 0 });
     // sem filtro de produto, o total da loja segue com o frete cobrado e o pago
     expect(await periodTotals(range, "all")).toMatchObject({ revenueCents: 7475, shippingCostCents: 1800 });
+  });
+
+  it("N-1 (conferência final): com filtro de PRODUTO, a soma do GRÁFICO da Visão Geral = o card (receita, lucro e canal) — itens, sem frete", async () => {
+    const o = await pedido("pf.n1@exemplo.com", [{ offerId: off100, qty: 1 }]);   // R$ 49,75 + frete R$ 25,00; custo R$ 10,00
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    const dia = o.periodo.from.toISOString().slice(0, 10);
+    const v = await getBusinessOverview(admin, { periodo: "personalizado", de: dia, ate: dia, produto: pix });
+    const card = v.totals!.current;
+    const pts = v.charts!.current;
+    expect(card.revenueCents).toBe(4975);
+    expect(pts.reduce((s, x) => s + x.revenueCents, 0)).toBe(card.revenueCents);
+    expect(pts.reduce((s, x) => s + (x.profitCents ?? 0), 0)).toBe(card.profitCents);
+    expect(v.charts!.channels).toMatchObject({ site: 4975, ml: 0 });
+    // sem filtro, o gráfico segue o resultado da loja (com o frete): a mesma soma do card da loja
+    const loja = await getBusinessOverview(admin, { periodo: "personalizado", de: dia, ate: dia });
+    expect(loja.charts!.current.reduce((s, x) => s + x.revenueCents, 0)).toBe(loja.totals!.current.revenueCents);
   });
 });
