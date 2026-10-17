@@ -114,6 +114,9 @@ margem      = lucro ÷ faturamento        (custo de produto ausente → custo, l
   `20260917180001_domain_rules` e apaga a linha da migration em `_prisma_migrations`. **Ordem:** primeiro o código, depois o
   script (o código antigo funciona com as views novas; o código novo não funciona com as antigas). Nenhum dado é apagado ou
   reescrito. Ensaio num banco `_test` descartável: `docs/evidence/pacote-financeiro/rollback.log`.
+- **Ordem com os rollbacks de dinheiro mais antigos (§12):** as views novas leem a evidência do R-38 (`payment_refunded_out`,
+  `payment_refund_exposure`, `orders.settled_payment_id`). Para descer o R-38 até a 20261012 ou antes, este rollback vem
+  **primeiro**; o da 20261012 recusa, sem mudar nada, enquanto a 20261028190000 estiver aplicada. Nunca `CASCADE`.
 
 ## 6. Testes (escritos antes do código; falham na `main` `708181d`)
 
