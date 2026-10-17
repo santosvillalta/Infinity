@@ -38,10 +38,13 @@ export const supportTemplates = {
  * "Falar com o cliente" — aviso da conversa INICIADA PELA LOJA. NUNCA leva o texto da mensagem (mesmo motivo do R-111/C1: um
  * e-mail digitado errado não entrega o conteúdo); só o vínculo e o link, que pede a conta ou o código (`viaCode`).
  */
-export function staffConversationEmail(c: { kind: "quote" | "order"; number: string; link: string; viaCode: boolean; brand?: EmailBrand }): RenderedEmail {
-  const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : `o seu pedido nº ${c.number}`;
+export function staffConversationEmail(c: { kind: "quote" | "order" | "after_sales"; number: string; link: string; viaCode: boolean; afterSalesType?: "cancel" | "return"; brand?: EmailBrand }): RenderedEmail {
+  // parte 2: a solicitação de pós-venda (`number` = o pedido dela) — sem o texto da conversa, como as outras variantes
+  const sol = `a sua solicitação de ${c.afterSalesType === "cancel" ? "cancelamento" : "devolução"} do pedido nº ${c.number}`;
+  const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : c.kind === "after_sales" ? sol : `o seu pedido nº ${c.number}`;
   const body = c.kind === "quote"
     ? `A equipe que está preparando o seu orçamento nº ${c.number} precisa de mais algumas informações. Toque para ver a mensagem e responder.`
+    : c.kind === "after_sales" ? `A equipe da Infinity enviou uma mensagem sobre ${sol}. Toque para ver a mensagem e responder.`
     : `A equipe da Infinity enviou uma mensagem sobre o seu pedido nº ${c.number}. Toque para ver a mensagem e responder.`;
   return renderEmail({
     subject: `Mensagem da equipe sobre ${what}`, title: "Você tem uma mensagem da equipe Infinity", brand: c.brand,
@@ -50,6 +53,8 @@ export function staffConversationEmail(c: { kind: "quote" | "order"; number: str
       { kind: "p", text: [{ b: "Por que você recebeu este e-mail?" }, ` A equipe da Infinity iniciou uma conversa sobre ${what}. Por segurança, a mensagem não vai neste e-mail: ela fica no site, na página que o botão abre.`] },
       ...(c.viaCode ? [{ kind: "p", text: "Para proteger seus dados, a página pede um código que enviamos para este e-mail." } as const] : []),
       { kind: "p", text: [{ b: "Se você não esperava esta mensagem," }, " não clique no botão: acesse o site digitando o endereço no navegador e entre pela sua conta. A Infinity nunca pede sua senha nem dados de cartão por e-mail."] },
+      // M-1 da revisão do PR #79: a conversa da solicitação é o canal natural do estorno — o e-mail diz o que a Infinity NÃO faz nele
+      ...(c.kind === "after_sales" ? [{ kind: "p", text: "Se o assunto for estorno: o estorno volta pelo mesmo meio de pagamento da compra, e a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar." } as const] : []),
     ],
     cta: { label: "Ver a mensagem", href: c.link },
     footer: "Infinity Technology — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.",
