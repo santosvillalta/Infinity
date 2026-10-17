@@ -374,7 +374,8 @@ Duas MÉDIAS (A-1, A-2) e baixas. Ordem: este desenho → testes que falham ante
 | A-4, A-5, A-7 | Nos vizinhos: A-4 no #70 (texto do alerta por propósito); A-5 e A-7 no #72 (§3.4 da `APP_ENCRYPTION_KEY`; o B-9 num só risco). |
 
 **Cenários de falha.** Clique duplo com senha + código: só um envio gasta o código. Senha trocada entre a conferência e a
-transação: recusado ("entre de novo"). Senha certa e código errado: erro da sessão, nada gasto. Cinco erros: a sessão cai. Sessão
+transação: recusado como erro da sessão ("senha ou código de recuperação incorreto"; a troca da própria senha também encerra a
+sessão, então o próximo envio já pede para entrar de novo). Senha certa e código errado: erro da sessão, nada gasto. Cinco erros: a sessão cai. Sessão
 roubada sem a senha: o código de recuperação não serve; o código do aplicativo, ela não tem.
 
 **Impacto.** Quem perdeu o celular digita a senha junto do 2º código de recuperação (mais uma caixa no formulário). Sem migration.
