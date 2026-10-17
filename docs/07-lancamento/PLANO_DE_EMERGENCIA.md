@@ -386,3 +386,25 @@ sessões encerradas só obrigam a entrar de novo.
 
 **Impacto.** Reativar pelo servidor uma conta desativada no incidente pede, antes, o `ops:admin-reset-2fa`. **Rollback:** reverter o
 código; nada no banco muda.
+
+## 13. 5ª revisão do PR #72 (head `23573f9`, comentário 6232018772) — desenho ANTES do código
+
+Uma MÉDIA (M5-1) e baixas. Já feitas no `f07f8b5` (§12): B5-2 (a reativação pelo servidor exige senha e 2FA novos), B5-6 (motivo do
+§3.4) e B5-8 (B-9 num risco só). Ordem: este desenho → testes que falham antes (`tests/db/emergency-review6.test.ts`,
+`docs/evidence/plano-de-emergencia/revisao6-before.log`) → código → depois.
+
+| Achado | Decisão (coordenação: corrigir, não aceitar como residual) |
+|---|---|
+| **M5-1** "fantasma no restore": a seleção travada pega as contas ativas da FOTO do início do comando; uma conta criada ou reativada por uma requisição que já tinha gravado e ainda não confirmado sobrevive ao restore | O `restore-owner` abre com `LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`: toda gravação em `users` (criar, reativar, mudar senha) que já começou termina **antes** — e a seleção, feita depois, enxerga e desativa a conta —, e toda gravação que chega depois espera o fim do restore (e o escritor, reconferido sob trava, encontra a própria conta desativada e é recusado). Quando a ordem das travas cruza (o escritor travou a própria conta e o restore travou a tabela), o Postgres desfaz um dos dois inteiro (`40P01`): se for o restore, rode de novo (§3.0). No fim, o comando relê e imprime as contas ativas além do dono (deve ser nenhuma). Testes com o **escritor primeiro**: "Criar usuário" e "Reativar" seguros no meio da gravação (sem confirmar) enquanto o restore começa. |
+| **B5-1** "Desativar" de novo uma conta já desativada pelo servidor apagava a marca da guarda do M4-3 | Desativar uma conta já desativada (ou reativar uma já ativa) pela tela é recusado ("nada a mudar"), sem auditoria nova: a última desativação continua sendo a do servidor. |
+| **B5-9** `--confirmar` pulava a confirmação no terminal também em produção | `--confirmar` só vale com banco `_test` (ensaio); em produção, só no terminal interativo. |
+| **B5-5** frases falsas | "a única conta ativa é a do dono" passa a ser verdade (M5-1) e diz o caso do impasse; §4 "todas as outras contas"; §11 sem "o restore grava por cima"; o cabeçalho do comando diz que os 15 minutos são instrução. |
+| **B5-7** o teste do r82 não barrava `??=`, `||=`, `&&=`, `Reflect.set(ctx` e `Object.defineProperty(ctx` | Barrados também. |
+| B5-3, B5-4, B5-10, I-1 | **R-128**: a sessão do ator lida sem trava (pequeno com a ordem B4-7); impasse escritor × restore (fecha no lado seguro, "rode de novo"); testes de `setUserRoles`/`resetUserMfa` durante o restore; `Actor.sessionId` opcional. |
+
+**Cenários de falha.** Escritor grava antes do restore e confirma no meio: o restore espera a trava da tabela e o desativa. Escritor
+chega depois: espera o restore e é recusado (conta desativada). Ordem cruzada: impasse, um dos dois é desfeito inteiro. Restore
+rodado com o app parado (o recomendado): nenhuma gravação em voo, nada disso acontece.
+
+**Impacto.** Durante o restore (frações de segundo), toda gravação em `users` espera — inclusive o "último acesso" de um login.
+**Rollback:** reverter o código; nada a desfazer no banco.

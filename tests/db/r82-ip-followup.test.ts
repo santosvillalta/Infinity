@@ -69,6 +69,9 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     // 4ª revisão do #72 (B4-3): nem por propriedade, nem por Object.assign, nem apagando um campo
     expect(body).not.toMatch(/\bctx(\.\w+|\[[^\]]+\])\s*=[^=>]/);
     expect(body).not.toMatch(/Object\.assign\(\s*ctx\b|\bdelete\s+ctx\b/);
+    // 5ª revisão do #72 (B5-7): nem por atribuição lógica, nem por Reflect/defineProperty
+    expect(body).not.toMatch(/\bctx(\.\w+|\[[^\]]+\])\s*(\?\?|\|\||&&)=/);
+    expect(body).not.toMatch(/Reflect\.(set|defineProperty|deleteProperty)\(\s*ctx\b|Object\.defineProperty\(\s*ctx\b/);
     for (const src of [action, begin, code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"))])
       expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);              // nada montado à mão
   });
