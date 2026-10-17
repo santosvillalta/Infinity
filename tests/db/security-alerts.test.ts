@@ -178,6 +178,23 @@ describe("dados da Empresa e papéis", () => {
     expect(m.text + m.html).not.toMatch(/11911112222|21933334444/);
   });
 
+  it("rodapé do alerta SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados, o número novo não aparece inteiro nem como link", async () => {
+    const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
+    for (const [key, value] of [["store.whatsapp_number", "21933334444"], ["store.email", "contato@r121alerta.exemplo.com"]] as const) {
+      await db.setting.upsert({ where: { key }, update: { value: value as never }, create: { key, value: value as never, type: "string", group: "store", label: key } });
+    }
+    try {
+      await audit("setting.updated", min(-1), { actorId: admin.id, entityType: "setting", entityId: "store.whatsapp_number", before: { value: "11911112222" }, after: { value: "21933334444" } });
+      await fails(6, min(-1));
+      await scanSecurityAlerts(NOW);
+      expect(sent.length).toBeGreaterThanOrEqual(2);                         // o de Empresa e o de login errado
+      for (const m of sent) {
+        expect(m.text + m.html, m.subject).not.toMatch(/wa\.me|mailto:|21933334444|\(21\) 93333-4444|contato@r121alerta/);
+        expect(m.text, m.subject).not.toMatch(/WhatsApp: https|E-mail: contato/);
+      }
+    } finally { await db.setting.deleteMany({ where: { key: { in: ["store.whatsapp_number", "store.email"] } } }); }
+  });
+
   it("troca do E-MAIL DE AVISOS: o alerta vai ao e-mail NOVO e ao ANTERIOR (quem tomou o painel não cala o aviso)", async () => {
     const admin = await db.user.create({ data: { email: "admin@exemplo.com", passwordHash: "x", name: "Eduardo" } });
     await setOwner("invasor@mail.com");                                      // já é o destino atual

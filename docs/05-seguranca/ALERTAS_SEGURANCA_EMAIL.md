@@ -50,6 +50,12 @@ da janela entra no e-mail da janela seguinte.
   de atenção, Usuários, Dados da empresa) — link só do próprio site.
 - **NÃO leva:** senha, hash, token, código de acesso ou de 2FA, segredo, CPF/CNPJ, endereço completo, telefone/e-mail de cliente,
   conteúdo de mensagem, número de cartão, IP completo, user-agent cru, texto livre vindo de fora. Tudo escapado (layout único).
+- **Rodapé SEM os contatos de Empresa** (R-121, decisão do dono de 16/10, mesma regra dos e-mails do estorno e do código):
+  o layout único (#68) leva o WhatsApp e o e-mail de Empresa no rodapé dos e-mails de cliente, mas o alerta de "dados da Empresa
+  mudaram" **não pode imprimir o número ou o e-mail que alguém acabou de trocar** (nem como texto, nem como link `wa.me`/`mailto:`).
+  Por isso `renderAlertDelivery` carrega a marca com `loadEmailBrand({ contacts: false })` e `buildAlertEmail` ainda aplica
+  `withoutContacts` por dentro (defesa em profundidade: um chamador que passe a marca completa continua sem contatos). O rodapé
+  fica só com o nome da loja e o endereço do site.
 - Valores da Empresa: WhatsApp `(11) 9••••-5678`; e-mail `j***@dominio`; endereço só as 8 primeiras letras + "…".
 
 ## 4. Cenários de falha
@@ -89,7 +95,18 @@ da janela entra no e-mail da janela seguinte.
 - **Com deploy:** reverter o PR (sem migration; linhas de `notification_deliveries` já criadas ficam inertes — template
   desconhecido vira `entity_missing`, sem reenvio).
 
-## 7. Testes (escritos antes do código; 2ª rodada em 16/10: campo próprio e 2FA)
+## 6b. Junção com o #68 (layout único com textos) e o #61 (lembrete de pagamento) — 16/10
+O #70 nasceu empilhado no #68 e foi atualizado sobre o head `264a95f` (que já traz a `main` `708181d`, com o #61 e o #62).
+Pontos de contato resolvidos, todos aditivos: **jobs** — `payment-reminders` (`22_011`, #61) e `security-alerts` (`22_020`) lado a
+lado no `runner.ts` e no teste de jobs de `ops.test.ts`; **entregas** — `deliveries.service.ts` mantém o ramo "Falar com o
+cliente" do #62 (`staffTargetForCase`) e o `isAlertTemplate(...) ? renderAlertDelivery(...) : renderSupport(...)` dos alertas;
+**painel de impacto** — `store.company` do #68 (com `risk`) e `store.security_alerts` ficam como duas entradas separadas;
+**RISK_REGISTER** — R-122…R-124 (LOW) entram depois do R-121; contagem LOW 47 → 50; próximo livre **R-134**. O alerta usa
+`renderEmail` com blocos (sem o `extra` removido pelo #68). **Achado da junção** (corrigido neste PR, teste antes e depois em
+`docs/evidence/alertas-seguranca/before-rebase-contatos.log`): sem o ajuste do rodapé acima, o alerta herdaria os contatos de Empresa
+do layout novo e imprimiria o número trocado por inteiro.
+
+## 7. Testes (escritos antes do código; 2ª rodada em 16/10: campo próprio e 2FA; 3ª: rodapé sem contatos após a junção com o #68)
 Puros: cada regra (limiares exatos, janela, grupo), mascaramento (IP, e-mail, telefone, endereço), montagem do e-mail (tudo
 escapado, link só do site, sem dado proibido), destinatários (novo + anterior). Banco: varredura enfileira uma vez; repetir não
 duplica; throttle por janela e contagem acumulada; sem e-mail do dono nada sai; provedor fora ⇒ `failed` e a operação intacta;

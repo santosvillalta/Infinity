@@ -5,7 +5,7 @@
  */
 import { formatBRL } from "@/lib/money";
 import { alertConfig, type AlertKind } from "@config/security-alerts";
-import { renderEmail, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
+import { renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type RenderedEmail } from "@/modules/notifications/email-layout";
 import { accountOf, refundCents, type AuditRow } from "./alert-rules";
 import { deviceLabel, maskAccount, maskCompanyValue, maskIp } from "./mask";
 
@@ -133,6 +133,8 @@ export function buildAlertEmail(i: AlertEmailInput): RenderedEmail {
   if (i.previousDestination) blocks.push({ kind: "note", text: "Você recebe este aviso porque este era o e-mail de avisos da loja antes da mudança." });
   blocks.push({ kind: "note", text: `Este aviso é só informativo: nada foi bloqueado nem alterado por ele. ${IF_NOT_YOU[kind]}` });
   const cta = CTA[kind];
-  return renderEmail({ subject: SUBJECT[kind], title: TITLE[kind], brand: i.brand, blocks, cta: { label: cta.label, href: `${i.base.replace(/\/$/, "")}${cta.path}` },
+  // SEM os contatos de Empresa no rodapé (R-121, decisão do dono de 16/10): o alerta de "dados da Empresa mudaram" não pode
+  // imprimir o WhatsApp/e-mail que alguém acabou de trocar; o botão leva ao painel, e quem recebe é a própria loja
+  return renderEmail({ subject: SUBJECT[kind], title: TITLE[kind], brand: i.brand ? withoutContacts(i.brand) : undefined, blocks, cta: { label: cta.label, href: `${i.base.replace(/\/$/, "")}${cta.path}` },
     footer: "Infinity Technology — aviso automático de segurança para a loja." });
 }

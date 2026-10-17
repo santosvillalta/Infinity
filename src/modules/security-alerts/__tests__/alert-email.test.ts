@@ -193,6 +193,16 @@ describe("agrupado", () => {
     expect(e.html).toContain("Infinity");
     expect(e.html).toContain("prefers-color-scheme: dark");
   });
+  it("rodapé SEM os contatos de Empresa, mesmo que a marca recebida os traga (R-121): o alerta de Empresa não imprime o número novo", () => {
+    const brand = buildBrand({ name: "Infinity Technology", whatsappUrl: "https://wa.me/5521933334444", whatsappDigits: "21933334444", email: "contato@exemplo.com" }, BASE);
+    expect(brand.whatsappUrl && brand.email, "controle: a marca de teste TEM contatos").toBeTruthy();
+    for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as AlertKind[]) {
+      const events = [row(kind === "company_change" ? "setting.updated" : "auth.login.failed", 1, { entityId: kind === "company_change" ? "store.whatsapp_number" : null,
+        before: { value: "11911112222" }, after: { value: "21933334444", email: "dono@exemplo.com" } })];
+      const e = buildAlertEmail({ kind, events, total: 1, now: NOW, base: BASE, names, brand });
+      expect(e.html + e.text, kind).not.toMatch(/wa\.me|mailto:|21933334444|\(21\) 93333-4444|contato@exemplo\.com/);
+    }
+  });
   it("linha de auditoria com campos ausentes/estranhos nunca lança", () => {
     for (const kind of ["login_failures", "new_device", "refunds", "payment_anomaly", "role_change", "company_change", "mfa"] as AlertKind[]) {
       const weird = row(kind === "company_change" ? "setting.updated" : "auth.login.failed", 1, { before: "x" as never, after: 5 as never, ip: null, entityId: null, actorId: "inexistente" });

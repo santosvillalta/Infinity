@@ -19,3 +19,9 @@ Doc: [`ALERTAS_SEGURANCA_EMAIL.md`](../../05-seguranca/ALERTAS_SEGURANCA_EMAIL.m
 ## Também rodado
 - `typecheck` e `eslint` limpos. Fluxo real na tela (servidor local, conta de TESTE, banco de teste próprio): salvar → "Salvo", o selo vira "Ligado", a auditoria `setting.updated` grava antes/depois, esvaziar volta, e-mail inválido é recusado com mensagem; sem erro no console nem no servidor.
 - **Não rodado:** build de produção, E2E e CI completo (pedido da coordenação: PC sobrecarregado; o CI do PR roda).
+
+## Junção com o #68 (16/10/2026, sobre `264a95f`)
+| Arquivo | O que prova |
+|---|---|
+| `before-rebase-contatos.log` | ANTES: com WhatsApp e e-mail de Empresa configurados, o alerta (todos os 7 tipos) herdava o rodapé do layout novo e imprimia o número/e-mail — 2 testes novos falham (unitário e banco). |
+| `after-rebase.log` | DEPOIS: alertas (e-mail 17, regras 18, banco 19, campo Empresa 5), painel de impacto 39, lembrete de pagamento 16, R-121 4, atendimento/"Falar com o cliente" 18, orçamento 8, bloqueios de produção 15; `ops.test.ts` 15/17 (2 falhas só do Windows). typecheck e eslint limpos. |

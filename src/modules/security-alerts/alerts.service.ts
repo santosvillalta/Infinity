@@ -117,6 +117,6 @@ export async function renderAlertDelivery(template: string, auditId: string, eve
   if (old) { const p = previousDestinations(events, dest)[Number(old[1])]; if (!p) return { error: "no_recipient" }; to = p; previousDestination = true; }
   const ids = [...new Set(events.flatMap((e) => [e.actorId, e.action.startsWith("user.") || e.action.startsWith("auth.mfa.") ? e.entityId : null]).filter((x): x is string => !!x && UUID.test(x)))];
   const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
-  const mail = buildAlertEmail({ kind, events, total: events.length, now: anchor.createdAt, base, names: Object.fromEntries(users.map((u) => [u.id, u.name])), brand: await loadEmailBrand(), previousDestination });
+  const mail = buildAlertEmail({ kind, events, total: events.length, now: anchor.createdAt, base, names: Object.fromEntries(users.map((u) => [u.id, u.name])), brand: await loadEmailBrand({ contacts: false }), previousDestination });
   return { to, mail };
 }
