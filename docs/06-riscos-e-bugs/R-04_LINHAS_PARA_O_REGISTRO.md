@@ -1,7 +1,8 @@
 # Linhas prontas para o RISK_REGISTER — backup fora do PC (R-04)
 
-> A coordenação pediu (17/10/2026) para **não** mexer no `RISK_REGISTER.md` enquanto a fila de merges anda. Estas são as linhas
-> para aplicar quando o PR do backup for aberto. Números **reservados pela coordenação** para este pacote: **R-136** e **R-137**
+> **Aplicadas no `RISK_REGISTER.md` no PR do backup (17/10/2026, depois do merge do #77):** linha do R-04 atualizada, R-136 (MEDIUM) e
+> R-137 (LOW) na seção "Adicionados em 17/10/2026", contagem e bloco 131–140 (próximo livre: R-138). Este arquivo fica como a origem do
+> texto. Antes, a coordenação tinha pedido para **não** mexer no `RISK_REGISTER.md` enquanto a fila de merges andava. Números **reservados pela coordenação** para este pacote: **R-136** e **R-137**
 > (17/10/2026, revisão de `f4502d3`). Desenho: `docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md` (§10 = revisão independente; §11 =
 > 2ª conferência; §12 = 3ª conferência).
 
