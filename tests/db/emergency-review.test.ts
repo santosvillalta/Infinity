@@ -123,7 +123,7 @@ describe("resumo da auditoria (M-1, M-2, M-3, B-1, B-8)", () => {
     const dono = (await loadSessionUser(adminId))!;
     const since = new Date(Date.now() - 60_000);
     await updateSetting(dono, "store.whatsapp_number", "5511999990000");
-    const s = await securityAuditSummary({ since });
+    const s = await securityAuditSummary({ since, until: new Date(Date.now() + 60_000) });   // relógio do banco (Docker) × do Windows: folga no fim do período
     expect(s.recent.find((r) => r.action === "setting.updated")?.detail).toBe("campo: store.whatsapp_number");
   });
 
@@ -131,7 +131,7 @@ describe("resumo da auditoria (M-1, M-2, M-3, B-1, B-8)", () => {
     const dono = (await loadSessionUser(adminId))!;
     const since = new Date(Date.now() - 60_000);
     await setChannelPrice(dono, { channelCode: "site", offerId: store.off100, regularPriceCents: 1 });
-    const s = await securityAuditSummary({ since });
+    const s = await securityAuditSummary({ since, until: new Date(Date.now() + 60_000) });   // relógio do banco (Docker) × do Windows: folga no fim do período
     const g = s.groups.find((x) => /Preços/.test(x.title));
     expect(g?.items.map((i) => i.action).some((a) => a.startsWith("price."))).toBe(true);
   });

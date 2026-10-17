@@ -69,3 +69,26 @@ $ pnpm ops:admin-reset-2fa ninguem@exemplo.com Ensaio (Arquiteto) — log do com
 Usuário não encontrado(a)
 (saída: 1)
 
+
+# 2ª revisão do PR #72 (N-1): comandos de desativar/reativar conta pelo servidor — banco _test vazio depois dos testes (a desativação de verdade está nos testes de banco)
+
+$ pnpm ops:admin-deactivate
+Uso: pnpm ops:admin-deactivate <e-mail da conta do painel> "<quem faz — motivo>"
+(saída: 2)
+
+$ pnpm ops:admin-reactivate ninguem@exemplo.com
+Uso: pnpm ops:admin-reactivate <e-mail da conta do painel> "<quem faz — motivo>"
+(saída: 2)
+
+$ pnpm ops:admin-deactivate ninguem@exemplo.com Ensaio (Arquiteto) — log do comando
+Usuário não encontrado(a)
+(saída: 1)
+
+$ pnpm ops:security-audit --limite 500
+--limite precisa ser um número de 1 a 200 (ex.: 20).
+(saída: 2)
+
+$ pnpm ops:security-audit --dese 2026-10-15
+Opção desconhecida ou sem valor: --dese (use --horas, --desde, --ate, --limite).
+(saída: 2)
+

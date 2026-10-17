@@ -42,9 +42,10 @@ export type VerifyOk = { ok: true; via: "totp" | "recovery"; recoveryCodeId?: st
 export type VerifyFail = { ok: false; reason: "invalid" | "replay" | "locked" | "no_mfa"; lockedUntil?: Date };
 export type VerifyResult = VerifyOk | VerifyFail;
 
-type UserRow = { id: string; is_active: boolean; totp_secret: Uint8Array | null; totp_enabled_at: Date | null; totp_last_step: bigint | null; mfa_failed_count: number; mfa_locked_until: Date | null };
+type UserRow = { id: string; is_active: boolean; totp_secret: Uint8Array | null; totp_enabled_at: Date | null; totp_last_step: bigint | null; mfa_failed_count: number; mfa_locked_until: Date | null;
+  password_changed_at: Date | null };
 export const lockUserRow = async (tx: Tx, userId: string) => (await tx.$queryRaw<UserRow[]>`
-  SELECT id::text, is_active, totp_secret, totp_enabled_at, totp_last_step, mfa_failed_count, mfa_locked_until FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0] ?? null;
+  SELECT id::text, is_active, totp_secret, totp_enabled_at, totp_last_step, mfa_failed_count, mfa_locked_until, password_changed_at FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0] ?? null;
 
 /** Erro do 2º fator: soma e bloqueia a cada N seguidos (auditoria `auth.mfa.locked` → alerta ao dono). */
 async function registerFailure(tx: Tx, u: Pick<UserRow, "id" | "mfa_failed_count">, now: Date): Promise<VerifyResult> {

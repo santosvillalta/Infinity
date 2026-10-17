@@ -56,6 +56,7 @@ export async function consumeLoginTicket(ticket: unknown, now = new Date()): Pro
   const rows = await db.$queryRaw<{ id: string; user_id: string }[]>`
     UPDATE admin_sessions SET activated_at = ${now}, ticket_hash = NULL, ticket_expires_at = NULL, last_seen_at = ${now}
     WHERE ticket_hash = ${sha256(ticket)} AND activated_at IS NULL AND revoked_at IS NULL AND ticket_expires_at > ${now}
+      AND created_at >= COALESCE((SELECT password_changed_at FROM users WHERE users.id = admin_sessions.user_id), '-infinity'::timestamptz)
     RETURNING id::text, user_id::text`;
   const r = rows[0];
   return r ? { userId: r.user_id, sessionId: r.id } : null;
@@ -69,8 +70,11 @@ export async function consumeLoginTicket(ticket: unknown, now = new Date()): Pro
 export async function resolveAdminSession(userId: string | null | undefined, sessionId: string | null | undefined, now = new Date()): Promise<AdminSessionUser | null> {
   if (!userId || !sessionId || !UUID.test(userId) || !UUID.test(sessionId)) return null;
   const s = await db.adminSession.findUnique({ where: { id: sessionId },
-    select: { id: true, userId: true, mfa: true, activatedAt: true, revokedAt: true, expiresAt: true, lastSeenAt: true, stepUpAt: true, user: { select: { totpEnabledAt: true } } } });
+    select: { id: true, userId: true, mfa: true, activatedAt: true, revokedAt: true, expiresAt: true, lastSeenAt: true, stepUpAt: true, createdAt: true,
+      user: { select: { totpEnabledAt: true, passwordChangedAt: true } } } });
   if (!s || s.userId !== userId) return null;
+  // 2ª revisão do #72 (N-2): sessão nascida antes da última troca de senha não vale (defesa além da revogação na troca)
+  if (s.user.passwordChangedAt && s.createdAt.getTime() < s.user.passwordChangedAt.getTime()) return null;
   const verdict = sessionVerdict(s, now);
   if (verdict !== "ok") {
     if (verdict === "idle" || verdict === "expired") await revokeSession(s.id, verdict, now);
@@ -133,15 +137,16 @@ export async function revokeAllAdminSessions(p: { by: string; actor?: Pick<Sessi
   const by = (p.by ?? "").trim();
   if (by.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — alerta de aparelho novo\").", "by");
   return db.$transaction(async (tx) => {
+    // revisão do #72 (M-4/N-2/N-3): uma BARREIRA — 1º os logins no meio (desafio do código aberto), depois as sessões (um login que
+    // já tinha pegado o desafio termina antes e a sessão dele cai aqui), depois os aparelhos NEUTRALIZADOS (o cookie antigo deixa de
+    // valer; linhas e vínculos ficam para a revisão): a próxima entrada de qualquer um (inclusive do invasor) é aparelho novo
+    const challenges = (await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } })).count;
     const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
-    // revisão do #72 (M-4): uma BARREIRA, não só um corte — os logins no meio (desafio do código aberto) são recusados e os
-    // aparelhos conhecidos esquecidos: a próxima entrada de qualquer um (inclusive do invasor) aparece como aparelho novo
-    await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } });
-    await tx.adminDevice.deleteMany({});
+    const devices = await tx.$executeRaw`UPDATE admin_devices SET token_hash = 'neutralizado:' || id::text WHERE token_hash NOT LIKE 'neutralizado:%'`;
     await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
-      after: { count: n, by: by.slice(0, 120) } }, tx);
+      after: { count: n, challenges, devices, by: by.slice(0, 120) } }, tx);
     return n;
-  });
+  }, { timeout: 20_000, maxWait: 10_000 });
 }
 
 /** Pelo painel: só administrador (`users.write`); encerra também a sessão de quem clicou (todos entram de novo). */

@@ -17,6 +17,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { verify } from "@node-rs/argon2";
 import { passwordPolicyError } from "@/lib/runtime-guard";
 import { revokeUserSessions } from "@/modules/auth/admin-sessions.service";
+import { accountKey } from "@/modules/auth/auth.service";
 
 export const ROLE_LABELS: Record<string, { label: string; description: string }> = {
   admin: { label: "Administrador", description: "Acesso total, inclusive usuários e configurações." },
@@ -122,6 +123,27 @@ export async function setUserActive(actor: SessionUser, userId: string, active: 
     if (!active) await revokeUserSessions(userId, "deactivated", { tx });
     await audit({ actorType: "user", actorId: actor.id, action: active ? "user.activated" : "user.deactivated", entityType: "user", entityId: userId, before: { isActive: target.isActive }, after: { isActive: active } }, tx);
   });
+}
+
+/**
+ * B3 — 2ª revisão do PR #72 (N-1): desativar ou reativar uma conta do painel PELO SERVIDOR (`pnpm ops:admin-deactivate` /
+ * `ops:admin-reactivate`), quando o invasor criou um administrador ou desativou o dono. Auditado como sistema, com quem fez.
+ * Desativar encerra as sessões e os logins no meio da pessoa; não desativa o ÚLTIMO administrador ativo (reative o dono antes).
+ */
+export async function serverSetUserActive(email: string, active: boolean, by: string, now = new Date()) {
+  const who = (by ?? "").trim();
+  if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta desconhecida\").", "by");
+  const target = await db.user.findUnique({ where: { email: accountKey(String(email ?? "")) }, include: { roles: { include: { role: true } } } });
+  if (!target) throw new NotFoundError("Usuário");
+  if (!active && target.roles.some((r) => r.role.code === "admin") && (await activeAdminCount(target.id)) === 0)
+    throw new ConflictError("Este é o último administrador ativo e não pode ser desativado. Reative o dono antes.", "isActive");
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: target.id }, data: { isActive: active } });
+    if (!active) await revokeUserSessions(target.id, "deactivated", { tx, now });
+    await audit({ actorType: "system", action: active ? "user.activated" : "user.deactivated", entityType: "user", entityId: target.id,
+      before: { isActive: target.isActive }, after: { isActive: active, by: who.slice(0, 120), via: "servidor" } }, tx);
+  });
+  return { email: target.email, active };
 }
 
 /** Gera nova senha provisória. Mostrada uma vez; a anterior deixa de funcionar imediatamente. */
