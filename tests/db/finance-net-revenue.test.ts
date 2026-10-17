@@ -1,0 +1,302 @@
+/**
+ * Pacote financeiro (docs/03-funcionalidades/PACOTE_FINANCEIRO.md; R-129, R-130, R-131, R-132) — banco `_test`, serviços reais,
+ * gateway de TESTE. Escrito ANTES do código: na `main` 708181d falha pelo motivo de cada risco.
+ *  - R-130: o frete cobrado entra no faturamento; o desconto do pedido e o estorno parcial CONFIRMADO o reduzem; estorno sem
+ *    resultado confirmado não abate (nunca "estornado por suposição"); devolver a cobrança adicional não abate; a taxa do meio de
+ *    pagamento não some com o estorno parcial; rateio exato por linha (soma = valor do pedido).
+ *  - R-131: custo de frete ausente → lucro "estimado" com a contagem (custo 0 informado não é ausente).
+ *  - R-129: venda de kit grava o custo = soma dos componentes (site, orçamento e importação do Mercado Livre); componente sem
+ *    custo → NULL (nunca zero).
+ *  - R-132: sem `costs.read`, a margem por produto também é nula.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { db, truncateAll } from "./setup";
+import { runSeed } from "../../prisma/seed/seed";
+import { roles } from "@config/roles";
+import type { SessionUser } from "@/modules/auth/rbac";
+import { setChannelPrice } from "@/modules/pricing/pricing.service";
+import { addImage, setBundleItems, setProductStatus, updateProduct } from "@/modules/products/products.service";
+import { recordMovement } from "@/modules/inventory/inventory.service";
+import { costAt } from "@/modules/costs/costs.service";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
+import * as Cart from "@/modules/cart/cart.service";
+import { placeOrder } from "@/modules/checkout/checkout.service";
+import { applyPaymentStatus, setGatewayForTests } from "@/modules/payments/payments.service";
+import { refundOrder, registerShipment } from "@/modules/orders/orders.service";
+import * as Fin from "@/modules/finance/finance.service";
+import * as Q from "@/modules/quotes/quotes.service";
+import * as Imp from "@/modules/imports/imports.service";
+import type { PaymentGateway, ProviderRefund, RefundResult } from "@/modules/payments/ports/payment-gateway";
+
+const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000001f1", email: "pf@x", name: "Admin PF", roles: ["admin"], permissions: [...roles.admin] };
+/** finance.read sem costs.read (nenhum papel padrão é assim — R-132 é teórico, mas a regra tem de valer). */
+const soFinanceiro: SessionUser = { ...admin, roles: ["custom"], permissions: ["finance.read", "orders.read"] };
+const ADDR = { zip: "04567-000", street: "Rua Teste", number: "1", district: "Centro", city: "São Paulo", state: "SP" };
+const SP = (s: string) => new Date(`${s}-03:00`);
+
+/** Gateway de TESTE: estorno aprovado na hora (com id), ou resultado DESCONHECIDO (erro genérico). Nada sai da máquina. */
+class TestRefunds implements PaymentGateway {
+  id = "teste"; seq = 970_000; mode: "instant" | "unknown" = "instant"; done = new Map<string, ProviderRefund[]>();
+  isConfigured() { return true; }
+  async createPayment(): Promise<never> { throw new Error("não usado"); }
+  async getPayment(externalId: string) { return { externalId, status: "approved" as const }; }
+  async findPaymentsByReference() { return []; }
+  async cancel() { /* nada */ }
+  verifyWebhook() { return { valid: false, externalEventId: null, resourceId: null }; }
+  async refund(externalId: string, amountCents?: number): Promise<RefundResult> {
+    if (this.mode === "unknown") throw new Error("tempo esgotado (teste)");   // sem resposta = resultado desconhecido
+    const r: ProviderRefund = { providerRefundId: String(++this.seq), amountCents: amountCents!, status: "approved", createdAt: new Date() };
+    this.done.set(externalId, [...(this.done.get(externalId) ?? []), r]);
+    return { externalId, refundedCents: r.amountCents, status: "partially_refunded", providerRefundId: r.providerRefundId, providerStatus: "approved" };
+  }
+  async listRefunds(externalId: string) { return (this.done.get(externalId) ?? []).map((x) => ({ ...x })); }
+}
+const gw = new TestRefunds();
+
+let pix = ""; let off100 = ""; let pcb = ""; let pcbOffer = ""; let kit = ""; let kitOffer = ""; let kitSemCusto = ""; let kitSemCustoOffer = "";
+let kitProprio = ""; let kitProprioOffer = "";
+let dia = 0;
+/** Cada cenário num dia próprio (junho/2026) para os KPIs do período lerem só aquele pedido. */
+const proximoDia = () => { dia += 1; const d = String(dia).padStart(2, "0"); return { at: SP(`2026-06-${d}T12:00:00`), from: SP(`2026-06-${d}T00:00:00`), to: SP(`2026-06-${d}T23:59:59`) }; };
+
+/** Pedido real pelo checkout (frete da tabela interna: R$ 25,00), pago pelo fluxo de pagamento, com a data do cenário. */
+async function pedido(email: string, linhas: { offerId: string; qty: number }[], opts: { coupon?: string; feeCents?: number } = {}) {
+  const t = Cart.newCartToken();
+  for (const l of linhas) await Cart.addItem(t, null, l.offerId, l.qty);
+  if (opts.coupon) await Cart.applyCoupon(t, opts.coupon);
+  const o = await placeOrder(t, null, { name: "Cliente PF", email, phone: "11999990000", address: ADDR, shippingOptionId: "internal_table:table" });
+  const order = await db.order.findUniqueOrThrow({ where: { id: o.orderId }, select: { totalCents: true } });
+  const p = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "pending", amountCents: order.totalCents, externalId: `pf-${o.orderId}`, gatewayFeeCents: opts.feeCents ?? 0 } });
+  await applyPaymentStatus(p.id, "approved", { source: "manual" });
+  const d = proximoDia();
+  await db.$executeRaw`UPDATE orders SET placed_at = ${d.at} WHERE id = ${o.orderId}::uuid`;
+  return { orderId: o.orderId, paymentId: p.id, periodo: { from: d.from, to: d.to, channel: "site" as const } };
+}
+/** Soma, por pedido, das colunas da view (as colunas novas só existem depois da migration do pacote). */
+async function linhas(orderId: string, cols: string) {
+  const [r] = await db.$queryRawUnsafe<Record<string, unknown>[]>(`SELECT ${cols} FROM v_sale_lines WHERE order_ref = $1::uuid`, orderId);
+  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? null : Number(v)]));
+}
+
+beforeAll(async () => {
+  process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
+  await truncateAll(); await runSeed();
+  setEmailSenderForTests(new ConsoleEmailSender());
+  setGatewayForTests(gw);
+  pix = (await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } })).id;
+  pcb = (await db.product.findUniqueOrThrow({ where: { sku: "PCB-P39" } })).id;
+  off100 = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix, packQty: 100 } } })).id;
+  pcbOffer = (await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pcb, packQty: 1 } } })).id;
+  for (const [id, offerId, price] of [[pix, off100, 4975], [pcb, pcbOffer, 35000]] as const) {
+    await db.product.update({ where: { id }, data: { needsReview: false } });
+    await setChannelPrice(admin, { channelCode: "site", offerId, regularPriceCents: price });
+    await addImage(admin, id, { url: "/u.jpg", alt: "f" });
+    await updateProduct(admin, id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+    await recordMovement(admin, { productId: id, type: "in_", quantity: 100_000 });
+    await setProductStatus(admin, id, "active");
+  }
+  // kit com componentes COM custo: 100 pixels + 1 PCB
+  const k = await db.product.findUniqueOrThrow({ where: { sku: "KIT-MANUT-P39" }, include: { offers: true } });
+  kit = k.id; kitOffer = k.offers[0].id;
+  await setBundleItems(admin, kit, [{ componentProductId: pix, quantity: 100 }, { componentProductId: pcb, quantity: 1 }]);
+  // kit com um componente SEM custo (PCB-P29 não tem custo no seed)
+  const pcb29 = (await db.product.findUniqueOrThrow({ where: { sku: "PCB-P29" } })).id;
+  await recordMovement(admin, { productId: pcb29, type: "in_", quantity: 1_000 });
+  const k2 = await db.product.findUniqueOrThrow({ where: { sku: "KIT-RCV-10" }, include: { offers: true } });
+  kitSemCusto = k2.id; kitSemCustoOffer = k2.offers[0].id;
+  await setBundleItems(admin, kitSemCusto, [{ componentProductId: pix, quantity: 100 }, { componentProductId: pcb29, quantity: 1 }]);
+  // kit com estoque PRÓPRIO (o orçamento reserva o próprio kit): mesma composição, custo = soma dos componentes
+  const k3 = await db.product.findUniqueOrThrow({ where: { sku: "KIT-PCB-P39-PENDENTE" }, include: { offers: true } });
+  kitProprio = k3.id; kitProprioOffer = k3.offers[0].id;
+  await db.product.update({ where: { id: kitProprio }, data: { bundleStockMode: "own" } });
+  await setBundleItems(admin, kitProprio, [{ componentProductId: pix, quantity: 100 }, { componentProductId: pcb, quantity: 1 }]);
+  await recordMovement(admin, { productId: kitProprio, type: "in_", quantity: 10 });
+  const NOMES: Record<string, string> = { [kit]: "Kit manutenção P3.9 (teste)", [kitSemCusto]: "Kit teste sem custo", [kitProprio]: "Kit teste estoque próprio" };
+  for (const [id, offerId] of [[kit, kitOffer], [kitSemCusto, kitSemCustoOffer], [kitProprio, kitProprioOffer]] as const) {
+    await db.product.update({ where: { id }, data: { needsReview: false, name: NOMES[id] } });
+    await setChannelPrice(admin, { channelCode: "site", offerId, regularPriceCents: 60000 });
+    await addImage(admin, id, { url: "/u.jpg", alt: "f" });
+    await updateProduct(admin, id, { weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 });
+    await setProductStatus(admin, id, "active");
+  }
+  await db.setting.upsert({ where: { key: "store.origin_zip" }, create: { key: "store.origin_zip", value: "01001-000", type: "string", group: "loja", label: "CEP" }, update: { value: "01001-000" } });
+  await db.shippingMethod.create({ data: { provider: "internal_table", serviceCode: "table", displayName: "Envio (teste)", config: { rules: [{ zipFrom: "01000000", zipTo: "09999999", maxWeightGrams: 500000, priceCents: 2500, etaDays: 3 }] } } });
+  await db.coupon.create({ data: { code: "PF10", type: "fixed", value: 1000 } });
+}, 180_000);
+afterAll(async () => { setGatewayForTests(null); setEmailSenderForTests(null); await truncateAll(); await db.$disconnect(); });
+
+describe("R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado", () => {
+  it("frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)", async () => {
+    const o = await pedido("pf.frete@exemplo.com", [{ offerId: off100, qty: 1 }]);
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(4975 + 2500);
+    expect(k.shippingCostCents).toBe(1800);
+    expect(k.costCents).toBe(1000);   // 100 pixels × R$ 0,10
+    expect(k.profitCents).toBe(4975 + 2500 - 1000 - 1800);
+    expect(k.avgTicketCents).toBe(7475);   // o que o cliente pagou
+    expect(k).toMatchObject({ itemsRevenueCents: 4975, shippingChargedCents: 2500, discountCents: 0, refundedCents: 0, profitEstimated: false });
+    // série e canais leem a mesma view
+    const [dia1] = await Fin.getSeries(admin, o.periodo);
+    expect(dia1).toMatchObject({ revenueCents: 7475, profitCents: 4975 + 2500 - 1000 - 1800, estimatedOrders: 0 });
+    const site = (await Fin.getChannelComparison(admin, o.periodo)).find((c) => c.channel === "site")!;
+    expect(site).toMatchObject({ revenueCents: 7475, estimatedOrders: 0 });
+  });
+
+  it("cupom (desconto do pedido) reduz o faturamento", async () => {
+    const o = await pedido("pf.cupom@exemplo.com", [{ offerId: off100, qty: 2 }], { coupon: "PF10" });
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 0 });
+    const order = await db.order.findUniqueOrThrow({ where: { id: o.orderId } });
+    expect(order.discountCents).toBe(1000);
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(9950 - 1000 + 2500);
+    expect(k.revenueCents).toBe(order.totalCents);   // faturamento = o que o pedido cobrou
+    expect(k).toMatchObject({ itemsRevenueCents: 9950, discountCents: 1000, shippingChargedCents: 2500 });
+  });
+
+  it("estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando", async () => {
+    const o = await pedido("pf.estorno@exemplo.com", [{ offerId: off100, qty: 1 }], { feeCents: 300 });
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    gw.mode = "instant";
+    expect((await refundOrder(admin, o.orderId, 1000, `pf-r-${randomUUID()}`)).status).toBe("succeeded");
+    expect((await db.payment.findUniqueOrThrow({ where: { id: o.paymentId } })).status).toBe("partially_refunded");
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("paid");   // parcial: segue no faturamento
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(7475 - 1000);
+    expect(k.refundedCents).toBe(1000);
+    expect(k.gatewayFeeCents).toBe(300);   // antes, o pagamento `partially_refunded` sumia da conta da taxa
+    expect(k.profitCents).toBe(7475 - 1000 - 1000 - 300 - 1800);
+    expect(k.profitEstimated).toBe(false);
+  });
+
+  it("estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem", async () => {
+    const o = await pedido("pf.desconhecido@exemplo.com", [{ offerId: off100, qty: 1 }]);
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    gw.mode = "unknown";
+    expect((await refundOrder(admin, o.orderId, 1000, `pf-u-${randomUUID()}`)).status).toBe("unknown");
+    gw.mode = "instant";
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(7475);
+    expect(k.refundedCents).toBe(0);
+    expect(k).toMatchObject({ profitEstimated: true, ordersWithRefundPending: 1, ordersWithoutShippingCost: 0 });
+    expect(k.profitCents).not.toBeNull();
+  });
+
+  it("devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento", async () => {
+    const o = await pedido("pf.adicional@exemplo.com", [{ offerId: off100, qty: 1 }]);
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    // a 2ª cobrança, já devolvida por inteiro no painel do Mercado Pago (estorno APROVADO observado por id). A trava de "uma
+    // cobrança viva por pedido" impede criar outra aprovada aqui; devolvida, ela fica como na vida real depois do estorno
+    const extra = await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "refunded", amountCents: 7475, externalId: `pf-extra-${o.orderId}` } });
+    await db.providerRefundObservation.create({ data: { paymentId: extra.id, providerRefundId: `obs-${o.orderId}`, amountCents: 7475, status: "approved", source: "teste" } });
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).settledPaymentId).toBe(o.paymentId);
+    const [{ out }] = await db.$queryRaw<{ out: number }[]>`SELECT payment_refunded_out(${extra.id}::uuid)::int AS out`;
+    expect(out).toBe(7475);   // o dinheiro da 2ª cobrança voltou, mas ele nunca foi contado como venda
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(7475);
+    expect(k.refundedCents).toBe(0);
+  });
+
+  it("legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')", async () => {
+    const o = await pedido("pf.legado@exemplo.com", [{ offerId: off100, qty: 1 }]);
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    await db.payment.create({ data: { orderId: o.orderId, gateway: "teste", method: "pix", status: "refunded", amountCents: 7475, externalId: `pf-leg-${o.orderId}` } });
+    await db.$executeRaw`UPDATE orders SET settled_payment_id = NULL WHERE id = ${o.orderId}::uuid`;
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.revenueCents).toBe(7475);
+    expect(k).toMatchObject({ refundedCents: 0, profitEstimated: true, ordersWithRefundPending: 1 });
+  });
+
+  it("rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)", async () => {
+    const o = await pedido("pf.rateio@exemplo.com", [{ offerId: off100, qty: 1 }, { offerId: pcbOffer, qty: 1 }]);
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 2500 });
+    // 2500 × 4975/39975 = 311,1… e 2500 × 35000/39975 = 2188,8…: a divisão inteira perdia 1 centavo
+    expect(await linhas(o.orderId, "SUM(shipping_cost_cents) AS pago, SUM(revenue_cents) AS fat")).toEqual({ pago: 2500, fat: 4975 + 35000 + 2500 });
+    expect(await linhas(o.orderId, "SUM(shipping_charged_cents) AS cobrado, SUM(items_revenue_cents) AS itens")).toEqual({ cobrado: 2500, itens: 39975 });
+  });
+});
+
+describe("R-131 — custo de frete ausente: lucro 'estimado' com a contagem", () => {
+  it("pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado", async () => {
+    const o = await pedido("pf.semfrete@exemplo.com", [{ offerId: off100, qty: 1 }]);
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.profitCents).toBe(7475 - 1000);   // o custo ausente conta 0 na coluna…
+    expect(k).toMatchObject({ profitEstimated: true, ordersWithoutShippingCost: 1, ordersWithRefundPending: 0 });   // …mas não é exato
+    expect((await Fin.getSeries(admin, o.periodo))[0].estimatedOrders).toBe(1);
+    expect((await Fin.getChannelComparison(admin, o.periodo)).find((c) => c.channel === "site")!.estimatedOrders).toBe(1);
+    await registerShipment(admin, o.orderId, { provider: "Retirada", serviceName: "Retirada na loja", costCents: 0 });
+    expect(await Fin.getKpis(admin, o.periodo)).toMatchObject({ profitEstimated: false, ordersWithoutShippingCost: 0 });
+  });
+});
+
+describe("R-129 — venda de kit grava o custo (soma dos componentes)", () => {
+  const custoKit = async () => (await costAt(pix))! * 100 + (await costAt(pcb))!;
+  it("site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)", async () => {
+    const o = await pedido("pf.kit@exemplo.com", [{ offerId: kitOffer, qty: 2 }]);
+    const item = await db.orderItem.findFirstOrThrow({ where: { orderId: o.orderId } });
+    expect(item.unitCostSnapshotCents).toBe(await custoKit());
+    await registerShipment(admin, o.orderId, { provider: "Transportadora (teste)", serviceName: "PAC", costCents: 1800 });
+    const k = await Fin.getKpis(admin, o.periodo);
+    expect(k.costCents).toBe(2 * (await custoKit()));
+    expect(k.missingCostLines).toBe(0);
+    expect(k.profitCents).not.toBeNull();
+    const o2 = await pedido("pf.kit.semcusto@exemplo.com", [{ offerId: kitSemCustoOffer, qty: 1 }]);
+    expect((await db.orderItem.findFirstOrThrow({ where: { orderId: o2.orderId } })).unitCostSnapshotCents).toBeNull();
+    expect((await Fin.getKpis(admin, o2.periodo)).profitCents).toBeNull();
+  });
+
+  /** Orçamento ACEITO pelo cliente com 1 kit (frete R$ 20,00). */
+  async function orcamentoAceito(email: string, offerId: string, ip: string) {
+    const r = await Q.requestQuote({ name: "Cliente PF", email, phone: "11999994444", items: [{ offerId, quantity: 1 }] });
+    await Q.changeQuoteStatus(admin, r.quoteId, "in_progress");
+    await Q.updateQuoteTerms(admin, r.quoteId, { discountCents: 0, shippingCents: 2000, validUntil: new Date(Date.now() + 5 * 86_400_000) });
+    await Q.changeQuoteStatus(admin, r.quoteId, "sent");
+    await Q.respondToQuote({ quoteId: r.quoteId, accept: true, seenValues: (await Q.quoteValuesFingerprintOf(r.quoteId))! }, { customerEmail: email }, { ip });
+    return r.quoteId;
+  }
+  it("orçamento: o pedido do orçamento com kit grava a soma", async () => {
+    const email = "pf.kit.orcamento@exemplo.com";
+    const id = await orcamentoAceito(email, kitProprioOffer, "pf-kit-1");
+    const o = await Q.convertQuoteToOrder(admin, id, { name: "Cliente PF", email, phone: "11999994444", address: ADDR });
+    expect((await db.orderItem.findFirstOrThrow({ where: { orderId: o.orderId } })).unitCostSnapshotCents).toBe(await custoKit());
+  });
+  it("R-134 (registro do comportamento ATUAL, fora deste pacote): orçamento com kit de estoque PELOS COMPONENTES é recusado na conversão — falha fechada, nenhum pedido", async () => {
+    const email = "pf.kit.componentes@exemplo.com";
+    const id = await orcamentoAceito(email, kitOffer, "pf-kit-2");
+    // a conversão reserva o PRÓPRIO kit (sem estoque próprio) em vez dos componentes, e o banco recusa a reserva
+    await expect(Q.convertQuoteToOrder(admin, id, { name: "Cliente PF", email, phone: "11999994444", address: ADDR })).rejects.toThrow(/Estoque insuficiente/);
+    expect(await db.order.count({ where: { quoteId: id } })).toBe(0);
+    expect((await db.quote.findUniqueOrThrow({ where: { id } })).status).toBe("accepted");
+  });
+
+  it("importação do Mercado Livre: prévia sem aviso de custo e venda importada com a soma; componente sem custo → NULL", async () => {
+    await db.productAlias.create({ data: { alias: "ML-KIT-PF-1", productId: kit, offerId: kitOffer, source: "manual", status: "resolved" } });
+    await db.productAlias.create({ data: { alias: "ML-KIT-PF-2", productId: kitSemCusto, offerId: kitSemCustoOffer, source: "manual", status: "resolved" } });
+    const rows = [
+      { date: "2026-06-28", line: "9900000000000001", sku: "ML-KIT-PF-1", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
+      { date: "2026-06-28", line: "9900000000000002", sku: "ML-KIT-PF-2", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
+    ];
+    const p = await Imp.previewMercadoLivreSales(admin, "kit.csv", rows);
+    expect(p.counts.itemsWithoutCost).toBe(1);   // só o kit com componente sem custo
+    await Imp.applyMercadoLivreSales(admin, p.importId);
+    const com = await db.channelOrderItem.findFirstOrThrow({ where: { externalSku: "ML-KIT-PF-1" } });
+    const sem = await db.channelOrderItem.findFirstOrThrow({ where: { externalSku: "ML-KIT-PF-2" } });
+    expect(com.unitCostSnapshotCents).toBe(await custoKit());
+    expect(sem.unitCostSnapshotCents).toBeNull();
+  });
+});
+
+describe("R-132 — margem por produto exige costs.read", () => {
+  it("sem costs.read: custo, lucro e MARGEM nulos; listas por margem vazias (a ordem já revelaria a margem)", async () => {
+    const periodo = { from: SP("2026-06-01T00:00:00"), to: SP("2026-06-30T23:59:59") };
+    const comCusto = await Fin.getProductPerformance(admin, periodo);
+    expect(comCusto.topByMargin.length).toBeGreaterThan(0);
+    const sem = await Fin.getProductPerformance(soFinanceiro, periodo);
+    expect(sem.topByRevenue.length).toBeGreaterThan(0);
+    expect(sem.topByRevenue.every((p) => p.costCents === null && p.profitCents === null && p.marginRatio === null)).toBe(true);
+    expect(sem.topByMargin).toEqual([]);
+    expect(sem.worstByMargin).toEqual([]);
+  });
+});
