@@ -1,0 +1,146 @@
+# 5ª revisão do #69 (R-02 §16) — ANTES da correção, em b42ff46: 4 testes novos falham pelo motivo certo (A-1 lixo soma no bloqueio do login; A-2 recuperação sem a senha; A-6 rótulo/campo de senha); 'senha certa' já passava (guarda)
+=== tests/db/admin-2fa-review5.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review5.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/db/admin-2fa-review5.test.ts (4 tests | 3 failed) 3693ms
+   × A-1 — lixo no campo do código não toca o bloqueio do login > 'abc', '0189', '1234567', 'abcd0-efgh1' em Trocar de celular: 5 erros DA SESSÃO, a sessão cai; o login do dono segue livre 413ms
+     → expected { mfaFailedCount: 5, …(1) } to deeply equal { mfaFailedCount: +0, …(1) }
+   × A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > sem a senha: recusado com mensagem própria, o código NÃO é gasto e não conta erro 293ms
+     → expected '' to match /senha/i
+   × A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > senha ERRADA: erro da sessão, o código NÃO é gasto 258ms
+     → promise resolved "undefined" instead of rejecting
+   ✓ A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > senha certa + código de recuperação: vale e o código é gasto; código do aplicativo segue sem pedir a senha 536ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-2fa-review5.test.ts > A-1 — lixo no campo do código não toca o bloqueio do login > 'abc', '0189', '1234567', 'abcd0-efgh1' em Trocar de celular: 5 erros DA SESSÃO, a sessão cai; o login do dono segue livre
+AssertionError: expected { mfaFailedCount: 5, …(1) } to deeply equal { mfaFailedCount: +0, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "mfaFailedCount": 0,
+-   "mfaLockedUntil": null,
++   "mfaFailedCount": 5,
++   "mfaLockedUntil": 2026-10-17T08:59:45.978Z,
+  }
+
+ ❯ tests/db/admin-2fa-review5.test.ts:77:17
+     75|       await expect(requireStepUp(u, form({ stepUpCode: lixo, stepUpPas…
+     76|     const row = await db.user.findUniqueOrThrow({ where: { id: p.id },…
+     77|     expect(row).toEqual({ mfaFailedCount: 0, mfaLockedUntil: null });
+       |                 ^
+     78|     expect(await db.auditLog.count({ where: { action: "auth.mfa.locked…
+     79|     expect(await stepUpFailures(u.sessionId!)).toBe(5);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/db/admin-2fa-review5.test.ts > A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > sem a senha: recusado com mensagem própria, o código NÃO é gasto e não conta erro
+AssertionError: expected '' to match /senha/i
+
+- Expected: 
+/senha/i
+
++ Received: 
+""
+
+ ❯ tests/db/admin-2fa-review5.test.ts:91:95
+     89|     const u = (await login(p.email, p.secret))!;
+     90|     session.user = u;
+     91|     expect(erro(await run(S.startMfaChangeAction(form({ stepUpCode: p.…
+       |                                                                                               ^
+     92|     const r = await S.regenerateRecoveryCodesAction({}, form({ stepUpC…
+     93|     expect(r.error).toMatch(/senha/i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/db/admin-2fa-review5.test.ts > A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > senha ERRADA: erro da sessão, o código NÃO é gasto
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/admin-2fa-review5.test.ts:101:142
+     99|     const p = await withMfa();
+    100|     const u = (await login(p.email, p.secret))!;
+    101|     await expect(requireStepUp(u, form({ stepUpCode: p.recoveryCodes[0…
+       |                                                                                                                                              ^
+    102|     expect(await unused(p.id)).toBe(10);
+    103|     expect(await stepUpFailures(u.sessionId!)).toBe(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 1 passed (4)
+   Start at  05:44:39
+   Duration  7.63s (transform 902ms, setup 64ms, collect 3.50s, tests 3.69s, environment 0ms, prepare 160ms)
+
+=== exit 1 tests/db/admin-2fa-review5.test.ts
+=== tests/db/admin-2fa-review4.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review4.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/admin-2fa-review4.test.ts (8 tests) 3843ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > entra com o código 1, troca de celular com o código 2, confirma o celular novo: o novo vale, o antigo não; 10 códigos novos 463ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > gerar novos códigos confirmando com um código de recuperação: 10 novos, os antigos deixam de valer 392ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  05:44:48
+   Duration  8.73s (transform 1.13s, setup 27ms, collect 4.51s, tests 3.84s, environment 0ms, prepare 134ms)
+
+=== exit 0 tests/db/admin-2fa-review4.test.ts
+=== DONE
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ src/components/admin/__tests__/step-up-field.test.ts (8 tests | 1 failed) 559ms
+   × campo do código (P-8) > 5ª revisão do #69 (A-2/A-6): com recuperação, a SENHA vai junto no mesmo formulário e o rótulo diz os dois códigos 5ms
+     → expected '<label for="su-trocar" class="grid ga…' to match /Código do aplicativo ou de recuperação/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > 5ª revisão do #69 (A-2/A-6): com recuperação, a SENHA vai junto no mesmo formulário e o rótulo diz os dois códigos
+AssertionError: expected '<label for="su-trocar" class="grid ga…' to match /Código do aplicativo ou de recuperação/
+
+- Expected: 
+/Código do aplicativo ou de recuperação/
+
++ Received: 
+"<label for=\"su-trocar\" class=\"grid gap-1 text-sm font-medium\"><span class=\"flex items-center gap-1.5\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-key-round h-4 w-4 text-ad-muted\" aria-hidden=\"true\"><path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"></path><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle></svg>Código do aplicativo autenticador</span><input id=\"su-trocar\" spellCheck=\"false\" data-step-up-required=\"true\" autoComplete=\"off\" autoCapitalize=\"none\" maxLength=\"16\" aria-describedby=\"su-trocar-ajuda\" class=\"h-11 w-full rounded-lg border border-ad-line-strong bg-ad-raised px-3 text-sm text-ad-ink placeholder:text-ad-muted/80 focus-visible:border-ad-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ad-focus/40 disabled:opacity-60 sm:h-9 max-w-[12rem] tracking-[0.3em]\" name=\"stepUpCode\"/><span id=\"su-trocar-ajuda\" class=\"text-xs font-normal text-ad-muted\">Ação de acesso: confirme com os 6 dígitos do celular — ou, se perdeu o celular, com um código de recuperação que ainda não usou (ele fica gasto). Pede toda vez.</span></label>"
+
+ ❯ src/components/admin/__tests__/step-up-field.test.ts:57:15
+     55|   it("5ª revisão do #69 (A-2/A-6): com recuperação, a SENHA vai junto …
+     56|     const h = html({ required: true, mfaEnabled: true }, { always: tru…
+     57|     expect(h).toMatch(/Código do aplicativo ou de recuperação/);
+       |               ^
+     58|     expect(h).toMatch(/name="stepUpPassword"/);
+     59|     expect(h).toMatch(/type="password"/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 passed (8)
+   Start at  05:44:58
+   Duration  1.06s (transform 132ms, setup 30ms, collect 130ms, tests 559ms, environment 0ms, prepare 138ms)
+

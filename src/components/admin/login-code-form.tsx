@@ -38,7 +38,7 @@ export function LoginCodeForm({ callbackUrl }: { callbackUrl: string }) {
           <p className="font-medium">Perdeu o celular?</p>
           <p className="mt-1 text-ad-muted">Use um dos códigos de recuperação que você guardou ao ativar. Depois, em Segurança, toque em “Trocar de celular” e confirme com <b className="font-medium">outro</b> código de recuperação: o celular novo vem com 10 códigos novos.</p>
           <button type="button" onClick={() => setRecovery(true)} className="mt-2 font-medium underline underline-offset-2 hover:text-ad-ink">Usar um código de recuperação</button>
-          <p className="mt-2 text-xs text-ad-muted">Sem os códigos: peça a outro administrador para redefinir a sua verificação em duas etapas (tela Usuários).</p>
+          <p className="mt-2 text-xs text-ad-muted">Sem o celular e sem os códigos: peça a outro administrador para redefinir a sua verificação em duas etapas (tela Usuários). Se você é o único administrador, quem cuida do servidor roda o comando de emergência no servidor (plano de emergência).</p>
         </div>
       )}
       <p className="text-center text-xs text-ad-muted"><Link href="/admin/login" className="underline underline-offset-2 hover:text-ad-ink">Entrar com outra conta</Link></p>

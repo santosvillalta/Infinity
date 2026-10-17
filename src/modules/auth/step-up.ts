@@ -6,7 +6,8 @@
  *  3. sessão reautenticada há menos de 5 min → segue — EXCETO `access.*` (P-3): ali o código é digitado AGORA, o login e a
  *     janela não valem e o código repetido é recusado;
  *  4. senão exige o código do aplicativo (campo `stepUpCode`; em "Trocar de celular" e "Gerar novos códigos", também um código de
- *     recuperação não usado — 4ª revisão, M-1), com anti-repetição; o ERRO conta por sessão (auditoria
+ *     recuperação não usado JUNTO COM A SENHA da conta, campo `stepUpPassword` — 4ª revisão M-1, 5ª revisão A-2), com
+ *     anti-repetição; o ERRO conta por sessão e nunca no bloqueio do login, nem com texto que não é código (5ª revisão, A-1) (auditoria
  *     `auth.stepup.failed`), não no bloqueio do login (P-5), e no 5º a sessão é encerrada.
  * Quais actions chamam: chaves `stepUp` (teste estático `config/__tests__/admin-step-up.test.ts`).
  */
@@ -39,8 +40,9 @@ export const stepUpAlwaysFresh = (key: string) => key.startsWith("access.");
 
 /**
  * 4ª revisão do #69 (M-1, "perdi o celular"): SÓ estas ações aceitam, no lugar do código do aplicativo, um código de recuperação
- * ainda não usado (que é gasto). Sem isso, quem entrou com um código de recuperação não refazia o 2FA. Nas demais, um código com
- * cara de recuperação é recusado com mensagem própria, sem ser gasto e sem contar erro (R-02 §15).
+ * ainda não usado (que é gasto), e só junto com a SENHA da conta (5ª revisão, A-2: sessão roubada + 1 código não troca o 2FA). Sem
+ * isso, quem entrou com um código de recuperação não refazia o 2FA. Nas demais, um código com cara de recuperação é recusado com
+ * mensagem própria, sem ser gasto e sem contar erro (R-02 §15 e §16).
  */
 export const STEP_UP_RECOVERY_KEYS: readonly AdminActionKey[] = ["access.mfa_change", "access.recovery_regenerate"];
 export const stepUpAcceptsRecovery = (key: string) => (STEP_UP_RECOVERY_KEYS as readonly string[]).includes(key);
@@ -59,15 +61,19 @@ export async function requireStepUp(user: StepUpUser, input: FormData | string |
   if (!user.mfaEnabled) throw new StepUpError("Ative a verificação em duas etapas (menu Segurança) para fazer esta ação.");
   const code = (typeof input === "string" ? input : input?.get("stepUpCode")?.toString() ?? "").trim();
   const recovery = stepUpAcceptsRecovery(key);
-  if (!code) throw new StepUpError(recovery ? "Esta ação de acesso pede o código de 6 dígitos do aplicativo — ou, se perdeu o celular, um código de recuperação que ainda não usou."
+  if (!code) throw new StepUpError(recovery ? "Esta ação de acesso pede o código de 6 dígitos do aplicativo — ou, se perdeu o celular, um código de recuperação que ainda não usou, junto com a sua senha."
     : fresh ? "Esta ação de acesso pede o código de 6 dígitos do aplicativo toda vez. Digite o código e confirme."
     : "Esta ação pede o código de 6 dígitos do aplicativo autenticador. Digite o código e confirme de novo.");
   // 4ª revisão do #69 (M-1): código de recuperação fora de "Trocar de celular"/"Gerar novos códigos" — não é avaliado (nem gasto)
   if (!recovery && looksLikeRecoveryCode(code))
     throw new StepUpError("Aqui vale só o código de 6 dígitos do aplicativo. O código de recuperação serve para entrar e para trocar de celular ou gerar códigos novos (menu Segurança).");
+  // 5ª revisão do #69 (A-2): código de recuperação aqui só junto com a senha — sem ela, nada é avaliado, gasto ou contado
+  const password = typeof input === "string" || !input ? "" : input.get("stepUpPassword")?.toString() ?? "";
+  if (recovery && looksLikeRecoveryCode(code) && !password)
+    throw new StepUpError("Com o código de recuperação, digite também a sua senha (a mesma de entrar no painel).");
   const sid = user.sessionId;
   // 2ª revisão do #69 (N-1/N-2): limite por sessão DENTRO da trava, antes de avaliar o código; o bloqueio do login não vale aqui
-  const r = await verifyStepUp(user.id, sid, code, now, { allowRecovery: recovery });
+  const r = await verifyStepUp(user.id, sid, code, now, { allowRecovery: recovery, password: recovery ? password : null });
   if (!r.ok) {
     // clique duplo / duas abas: o mesmo código acabou de confirmar ESTA sessão no envio vizinho → já está reautenticada. De outra
     // sessão (alguém que viu o código), a sessão dele não está marcada → recusa. Em `access.*` não há esse atalho (P-3): o código
@@ -78,7 +84,7 @@ export async function requireStepUp(user: StepUpUser, input: FormData | string |
     }
     if (r.reason === "session_limit") throw new StepUpError("Muitos códigos errados nesta sessão: por segurança, a sessão foi encerrada. Entre de novo.");
     if (r.reason === "session_revoked") throw new StepUpError("Esta sessão do painel foi encerrada. Entre de novo.");
-    if (r.reason === "invalid") throw new StepUpError(looksLikeRecoveryCode(code) ? "Código de recuperação incorreto ou já usado. Confira as letras e os números (cada código vale uma vez só)."
+    if (r.reason === "invalid") throw new StepUpError(looksLikeRecoveryCode(code) ? "Senha ou código de recuperação incorreto (o código vale uma vez só). Confira e tente de novo."
       : "Código do aplicativo incorreto. Confira os 6 dígitos (e se a hora do celular está automática).");
     throw new StepUpError(verifyFailMessage(r as VerifyFail));
   }
