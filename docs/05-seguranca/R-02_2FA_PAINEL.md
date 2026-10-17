@@ -96,8 +96,8 @@ continua dentro mesmo depois de o dono trocar a senha.
   UPDATE condicional (`… WHERE totp_last_step IS NULL OR totp_last_step < $passo`). Dois envios do mesmo código (clique duplo,
   duas abas, atacante que viu o código) → só um passa.
 - **Segredo cifrado** com `APP_ENCRYPTION_KEY` (AES-256-GCM, `lib/crypto.ts`, o mesmo dos tokens de integração). Trocar a chave
-  (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (HMAC com o `AUTH_SECRET`, não depende da `APP_ENCRYPTION_KEY`; §13) e ativa
-  de novo. Isso vai para o plano de emergência (B3).
+  (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (HMAC com o `AUTH_SECRET`, não depende da `APP_ENCRYPTION_KEY`; §13) e troca
+  de celular confirmando com outro código de recuperação (§15). Isso vai para o plano de emergência (B3).
 - Comparação em tempo constante (`timingSafeEqual`).
 - **QR code** gerado no servidor por um codificador próprio (`src/lib/qr.ts`, modo byte, correção M) → SVG. Nada de serviço
   externo de QR (vazaria o segredo). A chave em texto aparece junto (para digitar, se a câmera não ler).
@@ -155,14 +155,15 @@ continua dentro mesmo depois de o dono trocar a senha.
 
 | Cenário | O que acontece |
 |---|---|
-| Senha vazada | Com 2FA ativo, sem o código não entra; errar o código bloqueia e fica registrado (o aviso por e-mail vem com os alertas da loja, §4.4). Quem ainda não ativou: o 2FA é obrigatório para toda a equipe com ação crítica (§11, P-1) — entra sem permissões e só pode ativar (resíduo do 1º cadastro: R-126). |
+| Senha vazada | Com 2FA ativo, sem o código não entra; errar o código do **aplicativo** bloqueia e fica registrado; errar o código de **recuperação** não bloqueia (R3-2: quem tem só a senha não tranca o dono) — fica na auditoria e cada desafio aceita só 5 palpites. O aviso por e-mail vem com os alertas da loja (#70: `auth.login.second_factor_failed`, 2 ou mais na janela; §4.4, §15 B4-8). Quem ainda não ativou: o 2FA é obrigatório para toda a equipe com ação crítica (§11, P-1) — entra sem permissões e só pode ativar (resíduo do 1º cadastro: R-126). |
 | Código visto por alguém (ombro, print) | Vale uma vez só (anti-repetição) e no máximo ~90 s. |
 | Clique duplo / duas abas / concorrência no código | UPDATE condicional do passo e do desafio: só um envio passa; o outro recebe "código já usado — espere o próximo". |
 | Resposta perdida no login | O bilhete só é consumido pelo Auth.js; se a resposta se perder, a pessoa repete o login (desafio novo). Nunca duas sessões pelo mesmo bilhete. |
 | Relógio do celular errado | Até ±30 s aceito. Mais que isso: a tela diz para acertar a hora automática do celular, ou usar um código de recuperação. |
-| Celular perdido | Código de recuperação → entra → "Trocar de celular" e "Gerar novos códigos". O uso do código fica na auditoria (alerta). |
+| Celular perdido | Código de recuperação → entra → "Trocar de celular" confirmando com **outro** código de recuperação (§15, M-1) → escaneia o QR no celular novo → 10 códigos novos. O uso de cada código fica na auditoria (alerta). Se aparecer "código bloqueado" ao confirmar o celular novo, alguém está errando códigos com a sua senha: troque a senha primeiro. |
 | Celular e códigos perdidos | Outro administrador redefine (Usuários). Único administrador: script break-glass no servidor (§2), auditado. |
-| `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → código de recuperação → ativar de novo. Documentado no plano de emergência. |
+| `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → entra com um código de recuperação → "Trocar de celular" com outro código de recuperação (§15). Documentado no plano de emergência. |
+| `AUTH_SECRET` girado | Os códigos de recuperação deixam de valer (HMAC, §13): quem gira gera códigos novos em Segurança, com o código do aplicativo. A tela continua mostrando "10 de 10" (R-134). |
 | E-mail fora do ar / não configurado | O login não depende do e-mail: o B1 só grava a auditoria; o envio é dos alertas (fila de entregas com tentativas). |
 | Banco cai no meio do login | Tudo do 2º passo numa transação: ou cria sessão + consome desafio + registra aparelho, ou nada. |
 | Sessão roubada (cookie) | Ações críticas pedem o código (as de acesso — trocar o 2FA, códigos novos, usuários e papéis — pedem o código digitado na hora, nem o login nem os 5 min valem, §11 P-3); a ativação pendente só vale na sessão que a começou; errar 5 códigos de reautenticação encerra a sessão (P-5); a sessão vence com 30 min parada — a atualização automática da fila para antes (P-6); "Encerrar" e troca de senha derrubam no servidor (R-125 corrigido). |
@@ -277,7 +278,8 @@ como uso até a aba parar), N-7 (clique duplo em ação de acesso mostra "códig
 B-2, B-3 (teto de desafios abertos), B-5, B-6, B-7 (`assertCanGrant` na redefinição do 2FA), B-9 a B-12.
 
 **Impacto.** Mais formulários pedem o código (kit, categoria, categoria de produto publicado, orçamento enviado). A
-reautenticação deixa de depender do bloqueio do login. Tentativas de código de recuperação passam a ter teto por hora.
+reautenticação deixa de depender do bloqueio do login. Tentativas de código de recuperação passavam a ter teto por hora — **saiu
+na 3ª revisão** (R3-2, §13: o teto trancava o dono; o limite é o do desafio).
 
 **Rollback.** Só código: reverter volta ao `8baf75f`. Nenhuma migration nova; nenhum dado muda.
 
@@ -310,3 +312,48 @@ de teste que já tinha códigos em argon2 precisa gerar novos).
 **Rollback.** Só código: reverter volta ao `e31c37d`. Atenção: os códigos gerados depois desta versão estão em HMAC e **não**
 conferem no código anterior (argon2) — quem gerou códigos nesse meio-tempo gera de novo depois do rollback (Segurança, com o código
 do aplicativo); quem perdeu o celular nesse intervalo usa o break-glass. Nenhum dado é apagado.
+
+## 14. Achado nas capturas da 3ª revisão (autor, `e5ea0c8`) — o que muda (desenho ANTES do código)
+
+Ao capturar a tela do orçamento enviado para o "sim" do dono, duas falhas de **tela** (o servidor já decidia certo pelo
+`beforeEdit` do §13; nada passava sem o código):
+
+| Achado | Decisão |
+|---|---|
+| **C-1** "Adicionar item" de orçamento **enviado** não tinha o campo do código | Com a confirmação vencida, o servidor recusava (lado seguro), mas a tela não deixava digitar o código: o dono ficava sem saída. O formulário passa a mostrar o campo quando o orçamento está enviado, como as linhas do item e as condições. **Trava:** o teste "por formulário" passa a cobrir também as actions mistas (só algumas chaves pedem o código): todo formulário delas tem o campo, salvo exceção com motivo escrito (só "Recusar orçamento", que não pede). |
+| **C-2** o aviso de impacto da seção **Itens** mostrava o texto do orçamento em análise também com o orçamento enviado | Faltava a linha "Confirmação: pede o código". Passa a seguir o mesmo critério da seção Condições (`quote.edit_sent` quando enviado). **Trava:** nenhum aviso de impacto da tela do orçamento fixa `quote.edit`. |
+
+**Cenários.** Confirmação recente: o campo aparece como opcional e o envio sem digitar passa (como nas outras linhas). Confirmação
+vencida: o campo pede os 6 dígitos; sem eles, o servidor recusa e nada muda. Orçamento em análise: sem campo (não pede o código).
+
+**Impacto.** Só tela (um campo e um texto); nenhuma regra, chave ou dado muda. **Rollback:** reverter o commit; o servidor continua
+pedindo o código (volta só a falta do campo).
+
+## 15. 4ª revisão do PR #69 (head `e5ea0c8`, comentário 6229760856) — o que muda (desenho ANTES do código)
+
+Uma MÉDIA nova (M-1) e baixas (B4-1 a B4-8). Ordem: este desenho → testes que falham antes (`tests/db/admin-2fa-review4.test.ts`,
+`docs/evidence/admin-2fa/revisao4-before.log`) → código → depois.
+
+| Achado | Decisão |
+|---|---|
+| **M-1** "Perdi o celular": o código de recuperação entrava, mas "Trocar de celular" e "Gerar novos códigos" pediam o código do aplicativo perdido — sem saída para o dono | **Opção (b) da revisão** (escolha do Arquiteto 2 pela delegação do dono, avisada à coordenação): um código de recuperação **ainda não usado** vale como confirmação **só** dessas duas ações (`access.mfa_change`, `access.recovery_regenerate`). Ele é gasto (vale uma vez); o erro conta no limite da sessão (5 → a sessão cai). Nas outras ações críticas, um código com cara de recuperação recebe mensagem própria ("aqui vale só o código do aplicativo"), **não é gasto e não conta erro**. Caminho do dono: entra com o código 1 → Segurança → "Trocar de celular" com o código 2 → escaneia o QR no celular novo e confirma → recebe 10 códigos novos (os antigos deixam de valer). **Por que (b):** sem migration (a opção (a) precisaria marcar na sessão "entrou por recuperação", coluna nova), menor e testável de ponta a ponta. **Custo aceito:** quem tem uma sessão aberta **e** um código de recuperação não usado refaz o 2FA sem a senha — o mesmo poder de quem tem a senha e o código, que é o papel de todo código de recuperação. Fica na auditoria (`auth.mfa.recovery_used` + `auth.mfa.changed`); o aviso por e-mail é dos alertas (#70) — dependência no R-134. |
+| **B4-1** `beforeEdit` dentro da transação, com o prazo padrão, e opcional | (1) **Falha fechada:** editar orçamento ENVIADO sem `beforeEdit` passa a ser recusado pelo serviço — chamador futuro que esquecer a reautenticação não edita. (2) A transação de edição ganha prazo explícito (o mesmo das transações do 2FA: `timeout` 20 s, `maxWait` 10 s), para a reautenticação (outra conexão) não estourar os 5 s padrão. Reautenticar **fora** da transação e reconferir sob a trava fica no R-134 (esgotar o pool exige ≥ 10 edições simultâneas com o código vencido: inferência; a loja tem 1 a 3 pessoas no painel). |
+| **B4-2** "próximo livre" | R-136 (a coordenação reservou o R-135 para o pacote financeiro). |
+| **B4-3** e **R3-6** | O R-134 ganha uma frase por item citado só pelo ID. R3-6: o teste da rajada do N-1 passa a contar exato (5). |
+| **B4-4** textos velhos | `schema.prisma` e `SECURITY_HARDENING_PLAN.md` (HMAC, não argon2), docstring do break-glass, §12 ("teto por hora" saiu no §13), comentário de `admin-step-up.test.ts`; e a mensagem do 2º passo para código de **recuperação** errado ("Código de recuperação incorreto ou já usado…", não "confira os 6 dígitos"). |
+| **B4-5** girar o `AUTH_SECRET` | O plano do #72 (§3.4) já diz (confirmado pela 4ª revisão do #72). A tela continuar mostrando "10 de 10" depois do giro vai para o R-134 (sentinela). |
+| **B4-6** categoria decidida fora da trava | R-134 (corrida estreita; o efeito é voltar à categoria anterior). |
+| **B4-7** testes do R3-3 | Novos: `quoteId` trocado **com a confirmação recente válida** (isola a conferência do item: "não encontrado"); adicionar e remover em orçamento enviado sem código; `quoteId` vazio. |
+| **B4-8** "errar o código bloqueia" | O §6 passa a dizer a verdade: errar o código do **aplicativo** bloqueia; errar o de **recuperação** não bloqueia, fica na auditoria e o aviso vem do #70 (`auth.login.second_factor_failed`, 2 ou mais na janela) — dependência no R-134. |
+
+**Cenários de falha (M-1).** Clique duplo com o mesmo código de recuperação: só um envio o gasta (`UPDATE … used_at IS NULL`); o
+outro recebe "incorreto ou já usado". Código de recuperação no campo de outra ação crítica: recusado com mensagem própria, sem gastar.
+Cinco erros: a sessão cai. A resposta se perde depois de gastar o código: ele não volta; usa-se outro (são 10). Quem tem a senha
+renova o bloqueio do código do aplicativo enquanto o dono confirma o celular novo: a confirmação é recusada com o aviso do bloqueio;
+o dono troca a senha primeiro (derruba os desafios de quem a tem) — registrado no R-134.
+
+**Impacto.** Quem perdeu o celular sai sozinho pelo painel (antes: outro administrador ou o break-glass). Nada muda para quem usa
+o aplicativo. Editar orçamento enviado sem a reautenticação passa a ser impossível também para código futuro. Sem migration.
+
+**Rollback.** Só código: reverter volta ao head anterior. Os códigos de recuperação continuam valendo para entrar; quem perdeu o
+celular volta a depender de outro administrador ou do break-glass. Nenhum dado é apagado.

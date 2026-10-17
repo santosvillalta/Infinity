@@ -84,7 +84,7 @@ test.describe.serial("2FA do painel — administrador", () => {
     await outra.getByRole("button", { name: "Usar um código de recuperação" }).click();
     await outra.getByLabel("Código de recuperação").fill(recuperacao[0]);
     await outra.getByRole("button", { name: "Confirmar e entrar" }).click();
-    await expect(outra.getByRole("alert").filter({ hasText: /Código incorreto/ })).toBeVisible();
+    await expect(outra.getByRole("alert").filter({ hasText: /Código de recuperação incorreto ou já usado/ })).toBeVisible();   // 4ª revisão (B4-4)
     await outra.context().close();
   });
 

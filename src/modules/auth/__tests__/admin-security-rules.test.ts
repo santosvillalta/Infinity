@@ -113,3 +113,17 @@ describe("papéis e aparelho", () => {
     expect(deviceLabel("curl/8.0")).toBe("Navegador não identificado");
   });
 });
+
+describe("mensagem do 2º passo do login (4ª revisão do #69, B4-4)", () => {
+  it("código de RECUPERAÇÃO errado não manda conferir os 6 dígitos do aplicativo", async () => {
+    const { loginCodeErrorText } = await import("../admin-security-rules");
+    const r = loginCodeErrorText("aaaaa-bbbbb", 3);
+    expect(r).toMatch(/código de recuperação/i);
+    expect(r).not.toMatch(/6 dígitos/);
+    expect(r).toMatch(/Restam 3 tentativas/);
+    const t = loginCodeErrorText("123 456", 1);
+    expect(t).toMatch(/6 dígitos/);
+    expect(t).toMatch(/Resta 1 tentativa\./);
+    expect(loginCodeErrorText("123456", 0)).not.toMatch(/Resta/);
+  });
+});

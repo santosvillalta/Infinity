@@ -12,9 +12,11 @@ import { inputClass } from "./ui";
  * Sem `required` no navegador: quem confirmou há pouco envia sem digitar (o servidor decide). `compact`: linha de tabela.
  * Sem hooks: serve em componente de servidor e de cliente.
  */
-export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always = false }: { stepUp: StepUpView; id?: string; compact?: boolean;
+export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always = false, recovery = false }: { stepUp: StepUpView; id?: string; compact?: boolean;
   /** ação de acesso (`access.*`): pede o código toda vez, mesmo com confirmação recente */
-  always?: boolean }) {
+  always?: boolean;
+  /** 4ª revisão do #69 (M-1): "Trocar de celular" e "Gerar novos códigos" aceitam também um código de recuperação (letras e hífen) */
+  recovery?: boolean }) {
   if (!stepUp.mfaEnabled) {
     return (
       <p className="flex gap-2 rounded-lg border border-ad-warning/30 bg-ad-warning-bg px-3 py-2 text-sm text-ad-warning">
@@ -24,8 +26,8 @@ export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always
     );
   }
   const required = always || stepUp.required;
-  const input = (<input id={id} name="stepUpCode" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} spellCheck={false}
-    data-step-up-required={required ? "true" : "false"} placeholder={compact ? "código" : undefined}
+  const input = (<input id={id} name="stepUpCode" spellCheck={false} data-step-up-required={required ? "true" : "false"} placeholder={compact ? "código" : undefined}
+    {...(recovery ? { autoComplete: "off", autoCapitalize: "none", maxLength: 16 } : { inputMode: "numeric" as const, autoComplete: "one-time-code", pattern: "[0-9 ]{6,7}", maxLength: 7 })}
     {...(compact ? { "aria-label": "Código do aplicativo autenticador" } : { "aria-describedby": `${id}-ajuda` })}
     className={`${inputClass} ${compact ? "w-24" : "max-w-[12rem]"} tracking-[0.3em]`} />);
   if (compact) return input;
@@ -33,7 +35,9 @@ export function StepUpField({ stepUp, id = "stepUpCode", compact = false, always
     <label htmlFor={id} className="grid gap-1 text-sm font-medium">
       <span className="flex items-center gap-1.5"><KeyRound aria-hidden="true" className="h-4 w-4 text-ad-muted" />Código do aplicativo autenticador{!required && <span className="font-normal text-ad-muted"> (opcional agora)</span>}</span>
       {input}
-      <span id={`${id}-ajuda`} className="text-xs font-normal text-ad-muted">{always
+      <span id={`${id}-ajuda`} className="text-xs font-normal text-ad-muted">{recovery
+        ? "Ação de acesso: confirme com os 6 dígitos do celular — ou, se perdeu o celular, com um código de recuperação que ainda não usou (ele fica gasto). Pede toda vez."
+        : always
         ? "Ação de acesso: confirme com os 6 dígitos do celular. Ela pede o código toda vez."
         : required ? `Ação crítica: confirme que é você com os 6 dígitos do celular. Depois disso, por ${stepUp.validMinutes} minutos não pede de novo.`
         : `Você confirmou com o código há pouco (vale por mais ${stepUp.remainingMinutes} min): pode enviar sem digitar. Se a confirmação vencer antes, digite aqui.`}</span>

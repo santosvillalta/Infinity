@@ -116,7 +116,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>}
 
         <Section title="Itens" description={valuesEditable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
-          {valuesEditable && <div className="mb-3"><ImpactPanel action="quote.edit" compact /></div>}
+          {valuesEditable && <div className="mb-3"><ImpactPanel action={q.status === "sent" ? "quote.edit_sent" : "quote.edit"} compact /></div>}
           {q.items.length === 0 ? <EmptyState title="Nenhum item ainda" description={editable ? "Adicione produtos do catálogo ou itens livres abaixo." : undefined} />
             : <ul className="grid gap-2">{q.items.map((i) => (<li key={i.id} className="rounded-lg border border-ad-line p-3" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? "warning" : "success"})` }}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -138,6 +138,8 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             <FieldLabel label="Descrição"><Input name="description" placeholder="só para item livre" /></FieldLabel>
             <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
             <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" /></FieldLabel>
+            {/* R-02 §14 (C-1): enviado, adicionar item também pede o código — o campo fica no próprio formulário */}
+            {q.status === "sent" && <div className="sm:col-span-2 lg:col-span-5"><StepUpField stepUp={su} id="su-adicionar" /></div>}
             <Button type="submit" variant="secondary">Adicionar item</Button></form>}
         </Section>
 

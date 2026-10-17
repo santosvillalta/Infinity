@@ -78,7 +78,8 @@ export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { all
   const { now } = opts;
   if (!u.totp_enabled_at) return { ok: false, reason: "no_mfa" };
   const typed = String(code ?? "").trim();
-  // revisão do #69 (P-5): o bloqueio barra o código do APLICATIVO; o código de recuperação (só no login) continua entrando —
+  // revisão do #69 (P-5): o bloqueio barra o código do APLICATIVO; o código de recuperação (no login; na reautenticação, só em
+  // "Trocar de celular" e "Gerar novos códigos" — 4ª revisão, M-1) continua entrando —
   // quem tem só a senha não tranca o dono errando códigos (3ª revisão, R3-2: sem teto por pessoa; o limite é o do desafio)
   const recoveryAttempt = opts.allowRecovery && !looksLikeTotpCode(typed) && !!normalizeRecoveryCode(typed);
   if (!opts.ignoreLock && !recoveryAttempt && u.mfa_locked_until && u.mfa_locked_until.getTime() > now.getTime()) return { ok: false, reason: "locked", lockedUntil: u.mfa_locked_until };
@@ -95,7 +96,7 @@ export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { all
     return registerFailure(tx, u, now);
   }
   const rc = normalizeRecoveryCode(typed);
-  if (!opts.allowRecovery) return { ok: false, reason: "invalid" };      // reautenticação: só o código do aplicativo
+  if (!opts.allowRecovery) return { ok: false, reason: "invalid" };      // reautenticação das demais ações: só o código do aplicativo
   if (rc) {
     // 3ª revisão do #69 (R3-1): conferir e marcar numa instrução só, pelo HMAC (sem argon2), com a linha da pessoa travada — dois
     // envios do mesmo código ao mesmo tempo: só um passa
@@ -126,7 +127,9 @@ export type StepUpVerifyResult = VerifyResult | { ok: false; reason: "session_li
  * O encerramento da sessão vem logo depois do commit. Se ele falhar (banco local que aplicou a versão antiga da migration, com o
  * CHECK sem `step_up_failed`), as tentativas seguintes continuam recusadas pela contagem: o caminho fica fechado.
  */
-export async function verifyStepUp(userId: string, sessionId: string, code: string, now = new Date()): Promise<StepUpVerifyResult> {
+export async function verifyStepUp(userId: string, sessionId: string, code: string, now = new Date(),
+  /** 4ª revisão do #69 (M-1): só "Trocar de celular" e "Gerar novos códigos" aceitam um código de recuperação (que é gasto) */
+  opts: { allowRecovery?: boolean } = {}): Promise<StepUpVerifyResult> {
   const r = await db.$transaction(async (tx): Promise<StepUpVerifyResult & { failures?: number }> => {
     const u = await lockUserRow(tx, userId);
     if (!u || !u.is_active) return { ok: false, reason: "no_mfa" };
@@ -135,7 +138,7 @@ export async function verifyStepUp(userId: string, sessionId: string, code: stri
     const since = new Date(Math.max(now.getTime() - C.session.absoluteHours * 3_600_000, s.stepUpAt?.getTime() ?? 0));
     const failures = await tx.auditLog.count({ where: { action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: { gt: since } } });
     if (failures >= C.stepUp.maxFailuresPerSession) return { ok: false, reason: "session_limit", failures };
-    const v = await verifyLocked(tx, u, code, { allowRecovery: false, now, countFailure: false, ignoreLock: true });
+    const v = await verifyLocked(tx, u, code, { allowRecovery: opts.allowRecovery === true, now, countFailure: false, ignoreLock: true });
     if (v.ok) { await markStepUp(sessionId, now, tx); return v; }
     if (v.reason === "invalid") {
       await tx.auditLog.create({ data: { actorType: "user", actorId: userId, action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: now } });
@@ -278,8 +281,9 @@ export async function resetUserMfa(actor: SessionUser, targetUserId: string, now
 
 /**
  * Break-glass (`pnpm ops:admin-reset-2fa`): mesmo efeito, rodado no servidor com acesso ao banco; auditado como sistema com o nome
- * de quem fez. Revisão do #69 (P-5) e do #72 (ALTA 1): troca também a SENHA — provisória devolvida UMA vez (o script mostra; nunca
- * vai para log ou auditoria), troca obrigatória no próximo acesso. Quem tinha a senha antiga não corre para cadastrar o celular dele.
+ * de quem fez. Revisão do #69 (P-5) e do #72 (ALTA 1): troca também a SENHA — provisória devolvida UMA vez (o script mostra no
+ * terminal; nunca vai para a auditoria — num contêiner com log centralizado, a saída pode ficar guardada: 4ª revisão, B4-4), troca
+ * obrigatória no próximo acesso. Quem tinha a senha antiga não corre para cadastrar o celular dele.
  */
 export async function breakGlassResetMfa(email: string, by: string, now = new Date()): Promise<{ temporaryPassword: string }> {
   const who = (by ?? "").trim();

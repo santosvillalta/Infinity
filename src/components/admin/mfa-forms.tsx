@@ -59,7 +59,7 @@ export function RegenerateCodesForm({ action, account, stepUp }: { action: Codes
   return (
     <form action={formAction} onSubmit={(e) => { if (!window.confirm("Gerar novos códigos? Os códigos antigos deixam de valer na hora.")) e.preventDefault(); }} className="grid gap-2">
       {state.error && <Feedback kind="error">{state.error}</Feedback>}
-      <StepUpField stepUp={stepUp} id="su-codigos" always />
+      <StepUpField stepUp={stepUp} id="su-codigos" always recovery />
       <Button type="submit" variant="secondary" size="sm" disabled={pending} className="justify-self-start">{pending ? "Gerando…" : "Gerar novos códigos"}</Button>
     </form>
   );

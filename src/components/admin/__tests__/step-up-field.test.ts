@@ -40,6 +40,18 @@ describe("campo do código (P-8)", () => {
     expect(h).toContain('name="stepUpCode"');
     expect(h).toMatch(/aria-label="Código do aplicativo autenticador"|<label[^>]*for="su-linha-1"/);
   });
+  it("4ª revisão do #69 (M-1): trocar de celular e gerar códigos aceitam um código de RECUPERAÇÃO — o campo deixa digitar e diz isso", async () => {
+    const h = html({ required: true, mfaEnabled: true }, { always: true, recovery: true, id: "su-trocar" });
+    expect(h).toContain('name="stepUpCode"');
+    expect(h).not.toMatch(/pattern="\[0-9 \]\{6,7\}"/);      // o código de recuperação tem letras e hífen
+    expect(h).not.toContain('maxLength="7"');
+    expect(h).toMatch(/código de recuperação/i);
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/app/(admin)/admin/seguranca/page.tsx", "utf8")).toMatch(/<StepUpField[^>]*id="su-trocar"[^>]*\brecovery\b/);
+    expect(readFileSync("src/components/admin/mfa-forms.tsx", "utf8")).toMatch(/<StepUpField[^>]*id="su-codigos"[^>]*\brecovery\b/);
+    // nas demais ações críticas o campo continua só para os 6 dígitos
+    expect(html({ required: true, mfaEnabled: true }, { always: true })).toMatch(/pattern="\[0-9 \]\{6,7\}"/);
+  });
 });
 
 describe("atualização automática não mantém a sessão viva (P-6)", () => {
