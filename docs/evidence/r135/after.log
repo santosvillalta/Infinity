@@ -1,3 +1,4 @@
+# NOTA (revisão do PR #78, B-3): as suítes com "exit 1" abaixo caíram por interferência de outra rodada no MESMO banco (um laço parado que seguiu rodando — V-34), não pelo código. A rodada limpa, depois da revisão, está em revisao-after.log; a prova final é o CI do SHA.
 # R-135 — DEPOIS. Banco _test do Arquiteto, um arquivo por vez: o teste novo 5/5 (1ª parte); 13 suítes de checkout, pós-venda, finanças, atenção e conta verdes (2ª; a rodada foi parada no meio para não atrasar o CI do runner); estoque e orçamento verdes (3ª — nela, o R-102, o estorno×estoque, o r37 e o de pagamentos caíram por INTERFERÊNCIA: a rodada parada continuou viva e limpou o banco no meio, ver V-34); as 4 rodadas de novo, sozinhas: verdes (4ª).
 === tests/db/r135-kit-reservation.test.ts
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.

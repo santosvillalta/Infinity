@@ -37,9 +37,7 @@ mesmo PR.
 | Algum texto do painel manda fazer o que o sistema não faz ("registrar manualmente", "estornar automaticamente")? | `R-90_PEDIDO_SEM_SAIDA.md`, `R-101_TEXTOS_PAINEL.md` |
 | Texto provisório entre colchetes pode chegar à loja? | `TEXTO_PROVISORIO_PUBLICACAO.md` |
 | Corridas: clique duplo, duas abas, webhook × retorno, job × usuário. Tem trava e teste de concorrência? | revisões dos PRs #34, #43 e #48 |
-| A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
-| Um limite ou trava pode ser usado CONTRA a vítima (quem só tem a senha tranca o dono fora)? O trabalho caro (argon2) vem depois do portão barato (tentativa gasta, prazo)? | 3ª revisão do PR #69 (R3-1/R3-2), `docs/05-seguranca/R-02_2FA_PAINEL.md` §13 |
-| A recuperação depois de uma invasão é UMA transação, sem janela entre comandos? Uma trava de segurança ("último administrador ativo") pode proteger a conta do invasor? | 3ª revisão do PR #72 (A-1), `docs/07-lancamento/PLANO_DE_EMERGENCIA.md` §10 |
+| A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação. A lista do que travar veio de uma leitura ANTERIOR à trava? (releia sob a trava e recuse se mudou) | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
 
 ## 3. Banco e migrations
 
