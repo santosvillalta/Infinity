@@ -250,3 +250,29 @@ acesso pedem o código toda vez. E2E: as contas de teste de Estoque, Atendimento
 tudo) — **não** reabre o R-125. Banco: a mudança é só o valor `step_up_failed` no CHECK de `admin_sessions` da migration ainda
 não aplicada em produção; o `down.sql` dela continua apagando as tabelas inteiras. Dados: nenhum dado existente muda; quem já
 tinha 2FA continua com ele.
+
+## 12. 2ª revisão do PR #69 (delta `f8dbfe9..8baf75f`) — o que muda (desenho ANTES do código)
+
+Revisão de 16/10 (comentário 6227072229): as 3 ALTA fecharam; **CORREÇÃO de escopo pequeno** em N-1 a N-5. Ordem: este desenho →
+testes que falham antes → código → depois.
+
+| Achado | Decisão |
+|---|---|
+| **N-1** limite de 5 erros conferido fora da trava e depois de avaliar o código | O limite passa para **dentro** da transação que já trava a linha da pessoa (todas as reautenticações dela ficam em fila): conta os erros **desta sessão** e, se já são 5, **recusa sem avaliar o código**; o erro é gravado na mesma transação. Assim uma rajada paralela avalia no máximo 5 códigos. O encerramento da sessão vem logo depois. Se ele falhar (banco local que aplicou a versão antiga da migration, com o CHECK sem `step_up_failed`), as tentativas continuam recusadas, porque a contagem já chegou a 5: o caminho é fechado. Sem migration nova; nota de operação no §8. A contagem usa o índice `(entity_type, entity_id)` (N-12). |
+| N-6 (junto do N-1) | "5 **seguidos**": contam só os erros depois da última confirmação certa (o login também conta), não as 8 h inteiras. |
+| **N-2** quem só tem a senha travava a reautenticação do dono | A reautenticação **ignora o bloqueio do login** (ela tem o próprio limite por sessão, N-1): o atacante que erra códigos no login não tira do dono as ações de acesso nem o "Encerrar todas" do #72. A **troca da própria senha zera o bloqueio**. A mensagem da reautenticação não manda usar código de recuperação (que ela não aceita). |
+| **N-3** preço por portas laterais | `stepUp` em `bundle.change` (composição do kit) e `category.change` (categoria); chave nova **`product.category`**, que pede o código quando um produto **publicado** muda de categoria (a promoção da categoria passa a valer); chave nova **`quote.edit_sent`**, que pede o código ao mudar itens ou condições de um orçamento **já enviado**. A regra do `stepUpExempt` passa a olhar também o **efeito**: chave cujo `money` não é "Nenhum…" precisa de `stepUp` ou de motivo escrito. |
+| **N-4** tentativa com cara de código de recuperação furava o bloqueio e custava argon2 dentro da trava | Teto próprio: **5 tentativas erradas de recuperação por hora por pessoa**, conferido **antes** de qualquer argon2. A comparação com os códigos guardados (argon2) acontece **fora** da transação; a transação só trava, confere que o candidato ainda não foi usado e o marca. A tentativa errada conta no bloqueio do código do aplicativo e fica na auditoria (`auth.mfa.recovery_failed`). |
+| **N-5** reautenticação do cancelamento pago num callback opcional | `beforeRefund` vira parâmetro **obrigatório** de `executeCancellation` (quem chama precisa dizer o que faz antes do estorno); testes de banco: pedido pago chama antes do estorno, e um erro nele não estorna nada; pedido não pago não chama. |
+| N-8 | O teste da 1ª ativação em outra sessão exige a mensagem "outra sessão". |
+| N-13 | A parada da atualização automática por inatividade vale **só no painel**; na conta do cliente a atualização continua. |
+| N-10, N-11 | O break-glass mostra a senha provisória **no terminal** de quem roda (não vai para a auditoria). Num contêiner com log centralizado, a saída pode ficar guardada, por isso a orientação é rodar num terminal interativo; o painel força a troca no 1º acesso. Textos que ainda diziam "2FA só para administrador" foram corrigidos. |
+
+**Fica para acompanhamento (registrado aqui, sem número de risco novo):** P-6 no servidor (a atualização de fundo ainda conta
+como uso até a aba parar), N-7 (clique duplo em ação de acesso mostra "código já usado"), N-9 (rótulo do `rollback.log`), N-14,
+B-2, B-3 (teto de desafios abertos), B-5, B-6, B-7 (`assertCanGrant` na redefinição do 2FA), B-9 a B-12.
+
+**Impacto.** Mais formulários pedem o código (kit, categoria, categoria de produto publicado, orçamento enviado). A
+reautenticação deixa de depender do bloqueio do login. Tentativas de código de recuperação passam a ter teto por hora.
+
+**Rollback.** Só código: reverter volta ao `8baf75f`. Nenhuma migration nova; nenhum dado muda.
