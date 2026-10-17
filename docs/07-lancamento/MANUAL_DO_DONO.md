@@ -36,13 +36,13 @@ Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em 
 Pagamento: a loja vende **só pelo Mercado Pago** (cartão ou Pix, na página do Mercado Pago). A Infinity nunca vê os dados do cartão.
 
 ## 1. O dia a dia: pedido novo, pago ou parado
-- Abra **Operação de hoje** (grupo "Vendas"): ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
+- Abra **Operação de hoje** (no menu, perto de "Pedidos"; o grupo pode mudar de nome): ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
   *Registrar expedição*, *Postar e informar rastreio*, *Marcar como enviado* ou *Acompanhar entrega*.
 - Abra o pedido (**Pedidos**): no topo há a **"Próxima ação"** em destaque, e o botão leva direto à parte da página certa.
 - Se o topo disser **"Resolver a exceção de pagamento"**, **"Verificar o pagamento no Mercado Pago"** ou **"Conferir a cobrança retida no
   Mercado Pago"**, **pare**: há dinheiro em dúvida. Veja o [capítulo 9](#9-quando-algo-foge-do-normal). Nada é enviado nem estornado "por
   suposição".
-- O **Centro de atenção** (grupo "Início") junta o que é mais urgente.
+- O **Centro de atenção** (no começo do menu) junta o que é mais urgente.
 
 ## 2. Enviar um pedido (etiqueta à mão)
 No lançamento a **etiqueta é feita por você, fora do site** (no site do Melhor Envio ou dos Correios). O site guarda a transportadora e o
@@ -52,9 +52,13 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
 2. **Compre e imprima a etiqueta** no site do Melhor Envio ou dos Correios, embale e poste. (O site **não** compra etiqueta.)
 3. **Salvar expedição:** informe a **transportadora**, o **serviço** (SEDEX, PAC…), o **código de rastreio** e o **custo real do envio**.
    Com o código, o cliente já vê a transportadora e o código na página do pedido. Se errou, salve de novo: o histórico guarda o anterior.
+   **Atenção — só salve o código de rastreio quando for postar.** Com o código salvo, o sistema entende que a mercadoria saiu: **estornar
+   não devolve ao estoque** e **"Cancelar com estorno total" passa a ser recusado** (o caminho vira a devolução). Se o cliente desistir
+   antes de você postar, não salve o código ainda.
 4. **Marcar como enviado.** Só funciona com o pedido "Em preparação" e a expedição registrada. **O cliente recebe o e-mail "Pedido
    enviado"** — *em breve*, esse e-mail vira "está a caminho", explica o que é o código de rastreio e onde usá-lo.
    **Não tem volta**: pedido enviado não "desenvia"; se o cliente desistir, o caminho é a [devolução](#4-devolução-e-arrependimento-7-dias).
+   (Na prática, "enviado" começa quando você salva a expedição **com o código de rastreio** — veja o passo 3.)
 5. **Acompanhar:** o botão **"Atualizar rastreio"** consulta a transportadora (só quando há rastreio automático configurado; no começo, o
    acompanhamento é pelo site da transportadora com o código).
 6. **Confirmar entrega (manual).** Quando o cliente receber, confirme. **O cliente recebe "Pedido entregue"** e a data de hoje passa a ser a
@@ -70,11 +74,16 @@ o dinheiro aparece no pedido como **pendência** (guardado, não perdido) e voc�
 1. No painel do **Mercado Pago**, ache o pagamento (data, valor e e-mail do cliente ajudam; a referência dos pagamentos da loja começa com
    **`INFS-`**) e faça o **estorno** (total ou parcial).
 2. A Infinity **atualiza sozinha**. Se demorar, no pedido use **"Verificar estorno ou devolução no Mercado Pago"**.
-3. O cliente recebe os avisos de estorno/reembolso (o prazo para aparecer na fatura ou no extrato **depende do banco dele** — não prometa data).
+3. O cliente pode receber os avisos de estorno/reembolso (veja a observação abaixo; o prazo para aparecer na fatura ou no extrato **depende
+   do banco dele** — não prometa data).
 - **Estorno concluído não se desfaz.** Confira o valor e o pedido antes.
 - Resultado desconhecido **nunca** vira "falhou" nem "estornado": o valor fica reservado até a confirmação. Se o painel pedir para
   **"Registrar análise de estorno desconhecido"**, confira no Mercado Pago (data, hora, origem) e registre.
-- Pedido **já enviado**: estornar devolve o dinheiro mas **não devolve a mercadoria ao estoque** — isso é pela devolução.
+- Pedido **já enviado** (isto é, com o **código de rastreio salvo** na expedição): estornar devolve o dinheiro mas **não devolve a mercadoria
+  ao estoque**, e "Cancelar com estorno total" é recusado — a mercadoria volta pela devolução. Por isso só salve o código quando for postar.
+- Os e-mails de estorno e reembolso **não são garantidos** (quando o estorno é feito no painel do Mercado Pago, o site não manda e-mail
+  nenhum; e há casos de e-mail repetido ou que não sai — riscos R-117 e R-118). **Avise o cliente você mesmo, pelo Atendimento**, quando o
+  painel disser que nenhum e-mail sai.
 - Quem pode estornar: perfil **financeiro** ou **administrador** (o atendimento **não** mexe em dinheiro).
 
 ## 4. Devolução e arrependimento (7 dias)
@@ -82,22 +91,28 @@ O cliente pode pedir **cancelamento** ou **devolução** pelo site, **com ou sem
 cancelado, estornado ou devolvido sozinho: **uma pessoa analisa** e cada efeito é uma ação sua.
 
 **Arrependimento (CDC art. 49):** o cliente pode desistir em até **7 dias** do recebimento. O painel marca esses pedidos com um selo.
-- **Cancelamento antes de postar:** o selo diz "estornar logo". **Devolução:** "estornar quando o produto voltar" (decisão sua de 11/10).
+- **Cancelamento antes de postar:** o selo diz "estornar logo". **Devolução:** "estornar quando o produto voltar" (decisão sua de 11/10;
+  a **pergunta ao Sebrae sobre o momento certo do estorno segue aberta** — Decreto 7.962, art. 5º, § 3º — então confirme antes de abrir ao público).
 - **Frete de volta:** é da loja. O valor devolvido é **integral, inclusive o frete pago na compra**.
 - **Desistir com o pedido a caminho:** o cliente usa **"Desistir da compra"** e a página mostra **"Como fazer a devolução"**.
 
 Passo a passo de uma devolução:
 1. **Marcar solicitação em análise** (ou direto **Aprovar solicitação** / **Não aprovar**). O cliente recebe o e-mail de cada decisão.
 2. **Autorizar devolução** (escolha os itens). O cliente recebe "devolução autorizada" e vê as instruções na página do pedido.
-3. **Gerar etiqueta de devolução** ou **Registrar envio manual da devolução** (se você mesmo mandou o código de postagem).
+3. No lançamento, use **Registrar envio manual da devolução**, com o **código de postagem pago pela loja** (uma autorização de logística
+   reversa ou uma etiqueta comprada na conta da loja, que você manda ao cliente). **Nunca peça que o cliente pague a postagem.** Se ele
+   pagar mesmo assim, o ressarcimento é **fora do sistema** — fale com a coordenação (o estorno do pedido não inclui esse valor). O botão
+   **"Gerar etiqueta de devolução"** só passa a funcionar quando houver etiqueta reversa por um provedor real; hoje não há.
 4. **Registrar recebimento da devolução** (quantidade real de cada item). Não repõe estoque nem reembolsa ainda.
 5. **Registrar inspeção.** Se o item voltou bom: **Liberar da quarentena para venda**; se não: **Descartar da quarentena**.
-6. **Reembolsar devolução** (pelo painel do Mercado Pago, como no capítulo 3). O teto são os itens **recebidos**.
+6. **Reembolse pelo painel do Mercado Pago** (como no capítulo 3 — o pedido pago pelo Checkout Pro **não tem botão de estorno** no site):
+   estorne o valor **integral, inclusive o frete pago na compra**, e não só o valor dos itens. A Infinity atualiza sozinha; se demorar,
+   use **"Verificar estorno ou devolução no Mercado Pago"**. O risco aqui é **esquecer o frete** (R-107): confira o valor antes de confirmar.
 
 ## 5. Orçamentos
 O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
-1. **Começar a análise.** Monte os **itens e condições**: preço de cada item, **frete definido** (obrigatório para enviar) e **validade**.
-2. **Enviar orçamento ao cliente.** Ele recebe um e-mail com o link (sem valores) e vê os valores no site, com **código enviado ao e-mail
+1. **Começar análise.** Monte os **itens e condições**: preço de cada item, **frete definido** (obrigatório para enviar) e **validade**.
+2. **Marcar como enviado ao cliente** (é o botão que manda o orçamento). Ele recebe um e-mail com o link (sem valores) e vê os valores no site, com **código enviado ao e-mail
    dele**. Pode **aprovar** ou **recusar** até a validade. **Nada é cobrado ao aprovar.**
 3. Se o cliente aprovou, **os valores ficam travados**. Para mudar, **reabra** o orçamento: o cliente precisa aprovar de novo.
 4. **Converter orçamento em pedido.** Cria o pedido "aguardando pagamento" com os valores aprovados e reserva o estoque; o cliente recebe
@@ -114,14 +129,15 @@ O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
 - **Nunca peça** senha, código de acesso ou dado de cartão ao cliente — nem por e-mail, nem por WhatsApp.
 
 ## 7. Nota fiscal emitida à mão
-Decisão sua (15/10): **a nota é emitida à mão, quando o cliente pede e sempre para comprador com CNPJ.** O cliente pede pelo WhatsApp ou pela
-página de Atendimento, informando o número do pedido. Antes de abrir a loja ao público é preciso **declarar essa decisão** na configuração do servidor (a data e o nome de
+Decisão sua (15/10): **a nota é emitida à mão, quando o cliente pede e sempre para comprador com CNPJ.** É uma decisão **sua, ainda sem
+confirmação do Sebrae ou do seu contador** — vale confirmar antes de abrir ao público. O cliente pede pelo WhatsApp ou pela página de
+Atendimento (**depois de configurados** o WhatsApp e o e-mail da loja em "Dados da empresa"; antes disso só há a página), informando o número do pedido. Antes de abrir a loja ao público é preciso **declarar essa decisão** na configuração do servidor (a data e o nome de
 quem responde pela emissão — quem cuida do servidor faz isso); a tela **Status da loja** mostra o item como "Pronto" quando a declaração existe
 e como "Bloqueado" quando falta — veja [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md). A nota **automática** fica para depois do lançamento.
 Acompanhe você mesmo o **limite de faturamento do MEI**.
 
 ## 8. Segurança e acessos
-- **Usuários e acessos** (grupo "Administração"): criar usuário do painel, **gerar nova senha provisória**, alterar o papel (cada papel — administrador,
+- **Usuários e acessos** (procure pelo nome; o grupo do menu pode mudar): criar usuário do painel, **gerar nova senha provisória**, alterar o papel (cada papel — administrador,
   financeiro, estoque, atendimento — pode só o que lhe cabe; por exemplo, o atendimento **não** mexe em dinheiro), **desativar** e reativar.
   Dê a cada pessoa **só o papel de que ela precisa**.
 - **Trocar a própria senha:** use uma senha que você não usa em nenhum outro lugar.
@@ -140,6 +156,7 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
 | O cliente diz que **pagou**, mas o pedido está "Aguardando pagamento" | **Não peça para pagar de novo.** No pedido, use **"Verificar cobrança no Mercado Pago"**. Se o topo pedir "Resolver a exceção de pagamento", siga a tela. |
 | O topo do pedido diz **"Conferir a cobrança retida no Mercado Pago"** ou **"Resolver a disputa no Mercado Pago"** | O pedido **fica parado de propósito**: não prepare nem envie. Confira e responda no painel do Mercado Pago. Cancelar **não devolve** esse dinheiro. |
 | Pagamento chegou **depois** de os itens voltarem à venda e **falta estoque** | O pedido vira exceção ("Pagamento recebido — em análise"): **fale com o cliente** antes de enviar. Use **"Alocar estoque agora"** só se houver mercadoria. |
+| O cliente diz que **recebeu o lembrete de pagamento mas já pagou** | O e-mail já diz "se você já pagou, não pague de novo", mas o lembrete pode chegar **depois** do pagamento (risco conhecido, R-119). Confira o pedido: se estiver pago, não há nada a fazer. |
 | Cliente digitou o **e-mail errado** | O aviso de orçamento mostra para qual e-mail foi (mascarado). Confirme com o cliente pelo WhatsApp se o endereço está certo antes de contar com o e-mail. |
 | O cliente **perdeu o código** de acesso | Ele pede outro na própria página. Se ele errou muitas vezes e ficou bloqueado, use **"Liberar códigos de um e-mail"** (no Atendimento). |
 | Errei o **rastreio** | No pedido, **Salvar expedição** de novo com os dados certos; o histórico guarda o anterior. |
