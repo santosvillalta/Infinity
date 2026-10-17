@@ -213,8 +213,9 @@ e-mail foi trocado ou digitado errado (R-111/R-120). Por isso:
 
 ## 10. Parte 2 — pós-venda (cancelamento e devolução)
 
-Escrito **antes** do código da parte 2 (rito completo: acesso e dados pessoais). Branch `claude/staff-conversation-part2`,
-empilhada sobre a parte 1 (#62). Sem migration nova: os índices únicos da parte 1 já valem para a pós-venda.
+Escrito **antes** do código da parte 2 (rito completo: acesso e dados pessoais). Primeiro numa branch empilhada sobre a parte 1;
+**refeita sobre a `main` com o #62 já integrado** (`claude/staff-conversation-part2-v2`, §10.4). Sem migration nova: os índices únicos
+da parte 1 já valem para a pós-venda.
 
 ### 10.1 Decisões
 - **Âncora = a solicitação de pós-venda** (`after_sales_requests`: cancelamento ou devolução). A devolução (`return_cases`)
@@ -259,3 +260,15 @@ empilhada sobre a parte 1 (#62). Sem migration nova: os índices únicos da part
 - Testes (antes do código): abrir/reaproveitar pela solicitação; separada da conversa do pedido; destino e texto do e-mail
   (cancelamento × devolução, sem o texto da mensagem); cliente lê e responde pela página do pedido e é recusado com o pedido
   errado/sem acesso; R-87 na conta; nada muda na solicitação/devolução; filtro "Pós-venda" e vínculo na lista.
+
+### 10.4 Refeita sobre a `main` (17/10)
+Os três commits (desenho, testes antes, código) foram reaplicados sobre a `main` `257a31a`, que já tem as correções da revisão do
+#62. O que a parte 2 herda delas, sem código novo:
+- **M-1** — a conversa abre pela conta só se o cliente do caso for o do e-mail atual (`staffLinkInAccount`); a pós-venda usa o
+  cliente do PEDIDO da solicitação, então o link segue a mesma regra do aviso do pedido.
+- **M-3** — os tetos diários no banco (conversas novas por pessoa e da loja, mensagens por conversa), a recusa e o destino mascarado
+  na auditoria e o aviso fixo "a Infinity nunca pede senha, código de acesso ou pagamento por aqui" valem também para a conversa da
+  solicitação (mesmo serviço e mesmo componente; o aviso fixo continua no bloco da página do pedido).
+Conflitos resolvidos: o bloco do cliente (`entity-conversation.tsx`) junta o título da solicitação com o aviso fixo do M-3; o aviso por
+e-mail (`deliveries.service.ts`) usa o link e a regra de conta do M-1 e o tipo da solicitação. Testes: a parte 2 (9) e a parte 1
+(`staff-conversation`, `staff-conversation-review`) verdes sobre a `main`.
