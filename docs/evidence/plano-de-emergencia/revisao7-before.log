@@ -1,0 +1,350 @@
+# 6ª conferência do PR #72 (plano §14) — ANTES, em 95d4743: a conta desativada pela tela antes do restore volta sem a guarda (N-1), o restore não lista as inativas, a tabela presa não faz o restore desistir (N-2/N-3) e o aviso das ações de acesso fala de 5 minutos. Os que passam são os controles (operação normal e preço)
+=== tests/db/emergency-review7.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review7.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/emergency-review7.test.ts (8 tests | 7 failed) 16314ms
+   × N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pela TELA: reativar direto é recusado; só a senha nova não basta; com senha nova e 2FA zerado, volta 441ms
+     → promise resolved "undefined" instead of rejecting
+   × N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pelo SERVIDOR: `ops:admin-reactivate` direto é recusado; depois do `ops:admin-reset-2fa`, volta 319ms
+     → promise resolved "{ …(3) }" instead of rejecting
+   × N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > o restore lista as contas que JÁ ESTAVAM inativas (saída e auditoria) 331ms
+     → the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+   ✓ N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > a operação normal não muda: conta desativada pela tela DEPOIS do restore volta sem senha nova 358ms
+   × N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > outra gravação segura `users`: recusa em menos de 11 s, nada muda 12141ms
+     → expected 'fulfilled' to be 'rejected' // Object.is equality
+   × N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > impasse e trava ocupada são reconhecidos (40P01, P2034, 55P03); outro erro, não 1ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × textos do restore e do plano > o comando mostra as contas que já estavam inativas e traduz o impasse 1ms
+     → expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /JÁ ESTAVAM INATIVAS/
+   × textos do restore e do plano > plano §3.1, passo 3: inclusive as que já estavam inativas antes do comando 2ms
+     → expected '### 3.1 A conta do dono tomada (passo…' to match /inclusive as que já estavam\s+inativa…/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pela TELA: reativar direto é recusado; só a senha nova não basta; com senha nova e 2FA zerado, volta
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/emergency-review7.test.ts:48:52
+     46|   it("pela TELA: reativar direto é recusado; só a senha nova não basta…
+     47|     const { b, D } = await contaAdormecida();
+     48|     await expect(Users.setUserActive(D, b.id, true)).rejects.toThrow(/…
+       |                                                    ^
+     49|     expect(await ativa(b.id)).toBe(false);
+     50|     await Users.resetUserPassword(D, b.id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pelo SERVIDOR: `ops:admin-reactivate` direto é recusado; depois do `ops:admin-reset-2fa`, volta
+AssertionError: promise resolved "{ …(3) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "active": true,
++   "activeAdminsLeft": 1,
++   "email": "atendimento.emerg7.6@exemplo.com",
++ }
+
+ ❯ tests/db/emergency-review7.test.ts:60:82
+     58|   it("pelo SERVIDOR: `ops:admin-reactivate` direto é recusado; depois …
+     59|     const { b } = await contaAdormecida();
+     60|     await expect(Users.serverSetUserActive(b.email, true, "Teste — N-1…
+       |                                                                                  ^
+     61|     expect(await ativa(b.id)).toBe(false);
+     62|     await Mfa.breakGlassResetMfa(b.email, "Teste — N-1 senha e 2FA nov…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > o restore lista as contas que JÁ ESTAVAM inativas (saída e auditoria)
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+ ❯ tests/db/emergency-review7.test.ts:69:110
+     67|   it("o restore lista as contas que JÁ ESTAVAM inativas (saída e audit…
+     68|     const { b, r } = await contaAdormecida();
+     69|     expect((r as unknown as { alreadyInactive?: { email: string }[] })…
+       |                                                                                                              ^
+     70|     const last = await db.auditLog.findFirst({ where: { action: "auth.…
+     71|     expect((last?.after as { alreadyInactive?: string[] } | null)?.alr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > outra gravação segura `users`: recusa em menos de 11 s, nada muda
+AssertionError: expected 'fulfilled' to be 'rejected' // Object.is equality
+
+Expected: "rejected"
+Received: "fulfilled"
+
+ ❯ tests/db/emergency-review7.test.ts:100:25
+     98|     const took = Date.now() - t0;
+     99|     clearTimeout(timer); release(); await holder;
+    100|     expect(res!.status).toBe("rejected");
+       |                         ^
+    101|     expect(String((res as PromiseRejectedResult).reason?.message)).toM…
+    102|     expect(took).toBeLessThan(11_000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > impasse e trava ocupada são reconhecidos (40P01, P2034, 55P03); outro erro, não
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/emergency-review7.test.ts:108:22
+    106|   it("impasse e trava ocupada são reconhecidos (40P01, P2034, 55P03); …
+    107|     const f = (Mfa as unknown as { restoreLockConflict?: (e: unknown) …
+    108|     expect(typeof f).toBe("function");
+       |                      ^
+    109|     expect(f!({ code: "P2034" })).toBe(true);
+    110|     expect(f!({ code: "P2010", meta: { code: "40P01" } })).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > textos do restore e do plano > o comando mostra as contas que já estavam inativas e traduz o impasse
+AssertionError: expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /JÁ ESTAVAM INATIVAS/
+
+- Expected: 
+/JÁ ESTAVAM INATIVAS/
+
++ Received: 
+"/**
+ * B3 — 3ª revisão do PR #72 (A-1): DEVOLVER A LOJA AO DONO quando a conta dele foi tomada, desativada ou rebaixada pelo invasor
+ * (docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1). Uso (no servidor — em produção, com o app PARADO,
+ * `docker compose -f docker-compose.prod.yml run --rm --build migrate …`), num terminal INTERATIVO:
+ *   pnpm ops:admin-restore-owner <e-mail do dono> \"Nome de quem faz — motivo\"
+ * Antes de rodar, mostra a conta-alvo (criada em, por quem, último acesso, papéis), avisa sinais de sósia e pede o e-mail DE NOVO
+ * (4ª revisão, B4-9). Sem terminal interativo, recusa — a não ser com `--confirmar <e-mail>`, que só vale num banco `_test` (ensaio;
+ * B4-2, 5ª revisão B5-9: em produção a confirmação é sempre no terminal).
+ * Numa transação só: desativa TODAS as outras contas ativas do painel (M4-2), reativa o dono como administrador com senha provisória
+ * nova (mostrada UMA vez, aqui) e 2FA zerado, e encerra todas as sessões do painel. Auditado como sistema (`auth.owner_restored`); a
+ * senha nunca vai para a auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada — por isso a troca
+ * no 1º acesso é obrigatória. O prazo de 15 minutos para o dono entrar é INSTRUÇÃO (saída e plano), não regra do sistema (R-128 t).
+ * 5ª revisão (M5-1): o comando trava a tabela de contas; no fim, relê e mostra as contas ativas além do dono (deve ser nenhuma).
+ */
+import { createInterface } from \"node:readline/promises\";
+import { db } from \"@/lib/db\";
+import { STORE_TIMEZONE } from \"@/lib/dates\";
+import { serverRestoreOwner } from \"@/modules/auth/admin-mfa.service\";
+import { accountKey } from \"@/modules/auth/auth.service\";
+import { serverAccountPreview, serverListUsers } from \"@/modules/users/users.service\";
+import { termSafe } from \"@/modules/ops/security-audit\";
+
+const when = (d: Date | null) => (d ? d.toLocaleString(\"pt-BR\", { timeZone: STORE_TIMEZONE, dateStyle: \"short\", timeStyle: \"short\" }) : \"nunca\");
+
+/** `--confirmar <e-mail>` ou `--confirmar=<e-mail>` (só para o ensaio); o resto é \"e-mail\" + \"quem — motivo\". */
+function parseArgs(argv: string[]) {
+  const rest: string[] = []; let confirm: string | null = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === \"--confirmar\") { confirm = argv[++i] ?? \"\"; continue; }
+    if (a.startsWith(\"--confirmar=\")) { confirm = a.slice(\"--confirmar=\".length); continue; }
+    rest.push(a);
+  }
+  const [email, ...by] = rest;
+  return { email: email ?? \"\", by: by.join(\" \"), confirm };
+}
+
+async function main() {
+  const { email, by, confirm } = parseArgs(process.argv.slice(2));
+  if (!email || !by.trim()) {
+    console.error('Uso: pnpm ops:admin-restore-owner <e-mail do dono> \"<quem faz — motivo>\"');
+    process.exit(2);
+  }
+  // 4ª revisão (B4-9): a conta-alvo À VISTA antes de qualquer mudança — e-mail digitado errado ou sósia do invasor param aqui
+  const pv = await serverAccountPreview(email);
+  console.log(`Conta-alvo: ${termSafe(pv.email, 80)} (${termSafe(pv.name, 60)})`);
+  console.log(`  papéis: ${pv.roles.join(\", \") || \"nenhum\"} · ${pv.isActive ? \"ativa\" : \"INATIVA\"} · criada em ${when(pv.createdAt)} ${pv.createdBy ? `por ${termSafe(pv.createdBy, 80)}` : \"(sem registro de criação no painel)\"} · último acesso ${when(pv.lastLoginAt)}`);
+  for (const w of pv.warnings) console.log(`  ATENÇÃO: ${w.toUpperCase()} — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).`);
+  let typed = confirm;
+  if (typed !== null) {
+    // 5ª revisão (B5-9): `--confirmar` é só para o ensaio — em produção a confirmação é no terminal, com a senha só na tela
+    const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT current_database()::text AS name`;
+    if (!name.endsWith(\"_test\")) { console.error(\"Recusado: --confirmar só vale no ensaio (banco _test). Em produção, rode num terminal interativo.\"); process.exit(2); }
+  }
+  if (typed === null) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      console.error(\"Recusado: rode num terminal interativo (o `docker compose … run --rm …` abre um) para conferir a conta e ver a senha só na tela.\");
+      process.exit(2);
+    }
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    typed = await rl.question(\"Digite o e-mail do dono DE NOVO para confirmar: \");
+    rl.close();
+  }
+  if (accountKey(typed) !== pv.email) {
+    console.error(\"Recusado: o e-mail digitado não confere com a conta-alvo. Nada foi alterado.\");
+    process.exit(2);
+  }
+  const r = await serverRestoreOwner(pv.email, by);
+  console.log(`Conta ${r.email} restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.`);
+  if (r.deactivatedDetail.length) {
+    console.log(\"Contas DESATIVADAS (todas as outras ativas). O dono reativa a equipe legítima pela tela Usuários — a tela exige, antes,\");
+    console.log(\"\\\"Gerar senha provisória\\\" e \\\"Redefinir 2 etapas\\\" de cada uma (o invasor pode ter trocado as delas):\");
+    for (const d of r.deactivatedDetail) console.log(`  - ${termSafe(d.email, 80)} (${d.roles.join(\", \") || \"sem papel\"})`);
+  } else console.log(\"Nenhuma outra conta estava ativa.\");
+  console.log(`Sessões do painel encerradas: ${r.sessions}. Logins no meio recusados.`);
+  console.log(`Senha provisória (anote agora, ela não aparece de novo): ${r.temporaryPassword}`);
+  console.log(\"Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.\");
+  console.log(\"O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).\");
+  console.log(\"Avise a equipe: as contas foram desativadas de propósito. Cada pessoa volta uma por vez, depois de conferir a auditoria,\");
+  console.log(\"com senha provisória nova e o 2FA refeito (§3.1 do plano).\");
+  // 5ª revisão (M5-1): confere DEPOIS do commit — nenhuma outra conta ativa (uma conta que aparecer aqui foi criada ou reativada
+  // depois do comando: desative pela tela ou rode de novo)
+  const outras = (await serverListUsers()).filter((u) => u.isActive && u.email !== r.email);
+  console.log(outras.length ? `ATENÇÃO: contas ativas agora além do dono: ${outras.map((u) => termSafe(u.email, 80)).join(\", \")} — desative-as ou rode o comando de novo.`
+    : \"Conferido depois do commit: nenhuma outra conta ativa além do dono.\");
+  console.log(\"Se o app foi parado para o comando (§3.0), suba-o de novo agora.\");
+}
+
+main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); }).finally(() => db.$disconnect());
+"
+
+ ❯ tests/db/emergency-review7.test.ts:120:15
+    118|   it("o comando mostra as contas que já estavam inativas e traduz o im…
+    119|     const s = readFileSync("scripts/ops/admin-restore-owner.ts", "utf8…
+    120|     expect(s).toMatch(/JÁ ESTAVAM INATIVAS/);
+       |               ^
+    121|     expect(s).toMatch(/alreadyInactive/);
+    122|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/emergency-review7.test.ts > textos do restore e do plano > plano §3.1, passo 3: inclusive as que já estavam inativas antes do comando
+AssertionError: expected '### 3.1 A conta do dono tomada (passo…' to match /inclusive as que já estavam\s+inativa…/
+
+- Expected: 
+/inclusive as que já estavam\s+inativas antes do comando/
+
++ Received: 
+"### 3.1 A conta do dono tomada (passo 1) e derrubar todas as sessões do painel (passo 2)
+- **Ordem com o dono no controle (4ª revisão, B4-7):** primeiro **desativar** a conta suspeita (§3.1a), **depois** derrubar as
+  sessões — ao contrário, quem tem senha e código entra de novo entre um passo e outro. Na dúvida, `restore-owner`.
+- **Derrubar todas as sessões (passo 2, com o dono no controle).** No servidor: `pnpm ops:admin-revoke-sessions \"Nome — motivo\"` (§3.0). Encerra **todas** as sessões abertas
+  de **todas** as pessoas, recusa os logins que estavam no meio (código ainda não digitado) e **neutraliza** os aparelhos
+  conhecidos — a próxima entrada de qualquer um, inclusive do invasor, aparece como **aparelho novo** na auditoria; o histórico
+  dos aparelhos continua lá para a revisão (§3.5).
+- **No painel** (administrador com 2FA ativo): **Usuários → Emergência → \"Encerrar todas as sessões do painel\"**. Mesmo efeito,
+  **inclusive a sua sessão**. Pede o código do aplicativo **toda vez** (ação de acesso). Se o seu código não confere (2FA trocado
+  pelo invasor, chave do servidor girada), use o servidor.
+- Fica na auditoria (`auth.sessions.revoked_all`, com quem fez e quantas sessões).
+- **Conta do dono tomada, desativada ou rebaixada** (2FA trocado por outra pessoa, senha + código roubados, ou o invasor tirou o
+  papel de administrador do dono) — **um comando só, no servidor** (3ª revisão do PR #72, A-1):
+  1. com o app parado, `pnpm ops:admin-restore-owner <e-mail do dono> \"Nome — motivo\"` (§3.0). Numa transação só, com as contas
+     travadas: **desativa todas as outras contas ativas do painel** — administradores **e** equipe (4ª revisão, M4-2: a conta
+     financeiro ou atendimento do invasor não sobra) —, **reativa o dono como administrador**, troca a senha dele (mostra uma
+     senha provisória **uma vez**, no terminal), **zera o 2FA** e **encerra todas as sessões do painel** (e os logins no meio).
+     Quando o comando termina, a única conta ativa do painel é a do dono, com uma senha que só o terminal viu (sem janela entre
+     comandos; o comando trava a tabela de contas: uma gravação que já tinha começado termina antes e a conta dela também é
+     desativada, e uma que chega depois espera e é recusada — M4-1, M5-1; num impasse com uma gravação, o Postgres desfaz um dos dois
+     inteiro: se for o comando, rode de novo. No fim, o comando confere e mostra as contas ativas além do dono — deve ser nenhuma);
+  2. o dono entra com a senha provisória → o painel **obriga a trocar a senha primeiro** → depois **obriga a ativar o 2FA** com o
+     celular dele. A ativação fica presa à sessão do dono: outra sessão não vê o QR nem confirma (B1, revisão do #69, P-3);
+  3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). **Avise a equipe** (o comando lembra): as contas foram
+     desativadas de propósito. A equipe legítima volta **uma pessoa por vez, depois de conferir a auditoria** (§3.5): pela tela,
+     **Gerar senha provisória** e **Redefinir 2 etapas** de cada pessoa, depois **Reativar**; sem o painel, no servidor,
+     `ops:admin-reset-2fa <e-mail>` e depois `ops:admin-reactivate <e-mail>`. A tela **e** o servidor recusam reativar conta
+     desativada no incidente sem senha provisória nova e 2FA zerado (4ª revisão, M4-3; §12).
+- **Não** use `ops:admin-reactivate` no dono nem `ops:admin-reset-2fa` seguido de reativação: são dois comandos, com uma janela
+  entre eles, e o dono rebaixado continuaria sem o papel de administrador.
+
+"
+
+ ❯ tests/db/emergency-review7.test.ts:126:17
+    124|     const plano = readFileSync("docs/07-lancamento/PLANO_DE_EMERGENCIA…
+    125|     const s31 = plano.slice(plano.indexOf("### 3.1 "), plano.indexOf("…
+    126|     expect(s31).toMatch(/inclusive as que já estavam\s+inativas antes …
+       |                 ^
+    127|   });
+    128| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 1 passed (8)
+   Start at  07:43:40
+   Duration  20.14s (transform 820ms, setup 32ms, collect 3.37s, tests 16.31s, environment 0ms, prepare 161ms)
+
+=== exit 1 tests/db/emergency-review7.test.ts
+=== src/components/admin/__tests__/impact-panel-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/admin/__tests__/impact-panel-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests | 6 failed) 524ms
+   × aviso de impacto: "Confirmação" > access.mfa_change: pede o código toda vez (sem a janela de 5 minutos) 21ms
+     → expected '<div role="group" aria-label="O que a…' to match /toda vez/
+   × aviso de impacto: "Confirmação" > access.recovery_regenerate: pede o código toda vez (sem a janela de 5 minutos) 4ms
+     → expected '<div role="group" aria-label="O que a…' to match /toda vez/
+   × aviso de impacto: "Confirmação" > access.revoke_all_sessions: pede o código toda vez (sem a janela de 5 minutos) 3ms
+     → expected '<div role="group" aria-label="O que a…' to match /toda vez/
+   × aviso de impacto: "Confirmação" > access.deactivate: pede o código toda vez (sem a janela de 5 minutos) 2ms
+     → expected '<div role="group" aria-label="O que a…' to match /toda vez/
+   × aviso de impacto: "Confirmação" > access.mfa_reset: pede o código toda vez (sem a janela de 5 minutos) 3ms
+     → expected '<div role="group" aria-label="O que a…' to match /toda vez/
+   × aviso de impacto: "Confirmação" > a regra "acesso pede sempre" mora em config/admin-actions.ts e o servidor a usa (sem cópia) 4ms
+     → expected 'undefined' to be 'function' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > access.mfa_change: pede o código toda vez (sem a janela de 5 minutos)
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > access.recovery_regenerate: pede o código toda vez (sem a janela de 5 minutos)
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > access.revoke_all_sessions: pede o código toda vez (sem a janela de 5 minutos)
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > access.deactivate: pede o código toda vez (sem a janela de 5 minutos)
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > access.mfa_reset: pede o código toda vez (sem a janela de 5 minutos)
+AssertionError: expected '<div role="group" aria-label="O que a…' to match /toda vez/
+
+- Expected: 
+/toda vez/
+
++ Received: 
+"<div role=\"group\" aria-label=\"O que acontece: Trocar de celular (novo QR code)\" class=\"rounded-lg border p-3 text-sm border-ad-line bg-ad-subtle\" data-testid=\"impacto-access.mfa_change\"><p class=\"flex flex-wrap items-center gap-1.5\"><span class=\"inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium bg-ad-warning-bg text-ad-warning\"><span aria-hidden=\"true\" class=\"h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70\"></span>Sensível</span><span class=\"inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium bg-ad-success-bg text-ad-success\"><span aria-hidden=\"true\" class=\"h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70\"></span>Reversível</span></p><ul class=\"mt-2 grid gap-1.5\"><li class=\"flex min-w-0 gap-2\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-user-round lucide-user-2 mt-0.5 h-4 w-4 shrink-0 text-ad-muted\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"5\"></circle><path d=\"M20 21a8 8 0 0 0-16 0\"></path></svg><span class=\"min-w-0\"><span class=\"font-medium\">Para o cliente:</span> Nada.</span></li><li class=\"flex min-w-0 gap-2\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wrench mt-0.5 h-4 w-4 shrink-0 text-ad-muted\" aria-hidden=\"true\"><path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"></path></svg><span class=\"min-w-0\"><span class=\"font-medium\">Na operação:</span> Mostra um QR code novo. Ao confirmar com o código do celular novo, o antigo deixa de valer, os códigos de recuperação são trocados e as outras sessões são encerradas.</span></li><li class=\"flex min-w-0 gap-2\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wallet mt-0.5 h-4 w-4 shrink-0 text-ad-muted\" aria-hidden=\"true\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"></path><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"></path></svg><span class=\"min-w-0\"><span class=\"font-medium\">No financeiro:</span> Nenhum.</span></li></ul><p class=\"mt-2 flex gap-2\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-undo-2 mt-0.5 h-4 w-4 shrink-0 text-ad-muted\" aria-hidden=\"true\"><path d=\"M9 14 4 9l5-5\"></path><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"></path></svg><span><span class=\"font-medium\">Como desfazer:</span> Enquanto o celular novo não for confirmado, o antigo continua valendo; o QR novo vence em 15 minutos.</span></p><p class=\"mt-1 flex gap-2\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-key-round mt-0.5 h-4 w-4 shrink-0 text-ad-muted\" aria-hidden=\"true\"><path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"></path><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle></svg><span><span class=\"font-medium\">Confirmação:</span> pede o código do aplicativo autenticador (verificação em duas etapas), se você não confirmou nos últimos 5 minutos.</span></p></div>"
+
+ ❯ src/components/admin/__tests__/impact-panel-step-up.test.ts:23:17
+     21|       const h = html(a);
+     22|       expect(h).toMatch(/Confirmação:/);
+     23|       expect(h).toMatch(/toda vez/);
+       |                 ^
+     24|       expect(h).not.toMatch(/últimos 5 minutos/);
+     25|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/components/admin/__tests__/impact-panel-step-up.test.ts > aviso de impacto: "Confirmação" > a regra "acesso pede sempre" mora em config/admin-actions.ts e o servidor a usa (sem cópia)
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ src/components/admin/__tests__/impact-panel-step-up.test.ts:34:42
+     32|   it("a regra \"acesso pede sempre\" mora em config/admin-actions.ts e…
+     33|     const cfg = await import("@config/admin-actions") as unknown as { …
+     34|     expect(typeof cfg.stepUpAlwaysFresh).toBe("function");
+       |                                          ^
+     35|     expect(cfg.stepUpAlwaysFresh!("access.mfa_change")).toBe(true);
+     36|     expect(cfg.stepUpAlwaysFresh!("price.set")).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+   Start at  07:44:02
+   Duration  1.08s (transform 142ms, setup 34ms, collect 76ms, tests 524ms, environment 0ms, prepare 187ms)
+
+=== exit 1 src/components/admin/__tests__/impact-panel-step-up.test.ts
+=== DONE

@@ -410,3 +410,26 @@ rodado com o app parado (o recomendado): nenhuma gravação em voo, nada disso a
 
 **Impacto.** Durante o restore (frações de segundo), toda gravação em `users` espera — inclusive o "último acesso" de um login.
 **Rollback:** reverter o código; nada a desfazer no banco.
+
+## 14. 6ª conferência do PR #72 (head `95d4743`, comentário 6232754282) — desenho ANTES do código
+
+Uma MÉDIA (N-1) e baixas. Ordem: este desenho → testes que falham antes (`tests/db/emergency-review7.test.ts`,
+`src/components/admin/__tests__/impact-panel-step-up.test.ts`, `docs/evidence/plano-de-emergencia/revisao7-before.log`) → código →
+depois.
+
+| Achado | Decisão (coordenação: corrigir, não aceitar) |
+|---|---|
+| **N-1** "conta adormecida": o invasor gera a senha de uma funcionária B e desativa B pela tela ANTES do restore; o restore só escolhe as contas ativas, então B não recebe a marca do servidor, e depois o dono (ou `ops:admin-reactivate`) reativa B sem a guarda — com a senha que o invasor conhece | A guarda da reativação (tela **e** servidor) passa a ter um **marco**: o mais recente entre (a) a última desativação da conta, se veio do servidor (como antes), e (b) o último `auth.owner_restored`, se a conta **já estava inativa** nele (a última desativação é anterior ao restore, ou não há desativação registrada) — qualquer que tenha sido a via da desativação. Com marco, só reativa com **senha provisória gerada depois do marco** e **2FA zerado** (tela: "Gerar senha provisória" + "Redefinir 2 etapas"; servidor: `ops:admin-reset-2fa`). A operação normal não muda: conta desativada pela tela **depois** do último restore (férias, desligamento) volta sem a guarda. O restore passa a **listar as contas que já estavam inativas** (na saída do comando e na auditoria `auth.owner_restored`, `alreadyInactive`), e o §3.1, passo 3, diz "inclusive as que já estavam inativas antes do comando". |
+| **N-2** impasse com uma gravação do painel mostrava o erro cru do Prisma | O restore reconhece o impasse (`40P01`/`P2034`) e a trava ocupada (`55P03`) e responde, em português: "nada foi mudado — PARE o app e rode o comando de novo". |
+| **N-3** `LOCK TABLE` sem prazo deixava as gravações em `users` na fila atrás dele | `SET LOCAL lock_timeout = '5s'` antes do `LOCK TABLE`: com a tabela ocupada por mais de 5 s, o restore desiste inteiro (mensagem do N-2) em vez de enfileirar os logins do painel. |
+| Texto do aviso de impacto (achado nas capturas S) | Nas ações de acesso (`access.*`: Trocar de celular, Gerar códigos, Encerrar todas, Usuários), a linha "Confirmação" diz que o código é pedido **toda vez** — como o campo e o servidor já fazem; nas outras ações críticas continua "se você não confirmou nos últimos 5 minutos". A regra "ações de acesso pedem sempre" passa a morar em `config/admin-actions.ts` (`stepUpAlwaysFresh`), lida pelo servidor e pelo aviso (que também roda no navegador). |
+| N-4 a N-9 | **R-128** (y)–(ad), com dono e condição. |
+
+**Cenários de falha.** Conta desativada pela tela antes do restore e reativada pela tela ou pelo servidor sem senha nova: recusada.
+Com senha provisória gerada **antes** do restore (a do invasor): recusada. Com senha nova depois do restore e 2FA zerado: passa.
+Restore com uma gravação em `users` presa há mais de 5 s: desiste inteiro, nada muda, mensagem "PARE o app". Clique duplo e
+concorrência: a guarda roda sob a trava da linha (`FOR UPDATE`), como antes.
+
+**Impacto.** Depois de um restore, reativar uma conta que já estava inativa pede o mesmo que reativar uma conta desativada pelo
+restore. Nenhuma tabela nova, nenhuma migration. **Rollback:** reverter o código; nada a desfazer no banco (a guarda só lê a
+auditoria).
