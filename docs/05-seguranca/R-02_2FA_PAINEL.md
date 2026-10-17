@@ -310,3 +310,19 @@ de teste que já tinha códigos em argon2 precisa gerar novos).
 **Rollback.** Só código: reverter volta ao `e31c37d`. Atenção: os códigos gerados depois desta versão estão em HMAC e **não**
 conferem no código anterior (argon2) — quem gerou códigos nesse meio-tempo gera de novo depois do rollback (Segurança, com o código
 do aplicativo); quem perdeu o celular nesse intervalo usa o break-glass. Nenhum dado é apagado.
+
+## 14. Achado nas capturas da 3ª revisão (autor, `e5ea0c8`) — o que muda (desenho ANTES do código)
+
+Ao capturar a tela do orçamento enviado para o "sim" do dono, duas falhas de **tela** (o servidor já decidia certo pelo
+`beforeEdit` do §13; nada passava sem o código):
+
+| Achado | Decisão |
+|---|---|
+| **C-1** "Adicionar item" de orçamento **enviado** não tinha o campo do código | Com a confirmação vencida, o servidor recusava (lado seguro), mas a tela não deixava digitar o código: o dono ficava sem saída. O formulário passa a mostrar o campo quando o orçamento está enviado, como as linhas do item e as condições. **Trava:** o teste "por formulário" passa a cobrir também as actions mistas (só algumas chaves pedem o código): todo formulário delas tem o campo, salvo exceção com motivo escrito (só "Recusar orçamento", que não pede). |
+| **C-2** o aviso de impacto da seção **Itens** mostrava o texto do orçamento em análise também com o orçamento enviado | Faltava a linha "Confirmação: pede o código". Passa a seguir o mesmo critério da seção Condições (`quote.edit_sent` quando enviado). **Trava:** nenhum aviso de impacto da tela do orçamento fixa `quote.edit`. |
+
+**Cenários.** Confirmação recente: o campo aparece como opcional e o envio sem digitar passa (como nas outras linhas). Confirmação
+vencida: o campo pede os 6 dígitos; sem eles, o servidor recusa e nada muda. Orçamento em análise: sem campo (não pede o código).
+
+**Impacto.** Só tela (um campo e um texto); nenhuma regra, chave ou dado muda. **Rollback:** reverter o commit; o servidor continua
+pedindo o código (volta só a falta do campo).

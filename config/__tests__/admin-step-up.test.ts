@@ -125,6 +125,41 @@ describe("reautenticação nas ações críticas", () => {
     expect(semCampo, "formulários de ação crítica sem o campo do código").toEqual([]);
   });
 
+  /** Formulário de action MISTA sem o campo: só onde a chave daquele formulário não pede o código (o marcador identifica qual). */
+  const MIXED_FORM_WITHOUT_FIELD: { where: string; marker: string; motivo: string }[] = [
+    { where: "orcamentos/[id]/page.tsx → statusAction", marker: 'value="rejected"', motivo: "recusar o orçamento (quote.reject, quote.reject_accepted) não pede o código; o formulário de enviar tem o campo" },
+  ];
+  it("POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69)", () => {
+    const screens = [...walk(ADMIN), ...walk(join("src", "components", "admin"))].filter((f) => f.endsWith(".tsx"));
+    const semCampo: string[] = [];
+    const mixed = stepUpActions().filter(({ id }) => !(ACTION_IMPACT[id as keyof typeof ACTION_IMPACT] as readonly string[]).every((k) => STEP_UP_KEYS.includes(k)));
+    expect(mixed.map((a) => a.name)).toEqual(expect.arrayContaining(["addItemAction", "updateItemAction", "removeItemAction", "termsAction", "statusAction"]));
+    for (const { name } of mixed) {
+      for (const f of screens) {
+        const src = code(read(f));
+        for (const m of src.matchAll(new RegExp(`\\baction=\\{${name}\\}`, "g"))) {
+          const start = src.lastIndexOf("<", m.index);
+          const tag = /^<([\w.]+)/.exec(src.slice(start))?.[1] ?? "";
+          const end = src.indexOf(`</${tag}>`, m.index);
+          const scope = src.slice(start, end < 0 ? undefined : end);
+          if (/<StepUpField\b/.test(scope) || /\bstepUp=\{/.test(scope)) continue;
+          const where = `${f.split(sep).slice(-3).join("/")} → ${name}`;
+          if (MIXED_FORM_WITHOUT_FIELD.some((x) => x.where === where && scope.includes(x.marker))) continue;
+          semCampo.push(where);
+        }
+      }
+    }
+    expect(semCampo, "formulários de action mista sem o campo do código (e sem exceção escrita)").toEqual([]);
+    for (const x of MIXED_FORM_WITHOUT_FIELD) expect(x.motivo.length, x.where).toBeGreaterThan(20);
+  });
+
+  it("orçamento: nenhum aviso de impacto fixa `quote.edit` — enviado mostra `quote.edit_sent` (pede o código) (achado C-2)", () => {
+    const page = read(join(ADMIN, "orcamentos", "[id]", "page.tsx"));
+    const fixos = page.split("\n").filter((l) => /<ImpactPanel action="quote\.edit"/.test(l)).map((l) => l.trim().slice(0, 110));
+    expect(fixos, "avisos de impacto com `quote.edit` fixo").toEqual([]);
+    expect([...page.matchAll(/q\.status === "sent" \? "quote\.edit_sent" : "quote\.edit"/g)].length, "Itens e Condições").toBeGreaterThanOrEqual(2);
+  });
+
   it("toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário)", () => {
     const screens = [...walk(ADMIN), ...walk(join("src", "components", "admin"))].filter((f) => f.endsWith(".tsx"));
     const semCampo: string[] = [];
