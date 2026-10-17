@@ -1,0 +1,156 @@
+# Manual do dono da Infinity — primeiro rascunho
+
+> [Índice da documentação](../README.md) › **Lançamento**
+
+> **Rascunho (16/10/2026).** Escrito para quem não é de tecnologia: frases curtas, um assunto por vez, organizado por **tarefa**.
+> Tudo o que está aqui já existe no site e no painel. O que ainda não entrou fica marcado **"em breve"**. Os nomes do menu do painel
+> podem mudar de lugar (o menu está sendo reorganizado): se não achar um item, procure pelo **assunto**, não pela posição.
+> Cada passo diz o que o **cliente** recebe e o que acontece com o **dinheiro** — são os mesmos textos do aviso "o que acontece"
+> que o painel mostra antes de cada ação sensível. Se o painel e este manual divergirem, **vale o painel** (e avise a coordenação).
+
+## Como achar o que você procura
+| Eu quero… | Vá para |
+|---|---|
+| ver o que fazer hoje | [1. O dia a dia](#1-o-dia-a-dia-pedido-novo-pago-ou-parado) |
+| preparar e enviar um pedido, com a etiqueta feita à mão | [2. Enviar um pedido](#2-enviar-um-pedido-etiqueta-à-mão) |
+| avisar o cliente que o pedido foi entregue | [2. Enviar um pedido](#2-enviar-um-pedido-etiqueta-à-mão), passo 6 |
+| cancelar um pedido ou devolver o dinheiro | [3. Cancelar e estornar](#3-cancelar-e-estornar-devolver-o-dinheiro) |
+| o cliente quer devolver ou desistiu da compra | [4. Devolução e arrependimento](#4-devolução-e-arrependimento-7-dias) |
+| responder um pedido de orçamento | [5. Orçamentos](#5-orçamentos) |
+| responder uma dúvida de cliente, ou falar com ele primeiro | [6. Atendimento](#6-atendimento-e-falar-com-o-cliente) |
+| o cliente pediu nota fiscal | [7. Nota fiscal](#7-nota-fiscal-emitida-à-mão) |
+| criar um usuário, trocar senha, proteger a conta | [8. Segurança e acessos](#8-segurança-e-acessos) |
+| algo deu errado e não sei o que fazer | [9. Quando algo foge do normal](#9-quando-algo-foge-do-normal) |
+
+## Antes de começar: a vida de um pedido
+Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em cada uma — você não precisa escrever nada:
+
+1. **Aguardando pagamento** — o cliente fechou o pedido. Os itens ficam separados por **30 minutos**. O cliente recebe "Pedido recebido".
+   Perto do fim do prazo sai um lembrete (só se não houver cobrança em andamento).
+2. **Pago** — o Mercado Pago confirmou. O cliente recebe "Pagamento aprovado". **Você não clica em nada** para isso.
+3. **Em preparação** — você separa e embala. (Botão **"Marcar em preparação"**; o cliente não recebe e-mail.)
+4. **Enviado** — você registra a transportadora e o código de rastreio e marca como enviado. O cliente recebe "Pedido enviado".
+5. **Entregue** — você confirma a entrega. O cliente recebe "Pedido entregue". **A data que você confirma é a data que conta os 7 dias de
+   arrependimento do cliente.**
+
+Pagamento: a loja vende **só pelo Mercado Pago** (cartão ou Pix, na página do Mercado Pago). A Infinity nunca vê os dados do cartão.
+
+## 1. O dia a dia: pedido novo, pago ou parado
+- Abra **Operação de hoje** (grupo "Vendas"): ela lista o que precisa de você e diz a **próxima ação** de cada pedido: *Separar e preparar*,
+  *Registrar expedição*, *Postar e informar rastreio*, *Marcar como enviado* ou *Acompanhar entrega*.
+- Abra o pedido (**Pedidos**): no topo há a **"Próxima ação"** em destaque, e o botão leva direto à parte da página certa.
+- Se o topo disser **"Resolver a exceção de pagamento"**, **"Verificar o pagamento no Mercado Pago"** ou **"Conferir a cobrança retida no
+  Mercado Pago"**, **pare**: há dinheiro em dúvida. Veja o [capítulo 9](#9-quando-algo-foge-do-normal). Nada é enviado nem estornado "por
+  suposição".
+- O **Centro de atenção** (grupo "Início") junta o que é mais urgente.
+
+## 2. Enviar um pedido (etiqueta à mão)
+No lançamento a **etiqueta é feita por você, fora do site** (no site do Melhor Envio ou dos Correios). O site guarda a transportadora e o
+código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
+
+1. **Marcar em preparação.** Só mostra que você começou. Nada muda para o cliente.
+2. **Compre e imprima a etiqueta** no site do Melhor Envio ou dos Correios, embale e poste. (O site **não** compra etiqueta.)
+3. **Salvar expedição:** informe a **transportadora**, o **serviço** (SEDEX, PAC…), o **código de rastreio** e o **custo real do envio**.
+   Com o código, o cliente já vê a transportadora e o código na página do pedido. Se errou, salve de novo: o histórico guarda o anterior.
+4. **Marcar como enviado.** Só funciona com o pedido "Em preparação" e a expedição registrada. **O cliente recebe o e-mail "Pedido
+   enviado"** — *em breve*, esse e-mail vira "está a caminho", explica o que é o código de rastreio e onde usá-lo.
+   **Não tem volta**: pedido enviado não "desenvia"; se o cliente desistir, o caminho é a [devolução](#4-devolução-e-arrependimento-7-dias).
+5. **Acompanhar:** o botão **"Atualizar rastreio"** consulta a transportadora (só quando há rastreio automático configurado; no começo, o
+   acompanhamento é pelo site da transportadora com o código).
+6. **Confirmar entrega (manual).** Quando o cliente receber, confirme. **O cliente recebe "Pedido entregue"** e a data de hoje passa a ser a
+   data de entrega (é dela que contam os **7 dias de arrependimento**). Hoje a entrega **sempre** é confirmação sua: o site não marca
+   entregue sozinho pelo rastreio.
+
+## 3. Cancelar e estornar (devolver o dinheiro)
+**Pedido ainda NÃO pago** → **"Cancelar pedido não pago".** O cliente recebe "Pedido cancelado"; os itens voltam para a venda; nada foi
+cobrado. Se havia um link de pagamento aberto, o site pede o fim dele — mas **sem garantia de que o link pare**: se o cliente pagar depois,
+o dinheiro aparece no pedido como **pendência** (guardado, não perdido) e você resolve. O pedido cancelado **não volta**.
+
+**Pedido JÁ pago** — o dinheiro volta **pelo painel do Mercado Pago**, não por um botão do site (regra A-10):
+1. No painel do **Mercado Pago**, ache o pagamento (data, valor e e-mail do cliente ajudam; a referência dos pagamentos da loja começa com
+   **`INFS-`**) e faça o **estorno** (total ou parcial).
+2. A Infinity **atualiza sozinha**. Se demorar, no pedido use **"Verificar estorno ou devolução no Mercado Pago"**.
+3. O cliente recebe os avisos de estorno/reembolso (o prazo para aparecer na fatura ou no extrato **depende do banco dele** — não prometa data).
+- **Estorno concluído não se desfaz.** Confira o valor e o pedido antes.
+- Resultado desconhecido **nunca** vira "falhou" nem "estornado": o valor fica reservado até a confirmação. Se o painel pedir para
+  **"Registrar análise de estorno desconhecido"**, confira no Mercado Pago (data, hora, origem) e registre.
+- Pedido **já enviado**: estornar devolve o dinheiro mas **não devolve a mercadoria ao estoque** — isso é pela devolução.
+- Quem pode estornar: perfil **financeiro** ou **administrador** (o atendimento **não** mexe em dinheiro).
+
+## 4. Devolução e arrependimento (7 dias)
+O cliente pode pedir **cancelamento** ou **devolução** pelo site, **com ou sem conta** (é lei). Os pedidos caem em **Pós-venda**. Nada é
+cancelado, estornado ou devolvido sozinho: **uma pessoa analisa** e cada efeito é uma ação sua.
+
+**Arrependimento (CDC art. 49):** o cliente pode desistir em até **7 dias** do recebimento. O painel marca esses pedidos com um selo.
+- **Cancelamento antes de postar:** o selo diz "estornar logo". **Devolução:** "estornar quando o produto voltar" (decisão sua de 11/10).
+- **Frete de volta:** é da loja. O valor devolvido é **integral, inclusive o frete pago na compra**.
+- **Desistir com o pedido a caminho:** o cliente usa **"Desistir da compra"** e a página mostra **"Como fazer a devolução"**.
+
+Passo a passo de uma devolução:
+1. **Marcar solicitação em análise** (ou direto **Aprovar solicitação** / **Não aprovar**). O cliente recebe o e-mail de cada decisão.
+2. **Autorizar devolução** (escolha os itens). O cliente recebe "devolução autorizada" e vê as instruções na página do pedido.
+3. **Gerar etiqueta de devolução** ou **Registrar envio manual da devolução** (se você mesmo mandou o código de postagem).
+4. **Registrar recebimento da devolução** (quantidade real de cada item). Não repõe estoque nem reembolsa ainda.
+5. **Registrar inspeção.** Se o item voltou bom: **Liberar da quarentena para venda**; se não: **Descartar da quarentena**.
+6. **Reembolsar devolução** (pelo painel do Mercado Pago, como no capítulo 3). O teto são os itens **recebidos**.
+
+## 5. Orçamentos
+O cliente pede um orçamento pelo site e ele cai em **Orçamentos**.
+1. **Começar a análise.** Monte os **itens e condições**: preço de cada item, **frete definido** (obrigatório para enviar) e **validade**.
+2. **Enviar orçamento ao cliente.** Ele recebe um e-mail com o link (sem valores) e vê os valores no site, com **código enviado ao e-mail
+   dele**. Pode **aprovar** ou **recusar** até a validade. **Nada é cobrado ao aprovar.**
+3. Se o cliente aprovou, **os valores ficam travados**. Para mudar, **reabra** o orçamento: o cliente precisa aprovar de novo.
+4. **Converter orçamento em pedido.** Cria o pedido "aguardando pagamento" com os valores aprovados e reserva o estoque; o cliente recebe
+   "Pedido recebido" e paga pela página do pedido.
+- **Avisar pelo WhatsApp:** botão com a mensagem pronta (o e-mail do cliente aparece **mascarado** na mensagem; confira se o endereço está certo).
+- Orçamento vencido: marque como **expirado**; recusado: **recusar**.
+
+## 6. Atendimento e "Falar com o cliente"
+- **Atendimento** lista as conversas. **Responder ao cliente** manda um aviso por e-mail (**sem o texto da resposta**: o cliente lê na conta).
+  **Marcar atendimento como resolvido** fecha; se o cliente responder, **reabre**. Não existe prazo de resposta prometido no site.
+- **Falar com o cliente** (dentro de um pedido ou orçamento): **você** começa a conversa. O cliente recebe um aviso **sem o texto** e lê pela conta
+  ou pela página do pedido/orçamento, com **código no e-mail**. Antes da primeira mensagem **confira com o cliente o e-mail de destino** e
+  **não escreva dado sensível**. Há **limites por dia** contra uso indevido (a tela mostra).
+- **Nunca peça** senha, código de acesso ou dado de cartão ao cliente — nem por e-mail, nem por WhatsApp.
+
+## 7. Nota fiscal emitida à mão
+Decisão sua (15/10): **a nota é emitida à mão, quando o cliente pede e sempre para comprador com CNPJ.** O cliente pede pelo WhatsApp ou pela
+página de Atendimento, informando o número do pedido. Antes de abrir a loja ao público é preciso **declarar essa decisão** na configuração do servidor (a data e o nome de
+quem responde pela emissão — quem cuida do servidor faz isso); a tela **Status da loja** mostra o item como "Pronto" quando a declaração existe
+e como "Bloqueado" quando falta — veja [`NF_EMITIDA_A_MAO.md`](NF_EMITIDA_A_MAO.md). A nota **automática** fica para depois do lançamento.
+Acompanhe você mesmo o **limite de faturamento do MEI**.
+
+## 8. Segurança e acessos
+- **Usuários e acessos** (grupo "Administração"): criar usuário do painel, **gerar nova senha provisória**, alterar o papel (cada papel — administrador,
+  financeiro, estoque, atendimento — pode só o que lhe cabe; por exemplo, o atendimento **não** mexe em dinheiro), **desativar** e reativar.
+  Dê a cada pessoa **só o papel de que ela precisa**.
+- **Trocar a própria senha:** use uma senha que você não usa em nenhum outro lugar.
+- **Dados da empresa:** o **WhatsApp e o e-mail de contato** que você cadastra aparecem na loja e na nota fiscal sob pedido (e, **em breve**,
+  também no rodapé dos e-mails ao cliente — menos nos de estorno, reembolso e cancelamento). **Confira o número antes de salvar** — é por
+  ele que o cliente fala com você, e quem trocasse esse número desviaria o cliente.
+- **Fora do site, ligue a verificação em dois passos** no GitHub, no seu e-mail, no Mercado Pago, no domínio e na hospedagem: quem pegar
+  essas contas pega a loja.
+- **Em breve:** verificação em dois passos **no painel**, sessão que expira, pedido de senha de novo nas ações críticas, **aviso por e-mail
+  quando algo suspeito acontecer** (login novo, estorno grande, mudança dos dados da empresa) e o **plano de emergência** (derrubar todas as
+  sessões, o que fazer se alguém tomar o painel). Quando entrarem, este capítulo ganha o passo a passo.
+
+## 9. Quando algo foge do normal
+| Situação | O que fazer |
+|---|---|
+| O cliente diz que **pagou**, mas o pedido está "Aguardando pagamento" | **Não peça para pagar de novo.** No pedido, use **"Verificar cobrança no Mercado Pago"**. Se o topo pedir "Resolver a exceção de pagamento", siga a tela. |
+| O topo do pedido diz **"Conferir a cobrança retida no Mercado Pago"** ou **"Resolver a disputa no Mercado Pago"** | O pedido **fica parado de propósito**: não prepare nem envie. Confira e responda no painel do Mercado Pago. Cancelar **não devolve** esse dinheiro. |
+| Pagamento chegou **depois** de os itens voltarem à venda e **falta estoque** | O pedido vira exceção ("Pagamento recebido — em análise"): **fale com o cliente** antes de enviar. Use **"Alocar estoque agora"** só se houver mercadoria. |
+| Cliente digitou o **e-mail errado** | O aviso de orçamento mostra para qual e-mail foi (mascarado). Confirme com o cliente pelo WhatsApp se o endereço está certo antes de contar com o e-mail. |
+| O cliente **perdeu o código** de acesso | Ele pede outro na própria página. Se ele errou muitas vezes e ficou bloqueado, use **"Liberar códigos de um e-mail"** (no Atendimento). |
+| Errei o **rastreio** | No pedido, **Salvar expedição** de novo com os dados certos; o histórico guarda o anterior. |
+| Errei um **movimento de estoque** | Use **"Estornar movimento de estoque"**: o movimento errado não se apaga, o estorno fica ao lado dele no histórico. |
+| Não sei se posso fazer algo | Antes de cada ação sensível o painel mostra **"o que acontece"**: para o cliente, na operação e no dinheiro, e se dá para desfazer. **Leia antes de confirmar.** |
+
+## O que ainda não está neste manual
+- Cadastro de produtos, preços, promoções, estoque e frete (cada tela tem a sua explicação; entram na próxima versão).
+- Importação de vendas do Mercado Livre e relatórios financeiros.
+- O passo a passo de **segurança** e **emergência** (em breve, capítulo 8).
+- Como **ligar o "Entrar com o Google"** e **configurar o e-mail real** (domínio, hospedagem, Resend): ver [`NEXT_STEPS.md`](../00-comece-aqui/NEXT_STEPS.md), "Dever de casa do dono".
+
+*Este manual é um rascunho e será atualizado a cada etapa. Fontes: os textos do painel de impacto (`config/admin-actions.ts`), `docs/04-pagamentos/CHECKOUT_PRO.md`,
+`docs/03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md`, `docs/07-lancamento/POS_LANCAMENTO.md`, `docs/07-lancamento/NF_EMITIDA_A_MAO.md`.*
