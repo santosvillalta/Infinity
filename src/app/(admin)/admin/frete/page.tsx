@@ -12,32 +12,58 @@ import { saveOriginAction, addRuleAction, removeRuleAction, saveTableOptionsActi
 
 export const dynamic = "force-dynamic";
 const cep = (z: string) => `${z.slice(0, 5)}-${z.slice(5)}`;
+const PRODUTOS_SEM_MEDIDAS_MOSTRADOS = 5;
 
+/**
+ * Frete, na ordem em que as coisas acontecem (docs/03-funcionalidades/UIUX_FRETE_MAIS_FACIL.md): 1 de onde sai e retirada →
+ * 2 Melhor Envio (principal) → 3 tabela própria (opcional) → 4 testar. Só a apresentação mudou: as ações, os campos, a
+ * cotação (Melhor Envio primeiro; a tabela só quando ele não está configurado ou não responde; a retirada sempre que
+ * houver) e os painéis de impacto são os de antes.
+ */
 export default async function ShippingPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string }> }) {
   const user = await requireCurrentUser();
   const sp = await searchParams;
   const s = await getShippingSettings(user);
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { deletedAt: null, status: { in: ["active", "draft"] } } }, include: { product: { select: { name: true } } }, orderBy: [{ product: { name: "asc" } }, { packQty: "asc" }] });
   const ME: Record<string, readonly [string, "neutral" | "warning" | "success"]> = { nao_configurado: ["Não configurado", "neutral"], sandbox: ["Configurado (teste)", "warning"], producao: ["Configurado", "success"] };
+  const ME_TEXTO: Record<string, string> = {
+    nao_configurado: "Ainda não está conectado. A conexão é uma configuração técnica (a credencial fica no servidor, nunca no painel): peça ao suporte técnico. Enquanto não estiver conectado, quem calcula o frete é a tabela própria (passo 3), desde que o CEP de origem esteja preenchido.",
+    sandbox: "Conectado ao ambiente de TESTE do Melhor Envio: os valores são de teste, não os reais.",
+    producao: "Conectado: as cotações são reais, calculadas na hora para cada CEP.",
+  };
+  const semMedidas = s.activeProductsWithoutDimensions;
   return (<div>
-    <PageHeader title="Frete" description="De onde você envia, retirada na loja e sua tabela de valores. Se nenhuma opção cobrir o CEP do cliente, a compra fica bloqueada — nunca vira frete grátis." />
+    <PageHeader title="Frete" description="Como o cliente recebe o pedido: de onde você envia, se há retirada na loja e como o frete é calculado. Se nenhuma opção cobrir o CEP do cliente, a compra fica bloqueada — nunca vira frete grátis." />
     <PageFeedback sp={sp} />
+    <p className="text-sm text-ad-muted">Siga na ordem: <b>1</b> diga de onde você envia; <b>2</b> use o Melhor Envio (o jeito mais simples) <b>ou</b> <b>3</b> cadastre a sua tabela; <b>4</b> teste para ver o que o cliente verá.</p>
 
-    <Section title="Origem e retirada">
+    <Section title="1. De onde sai e retirada" description="O CEP de onde você despacha os pedidos e, se quiser, o endereço onde o cliente pode retirar.">
+      {!s.originZip && <Feedback kind="warning">Falta o CEP de origem: nenhuma opção de frete (nem a tabela, nem a retirada) é calculada e a compra fica bloqueada.</Feedback>}
       <form action={saveOriginAction} className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2"><ImpactPanel action="shipping.origin" /></div>
-        <FieldLabel label="CEP de onde os pedidos saem" hint={s.originZip ? undefined : "Pendente — sem ele o Melhor Envio não cota."}><Input name="originZip" defaultValue={s.originZip ?? ""} inputMode="numeric" placeholder="00000-000" /></FieldLabel>
-        <FieldLabel label="Endereço para retirada na loja" hint="Deixe vazio para não oferecer retirada." className="md:col-span-2"><Textarea name="pickupAddress" rows={2} defaultValue={s.pickupAddress} /></FieldLabel>
+        <FieldLabel label="CEP de onde os pedidos saem" hint={s.originZip ? "Exemplo: 01001-000." : "Pendente — sem ele nenhuma opção de frete (nem a tabela, nem a retirada) é calculada. Exemplo: 01001-000."}><Input name="originZip" defaultValue={s.originZip ?? ""} inputMode="numeric" placeholder="01001-000" /></FieldLabel>
+        <FieldLabel label="Endereço para retirada na loja" hint="O cliente pode escolher retirar aqui, sem pagar frete. Deixe vazio para não oferecer retirada." className="md:col-span-2"><Textarea name="pickupAddress" rows={2} defaultValue={s.pickupAddress} placeholder="Rua das Flores, 100 — Centro, São Paulo/SP (seg. a sex., 9h às 17h)" /></FieldLabel>
         <div className="md:col-span-2"><Button type="submit">Salvar</Button></div>
       </form>
     </Section>
 
-    <Section title="Tabela própria de frete" description="Valor por faixa de CEP e peso. A faixa mais barata que cobre o CEP e o peso é a oferecida." actions={<Badge tone={s.table.isActive && s.table.rules.length ? "success" : "neutral"}>{s.table.isActive && s.table.rules.length ? "Em uso" : "Desligada"}</Badge>}>
+    <Section title="2. Melhor Envio (principal)" description="O jeito mais simples: o frete é calculado sozinho, na hora, com as transportadoras do Melhor Envio." actions={<Badge tone={ME[s.melhorEnvio][1]}>{ME[s.melhorEnvio][0]}</Badge>}>
+      <p className="text-sm">A cotação é automática: o cliente informa o CEP no checkout e o Melhor Envio devolve as opções e os valores. Você não precisa cadastrar preços.</p>
+      <p className="mt-2 text-sm">Para calcular, ele precisa de duas coisas: o <b>CEP de onde os pedidos saem</b> (passo 1) e o <b>peso e as medidas de cada produto</b> (em Produtos → <i>Frete e medidas</i>).</p>
+      <p className="mt-2 text-sm text-ad-muted">{ME_TEXTO[s.melhorEnvio]}</p>
+      {semMedidas.length > 0 && <Feedback kind="warning" className="mt-3"><span><b>{semMedidas.length} produto(s) publicado(s) sem peso ou medidas</b> — sem isso o Melhor Envio não calcula o frete deles:{" "}
+        {semMedidas.slice(0, PRODUTOS_SEM_MEDIDAS_MOSTRADOS).map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link href={`/admin/produtos/${p.id}`} className="underline">{p.name}</Link></span>)}
+        {semMedidas.length > PRODUTOS_SEM_MEDIDAS_MOSTRADOS && <> e mais {semMedidas.length - PRODUTOS_SEM_MEDIDAS_MOSTRADOS}. <Link href="/admin/produtos" className="underline">Ver produtos</Link></>}.</span></Feedback>}
+    </Section>
+
+    <Section title="3. Tabela própria (opcional)" description="Você define os valores por faixa de CEP e peso. Serve para quem não usa o Melhor Envio, ou como reserva: ela só entra no checkout quando o Melhor Envio não está configurado, não responde ou não devolve opção para o CEP." actions={<Badge tone={s.table.isActive && s.table.rules.length ? "success" : "neutral"}>{s.table.isActive && s.table.rules.length ? "Em uso" : "Desligada"}</Badge>}>
       <div id="tabela" />
+      <Feedback kind="info">Usa o Melhor Envio? Então não precisa desta tabela.</Feedback>
+      <p className="mb-4 text-xs text-ad-muted">A tabela também usa o CEP de origem e o peso dos produtos (passos 1 e 2).</p>
       <form action={saveTableOptionsAction} className="mb-4 grid gap-3 md:grid-cols-3">
         <div className="md:col-span-3"><ImpactPanel action="shipping.free_above" /></div>
-        <FieldLabel label="Nome mostrado ao cliente"><Input name="displayName" defaultValue={s.table.displayName} required /></FieldLabel>
-        <FieldLabel label="Frete grátis acima de (R$)" hint="Vazio = sem frete grátis. Só vale se preenchido."><Input name="freeAbove" inputMode="decimal" defaultValue={s.table.freeAboveCents ? (s.table.freeAboveCents / 100).toFixed(2).replace(".", ",") : ""} /></FieldLabel>
+        <FieldLabel label="Nome mostrado ao cliente" hint="É o nome que o cliente vê no checkout. Exemplo: Motoboy SP."><Input name="displayName" defaultValue={s.table.displayName} required placeholder="Motoboy SP" /></FieldLabel>
+        <FieldLabel label="Frete grátis a partir de (R$)" hint="Vazio = sem frete grátis. Exemplo: 300,00 — pedidos de R$ 300,00 ou mais, nos CEPs e pesos que a tabela cobre, saem com frete grátis. Vale só quando a tabela é usada: se o Melhor Envio cotar o CEP, a tabela não é usada."><Input name="freeAbove" inputMode="decimal" defaultValue={s.table.freeAboveCents ? (s.table.freeAboveCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="300,00" /></FieldLabel>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={s.table.isActive} className="h-4 w-4" /> Usar esta tabela no checkout</label>
         <div className="md:col-span-3"><Button type="submit" variant="secondary">Salvar opções</Button></div>
       </form>
@@ -52,24 +78,24 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         </TR>))}</TBody>
       </DataTable>
       {s.table.rules.length === 0 && <EmptyState title="Nenhuma faixa cadastrada" description="Cadastre ao menos uma faixa para oferecer entrega com sua tabela." />}
-      <form action={addRuleAction} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mt-5 text-sm">
+        <p className="font-medium">Adicionar uma faixa</p>
+        <p className="mt-1 text-ad-muted">Cada faixa diz: para estes CEPs, até este peso, cobra este valor. <b>Exemplo:</b> CEP 01000-000 a 05999-999, até 5 kg, R$ 20,00, 1 dia útil — Motoboy SP.</p>
+        <p className="mt-1 text-ad-muted">Se duas faixas cobrirem o mesmo CEP e peso, vale a que foi cadastrada primeiro: evite faixas que se sobrepõem.</p>
+      </div>
+      <form action={addRuleAction} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="sm:col-span-2 lg:col-span-5"><ImpactPanel action="shipping.table" compact /></div>
-        <FieldLabel label="CEP inicial"><Input name="zipFrom" required inputMode="numeric" placeholder="01000-000" /></FieldLabel>
-        <FieldLabel label="CEP final"><Input name="zipTo" required inputMode="numeric" placeholder="09999-999" /></FieldLabel>
-        <FieldLabel label="Peso até (kg)"><Input name="maxWeightKg" required inputMode="decimal" /></FieldLabel>
-        <FieldLabel label="Valor (R$)" hint="0 = grátis nesta faixa, de propósito."><Input name="price" required inputMode="decimal" /></FieldLabel>
-        <FieldLabel label="Prazo (dias úteis)"><Input name="etaDays" type="number" min={0} /></FieldLabel>
+        <FieldLabel label="CEP inicial" hint="Primeiro CEP da faixa."><Input name="zipFrom" required inputMode="numeric" placeholder="01000-000" /></FieldLabel>
+        <FieldLabel label="CEP final" hint="Último CEP da faixa."><Input name="zipTo" required inputMode="numeric" placeholder="05999-999" /></FieldLabel>
+        <FieldLabel label="Peso até (kg)" hint="Peso total do pedido, até este valor. Exemplo: 5."><Input name="maxWeightKg" required inputMode="decimal" placeholder="5" /></FieldLabel>
+        <FieldLabel label="Valor (R$)" hint="0 = grátis nesta faixa, de propósito. Exemplo: 20,00."><Input name="price" required inputMode="decimal" placeholder="20,00" /></FieldLabel>
+        <FieldLabel label="Prazo (dias úteis)" hint="Opcional. Exemplo: 1."><Input name="etaDays" type="number" min={0} placeholder="1" /></FieldLabel>
         <div className="sm:col-span-2 lg:col-span-5"><Button type="submit" variant="secondary">Adicionar faixa</Button></div>
       </form>
     </Section>
 
-    <Section title="Melhor Envio" actions={<Badge tone={ME[s.melhorEnvio][1]}>{ME[s.melhorEnvio][0]}</Badge>}>
-      <p className="text-sm text-slate-600 dark:text-slate-400">Cotação automática com transportadoras. A conexão é configuração técnica (credencial no servidor) — o painel só mostra a situação.</p>
-    </Section>
-
-    <Section title="Testar frete" description="Mostra exatamente as opções que o checkout ofereceria.">
+    <Section title="4. Testar frete" description="Mostra exatamente as opções que o checkout ofereceria. Digite o CEP de um cliente e escolha o item.">
       <div id="testar" />
-      {s.activeProductsWithoutDimensions.length > 0 && <Feedback kind="warning">{s.activeProductsWithoutDimensions.length} produto(s) publicado(s) sem medidas: <Link href="/admin/produtos" className="underline">revisar</Link>.</Feedback>}
       <ShippingTest action={testQuoteAction} offers={offers.map((o) => ({ id: o.id, label: `${o.product.name} — ${o.label}` }))} />
     </Section>
   </div>);
