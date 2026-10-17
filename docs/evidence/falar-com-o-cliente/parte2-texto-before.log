@@ -1,0 +1,28 @@
+# ANTES (17/10/2026, revisão independente do PR #79 sobre ff88d12 — M-1 texto do aviso e do e-mail, B-2 link da prévia 32): os testes novos falham no código atual
+
+=== src/modules/support/__tests__/staff-conversation-safety.test.ts ===
+   × aviso fixo de segurança na conversa com a loja > M-1 da revisão do PR #79: o aviso diz que o estorno volta pelo mesmo meio e que a Infinity NUNCA cobra taxa nem pede Pix, depósito ou dados bancários 12ms
+     → expected 'A Infinity nunca pede senha, código d…' to match /mesmo meio de pagamento/i
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/support/__tests__/staff-conversation-safety.test.ts > aviso fixo de segurança na conversa com a loja > M-1 da revisão do PR #79: o aviso diz que o estorno volta pelo mesmo meio e que a Infinity NUNCA cobra taxa nem pede Pix, depósito ou dados bancários
+AssertionError: expected 'A Infinity nunca pede senha, código d…' to match /mesmo meio de pagamento/i
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+   × orçamento, atendimento e lembrete > Falar com o cliente (#62): no layout da marca, por que recebeu, o que fazer, sem contatos, só link do site, texto da mensagem nunca vai 29ms
+     → nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar: expected 'Você tem uma mensagem da equipe Infin…' to contain 'nunca cobra taxa nem pede Pix, depósi…'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/email-texts.test.ts > orçamento, atendimento e lembrete > Falar com o cliente (#62): no layout da marca, por que recebeu, o que fazer, sem contatos, só link do site, texto da mensagem nunca vai
+AssertionError: nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar: expected 'Você tem uma mensagem da equipe Infin…' to contain 'nunca cobra taxa nem pede Pix, depósi…'
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+   ✓ um layout só (revisão do #68, B-7) > só o email-layout.ts monta HTML de e-mail em src/modules (nenhum <p>, <table>, <html>, <div>… à mão) 3467ms
+   × prévia 32 — link real do aviso da pós-venda para quem comprou sem conta (revisão do PR #79, B-2) > usa /meus-pedidos?numero=N (o link de staffCustomerLink), nunca /pedido/N 16ms
+     → expected '  ["32-falar-com-cliente-cancelamento…' to contain '/meus-pedidos?numero=2'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/email-single-layout.test.ts > prévia 32 — link real do aviso da pós-venda para quem comprou sem conta (revisão do PR #79, B-2) > usa /meus-pedidos?numero=N (o link de staffCustomerLink), nunca /pedido/N
+AssertionError: expected '  ["32-falar-com-cliente-cancelamento…' to contain '/meus-pedidos?numero=2'
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+=== FIM ===

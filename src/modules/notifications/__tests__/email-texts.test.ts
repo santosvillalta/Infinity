@@ -186,6 +186,9 @@ describe("orçamento, atendimento e lembrete", () => {
       expect(e.html, "layout da marca").toContain("#ff4a5a");
       has(e, "Por que você recebeu este e-mail?", "Por segurança, a mensagem não vai neste e-mail", "Se você não esperava esta mensagem", "acesse o site digitando o endereço", "A Infinity nunca pede sua senha nem dados de cartão por e-mail");
       if (viaCode) has(e, "a página pede um código que enviamos para este e-mail");
+      // M-1 da revisão do PR #79: a conversa da solicitação é o canal natural do estorno — o e-mail diz o que a Infinity NÃO faz nele
+      if (afterSalesType) has(e, "nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar", "o estorno volta pelo mesmo meio de pagamento da compra");
+      else expect(e.text, "só a variante da pós-venda fala de estorno").not.toMatch(/estorn|Pix/i);
       expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);
       expectSafeCopy("staff", e);
     }

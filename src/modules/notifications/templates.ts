@@ -53,6 +53,8 @@ export function staffConversationEmail(c: { kind: "quote" | "order" | "after_sal
       { kind: "p", text: [{ b: "Por que você recebeu este e-mail?" }, ` A equipe da Infinity iniciou uma conversa sobre ${what}. Por segurança, a mensagem não vai neste e-mail: ela fica no site, na página que o botão abre.`] },
       ...(c.viaCode ? [{ kind: "p", text: "Para proteger seus dados, a página pede um código que enviamos para este e-mail." } as const] : []),
       { kind: "p", text: [{ b: "Se você não esperava esta mensagem," }, " não clique no botão: acesse o site digitando o endereço no navegador e entre pela sua conta. A Infinity nunca pede sua senha nem dados de cartão por e-mail."] },
+      // M-1 da revisão do PR #79: a conversa da solicitação é o canal natural do estorno — o e-mail diz o que a Infinity NÃO faz nele
+      ...(c.kind === "after_sales" ? [{ kind: "p", text: "Se o assunto for estorno: o estorno volta pelo mesmo meio de pagamento da compra, e a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar." } as const] : []),
     ],
     cta: { label: "Ver a mensagem", href: c.link },
     footer: "Infinity Technology — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.",

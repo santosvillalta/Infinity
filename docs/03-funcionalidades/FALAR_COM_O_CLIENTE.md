@@ -281,3 +281,20 @@ Para o aviso por e-mail da solicitação já sair no layout e nas regras do #68,
   conversa pode falar de estorno, então não leva contatos; a ajuda é a página do pedido (o botão).
 - prévias (`scripts/dev/email-previews.ts`, 32 e 33) e o teste das regras de texto do #68 (`email-texts.test.ts`) com a variante nova.
 Testes: parte 2 (9), parte 1 (18 + 7), devoluções (20) e os de texto de e-mail verdes sobre o #68 (`docs/evidence/falar-com-o-cliente/parte2-after.log`).
+
+### 10.6 Estorno e dados bancários na conversa (revisão independente do PR #79, M-1; decisão da coordenação, 17/10/2026)
+A conversa da solicitação de pós-venda vira o canal natural de falar de **estorno**. Para a pessoa errada (e-mail digitado errado, R-111) ou
+para o golpe do "falso reembolso" não encontrarem um roteiro pronto, ficam escritas estas regras (decisão da coordenação, pela delegação do dono):
+- **A equipe NÃO coleta dados bancários pela conversa** — chave Pix, conta, CPF para depósito, nem "taxa" ou depósito "para liberar o estorno".
+  O estorno volta **pelo mesmo meio de pagamento da compra**; quando o estorno for **manual** (sem gateway para aquele pagamento), ele só vai
+  **ao pagador** (titular do pagamento conferido por uma pessoa), **nunca** a uma chave ou conta informada na conversa.
+- **O aviso fixo** das telas do cliente (`STAFF_CONVERSATION_SAFETY_NOTE`, fonte única, em todas as páginas de conversa com a loja) agora diz:
+  "O estorno volta pelo mesmo meio de pagamento da compra: a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar ou devolver."
+- **O e-mail da variante da pós-venda** (`staffConversationEmail`, `kind: "after_sales"`) leva a mesma frase ("Se o assunto for estorno: o estorno volta
+  pelo mesmo meio de pagamento da compra, e a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar."). As variantes de
+  orçamento e de pedido não falam de estorno (teste).
+- **Testes:** `staff-conversation-safety.test.ts` (o aviso fixo), `email-texts.test.ts` (o e-mail, e que só a pós-venda fala de estorno) e
+  `email-single-layout.test.ts` (B-2: a prévia 32 usa o link real `/meus-pedidos?numero=N`, nunca `/pedido/N`) — falhavam antes
+  (`docs/evidence/falar-com-o-cliente/parte2-texto-before.log`) e passam depois (`parte2-texto-after.log`).
+- **Rollback:** reverter o commit (só texto: o aviso volta à frase antiga e o e-mail perde o parágrafo); sem migration.
+- **Regra para a equipe (processo, não código):** estorno manual só ao pagador; dados bancários não vão pela conversa nem ficam em `support_messages`.
