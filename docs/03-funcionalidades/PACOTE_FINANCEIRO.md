@@ -166,3 +166,25 @@ cobrado no faturamento; os testes estáticos da tela do Financeiro passaram a ex
 
 **Falta para o merge:** CI verde no SHA, revisão independente (`infinity-reviewer` + `infinity-financial-review`) e o "sim" do dono nas
 capturas da tela (computador e celular).
+
+## 9. Revisão do PR #77 (head `75816a3`, comentário 6230339672) — o que muda (desenho ANTES do código)
+
+| Achado | Decisão |
+|---|---|
+| **A1** (ALTA) o "rateio exato" não era exato: `sum(bigint)` vira `numeric`, a divisão saía decimal e o `::integer` arredondava cada diferença (3 linhas + frete de R$ 25,00 somavam R$ 24,99; 7 linhas iguais + cupom de R$ 10,00 abatiam R$ 10,01) | Os pesos acumulados (`cum_w`, `prev_w`, `tot_w`) passam a ser `bigint` **antes** da divisão: a divisão fica inteira (para baixo, os valores não são negativos) e a parte da linha é ⌊A·Σi/W⌋ − ⌊A·Σi−1/W⌋ de verdade — a soma das linhas é exatamente A nas seis colunas (desconto, frete cobrado, estorno, taxa, frete pago, imposto). Corrigido **na própria migration** (não está na `main` nem em produção; o banco `_test` é recriado e o rollback ensaiado de novo). Testes com 3, 7 e 10 linhas nas seis colunas, além do de 2 linhas. O R-133 só fica "corrigido" depois disso. |
+| **A2** a receita com o frete dentro mudava quem RECOMENDA (alerta site × Mercado Livre, "continuar/ajustar" da promoção, produto campeão, a IA) sem dizer "estimado" | **Por produto, vale a receita dos ITENS**: `itens − desconto − estorno` da linha, sem o frete cobrado; e o lucro por produto não desconta o frete pago (o frete é do pedido, não do produto). O frete fica no resultado do pedido e do canal (Visão Geral, Financeiro, séries e canais). Leitores que passam a usar a receita de itens: `moneyByProduct` (página de desempenho do produto, comparação de produtos, motor de insights — inclusive o alerta site × ML —, desempenho e recomendação de promoção, sugestões, contexto da IA) e o "por produto" do Financeiro. |
+| **A3** estorno observado com situação `unrecognized` (ou evidência ambígua do R-38) deixava o lucro "exato" | `refund_settled` passa a ser a mesma evidência do teto do R-38: **exposição ≤ saída confirmada** (`payment_refund_exposure(p) <= payment_refunded_out(p)`) e sem ambiguidade. Qualquer estorno possível e não confirmado deixa o pedido "estimado". |
+| **A4** junção com o #78 | O #78 entra antes (decisão da coordenação). Este PR incorpora o #78: o teste de registro da conversão de orçamento com kit pelas peças passa a esperar o pedido criado (reservas das peças, custo do kit gravado); uma linha só do R-135 ("corrigido no #78; achado no #77"). |
+| B1 | "Estimado" enquanto o pedido não foi despachado é o certo (o custo do frete ainda vai chegar). Separar "aguardando envio" de "enviado sem custo" fica no R-131 (o caminho do custo de frete do pedido entregue vem num PR pequeno depois). |
+| B2 | Textos: o estorno entra quando é **confirmado** (pelo Mercado Pago ou pela equipe, no estorno manual); "Estornos confirmados" (não só parciais); seis colunas novas; uma chamada por **linha**; o Mercado Livre não tem frete na receita (por isso, por produto, a comparação usa itens); estorno confirmado depois reduz o faturamento da semana do pedido (retroativo). |
+| B3 | O #78 passa a reservar por `baseUnits`, alinhado com o custo do kit desta view. |
+| B4 | A taxa de todos os pagamentos aprovados do pedido (inclusive cobrança em dobro ainda não devolvida) conta como despesa: lado conservador; registrado no R-130. |
+| B5 | Testes novos: rateio com 3, 7 e 10 linhas; observação `unrecognized`; estorno aprovado só no Mercado Pago no pagamento que liquidou; orçamento com desconto + frete (faturamento = total do pedido). |
+| B6 | Texto da migration: em `v_sale_lines_profit`, `profit_cents` fica depois das colunas novas (nenhum leitor lê por posição). |
+
+**Cenários de falha.** Pedido com uma linha: a parte é o valor inteiro. Pedido com todas as linhas a R$ 0: peso igual (contagem),
+divisão inteira também. Estorno em andamento, desconhecido ou não reconhecido: não abate e marca "estimado". Por produto, nunca
+somar frete na receita nem no custo.
+
+**Impacto.** Os números por produto (faturamento, preço por unidade, margem) passam a ser **dos itens**, sem o frete: o frete
+continua no total da loja, do canal e da série. **Rollback:** como no §5 (reverter o código primeiro e depois a migration).
