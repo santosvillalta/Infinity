@@ -39,7 +39,7 @@ const quote = { validUntil: new Date("2026-10-19T02:59:00.000Z"), link: quoteNot
 const order = (kind: OrderEmailKind, o: Omit<Parameters<typeof orderEmail>[1], "follow">, follow = account(o.number)) => orderEmail(kind, { ...o, follow }, channels, brand);
 const ret = (event: ReturnEmailEvent) => orderNoticeEmail({ number: "18", subject: RETURN_TEXT[event].subject, body: RETURN_TEXT[event].body, follow: account("18"), brand, supportUrl: support });
 // reembolso: sem os contatos de Empresa (R-121) — o mesmo que `sendRefundEmail` faz
-const refund = (event: "requested" | "completed") => { const t = refundNotice(event, 4975); return orderNoticeEmail({ number: "25", subject: t.subject, body: t.body, follow: account("25"), brand: withoutContacts(brand), supportUrl: support }); };
+const refund = (event: "requested" | "completed") => { const t = refundNotice(event, 4975); return orderNoticeEmail({ number: "25", subject: t.subject, body: t.body, follow: account("25"), brand: withoutContacts(brand), helpInOrder: true }); };   // R-121: a ajuda dos e-mails de reembolso é a página do pedido (M-3 da revisão de 17/10)
 const reminder = (inAccount: boolean) => paymentReminderEmail({ number: "31", name: "Maria Souza", endsAt: new Date("2026-10-16T17:35:00Z"), inAccount, site, brand });
 const afterSales = (n: string, status: keyof typeof STATUS_PUBLIC): RenderedEmail => {
   const s = STATUS_PUBLIC[status]; const ns = afterSalesNextStep("cancel", { whatsappUrl: null, email: null, supportUrl: `${site}/institucional/contato` }, true, false);
