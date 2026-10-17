@@ -29,14 +29,22 @@ export function versionChoice(versions: BackupObjectVersion[], requested?: strin
     return { refuse: [`Este backup tem ${sorted.length} versões — a loja nunca grava duas vezes o mesmo nome, então a versão atual pode ser de um invasor:`,
       ...sorted.map(fmt),
       `Restaure a versão MAIS ANTIGA (a original), salvo orientação do técnico: --versao ${sorted[0]!.versionId}`].join("\n") };
+  // 3ª conferência N3-4: nenhuma é a atual = a atual é um MARCADOR DE EXCLUSÃO (alguém "apagou" o nome); as guardadas continuam
+  if (sorted.length && !sorted.some((v) => v.latest))
+    return { refuse: ["A versão atual deste backup é um MARCADOR DE EXCLUSÃO — alguém apagou o nome. As versões guardadas continuam:",
+      ...sorted.map(fmt), `Restaure a versão original, salvo orientação do técnico: --versao ${sorted[0]!.versionId}`].join("\n") };
   return {};
 }
+
+/** Texto da recusa quando a credencial de leitura não lista versões (3ª conferência N3-1). */
+export const CANNOT_LIST_VERSIONS = "não consegui listar as VERSÕES deste backup — sem isso a versão atual pode ser a de um invasor e nada foi baixado. A credencial de leitura precisa de s3:ListBucketVersions e s3:GetObjectVersion (além de s3:GetObject e s3:ListBucket; sem Put nem Delete). Ou baixe pelo painel do provedor a versão certa (a original) e use --arquivo; ou, se o técnico já sabe qual é, use --versao <id>.";
 
 export class SourceRefusedError extends Error { override name = "SourceRefusedError"; }
 
 /**
  * Baixa o backup `object` do destino para `outPath`, conferindo as versões (N-1). Devolve as notas para mostrar antes do "SIM".
- * Recusa (SourceRefusedError): mais de uma versão sem `version`; versão inexistente; nenhuma versão com esse nome.
+ * Recusa (SourceRefusedError): mais de uma versão sem `version`; a atual é um marcador de exclusão (N3-4); versão inexistente; nenhuma
+ * versão com esse nome; não deu para listar as versões e não há `version` (N3-1 — nunca baixa a atual às cegas).
  */
 export async function fetchBackupObject(d: BackupDestination, object: string, version: string | undefined, outPath: string): Promise<string[]> {
   const notes: string[] = [];
@@ -44,7 +52,10 @@ export async function fetchBackupObject(d: BackupDestination, object: string, ve
   if (d.versions) {
     let vs: BackupObjectVersion[] | null = null;
     try { vs = await d.versions(object); }
-    catch { notes.push("ATENÇÃO: não consegui listar as VERSÕES deste backup (a credencial de leitura precisa poder listar versões) — confira no painel do provedor se o nome tem mais de uma versão antes de seguir."); }
+    catch {
+      if (!version) throw new SourceRefusedError(CANNOT_LIST_VERSIONS.charAt(0).toUpperCase() + CANNOT_LIST_VERSIONS.slice(1));
+      notes.push("ATENÇÃO: não consegui listar as VERSÕES deste backup (a credencial de leitura precisa de s3:ListBucketVersions) — segui com a versão que você pediu; confira no painel do provedor que ela é a original.");
+    }
     if (vs) {
       if (!vs.length) throw new SourceRefusedError("Backup não encontrado no destino (nenhuma versão com esse nome).");
       const c = versionChoice(vs, version);

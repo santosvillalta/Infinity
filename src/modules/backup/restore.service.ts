@@ -4,7 +4,7 @@
  *  0. apaga sobras de restaurações interrompidas (formato + marca da ferramenta + mais de 6 h — 2ª conferência N-4);
  *  1. recusas ANTES de abrir a chave: banco alvo = produção (URL ou mesma identidade do servidor/banco — B-1), banco alvo com
  *     qualquer objeto, papel do alvo SUPERUSUÁRIO ou MEMBRO de superusuário / de papel que executa comando ou mexe em arquivo do
- *     servidor (um backup forjado faria isso — M-1, N-7), pasta alvo com conteúdo ou ilegível (B-10);
+ *     servidor, ou com CREATEROLE (um backup forjado faria isso — M-1, N-7, N3-2), pasta alvo com conteúdo ou ilegível (B-10);
  *  2. abre a chave privada com a senha; decifra o `.ibk` inteiro numa pasta temporária (bloco adulterado/cortado → para aqui);
  *     daqui até o fim, Ctrl+C ou sinal ao processo apaga o temporário e o `.parcial` antes de sair (N-4);
  *  3. extrai: dump para o temporário, arquivos para `<pasta>.parcial`; confere o SHA-256 de tudo contra o manifesto;
@@ -88,7 +88,8 @@ export async function restoreBackup(o: RestoreOptions): Promise<RestoreReceipt> 
   const dp = await dirProblem(o.targetFilesDir);
   if (dp || await exists(partial)) throw new RestoreRefusedError(`Recusado: a pasta de destino dos arquivos ${dp ?? "tem uma restauração parcial ao lado (.parcial)"}. Use uma pasta NOVA.`);
   const target = await withClient(o.targetDatabaseUrl, async (c) => ({
-    superuser: Boolean((await c.query(`SELECT rolsuper AS s FROM pg_roles WHERE rolname = current_user`)).rows[0]?.s),
+    ...(await c.query(`SELECT rolsuper AS s, rolcreaterole AS r FROM pg_roles WHERE rolname = current_user`)
+      .then((x) => ({ superuser: Boolean(x.rows[0]?.s), createRole: Boolean(x.rows[0]?.r) }))),
     // N-7: membro (direto ou indireto) de um superusuário ou de um papel que executa comando / mexe em arquivo do servidor
     memberOf: (await c.query(`SELECT r.rolname AS n, r.rolsuper AS s FROM pg_roles r WHERE r.rolname <> current_user
       AND (r.rolsuper OR r.rolname = ANY($1::text[])) AND pg_has_role(current_user, r.oid, 'MEMBER') ORDER BY 1`, [DANGEROUS_ROLES])).rows
@@ -99,6 +100,8 @@ export async function restoreBackup(o: RestoreOptions): Promise<RestoreReceipt> 
   if (target.superuser) throw new RestoreRefusedError("Recusado: o papel do banco alvo é SUPERUSUÁRIO — um backup forjado poderia executar comandos no servidor do banco. Crie um papel comum, dono só do banco novo (Manual, capítulo 10), e use-o no TARGET_DATABASE_URL.");
   const su = target.memberOf.find((r) => r.superuser);
   if (su) throw new RestoreRefusedError(`Recusado: o papel do banco alvo é membro de um papel SUPERUSUÁRIO (${su.name}) e pode agir como ele — um backup forjado poderia executar comandos no servidor do banco. ${ROLE_ADVICE}`);
+  // 3ª conferência N3-2: CREATEROLE (em PostgreSQL ≤ 15 ele pode se dar pg_execute_server_program)
+  if (target.createRole) throw new RestoreRefusedError(`Recusado: o papel do banco alvo tem CREATEROLE — no PostgreSQL até a versão 15 ele pode se dar o poder de executar comandos no servidor do banco, e um backup forjado faria isso. Crie o papel com NOCREATEROLE. ${ROLE_ADVICE}`);
   if (target.memberOf.length) throw new RestoreRefusedError(`Recusado: o papel do banco alvo é membro de ${target.memberOf.map((r) => r.name).join(", ")} — um backup forjado poderia executar comandos ou mexer em arquivos no servidor do banco. ${ROLE_ADVICE}`);
   if (target.objects > 0) throw new RestoreRefusedError(`Recusado: o banco alvo já tem ${target.objects} tabela(s) ou objeto(s). Restaure num banco NOVO e vazio.`);
   if (o.productionDatabaseUrl) {

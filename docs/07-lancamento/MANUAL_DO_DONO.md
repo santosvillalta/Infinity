@@ -177,9 +177,14 @@ Para ele não conseguir **apagar** as cópias boas, o cofre tem de ter, ligados 
 - **versionamento** (se alguém gravar por cima de uma cópia, a anterior continua guardada como **versão anterior**);
 - **bloqueio de objeto** com retenção de pelo menos **30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
   modo "governance" a conta principal ainda apaga);
-- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**.
+- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**;
+- uma regra de limpeza que **não apague versões antigas antes de 12 meses** (no painel, "expirar versões não atuais" com 365 dias ou
+  mais) — senão a cópia original some e sobra só a que o invasor gravou por cima;
+- para o teste de restauração, uma **segunda senha de acesso, só de leitura**, guardada com o técnico (nunca no servidor), que
+  possa **ler e listar as versões** (no S3: `GetObject`, `GetObjectVersion`, `ListBucket` e `ListBucketVersions`; nada de gravar ou
+  apagar). Sem poder listar as versões, o comando recusa baixar a cópia.
 
-Atenção: **gravar**, essa senha sempre consegue. Um invasor pode gravar uma cópia falsa **por cima** de uma boa — com o versionamento, a
+Atenção: **gravar**, a senha do servidor sempre consegue. Um invasor pode gravar uma cópia falsa **por cima** de uma boa — com o versionamento, a
 boa continua lá como versão anterior, e o teste de restauração abaixo ensina a escolhê-la.
 
 O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `…_BY`); sem essa anotação, a prontidão bloqueia.
@@ -210,14 +215,17 @@ pedido é sinal de invasão.
 **A cada 3 meses: o teste de restauração (com o técnico, no computador DELE ou no seu — nunca no servidor; cerca de 30 minutos).**
 1. Pegue a cópia mais recente do cofre (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.
    **A loja nunca grava duas vezes o mesmo nome**: se a cópia tiver **mais de uma versão**, alguém gravou por cima — use a versão
-   **mais antiga** (a original) e avise o técnico. Pelo comando (`--objeto <nome>`), ele mostra as versões e **recusa** seguir até o
-   técnico escolher uma com `--versao <id>`; baixando pelo painel do provedor, confira lá a lista de versões e baixe a anterior.
-2. O técnico cria no computador dele um **banco de teste novo** com um usuário **comum** (não o administrador do banco, e sem nenhum
-   vínculo de administrador ou de "executar programas do servidor") — o comando recusa restaurar com esses, porque uma cópia forjada
-   poderia mandar comandos para o computador.
+   **mais antiga** (a original) e avise o técnico. Pelo comando (`--objeto <nome>`, com a senha só de leitura), ele mostra as versões
+   e **recusa** seguir até o técnico escolher uma com `--versao <id>` — e também recusa se não conseguir listar as versões, ou se a
+   cópia aparecer como "apagada" (marcador de exclusão). Baixando pelo painel do provedor, confira lá a lista de versões e baixe a
+   original.
+2. O técnico cria no computador dele um **banco de teste novo** com um usuário **comum** (não o administrador do banco, sem nenhum
+   vínculo de administrador ou de "executar programas do servidor" e sem o poder de criar usuários — `NOCREATEROLE`) — o comando
+   recusa restaurar com esses, porque uma cópia forjada poderia mandar comandos para o computador.
 3. Ele roda `pnpm ops:backup-restore`; **você digita a senha** da chave. Antes de restaurar, a tela mostra a **data** da cópia e um
    código comprido (o SHA-256): confira se a data bate com a do provedor e digite **SIM**. Para desistir, aperte **Ctrl+C**: a
-   restauração é cancelada e o que foi aberto é apagado (se a luz cair no meio, a próxima restauração apaga as sobras).
+   restauração é cancelada e o que foi aberto é apagado (se a tela disser **"APAGUE esta pasta"**, apague-a na hora — tem dados de
+   clientes; se a luz cair no meio, a próxima restauração apaga as sobras).
 4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida). Ele não abre nenhuma cópia: só prova que
    esta cópia foi aberta com a sua chave. O técnico roda, **no servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o
    recibo for de uma cópia que a própria loja gravou **e** trouxer a marca que só existe dentro dela. Depois anota a data no servidor

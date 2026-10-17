@@ -38,10 +38,24 @@ export async function sweepTemp(root: string, prefix: string, o: { olderThanMs?:
 
 type Proc = { on(e: string, f: () => void): unknown; off(e: string, f: () => void): unknown; exit(code: number): unknown };
 
-/** Enquanto ativo, Ctrl+C / SIGTERM / SIGHUP apagam as pastas (síncrono) e saem com 130. Devolve a função que desliga. */
-export function cleanupOnSignal(paths: () => string[], proc: Proc = process as unknown as Proc) {
+type CleanupOptions = { rm?: (p: string) => void; warn?: (msg: string) => void; retries?: number; waitMs?: number };
+const pause = (ms: number) => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/**
+ * Enquanto ativo, Ctrl+C / SIGTERM / SIGHUP apagam as pastas (síncrono) e saem com 130. Devolve a função que desliga.
+ * 3ª conferência N3-3: no Windows o arquivo pode estar preso por um instante (o `pg_restore` ainda o segura) — tenta de novo e, se
+ * mesmo assim não apagar, manda o técnico apagar ESTA pasta (tem dado em claro).
+ */
+export function cleanupOnSignal(paths: () => string[], proc: Proc = process as unknown as Proc, o: CleanupOptions = {}) {
+  const rm = o.rm ?? ((p: string) => rmSync(p, { recursive: true, force: true }));
+  const warn = o.warn ?? ((m: string) => process.stderr.write(`${m}\n`));
+  const retries = o.retries ?? 5, waitMs = o.waitMs ?? (o.rm ? 0 : 200);
   const onSignal = () => {
-    for (const p of paths()) { try { rmSync(p, { recursive: true, force: true }); } catch { /* segue apagando as outras */ } }
+    for (const p of paths()) {
+      let done = false;
+      for (let i = 0; i < retries && !done; i++) { try { rm(p); done = true; } catch { pause(waitMs); } }
+      if (!done) warn(`ATENÇÃO: não consegui apagar a pasta temporária — ela tem dados de clientes EM CLARO. APAGUE esta pasta: ${p}`);
+    }
     proc.exit(130);
   };
   for (const s of SIGNALS) proc.on(s, onSignal);

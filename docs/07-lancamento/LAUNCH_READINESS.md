@@ -120,7 +120,9 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
   quem invadir o servidor é o provedor, não o app:** no `s3`, bucket só para backup com **versionamento + bloqueio de objeto**
   (retenção ≥ 30 dias, modo *compliance*) e credencial sem apagar versões nem mudar o bucket, conferidos e declarados
   (`BACKUP_PROTECTION_DECLARED_AT` + `_BY`; sem isso, BLOQUEADO); o que o invasor grava vira versão nova e a restauração lista as
-  versões e recusa seguir sem `--versao` quando há mais de uma. O `gdrive` não tem bloqueio: quem tem o token apaga as cópias do app → a prontidão fica em AVISO (risco aceito
+  versões e recusa seguir sem `--versao` quando há mais de uma, quando a atual é um marcador de exclusão ou quando não consegue
+  listar (credencial de leitura, só no PC do técnico: `GetObject`, `GetObjectVersion`, `ListBucket`, `ListBucketVersions`); a regra
+  de ciclo de vida não expira versões não atuais antes de 12 meses. O `gdrive` não tem bloqueio: quem tem o token apaga as cópias do app → a prontidão fica em AVISO (risco aceito
   pelo dono, R-137).
 - Banco antes de migration: `scripts/ops/backup.sh` (local, sem cifrar) continua para o backup imediato antes de mudar o schema.
 - Segredos: fora do backup de dados; guardados no cofre do provedor + cópia offline do dono. A chave PRIVADA do backup é gerada no
@@ -129,7 +131,7 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
   gerenciador de senhas, nunca no servidor, nem na mesma conta do destino.
 - **Prova de restore (gate, trimestral), no computador do dono/técnico — nunca no servidor:** `pnpm ops:backup-restore` num banco NOVO
   (de um usuário **comum** do PostgreSQL, dono do banco; superusuário ou membro de superusuário / `pg_execute_server_program` /
-  `pg_*_server_files` é recusado) e numa pasta NOVA → mostra data, SHA-256 e `keyId` do pacote e pede **SIM** (Ctrl+C cancela e apaga
+  `pg_*_server_files` ou com `CREATEROLE` é recusado) e numa pasta NOVA → mostra data, SHA-256 e `keyId` do pacote e pede **SIM** (Ctrl+C cancela e apaga
   o temporário) → decifra e confere (SHA-256 do dump e de cada arquivo) → `pg_restore --single-transaction` → compara as contagens de
   TODAS as tabelas com as da foto → imprime o **recibo**, com a marca que só existe dentro do manifesto cifrado. No servidor,
   `pnpm ops:backup-proof <recibo>` grava `backup.restore.verified` só se SHA, `keyId`, contagens e a marca baterem com um

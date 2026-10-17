@@ -34,6 +34,7 @@ import type { DbDumper } from "./ports/db-dumper";
 export const BACKUP_LOCK_KEY = 22_100;
 export const MANIFEST_VERSION = 1;
 const TMP_PREFIX = "infinity-backup-";
+const STALE_BACKUP_MS = 12 * 3_600_000;
 
 type PgClient = { connect(): Promise<void>; end(): Promise<void>; query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> };
 const pg = createRequire(import.meta.url)("pg") as { Client: new (o: { connectionString: string }) => PgClient };
@@ -101,7 +102,9 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
     locked = Boolean((await client.query("SELECT pg_try_advisory_lock($1) AS ok", [BACKUP_LOCK_KEY])).rows[0]?.ok);
     if (!locked) return { status: "skipped", reason: "outro backup em curso" };
     // 1) com a trava na mão, nenhuma outra execução está viva: o que sobrou com o prefixo é de execução que morreu
-    await sweepTemp(tmpRoot, TMP_PREFIX);   // N-11: só o formato e a marca do próprio processo
+    // N-11: só o formato e a marca do próprio processo; N3-5: só com mais de 12 h (outra execução com a mesma pasta — outro ambiente —
+    // nunca perde a pasta dela; a sobra de uma execução que morreu sai no backup do dia seguinte)
+    await sweepTemp(tmpRoot, TMP_PREFIX, { olderThanMs: STALE_BACKUP_MS });
     const id = `${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z-${randomBytes(4).toString("hex")}`;
     let stage = "espaço";
     try {
