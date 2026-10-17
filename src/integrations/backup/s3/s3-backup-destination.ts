@@ -1,0 +1,46 @@
+import { createReadStream, createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import type { Readable } from "node:stream";
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import type { BackupDestination, BackupObject } from "@/modules/backup/ports/backup-destination";
+import { parseBackupKey } from "@/modules/backup/retention";
+
+type Sender = { send(command: unknown): Promise<unknown> };
+const MAX_SINGLE_PUT = 5 * 1024 ** 3;   // limite do PutObject único no S3
+
+/**
+ * Destino `s3` (R-04): qualquer serviço S3-compatível — Backblaze B2, Cloudflare R2, AWS S3, Wasabi, MinIO. Um bucket SÓ para
+ * backup (não o das imagens), credencial recomendada só de escrita (sem ler nem apagar) e regra de ciclo de vida no provedor.
+ * O envio leva o `Content-MD5`: o provedor RECUSA se o que chegou não bate. Checksums "flexíveis" do SDK só quando exigidos
+ * (alguns provedores compatíveis recusam os cabeçalhos novos).
+ */
+export class S3BackupDestination implements BackupDestination {
+  id = "s3" as const;
+  private readonly client: Sender;
+  constructor(private readonly cfg: { endpoint: string; bucket: string; accessKey: string; secretKey: string; region?: string }, client?: Sender) {
+    this.client = client ?? new S3Client({ region: cfg.region || "auto", endpoint: cfg.endpoint, forcePathStyle: true,
+      credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
+      requestChecksumCalculation: "WHEN_REQUIRED", responseChecksumValidation: "WHEN_REQUIRED" });
+  }
+  async put(key: string, filePath: string, info: { bytes: number; md5: Buffer }) {
+    if (info.bytes > MAX_SINGLE_PUT) throw new Error("backup maior que 5 GB: o envio em partes ainda não existe (avise o técnico)");
+    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: createReadStream(filePath), ContentLength: info.bytes,
+      ContentMD5: info.md5.toString("base64"), ContentType: "application/octet-stream" }));
+  }
+  async list(prefix: string): Promise<BackupObject[]> {
+    const out: BackupObject[] = []; let token: string | undefined;
+    do {
+      const r = (await this.client.send(new ListObjectsV2Command({ Bucket: this.cfg.bucket, Prefix: prefix, ContinuationToken: token }))) as
+        { Contents?: { Key?: string; Size?: number; LastModified?: Date }[]; IsTruncated?: boolean; NextContinuationToken?: string };
+      for (const o of r.Contents ?? []) if (o.Key) out.push({ key: o.Key, bytes: o.Size ?? 0, createdAt: parseBackupKey(o.Key) ?? o.LastModified ?? new Date(0) });
+      token = r.IsTruncated ? r.NextContinuationToken : undefined;
+    } while (token);
+    return out;
+  }
+  async get(key: string, outPath: string) {
+    const r = (await this.client.send(new GetObjectCommand({ Bucket: this.cfg.bucket, Key: key }))) as { Body?: Readable };
+    if (!r.Body) throw new Error("o provedor não devolveu o conteúdo do backup");
+    await pipeline(r.Body, createWriteStream(outPath));
+  }
+  async delete(key: string) { await this.client.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: key })); }
+}

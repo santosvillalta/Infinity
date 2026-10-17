@@ -35,7 +35,7 @@ const urlOf = (name: string) => Object.assign(new URL(base.href), { pathname: `/
 function makeDumper() {
   if (spawnSync("pg_dump", ["--version"]).status === 0) return new PgCliDumper();
   const container = process.env.BACKUP_TEST_DOCKER_PG;
-  if (container) return new PgCliDumper({ prefix: ["docker", "exec", "-i", container],
+  if (container) return new PgCliDumper({ dockerContainer: container,
     mapUrl: (u) => { const x = new URL(u); x.hostname = "localhost"; x.port = "5432"; return x.href; } });
   throw new Error("sem pg_dump: instale o cliente do PostgreSQL 16 ou defina BACKUP_TEST_DOCKER_PG (container do Postgres local)");
 }

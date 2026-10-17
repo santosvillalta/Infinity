@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { db, truncateAll } from "./setup";
 import { runSeed } from "../../prisma/seed/seed";
 import { runReadiness, paymentPathCheck } from "@/modules/ops/readiness";
+import { generateBackupKeyPair } from "@/modules/backup/crypto";
 import { assertNotProduction } from "@/lib/runtime-guard";
 import * as runtimeEnv from "@/lib/runtime-env";
 import { register } from "@/instrumentation";
@@ -47,11 +48,16 @@ describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
       expect((await check({ ...PROD, ...env }, "FISCAL"))?.status, JSON.stringify(env)).toBe("BLOCKED");
   });
   it("BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO", async () => {
-    for (const [id, key] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN_AT"], ["ALERTS", "ALERTS_CONFIGURED_AT"]] as const) {
-      expect((await check(PROD, id))?.status, `${id} sem data`).toBe("BLOCKED");
-      expect((await check({ ...PROD, [key]: "2026-10-09" }, id))?.status, `${id} com data`).toBe("READY");
-      expect((await check({ ...PROD, [key]: "ontem" }, id))?.status, `${id} inválida`).toBe("BLOCKED");
-      expect((await check({ ...PROD, [key]: "2999-01-01" }, id))?.status, `${id} futura`).toBe("BLOCKED");
+    // R-04 (backup fora do PC): a data do BACKUP_RESTORE só vale com o destino fora do servidor e a chave pública, e por 92 dias
+    // (o resto das regras novas está em tests/db/backup-readiness.test.ts)
+    const recente = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+    const BACKUP = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: generateBackupKeyPair().publicKey, BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com",
+      BACKUP_S3_BUCKET: "infinity-backup", BACKUP_S3_ACCESS_KEY: "chave-de-teste", BACKUP_S3_SECRET_KEY: "segredo-de-teste" };
+    for (const [id, key, extra] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN_AT", BACKUP], ["ALERTS", "ALERTS_CONFIGURED_AT", {}]] as const) {
+      expect((await check({ ...PROD, ...extra }, id))?.status, `${id} sem data`).toBe("BLOCKED");
+      expect((await check({ ...PROD, ...extra, [key]: recente }, id))?.status, `${id} com data`).toBe("READY");
+      expect((await check({ ...PROD, ...extra, [key]: "ontem" }, id))?.status, `${id} inválida`).toBe("BLOCKED");
+      expect((await check({ ...PROD, ...extra, [key]: "2999-01-01" }, id))?.status, `${id} futura`).toBe("BLOCKED");
     }
   });
 });

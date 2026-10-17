@@ -276,7 +276,7 @@ stdout | src/modules/backup/__tests__/crypto.test.ts
 
  FAIL  src/modules/backup/__tests__/crypto.test.ts [ src/modules/backup/__tests__/crypto.test.ts ]
 Error: Failed to load url ../crypto (resolved id: ../crypto) in <local> Does the file exist?
- ❯ loadAndTransform ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 
@@ -301,7 +301,7 @@ stdout | src/modules/backup/__tests__/archive-retention.test.ts
 
  FAIL  src/modules/backup/__tests__/archive-retention.test.ts [ src/modules/backup/__tests__/archive-retention.test.ts ]
 Error: Failed to load url ../archive (resolved id: ../archive) in <local> Does the file exist?
- ❯ loadAndTransform ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 

@@ -21,6 +21,7 @@
 | o cliente pediu nota fiscal | [7. Nota fiscal](#7-nota-fiscal-emitida-à-mão) |
 | criar um usuário, trocar senha, proteger a conta | [8. Segurança e acessos](#8-segurança-e-acessos) |
 | algo deu errado e não sei o que fazer | [9. Quando algo foge do normal](#9-quando-algo-foge-do-normal) |
+| guardar a cópia de segurança da loja (backup) e testar se ela abre | [10. Backup fora do computador](#10-backup-fora-do-computador-cópia-de-segurança) |
 
 ## Antes de começar: a vida de um pedido
 Um pedido passa por **cinco situações**. O site avisa o cliente por e-mail em cada uma — você não precisa escrever nada:
@@ -162,6 +163,42 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
 | Errei o **rastreio** | No pedido, **Salvar expedição** de novo com os dados certos; o histórico guarda o anterior. |
 | Errei um **movimento de estoque** | Use **"Estornar movimento de estoque"**: o movimento errado não se apaga, o estorno fica ao lado dele no histórico. |
 | Não sei se posso fazer algo | Antes de cada ação sensível o painel mostra **"o que acontece"**: para o cliente, na operação e no dinheiro, e se dá para desfazer. **Leia antes de confirmar.** |
+
+## 10. Backup fora do computador (cópia de segurança)
+**Para que serve.** Se o servidor queimar, for roubado ou alguém apagar tudo, a loja volta a partir da cópia da madrugada: pedidos,
+clientes, documentos dos pedidos e as fotos que os clientes mandaram.
+
+**Como funciona (sozinho, todo dia).** De madrugada (a partir das 3h), o servidor junta o banco de dados e os arquivos, **tranca** tudo
+com a **sua chave** e manda para um **cofre fora do servidor**. O servidor consegue trancar, mas **não consegue abrir**: só você abre,
+com o **arquivo da chave** e a **senha**. Assim, quem invadir o servidor não lê as cópias.
+
+**Uma vez só (com o técnico):**
+1. **Escolher o cofre.** Recomendado: um serviço de armazenamento "S3-compatível", barato, só para o backup (por exemplo Backblaze B2 ou
+   Cloudflare R2), com a **trava contra apagar** ligada. Alternativa mais simples: uma pasta no **seu Google Drive** — mas, nesse caso,
+   quem invadir o servidor consegue apagar as cópias que o sistema criou.
+2. **Gerar a chave no SEU computador** (nunca no servidor): o técnico roda `pnpm ops:backup-keygen chave-backup-infinity.json` e **você**
+   digita uma senha (mínimo 12 caracteres; não aparece na tela).
+3. **Guardar a chave e a senha.** O arquivo `chave-backup-infinity.json` em **dois lugares** (um pendrive guardado em casa e a sua nuvem
+   pessoal) e a **senha no seu gerenciador de senhas**. **Sem o arquivo E a senha, nenhuma cópia abre — nem para você.** Anote também a
+   versão da loja que o técnico informar.
+4. O técnico coloca no servidor só a **chave pública** (a linha `BACKUP_PUBLIC_KEY=…` que o comando mostra) e os dados do cofre, e liga
+   o serviço de backup.
+
+**Todo dia (você não faz nada).** Na tela de prontidão, "Backup do dia fora do servidor" fica verde. Se ficar vermelho (mais de 36 horas
+sem cópia, ou cópia sem os arquivos), avise o técnico.
+
+**A cada 3 meses: o teste de restauração (com o técnico, cerca de 30 minutos).**
+1. Baixe do cofre a cópia mais recente (o arquivo que termina em `.ibk`).
+2. O técnico roda `pnpm ops:backup-restore` num **banco de teste novo**; **você digita a senha** da chave.
+3. Aparecendo **"Restauração CONFERIDA"**, o técnico anota a data no servidor (`BACKUP_RESTORE_PROVEN_AT`) e apaga o banco e a pasta de
+   teste (eles têm dados de clientes).
+4. Por que a cada 3 meses: prova que a cópia abre **e** que você ainda tem a chave e a senha. Sem esse teste, a prontidão volta a
+   bloquear o lançamento.
+
+**Se o pior acontecer (servidor perdido).** O técnico sobe um servidor novo e restaura a última cópia com a sua chave e a sua senha; a loja
+volta com tudo até a madrugada anterior (o que entrou depois, como uma compra feita de manhã, precisa ser conferido no Mercado Pago). Ele
+precisa também dos **segredos do servidor** (o arquivo `.env.production`), que **não** vão na cópia, de propósito: ficam no cofre de
+senhas do provedor e na sua cópia guardada.
 
 ## O que ainda não está neste manual
 - Cadastro de produtos, preços, promoções, estoque e frete (cada tela tem a sua explicação; entram na próxima versão).

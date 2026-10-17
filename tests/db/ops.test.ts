@@ -9,6 +9,7 @@ import { runSeed } from "../../prisma/seed/seed";
 import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { runReadiness, formatReadiness, KNOWN_WEAK_PASSWORDS } from "@/modules/ops/readiness";
+import { generateBackupKeyPair } from "@/modules/backup/crypto";
 import { assertNotProduction, assertStrongAdminPassword, isProductionRuntime } from "@/lib/runtime-guard";
 import { buildSecurityHeaders } from "@config/security-headers";
 import { JOBS, runWithLock } from "@/jobs/runner";
@@ -93,8 +94,14 @@ describe("Etapa 22 — readiness", () => {
     // (contratos K1–K8 comprovados e valores observados de K6 registrados por mudança de código revisada), aqui simulada
     setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
       observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
+    // R-04 (backup fora do PC): destino fora do servidor + chave pública + prova recente, e a auditoria do backup do dia (com os
+    // arquivos) e da restauração verificada — só a data declarada não basta mais (tests/db/backup-readiness.test.ts)
+    const BACKUP_OK = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: generateBackupKeyPair().publicKey, BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com", BACKUP_S3_BUCKET: "infinity-backup",
+      BACKUP_S3_ACCESS_KEY: "chave-de-teste", BACKUP_S3_SECRET_KEY: "segredo-de-teste", BACKUP_RESTORE_PROVEN_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10) };
+    await db.auditLog.createMany({ data: [{ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { includesFiles: true, files: 1 } },
+      { actorType: "system", action: "backup.restore.verified", entityType: "backup", after: { files: 1 } }] });
     // R-83/R-84: runtime de produção declarado e as provas de backup e alertas registradas por data
-    const r = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", BACKUP_RESTORE_PROVEN_AT: "2026-10-09", ALERTS_CONFIGURED_AT: "2026-10-09",
+    const r = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", ...BACKUP_OK, ALERTS_CONFIGURED_AT: "2026-10-09",
       CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
       .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));
     // sem a declaração da nota emitida à mão (decisão do dono, 15/10 — NF_EMITIDA_A_MAO.md), o FISCAL segura o go-live (R-83)
@@ -102,7 +109,7 @@ describe("Etapa 22 — readiness", () => {
     // com a declaração (data + responsável), nada mais bloqueia
     setCheckoutProForTests({ contracts: Object.fromEntries(Object.keys(EXTERNAL_CONTRACTS).map((k) => [k, { proven: true }])) as never,
       observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
-    const r2 = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", BACKUP_RESTORE_PROVEN_AT: "2026-10-09", ALERTS_CONFIGURED_AT: "2026-10-09",
+    const r2 = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", ...BACKUP_OK, ALERTS_CONFIGURED_AT: "2026-10-09",
       FISCAL_MANUAL_INVOICE_DECLARED_AT: "2026-10-15", FISCAL_MANUAL_INVOICE_DECLARED_BY: "Eduardo (dono)",
       CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })
       .finally(() => setCheckoutProForTests({ contracts: null, observed: null }));

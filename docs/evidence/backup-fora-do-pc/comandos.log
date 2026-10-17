@@ -1,0 +1,51 @@
+# Comandos do backup fora do PC (R-04) — ensaio num banco _test DESCARTÁVEL do container local, com pastas temporárias (<tmp>).
+# Saída literal dos comandos, na ordem. O pg_dump/pg_restore do ensaio são os do container do Postgres (BACKUP_PG_DOCKER_CONTAINER, só fora de
+# produção); na imagem tools são os do cliente do PostgreSQL 16. Senha da chave por BACKUP_KEY_PASSPHRASE (ensaio sem terminal).
+# Sequência: gerar a chave (e a recusa de sobrescrever) → backup para a pasta-destino → restaurar no banco de PRODUÇÃO (recusado) →
+# senha errada (recusado) → restaurar num banco NOVO (conferido: tabelas, linhas e arquivos) → prontidão fora e dentro de produção
+# (em produção, o destino "dir" é BLOQUEADO: não é fora do servidor).
+$ pnpm -s ops:backup-keygen <tmp>/chave-backup.json
+Arquivo da chave PRIVADA gravado: <tmp>/chave-backup.json
+Guarde DUAS cópias dele fora do servidor (ex.: um pendrive e a sua nuvem pessoal) e a senha no gerenciador de senhas.
+Sem o arquivo E a senha, nenhum backup abre — nem para você.
+
+Chave PÚBLICA — esta (e só esta) vai para o .env.production do servidor:
+BACKUP_PUBLIC_KEY=infbk1pub:uHMbjg5hI_VjU2iQUF2zm-zriC_i1ax1mYNT1NOu6zQ
+(saída: 0)
+
+$ pnpm -s ops:backup-keygen <tmp>/chave-backup.json
+Recusado: esse arquivo já existe (nada foi sobrescrito). Escolha outro nome.
+(saída: 2)
+
+$ pnpm -s ops:backup-offsite
+{"at":"2026-10-17T17:40:27.947Z","component":"backup","event":"backup.succeeded","objectKey":"infinity/2026/10/infinity-20261017T174026Z-91afa7f5.ibk","bytes":354418,"files":3,"deleted":0}
+(saída: 0)
+
+$ (o destino recebeu: 1 arquivo .ibk; começa com: INFBK1)
+
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T174026Z-91afa7f5.ibk --chave <tmp>/chave-backup.json --pasta <tmp>/restaurado
+Recusado: o banco alvo é o banco de produção (DATABASE_URL). Restaure num banco NOVO e vazio (TARGET_DATABASE_URL).
+(saída: 1)
+
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T174026Z-91afa7f5.ibk --chave <tmp>/chave-backup.json --pasta <tmp>/restaurado
+Senha errada (ou arquivo da chave danificado): a chave do backup não abriu.
+(saída: 1)
+
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T174026Z-91afa7f5.ibk --chave <tmp>/chave-backup.json --pasta <tmp>/restaurado
+Restauração CONFERIDA: backup 20261017T174026Z-91afa7f5 (2026-10-17T17:40:26.975Z) — 87 tabelas, 216 linhas e 3 arquivo(s) iguais aos do backup.
+Registrado na auditoria (backup.restore.verified). Declare no .env.production do servidor:
+BACKUP_RESTORE_PROVEN_AT=2026-10-17
+Depois de conferir, apague o banco e a pasta de teste (eles têm dados de clientes).
+(saída: 0)
+
+$ (arquivos restaurados: private/maintenance/a1/f1.jpg private/orders/o1/nota.pdf uploads/products/p1/img.webp )
+
+$ sh -c pnpm -s ops:readiness | grep -E "Backup"
+✔ READY   Backup fora do servidor com restauração provada [R-04] — destino dir (pasta local — vale só fora de produção), chave pública ok; restauração provada em 2026-10-17 — refazer até 2027-01-17
+✔ READY   Backup do dia fora do servidor (banco + arquivos) [R-04] — último backup há 0 h, com 3 arquivo(s); restauração verificada em 2026-10-17
+(saída: 0)
+
+$ sh -c pnpm -s ops:readiness | grep -E "Backup"
+✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_TARGET=dir é uma pasta do próprio servidor — não é fora do servidor; use s3 ou gdrive
+✔ READY   Backup do dia fora do servidor (banco + arquivos) [R-04] — último backup há 0 h, com 3 arquivo(s); restauração verificada em 2026-10-17
+(saída: 0)

@@ -157,6 +157,27 @@ AES-256-GCM sob a chave derivada da senha).
   banco de produção → recusa; destino que falha → `failed` e nenhuma retenção; dois backups ao mesmo tempo → um pula.
 - Evidência em `docs/evidence/backup-fora-do-pc/` (logs sem caminho local do PC, V-39).
 
+**Como ficou (implementação).**
+
+| Peça | Onde |
+|---|---|
+| Criptografia, chaves | `src/modules/backup/crypto.ts` (só `node:crypto`) |
+| Pacote, retenção, agendamento | `src/modules/backup/archive.ts`, `retention.ts`, `scheduler.ts` |
+| Backup e restauração | `src/modules/backup/backup.service.ts`, `restore.service.ts` |
+| Portas | `src/modules/backup/ports/backup-destination.ts`, `ports/db-dumper.ts` |
+| Destinos e dump | `src/integrations/backup/{s3,gdrive,dir,pg}/` |
+| Prontidão | `src/modules/backup/config.ts` (`BACKUP_RESTORE`, `BACKUP_OFFSITE`), ligadas em `src/modules/ops/readiness.ts` |
+| Comandos | `scripts/ops/backup-offsite.ts` (`--agendado`), `backup-restore.ts`, `backup-keygen.ts`; `package.json` |
+| Infra | `Dockerfile` (imagem `tools` com o cliente do PostgreSQL 16), `docker-compose.prod.yml` (serviço `backup`), `.env.example` |
+
+Os testes dos destinos (`src/integrations/backup/__tests__/destinations.test.ts`), do agendamento e da infraestrutura
+(`config/__tests__/backup-infra.test.ts`) foram escritos junto com essas peças; os testes que provam o problema (prontidão, ponta a
+ponta, criptografia, pacote) vieram antes (`before.log`). Os testes antigos que diziam "a data basta" (`production-blockers`, `ops`)
+passaram a exigir o destino, a chave e a auditoria — a regra mudou de propósito.
+
+`BACKUP_PG_DOCKER_CONTAINER` (usar o `pg_dump` do container do Postgres local) existe só para desenvolvimento/ensaio no Windows e é
+**recusado em produção**. Ensaio dos três comandos num banco `_test` descartável: `docs/evidence/backup-fora-do-pc/comandos.log`.
+
 ## 8. Passo a passo do dono
 
 No `MANUAL_DO_DONO.md`, capítulo novo "Backup fora do computador": escolher o destino, gerar a chave no próprio computador,
