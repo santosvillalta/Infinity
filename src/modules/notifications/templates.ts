@@ -31,4 +31,21 @@ export const supportTemplates = {
     paragraphs: [`Seu atendimento sobre ${about(c)} foi marcado como resolvido.`, "Se ainda precisar de ajuda, responda pela sua conta: o atendimento é reaberto."],
     cta: { label: "Ver atendimento", href: c.link } }),
 } as const;
-export type SupportTemplate = keyof typeof supportTemplates;
+/**
+ * "Falar com o cliente" — aviso da conversa INICIADA PELA LOJA. NUNCA leva o texto da mensagem (mesmo motivo do R-111/C1: um
+ * e-mail digitado errado não entrega o conteúdo); só o vínculo e o link, que pede a conta ou o código (`viaCode`).
+ */
+export function staffConversationEmail(c: { kind: "quote" | "order"; number: string; link: string; viaCode: boolean }): RenderedEmail {
+  const what = c.kind === "quote" ? `o seu orçamento nº ${c.number}` : `o seu pedido nº ${c.number}`;
+  const body = c.kind === "quote"
+    ? `A equipe que está preparando o seu orçamento nº ${c.number} precisa de mais algumas informações. Toque para ver a mensagem e responder.`
+    : `A equipe da Infinity enviou uma mensagem sobre o seu pedido nº ${c.number}. Toque para ver a mensagem e responder.`;
+  return renderEmail({
+    subject: `Mensagem da equipe sobre ${what}`, title: "Você tem uma mensagem da equipe Infinity",
+    paragraphs: [body, ...(c.viaCode ? ["Para proteger seus dados, a página pede um código que enviamos para este e-mail."] : [])],
+    cta: { label: "Ver a mensagem", href: c.link },
+    footer: "Infinity Technology — aviso automático. A mensagem não vai no e-mail: para ler e responder, abra o link acima.",
+  });
+}
+
+export type SupportTemplate = keyof typeof supportTemplates | "staff_conversation";

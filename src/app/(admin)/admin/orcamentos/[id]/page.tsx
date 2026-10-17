@@ -20,6 +20,7 @@ import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service
 import { historyLabel } from "../labels";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
+import { StaffConversationPanel } from "@/components/admin/staff-conversation";
 
 /** R-102: campo de valor travado depois do aceite — aparência de bloqueado (não só `readOnly`), para não parecer editável. */
 const LOCKED = "cursor-not-allowed bg-ad-subtle text-ad-muted";
@@ -218,6 +219,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <FieldLabel label="UF"><Input name="state" maxLength={2} required /></FieldLabel>
         <div className="sm:col-span-2 lg:col-span-3"><Button type="submit">Criar pedido</Button></div></form>
     </Section>}
+
+    {/* "Falar com o cliente": a conversa deste orçamento (pedir informações; nada aqui muda valores — R-102) */}
+    <StaffConversationPanel user={user} entity={{ kind: "quote", id: q.id }} />
 
     <Section title="Histórico">
       {q.history.length === 0 ? <p className="text-sm text-ad-muted">Sem registros.</p>
