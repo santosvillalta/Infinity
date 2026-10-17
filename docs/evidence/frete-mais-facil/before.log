@@ -1,0 +1,36 @@
+# Página de Frete mais fácil — ANTES: doc + testes novos no commit 3e83857, SEM a mudança da página (base main 2f7b49b)
+# Saída do runner (vitest, reporter verbose), só as linhas de resultado.
+# 8 de 21 falham (a ordem das seções, os textos, os exemplos nos campos); 13 passam — são as travas do que NÃO pode mudar (ações, campos enviados, painéis de impacto, âncoras, nomes que o teste de ponta a ponta procura).
+== src/components/admin/__tests__/frete-page.test.ts (09:20:01)
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > quatro seções numeradas: 1 De onde sai e retirada → 2 Melhor Envio → 3 Tabela própria → 4 Testar frete
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > o Melhor Envio é o principal: a cotação é automática e precisa do CEP de origem e do peso e das medidas dos produtos
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > a tabela própria é opcional e diz que quem usa o Melhor Envio não precisa dela; e é a reserva (só entra se o Melhor Envio falha)
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > o produto sem peso/medidas aparece na seção do Melhor Envio (e não só no teste), com link para cada um
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > as mesmas cinco ações, nas mesmas formas
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > os mesmos campos enviados (nome de cada <input>)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > os três painéis de impacto do #59, cada um onde estava (origem, opções da tabela, faixas)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > as âncoras #tabela e #testar (outras telas apontam para elas) e a confirmação ao remover uma faixa
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > a página continua exigindo a permissão pelo serviço e a frase de que sem cobertura a compra fica bloqueada
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > origem e retirada: CEP e endereço de exemplo
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > tabela: o exemplo completo de faixa e um exemplo em cada campo
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > texto verdadeiro: vale a faixa cadastrada primeiro (não 'a mais barata') e o frete grátis é 'a partir de' (>=)
+ × src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > testar frete: exemplos nos campos (CEP, pedido, pacote manual)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'CEP de destino' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Produto' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Quantidade' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Peso (kg)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Altura (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Largura (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Comprimento (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > o botão e o resumo que o teste clica continuam com o mesmo nome
+AssertionError: não achei: 1. De onde sai e retirada: expected -1 to be greater than or equal to 0
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /\(principal\)/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /\(opcional\)/
+AssertionError: não achei: 2. Melhor Envio: expected -1 to be greater than or equal to 0
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to contain 'placeholder="01001-000"'
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to contain 'CEP 01000-000 a 05999-999, até 5 kg, …'
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' not to match /mais barata/
+AssertionError: expected '"use client";\r\nimport { startTransi…' to contain 'placeholder="04567-000"'
+ Test Files  1 failed (1)
+      Tests  8 failed | 13 passed (21)
+== status=1 (09:20:06)

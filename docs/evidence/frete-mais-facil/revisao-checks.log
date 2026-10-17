@@ -1,0 +1,7 @@
+# #71 — rodada da revisão: typecheck e lint no commit cde4b76 (saída bruta; caminhos locais trocados por <local>)
+$ pnpm tsc --noEmit
+(sem saída) exit=0
+$ pnpm eslint "src/app/(admin)/admin/frete" src/components/admin config
+(sem saída: 0 erros e 0 avisos)
+exit=0
+# build de produção e E2E: não rodados nesta rodada (a fila de CI estava carregada); as capturas vieram do servidor de desenvolvimento. O CI roda o build e o E2E (inclui 'frete: testar CEP coberto e não coberto').
