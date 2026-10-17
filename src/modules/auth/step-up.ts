@@ -13,7 +13,7 @@
  */
 import { DomainError } from "@/lib/errors";
 import { adminSecurity as C } from "@config/admin-security";
-import { ADMIN_ACTIONS } from "@config/admin-actions";
+import { ADMIN_ACTIONS, stepUpAlwaysFresh } from "@config/admin-actions";
 import { looksLikeRecoveryCode, stepUpFieldRequired, stepUpFresh, stepUpRemainingMs } from "./admin-security-rules";
 import { db } from "@/lib/db";
 import { verifyFailMessage, verifyStepUp, type VerifyFail } from "./admin-mfa.service";
@@ -35,8 +35,8 @@ export function stepUpView(user: StepUpUser, now = new Date()): StepUpView {
     validMinutes: C.stepUp.validMinutes };
 }
 
-/** Ações de ACESSO (a própria segurança, usuários e papéis): código digitado agora, sempre (revisão do #69, P-3). */
-export const stepUpAlwaysFresh = (key: string) => key.startsWith("access.");
+/** Ações de ACESSO: código digitado agora, sempre (revisão do #69, P-3). A regra mora em `config/admin-actions.ts` (uma fonte só). */
+export { stepUpAlwaysFresh };
 
 /**
  * 4ª revisão do #69 (M-1, "perdi o celular"): SÓ estas ações aceitam, no lugar do código do aplicativo, um código de recuperação

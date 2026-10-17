@@ -1,0 +1,24 @@
+# 2ª revisão do PR #72 — testes ANTES da correção (sobre o #69 be75b7c incorporado em 38a8a4f + plano 4e2e194).
+# Esperado: falham N-1 (não há comando de servidor para desativar/reativar), N-2 (login em voo vira sessão depois da troca de senha), N-3 (aparelhos apagados; auditoria sem contagens), M-3, M-2, N-10, N-4. O da server action (M-7) já passava: faltava o teste.
+   × N-1 — desfazer o acesso que o invasor criou, pelo servidor > administrador intruso: desativado pelo servidor não entra mais e as sessões dele caem; auditoria do sistema com quem fez 130ms
+   × N-1 — desfazer o acesso que o invasor criou, pelo servidor > dono desativado pelo intruso: reativado pelo servidor; 'quem — motivo' obrigatório; não desativa o último administrador ativo 32ms
+   × N-2 — login em voo durante a troca de senha > com 2FA: a senha antiga conferida ANTES da troca não vira desafio válido depois dela 436ms
+   × N-2 — login em voo durante a troca de senha > sem 2FA: a sessão pendente criada depois da troca, pela senha antiga, não ativa 168ms
+   × N-3 — 'Encerrar todas' neutraliza aparelhos sem apagar o histórico > linhas de aparelho e vínculos das sessões ficam; a auditoria conta sessões, desafios e aparelhos 130ms
+   × resumo da auditoria e comando (M-3, M-2, N-10, N-4) > M-3: tentativas erradas num grupo próprio — 100 logins errados não empurram o 'aparelho novo' para fora 59ms
+   × resumo da auditoria e comando (M-3, M-2, N-10, N-4) > M-2: anomalia de pagamento e mudança de item do orçamento aparecem no resumo 24ms
+   × resumo da auditoria e comando (M-3, M-2, N-10, N-4) > N-10: caracteres bidirecionais e de largura zero saem do texto do terminal 1ms
+   × resumo da auditoria e comando (M-3, M-2, N-10, N-4) > N-4: --limite acima de 200 e opção desconhecida são recusados (nada de corte silencioso) 1ms
+   ✓ M-7 — server action do 'Encerrar todas' (código do aplicativo, redirecionamento) > sem o código: volta com o erro e nada é encerrado; com o código digitado agora: encerra todas e manda para o login 342ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+TypeError: serverSetUserActive is not a function
+TypeError: serverSetUserActive is not a function
+AssertionError: expected { kind: 'session', …(5) } to match object { kind: 'error', …(1) }
+AssertionError: expected { …(2) } to be null
+AssertionError: expected +0 to be 5 // Object.is equality
+AssertionError: expected [ 'Entradas no painel', …(4) ] to include 'Tentativas erradas (login, código e r…'
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+AssertionError: expected 'Fulano\u202eodartsinimda​\u2066x\u202…' not to match /[\u200B-\u200F\u202A-\u202E\u2066-\u2…/
+AssertionError: expected { …(2) } to match object { error: StringMatching /200/ }
+      Tests  9 failed | 1 passed (10)
+=== exit 1 tests/db/emergency-review2.test.ts

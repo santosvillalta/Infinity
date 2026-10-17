@@ -1,0 +1,589 @@
+# 6ª conferência do PR #72 (plano §14) — DEPOIS, no commit da correção (sobre 2577c35): conta adormecida recusada pela tela e pelo servidor até senha nova e 2FA zerado, a operação normal igual, o restore lista as inativas, a tabela presa faz o restore desistir em 5 s com PARE o app, e o aviso das ações de acesso diz toda vez; 25 suítes, cada uma sozinha, no banco _test
+=== tests/db/emergency-review7.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review7.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/emergency-review7.test.ts > N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > outra gravação segura `users`: recusa em menos de 11 s, nada muda
+prisma:error 
+Invalid `prisma.$executeRaw()` invocation:
+
+
+Raw query failed. Code: `55P03`. Message: `ERROR: canceling statement due to lock timeout`
+
+ ✓ tests/db/emergency-review7.test.ts (8 tests) 9388ms
+   ✓ N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pela TELA: reativar direto é recusado; só a senha nova não basta; com senha nova e 2FA zerado, volta 480ms
+   ✓ N-1 — conta adormecida: inativa no restore só volta com senha nova e 2FA zerado > pelo SERVIDOR: `ops:admin-reactivate` direto é recusado; depois do `ops:admin-reset-2fa`, volta 364ms
+   ✓ N-2/N-3 — tabela de contas presa: o restore desiste inteiro, em poucos segundos, com "PARE o app" > outra gravação segura `users`: recusa em menos de 11 s, nada muda 5130ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:47:36
+   Duration  13.24s (transform 882ms, setup 67ms, collect 3.33s, tests 9.39s, environment 0ms, prepare 174ms)
+
+=== exit 0 tests/db/emergency-review7.test.ts
+=== tests/db/emergency-review6.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review6.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/emergency-review6.test.ts (4 tests) 3504ms
+   ✓ M5-1 — o escritor começou primeiro: a conta nova ou reativada não sobrevive ao restore > 'Reativar' (conta desativada pela tela) gravado e não confirmado quando o restore começa → a conta termina DESATIVADA 369ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  07:47:51
+   Duration  7.25s (transform 875ms, setup 34ms, collect 3.27s, tests 3.50s, environment 0ms, prepare 176ms)
+
+=== exit 0 tests/db/emergency-review6.test.ts
+=== tests/db/emergency-review5.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review5.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/emergency-review5.test.ts (2 tests) 2511ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  07:48:00
+   Duration  6.39s (transform 1.03s, setup 45ms, collect 3.34s, tests 2.51s, environment 0ms, prepare 206ms)
+
+=== exit 0 tests/db/emergency-review5.test.ts
+=== tests/db/emergency-review4.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review4.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/emergency-review4.test.ts (10 tests) 7020ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > R gera senha provisória para o dono DURANTE o restore: recusada; vale a senha do restore 505ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > R cria um administrador DURANTE o restore: recusado; nenhuma conta nova 456ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > sessão do dono roubada troca a própria senha DURANTE o restore: recusada; vale a senha do restore 588ms
+   ✓ M4-2 — o restore devolve a LOJA: desativa todas as outras contas ativas > contas financeiro e atendimento do invasor ficam desativadas, com as sessões encerradas, e aparecem na saída com os papéis 743ms
+   ✓ M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > depois do restore: reativar direto é recusado; com senha provisória nova e 2FA redefinido, volta 839ms
+   ✓ M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > desativada pelo `ops:admin-deactivate` também; desativada pela TELA volta como hoje (férias, desligamento) 695ms
+   ✓ B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > resumo da auditoria: o e-mail desativado aparece inteiro (até 80 caracteres) 549ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:48:08
+   Duration  10.78s (transform 998ms, setup 36ms, collect 3.30s, tests 7.02s, environment 0ms, prepare 168ms)
+
+=== exit 0 tests/db/emergency-review4.test.ts
+=== tests/db/emergency-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review3.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/emergency-review3.test.ts (13 tests) 5937ms
+   ✓ A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-restore-owner: R desativado (não entra, sessão caiu), dono ativo e administrador com senha provisória e 2FA zerado — numa transação 765ms
+   ✓ A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > R redefine a senha do dono INATIVO no meio da receita: a senha que R viu não vale; a receita termina com o dono no controle 787ms
+   ✓ A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-deactivate desativa também o ÚLTIMO administrador ativo (é a saída de recuperação) e avisa 578ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  07:48:20
+   Duration  10.10s (transform 1.12s, setup 35ms, collect 3.66s, tests 5.94s, environment 0ms, prepare 183ms)
+
+=== exit 0 tests/db/emergency-review3.test.ts
+=== tests/db/emergency-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review2.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/emergency-review2.test.ts (10 tests) 4208ms
+   ✓ N-2 — login em voo durante a troca de senha > com 2FA: a senha antiga conferida ANTES da troca não vira desafio válido depois dela 323ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:48:31
+   Duration  8.15s (transform 899ms, setup 36ms, collect 3.44s, tests 4.21s, environment 0ms, prepare 187ms)
+
+=== exit 0 tests/db/emergency-review2.test.ts
+=== tests/db/emergency-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/emergency-review.test.ts (11 tests) 5147ms
+   ✓ M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > o mesmo navegador volta como APARELHO NOVO depois do 'Encerrar todas' 418ms
+   ✓ M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > por pessoa: trocar a própria senha também recusa o login no meio daquela pessoa 407ms
+   ✓ M-7 — sessão de quem clicou e concorrência > pelo painel, a sessão do PRÓPRIO administrador que clicou também cai 370ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  07:48:41
+   Duration  9.68s (transform 1.07s, setup 33ms, collect 4.07s, tests 5.15s, environment 0ms, prepare 162ms)
+
+=== exit 0 tests/db/emergency-review.test.ts
+=== tests/db/emergency-commands.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-commands.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/emergency-commands.test.ts (7 tests) 4272ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  07:48:52
+   Duration  7.74s (transform 845ms, setup 31ms, collect 3.07s, tests 4.27s, environment 0ms, prepare 138ms)
+
+=== exit 0 tests/db/emergency-commands.test.ts
+=== tests/db/admin-2fa.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/admin-2fa.test.ts (22 tests) 10670ms
+   ✓ login com 2FA > 5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera 412ms
+   ✓ códigos de recuperação > gerar novos códigos invalida os antigos (e só com 2FA ativo) 590ms
+   ✓ aparelho novo > 1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra 840ms
+   ✓ aparelho novo > navegador compartilhado: conhecido para uma pessoa, novo para outra → registro só para a outra (login sem 2FA = method password) 374ms
+   ✓ redefinir o 2FA de outra pessoa e break-glass > administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele e audita (o aviso por e-mail é dos alertas); nunca o próprio; sem users.write, recusado 586ms
+   ✓ prontidão: trava ADMIN_MFA > BLOQUEADO com alguém da equipe com ação crítica sem 2FA (revisão do #69, P-1); PRONTO quando todos ativaram; desativado não conta 1726ms
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  07:49:01
+   Duration  14.51s (transform 864ms, setup 31ms, collect 3.33s, tests 10.67s, environment 0ms, prepare 170ms)
+
+=== exit 0 tests/db/admin-2fa.test.ts
+=== tests/db/admin-2fa-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/admin-2fa-review.test.ts (13 tests) 8942ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 445ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 453ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 623ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 409ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 579ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 777ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 390ms
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 519ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 329ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  07:49:18
+   Duration  12.70s (transform 835ms, setup 46ms, collect 3.15s, tests 8.94s, environment 0ms, prepare 228ms)
+
+=== exit 0 tests/db/admin-2fa-review.test.ts
+=== tests/db/admin-2fa-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/admin-2fa-review2.test.ts (6 tests) 6800ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > rajada de 20 envios errados AO MESMO TEMPO na mesma sessão: no máximo 5 códigos avaliados e a sessão encerrada 630ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > depois de 5 erros, nem o código CERTO é avaliado (não é gasto) — a sessão já caiu 434ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > '5 SEGUIDOS': 4 erros, um acerto e mais 4 erros não derrubam a sessão 495ms
+   ✓ N-2 — quem só tem a senha não trava a reautenticação do dono > com o código do aplicativo BLOQUEADO por erros no login, a sessão do dono ainda reautentica com um código novo 798ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  07:49:32
+   Duration  10.72s (transform 1.09s, setup 36ms, collect 3.45s, tests 6.80s, environment 0ms, prepare 166ms)
+
+=== exit 0 tests/db/admin-2fa-review2.test.ts
+=== tests/db/admin-2fa-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/admin-2fa-review3.test.ts (7 tests) 6067ms
+   ✓ R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > rajada: 20 envios ao mesmo tempo num desafio novo → nenhum argon2, só 5 tentativas gastas 368ms
+   ✓ R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > desafio ESGOTADO: o envio com cara de recuperação é recusado sem nenhum argon2 309ms
+   ✓ R3-2 — quem só tem a senha não tranca o dono fora do login > o código de recuperação CERTO entra depois de muitos erros de recuperação e com o código do aplicativo bloqueado 656ms
+   ✓ R3-2 — quem só tem a senha não tranca o dono fora do login > erro de código de recuperação não soma no bloqueio do código do aplicativo (fica só na auditoria) 590ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  07:49:44
+   Duration  12.11s (transform 1.64s, setup 51ms, collect 5.33s, tests 6.07s, environment 0ms, prepare 295ms)
+
+=== exit 0 tests/db/admin-2fa-review3.test.ts
+=== tests/db/admin-2fa-review4.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review4.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/admin-2fa-review4.test.ts (8 tests) 6435ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > entra com o código 1, troca de celular com o código 2, confirma o celular novo: o novo vale, o antigo não; 10 códigos novos 861ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > gerar novos códigos confirmando com um código de recuperação: 10 novos, os antigos deixam de valer 681ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > clique duplo com o MESMO código de recuperação na troca de celular: só um envio o gasta 413ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > nas outras ações críticas o código de recuperação é recusado com mensagem própria — não é gasto e não conta erro 311ms
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > código de recuperação ERRADO na troca de celular conta como erro da sessão (o limite de 5 vale) 372ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:49:58
+   Duration  12.26s (transform 1.71s, setup 40ms, collect 5.30s, tests 6.43s, environment 0ms, prepare 196ms)
+
+=== exit 0 tests/db/admin-2fa-review4.test.ts
+=== tests/db/admin-2fa-review5.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review5.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/admin-2fa-review5.test.ts (4 tests) 3882ms
+   ✓ A-1 — lixo no campo do código não toca o bloqueio do login > 'abc', '0189', '1234567', 'abcd0-efgh1' em Trocar de celular: 5 erros DA SESSÃO, a sessão cai; o login do dono segue livre 440ms
+   ✓ A-2 — código de recuperação em Trocar de celular / Gerar códigos só junto com a senha > senha certa + código de recuperação: vale e o código é gasto; código do aplicativo segue sem pedir a senha 503ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  07:50:12
+   Duration  7.93s (transform 1.13s, setup 34ms, collect 3.59s, tests 3.88s, environment 0ms, prepare 171ms)
+
+=== exit 0 tests/db/admin-2fa-review5.test.ts
+=== tests/db/admin-sessions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-sessions.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/admin-sessions.test.ts (12 tests) 5825ms
+   ✓ bilhete do Auth.js > uso único; vence em 2 min; sessão revogada antes do uso não ativa 388ms
+   ✓ prazo da sessão > 8 h desde o login: vence mesmo em uso 588ms
+   ✓ sessões da própria conta (tela Segurança) > 'Encerrar' só mexe em sessão da própria conta; 'Encerrar as outras' mantém a atual 363ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:50:21
+   Duration  9.40s (transform 737ms, setup 28ms, collect 3.18s, tests 5.82s, environment 0ms, prepare 141ms)
+
+=== exit 0 tests/db/admin-sessions.test.ts
+=== tests/db/admin-stepup-side-doors.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-stepup-side-doors.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 1: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 2: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3 estornado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 3: cancelamento — concluída
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — solicitação recebida
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — aprovada
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4 cancelado
+
+stdout | tests/db/admin-stepup-side-doors.test.ts > N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação)
+[e-mail:dev] para=cli-portas@exemplo.com assunto=Pedido 4: cancelamento — concluída
+
+ ✓ tests/db/admin-stepup-side-doors.test.ts (7 tests) 4052ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado 319ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada 764ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  07:50:32
+   Duration  9.53s (transform 1.12s, setup 28ms, collect 5.06s, tests 4.05s, environment 0ms, prepare 149ms)
+
+=== exit 0 tests/db/admin-stepup-side-doors.test.ts
+=== tests/db/r82-ip-followup.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r82-ip-followup.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/r82-ip-followup.test.ts (12 tests) 3218ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > IPv4 e IPv6 da cauda com `ip: null` (cadeia recusada): `after.limit` é `ip-conta`, sem endereço 548ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada do IP (30 falhas de e-mails diferentes no mesmo IP) → `ip` 708ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada da conta → `conta` 412ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:50:43
+   Duration  7.35s (transform 1.08s, setup 31ms, collect 3.72s, tests 3.22s, environment 0ms, prepare 146ms)
+
+=== exit 0 tests/db/r82-ip-followup.test.ts
+=== tests/db/auth.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/auth.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ tests/db/auth.test.ts (5 tests) 5131ms
+   ✓ Etapa 6 — login > rate limit: 11ª tentativa do mesmo ip+e-mail é bloqueada mesmo com senha certa 693ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  07:50:52
+   Duration  8.83s (transform 1.09s, setup 54ms, collect 3.07s, tests 5.13s, environment 0ms, prepare 247ms)
+
+=== exit 0 tests/db/auth.test.ts
+=== src/components/admin/__tests__/impact-panel-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/admin/__tests__/impact-panel-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/components/admin/__tests__/impact-panel-step-up.test.ts (7 tests) 633ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  07:51:03
+   Duration  1.31s (transform 195ms, setup 39ms, collect 119ms, tests 633ms, environment 0ms, prepare 191ms)
+
+=== exit 0 src/components/admin/__tests__/impact-panel-step-up.test.ts
+=== src/components/admin/__tests__/step-up-field.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ src/components/admin/__tests__/step-up-field.test.ts (8 tests) 836ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:51:07
+   Duration  2.24s (transform 267ms, setup 66ms, collect 267ms, tests 836ms, environment 0ms, prepare 418ms)
+
+=== exit 0 src/components/admin/__tests__/step-up-field.test.ts
+=== config/__tests__/admin-action-impact.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-action-impact.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ config/__tests__/admin-action-impact.test.ts (36 tests) 920ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 624ms
+
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+   Start at  07:51:13
+   Duration  2.34s (transform 324ms, setup 68ms, collect 391ms, tests 920ms, environment 0ms, prepare 439ms)
+
+=== exit 0 config/__tests__/admin-action-impact.test.ts
+=== config/__tests__/admin-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 854ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 326ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 384ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:51:17
+   Duration  1.75s (transform 145ms, setup 43ms, collect 296ms, tests 854ms, environment 0ms, prepare 215ms)
+
+=== exit 0 config/__tests__/admin-step-up.test.ts
+=== config/__tests__/admin-security-texts.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-security-texts.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ config/__tests__/admin-security-texts.test.ts (3 tests) 9ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  07:51:20
+   Duration  655ms (transform 107ms, setup 32ms, collect 210ms, tests 9ms, environment 0ms, prepare 159ms)
+
+=== exit 0 config/__tests__/admin-security-texts.test.ts
+=== DONE
+=== tests/db/admin-ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-ops.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:288:42
+
+  285 return db.$transaction(async (tx) => {
+  286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  287   const before = await ownStock(tx, input.productId);
+→ 288   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto f7b80b21-85a7-42e2-8357-6814697c3305 (atual 1, movimento -4)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/admin-ops.test.ts > 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque
+[e-mail:dev] para=c@exemplo.com assunto=Pedido 1 entregue
+
+ ✓ tests/db/admin-ops.test.ts (27 tests) 7525ms
+   ✓ 23B — dados da empresa e políticas > políticas: sem texto = pendente; texto vira parágrafos escapados (sem HTML) 337ms
+   ✓ 23B — usuários e acessos > troca de papel e desativação valem na próxima requisição (sessão relê o banco) 316ms
+   ✓ 23B — regressão do ciclo de pedido (pedido × pagamento × envio) > enviado exige expedição; entrega manual reflete no envio sem tocar pagamento nem estoque 1166ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  07:51:49
+   Duration  12.14s (transform 1.30s, setup 44ms, collect 4.00s, tests 7.52s, environment 0ms, prepare 195ms)
+
+=== exit 0 tests/db/admin-ops.test.ts
+=== tests/db/password-change.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/password-change.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/password-change.test.ts (10 tests) 4989ms
+   ✓ senha provisória — a troca em si > redefinição pelo administrador volta a exigir troca e encerra sessões em curso 1270ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:52:02
+   Duration  9.14s (transform 1.11s, setup 38ms, collect 3.66s, tests 4.99s, environment 0ms, prepare 177ms)
+
+=== exit 0 tests/db/password-change.test.ts
+=== DONE
+
+# Sem banco (tests/regression, tests/scripts, src, config): Test Files 89 passed (89), Tests 751 passed (751)
+# tsc --noEmit: exit 0; eslint (arquivos mudados): exit 0

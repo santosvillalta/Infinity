@@ -1,0 +1,127 @@
+# B3 — ANTES (b056390, só o plano): os testes dos comandos de emergência falham (serviços e chave ainda não existem).
+=== tests/db/emergency-commands.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-commands.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ tests/db/emergency-commands.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/emergency-commands.test.ts [ tests/db/emergency-commands.test.ts ]
+Error: Cannot find module '@/modules/ops/security-audit' imported from '<repo>/tests/db/emergency-commands.test.ts'.
+
+- If you rely on tsconfig.json's "paths" to resolve modules, please install "vite-tsconfig-paths" plugin to handle module resolution.
+- Make sure you don't have relative aliases in your Vitest config. Use absolute paths instead. Read more: https://vitest.dev/guide/common-errors
+ ❯ tests/db/emergency-commands.test.ts:10:31
+      8| import { hashPassword } from "@/lib/password";
+      9| import { resetAdminLoginLimitsForTests } from "@/modules/auth/auth.ser…
+     10| import { beginAdminLogin } from "@/modules/auth/admin-login.service";
+       |                               ^
+     11| import { consumeLoginTicket, resolveAdminSession, revokeAllAdminSessio…
+     12| import { loadSessionUser } from "@/modules/auth/session-user";
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  09:25:24
+   Duration  12.11s (transform 2.67s, setup 129ms, collect 0ms, tests 0ms, environment 0ms, prepare 1.65s)
+
+=== exit 1 tests/db/emergency-commands.test.ts
+=== config/__tests__/admin-step-up.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ config/__tests__/admin-step-up.test.ts (7 tests | 2 failed) 1617ms
+   × reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento 22ms
+     → expected [ 'access.deactivate', …(16) ] to deeply equal [ 'access.deactivate', …(17) ]
+   × reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança) 3ms
+     → expected [ …(15) ] to deeply equal [ …(16) ]
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 1298ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento
+AssertionError: expected [ 'access.deactivate', …(16) ] to deeply equal [ 'access.deactivate', …(17) ]
+
+- Expected
++ Received
+
+  Array [
+    "access.deactivate",
+    "access.mfa_change",
+    "access.mfa_reset",
+    "access.password_reset",
+    "access.reactivate",
+    "access.recovery_regenerate",
+-   "access.revoke_all_sessions",
+    "access.roles",
+    "access.user_create",
+    "cancellation.refund",
+    "customer.unlock_codes",
+    "promotion.publish",
+    "promotion.resume",
+    "promotion.update_live",
+    "refund.confirm_manual",
+    "refund.execute",
+    "refund.return",
+    "store.company",
+  ]
+
+ ❯ config/__tests__/admin-step-up.test.ts:35:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)
+AssertionError: expected [ …(15) ] to deeply equal [ …(16) ]
+
+- Expected
++ Received
+
+  Array [
+    "atendimento/codigos/unlockCodesAction",
+    "empresa/saveCompanyAction",
+    "pedidos/refundAction",
+    "pos-venda/confirmManualRefundAction",
+    "pos-venda/executeCancellationAction",
+    "pos-venda/refundAction",
+    "promocoes/resumePromotionAction",
+    "promocoes/savePromotionAction",
+    "seguranca/regenerateRecoveryCodesAction",
+    "seguranca/startMfaChangeAction",
+    "usuarios/createUserAction",
+    "usuarios/resetMfaAction",
+    "usuarios/resetPasswordAction",
+-   "usuarios/revokeAllSessionsAction",
+    "usuarios/setActiveAction",
+    "usuarios/setRolesAction",
+  ]
+
+ ❯ config/__tests__/admin-step-up.test.ts:43:53
+     41| 
+     42|   it("as actions críticas são as esperadas (estorno, promoção, Empresa…
+     43|     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
+       |                                                     ^
+     44|       "atendimento/codigos/unlockCodesAction", "empresa/saveCompanyAct…
+     45|       "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  09:25:39
+   Duration  3.16s (transform 287ms, setup 71ms, collect 382ms, tests 1.62s, environment 1ms, prepare 491ms)
+
+=== exit 1 config/__tests__/admin-step-up.test.ts
+=== DONE

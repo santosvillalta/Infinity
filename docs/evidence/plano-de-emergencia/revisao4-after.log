@@ -1,0 +1,48 @@
+# 4ª revisão do #72 (plano §11) — DEPOIS da correção: suítes afetadas, unidade, typecheck e lint
+## Suítes afetadas, uma por vez, banco _test do Arquiteto 2
+      Tests  10 passed (10)
+=== exit 0 tests/db/emergency-review4.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/emergency-review3.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/emergency-review2.test.ts
+      Tests  11 passed (11)
+=== exit 0 tests/db/emergency-review.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/emergency-commands.test.ts
+      Tests  10 passed (10)
+=== exit 0 tests/db/password-change.test.ts
+      Tests  27 passed (27)
+=== exit 0 tests/db/admin-ops.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/admin-sessions.test.ts
+      Tests  22 passed (22)
+=== exit 0 tests/db/admin-2fa.test.ts
+      Tests  13 passed (13)
+=== exit 0 tests/db/admin-2fa-review.test.ts
+      Tests  6 passed (6)
+=== exit 0 tests/db/admin-2fa-review2.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-2fa-review3.test.ts
+      Tests  8 passed (8)
+=== exit 0 tests/db/admin-2fa-review4.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-stepup-side-doors.test.ts
+      Tests  12 passed (12)
+=== exit 0 tests/db/r82-ip-followup.test.ts
+
+## emergency-review4 (detalhe)
+ ✓ tests/db/emergency-review4.test.ts (10 tests) 10493ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > R gera senha provisória para o dono DURANTE o restore: recusada; vale a senha do restore 932ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > R cria um administrador DURANTE o restore: recusado; nenhuma conta nova 943ms
+   ✓ M4-1 — requisição já autorizada não grava depois do restore > sessão do dono roubada troca a própria senha DURANTE o restore: recusada; vale a senha do restore 922ms
+   ✓ M4-2 — o restore devolve a LOJA: desativa todas as outras contas ativas > contas financeiro e atendimento do invasor ficam desativadas, com as sessões encerradas, e aparecem na saída com os papéis 1084ms
+   ✓ M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > depois do restore: reativar direto é recusado; com senha provisória nova e 2FA redefinido, volta 822ms
+   ✓ M4-3 — conta desativada pelo servidor só volta com senha e 2FA novos > desativada pelo `ops:admin-deactivate` também; desativada pela TELA volta como hoje (férias, desligamento) 948ms
+   ✓ B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > prévia da conta-alvo do restore: avisa conta criada por OUTRA conta, recente e que nunca entrou 301ms
+   ✓ B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê > resumo da auditoria: o e-mail desativado aparece inteiro (até 80 caracteres) 613ms
+      Tests  10 passed (10)
+
+## Unidade (src, config, tests/scripts), typecheck e lint limpos
+ Test Files  87 passed (87)
+      Tests  739 passed (739)
