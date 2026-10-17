@@ -6,7 +6,8 @@
  *  - SKU externo NUNCA vira SKU canônico: resolução só por `product_aliases` com status `resolved`;
  *  - sem correspondência segura → linha `error`/`warning` com `NEEDS_REVIEW`, nunca correspondência inventada;
  *  - valores financeiros entram como vieram (frete do ML pode ser negativo); custo é o **vigente na data**
- *    (`costAt`), nunca recalculado aqui; lucro/margem continuam derivados pelas views da Etapa 17;
+ *    (`saleUnitCostAt`: kit = soma dos componentes, a mesma regra do site — R-129), nunca recalculado aqui; lucro/margem
+ *    continuam derivados pelas views da Etapa 17;
  *  - estoque das listagens históricas (9995, 9999, 10000…) é dado externo e NUNCA vira estoque físico;
  *  - nenhuma escrita no Mercado Livre: esta etapa só lê arquivo/fonte e grava no banco;
  *  - RBAC `integrations.write` + auditoria em prévia, aplicação e rollback.
@@ -16,7 +17,7 @@ import { db, Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
-import { costAt } from "@/modules/costs/costs.service";
+import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { fromDecimal } from "@/lib/money";
 
 export const NEEDS_REVIEW = "NEEDS_REVIEW" as const;
@@ -47,6 +48,12 @@ export type PreviewResult = {
 export function baseOrderId(line: string) { return line.trim().replace(/-[A-Za-z]$/, ""); }
 
 type Resolved = { productId: string | null; offerId: string | null; packQty: number; aliasUsed: string | null; status: "resolved" | "ambiguous" | "unknown"; note?: string };
+
+/** R-129: custo da venda importada pela MESMA regra da venda do site (kit = soma dos componentes; sem custo → NULL, nunca zero). */
+async function importedUnitCostAt(productId: string, at: Date, client: Parameters<typeof saleUnitCostAt>[2] = db): Promise<number | null> {
+  const p = await client.product.findUnique({ where: { id: productId }, select: { id: true, kind: true } });
+  return p ? saleUnitCostAt(p, at, client) : null;
+}
 
 /** Resolve o identificador externo SOMENTE por alias resolvido. Nunca cria produto nem adivinha SKU. */
 export async function resolveExternalSku(externalSku: string): Promise<Resolved> {
@@ -92,7 +99,7 @@ export async function previewMercadoLivreSales(user: SessionUser, fileName: stri
       continue;
     }
 
-    const custo = await costAt(resolved.productId!, new Date(`${row.date}T12:00:00-03:00`));
+    const custo = await importedUnitCostAt(resolved.productId!, new Date(`${row.date}T12:00:00-03:00`));
     if (custo === null) itemsWithoutCost += 1;
     const g = grouped.get(orderId) ?? { lines: 0, grossCents: 0, hasError: false };
     grouped.set(orderId, { lines: g.lines + 1, grossCents: g.grossCents + grossCents, hasError: g.hasError });
@@ -169,7 +176,7 @@ export async function applyMercadoLivreSales(user: SessionUser, importId: string
           unitPriceCents, marketplaceFeeCents: fromDecimal(row.fee ?? 0),
           shippingCostCents: fromDecimal(row.shipping ?? 0),   // pode ser negativo
           taxCents: fromDecimal(row.tax ?? 0),
-          unitCostSnapshotCents: await costAt(productId, orderedAt), // NULL quando não há custo: nunca zero
+          unitCostSnapshotCents: await importedUnitCostAt(productId, orderedAt, tx), // NULL quando não há custo: nunca zero
         });
       }
       const order = await tx.channelOrder.create({ data: {

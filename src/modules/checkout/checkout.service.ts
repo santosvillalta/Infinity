@@ -15,7 +15,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
 import { validateCoupon } from "@/modules/coupons/coupons.service";
-import { costAt } from "@/modules/costs/costs.service";
+import { saleUnitCostAt } from "@/modules/costs/costs.service";
 import { getStock, InsufficientStockError } from "@/modules/inventory/inventory.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { checkoutConfig } from "@config/checkout";
@@ -221,7 +221,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
           productId: p.id, offerId: offer.id, skuSnapshot: p.sku, nameSnapshot: p.name, offerLabelSnapshot: offer.label,
           packQtySnapshot: offer.packQty, quantity: item.quantity, baseUnits,
           unitPriceCents: price.unitPriceCents, totalCents: price.lineTotalCents,
-          unitCostSnapshotCents: p.kind === "simple" ? await costAt(p.id, now) : null,
+          // R-129: kit grava a soma dos custos dos componentes (NULL se faltar algum — nunca zero), lida nesta transação
+          unitCostSnapshotCents: await saleUnitCostAt(p, now, tx),
           // 26A.4: de onde veio o preço (mesmo cálculo acima — nada recalculado) → desempenho real de promoções
           priceSource: price.source, promotionId: price.promotionId, regularUnitPriceCents: price.regularPriceCents,
         });
@@ -377,7 +378,7 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       subtotalCents += qi.unitPriceCents! * qi.quantity;
       items.push({ productId: p.id, offerId: offer.id, skuSnapshot: p.sku, nameSnapshot: p.name, offerLabelSnapshot: offer.label, packQtySnapshot: offer.packQty,
         quantity: qi.quantity, baseUnits, unitPriceCents: qi.unitPriceCents!, totalCents: qi.unitPriceCents! * qi.quantity, priceSource: "quote",
-        unitCostSnapshotCents: p.kind === "simple" ? await costAt(p.id, now) : null });
+        unitCostSnapshotCents: await saleUnitCostAt(p, now, tx) });   // R-129: kit = soma dos componentes
     }
 
     const discountCents = Math.min(quote.discountCents, subtotalCents);

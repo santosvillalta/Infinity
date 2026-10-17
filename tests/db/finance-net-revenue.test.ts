@@ -275,9 +275,10 @@ describe("R-129 — venda de kit grava o custo (soma dos componentes)", () => {
     await db.productAlias.create({ data: { alias: "ML-KIT-PF-1", productId: kit, offerId: kitOffer, source: "manual", status: "resolved" } });
     await db.productAlias.create({ data: { alias: "ML-KIT-PF-2", productId: kitSemCusto, offerId: kitSemCustoOffer, source: "manual", status: "resolved" } });
     const rows = [
-      { date: "2026-06-28", line: "9900000000000001", sku: "ML-KIT-PF-1", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
-      { date: "2026-06-28", line: "9900000000000002", sku: "ML-KIT-PF-2", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
+      { date: "2026-09-28", line: "9900000000000001", sku: "ML-KIT-PF-1", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
+      { date: "2026-09-28", line: "9900000000000002", sku: "ML-KIT-PF-2", qty: 1, unitPrice: 600, fee: 60, shipping: 20 },
     ];
+    // depois de 30/08/2026 (vigência dos custos do seed): o custo da venda importada é o da DATA da venda
     const p = await Imp.previewMercadoLivreSales(admin, "kit.csv", rows);
     expect(p.counts.itemsWithoutCost).toBe(1);   // só o kit com componente sem custo
     await Imp.applyMercadoLivreSales(admin, p.importId);
