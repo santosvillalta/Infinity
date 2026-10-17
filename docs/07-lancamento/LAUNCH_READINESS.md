@@ -18,8 +18,8 @@ As contagens desta página (Vitest e bloqueantes) são da auditoria de 28/09 (a 
 typecheck, lint, Vitest, build e E2E verdes). Antes do lançamento, a bateria final é refeita depois do PR #29 e da IA.
 
 O núcleo transacional está bem construído e testado (Vitest 988/988; CI Linux do GitHub Actions verde de ponta a ponta
-desde 26C.2, incluindo E2E autocontido — último: run 36517492741). O que impede: **não existe emissão fiscal — NF-e é obrigatória
-para qualquer venda real (R-39, STAGE 27)**; configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
+desde 26C.2, incluindo E2E autocontido — último: run 36517492741). O que impede: **a declaração da nota fiscal emitida à mão (R-39)** — decisão do dono em 15/10/2026: nota à mão, sob
+pedido e sempre para comprador CNPJ; a NF-e automática (STAGE 27) virou pós-lançamento; configuração de produção ausente (domínio, MP, Resend, políticas, dados da empresa —
 `ops:readiness` BLOCKED), IP de login forjável (R-01 — mitigado no código em 26C.1, falta configurar o proxy do deploy), backup sem
 arquivos (R-04) e pagamento nunca homologado (R-06). Nenhum CRITICAL de código comprovado.
 
@@ -106,7 +106,7 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 | G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Aberto** (banco provado; arquivos não) |
 | G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main` | **FECHADO / PASS** — run 36508494768 (commit `d8a5554`, 29/09/2026, 12m34s), todas as etapas verdes. Recomendação separada (não é critério deste gate): proteger o `main` com status check `ci / verify` obrigatório e fixar actions por SHA (R-35) |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) — **parcial, CI PENDENTE:** alertas de SEGURANÇA ao dono por e-mail (login errado, aparelho novo, estorno, dinheiro — webhook com valor divergente, pagamento sem estoque… —, papéis, dados da Empresa; [`ALERTAS_SEGURANCA_EMAIL.md`](../05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)). **Faltam:** erro 5xx, checkout falhando, `email.failed`, job com erro, taxa de erro e monitor externo de `/api/health` |
-| G-FISCAL | NF-e emitida para toda venda real (emissão manual no mínimo), Central Fiscal com XML/DANFE, cancelamento/devolução, homologação feita e idempotência provada (STAGE 27, `NEXT_STEPS.md`) | **Aberto** — não existe módulo fiscal (R-39); bloqueia a Fase 1 |
+| G-FISCAL | Nota fiscal no lançamento: **emitida à mão**, sob pedido do cliente e sempre para comprador CNPJ — decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae); declaração na prontidão (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY`). A NF-e automática (STAGE 27: Central Fiscal, XML/DANFE, cancelamento/devolução, homologação) **saiu do caminho do lançamento** e vira pós-lançamento | **Aberto até a declaração** (R-39, HIGH) — `docs/07-lancamento/NF_EMITIDA_A_MAO.md` |
 | G-SUPPORT | Cliente consegue pedir ajuda (atendimento + contato) e é avisado | **Parcial**: atendimento pronto; e-mail real e contato da loja faltam (ao menos WhatsApp ou e-mail configurado: o aviso "nota fiscal sob pedido" manda o visitante sem conta para esses canais — PR #35) |
 
 ## Backup / restore plan

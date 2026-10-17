@@ -26,13 +26,13 @@ const order = { number: "1042", totalCents: 4975, items: [{ nameSnapshot: "Placa
 const links = (html: string) => [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]!);
 
 /** O que TODO e-mail da loja precisa ter. */
-function expectBranded(label: string, e: RenderedEmail) {
+function expectBranded(label: string, e: RenderedEmail, contacts = true) {
   expect(e.subject, label).toBeTruthy();
   for (const c of ["#ff4a5a", "#19c37d", "#3b7bff"]) expect(e.html, `${label} faixa RGB`).toContain(c);
   expect(e.html, `${label} nome da marca`).toContain("Infinity");
   expect(e.html, `${label} modo escuro`).toContain("prefers-color-scheme: dark");
   expect(e.html, `${label} 600 px`).toContain("max-width:600px");
-  expect(e.html, `${label} contatos de Empresa`).toContain("https://wa.me/5511999990000");
+  if (contacts) expect(e.html, `${label} contatos de Empresa`).toContain("https://wa.me/5511999990000");
   expect(e.html, `${label} sem script`).not.toMatch(/<script|<link|@import/i);
   expect(e.text.length, `${label} versão texto`).toBeGreaterThan(30);
   expect(e.text, `${label} texto sem tag do layout`).not.toMatch(/<\/?(p|div|table|td|tr|a|span|strong|h1|img|br|html|body|style)\b/i);
@@ -46,15 +46,15 @@ describe("pedido: os seis avisos", () => {
   const KINDS: [OrderEmailKind, string, string][] = [
     ["order_placed", "Pedido 1042 recebido", "Recebemos seu pedido e separamos os itens. Assim que o pagamento for confirmado, preparamos o envio."],
     ["payment_approved", "Pagamento do pedido 1042 aprovado", "Seu pagamento foi aprovado. Já vamos preparar o envio."],
-    ["order_shipped", "Pedido 1042 enviado", "Seu pedido foi enviado. Código de rastreio: BR123456789."],
-    ["order_delivered", "Pedido 1042 entregue", "Seu pedido foi entregue. Qualquer dúvida, é só responder este e-mail."],
+    ["order_shipped", "Pedido 1042 enviado: está a caminho", "Seu pedido foi enviado e está a caminho."],   // textos explicativos (16/10): o assunto e a frase mudaram de propósito
+    ["order_delivered", "Pedido 1042 entregue", "Seu pedido foi entregue. Este aviso é enviado quando a nossa equipe marca o pedido como entregue."],
     ["order_cancelled", "Pedido 1042 cancelado", "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio."],
     ["order_refunded", "Pedido 1042 estornado", "O estorno do seu pedido foi processado pelo mesmo meio de pagamento."],
   ];
   for (const [kind, subject, intro] of KINDS) {
     it(`${kind}: layout da marca; frase de antes; itens em tabela escapada; total`, () => {
       const e = orderEmail(kind, order, channels, brand);
-      expectBranded(kind, e);
+      expectBranded(kind, e, kind !== "order_refunded" && kind !== "order_cancelled");   // estorno e cancelamento: sem WhatsApp/e-mail de Empresa (R-121)
       expect(e.subject).toBe(subject);
       expect(e.text).toContain(intro);
       expect(e.html).toContain("Placa &lt;P39&gt;");                       // nome de produto escapado (antes ia cru)
@@ -68,6 +68,18 @@ describe("pedido: os seis avisos", () => {
       expect(e.html + e.text).not.toMatch(/custo|margem|tarifa|cost/i);     // nada interno
     });
   }
+  it("R-121 (decisão do dono, 16/10; N-8 da revisão): 'Pedido N estornado' e 'Pedido N cancelado' (que fala do estorno) NÃO levam o WhatsApp nem o e-mail de Empresa, nem com os contatos na marca; os outros avisos levam", () => {
+    const contacts = /wa\.me|mailto:|WhatsApp:|E-mail:|contato@loja|99999-0000/;
+    for (const kind of ["order_refunded", "order_cancelled"] as const) {
+      const e = orderEmail(kind, order, channels, brand);
+      expect(e.html + e.text, kind).not.toMatch(contacts);
+      expect(e.html, kind).toContain("#ff4a5a");                             // o layout sai igual: só os contatos somem
+      expect(e.text, kind).toContain("Infinity Technology");
+      const semMarca = orderEmail(kind, order, channels);                     // caminho sem marca explícita: o canal dos parâmetros também não entra
+      expect(semMarca.html + semMarca.text, kind).not.toMatch(contacts);
+    }
+    for (const k of ["order_placed", "payment_approved", "order_shipped", "order_delivered"] as const) expect(orderEmail(k, order, channels, brand).text, k).toContain("WhatsApp: https://wa.me/5511999990000");
+  });
   it("pedido recebido: nota fiscal sob pedido com os dois caminhos, links válidos", () => {
     const e = orderEmail("order_placed", order, channels, brand);
     expect(links(e.html)).toEqual(expect.arrayContaining(["https://wa.me/5511999990000", channels.supportUrl]));
@@ -76,8 +88,10 @@ describe("pedido: os seis avisos", () => {
     const semWa = orderEmail("order_placed", order, { whatsappUrl: null, supportUrl: channels.supportUrl }, brand);
     expect(semWa.text).toContain(fiscalNotice.text({ whatsappUrl: null, supportUrl: channels.supportUrl }));
   });
-  it("sem rastreio no enviado: só 'Seu pedido foi enviado.'", () => {
-    expect(orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text).toContain("Seu pedido foi enviado.\n");
+  it("sem rastreio no enviado: diz que o código ainda não foi informado (e não inventa um)", () => {
+    const e = orderEmail("order_shipped", { ...order, tracking: null }, channels, brand).text;
+    expect(e).toContain("Seu pedido foi enviado e está a caminho.");
+    expect(e).toContain("O código de rastreio ainda não foi informado.");
   });
 });
 
@@ -173,7 +187,7 @@ describe("pós-venda, devolução e reembolso", () => {
   });
   it("devolução/reembolso (sendOnce): assunto 'Pedido N: …', frase, acompanhar", () => {
     const e = orderNoticeEmail({ number: "1042", subject: "reembolso iniciado", body: "Iniciamos um reembolso de R$ 49,75 pelo mesmo meio de pagamento. Avisamos quando for concluído.", follow: guest, brand });
-    expectBranded("refund", e);
+    expectBranded("refund", e);                                              // `orderNoticeEmail` com a marca que recebe; quem tira os contatos é `sendRefundEmail`
     expect(e.subject).toBe("Pedido 1042: reembolso iniciado");
     expect(e.text).toContain("Iniciamos um reembolso de R$ 49,75 pelo mesmo meio de pagamento. Avisamos quando for concluído.");
     expect(e.text).toContain(`Acompanhe em ${SITE}/meus-pedidos com o número do pedido (1042)`);

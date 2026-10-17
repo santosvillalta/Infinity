@@ -12,6 +12,9 @@
  * própria (ex.: `after_sales.decide.approved`). Toda server action do painel está classificada em `admin-action-impact.ts`.
  */
 import type { Permission } from "./roles";
+import { supportConfig } from "./support";
+
+const STAFF_LIMITS = supportConfig.staffConversation.limits;
 
 /** `record`/`none` (painel de impacto, 11/10): só CONSULTA ou REGISTRO — nada muda para cliente, operação ou dinheiro por este botão;
  *  sem o destaque vermelho de "irreversível" (que fica para o que de fato não volta). */
@@ -271,7 +274,8 @@ export const ADMIN_ACTIONS = {
   "shipping.free_above": { label: "Opções da tabela de frete (frete grátis)", cls: "financial", reversibility: "reversible", undo: "Apague o valor (sem frete grátis) ou salve de novo.",
     customer: "Pedidos acima do valor informado saem com frete grátis; tabela desligada deixa de ser oferecida.", operation: "Nenhuma.", money: "A loja paga o frete grátis.", permission: "settings.write" },
   "store.company": { label: "Dados da empresa", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; campo vazio volta a “pendente”.",
-    customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora — e o WhatsApp e o e-mail de contato vão no rodapé dos e-mails aos clientes (pedido, pagamento, estorno, reembolso, orçamento, atendimento; exceto os códigos de acesso).", operation: "Nenhuma.", money: "Nenhum, mas o número de um e-mail de pagamento ou de reembolso é o que o cliente procura: confira antes de salvar.", permission: "settings.write" },
+    customer: "Contato, WhatsApp e dados mostrados na loja mudam na hora — e o WhatsApp e o e-mail de contato vão no rodapé dos e-mails aos clientes (pedido, pagamento, lembrete de pagamento, orçamento, atendimento). Ficam FORA dos e-mails de estorno, reembolso e cancelamento e dos códigos de acesso e de segurança.", operation: "Nenhuma.", money: "Nenhum, mas o número de um e-mail de pagamento é o que o cliente procura: confira antes de salvar. Os e-mails de estorno, reembolso e cancelamento não levam contatos.", permission: "settings.write",
+    risk: "O WhatsApp e o e-mail daqui vão no rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento (não nos de estorno, reembolso e cancelamento): confira o número antes de salvar." },
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
@@ -306,6 +310,14 @@ export const ADMIN_ACTIONS = {
     customer: "Cliente recebe aviso de resolvido por e-mail.", operation: "A conversa sai da fila.", money: "Nenhum.", permission: "support.manage" },
   "support.status": { label: "Reabrir ou mudar a situação do atendimento", cls: "safe_reversible", reversibility: "reversible", undo: "Mude de novo.",
     customer: "Nenhum e-mail.", operation: "A conversa volta para a fila (ou fica aguardando a resposta indicada).", money: "Nenhum.", permission: "support.manage" },
+  // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md) — registrada no ACTION_IMPACT como atendimento/staffConversationAction
+  "support.staff_message": { label: "Falar com o cliente", cls: "sensitive", reversibility: "irreversible",
+    undo: "Mensagem enviada não se apaga nem se edita (fica na conversa). Se errar, escreva a correção na mesma conversa.",
+    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
+    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
+    money: "Nenhum.", permission: "support.reply",
+    // M-3 (revisão do PR #62): o volume tem teto e trilha — quem abre, quando e para qual destino (mascarado), nunca o texto
+    risk: `Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso. Limites contra uso indevido: ${STAFF_LIMITS.newPerUserDay} conversas novas por pessoa e ${STAFF_LIMITS.newGlobalDay} da loja em 24 h; ${STAFF_LIMITS.staffMessagesPerCaseDay} mensagens da equipe por conversa em 24 h — tudo fica na auditoria.` },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
   "support.deescalate": { label: "Remover elevação de prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Eleve de novo, com motivo.",

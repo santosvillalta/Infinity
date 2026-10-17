@@ -256,12 +256,25 @@ describe("telas de dinheiro e pedido — as chaves certas", () => {
 });
 
 describe("revisão do #68 (M-2) — dados da Empresa chegam aos e-mails financeiros", () => {
-  it("o painel de impacto de \"Dados da empresa\" diz que WhatsApp e e-mail vão no rodapé dos e-mails aos clientes, inclusive pagamento, estorno e reembolso (exceto códigos)", () => {
+  it("o painel de impacto de \"Dados da empresa\" diz que WhatsApp e e-mail vão no rodapé dos e-mails de pagamento, mas FICAM FORA dos de estorno/reembolso e dos códigos (decisão do dono, 16/10; R-121)", () => {
     const c = def("store.company")!.customer;
     expect(c).toMatch(/rodapé dos e-mails/);
     expect(c).toMatch(/pagamento/);
-    expect(c).toMatch(/estorno|reembolso/);
-    expect(c).toMatch(/exceto (os )?códigos|exceto código/);
+    expect(c).toMatch(/FORA dos e-mails de estorno, reembolso e cancelamento/);
+    expect(c).toMatch(/códigos de acesso e de segurança/);
+    expect(c).not.toMatch(/\(pedido, pagamento, estorno, reembolso/);                       // o texto antigo dizia que o estorno levava o número
+    expect(def("store.company")!.money).toMatch(/estorno, reembolso e cancelamento não levam/);
+  });
+  it("N-1 (revisão do #68): o aviso está em `risk` — o ÚNICO texto que o painel COMPACTO da Empresa mostra — e a página usa o painel compacto", () => {
+    const risk = (def("store.company") as { risk?: string }).risk ?? "";
+    expect(risk).toMatch(/rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento/);
+    expect(risk).toMatch(/não nos de estorno, reembolso e cancelamento/);
+    expect(risk).toMatch(/confira o número antes de salvar/i);
+    expect(read(join(ADMIN, "empresa", "page.tsx"))).toMatch(/<ImpactPanel action="store\.company" compact \/>/);
+    const panel = read(join("src", "components", "admin", "impact-panel.tsx"));
+    const full = panel.slice(panel.indexOf("{!compact &&"), panel.indexOf("</ul>}"));
+    expect(full).not.toContain("a.risk");                                   // o `risk` NÃO está no bloco que o modo compacto esconde
+    expect(panel).toMatch(/\{"risk" in a && a\.risk && /);                   // e é mostrado fora dele
   });
 });
 

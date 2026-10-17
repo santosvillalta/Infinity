@@ -1,0 +1,23 @@
+ANTES dos textos explicativos (pedido do dono, 16/10/2026: "está muito seco"): o teste novo `email-texts.test.ts` (frases-chave por e-mail
+e travas de que nada é inventado) contra o código do #68 já com a main 708181d (#62) mergeada. Arquivo por vez.
+
+== src/modules/notifications/__tests__/email-texts.test.ts
+ ❯ 16 tests | 16 failed
+   × 01 pedido recebido … → Falta só o pagamento.: expected 'Pedido 1042 recebido\n\nRecebemos seu…' to contain 'Falta só o pagamento.'
+   × 02 pagamento aprovado … → O que acontece agora:
+   × 03 saiu para entrega … → expected 'Pedido 1042 enviado' to be 'Pedido 1042 enviado: está a caminho'
+   × 03: outra transportadora / sem código / prazos → Ele foi enviado por Jadlog (Package).
+   × 04 entregue … → Este aviso é enviado quando a nossa equipe marca o pedido como entregue.
+   × 05 cancelado (sem contatos) … → o pedido não será enviado
+   × 06 estornado (sem contatos) … → o valor estornado volta pelo mesmo meio
+   × reembolso iniciado / concluído → Iniciamos um reembolso de R$ 49,75 … (falta "Você não precisa fazer nada" e a página de Atendimento)
+   × devolução: autorizada, etiqueta, recebida, análise concluída → O próximo passo é com você
+   × pós-venda → Você recebe um e-mail a cada mudança nesta solicitação
+   × orçamento → Nada é cobrado ao aprovar
+   × atendimento → Você não precisa fazer nada agora.
+   × Falar com o cliente (#62) → Por que você recebeu este e-mail?
+   × lembrete de pagamento → Se esse horário passar sem o pagamento, os itens voltam para a venda
+   × código de acesso → Com ele você entra na sua conta
+   × segurança da conta → Depois de confirmar, sua conta fica ativa e você acompanha seus pedidos por ela.
+ Test Files  1 failed (1)
+      Tests  16 failed (16)

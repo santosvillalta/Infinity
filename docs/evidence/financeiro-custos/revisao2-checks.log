@@ -1,0 +1,16 @@
+# #63 — 2ª rodada: typecheck e lint no commit ba190d7 (saída bruta; caminhos locais trocados por <local>)
+$ pnpm tsc --noEmit
+(sem saída) exit=0
+$ pnpm eslint src config tests
+<local>
+  11:10  warning  'ValidationError' is defined but never used  @typescript-eslint/no-unused-vars
+<local>
+  9:3  warning  Unused eslint-disable directive (no problems were reported from 'no-control-regex')
+<local>
+  847:15  warning  '_id' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  847:31  warning  '_c' is assigned a value but never used   @typescript-eslint/no-unused-vars
+  847:47  warning  '_e' is assigned a value but never used   @typescript-eslint/no-unused-vars
+✖ 5 problems (0 errors, 5 warnings)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+exit=0   (0 erros; os 5 avisos são os mesmos de antes da rodada, nenhum em arquivo tocado)
+# build de produção: não rodado nesta rodada (a fila de CI estava carregada); as capturas vieram do servidor de desenvolvimento. O CI roda o build e o E2E.

@@ -1,50 +1,47 @@
-# DEPOIS das correções da revisão independente (15–16/10/2026): suítes de banco que enviam e-mail ou leem o código do e-mail (banco de teste próprio, um arquivo por vez, --testTimeout=30000 --hookTimeout=60000)
+# DEPOIS dos textos explicativos (pedido do dono, 16/10/2026) + merge da main 708181d (#62): suítes de banco que enviam e-mail ou leem o código do e-mail (banco de teste próprio, um arquivo por vez, --testTimeout=30000 --hookTimeout=60000)
 === tests/db/orders.test.ts ===
- Test Files  1 passed (1)
-      Tests  13 passed (13)
+      Tests  13 passed (13)  (rodado de novo depois da última frase do cancelamento)
 === tests/db/r117-refund-emails.test.ts ===
- Test Files  1 passed (1)
       Tests  4 passed (4)
+=== tests/db/r121-refund-emails-contacts.test.ts ===
+      Tests  4 passed (4)
+=== tests/db/payment-reminder.test.ts ===
+      Tests  16 passed (16)
+=== tests/db/staff-conversation.test.ts ===
+      Tests  18 passed (18)  (rodado de novo depois do `prisma migrate deploy` da 20261028170000, do #62, no banco de teste)
+=== tests/db/staff-conversation-review.test.ts ===
+      Tests  7 passed (7)  (idem)
 === tests/db/customer-account.test.ts ===
- Test Files  1 passed (1)
       Tests  17 passed (17)
 === tests/db/r99-signup-login-enumeration.test.ts ===
- Test Files  1 passed (1)
       Tests  20 passed (20)
 === tests/db/password-change.test.ts ===
- Test Files  1 passed (1)
       Tests  10 passed (10)
 === tests/db/b10-quote-ready-notice.test.ts ===
- Test Files  1 passed (1)
       Tests  11 passed (11)
 === tests/db/stage26-support.test.ts ===
- Test Files  1 passed (1)
       Tests  24 passed (24)
 === tests/db/stage26a-support.test.ts ===
- Test Files  1 passed (1)
       Tests  10 passed (10)
 === tests/db/after-sales.test.ts ===
- Test Files  1 passed (1)
       Tests  10 passed (10)
 === tests/db/quote-admin-flow.test.ts ===
- Test Files  1 passed (1)
       Tests  8 passed (8)
 === tests/db/r104-account-guest-data.test.ts ===
- Test Files  1 passed (1)
       Tests  12 passed (12)
 === tests/db/google-sign-in.test.ts ===
- Test Files  1 passed (1)
       Tests  18 passed (18)
 === tests/db/sec01-quote-access.test.ts ===
- Test Files  1 passed (1)
       Tests  25 passed (25)
 === tests/db/quote-email-lookup.test.ts ===
- Test Files  1 passed (1)
       Tests  13 passed (13)
 === tests/db/r103-withdraw-in-transit.test.ts ===
- Test Files  1 passed (1)
       Tests  7 passed (7)
 === tests/db/refund-stock.test.ts ===
-=== FIM ===
- Test Files  1 passed (1)
-      Tests  8 passed (8)
+      Tests  8 passed (8)  (rodado sozinho: a saída longa cortou o resumo na rodada em fila)
+=== tests/db/r87-delta-review.test.ts ===
+      Tests  4 passed (4)
+=== tests/db/r88-code-attempt-cap.test.ts ===
+      Tests  26 passed (26)
+=== tests/db/stage25-returns.test.ts ===
+      Tests  20 passed (20)

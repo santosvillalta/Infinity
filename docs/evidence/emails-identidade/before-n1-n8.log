@@ -1,0 +1,20 @@
+ANTES da correção da conferência do delta cf054e2 (PR #68; N-1 e N-8): testes escritos primeiro, rodados contra cf054e2.
+Banco `_test` próprio, um arquivo por vez.
+
+== config/__tests__/admin-action-impact.test.ts
+   × revisão do #68 (M-2) > o painel de impacto de "Dados da empresa" diz que WhatsApp e e-mail vão no rodapé dos e-mails de pagamento, mas FICAM FORA dos de estorno/reembolso/cancelamento
+AssertionError: expected 'Contato, WhatsApp e dados mostrados n…' to match /FORA dos e-mails de estorno, reembolso e cancelamento/
+   × revisão do #68 (M-2) > N-1: o aviso está em `risk` — o ÚNICO texto que o painel COMPACTO da Empresa mostra — e a página usa o painel compacto
+AssertionError: expected '' to match /rodapé dos e-mails de pedido, pagamento, lembrete, orçamento e atendimento/
+   (store.company não tinha `risk`: quem edita a Empresa não via o aviso)
+ Tests  2 failed | 36 passed (38)
+
+== src/modules/notifications/__tests__/email-brand-catalog.test.ts
+   × pedido: os seis avisos > R-121 … 'Pedido N estornado' e 'Pedido N cancelado' NÃO levam o WhatsApp nem o e-mail de Empresa
+AssertionError: order_cancelled: expected '<!doctype html>…' not to match /wa\.me|mailto:|WhatsApp:|E-mail:|contato@loja|99999-0000/
+ Tests  1 failed | 22 passed (23)
+
+== tests/db/r121-refund-emails-contacts.test.ts
+   × N-8: 'Pedido N cancelado' (cancelamento de pedido não pago) sai no layout da marca, sem os contatos de Empresa
+AssertionError: expected '<!doctype html>…' not to match /wa\.me|mailto:|WhatsApp:|E-mail:|atendimento@r121\.exemplo|91234-5678/
+ Tests  1 failed | 3 passed (4)

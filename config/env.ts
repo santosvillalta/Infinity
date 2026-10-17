@@ -44,6 +44,11 @@ export const envSchema = z.object({
   /** E-mail: auto (Resend se configurado, senão log) | outbox (arquivos em storage/dev-outbox; recusado em produção). */
   EMAIL_TRANSPORT: z.enum(["auto", "outbox"]).default("auto"),
   /**
+   * Lembrete de pagamento (docs/04-pagamentos/LEMBRETE_PAGAMENTO.md): LIGADO por padrão (decisão do dono, 12/10/2026). A chave
+   * só existe para desligar sem deploy (rollback): off/false/0 (qualquer caixa) desligam; qualquer outro valor mantém ligado.
+   */
+  PAYMENT_REMINDER_EMAIL: z.preprocess((v) => (["off", "false", "0"].includes(String(v ?? "").trim().toLowerCase()) ? "off" : "on"), z.enum(["on", "off"])),
+  /**
    * Etapa 25 — adapters de TESTE (nunca integração real): "fixture" liga o provider logístico de teste (rastreio e
    * etiqueta reversa fictícios) / o gateway de pagamento de teste (estorno fictício). Ignorados e recusados em produção
    * (`isProductionRuntime`); o readiness acusa se estiverem ligados.

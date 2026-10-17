@@ -41,7 +41,7 @@ CORE-compatível: payments (Mercado Pago), shipping (Melhor Envio, tabela própr
 
 ## FUTURE (não fazer agora)
 Multi-tenancy (tenant_id + RLS), billing SaaS, white-label (tema/copy por tenant), i18n/moeda configurável, motor de recomendação, marketplace novo.
-**NF-e NÃO é futuro**: é core obrigatório do e-commerce (STAGE 27 — `NEXT_STEPS.md`; módulo fiscal próprio atrás de port/adapter do provedor emissor).
+**Nota fiscal no lançamento: emitida à mão** (decisão do dono, 15/10/2026, sem confirmação do Sebrae — `docs/07-lancamento/NF_EMITIDA_A_MAO.md`; trava `FISCAL` com declaração, R-39). A NF-e automática (STAGE 27 — `NEXT_STEPS.md`; módulo fiscal próprio atrás de port/adapter do provedor emissor) é pós-lançamento.
 
 ## Regra para preservar a possibilidade
 Toda correção da fase de estabilização deve: manter integrações atrás de ports; manter regras de negócio em `modules/*` (não em UI); não acrescentar dependência do domínio LED em CORE; não criar estado global novo.

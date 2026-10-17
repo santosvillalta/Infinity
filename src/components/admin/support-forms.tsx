@@ -32,7 +32,7 @@ export function StaffReplyForm({ action, caseId, number, canResolve, max }: { ac
   const empty = c.text.trim().length < 2;
   return (<form action={c.run} className="grid gap-2">
     <input type="hidden" name="caseId" value={caseId} /><input type="hidden" name="number" value={number} /><input type="hidden" name="k" value={c.key} />
-    <label htmlFor={`${id}-t`} className="text-sm font-medium">Resposta ao cliente <span className="font-normal text-ad-muted">(o cliente vê nesta conversa e recebe aviso por e-mail)</span></label>
+    <label htmlFor={`${id}-t`} className="text-sm font-medium">Resposta ao cliente <span className="font-normal text-ad-muted">(o cliente vê nesta conversa; o aviso por e-mail segue o limite de avisos — nem toda resposta gera um e-mail)</span></label>
     <textarea id={`${id}-t`} name="message" rows={4} maxLength={max} value={c.text} onChange={(e) => c.setText(e.target.value)} required placeholder="Escreva a resposta…"
       className={cn(inputClass, "h-auto min-h-28 py-2.5 sm:h-auto")} />
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -44,6 +44,22 @@ export function StaffReplyForm({ action, caseId, number, canResolve, max }: { ac
       <Button type="submit" disabled={c.pending || empty}>{c.pending ? "Enviando…" : "Enviar resposta"}</Button>
       {canResolve && <Button type="submit" name="resolve" value="1" variant="ghost" disabled={c.pending || empty}>Enviar e resolver</Button>}
     </div>
+  </form>);
+}
+
+/** "Falar com o cliente" na tela da entidade: primeira mensagem (abre a conversa) ou as seguintes. Mesmo cuidado com o texto e a chave. */
+export function StaffConversationForm({ action, kind, entityId, first, max }: { action: (p: SupportFormState, fd: FormData) => Promise<SupportFormState>; kind: "quote" | "order"; entityId: string; first: boolean; max: number }) {
+  const c = useComposer(action); const id = useId();
+  const empty = c.text.trim().length < 2;
+  return (<form action={c.run} className="grid gap-2" data-testid="falar-com-cliente-form">
+    <input type="hidden" name="kind" value={kind} /><input type="hidden" name="entityId" value={entityId} /><input type="hidden" name="k" value={c.key} />
+    <label htmlFor={`${id}-m`} className="text-sm font-medium">{first ? "Mensagem para o cliente" : "Nova mensagem para o cliente"}</label>
+    <textarea id={`${id}-m`} name="message" rows={4} maxLength={max} value={c.text} onChange={(e) => c.setText(e.target.value)} required
+      placeholder={first ? "Ex.: Para fechar o orçamento, precisamos do modelo exato do painel. Pode mandar uma foto da etiqueta?" : "Escreva a mensagem…"}
+      className={cn(inputClass, "h-auto min-h-28 py-2.5 sm:h-auto")} />
+    <p className="text-right text-xs tabular-nums text-ad-muted">{c.text.length}/{max}</p>
+    <Result state={c.state} />
+    <div><Button type="submit" disabled={c.pending || empty}>{c.pending ? "Enviando…" : first ? "Enviar e abrir a conversa" : "Enviar mensagem"}</Button></div>
   </form>);
 }
 

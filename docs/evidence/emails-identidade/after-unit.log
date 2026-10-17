@@ -1,76 +1,35 @@
-# DEPOIS das correções da revisão independente (base c462c33 + correções M-1/M-2/B-2/B-3/B-5/B-7): suítes unitárias afetadas, arquivo a arquivo
+# DEPOIS dos textos explicativos (pedido do dono, 16/10/2026) + merge da main 708181d (#62): suítes unitárias afetadas, arquivo a arquivo
 
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
 === src/modules/notifications/__tests__/email-layout.test.ts ===
-[e-mail] botão "Clique" descartado: o endereço não é do site da loja
-stderr | src/modules/notifications/__tests__/email-layout.test.ts > frase antes e depois do botão > botão descartado (endereço de fora): a frase 'antes' também some do texto, e a 'depois' continua
-[e-mail] botão "Ver" descartado: o endereço não é do site da loja
- ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 33ms
  Test Files  1 passed (1)
       Tests  33 passed (33)
-   Start at  08:52:09
-   Duration  4.17s (transform 1.31s, setup 41ms, collect 3.43s, tests 33ms, environment 0ms, prepare 230ms)
-
 === src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
- ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (22 tests) 239ms
  Test Files  1 passed (1)
-      Tests  22 passed (22)
-   Start at  08:52:17
-   Duration  4.60s (transform 1.45s, setup 81ms, collect 3.53s, tests 239ms, environment 1ms, prepare 273ms)
-
+      Tests  23 passed (23)
 === src/modules/notifications/__tests__/email-single-layout.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | src/modules/notifications/__tests__/email-single-layout.test.ts
- ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 120ms
  Test Files  1 passed (1)
       Tests  3 passed (3)
-   Start at  08:52:29
-   Duration  1.05s (transform 70ms, setup 54ms, collect 127ms, tests 120ms, environment 0ms, prepare 311ms)
-
 === src/modules/notifications/__tests__/templates.test.ts ===
-stdout | src/modules/notifications/__tests__/templates.test.ts
-stderr | src/modules/notifications/__tests__/templates.test.ts > templates transacionais > tudo escapado; texto simples + HTML só com a imagem da marca; link da conta (só do próprio site)
-[e-mail] botão "Ver" descartado: o endereço não é do site da loja
- ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 14ms
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  08:52:34
-   Duration  5.46s (transform 2.02s, setup 62ms, collect 4.34s, tests 14ms, environment 1ms, prepare 370ms)
-
+=== src/modules/support/__tests__/staff-conversation-model.test.ts ===
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
 === src/lib/__tests__/fiscal-notice.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | src/lib/__tests__/fiscal-notice.test.ts
- ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 34ms
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  08:52:44
-   Duration  4.56s (transform 1.30s, setup 89ms, collect 3.31s, tests 34ms, environment 1ms, prepare 458ms)
-
 === src/modules/quotes/__tests__/quote-notice.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | src/modules/quotes/__tests__/quote-notice.test.ts
- ✓ src/modules/quotes/__tests__/quote-notice.test.ts (11 tests) 90ms
  Test Files  1 passed (1)
       Tests  11 passed (11)
-   Start at  08:52:53
-   Duration  4.96s (transform 1.49s, setup 54ms, collect 3.79s, tests 90ms, environment 1ms, prepare 436ms)
-
 === src/integrations/email/__tests__/outbox-message.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | src/integrations/email/__tests__/outbox-message.test.ts
- ✓ src/integrations/email/__tests__/outbox-message.test.ts (3 tests) 31ms
  Test Files  1 passed (1)
       Tests  3 passed (3)
-   Start at  08:53:04
-   Duration  5.49s (transform 1.83s, setup 63ms, collect 4.28s, tests 31ms, environment 0ms, prepare 384ms)
-
-=== config/__tests__/admin-action-impact.test.ts ===
- RUN  v2.1.9 <repo>
-stdout | config/__tests__/admin-action-impact.test.ts
- ✓ config/__tests__/admin-action-impact.test.ts (37 tests) 859ms
-   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 625ms
+=== src/modules/payments/__tests__/payment-reminder.test.ts ===
  Test Files  1 passed (1)
-      Tests  37 passed (37)
-   Start at  08:53:14
-   Duration  1.79s (transform 235ms, setup 54ms, collect 293ms, tests 859ms, environment 0ms, prepare 226ms)
+      Tests  15 passed (15)
+=== config/__tests__/admin-action-impact.test.ts ===
+ Test Files  1 passed (1)
+      Tests  38 passed (38)

@@ -77,6 +77,15 @@ export function buildBrand(c?: { name?: string | null; whatsappUrl?: string | nu
   };
 }
 
+/**
+ * A mesma marca SEM o WhatsApp e o e-mail de Empresa no rodapé (fica o nome e o endereço do site). Para os e-mails do estorno
+ * (R-121, decisão do dono em 16/10/2026): enquanto não houver alerta + reautenticação ao mudar esses contatos, o e-mail do
+ * dinheiro não manda o cliente falar com um número que alguém pode ter trocado.
+ */
+export function withoutContacts(b: EmailBrand): EmailBrand {
+  return { ...b, whatsappUrl: null, whatsappDisplay: null, email: null };
+}
+
 // ---------------------------------------------------------------- modelo de conteúdo
 /** Trecho de texto: "negrito" ou link explícito (só do site ou WhatsApp da loja; outro endereço vira texto). */
 export type Inline = string | { b: string } | { a: string; href: string };

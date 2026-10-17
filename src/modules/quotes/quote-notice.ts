@@ -14,14 +14,17 @@ export function quoteNoticeLink(siteUrl: string, number: string): string {
   return `${siteUrl.replace(/\/+$/, "")}/orcamento?numero=${encodeURIComponent(number)}`;
 }
 
-export function quoteNoticeEmail(n: { number: string; validUntil: Date | null; updated: boolean; link: string; storeName: string; brand?: EmailBrand }) {
+export function quoteNoticeEmail(n: { number: string; validUntil: Date | null; updated: boolean; link: string; storeName: string; brand?: EmailBrand; supportUrl?: string }) {
   const subject = n.updated ? `Seu orçamento ${n.number} foi atualizado` : `Seu orçamento ${n.number} está pronto`;
   const head = n.updated
     ? `O orçamento ${n.number} da ${n.storeName} foi atualizado pela nossa equipe. Valores ou condições podem ter mudado: confira a versão atual antes de aprovar.`
     : `O orçamento ${n.number} da ${n.storeName} está pronto.`;
   const validity = n.validUntil ? `Ele vale até ${dateBR(n.validUntil)}.` : "";
   const how = "Para ver os valores e aprovar ou recusar, acesse o link abaixo. Por segurança, a página pode pedir um código, que enviaremos para este mesmo e-mail.";
-  return renderEmail({ subject, title: subject, brand: n.brand, blocks: [{ kind: "p", text: head }, ...(validity ? [{ kind: "p", text: validity } as const] : []), { kind: "p", text: how }],
+  const charge = "Nada é cobrado ao aprovar: depois da aprovação o orçamento vira um pedido, e o pagamento é feito no pedido, pela página do Mercado Pago, onde você vê o total antes de pagar.";
+  const ask = (url: string) => ({ kind: "p", text: `Quer mudar algo ou o prazo de validade passou? Fale com a gente pela página de Atendimento: ${url}` } as const);
+  return renderEmail({ subject, title: subject, brand: n.brand, blocks: [{ kind: "p", text: head }, ...(validity ? [{ kind: "p", text: validity } as const] : []), { kind: "p", text: how }, { kind: "p", text: charge },
+    ...(n.supportUrl ? [ask(n.supportUrl)] : [])],
     cta: { label: "Ver orçamento", href: n.link, textLine: n.link }, after: "Se você não pediu este orçamento, ignore este e-mail." });
 }
 
