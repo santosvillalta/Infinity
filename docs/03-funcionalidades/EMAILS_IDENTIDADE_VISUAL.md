@@ -189,8 +189,9 @@ código". O **quando sai** continua igual (gatilhos, idempotência, auditoria); 
 responde **o que aconteceu**, **o que acontece agora (e em quanto tempo)**, **se o cliente precisa fazer algo**, **onde ver o pedido**
 (o botão "Ver pedido", que usa a mesma regra de acesso do R-87: pedido da conta → página do pedido na conta; sem conta → "Meus
 pedidos" com o número e o código por e-mail — **nunca um link que dispense o código**) e **onde pedir ajuda** (a página de Atendimento
-do site; o WhatsApp e o e-mail de Empresa ficam só no rodapé, e **nunca** nos e-mails de estorno, reembolso, cancelamento, códigos,
-segurança da conta e "Falar com o cliente").
+do site — **exceto** nos e-mails de estorno, reembolso e cancelamento, onde a ajuda é a **página do pedido**, porque a página de
+Atendimento mostra o WhatsApp e o e-mail de Empresa, M-3 da revisão de 17/10; o WhatsApp e o e-mail de Empresa ficam só no rodapé, e
+**nunca** nos e-mails de estorno, reembolso, cancelamento, códigos, segurança da conta e "Falar com o cliente").
 
 Onde mora o texto: `src/modules/notifications/email-copy.ts` (os seis avisos do pedido), `notifications.service.ts` (código, segurança,
 pós-venda, devolução, reembolso, lembrete), `templates.ts` (atendimento e "Falar com o cliente"), `quote-notice.ts` (orçamento).
@@ -211,12 +212,12 @@ arrependimento** (7 dias, pelo site, também sem conta).
 | 01 | pagar com o Mercado Pago (cartão ou Pix), na página do Mercado Pago; a loja não recebe dados de cartão | `checkout-pro-box.tsx`, `CHECKOUT_PRO.md` |
 | 02 | "O envio é feito em até **N dias úteis**" | o maior `leadTimeDays` dos itens, ou `shipping.default_lead_time_days` — a **mesma regra** da página do produto ("Envio em até N dias úteis"); sem prazo → a frase some (nenhum número chutado). Hoje o padrão da loja é PROVISÓRIO no seed: o dono confirma |
 | 02, 03 | "você recebe outro e-mail, com o código de rastreio" | `changeOrderStatus(shipped)` → `order_shipped` com a expedição gravada |
-| 03 | transportadora e serviço; código de rastreio | `Shipment.provider/serviceName/trackingCode` (digitados na Expedição; escapados; sem código → "ainda não foi informado") |
+| 03 | transportadora e serviço; código de rastreio | `Shipment.provider/serviceName/trackingCode` (digitados na Expedição; **validados** no cadastro e de novo no e-mail por `carrier-text.ts` — sem site, e-mail, telefone, quebra de linha ou controle, M-2 da revisão de 17/10; escapados; sem código ou com valor suspeito → "ainda não foi informado") |
 | 03 | **Correios → `rastreamento.correios.com.br`** | **Não existe no código**: `TRACKING_LINKS` e `trackingUrlHosts` estão vazios de propósito (Etapa 25: nenhuma URL de transportadora é "chutada"). Vai só como TEXTO, por pedido da coordenação; o Revisor/dono confirmam. Outra transportadora → o nome + "site ou aplicativo da transportadora" |
 | 03 | prazo de entrega "até N dias úteis depois do envio" | `order.shippingSelected.etaDays` (a cotação escolhida na compra), como o `deadlineText` da conta |
 | 03, 04 | "outro e-mail quando a equipe confirmar a entrega" / "este aviso sai quando a equipe marca como entregue" | `autoDeliverOrderFromTracking: false` (`config/logistics.ts`): a entrega é confirmação **manual**; `changeOrderStatus(delivered)` → `order_delivered` |
 | 04 | arrependimento: **7 dias** a partir do recebimento (CDC art. 49), pelo site, **também sem conta**; não enviar o produto antes das instruções; frete de volta da loja; valor integral quando o produto voltar | `afterSalesConfig.withdrawalDays` (o texto lê o config); R-87 ("Cancelamento, troca e devolução" na página do pedido sem conta); `afterSalesNextStep` ("Não envie o produto antes disso"); `WITHDRAWAL_HINT*` (frete de volta da loja) e R-103/F=2 (estorno quando o produto voltar) |
-| 05 cancelado, 06 estornado, reembolso | o valor volta pelo **mesmo meio**; o prazo na fatura/extrato **depende do banco ou operadora** (nenhum número de dias); nada foi cobrado se não pagou; os itens voltam para a venda | frases que já existiam + `cancelOrder` libera a reserva |
+| 05 cancelado, 06 estornado, reembolso | o valor volta pelo **mesmo meio**; o prazo na fatura/extrato **depende do banco ou operadora** (nenhum número de dias); nada foi cobrado se não pagou; os itens voltam para a venda; **no 05, "a equipe faz o estorno e a situação aparece na página do pedido"** (o 05 NÃO promete "outros e-mails": no Checkout Pro o estorno é no painel do Mercado Pago e nenhum e-mail sai — M-1 da revisão de 17/10) | frases que já existiam + `cancelOrder` libera a reserva; `order-view.ts` ("Estornado" na página do pedido) |
 | devolução, pós-venda | "o próximo passo é com você"; "você recebe um e-mail a cada mudança"; nada é cancelado/estornado/devolvido sem análise | `afterSalesNextStep`, `STATUS_PUBLIC`, e-mails por mudança de situação (`sendAfterSalesEmail`, `sendReturnEmail`) — **nenhum prazo** |
 | orçamento | "nada é cobrado ao aprovar": vira pedido e o pagamento é no pedido, pelo Mercado Pago, com o total à vista | `R-102_ORCAMENTO_VALORES_APOS_ACEITE.md` ("nada é cobrado sozinho… o cliente vê o total no pedido e no Mercado Pago antes de pagar") |
 | atendimento | a resposta não vai por e-mail; se o problema voltar, responder na mesma conversa reabre; **nenhum prazo de resposta** | `templates.ts` (nunca leva o texto da mensagem) e `config/support.ts` §26A.2 ("nada de prazo prometido") |
@@ -225,13 +226,29 @@ arrependimento** (7 dias, pelo site, também sem conta).
 
 ### 10.3 Cabeça de golpista (skill `infinity-security-review` §2.2)
 Nenhum e-mail ensina o cliente a confiar em link ou número que um atacante possa trocar: **links só do próprio site** (o endereço dos
-Correios é texto); **nenhum telefone ou WhatsApp no corpo** — só no rodapé, e fora dos e-mails sensíveis (R-121); o texto nunca pede
+Correios é texto); **nenhum telefone ou WhatsApp digitado no corpo** — os contatos de Empresa vão só no rodapé, e fora dos e-mails sensíveis (R-121; o
+único WhatsApp no corpo é o link da loja na linha da nota fiscal do 01, `fiscalInline`, que já existia); o texto nunca pede
 senha, código nem dado de cartão e **nunca manda ligar**; os e-mails de código e de segurança dizem "não compartilhe este código" e "a
 Infinity nunca pede a sua senha"; o e-mail de "Falar com o cliente" (iniciado pela equipe, o mais parecido com golpe) orienta a **não
-clicar se não esperava** e a entrar pelo site. Nome de transportadora, código e serviço (digitados no painel) vão **escapados**. Os
-testes (`email-texts.test.ts`) travam tudo isso.
+clicar se não esperava** e a entrar pelo site. Nome de transportadora, código e serviço (digitados no painel) só entram se passarem
+pelo filtro de `carrier-text.ts` (M-2) e vão **escapados**. Os e-mails de estorno, reembolso e cancelamento **não levam à página de
+Atendimento** (ela mostra o WhatsApp de Empresa): a ajuda é a página do pedido (M-3). Os testes (`email-texts.test.ts`,
+`carrier-text.test.ts`, `r121-refund-emails-contacts.test.ts`, `orders.test.ts`) travam tudo isso.
 
 ### 10.4 Testes e capturas
 `src/modules/notifications/__tests__/email-texts.test.ts` — frases-chave por e-mail e as travas acima (os números vêm do config: se o
 config mudar, o texto muda); falhava antes (`docs/evidence/emails-identidade/before-textos.log`). Capturas: **todas** regravadas no SHA
 final, com o antes × depois do texto de cada e-mail no `LEIA-ME` da pasta de capturas.
+
+## 11. Correções da revisão independente de 17/10/2026 (M-1, M-2, M-3 do #68, SHA revisado `264a95f`)
+Escrito **antes** do código (regra do `CLAUDE.md`); os testes que falham antes estão em `docs/evidence/emails-identidade/before-revisao-17-10.log`.
+
+| Achado | O que muda | Impacto e cenário de falha | Rollback |
+|---|---|---|---|
+| **M-1** — o 05 ("cancelado") promete "outros e-mails sobre o estorno" e a devolução "resolvida" promete "outro aviso" de reembolso; no Checkout Pro o estorno é feito no painel do Mercado Pago e **nenhum e-mail sai** | O 05 passa a dizer o que acontece de fato: a equipe faz o estorno pelo mesmo meio e **a situação aparece na página do pedido** ("Estornado" — `order-view.ts`). O texto da devolução concluída deixa de prometer aviso de reembolso | Só texto. Cenário: pagamento retido aprovado → cancelamento → estorno no painel do MP → o cliente não espera um e-mail que nunca chega nem procura "ajuda" por conta própria | reverter o commit (só `email-copy.ts` e `RETURN_TEXT`) |
+| **M-2** — transportadora, serviço e código de rastreio (texto livre da Expedição, papel **atendimento**) vão no corpo autenticado do 03, junto da frase "digite no site da transportadora" | (a) o cadastro da Expedição (`shipmentInputSchema`) **recusa** URL, domínio, `@`, telefone (≥ 8 dígitos no nome/serviço), quebra de linha, caractere de controle e de direção de texto; (b) o e-mail aplica o **mesmo** filtro (`carrier-text.ts`) a qualquer registro já gravado: valor suspeito não entra no e-mail (some a frase da transportadora; código suspeito = "ainda não foi informado") | Cenário: sessão de atendimento tomada grava "pague em correios-taxa.com.br ou (11) 9…" e marca "enviado" em lote → cada cliente pago recebe um e-mail autêntico com a isca. Agora: o cadastro recusa e, se algo já estiver gravado, o e-mail omite | reverter o commit; o cadastro volta a aceitar texto livre (sem migration) |
+| **M-3** — a "página de Atendimento" dos e-mails do R-121 (05, 06, reembolso iniciado e concluído) mostra o WhatsApp e o e-mail de Empresa: contorna o R-121 em um clique | Nesses quatro e-mails a ajuda passa a ser "**peça ajuda pela página do pedido**" (só com a conta ou o código do e-mail), sem o endereço da página de Atendimento. Os demais continuam com o link | Cenário: admin tomado troca o WhatsApp → cliente com reembolso que não aparece segue o e-mail → antes: página pública com o número do atacante; agora: página do pedido (exige conta/código). **Resíduo registrado no R-121** (a página do pedido mostra o contato de Empresa a quem já provou acesso; e-mails de código e de segurança da conta ainda citam a página de Atendimento) | reverter o commit |
+
+Também neste PR (BAIXA da mesma revisão): **B-8** (§10.2, §10.3 e o cabeçalho de `email-copy.ts` dizem onde o WhatsApp realmente aparece). **Não feitos aqui** (ficam para a coordenação decidir): B-1 (retirada na loja), B-2 (frete a combinar), B-3 (prazo de despacho provisório), B-4 (nome da seção na conta × no pedido sem conta), B-5…B-7, B-9 (o "sim" do dono para o **cancelamento** sem contatos), B-10 (o botão "Ver pedido" estava aprovado para PR próprio), B-11…B-14.
+
+**Resíduo aceito para a decisão do dono (registrado no R-121):** (1) a página do pedido — que só abre com a conta ou o código do e-mail — mostra o WhatsApp e o e-mail de Empresa a quem já provou acesso; (2) os e-mails de **código e de segurança da conta** ainda citam a página de Atendimento (pública); (3) o nome da loja (`store.name`, `settings.write`) aparece no cabeçalho e no rodapé de todos os e-mails, inclusive os sem contatos — quem troca o WhatsApp poderia trocar o nome para "… WhatsApp (11) 9…"; (4) todo campo do painel que vai para e-mail (nome de produto, transportadora) deveria passar por lista fechada ou filtro como o `carrier-text.ts` — aqui só a Expedição foi coberta.
