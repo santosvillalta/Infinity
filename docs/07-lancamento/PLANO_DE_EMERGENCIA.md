@@ -264,3 +264,30 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 
 **Impacto.** Dois comandos de servidor novos (desativar/reativar). O login passa a comparar o desafio e a sessão com a hora da troca de senha. O "Encerrar todas" neutraliza os aparelhos em vez de apagá-los. O resumo da auditoria ganha grupos. **Sem migration.**
 **Rollback.** Reverter o código. Nada a desfazer no banco: aparelhos neutralizados só obrigam a 1ª entrada de cada um a aparecer como aparelho novo.
+
+## 10. 3ª revisão do PR #72 (delta `fbcf176..d87e134`, comentário 6228434075) — desenho ANTES do código
+
+Veredito CORREÇÃO: uma ALTA (A-1), quatro MÉDIAS (M-1 a M-4) e baixas. Ordem: este desenho → testes que falham antes
+(`tests/db/emergency-review3.test.ts`, `docs/evidence/plano-de-emergencia/revisao3-before.log`) → código → depois. O #69 entrou de
+novo (`e5ea0c8`): a recuperação passou a ser por HMAC, sem teto por pessoa — o código de recuperação certo do dono sempre entra.
+
+| Achado | Decisão |
+|---|---|
+| **A-1** (ALTA) dono desativado ou rebaixado pelo invasor: "último administrador ativo" protegia a conta do invasor; não havia comando de papel; janela entre comandos | **Comando novo `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"`**, que faz tudo numa **transação só, com as linhas travadas**: (1) **desativa todos os OUTROS administradores ativos** (só administrador mexe em usuários: sem outro administrador ativo, ninguém redefine a senha do dono no meio da receita); (2) **restaura o dono**: reativa, devolve o papel de administrador, gera senha provisória nova (mostrada uma vez, troca obrigatória), zera o 2FA (segredo, códigos, bloqueio); (3) **encerra todas as sessões do painel**, recusa os logins no meio e neutraliza os aparelhos (o mesmo do "Encerrar todas"). Auditoria `auth.owner_restored` (sistema, com quem fez, quem foi desativado e o que o dono tinha antes). Não há janela: quando o comando termina, a única conta de administrador ativa é a do dono, com uma senha que só o terminal viu. Depois, o dono reativa pela tela os administradores legítimos, **com senha provisória e 2FA novos** (o invasor pode ter trocado os deles). **`ops:admin-deactivate` no servidor desativa também o último administrador** (é a saída de recuperação) e avisa "nenhum administrador ativo agora — rode `ops:admin-restore-owner`"; na tela a trava continua (ninguém se tranca fora pelo painel). |
+| **M-1** pelo servidor não dava para saber QUAL conta foi criada, promovida ou desativada | Comando novo **`pnpm ops:admin-list-users`** (só leitura: e-mail, nome, papéis, ativo, 2FA, criado em, último acesso, quem criou). No resumo da auditoria, as ações de conta, 2FA e as tentativas erradas mostram a **conta-alvo** (`conta: e-mail`) e, na criação e na troca de papéis, os papéis. |
+| **M-2** ordens contraditórias; mensagens que empurravam a reativação antes da troca de senha | **Uma ordem só** em todo o plano (§2, §3.1, §3.1a, §5): conta do dono tomada, desativada ou rebaixada → `ops:admin-restore-owner`; conta desconhecida com o dono no controle → Desativar (tela ou servidor); conta promovida → tirar o papel **e** gerar senha provisória **e** redefinir o 2FA. As mensagens dos comandos dizem o próximo passo certo (reativar pelo servidor avisa: "a pessoa entra com a senha e o 2FA que a conta tem — se o invasor pode ter mexido, use `ops:admin-restore-owner` (dono) ou redefina senha e 2FA antes"). §3.0 com a linha Docker de cada comando; §6 e `comandos.log` refeitos (B-7). |
+| **M-3** as três defesas do N-2 não tinham teste | Testes de banco: desafio criado antes da troca de senha → `completeAdminLogin` recusa; sessão pendente criada antes → `consumeLoginTicket` nulo; sessão ativa criada antes → `resolveAdminSession` nulo; o teste do intruso confere `revokedAt` (B-3). |
+| **M-4** o resumo ainda era enterrável (o §8 dizia "FEITO") | As últimas ocorrências passam a vir **por AÇÃO** (N de cada uma; padrão 5): logins certos em laço ou a tela de ativação alternando não empurram `user.created`, `auth.mfa.locked` ou `auth.mfa.recovery_failed` para fora. Opção **`--acao <ação>`** (só aquela ação, até 200). §8 corrigido: o M-3 antigo foi PARCIAL até aqui. |
+| B-1 | O ramo sem 2FA do 1º passo e o bilhete conferem `is_active` sob a trava: sessão nascida durante a desativação não revive na reativação. |
+| B-5 | `termSafe` remove toda a categoria Unicode de controle e formato (`\p{Cc}`, `\p{Cf}`, `\p{Zl}`, `\p{Zp}`), inclusive U+061C e U+2060–2064. |
+| B-6 | Entram nos grupos: conversa iniciada pela loja (`support.case.started_by_staff`, `support.staff_message`, `support.staff_conversation.limit_reached`), exceções de pagamento resolvidas/cientes (`payment.exception.*`), produto alterado e publicado/tirado, pedido cancelado e etiqueta de devolução. |
+| B-8 | O "quem — motivo" sem aspas não perde palavras: o comando junta o resto da linha. |
+| B-2, B-4, B-9 a B-13 | B-4 (mensagem do "último administrador" para conta já inativa) some com o A-1 no servidor. B-2 (impasse raro entre login e troca de senha), B-9, B-10, B-11 (contagem do último administrador fora da transação na TELA), B-12 (deveres de casa: ensaiar o plano num banco `_test`, combinar antes quem tem o servidor — escritos no §7) e B-13 entram no R-128, com o "se der erro de impasse, rode de novo" no §5. |
+| CI de `d87e134` (run 38992348907) | Teste estático `r82-ip-followup` procurava a 1ª linha antiga do `beginAdminLogin`; passa a conferir que o contexto chega intacto ao `loginWithCredentials` dentro da função (o N-2 pôs a leitura da hora da troca antes). |
+
+**Impacto.** Dois comandos de servidor novos (`ops:admin-restore-owner`, `ops:admin-list-users`); `ops:admin-deactivate` passa a
+desativar também o último administrador. O resumo da auditoria mostra a conta-alvo e as últimas por ação. **Sem migration** (os
+motivos de encerramento usados já existem no CHECK do B1). Nada muda para o cliente.
+
+**Rollback.** Reverter o código. Nada a desfazer no banco: contas desativadas pelo `restore-owner` continuam desativadas (o dono
+reativa pela tela) e as sessões encerradas só obrigam a entrar de novo.
