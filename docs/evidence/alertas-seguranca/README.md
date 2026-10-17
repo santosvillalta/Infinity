@@ -31,3 +31,9 @@ Doc: [`ALERTAS_SEGURANCA_EMAIL.md`](../../05-seguranca/ALERTAS_SEGURANCA_EMAIL.m
 |---|---|
 | `before-rebase-contatos.log` | ANTES: com WhatsApp e e-mail de Empresa configurados, o alerta (todos os 7 tipos) herdava o rodapé do layout novo e imprimia o número/e-mail — 2 testes novos falham (unitário e banco). |
 | `after-rebase.log` | DEPOIS: alertas (e-mail 17, regras 18, banco 19, campo Empresa 5), painel de impacto 39, lembrete de pagamento 16, R-121 4, atendimento/"Falar com o cliente" 18, orçamento 8, bloqueios de produção 15; `ops.test.ts` 15/17 (2 falhas só do Windows). typecheck e eslint limpos. |
+
+## Junção com a `main` `64a0c07` e M-7 (17/10/2026)
+| Arquivo | O que prova |
+|---|---|
+| `before-m7-stepup.log` | ANTES: com o 2FA do #69 na `main`, o teste estático `admin-step-up.test.ts` (listas de chaves e de actions atualizadas) falha — `store.security_alerts` é chave `store.*` sem `stepUp` nem `stepUpExempt`. |
+| `after-m7-stepup.log` | DEPOIS: `stepUp: true` + `await requireStepUp(u, fd, "store.security_alerts")` como primeira espera de `saveAlertsEmailAction` + `<StepUpField id="su-alertas">` na seção da tela Empresa: estático 12/12, impacto 39, link-style 13, alertas (regras 22, e-mail 24, banco 27, campo Empresa 7), portas laterais da reautenticação 7, `production-blockers` 15, `ops` 15/17 (2 falhas só do Windows). |

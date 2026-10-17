@@ -104,7 +104,7 @@ errado não esconde um sinal raro, e quando o teto é atingido o e-mail diz "N *
 - **Fora do escopo:** o 2FA em si e o e-mail de "aparelho novo" (Arquiteto; aqui só o modelo do e-mail), monitor externo de 5xx/`/api/health`
   (continua pendente em G-OBSERVABILITY), SPF/DKIM/DMARC (checagem de produção à parte).
 
-- **Pendente (M-7 da revisão): reautenticação.** `store.security_alerts` ainda NÃO tem `stepUp`/`requireStepUp` (a infraestrutura é do #69, ainda fora da `main`). **Obrigatório na junção com o #69:** `stepUp: true` na entrada de `config/admin-actions.ts`, `requireStepUp(…, "store.security_alerts")` em `saveAlertsEmailAction`, o campo do código na seção, e as duas listas do `admin-step-up.test.ts` do #69 (que reprova toda chave `store.*` sem `stepUp` ou `stepUpExempt`).
+- **Reautenticação (M-7 da revisão, feita na junção com a `main` `64a0c07`, que já tem o 2FA do #69):** `store.security_alerts` tem `stepUp: true` em `config/admin-actions.ts`, `saveAlertsEmailAction` chama `await requireStepUp(u, fd, "store.security_alerts")` como PRIMEIRA espera, a seção da tela Empresa mostra o campo do código (`<StepUpField id="su-alertas">`) e as duas listas do `admin-step-up.test.ts` incluem a chave e a action (o teste estático reprova toda chave `store.*` sem `stepUp` ou `stepUpExempt`). Sem 2FA ativo na conta, o campo manda ativar em Segurança.
 
 ## 6. Rollback
 - **Sem deploy:** parar o job `security-alerts` (nada mais é enfileirado). Esvaziar os e-mails de destino **não** é rollback: é o caminho de um atacante (a tela recusa esvaziar o único destino e a limpeza avisa o destino anterior).
@@ -133,7 +133,7 @@ e-mail do dono trocado ⇒ vai aos dois; auditoria com lixo não derruba o job; 
 EFETIVO; limpar o destino avisa e a prontidão de produção BLOQUEIA; a tela recusa esvaziar o único destino), M-1 (máscara igual com valor
 diferente vira "MUDOU"), M-2(c) (falha definitiva não gasta a janela), M-3 (uma consulta por tipo; "N ou mais"), M-4 (mais ações de dinheiro; textos
 corrigidos: o estorno feito direto no Mercado Pago não alerta), M-5 (nome da loja, razão social, CNPJ), M-6 (mais eventos do 2FA e de usuário), B-1, B-2, B-3,
-B-5 e B-12. **Fica pendente, com dono:** M-7 (`stepUp`, na junção com o #69 — ver §5), M-2(a/b) (relógios e transação longa; R-122), o alerta do estorno
+B-5 e B-12. **Fica pendente, com dono:** M-2(a/b) (relógios e transação longa; R-122), o alerta do estorno
 **observado** no Checkout Pro (R-122), B-4 (o e-mail pode listar evento de mais de 2 h), B-6 (`deviceLabel` duplicado), B-7 (reenvio manual aceita id `alert_*`),
 B-8 (`validEmail` mais frouxo que `isSimpleEmail`), B-9 (worker parado > 2 h), B-11 (rito: teste e correção no mesmo commit nas rodadas 2 e 3 — esta rodada separa).
 

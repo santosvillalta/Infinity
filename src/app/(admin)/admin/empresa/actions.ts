@@ -16,7 +16,8 @@ export async function saveCompanyAction(fd: FormData) {
 /** Seção "Alertas de segurança por e-mail" (R-23): para onde vão o login errado, o estorno alto, os papéis e as mudanças de dados da empresa. */
 export async function saveAlertsEmailAction(fd: FormData) {
   let changed: string[] = [];
-  const r = await runAdminAction(async (u) => { changed = (await updateAlertSettings(u, { email: String(fd.get("email") ?? "") })).changed; });
+  // M-7 da revisão do #70: o destino dos alertas é a ação que desliga a detecção — pede o código do 2FA (B1); o campo do código não entra nos dados
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.security_alerts"); changed = (await updateAlertSettings(u, { email: String(fd.get("email") ?? "") })).changed; });
   backWith("/admin/empresa", r, changed.length ? "Salvo: e-mail para alertas de segurança." : "Nada mudou — o e-mail já estava assim.");
 }
 export async function savePolicyAction(fd: FormData) {

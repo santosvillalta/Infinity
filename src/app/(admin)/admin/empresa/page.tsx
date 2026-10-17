@@ -39,6 +39,7 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
         <FieldLabel label="E-mail para alertas de segurança" hint="Vazio = usa o e-mail para avisos de venda (e só dá para esvaziar se ele estiver preenchido). Use um e-mail que só você lê com atenção; se mudar este campo, o aviso vai também ao e-mail que recebia antes.">
           <Input name="email" type="email" defaultValue={alerts.email} placeholder="ex.: seguranca@suaempresa.com.br" /></FieldLabel>
         <div className="md:col-span-2"><ImpactPanel action="store.security_alerts" compact /></div>
+        <div className="md:col-span-2"><StepUpField stepUp={stepUpView(user)} id="su-alertas" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar alertas</Button></div>
       </form>
     </Section>
