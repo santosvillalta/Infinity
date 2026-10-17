@@ -30,7 +30,7 @@ const SOURCE = process.env.DATABASE_URL!;
 const base = new URL(SOURCE);
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const P = process.pid;
-const ROLE = `infbk_r2_${P}`, ROLE_X = `infbk_r2x_${P}`, ROLE_S = `infbk_r2s_${P}`, SU = `infbk_r2su_${P}`, ROLE_PASS = "senha-de-teste-do-papel";
+const ROLE = `infbk_r2_${P}`, ROLE_X = `infbk_r2x_${P}`, ROLE_S = `infbk_r2s_${P}`, SU = `infbk_r2su_${P}`, ROLE_C = `infbk_r2c_${P}`, ROLE_PASS = "senha-de-teste-do-papel";
 const created: string[] = [];
 const dbName = (tag: string) => `${base.pathname.slice(1)}_bkr2${tag}${P}_test`;
 const urlAs = (name: string, role?: string) => { const u = Object.assign(new URL(base.href), { pathname: `/${name}` }); if (role) { u.username = role; u.password = ROLE_PASS; } return u.href; };
@@ -57,15 +57,16 @@ beforeAll(async () => {
   const k = generateBackupKeyPair(); pub = k.publicKey;
   keyFile = path.join(work, "chave.chave-backup"); writeFileSync(keyFile, protectPrivateKey(k.privateKeyRaw, PASS, k.publicKey));
   await admin(async (c) => {
-    for (const r of [ROLE, ROLE_X, ROLE_S, SU]) await c.query(`DROP ROLE IF EXISTS "${r}"`).catch(() => undefined);
+    for (const r of [ROLE, ROLE_X, ROLE_S, ROLE_C, SU]) await c.query(`DROP ROLE IF EXISTS "${r}"`).catch(() => undefined);
     for (const r of [ROLE, ROLE_X, ROLE_S]) await c.query(`CREATE ROLE "${r}" LOGIN PASSWORD '${ROLE_PASS}'`);
     await c.query(`GRANT pg_execute_server_program TO "${ROLE_X}"`);
+    await c.query(`CREATE ROLE "${ROLE_C}" LOGIN CREATEROLE PASSWORD '${ROLE_PASS}'`);
     await c.query(`CREATE ROLE "${SU}" SUPERUSER NOLOGIN`); await c.query(`GRANT "${SU}" TO "${ROLE_S}"`);
   });
 }, 120_000);
 afterAll(async () => {
   vi.restoreAllMocks();
-  await admin(async (c) => { for (const n of created) await c.query(`DROP DATABASE IF EXISTS "${n}"`); for (const r of [ROLE, ROLE_X, ROLE_S, SU]) await c.query(`DROP ROLE IF EXISTS "${r}"`); }).catch(() => undefined);
+  await admin(async (c) => { for (const n of created) await c.query(`DROP DATABASE IF EXISTS "${n}"`); for (const r of [ROLE, ROLE_X, ROLE_S, ROLE_C, SU]) await c.query(`DROP ROLE IF EXISTS "${r}"`); }).catch(() => undefined);
   rmSync(work, { recursive: true, force: true }); await truncateAll(); await db.$disconnect();
 });
 const opts = (over: Record<string, unknown> = {}) => ({ destination: new DirBackupDestination(dest), dumper, publicKey: pub, databaseUrl: SOURCE,
@@ -135,6 +136,7 @@ describe("N-8 / N-11 — temporários do backup", () => {
     const t = mkdtempSync(path.join(work, "t11-"));
     const notes = path.join(t, "infinity-backup-notas"); mkdirSync(notes); writeFileSync(path.join(notes, "importante.txt"), "do técnico");
     const dead = path.join(t, "infinity-backup-Ab12Cd"); mkdirSync(dead); writeFileSync(path.join(dead, MARKER), ""); writeFileSync(path.join(dead, "db.dump"), "sobra");
+    const aged = new Date(Date.now() - 13 * 3_600_000); utimesSync(dead, aged, aged);   // 3ª conferência N3-5: só sobras com mais de 12 h
     expect((await runOffsiteBackup(opts({ tmpDir: t }))).status).toBe("succeeded");
     expect(existsSync(notes)).toBe(true);
     expect(existsSync(dead)).toBe(false);
@@ -153,5 +155,22 @@ describe("N-4 — sobras da restauração", () => {
     const n = await newDb("su4");
     await expect(restoreBackup(restoreOpts(urlAs(n), "r-su4", { tmpDir: t }))).rejects.toThrow(/superusu/i);
     expect([existsSync(old), existsSync(fresh), existsSync(notes)]).toEqual([false, true, true]);
+  });
+});
+
+describe("3ª conferência (§12) — N3-2 e N3-5", () => {
+  it("N3-2: papel comum com CREATEROLE (em PG ≤ 15 pode se dar pg_execute_server_program) → recusado antes de abrir a chave", async () => {
+    const n = await newDb("c", ROLE_C);
+    await expect(restoreBackup(restoreOpts(urlAs(n, ROLE_C), "r-c"))).rejects.toThrow(/CREATEROLE/);
+  });
+  it("N3-5: no servidor, a varredura só apaga sobra com mais de 12 h — a de outra execução recente (outro ambiente) fica", async () => {
+    const t = mkdtempSync(path.join(work, "t35-"));
+    const mk = (n: string, hoursOld: number) => {
+      const p = path.join(t, n); mkdirSync(p); writeFileSync(path.join(p, MARKER), ""); writeFileSync(path.join(p, "db.dump"), "sobra");
+      const when = new Date(Date.now() - hoursOld * 3_600_000); utimesSync(p, when, when); return p;
+    };
+    const recent = mk("infinity-backup-Rc3nt1", 1), old = mk("infinity-backup-0ld123", 13);
+    expect((await runOffsiteBackup(opts({ tmpDir: t }))).status).toBe("succeeded");
+    expect([existsSync(recent), existsSync(old)]).toEqual([true, false]);
   });
 });

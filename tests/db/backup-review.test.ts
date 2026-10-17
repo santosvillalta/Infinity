@@ -10,7 +10,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -87,6 +87,7 @@ describe("backup: keyId, nomes fora do padrão, espaço e sobras", () => {
     // sobra de uma execução morta: o formato e a marca que o próprio processo cria (2ª conferência N-11)
     const dead = path.join(work, "infinity-backup-Mort01"); mkdirSync(dead, { recursive: true });
     writeFileSync(path.join(dead, ".infinity-tmp"), ""); writeFileSync(path.join(dead, "db.dump"), "sobra");
+    const aged = new Date(Date.now() - 13 * 3_600_000); utimesSync(dead, aged, aged);   // 3ª conferência N3-5: só sobras com mais de 12 h
     expect((await runOffsiteBackup(opts())).status).toBe("succeeded");
     expect(existsSync(dead)).toBe(false);
   });

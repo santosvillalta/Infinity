@@ -51,7 +51,8 @@ e anexos de clientes, sem volta.
      prontidão bloqueia).
 6. **Retenção** (padrão: 14 diários, 8 semanais, 12 mensais). Dois modos:
    - `provider` (padrão no `s3`): quem apaga é a **regra de ciclo de vida do bucket**; a credencial do servidor não deve ter
-     permissão de apagar. A proteção contra um invasor do servidor vem do **provedor** (versionamento + bloqueio de objeto + a
+     permissão de apagar. A regra **não** pode expirar versões não atuais antes de 12 meses (`NoncurrentVersionExpiration` ≥ 365
+     dias — 3ª conferência): senão a versão original, gravada antes da do invasor, some depois do bloqueio e sobra só a forjada. A proteção contra um invasor do servidor vem do **provedor** (versionamento + bloqueio de objeto + a
      credencial limitada) — o código só garante que **ele mesmo** não grava por cima (`If-None-Match`; o invasor envia sem o cabeçalho).
    - `app` (necessário no `gdrive`, que não tem ciclo de vida): o próprio comando tira os que saíram da janela — **nunca** o mais
      recente, **nunca** se o envio de hoje falhou, só arquivos com o nome do backup e ignorando nomes com data no futuro (B-2). No
@@ -73,8 +74,11 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
 
 ### 2.3 Restauração (`pnpm ops:backup-restore`)
 
-1. Pega o backup: `--arquivo <.ibk>` (baixado do painel do provedor — o caminho simples) ou `--objeto <nome>` (baixa pelo destino,
-   com uma credencial de **leitura** usada só nessa hora).
+1. Pega o backup: `--arquivo <.ibk>` (baixado do painel do provedor — o caminho simples; conferir lá as versões do nome) ou
+   `--objeto <nome> [--versao <id>]` (baixa pelo destino, com uma credencial de **leitura** usada só nessa hora). Política mínima da
+   credencial de leitura no S3 (3ª conferência N3-1): `s3:GetObject`, `s3:GetObjectVersion`, `s3:ListBucket` e
+   `s3:ListBucketVersions` no bucket do backup — **sem** `Put*` nem `Delete*`. Sem poder listar as versões, `--objeto` **recusa**
+   (não baixa a versão atual às cegas) — a menos que o técnico diga qual versão quer (`--versao`).
 2. Decifra com o arquivo da chave + senha **para uma pasta temporária**, conferindo a autenticação de cada bloco e o fim do
    arquivo (adulterado ou cortado → recusa, nada é restaurado).
 3. Confere o manifesto: SHA-256 do dump e de cada arquivo.
@@ -82,7 +86,8 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
    do provedor, com aviso se diferir da do nome) e só segue com "SIM". **Um backup que abre não prova que veio da loja** (a chave
    pública não é segredo): por isso o passo 7.
 5. Restaura o banco num banco **novo e vazio** (`TARGET_DATABASE_URL`) com um papel **comum**, dono só desse banco: recusa
-   superusuário (um backup forjado executaria comandos no servidor do banco), banco com qualquer objeto e o banco de produção (pelo
+   superusuário, membro de superusuário ou de papel que executa comando / mexe em arquivo do servidor, e papel com `CREATEROLE` (um
+   backup forjado executaria comandos no servidor do banco — §11 N-7, §12 N3-2), banco com qualquer objeto e o banco de produção (pelo
    URL e pela identidade do servidor); tudo numa transação (`--single-transaction`). Restaura os arquivos numa pasta **nova**
    (recusa pasta com conteúdo ou ilegível; extrai em `<pasta>.parcial` e só renomeia depois de conferir).
 6. Compara as contagens de cada tabela do banco restaurado com as do manifesto e os SHA-256 dos arquivos.
@@ -277,3 +282,25 @@ commits; sem migration; recibos novos não valem em código antigo (precisaria r
 pasta) era **ignorado** e a restauração seguia com a versão atual; com a lista de versões negada pelo provedor, idem. A lógica saiu do
 script para `fetchBackupObject` (`restore-source.ts`): a versão pedida vale sempre (destino sem versões recusa; sem a lista, vai direto ao
 provedor, com aviso). Os testes que reproduzem falharam antes do conserto (`revisao2-before.log`, fim do arquivo).
+
+## 12. 3ª conferência de `989ca1d` (Revisor 2) — desenho ANTES do código
+
+Veredito: APROVADO COM RISCO RESIDUAL — pode seguir para o push; antes do **merge**, N3-1 e o CI no Linux. Ordem: este desenho →
+testes que falham em `989ca1d` (`revisao3-before.log`) → código → depois (`revisao3-after.log`).
+
+| Achado | Decisão |
+|---|---|
+| **N3-1** (MÉDIA) sem a permissão de listar versões, `--objeto` só avisava e baixava a versão **atual** (que pode ser a do invasor) | `--objeto` **recusa** quando a listagem das versões falha e não há `--versao`, dizendo o que falta: a credencial de leitura precisa de `s3:ListBucketVersions` e `s3:GetObjectVersion` — ou baixar pelo painel do provedor a versão certa e usar `--arquivo`. Com `--versao`, segue com a versão pedida (com o aviso). Política mínima da credencial de leitura no §2.3 e no Manual: `GetObject`, `GetObjectVersion`, `ListBucket`, `ListBucketVersions`; sem `Put*`/`Delete*`. Teste: listagem lança, sem `--versao` → recusa **sem baixar**. |
+| N3-2 | A restauração recusa também papel com `CREATEROLE` (em PostgreSQL ≤ 15 ele pode dar a si mesmo `pg_execute_server_program`). Manual: o papel de teste é `NOCREATEROLE`. Teste no banco. |
+| N3-3 | Na limpeza por sinal, `rmSync` tenta de novo algumas vezes (no Windows o `pg_restore` pode estar segurando o arquivo); se ainda falhar, mostra **"APAGUE esta pasta: …"** no terminal. Teste com a remoção simulada. |
+| N3-4 | Quando a versão atual do nome é um **marcador de exclusão** (alguém "apagou"), o S3 devolve as versões guardadas e **nenhuma** é a atual: `--objeto` passa a recusar nesse caso sem `--versao` (mesmo com uma versão só) e lista as versões guardadas. Teste. |
+| N3-5 | No servidor, a varredura das sobras `infinity-backup-*` só apaga as com mais de **12 horas** (duas execuções com a mesma pasta de temporários — outro ambiente — nunca apagam a pasta uma da outra). A sobra de uma execução que morreu sai no backup do dia seguinte. |
+| Ideias de ataque 2 e 3 | (2) Manual e §2.1 item 6: a regra de ciclo de vida não expira versões não atuais antes de 12 meses. (3) Backup forjado com **nome novo** (uma versão só, data coerente): só uma âncora fora do servidor resolve — o e-mail diário com nome + SHA-256 continua no plano do R-136, agora com este cenário escrito. |
+
+**Cenários de falha (novos).** Credencial de leitura "comum" (sem listar versões) → recusa com o que falta, nada é baixado. Invasor
+"apaga" com marcador de exclusão → recusa e lista as versões guardadas. Papel `CREATEROLE` → recusado. Ctrl+C no Windows com o dump
+preso → nova tentativa e, se falhar, "APAGUE esta pasta". Dois ambientes com a mesma pasta de temporários → a sobra recente do outro
+fica.
+
+**Impacto.** Sem mudança de formato nem de auditoria. Quem restaura com `--objeto` precisa da credencial de leitura com as quatro
+permissões (ou usa `--arquivo`). **Rollback:** reverter os commits; sem migration.
