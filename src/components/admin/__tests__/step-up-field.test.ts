@@ -43,6 +43,14 @@ describe("campo do código (P-8)", () => {
 });
 
 describe("atualização automática não mantém a sessão viva (P-6)", () => {
+  it("a parada por inatividade vale SÓ no painel; na conta do cliente a atualização continua (2ª revisão do #69, N-13)", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["src/app/(admin)/admin/atendimento/page.tsx", "src/app/(admin)/admin/atendimento/[numero]/page.tsx"])
+      expect(readFileSync(f, "utf8"), f).toMatch(/<AutoRefresh\b[^>]*\bstopWhenIdle\b/);
+    for (const f of ["src/app/(storefront)/minha-conta/suporte/page.tsx", "src/app/(storefront)/minha-conta/suporte/[numero]/page.tsx"])
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/stopWhenIdle/);
+    expect(readFileSync("src/components/auto-refresh.tsx", "utf8")).toMatch(/stopWhenIdle/);
+  });
   it("para depois de N minutos sem tecla/toque/clique; N fica abaixo da sessão parada do painel", () => {
     expect(idle.AUTO_REFRESH_STOP_MINUTES).toBeLessThan(adminSecurity.session.idleMinutes);
     const t0 = Date.parse("2026-10-16T12:00:00Z");
