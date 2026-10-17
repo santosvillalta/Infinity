@@ -19,7 +19,7 @@ export function LoginShell({ title, subtitle, children }: { title: string; subti
             {children}
           </div>
         </div>
-        <p className="mt-5 text-center text-xs text-ad-muted"><Link href="/" className="underline underline-offset-2 hover:text-ad-ink">Voltar para a loja</Link></p>
+        <p className="mt-5 text-center text-xs text-ad-muted"><Link href="/" className="ui-link">Voltar para a loja</Link></p>
       </div>
     </main>
   );

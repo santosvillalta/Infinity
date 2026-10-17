@@ -125,6 +125,20 @@ describe("Etapa 15 — pedidos", () => {
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
   });
 
+  it("expedição (M-2 da revisão de 17/10): recusa isca de golpe na transportadora, no serviço e no código — nada é gravado nem enviado", async () => {
+    const o = await novoPedido("envio-golpe@exemplo.com");
+    await Orders.changeOrderStatus(atend, o.orderId, "preparing");
+    const iscas = [
+      { provider: "Correios - taxa pendente", serviceName: "pague em correios-taxa.com.br ou (11) 91234-5678" },
+      { provider: "https://golpe.example/pagar", serviceName: "PAC" },
+      { provider: "correios", serviceName: "PAC", trackingCode: "BR123 pague a taxa: www.correios-taxa.com" },
+      { provider: "correios\nPague a taxa", serviceName: "PAC" },
+    ];
+    for (const raw of iscas) await expect(Orders.registerShipment(atend, o.orderId, { ...raw, markShipped: true }), JSON.stringify(raw)).rejects.toThrow();
+    expect(await db.shipment.count({ where: { orderId: o.orderId } })).toBe(0);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("preparing");
+  });
+
   it("expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado", async () => {
     const o = await novoPedido("envio@exemplo.com");
     await Orders.changeOrderStatus(atend, o.orderId, "preparing");
@@ -189,6 +203,28 @@ describe("Etapa 15 — pedidos", () => {
       expect(m?.text).not.toMatch(/WhatsApp|wa\.me/);   // o número EXISTE nas configurações: só a falha de leitura o tira
       expect(await db.auditLog.count({ where: { entityId: o.orderId, action: "email.sent.order_placed" } })).toBe(1);
     } finally { contactDown.on = false; await updateSetting(admin, "store.whatsapp_number", "[CONFIGURAR_WHATSAPP]"); }
+  });
+
+  it("avisos do pedido saem no layout da marca com o WhatsApp e o e-mail de Empresa no rodapé; com as configurações fora do ar saem iguais, sem contatos", async () => {
+    const last = (email: string) => mailer.sent.filter((x) => x.to === email).at(-1)!;
+    await updateSetting(admin, "store.whatsapp_number", "+55 11 91234-5678");
+    await updateSetting(admin, "store.email", "atendimento@exemplo.com");
+    try {
+      await novoPedido("marca-ok@exemplo.com", false);
+      const m = last("marca-ok@exemplo.com");
+      for (const s of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-scheme: dark", "max-width:600px", "(11) 91234-5678", 'href="https://wa.me/5511912345678"', 'href="mailto:atendimento@exemplo.com"']) expect(m.html, s).toContain(s);
+      expect(m.text).toContain("WhatsApp: https://wa.me/5511912345678");
+      expect(m.text).toContain("E-mail: atendimento@exemplo.com");
+      contactDown.on = true;
+      const o = await novoPedido("marca-fora@exemplo.com", false);
+      const f = last("marca-fora@exemplo.com");
+      expect(f.html).toContain("#ff4a5a");                                                 // o layout sai igual
+      expect(f.html + f.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);             // só os contatos somem
+      expect(await db.auditLog.count({ where: { entityId: o.orderId, action: "email.sent.order_placed" } })).toBe(1);
+    } finally {
+      contactDown.on = false;
+      await updateSetting(admin, "store.whatsapp_number", "[CONFIGURAR_WHATSAPP]"); await updateSetting(admin, "store.email", "[CONFIGURAR_EMAIL]");
+    }
   });
 
   it("cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente", async () => {

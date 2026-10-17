@@ -8,11 +8,12 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { db, type Prisma } from "@/lib/db";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { audit } from "@/modules/audit/audit.service";
 import { adminSecurity as C } from "@config/admin-security";
 import { deviceLabel, requiresMfa, sessionVerdict, shouldTouch } from "./admin-security-rules";
 import { loadSessionUser } from "./session-user";
-import type { SessionUser } from "./rbac";
+import { requirePermission, type SessionUser } from "./rbac";
 
 type Tx = Prisma.TransactionClient;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,6 +56,9 @@ export async function consumeLoginTicket(ticket: unknown, now = new Date()): Pro
   const rows = await db.$queryRaw<{ id: string; user_id: string }[]>`
     UPDATE admin_sessions SET activated_at = ${now}, ticket_hash = NULL, ticket_expires_at = NULL, last_seen_at = ${now}
     WHERE ticket_hash = ${sha256(ticket)} AND activated_at IS NULL AND revoked_at IS NULL AND ticket_expires_at > ${now}
+      AND created_at >= COALESCE((SELECT password_changed_at FROM users WHERE users.id = admin_sessions.user_id), '-infinity'::timestamptz)
+      -- 3ª revisão do #72 (B-1): bilhete de conta inativa não ativa (nem se ela for reativada antes de o bilhete vencer)
+      AND EXISTS (SELECT 1 FROM users WHERE users.id = admin_sessions.user_id AND users.is_active)
     RETURNING id::text, user_id::text`;
   const r = rows[0];
   return r ? { userId: r.user_id, sessionId: r.id } : null;
@@ -68,8 +72,11 @@ export async function consumeLoginTicket(ticket: unknown, now = new Date()): Pro
 export async function resolveAdminSession(userId: string | null | undefined, sessionId: string | null | undefined, now = new Date()): Promise<AdminSessionUser | null> {
   if (!userId || !sessionId || !UUID.test(userId) || !UUID.test(sessionId)) return null;
   const s = await db.adminSession.findUnique({ where: { id: sessionId },
-    select: { id: true, userId: true, mfa: true, activatedAt: true, revokedAt: true, expiresAt: true, lastSeenAt: true, stepUpAt: true, user: { select: { totpEnabledAt: true } } } });
+    select: { id: true, userId: true, mfa: true, activatedAt: true, revokedAt: true, expiresAt: true, lastSeenAt: true, stepUpAt: true, createdAt: true,
+      user: { select: { totpEnabledAt: true, passwordChangedAt: true } } } });
   if (!s || s.userId !== userId) return null;
+  // 2ª revisão do #72 (N-2): sessão nascida antes da última troca de senha não vale (defesa além da revogação na troca)
+  if (s.user.passwordChangedAt && s.createdAt.getTime() < s.user.passwordChangedAt.getTime()) return null;
   const verdict = sessionVerdict(s, now);
   if (verdict !== "ok") {
     if (verdict === "idle" || verdict === "expired") await revokeSession(s.id, verdict, now);
@@ -93,9 +100,12 @@ export async function revokeSession(sessionId: string, reason: RevokeReason, now
 
 /** Revoga todas as sessões de uma pessoa (menos `except`). Use DENTRO da transação da mudança (senha, desativação, 2FA). */
 export async function revokeUserSessions(userId: string, reason: RevokeReason, opts: { except?: string; tx?: Tx; now?: Date } = {}) {
-  const tx = opts.tx ?? db;
+  const tx = opts.tx ?? db; const now = opts.now ?? new Date();
+  // revisão do #72 (M-4): o login que estava NO MEIO (código ainda não digitado) também cai — senão a troca de senha, a redefinição
+  // e o 2FA deixavam um desafio "de reserva" aberto por até 5 min
+  await tx.adminLoginChallenge.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: now } });
   return (await tx.adminSession.updateMany({ where: { userId, revokedAt: null, ...(opts.except ? { id: { not: opts.except } } : {}) },
-    data: { revokedAt: opts.now ?? new Date(), revokeReason: reason } })).count;
+    data: { revokedAt: now, revokeReason: reason } })).count;
 }
 
 /** Marca a reautenticação na sessão (código conferido agora). */
@@ -118,6 +128,39 @@ export async function revokeOwnSession(user: Pick<SessionUser, "id">, sessionId:
   if (!UUID.test(sessionId)) throw new NotFoundError("Sessão");
   const n = (await db.adminSession.updateMany({ where: { id: sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: now, revokeReason: "user_revoked" } })).count;
   if (n === 0) throw new NotFoundError("Sessão");
+}
+
+/**
+ * EMERGÊNCIA (B3 — docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1): encerra TODAS as sessões abertas do painel, de todas as
+ * pessoas (inclusive as pendentes de bilhete), numa instrução só, e audita quem fez e quantas. Idempotente (a 2ª vez encerra 0).
+ * `actor` = administrador pelo painel (a action exige reautenticação); sem `actor` = servidor (`pnpm ops:admin-revoke-sessions`).
+ */
+export async function revokeAllAdminSessions(p: { by: string; actor?: Pick<SessionUser, "id"> }, now = new Date()): Promise<number> {
+  const by = (p.by ?? "").trim();
+  if (by.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — alerta de aparelho novo\").", "by");
+  return db.$transaction((tx) => revokeAllAdminSessionsInTx(tx, { by, actor: p.actor }, now), { timeout: 20_000, maxWait: 10_000 });
+}
+
+/**
+ * O "Encerrar todas" dentro da transação de quem chama (3ª revisão do #72, A-1: `ops:admin-restore-owner` faz tudo numa transação
+ * só). Devolve quantas sessões encerrou; a auditoria `auth.sessions.revoked_all` vai na mesma transação.
+ */
+export async function revokeAllAdminSessionsInTx(tx: Tx, p: { by: string; actor?: Pick<SessionUser, "id"> }, now: Date): Promise<number> {
+  // revisão do #72 (M-4/N-2/N-3): uma BARREIRA — 1º os logins no meio (desafio do código aberto), depois as sessões (um login que
+  // já tinha pegado o desafio termina antes e a sessão dele cai aqui), depois os aparelhos NEUTRALIZADOS (o cookie antigo deixa de
+  // valer; linhas e vínculos ficam para a revisão): a próxima entrada de qualquer um (inclusive do invasor) é aparelho novo
+  const challenges = (await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } })).count;
+  const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
+  const devices = await tx.$executeRaw`UPDATE admin_devices SET token_hash = 'neutralizado:' || id::text WHERE token_hash NOT LIKE 'neutralizado:%'`;
+  await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
+    after: { count: n, challenges, devices, by: p.by.trim().slice(0, 120) } }, tx);
+  return n;
+}
+
+/** Pelo painel: só administrador (`users.write`); encerra também a sessão de quem clicou (todos entram de novo). */
+export async function revokeAllAdminSessionsAsAdmin(actor: SessionUser, now = new Date()) {
+  requirePermission(actor, "users.write");
+  return revokeAllAdminSessions({ by: `${actor.name} (painel)`, actor }, now);
 }
 
 /** "Encerrar todas as outras": mantém só a sessão atual. Devolve quantas foram encerradas. */

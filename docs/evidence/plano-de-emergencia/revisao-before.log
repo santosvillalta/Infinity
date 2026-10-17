@@ -1,0 +1,32 @@
+# Revisão completa do PR #72 — testes ANTES da correção, sobre o #69 corrigido (8baf75f) incorporado (f627d2d) + plano reescrito (3c56a71).
+# Esperado: falham M-4 (desafio aberto e aparelho conhecido), M-1/M-2/M-3, B-1/sentinela, B-8, B-7. Os 2 de M-7 (sessão de quem clicou, concorrência) já passavam: faltavam e agora cobrem o comportamento.
+   × M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > login no meio (desafio do código aberto antes) é recusado depois do 'Encerrar todas' 741ms
+   × M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > o mesmo navegador volta como APARELHO NOVO depois do 'Encerrar todas' 668ms
+   × M-4 — 'Encerrar todas' é uma barreira: desafios abertos e aparelhos conhecidos > por pessoa: trocar a própria senha também recusa o login no meio daquela pessoa 802ms
+   ✓ M-7 — sessão de quem clicou e concorrência > pelo painel, a sessão do PRÓPRIO administrador que clicou também cai 741ms
+   ✓ M-7 — sessão de quem clicou e concorrência > dois 'Encerrar todas' ao mesmo tempo: cada sessão encerrada uma vez, as duas ações auditadas 1234ms
+   × resumo da auditoria (M-1, M-2, M-3, B-1, B-8) > M-1: com o escritor real, o resumo diz QUAL campo da Empresa mudou 195ms
+   × resumo da auditoria (M-1, M-2, M-3, B-1, B-8) > M-2: mudar um preço (escritor real) aparece no grupo de preços — não some do resumo 135ms
+   × resumo da auditoria (M-1, M-2, M-3, B-1, B-8) > M-3: 100 logins errados não escondem a criação de um usuário nas últimas ocorrências (por grupo) 207ms
+   × resumo da auditoria (M-1, M-2, M-3, B-1, B-8) > B-1 e sentinela: nome com caracteres de controle sai limpo; segredo em before/after/userAgent nunca aparece 367ms
+   × resumo da auditoria (M-1, M-2, M-3, B-1, B-8) > B-8: ação do sistema mostra POR QUEM foi feita (o 'quem — motivo' gravado) 33ms
+   × B-7 — datas do comando > aceita --horas, --desde/--ate e --limite; recusa data inexistente, fim antes do início e --horas junto de --desde 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { kind: 'session', …(5) } to match object { kind: 'error', …(1) }
+AssertionError: expected { kind: 'session', …(5) } to match object { kind: 'session', newDevice: true }
+AssertionError: expected { kind: 'session', …(5) } to match object { kind: 'error', …(1) }
+AssertionError: expected null to be 'campo: store.whatsapp_number' // Object.is equality
+AssertionError: expected undefined to be true // Object.is equality
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected 'Auditoria de segurança — de 05/11/202…' not to match /[\u0000-\u0008\u000b-\u001f\u007f-\u0…/
+AssertionError: expected 'sistema' to be 'sistema (por: Eduardo (dono) — alerta)' // Object.is equality
+TypeError: parseAuditPeriod is not a function
+      Tests  9 failed | 2 passed (11)
+=== exit 1 tests/db/emergency-review.test.ts
+   ✓ derrubar TODAS as sessões do painel > no servidor: encerra as sessões abertas de todas as pessoas (inclusive pendentes), audita como sistema com quem fez e quantas 403ms
+   ✓ derrubar TODAS as sessões do painel > pelo painel: só administrador (users.write); encerra também a sessão de quem clicou; audita com o usuário 317ms
+   × resumo da auditoria de segurança > conta por ação dentro do período, só ações de segurança; fora do período e operação comum ficam de fora 69ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'Entradas no painel', …(3) ] to deeply equal [ 'Entradas no painel', …(4) ]
+      Tests  1 failed | 6 passed (7)
+=== exit 1 tests/db/emergency-commands.test.ts

@@ -21,7 +21,7 @@ export default async function ActivateMfaPage() {
     return (
       <Card className="p-6">
         <h1 className="text-lg font-semibold">A verificação em duas etapas já está ativa</h1>
-        <p className="mt-2 text-sm text-ad-muted">Para usar outro celular, vá em <Link href="/admin/seguranca" className="underline underline-offset-2">Segurança</Link> e escolha “Trocar de celular”.</p>
+        <p className="mt-2 text-sm text-ad-muted">Para usar outro celular, vá em <Link href="/admin/seguranca" className="ui-link">Segurança</Link> e escolha “Trocar de celular”.</p>
       </Card>
     );
   }

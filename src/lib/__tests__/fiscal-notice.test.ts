@@ -4,6 +4,7 @@
  * Ver docs/03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md.
  */
 import { describe, expect, it } from "vitest";
+import { env } from "@config/env";
 import { fiscalNotice } from "../fiscal-notice";
 import { orderEmailBody } from "@/modules/notifications/notifications.service";
 
@@ -30,11 +31,13 @@ describe("aviso de nota fiscal sob pedido", () => {
   });
 
   it("e-mail \"Pedido recebido\" traz a linha (texto e HTML); os outros avisos do pedido não", () => {
-    const placed = orderEmailBody("order_placed", order, { whatsappUrl: WA, supportUrl: SUPPORT });
+    // os endereços do e-mail são do PRÓPRIO site (o layout descarta link de fora): a página de Atendimento vem do site configurado
+    const SITE_SUPPORT = `${env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/institucional/contato`;
+    const placed = orderEmailBody("order_placed", order, { whatsappUrl: WA, supportUrl: SITE_SUPPORT });
     expect(placed.text).toContain("Nota fiscal: emitimos quando você solicitar.");
     expect(placed.text).toContain(WA);
-    expect(placed.html).toContain(`<a href="${WA}">`);
-    expect(placed.html).toContain(`<a href="${SUPPORT}">`);
+    expect(placed.html).toMatch(new RegExp(`<a [^>]*href="${WA}"[^>]*>WhatsApp</a>`));
+    expect(placed.html).toMatch(new RegExp(`<a [^>]*href="${SITE_SUPPORT}"[^>]*>página de Atendimento</a>`));
     for (const kind of ["payment_approved", "order_shipped", "order_delivered", "order_cancelled", "order_refunded"] as const) {
       const b = orderEmailBody(kind, order, { whatsappUrl: WA, supportUrl: SUPPORT });
       expect(b.text, kind).not.toContain("Nota fiscal");

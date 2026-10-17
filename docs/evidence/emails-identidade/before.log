@@ -1,0 +1,101 @@
+# ANTES da implementação (15/10/2026): os testes novos/ajustados falham no código atual
+
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/email-layout.test.ts
+
+ ❯ src/modules/notifications/__tests__/email-layout.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/notifications/__tests__/email-layout.test.ts [ src/modules/notifications/__tests__/email-layout.test.ts ]
+Error: Failed to load url ../email-layout (resolved id: ../email-layout) in <repo>/src/modules/notifications/__tests__/email-layout.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@_37rcji7xd3oaazympp4vkrxape/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:21:19
+   Duration  1.46s (transform 127ms, setup 60ms, collect 0ms, tests 0ms, environment 1ms, prepare 376ms)
+
+
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/notifications/__tests__/email-brand-catalog.test.ts
+
+ ❯ src/modules/notifications/__tests__/email-brand-catalog.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts [ src/modules/notifications/__tests__/email-brand-catalog.test.ts ]
+Error: Failed to load url ../email-layout (resolved id: ../email-layout) in <repo>/src/modules/notifications/__tests__/email-brand-catalog.test.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@5.4.21_@_37rcji7xd3oaazympp4vkrxape/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  20:21:24
+   Duration  1.18s (transform 317ms, setup 79ms, collect 0ms, tests 0ms, environment 1ms, prepare 227ms)
+
+
+=== src/modules/notifications/__tests__/templates.test.ts ===
+ FAIL  src/modules/notifications/__tests__/templates.test.ts > templates transacionais > tudo escapado; texto simples + HTML só com a imagem da marca; link da conta (só do próprio site)
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/modules/notifications/__tests__/templates.test.ts:16:43
+     14|     expect(e.html).toContain(`${site}/a?b=1&amp;c=2`);
+     15|     expect(e.html).not.toMatch(/<script/);
+     16|     expect(e.html.match(/<img\b/g) ?? []).toHaveLength(1);            …
+       |                                           ^
+     17|     expect(e.text).toContain(`Ver: ${site}/a?b=1&c=2`);
+     18|     expect(escapeHtml(`'"<>&`)).toBe("&#39;&quot;&lt;&gt;&amp;");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/notifications/__tests__/templates.test.ts > templates transacionais > identidade da marca na API antiga (renderEmail sem marca explícita): faixa RGB, escuro, 600 px, versão texto
+AssertionError: #ff4a5a: expected '<!doctype html><html lang="pt-BR"><bo…' to contain '#ff4a5a'
+
+Expected: "#ff4a5a"
+Received: "<!doctype html><html lang="pt-BR"><body style="margin:0;padding:0;background:#f7f7f5"><div style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;color:#1f2328;line-height:1.5"><p style="font-size:18px;font-weight:bold;margin:0 0 16px">Título</p><p style="margin:0 0 12px">Olá</p><p style="margin:24px 0 0;font-size:12px;color:#5b616b">Infinity Technology — este é um aviso automático sobre o seu atendimento. Para responder, use a sua conta no site.</p></div></body></html>"
+
+ ❯ src/modules/notifications/__tests__/templates.test.ts:27:135
+     25|   it("identidade da marca na API antiga (renderEmail sem marca explíci…
+     26|     const e = renderEmail({ subject: "s", title: "Título", paragraphs:…
+     27|     for (const c of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-s…
+       |                                                                                                                                       ^
+     28|     expect(e.text).toContain("Título");
+     29|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  20:21:30
+   Duration  5.78s (transform 1.98s, setup 56ms, collect 4.49s, tests 24ms, environment 1ms, prepare 409ms)
+
+
+=== src/lib/__tests__/fiscal-notice.test.ts ===
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 58ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  20:21:41
+   Duration  6.58s (transform 2.23s, setup 105ms, collect 4.80s, tests 58ms, environment 1ms, prepare 626ms)
+

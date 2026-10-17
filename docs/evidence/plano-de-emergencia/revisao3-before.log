@@ -1,0 +1,223 @@
+# 3ª revisão do #72 — ANTES (código em 365832a = d87e134 + #69 e5ea0c8): 10 falham pelo motivo de cada achado; os 3 do M-3 são cobertura de defesas que já existem (passam antes e depois). Banco _test do Arquiteto; um arquivo por vez.
+=== tests/db/emergency-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ tests/db/emergency-review3.test.ts (13 tests | 10 failed) 7343ms
+   × A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-restore-owner: R desativado (não entra, sessão caiu), dono ativo e administrador com senha provisória e 2FA zerado — numa transação 553ms
+     → ops.serverRestoreOwner is not a function
+   × A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > R redefine a senha do dono INATIVO no meio da receita: a senha que R viu não vale; a receita termina com o dono no controle 668ms
+     → ops.serverRestoreOwner is not a function
+   × A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-deactivate desativa também o ÚLTIMO administrador ativo (é a saída de recuperação) e avisa 633ms
+     → Este é o último administrador ativo e não pode ser desativado. Reative o dono antes.
+   × M-1 — achar a conta pelo servidor > lista de usuários (só leitura): e-mail, papéis, ativo, 2FA e quem criou 138ms
+     → ops.serverListUsers is not a function
+   × M-1 — achar a conta pelo servidor > tentativa errada de código e bloqueio mostram a conta cuja senha foi usada 459ms
+     → the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+   ✓ M-3 — as três comparações com a hora da troca de senha (cobertura) > desafio aberto ANTES da troca: o código certo é recusado 375ms
+   × M-4 — o resumo não é enterrável: últimas POR AÇÃO e --acao > 20 logins certos depois de um 'aparelho novo' e 20 logins errados depois de um bloqueio não escondem os sinais raros 56ms
+     → expected [ 'auth.login.success', …(19) ] to deeply equal ArrayContaining{…}
+   × M-4 — o resumo não é enterrável: últimas POR AÇÃO e --acao > --acao: só aquela ação (o comando aceita a opção) 2ms
+     → expected { Object (error) } to match object { action: 'user.created' }
+(1 matching property omitted from actual)
+   × B-1, B-5, B-6 > B-1: conta desativada durante o 1º passo (sem 2FA) não ganha sessão — nem depois de reativada 125ms
+     → expected { …(2) } to be null
+   × B-1, B-5, B-6 > B-5: termSafe tira também U+061C, U+2060–2064, U+00AD e U+180E 1ms
+     → expected true to be false // Object.is equality
+   × B-1, B-5, B-6 > B-6: conversa iniciada pela loja, exceção de pagamento resolvida, produto alterado e pedido cancelado aparecem no resumo 27ms
+     → support.case.started_by_staff: expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-restore-owner: R desativado (não entra, sessão caiu), dono ativo e administrador com senha provisória e 2FA zerado — numa transação
+TypeError: ops.serverRestoreOwner is not a function
+ ❯ tests/db/emergency-review3.test.ts:83:27
+     81|   it("ops:admin-restore-owner: R desativado (não entra, sessão caiu), …
+     82|     const { dono, r } = await takenOver();
+     83|     const out = await ops.serverRestoreOwner(dono.email, "Eduardo (don…
+       |                           ^
+     84|     expect(out.deactivated).toContain(r.email);
+     85|     const d = await db.user.findUniqueOrThrow({ where: { id: dono.id }…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > R redefine a senha do dono INATIVO no meio da receita: a senha que R viu não vale; a receita termina com o dono no controle
+TypeError: ops.serverRestoreOwner is not a function
+ ❯ tests/db/emergency-review3.test.ts:108:27
+    106|     const rUser = (await loadSessionUser(r.id))!;
+    107|     const visto = (await Users.resetUserPassword(rUser, dono.id)).temp…
+    108|     const out = await ops.serverRestoreOwner(dono.email, "Eduardo (don…
+       |                           ^
+    109|     resetAdminLoginLimitsForTests(null, dono.email);
+    110|     expect(await beginAdminLogin({ email: dono.email, password: visto …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja > ops:admin-deactivate desativa também o ÚLTIMO administrador ativo (é a saída de recuperação) e avisa
+DomainError: Este é o último administrador ativo e não pode ser desativado. Reative o dono antes.
+ ❯ Module.serverSetUserActive src/modules/users/users.service.ts:139:11
+    137|   if (!target) throw new NotFoundError("Usuário");
+    138|   if (!active && target.roles.some((r) => r.role.code === "admin") && …
+    139|     throw new ConflictError("Este é o último administrador ativo e não…
+       |           ^
+    140|   await db.$transaction(async (tx) => {
+    141|     await tx.user.update({ where: { id: target.id }, data: { isActive:…
+ ❯ tests/db/emergency-review3.test.ts:118:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > M-1 — achar a conta pelo servidor > lista de usuários (só leitura): e-mail, papéis, ativo, 2FA e quem criou
+TypeError: ops.serverListUsers is not a function
+ ❯ tests/db/emergency-review3.test.ts:130:28
+    128|     const criadorUser = (await loadSessionUser(criador.id))!;
+    129|     const { userId } = await Users.createUser(criadorUser, { name: "Co…
+    130|     const rows = await ops.serverListUsers() as { email: string; roles…
+       |                            ^
+    131|     const nova = rows.find((x) => x.email === "nova.emerg3@exemplo.com…
+    132|     expect(nova).toMatchObject({ roles: ["admin"], isActive: true, mfa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > M-1 — achar a conta pelo servidor > tentativa errada de código e bloqueio mostram a conta cuja senha foi usada
+AssertionError: the given combination of arguments (null and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+ ❯ tests/db/emergency-review3.test.ts:149:90
+    147|     await completeAdminLogin(b.challengeToken, "000000", ctx, null, ne…
+    148|     const s = await Audit.securityAuditSummary({ since: new Date(Date.…
+    149|     expect(s.recent.find((x) => x.action === "auth.login.second_factor…
+       |                                                                                          ^
+    150|   });
+    151| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > M-4 — o resumo não é enterrável: últimas POR AÇÃO e --acao > 20 logins certos depois de um 'aparelho novo' e 20 logins errados depois de um bloqueio não escondem os sinais raros
+AssertionError: expected [ 'auth.login.success', …(19) ] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   "auth.login.new_device",
+-   "auth.mfa.locked",
++ Array [
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.success",
++   "auth.login.failed",
++   "auth.login.failed",
++   "auth.login.success",
+  ]
+
+ ❯ tests/db/emergency-review3.test.ts:189:43
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > M-4 — o resumo não é enterrável: últimas POR AÇÃO e --acao > --acao: só aquela ação (o comando aceita a opção)
+AssertionError: expected { Object (error) } to match object { action: 'user.created' }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "action": "user.created",
++   "error": "Opção desconhecida ou sem valor: --acao (use --horas, --desde, --ate, --limite).",
+  }
+
+ ❯ tests/db/emergency-review3.test.ts:193:15
+    191|   it("--acao: só aquela ação (o comando aceita a opção)", async () => {
+    192|     const p = Audit.parseAuditPeriod(["--acao", "user.created", "--hor…
+    193|     expect(p).toMatchObject({ action: "user.created" });
+       |               ^
+    194|     const s = await Audit.securityAuditSummary({ since: new Date(Date.…
+    195|     expect(s.recent.length).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > B-1, B-5, B-6 > B-1: conta desativada durante o 1º passo (sem 2FA) não ganha sessão — nem depois de reativada
+AssertionError: expected { …(2) } to be null
+
+- Expected: 
+null
+
++ Received: 
+Object {
+  "sessionId": "5491dcff-19ff-44c1-9b0d-bd5477e6444b",
+  "userId": "8fa7bd37-ee64-44b7-9dec-37249e4f3615",
+}
+
+ ❯ tests/db/emergency-review3.test.ts:207:74
+    205|     const b = await beginAdminLogin({ email: p.email, password: SENHA …
+    206|     await db.user.update({ where: { id: p.id }, data: { isActive: true…
+    207|     if (b.kind === "session") expect(await consumeLoginTicket(b.ticket…
+       |                                                                          ^
+    208|     else expect(b).toMatchObject({ kind: "error" });
+    209|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > B-1, B-5, B-6 > B-5: termSafe tira também U+061C, U+2060–2064, U+00AD e U+180E
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/emergency-review3.test.ts:213:110
+    211|     const sujo = `Edu${String.fromCharCode(0x061c)}ardo${String.fromCh…
+    212|     const limpo = Audit.termSafe(sujo);
+    213|     for (const c of [0x061c, 0x2060, 0x2064, 0x00ad, 0x180e]) expect(l…
+       |                                                                                                              ^
+    214|   });
+    215|   it("B-6: conversa iniciada pela loja, exceção de pagamento resolvida…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/db/emergency-review3.test.ts > B-1, B-5, B-6 > B-6: conversa iniciada pela loja, exceção de pagamento resolvida, produto alterado e pedido cancelado aparecem no resumo
+AssertionError: support.case.started_by_staff: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/emergency-review3.test.ts:222:55
+    220|     const s = await Audit.securityAuditSummary({ since: t0 });
+    221|     const contadas = new Set(s.groups.flatMap((g) => g.items.map((i) =…
+    222|     for (const a of acoes) expect(contadas.has(a), a).toBe(true);
+       |                                                       ^
+    223|   });
+    224| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 3 passed (13)
+   Start at  01:20:13
+   Duration  11.86s (transform 1.30s, setup 48ms, collect 3.72s, tests 7.34s, environment 0ms, prepare 259ms)
+
+=== exit 1 tests/db/emergency-review3.test.ts
+=== DONE
