@@ -8,3 +8,14 @@ import { Prisma } from "@/generated/prisma/client";
  * `alias` = prefixo da view na consulta (por exemplo, "l."); é sempre uma constante do código, nunca entrada de usuário.
  */
 export const productRevenueSql = (alias = "") => Prisma.raw(`(${alias}items_revenue_cents - ${alias}discount_cents - ${alias}refunded_cents)`);
+
+/**
+ * Colunas de dinheiro de `v_sale_lines_profit` conforme o filtro (§10 e §11): com filtro de PRODUTO ou CATEGORIA, a receita do
+ * produto (sem frete), frete pago 0 e lucro sem o frete pago — o mesmo número do card do produto e de `moneyByProduct`; sem filtro,
+ * o resultado da loja (com o frete), direto da view. Usadas pelos indicadores (`totals`), pelo detalhe (`getMetricDrill`) e pelo
+ * gráfico da Visão Geral (`series`), para os três somarem o mesmo.
+ */
+export const saleMoneyCols = (produto?: string, categoria?: string) => (produto || categoria
+  ? { revenue: productRevenueSql(), shipping: Prisma.raw("0"),
+      profit: Prisma.sql`(${productRevenueSql()} - cost_cents - channel_fee_cents - gateway_fee_cents - tax_cents)` }
+  : { revenue: Prisma.raw("revenue_cents"), shipping: Prisma.raw("shipping_cost_cents"), profit: Prisma.raw("profit_cents") });

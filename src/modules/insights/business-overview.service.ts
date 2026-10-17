@@ -9,6 +9,7 @@
  */
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { saleMoneyCols } from "@/modules/finance/product-revenue";
 import { hasPermission, type SessionUser } from "@/modules/auth/rbac";
 import { analyticsInput, funnelFor, productStats, type AnalyticsInput } from "@/modules/analytics/analytics.service";
 import { getInsights } from "./engine.service";
@@ -27,10 +28,13 @@ function bucketOf(days: number): Bucket { return days <= 62 ? "day" : days <= 20
 /** Série do período, com TODOS os buckets (zeros explícitos — um dia sem venda é um dado, não um buraco). */
 async function series(r: Range, f: AnalyticsInput, bucket: Bucket, withProfit: boolean): Promise<SeriesPoint[]> {
   const trunc = bucket === "day" ? "day" : bucket === "week" ? "week" : "month";
+  // conferência final do PR #77 (N-1): com filtro de produto/categoria, o gráfico soma o mesmo que o card (receita do produto, sem
+  // o frete; lucro sem o frete pago) — `saleMoneyCols`, a fonte dos indicadores; sem filtro, o resultado da loja, como antes
+  const c = saleMoneyCols(f.produto, f.categoria);
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
-    SELECT date_trunc(${trunc}, ordered_at AT TIME ZONE 'America/Sao_Paulo')::date AS b, COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(revenue_cents),0) AS revenue,
-           SUM(profit_cents) AS profit, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
-           COALESCE(SUM(revenue_cents) FILTER (WHERE channel_code = 'site'),0) AS site, COALESCE(SUM(revenue_cents) FILTER (WHERE channel_code <> 'site'),0) AS ml
+    SELECT date_trunc(${trunc}, ordered_at AT TIME ZONE 'America/Sao_Paulo')::date AS b, COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(${c.revenue}),0) AS revenue,
+           SUM(${c.profit}) AS profit, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing,
+           COALESCE(SUM(${c.revenue}) FILTER (WHERE channel_code = 'site'),0) AS site, COALESCE(SUM(${c.revenue}) FILTER (WHERE channel_code <> 'site'),0) AS ml
     FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
       ${f.canal !== "all" ? Prisma.sql`AND channel_code = ${f.canal}` : Prisma.empty}
       ${f.produto ? Prisma.sql`AND product_id = ${f.produto}::uuid` : Prisma.empty}

@@ -15,7 +15,7 @@ import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { productRevenueSql } from "@/modules/finance/product-revenue";
+import { productRevenueSql, saleMoneyCols } from "@/modules/finance/product-revenue";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { civilDayBounds } from "@/lib/dates";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -94,10 +94,10 @@ type Totals = { revenueCents: number; costCents: number | null; feesCents: numbe
 export async function periodTotals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> { return totals(r, canal, produto, categoria); }
 /**
  * Revisão do PR #77 (M1): com filtro de PRODUTO ou CATEGORIA, a receita é a do produto (itens, sem o frete) e o lucro não desconta o
- * frete pago — o mesmo número do card do produto e de `moneyByProduct`. Sem filtro, o resultado da loja (com o frete).
+ * frete pago — o mesmo número do card do produto e de `moneyByProduct`. Sem filtro, o resultado da loja (com o frete). Fonte única:
+ * `saleMoneyCols` (também usada pelo gráfico da Visão Geral — conferência final, N-1).
  */
-const moneyCols = (produto?: string, categoria?: string) => (produto || categoria
-  ? { revenue: productRevenueSql(), shipping: Prisma.raw("0") } : { revenue: Prisma.raw("revenue_cents"), shipping: Prisma.raw("shipping_cost_cents") });
+const moneyCols = saleMoneyCols;
 async function totals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> {
   const c = moneyCols(produto, categoria);
   const [row] = await db.$queryRaw<Record<string, unknown>[]>`
