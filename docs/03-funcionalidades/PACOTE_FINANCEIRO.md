@@ -213,3 +213,37 @@ Análises, Insights, IA e kit). Fragmento único: `src/modules/finance/product-r
 
 **Cenários de falha.** Linha sem custo: o lucro do dia fica "desconhecido" (nunca zero), como antes. Sem filtro: nada muda.
 **Impacto.** Só leitura (Visão Geral filtrada por produto ou categoria). **Rollback:** reverter o commit (sem migration).
+
+## 12. CI do `e7de363`: os rollbacks antigos do R-37/R-38 deixaram de rodar (desenho ANTES do código)
+
+**O que quebrou.** Os testes `r37-rollback`, `r38-legacy-rollback` e `r38-concurrency` ("SEM a 20261012") aplicam todas as
+migrations num banco descartável e rodam os rollbacks de dinheiro de `docs/rollback/` (15 → 14 → 13 → 12 → 11 → 10…). Com a
+20261028190000 aplicada, o rollback da 20261012 falha em `DROP FUNCTION payment_refunded_out`: as views novas usam essa função e
+`payment_refund_exposure` (A3: a mesma evidência do teto do R-38). Cada script roda numa transação só (`BEGIN … COMMIT`): a falha
+**não muda nada** no banco (fail-closed), mas a sequência documentada deixou de funcionar e a mensagem é a crua do Postgres.
+
+**Por que não copiar a conta para dentro das views (a opção preferida da coordenação).** Copiar as duas funções não tira a
+dependência: as views já leem direto `orders.settled_payment_id` (o pagamento que liquidou o pedido), que o rollback da 20261010
+derruba; e a conta copiada passaria a ler direto `payment_refunds.legacy_provider_refund_id` (derrubada pelo rollback da 20261011),
+`payment_refunds.provider_amount_cents` e a tabela `provider_refund_observations` (derrubadas pelo da 20261012) — o Postgres
+recusaria esses rollbacks do mesmo jeito. Sem essas colunas não há "estorno confirmado do pagamento que liquidou" — a regra que a
+revisão A3 exigiu. E a cópia criaria uma segunda fonte da "saída confirmada" (a regra do
+R-38 mudou em três migrations seguidas), que poderia divergir sem ninguém notar. Nenhuma das duas coisas é aceitável num cálculo
+de dinheiro.
+
+**Decisão: ordem de rollback, com recusa clara (sem CASCADE).** A regra que os scripts já seguem é "cada um recusa enquanto a
+migration seguinte que depende dele está aplicada". Vale também aqui:
+1. o rollback da 20261012 (o primeiro da sequência que derruba algo que as views leem) passa a **recusar**, sem mudar nada, enquanto
+   a 20261028190000 estiver aplicada: "reverta antes a migration 20261028190000_finance_net_revenue
+   (docs/rollback/20261028190000_finance_net_revenue.down.sql)". Os da 20261011 e 20261010 já exigem a 20261012 revertida antes;
+2. o cabeçalho dos rollbacks 15 e 12 e o §5 deste documento dizem a ordem: para descer o R-38 até a 20261012 ou antes, o rollback
+   do pacote financeiro vem **primeiro** (ele só troca as views pelas antigas; não apaga dado);
+3. os três testes passam a rodar o rollback da 20261028190000 antes da 20261012, como um operador faria, e o `r37-rollback` prova
+   antes a recusa nova: com a 20261028190000 aplicada, o rollback da 20261012 recusa com a mensagem clara e o banco fica igual.
+   **Nenhum `CASCADE`:** nenhuma view é apagada em silêncio.
+
+**Cenários de falha.** Operador roda a 20261012 com o pacote aplicado: recusa clara, nada muda (antes: recusa com a mensagem crua,
+nada mudava). Roda o pacote primeiro: as views voltam às da `main` e a sequência do R-38 segue como antes. Reaplicar tudo
+(`migrate deploy`): volta a 20261028190000 (provado no `r37-rollback`, que reaplica no fim).
+**Impacto.** Só scripts de rollback (`docs/rollback/`), comentários e testes; nenhuma migration muda, nenhuma view muda, nenhum
+dado muda. **Rollback deste item:** reverter o commit.
