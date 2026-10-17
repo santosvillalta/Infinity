@@ -280,3 +280,33 @@ B-2, B-3 (teto de desafios abertos), B-5, B-6, B-7 (`assertCanGrant` na redefini
 reautenticação deixa de depender do bloqueio do login. Tentativas de código de recuperação passam a ter teto por hora.
 
 **Rollback.** Só código: reverter volta ao `8baf75f`. Nenhuma migration nova; nenhum dado muda.
+
+## 13. 3ª revisão do PR #69 (head `e31c37d`) — o que muda (desenho ANTES do código)
+
+Revisão de 17/10 (comentário 6228285685): CORREÇÃO OBRIGATÓRIA por quatro MÉDIAS no próprio escopo (R3-1 a R3-4), nenhuma ALTA.
+Ordem: este desenho → testes que falham antes (`tests/db/admin-2fa-review3.test.ts`, `docs/evidence/admin-2fa/revisao3-before.log`:
+7 de 7 falham; a rajada fazia **200** argon2 e o desafio esgotado, 10) → código → depois.
+
+| Achado | Decisão |
+|---|---|
+| **R3-1** o teto de recuperação conferia antes e gravava depois, fora da trava: quem tem a senha gastava argon2 sem limite (rajada, desafio esgotado) | **R3-1 e R3-2 juntos:** o código de recuperação passa a ser guardado como **HMAC-SHA256 com o segredo do servidor** (`serverSecret()`, o mesmo dos códigos de acesso do cliente, com rótulo próprio `admin-recovery\|<pessoa>\|`), não mais argon2. O código tem 50 bits aleatórios: adivinhar pela tela é inviável (5 tentativas por desafio, e cada desafio pede a senha); um vazamento só do banco não basta (falta o segredo). A conferência vira **uma instrução** (`UPDATE … WHERE code_hash = HMAC AND used_at IS NULL`), **dentro** da transação e **depois** de gastar a tentativa do desafio (`attempts < 5`, já era a 1ª instrução): nenhum argon2 no 2º passo do login, nem em rajada, nem com o desafio esgotado. |
+| **R3-2** o teto "por pessoa" deixava quem tem só a senha trancar o dono fora do login | Sai o teto por pessoa (`recoveryPrecheck` e `recovery.maxFailuresPerHour`): o código de recuperação **certo sempre entra**, também com o código do aplicativo bloqueado (era o prometido no §6 e no §11, P-5). Erro de recuperação **não soma** no bloqueio do código do aplicativo; fica só na auditoria (`auth.mfa.recovery_failed`, que os alertas do #70 podem ler). O que limita palpite continua sendo o desafio: 5 tentativas, 5 min, e a senha para abrir outro. |
+| **R3-3** `quote.edit_sent` se contornava mandando o `quoteId` de outro orçamento | A decisão do código passa para **dentro da trava do orçamento**: `QuoteEditOpts.beforeEdit(status)` é chamado pelo serviço depois de travar o orçamento **do item** (o mesmo padrão do `beforeRefund`, N-5); a action passa a reautenticação por ele. E o item precisa ser do orçamento da tela (`quoteId`): de outro → "não encontrado". Fecha também o R3-8 (decisão fora da trava). |
+| **R3-4** `product.category` se contornava tirando o produto da loja | Mudar a categoria pede o código **em qualquer situação do produto** (operação rara): tirar da loja → mudar → publicar deixa de ser atalho. O texto da chave muda para "Mudar a categoria de um produto". |
+| R3-5 | Spec do E2E já corrigido em `e31c37d`; vale o CI verde no SHA final (o E2E inteiro). |
+| R3-6 | Os testes novos contam exato (nenhum argon2; exatamente 5 tentativas gastas; o dono entra). Os testes do N-4 que provavam o teto por pessoa passam a provar o contrário. |
+| R3-7, R3-9 a R3-12, B-1, B-13 | Registrados no `RISK_REGISTER` com dono e condição de fechamento (número reservado pela coordenação), não só aqui. |
+
+**Consequência nova (escrita no plano de emergência do #72):** girar o `AUTH_SECRET` passa a invalidar os códigos de recuperação
+(o HMAC deixa de conferir). Quem gira gera códigos novos em Segurança → "Gerar novos códigos" (pede o código do aplicativo). Sem o
+aplicativo e sem códigos válidos, a saída é o break-glass no servidor (§2), como antes. Em desenvolvimento sem `AUTH_SECRET`, a
+chave é do processo: reiniciar o servidor invalida os códigos de teste.
+
+**Impacto.** Login com código de recuperação fica mais barato e sempre possível com o código certo; nada muda para quem usa o
+aplicativo. Editar orçamento enviado e mudar categoria de produto em rascunho passam a pedir o código. Sem migration: a coluna
+`code_hash` continua texto; como o B1 ainda não está no `main`, não há código de recuperação em produção para converter (um banco
+de teste que já tinha códigos em argon2 precisa gerar novos).
+
+**Rollback.** Só código: reverter volta ao `e31c37d`. Atenção: os códigos gerados depois desta versão estão em HMAC e **não**
+conferem no código anterior (argon2) — quem gerou códigos nesse meio-tempo gera de novo depois do rollback (Segurança, com o código
+do aplicativo); quem perdeu o celular nesse intervalo usa o break-glass. Nenhum dado é apagado.
