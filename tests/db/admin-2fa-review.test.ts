@@ -136,7 +136,7 @@ describe("P-3 — ações de acesso pedem o código digitado AGORA; ativação p
     const vB = await enrollmentView(await sessionUser(b.userId, b.sessionId, t1), t1);
     expect(vA && vB && vA.secret !== vB.secret).toBe(true);
     const t2 = tick();
-    await expect(confirmMfaEnrollment(await sessionUser(a.userId, a.sessionId, t2), totpCode(vA!.secret, t2.getTime()), t2)).rejects.toThrow(/outra sessão|venceu|incorreto/i);
+    await expect(confirmMfaEnrollment(await sessionUser(a.userId, a.sessionId, t2), totpCode(vA!.secret, t2.getTime()), t2)).rejects.toThrow(/outra sessão/i);   // 2ª revisão do #69, N-8: a trava da confirmação
   });
 });
 

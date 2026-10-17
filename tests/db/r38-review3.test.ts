@@ -18,6 +18,8 @@ import { reconcilePendingRefunds, reconcileRefund, reconcileRefundsForPayment, r
 import { changeOrderStatus, registerShipment, REFUND_FULFILLMENT_BLOCK } from "@/modules/orders/orders.service";
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 let fake: RefundMP;
 const k = () => randomUUID();
@@ -232,7 +234,7 @@ describe("não regressão — cancelamento por composição continua convergindo
     const o = await paidOrder("comp3");
     fake.panel(o.ext, 4_000);
     const req = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: o.customerId, type: "cancel", status: "approved", reason: "changed_mind" } });
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).toMatchObject({ refund: { status: "succeeded", amountCents: 6_000 } });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).toMatchObject({ refund: { status: "succeeded", amountCents: 6_000 } });
     expect(await payment(o.paymentId)).toMatchObject({ status: "refunded" });
     expect(await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).toMatchObject({ status: "completed" });
     expect(fake.posts).toBe(1);

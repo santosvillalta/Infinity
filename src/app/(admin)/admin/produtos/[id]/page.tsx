@@ -120,6 +120,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
         </div>
+        {/* 2ª revisão do #69 (N-3): produto PUBLICADO — trocar a categoria pede o código (a promoção da categoria vale na hora) */}
+        {canWrite && p.status === "active" && <div className="grid gap-2 md:col-span-2"><ImpactPanel action="product.category" compact /><StepUpField stepUp={su} id="su-produto-categoria" /><p className="text-xs text-ad-muted">Só pede o código se a categoria mudar.</p></div>}
         {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar informações</Button> <span className="ml-2 text-xs text-slate-500">Pode salvar incompleto: o produto só é publicado quando o checklist estiver completo.</span></div>}
       </form>
     </Section>}
@@ -232,12 +234,13 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
       <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (
         <li key={b.componentProductId} className="flex items-center gap-2 border-b border-slate-100 py-1 dark:border-slate-800">
           <span>{b.quantity} × {b.component.name} <span className="font-mono text-xs text-slate-500">{b.component.sku}</span></span>
-          {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
+          {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto flex items-center gap-1"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><StepUpField stepUp={su} id={`su-kit-${b.componentProductId}`} compact /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
         </li>))}</ul>
       {canWrite && <div className="mb-3"><ImpactPanel action="bundle.change" compact /></div>}
       {canWrite && <form action={A.addBundleComponentAction} className="flex flex-wrap items-end gap-2"><H />
         <FieldLabel label="Peça"><Select name="componentProductId" required defaultValue=""><option value="" disabled>Escolha…</option>{comps.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.sku})</option>)}</Select></FieldLabel>
         <FieldLabel label="Quantidade no kit"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
+        <StepUpField stepUp={su} id="su-kit-novo" compact />
         <Button type="submit" variant="secondary">Adicionar ao kit</Button></form>}
     </Section>}
   </>);

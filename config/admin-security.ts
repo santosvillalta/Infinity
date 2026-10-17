@@ -18,7 +18,8 @@ export const adminSecurity = {
   enrollment: { pendingMinutes: 15 },
   /** bloqueio progressivo do 2º fator: a cada N erros seguidos, base × 2^(bloco−1), com teto */
   lock: { everyFailures: 5, baseMinutes: 15, maxHours: 24 },
-  recovery: { count: 10 },
+  /** códigos de recuperação; tentativas ERRADAS com o formato deles: teto por hora por pessoa, antes de qualquer argon2 (2ª revisão do #69, N-4) */
+  recovery: { count: 10, maxFailuresPerHour: 5 },
   device: { cookieDays: 365 },
   cookies: { challenge: "adm_2fa", device: "adm_device" },
 } as const;

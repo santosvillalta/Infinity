@@ -70,7 +70,9 @@ test("orçamento: cliente → admin → cliente → admin, com relatos por item 
   await expect(msg).toContainText("O que está acontecendo: metade apagou depois da chuva");
   await expect(msg).toContainText("Condições informadas: CI danificado");
   await expect(msg).toContainText("Relato não é diagnóstico");
-  await expect(a.getByText(email)).toBeVisible();
+  // o e-mail aparece DUAS vezes de propósito: nos dados do cliente e no bloco "Falar com o cliente" (#62), que diz para onde vai o aviso
+  await expect(a.getByRole("definition").filter({ hasText: email })).toBeVisible();
+  await expect(a.getByTestId("conversa-destino")).toContainText(email);
   const itens = a.locator("li").filter({ has: a.getByRole("button", { name: "Salvar item" }) });
   await expect(itens).toHaveCount(2);
   // precifica, define validade, analisa e envia (cada ação com o estado visto)

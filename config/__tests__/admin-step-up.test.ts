@@ -36,10 +36,11 @@ describe("reautenticação nas ações críticas", () => {
   it("as chaves com reautenticação são exatamente as do documento", () => {
     expect(STEP_UP_KEYS).toEqual([
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.revoke_all_sessions", "access.roles", "access.user_create",
-      "cancellation.refund", "customer.unlock_codes",
+      "bundle.change", "cancellation.refund", "category.change", "customer.unlock_codes",   // 2ª revisão do #69, N-3: kit e categoria
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
+      "product.category",                                                                    // N-3: categoria de produto publicado
       "promotion.publish", "promotion.resume", "promotion.update_live",
-      "quote.convert", "quote.send", "quote.send_offline",                                   // P-2
+      "quote.convert", "quote.edit_sent", "quote.send", "quote.send_offline",                // P-2; N-3: orçamento já enviado
       "refund.confirm_manual", "refund.execute", "refund.return",
       "shipping.free_above", "shipping.origin", "shipping.table",                            // P-2 e P-11
       "store.company", "store.policy",                                                       // P-11
@@ -48,11 +49,12 @@ describe("reautenticação nas ações críticas", () => {
 
   it("as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança)", () => {
     expect(stepUpActions().map((a) => a.id).sort()).toEqual([
-      "atendimento/codigos/unlockCodesAction", "empresa/saveCompanyAction", "empresa/savePolicyAction",
+      "atendimento/codigos/unlockCodesAction", "categorias/updateCategoryAction", "empresa/saveCompanyAction", "empresa/savePolicyAction",
       "frete/addRuleAction", "frete/removeRuleAction", "frete/saveOriginAction", "frete/saveTableOptionsAction",
-      "orcamentos/convertAction", "orcamentos/statusAction",
+      "orcamentos/addItemAction", "orcamentos/convertAction", "orcamentos/removeItemAction", "orcamentos/statusAction", "orcamentos/termsAction", "orcamentos/updateItemAction",
       "pedidos/refundAction", "pos-venda/confirmManualRefundAction", "pos-venda/executeCancellationAction", "pos-venda/refundAction",
-      "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction", "produtos/setOfferPriceAction",
+      "precos/advancedPriceAction", "precos/quickPriceAction", "precos/tiersAction",
+      "produtos/addBundleComponentAction", "produtos/removeBundleComponentAction", "produtos/setOfferPriceAction", "produtos/updateProductAction",
       "promocoes/resumePromotionAction", "promocoes/savePromotionAction",
       "seguranca/regenerateRecoveryCodesAction", "seguranca/startMfaChangeAction",
       "usuarios/createUserAction", "usuarios/resetMfaAction", "usuarios/resetPasswordAction", "usuarios/revokeAllSessionsAction", "usuarios/setActiveAction", "usuarios/setRolesAction",
@@ -85,9 +87,10 @@ describe("reautenticação nas ações críticas", () => {
     for (const [id, motivo] of Object.entries(STEP_UP_NOT_FIRST)) expect(motivo.length, id).toBeGreaterThan(20);
   });
 
-  it("chave financeira, de acesso, da loja ou de cliente SEM reautenticação tem o motivo escrito (`stepUpExempt`)", () => {
-    const semMotivo = Object.entries(ADMIN_ACTIONS as Record<string, { cls: string; stepUp?: true; stepUpExempt?: string }>)
-      .filter(([k, d]) => !d.stepUp && (d.cls === "financial" || /^(access|store|customer)\./.test(k)))
+  it("chave financeira, de acesso, da loja, de cliente ou COM EFEITO EM DINHEIRO sem reautenticação tem o motivo escrito (`stepUpExempt`)", () => {
+    // 2ª revisão do #69 (N-3): também pelo EFEITO — `money` diferente de "Nenhum…" (o kit e a categoria mudavam o preço sem código)
+    const semMotivo = Object.entries(ADMIN_ACTIONS as Record<string, { cls: string; money: string; stepUp?: true; stepUpExempt?: string }>)
+      .filter(([k, d]) => !d.stepUp && (d.cls === "financial" || /^(access|store|customer)\./.test(k) || !/^nenhum/i.test(d.money.trim())))
       .filter(([, d]) => !d.stepUpExempt || d.stepUpExempt.trim().length < 15)
       .map(([k]) => k);
     expect(semMotivo, "chaves sensíveis sem `stepUp` e sem `stepUpExempt`").toEqual([]);

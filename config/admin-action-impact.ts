@@ -50,16 +50,16 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   // revisão do #59 (B9): grava eventos e avança o envio/devolução — não é "só consulta" (usada no pedido e no pós-venda)
   "pos-venda/refreshTrackingAction": ["tracking.refresh"],
   // ---------------------------------------------------------------- orçamentos
-  "orcamentos/addItemAction": ["quote.edit"],
-  "orcamentos/updateItemAction": ["quote.edit"],
-  "orcamentos/removeItemAction": ["quote.edit"],
-  "orcamentos/termsAction": ["quote.edit", "quote.edit_accepted"],
+  "orcamentos/addItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/updateItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/removeItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/termsAction": ["quote.edit", "quote.edit_accepted", "quote.edit_sent"],
   "orcamentos/statusAction": ["quote.start", "quote.send", "quote.send_offline", "quote.reject", "quote.expire", "quote.reopen", "quote.reject_accepted", "quote.expire_accepted"],
   "orcamentos/convertAction": ["quote.convert"],
   "link:orcamentos/avisar-whatsapp": ["quote.whatsapp"],
   // ---------------------------------------------------------------- catálogo, preço, estoque e custo
   "produtos/createProductAction": { fora: "Produto novo nasce como rascunho: não aparece na loja até ser publicado (com painel)." },
-  "produtos/updateProductAction": ["product.edit_live"],
+  "produtos/updateProductAction": ["product.edit_live", "product.category"],
   "produtos/setStatusAction": ["product.publish", "product.unpublish", "product.archive"],
   "produtos/quickProductAction": ["product.publish", "product.unpublish"],
   "produtos/addOfferAction": ["offer.add"],
@@ -127,6 +127,8 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "atendimento/escalateAction": ["support.escalate"],
   "atendimento/removeEscalationAction": ["support.deescalate"],
   "atendimento/resendEmailAction": ["support.resend_email"],
+  // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md): bloco único nas telas do orçamento e do pedido
+  "atendimento/staffConversationAction": ["support.staff_message"],
   // ---------------------------------------------------------------- importação, integração, busca, atenção e IA
   "importacao/previewAction": PREVIA,
   "importacao/applyAction": ["import.apply"],

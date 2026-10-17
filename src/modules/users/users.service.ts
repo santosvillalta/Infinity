@@ -164,7 +164,8 @@ export async function changeOwnPassword(identity: Pick<SessionUser, "id">, raw: 
   if (i.newPassword !== i.confirmPassword) throw new ValidationError("A confirmação não é igual à nova senha.", "confirmPassword");
   if (await verify(u.passwordHash, i.newPassword).catch(() => false)) throw new ValidationError("A nova senha precisa ser diferente da atual.", "newPassword");
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: u.id }, data: { passwordHash: await hash(i.newPassword), mustChangePassword: false, passwordChangedAt: new Date() } });
+    // 2ª revisão do #69 (N-2): a senha nova zera também o bloqueio do código (quem errou códigos com a senha antiga não tranca a pessoa)
+    await tx.user.update({ where: { id: u.id }, data: { passwordHash: await hash(i.newPassword), mustChangePassword: false, passwordChangedAt: new Date(), mfaFailedCount: 0, mfaLockedUntil: null } });
     await revokeUserSessions(u.id, "password_changed", { tx });
     await audit({ actorType: "user", actorId: u.id, action: "user.password.changed", entityType: "user", entityId: u.id, after: { wasTemporary: u.mustChangePassword } }, tx);
   });

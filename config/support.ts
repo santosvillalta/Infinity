@@ -99,7 +99,8 @@ export const supportPriority = {
 } as const;
 
 /** De onde o atendimento foi aberto (métrica futura: volume por contexto). */
-export const SUPPORT_ORIGINS = ["account", "order", "return"] as const;
+/** "staff" = iniciada pela LOJA ("Falar com o cliente"); as outras, abertas pelo cliente. */
+export const SUPPORT_ORIGINS = ["account", "order", "return", "staff"] as const;
 export type SupportOrigin = (typeof SUPPORT_ORIGINS)[number];
 
 export const supportConfig = {
@@ -137,4 +138,18 @@ export const supportConfig = {
   snippetMax: 90,
   /** Retry de e-mail: tentativas e espera mínima entre elas. */
   emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25 },
+  /**
+   * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente
+   * não vê nem responde, no máximo um aviso por e-mail a cada `noticeGapHours` por conversa.
+   */
+  staffConversation: {
+    noticeGapHours: 12,
+    /**
+     * M-3 da revisão do PR #62 ("golpe em nome da Infinity"): a equipe pode INICIAR contato, e o texto aparece numa página legítima.
+     * Freios contados no BANCO (valem entre processos e reinícios), em 24 h corridas, além do limite em memória por pessoa:
+     * conversas NOVAS por pessoa e da loja toda, e mensagens da equipe por conversa. Recusa = motivo na tela + auditoria
+     * (`support.staff_conversation.limit_reached`). Valores para uma loja pequena; subir é decisão do dono.
+     */
+    limits: { newPerUserDay: 30, newGlobalDay: 100, staffMessagesPerCaseDay: 20 },
+  },
 } as const;

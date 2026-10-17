@@ -18,6 +18,9 @@
  * própria (ex.: `after_sales.decide.approved`). Toda server action do painel está classificada em `admin-action-impact.ts`.
  */
 import type { Permission } from "./roles";
+import { supportConfig } from "./support";
+
+const STAFF_LIMITS = supportConfig.staffConversation.limits;
 
 /** `record`/`none` (painel de impacto, 11/10): só CONSULTA ou REGISTRO — nada muda para cliente, operação ou dinheiro por este botão;
  *  sem o destaque vermelho de "irreversível" (que fica para o que de fato não volta). */
@@ -59,13 +62,13 @@ export const ADMIN_ACTIONS = {
     risk: "Confira a prévia: margem, conflito com outras promoções e faixa por quantidade." },
   "promotion.update_live": { stepUp: true, label: "Alterar promoção publicada", cls: "financial", reversibility: "reversible_until", undo: "Volte a alterar (com nova prévia). Pedidos já feitos mantêm o preço pago.",
     customer: "O preço promocional muda na loja imediatamente (ou no início, se agendada).", operation: "Nenhuma.", money: "Receita por unidade muda nos produtos afetados.", permission: "products.write" },
-  "promotion.pause": { label: "Pausar promoção", cls: "sensitive", reversibility: "reversible", undo: "Reative com uma nova prévia de impacto.",
+  "promotion.pause": { stepUpExempt: "Volta o preço SEM desconto: não barateia nada (reativar pede o código).", label: "Pausar promoção", cls: "sensitive", reversibility: "reversible", undo: "Reative com uma nova prévia de impacto.",
     customer: "Volta o preço sem promoção imediatamente.", operation: "Nenhuma.", money: "Receita por unidade volta ao normal.", permission: "products.write" },
   "promotion.resume": { stepUp: true, label: "Reativar promoção", cls: "financial", reversibility: "reversible", undo: "Pause de novo quando quiser.",
     customer: "O preço promocional volta a valer imediatamente.", operation: "Nenhuma.", money: "Receita por unidade menor nos produtos afetados.", permission: "products.write" },
   // encerrar: irreversível no REGISTRO (o período e o desempenho medido ficam fechados, sem "reabrir" que misture
   // janelas); o efeito comercial se refaz duplicando — é uma escolha para manter as métricas limpas, não um efeito externo.
-  "promotion.end": { label: "Encerrar promoção agora", cls: "sensitive", reversibility: "irreversible", undo: "Não há como reabrir uma promoção encerrada: use “Duplicar” para criar outra igual.",
+  "promotion.end": { stepUpExempt: "Volta o preço SEM desconto: não barateia nada; encerrada não reabre.", label: "Encerrar promoção agora", cls: "sensitive", reversibility: "irreversible", undo: "Não há como reabrir uma promoção encerrada: use “Duplicar” para criar outra igual.",
     customer: "Volta o preço sem promoção imediatamente.", operation: "Nenhuma.", money: "Receita por unidade volta ao normal.", permission: "products.write" },
   "promotion.unschedule": { label: "Cancelar agendamento", cls: "safe_reversible", reversibility: "reversible", undo: "Ela volta a ser rascunho — publique de novo quando quiser.",
     customer: "Nada muda (ainda não tinha começado).", operation: "Nenhuma.", money: "Nenhum.", permission: "products.write" },
@@ -90,17 +93,21 @@ export const ADMIN_ACTIONS = {
   "product.edit_live": { label: "Salvar produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o valor anterior.",
     customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda.",
     money: "Nenhum direto.", permission: "products.write" },
+  // 2ª revisão do #69 (N-3): a promoção por categoria vale NA HORA para o produto — mudar a categoria de um produto publicado muda o preço dele
+  "product.category": { stepUp: true, label: "Mudar a categoria de um produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Volte à categoria anterior (pede o código de novo).",
+    customer: "O produto muda de lugar na navegação e passa a seguir as promoções da categoria nova na hora.", operation: "Nenhuma.",
+    money: "A promoção da categoria nova (se houver) passa a valer no preço deste produto.", permission: "products.write" },
   "offer.add": { label: "Nova opção de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Desative a opção.",
     customer: "Nada até ela ter preço na loja.", operation: "Nenhuma.", money: "Nenhum até ter preço.", permission: "products.write" },
   "offer.toggle": { label: "Desativar ou reativar opção de venda", cls: "sensitive", reversibility: "reversible", undo: "Reative (ou desative) de novo.",
     customer: "Desativada, a opção some da loja e carrinhos com ela avisam que não está disponível.", operation: "Pedidos já feitos seguem normalmente.", money: "Nenhum direto.", permission: "products.write" },
-  "bundle.change": { label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
+  "bundle.change": { stepUp: true, label: "Alterar composição do kit", cls: "sensitive", reversibility: "reversible", undo: "Volte a composição anterior.",
     customer: "A disponibilidade do kit passa a seguir as peças novas.", operation: "As próximas vendas do kit reservam e baixam as peças novas; pedidos já feitos não mudam.",
     money: "O custo do kit muda nos próximos pedidos.", permission: "products.write" },
-  "alias.change": { label: "Identificador externo (SKU de canal)", cls: "sensitive", reversibility: "reversible", undo: "Troque ou remova o identificador.",
+  "alias.change": { stepUpExempt: "Só muda a qual produto as próximas importações são atribuídas nos relatórios; não muda preço nem cobra.", label: "Identificador externo (SKU de canal)", cls: "sensitive", reversibility: "reversible", undo: "Troque ou remova o identificador.",
     customer: "Nada.", operation: "Muda a qual produto as próximas vendas importadas do Mercado Livre são atribuídas; importações já aplicadas não mudam.",
     money: "Os relatórios por produto das próximas importações seguem o vínculo novo.", permission: "products.write" },
-  "category.change": { label: "Alterar categoria", cls: "structural", reversibility: "reversible", undo: "Altere de novo.",
+  "category.change": { stepUp: true, label: "Alterar categoria", cls: "structural", reversibility: "reversible", undo: "Altere de novo.",
     customer: "Muda a navegação e os filtros da loja.", operation: "Nenhuma.", money: "Promoções por categoria passam a valer para os produtos da nova categoria.", permission: "products.write" },
   "category.delete": { label: "Excluir categoria", cls: "structural", reversibility: "irreversible", undo: "Não volta pelo painel: crie a categoria de novo. Só é aceito sem produtos e sem subcategorias.",
     customer: "A categoria some da navegação da loja.", operation: "Recusado se houver produtos ou subcategorias nela.", money: "Nenhum.", permission: "products.write" },
@@ -121,7 +128,7 @@ export const ADMIN_ACTIONS = {
     customer: "Na página do pedido e em Minha conta, a situação vira “Em preparação”. Não há e-mail.",
     operation: "O pedido passa a pedir o registro da expedição. Recusado com exceção de pagamento sem estoque, estorno não concluído ou cobrança em disputa ou que deixou de passar na conferência. Pedido de cancelamento em andamento não barra este passo (só o envio).",
     money: "Nenhum: o estoque já foi baixado quando o pagamento entrou.", permission: "orders.status" },
-  "order.shipment_save": { label: "Salvar expedição", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com os dados certos; o histórico guarda o anterior.",
+  "order.shipment_save": { stepUpExempt: "Grava o custo real do envio (dado interno da equipe); não muda o que o cliente paga.", label: "Salvar expedição", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com os dados certos; o histórico guarda o anterior.",
     customer: "Com código de rastreio, vê a transportadora e o código no pedido (envio “Postado”); sem código, “etiqueta criada”. Sem e-mail.",
     operation: "Grava transportadora, serviço, rastreio e o custo real do envio; com rastreio automático escolhido, ele passa a se atualizar sozinho. Com código de rastreio, o sistema considera que a mercadoria saiu: estorno não devolve ao estoque e “Cancelar com estorno total” passa a ser recusado (o caminho vira devolução). Aceito com o pedido pago, em preparação ou enviado. Recusado com exceção de pagamento aberta e, antes do envio, também com cancelamento em andamento, estorno não concluído ou disputa (com o pedido já enviado, só corrige os dados do envio).",
     money: "O custo real do envio entra no lucro do pedido (dado só da equipe).", permission: "orders.status" },
@@ -163,25 +170,25 @@ export const ADMIN_ACTIONS = {
     customer: "Recebe “reembolso concluído”.",
     operation: "Confirma que alguém devolveu o dinheiro FORA do sistema. Mesmos efeitos do estorno concluído: pedido estornado se for total, venda de volta ao estoque se a mercadoria não saiu, solicitação concluída.",
     money: "Registra a saída de dinheiro (este botão não move dinheiro).", permission: "refunds.execute" },
-  "refund.cancel_manual": { label: "Cancelar estorno manual pendente", cls: "sensitive", reversibility: "compensable", undo: "O estorno pendente é encerrado; para devolver depois, faça um estorno novo.",
+  "refund.cancel_manual": { stepUpExempt: "Encerra um estorno manual pendente: nada sai; para devolver depois, um estorno novo pede o código.", label: "Cancelar estorno manual pendente", cls: "sensitive", reversibility: "compensable", undo: "O estorno pendente é encerrado; para devolver depois, faça um estorno novo.",
     customer: "Nenhum e-mail sai — mas ele já recebeu “reembolso iniciado”: avise pelo atendimento.", operation: "O estorno pendente deixa de existir.",
     money: "O valor volta a ficar disponível para estorno; nada saiu.", permission: "refunds.execute" },
-  "refund.review_unknown": { label: "Registrar análise de estorno desconhecido", cls: "record", reversibility: "none",
+  "refund.review_unknown": { stepUpExempt: "Só registra a análise e consulta o Mercado Pago; não estorna nem libera valor.", label: "Registrar análise de estorno desconhecido", cls: "record", reversibility: "none",
     undo: "Fica só na auditoria: o estorno continua desconhecido e o valor continua reservado — não faça outro estorno deste valor.",
     customer: "Nada.", operation: "Registra em seu nome o que foi conferido e consulta o Mercado Pago; a verificação automática continua.",
     money: "Este estorno não muda (o valor continua reservado). Estornos que o Mercado Pago listar nesse pagamento passam a contar no teto disponível.", permission: "refunds.execute" },
-  "payment.verify": { label: "Verificar cobrança no Mercado Pago", cls: "record", reversibility: "none",
+  "payment.verify": { stepUpExempt: "Só consulta o Mercado Pago; nunca cobra.", label: "Verificar cobrança no Mercado Pago", cls: "record", reversibility: "none",
     undo: "Só consulta. Se o Mercado Pago confirmar a cobrança, o sistema aplica pelo fluxo normal — inclusive o e-mail ao cliente.",
     customer: "Consultar não muda nada; uma cobrança confirmada segue o fluxo normal (e-mail de pagamento aprovado incluído).",
     operation: "Consulta o Mercado Pago (intervalo mínimo entre consultas). Sem resposta, ou ausência na busca, nada é concluído — a verificação automática continua.",
     money: "Nunca cobra. Uma cobrança confirmada aprovada leva o pedido a “pago” (com baixa de estoque); retida pela conferência, fica sem efeito.", permission: "orders.read" },
-  "refund.verify": { label: "Verificar estorno ou devolução no Mercado Pago", cls: "record", reversibility: "none",
+  "refund.verify": { stepUpExempt: "Só consulta o Mercado Pago; nunca estorna.", label: "Verificar estorno ou devolução no Mercado Pago", cls: "record", reversibility: "none",
     undo: "Só consulta. Se o Mercado Pago confirmar o estorno, o sistema aplica pelo fluxo normal: confirmado manda “reembolso concluído”; recusado não manda e-mail (avise pelo atendimento).",
     customer: "Consultar não muda nada. Estorno confirmado manda “reembolso concluído”; estorno recusado não manda e-mail — avise pelo atendimento.",
     operation: "Consulta o Mercado Pago. Estorno sem identificador do gateway nunca é casado por valor ou data: continua reservado.",
     money: "Nunca estorna. Estorno confirmado: pedido “Estornado” se for total e venda de volta ao estoque se a mercadoria não saiu; recusado: o valor volta a ficar disponível.", permission: "refunds.execute" },
   // conferência de 39be60e (N2): a pendência de pagamento (verifyExceptionAtGateway → applyPaymentStatus) não manda e-mail ao cliente
-  "exception.verify": { label: "Verificar pendência no Mercado Pago", cls: "record", reversibility: "none",
+  "exception.verify": { stepUpExempt: "Só consulta o Mercado Pago; nunca estorna nem cobra.", label: "Verificar pendência no Mercado Pago", cls: "record", reversibility: "none",
     undo: "Só consulta. Se o Mercado Pago confirmar, a pendência é encerrada pelo fluxo normal — sem e-mail ao cliente: avise pelo atendimento.",
     customer: "Consultar não muda nada para ele, e encerrar a pendência não manda e-mail — avise pelo atendimento. Exceção: se havia estorno pedido pela loja nessa cobrança e ele se confirmar, o cliente recebe “reembolso concluído”.",
     operation: "Consulta a cobrança da pendência no Mercado Pago. Só encerra com o valor INTEGRAL devolvido ou com a cobrança cancelada, recusada ou contestada; estorno parcial, falta de resposta ou resposta ambígua não mudam nada.",
@@ -190,7 +197,7 @@ export const ADMIN_ACTIONS = {
     customer: "Recebe o e-mail de pagamento aprovado; o pedido segue para a preparação.",
     operation: "Aloca o estoque que faltava — só se TODO o faltante estiver disponível; senão nada muda. A pendência é encerrada e a expedição liberada.",
     money: "Nenhum (o dinheiro já tinha entrado).", permission: "orders.status" },
-  "exception.acknowledge": { label: "Registrar ciência", cls: "record", reversibility: "none",
+  "exception.acknowledge": { stepUpExempt: "Só registra a ciência na auditoria; a pendência e a trava da expedição continuam.", label: "Registrar ciência", cls: "record", reversibility: "none",
     undo: "Fica só na auditoria: a pendência continua aberta e a expedição continua barrada até o estoque ser alocado ou o valor ser devolvido.",
     customer: "Nada.", operation: "Registra em seu nome o que foi verificado ou combinado.", money: "Nada muda.", permission: "refunds.execute" },
   // ------------------------------------------------------------------ pós-venda (after-sales.service, returns.service)
@@ -239,9 +246,13 @@ export const ADMIN_ACTIONS = {
   "return.quarantine_discard": { label: "Descartar da quarentena", cls: "sensitive", reversibility: "compensable", undo: "Corrija com ajuste de estoque.",
     customer: "Nada.", operation: "Fica fora da venda, como perda.", money: "Nenhum direto.", permission: ["orders.status", "inventory.write"] },
   // ------------------------------------------------------------------ orçamentos (quotes.service, checkout.placeOrderFromQuote)
-  "quote.edit": { label: "Itens e condições do orçamento", cls: "sensitive", reversibility: "reversible", undo: "Altere de novo, enquanto não for aceito nem convertido.",
+  "quote.edit": { stepUpExempt: "Orçamento EM ANÁLISE: o cliente ainda não viu os valores. Enviado, a mesma edição pede o código (quote.edit_sent).", label: "Itens e condições do orçamento", cls: "sensitive", reversibility: "reversible", undo: "Altere de novo, enquanto não for aceito nem convertido.",
     customer: "Em análise: nada muda para ele. Enviado: vê os valores novos na hora (o frete pode mudar, mas não pode mais ficar em branco).",
     operation: "Nenhuma.", money: "Define o preço que vale se o orçamento virar pedido.", permission: "quotes.write" },
+  // 2ª revisão do #69 (N-3): orçamento JÁ ENVIADO — o cliente aprova o que estiver na tela; mudar o valor aí é mudar o preço da venda
+  "quote.edit_sent": { stepUp: true, label: "Mudar itens ou condições de um orçamento enviado", cls: "sensitive", reversibility: "reversible", undo: "Altere de novo (pede o código) enquanto o cliente não aprovar.",
+    customer: "Vê os valores novos na hora — e é com eles que aprova.", operation: "Nenhuma.",
+    money: "Muda o preço que vale se o cliente aprovar e o orçamento virar pedido.", permission: "quotes.write" },
   "quote.edit_accepted": { label: "Condições do orçamento aceito", cls: "safe_reversible", reversibility: "reversible", undo: "Altere de novo.",
     customer: "Itens, desconto e frete aprovados pelo cliente ficam travados — para mudar, reabra (ele aprova de novo). Validade e nota interna ainda mudam.",
     operation: "Nenhuma.", money: "Nenhum: vale o que o cliente aprovou.", permission: "quotes.write" },
@@ -335,6 +346,14 @@ export const ADMIN_ACTIONS = {
     customer: "Cliente recebe aviso de resolvido por e-mail.", operation: "A conversa sai da fila.", money: "Nenhum.", permission: "support.manage" },
   "support.status": { label: "Reabrir ou mudar a situação do atendimento", cls: "safe_reversible", reversibility: "reversible", undo: "Mude de novo.",
     customer: "Nenhum e-mail.", operation: "A conversa volta para a fila (ou fica aguardando a resposta indicada).", money: "Nenhum.", permission: "support.manage" },
+  // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md) — registrada no ACTION_IMPACT como atendimento/staffConversationAction
+  "support.staff_message": { label: "Falar com o cliente", cls: "sensitive", reversibility: "irreversible",
+    undo: "Mensagem enviada não se apaga nem se edita (fica na conversa). Se errar, escreva a correção na mesma conversa.",
+    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
+    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
+    money: "Nenhum.", permission: "support.reply",
+    // M-3 (revisão do PR #62): o volume tem teto e trilha — quem abre, quando e para qual destino (mascarado), nunca o texto
+    risk: `Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso. Limites contra uso indevido: ${STAFF_LIMITS.newPerUserDay} conversas novas por pessoa e ${STAFF_LIMITS.newGlobalDay} da loja em 24 h; ${STAFF_LIMITS.staffMessagesPerCaseDay} mensagens da equipe por conversa em 24 h — tudo fica na auditoria.` },
   "support.escalate": { label: "Elevar prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Remova a elevação (volta à prioridade calculada, nunca abaixo dela).",
     customer: "Nada — o cliente não vê prioridade.", operation: "A conversa sobe na fila.", money: "Nenhum.", permission: "support.reply" },
   "support.deescalate": { label: "Remover elevação de prioridade", cls: "safe_reversible", reversibility: "reversible", undo: "Eleve de novo, com motivo.",

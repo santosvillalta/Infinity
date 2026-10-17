@@ -1,9 +1,13 @@
 "use server";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAdminAction, formToObject } from "@/lib/admin-action";
 import { createCategory, updateCategory, deleteCategory } from "@/modules/categories/categories.service";
 const done = (r: { error?: string }) => { revalidatePath("/admin/categorias"); if (r.error) redirect(`/admin/categorias?erro=${encodeURIComponent(r.error)}`); };
 export async function createCategoryAction(fd: FormData) { done(await runAdminAction(async (u) => { await createCategory(u, formToObject(fd)); })); }
-export async function updateCategoryAction(fd: FormData) { done(await runAdminAction(async (u) => { await updateCategory(u, String(fd.get("$id")), formToObject(fd, ["isActive"])); })); }
+// 2ª revisão do #69 (N-3): a categoria decide que promoção vale para os produtos dela
+export async function updateCategoryAction(fd: FormData) {
+  done(await runAdminAction(async (u) => { await requireStepUp(u, fd, "category.change"); const { stepUpCode: _c, ...data } = formToObject(fd, ["isActive"]); void _c; await updateCategory(u, String(fd.get("$id")), data); }));
+}
 export async function deleteCategoryAction(fd: FormData) { done(await runAdminAction(async (u) => { await deleteCategory(u, String(fd.get("$id"))); })); }

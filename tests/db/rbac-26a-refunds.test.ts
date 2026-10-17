@@ -13,6 +13,8 @@ import { createAfterSalesRequest, changeAfterSalesStatus, resetAfterSalesLimiter
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { cancelManualRefund, confirmManualRefund, requestRefund } from "@/modules/payments/refunds.service";
 import { refundPayment, setGatewayForTests } from "@/modules/payments/payments.service";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 const session = vi.hoisted(() => ({ user: null as SessionUser | null, redirects: [] as string[] }));
 vi.mock("@/lib/auth", () => ({ currentUser: async () => session.user, auth: async () => null }));
@@ -49,7 +51,7 @@ describe("26A.0 — política de refunds.execute", () => {
     const { orderId, requestId } = await approvedCancel("paid");
     const before = await moneyState(orderId);
     await expect(requestRefund(atendimento, { orderId, reason: "cancellation", afterSalesRequestId: requestId, idempotencyKey: randomUUID() })).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(executeCancellation(atendimento, { requestId, idempotencyKey: randomUUID() })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(executeCancellation(atendimento, { requestId, idempotencyKey: randomUUID() }, SEM_REAUT)).rejects.toBeInstanceOf(ForbiddenError);
     const pay = await db.payment.findFirstOrThrow({ where: { orderId } });
     await expect(refundPayment(atendimento, pay.id)).rejects.toBeInstanceOf(ForbiddenError);
     await expect(confirmManualRefund(atendimento, randomUUID())).rejects.toBeInstanceOf(ForbiddenError);
@@ -72,22 +74,22 @@ describe("26A.0 — política de refunds.execute", () => {
     const { orderId, requestId } = await approvedCancel("paid");
     const calls = gatewayCalls.refund.length;
     const k = randomUUID();
-    const out = await executeCancellation(financeiro, { requestId, idempotencyKey: k });
+    const out = await executeCancellation(financeiro, { requestId, idempotencyKey: k }, SEM_REAUT);
     expect(out.kind).toBe("refund");
     expect(out.kind === "refund" && out.refund.status).toBe("succeeded");
-    await executeCancellation(financeiro, { requestId, idempotencyKey: k });
+    await executeCancellation(financeiro, { requestId, idempotencyKey: k }, SEM_REAUT);
     expect(gatewayCalls.refund.length).toBe(calls + 1);
     expect(await db.paymentRefund.count({ where: { orderId, status: "succeeded" } })).toBe(1);
   });
   it("pedido NÃO pago: cancelar é operação — atendimento executa; financeiro (sem orders.status) não", async () => {
     const a = await approvedCancel("awaiting_payment");
-    await expect(executeCancellation(financeiro, { requestId: a.requestId, idempotencyKey: randomUUID() })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(executeCancellation(financeiro, { requestId: a.requestId, idempotencyKey: randomUUID() }, SEM_REAUT)).rejects.toBeInstanceOf(ForbiddenError);
     expect((await db.order.findUniqueOrThrow({ where: { id: a.orderId } })).status).toBe("awaiting_payment");
-    expect((await executeCancellation(atendimento, { requestId: a.requestId, idempotencyKey: randomUUID() })).kind).toBe("cancelled");
+    expect((await executeCancellation(atendimento, { requestId: a.requestId, idempotencyKey: randomUUID() }, SEM_REAUT)).kind).toBe("cancelled");
   });
   it("estoque (nenhuma das duas) é barrado antes de ler a solicitação; admin continua podendo tudo", async () => {
-    await expect(executeCancellation(estoque, { requestId: randomUUID(), idempotencyKey: randomUUID() })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(executeCancellation(estoque, { requestId: randomUUID(), idempotencyKey: randomUUID() }, SEM_REAUT)).rejects.toBeInstanceOf(ForbiddenError);
     const { requestId } = await approvedCancel("paid");
-    expect((await executeCancellation(admin, { requestId, idempotencyKey: randomUUID() })).kind).toBe("refund");
+    expect((await executeCancellation(admin, { requestId, idempotencyKey: randomUUID() }, SEM_REAUT)).kind).toBe("refund");
   });
 });

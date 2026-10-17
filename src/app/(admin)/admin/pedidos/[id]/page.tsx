@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
+import { StaffConversationPanel } from "@/components/admin/staff-conversation";
 import { getOrder, orderMoneyAttention, ADMIN_MOVABLE, STOCK_EXCEPTION_BLOCK } from "@/modules/orders/orders.service";
 import { orderProductThumbs } from "@/modules/orders/order-thumbs";
 import { ProductThumb } from "@/components/admin/product-thumb";
@@ -221,6 +222,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
           : <button className={btn}>{LABEL[s]}</button>}</div></form>))}
         {ADMIN_MOVABLE.filter((s) => s !== o.status && canTransition(o.status, s)).length === 0 && <span className="text-sm opacity-60">Nenhuma mudança disponível neste status.</span>}</div>}
     </Section>}
+
+    {/* "Falar com o cliente": a conversa deste pedido (nada aqui muda o pedido, o pagamento ou o estoque) */}
+    <StaffConversationPanel user={user} entity={{ kind: "order", id: o.id }} />
 
     <Section title="Observação interna (não vai para o cliente)">
       {canWrite ? <form action={noteAction}><H /><textarea name="note" rows={3} defaultValue={o.notesInternal ?? ""} className={input} /><button className={`${btnGhost} mt-2`}>Salvar</button></form> : <p className="text-sm">{o.notesInternal ?? "—"}</p>}
