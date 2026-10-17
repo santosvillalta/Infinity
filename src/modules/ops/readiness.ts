@@ -358,7 +358,7 @@ export async function runReadiness(env: Env = process.env): Promise<Readiness> {
   try {
     await db.$queryRaw`SELECT 1`;
     checks.push({ id: "DATABASE_CONNECTION", area: "infra", label: "Conexão com o banco", status: "READY", detail: "ok" });
-    checks.push(await backupOffsiteCheck());   // R-04: o backup do dia saiu, com os arquivos, e a restauração foi verificada (auditoria)
+    checks.push(await backupOffsiteCheck(env));   // R-04: backup do dia com arquivos + restauração verificada, tudo com a chave atual (auditoria)
     checks.push(await databaseTimezoneCheck());
     checks.push(await migrationsCheck(), await adminCheck(), await adminMfaCheck(), ...(await catalogChecks()), ...(await shippingCheck(env)), ...(await legalChecks()), await refundsCheck(), await paymentsCheck(), await paymentExceptionsCheck(), await checkoutProPendingCheck());
   } catch {

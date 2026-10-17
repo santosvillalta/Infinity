@@ -50,7 +50,7 @@ describe("retenção (14 diários, 8 semanais, 12 mensais; horário de Brasília
   });
   it("40 dias de backups diários: guarda 14 dias + 1 por semana (8) + 1 por mês (12) e nunca o mais recente", () => {
     const objs = Array.from({ length: 40 }, (_, i) => at(new Date(Date.UTC(2026, 8, 8 + i, 6)).toISOString()));
-    const p = planRetention(objs, { daily: 14, weekly: 8, monthly: 12 });
+    const p = planRetention(objs, { daily: 14, weekly: 8, monthly: 12 }, new Date("2026-10-18T00:00:00Z"));
     const newest = objs[objs.length - 1]!.key;
     expect(p.keep).toContain(newest);
     expect(p.keep.length + p.delete.length).toBe(40);
@@ -60,7 +60,7 @@ describe("retenção (14 diários, 8 semanais, 12 mensais; horário de Brasília
   });
   it("janela zero ainda guarda o mais recente; objetos que não são do backup nunca entram no plano", () => {
     const objs = [at("2026-10-01T06:00:00Z"), at("2026-10-02T06:00:00Z"), { key: "infinity/leia-me.txt", createdAt: new Date("2020-01-01") }];
-    const p = planRetention(objs, { daily: 0, weekly: 0, monthly: 0 });
+    const p = planRetention(objs, { daily: 0, weekly: 0, monthly: 0 }, new Date("2026-10-18T00:00:00Z"));
     expect(p.keep).toEqual([objs[1]!.key]);
     expect(p.delete).toEqual([objs[0]!.key]);
   });

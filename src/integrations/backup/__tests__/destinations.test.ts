@@ -59,7 +59,7 @@ describe("Google Drive", () => {
       if (url.startsWith("https://oauth2.googleapis.com/token")) {
         tokens++;
         return opts.tokenError ? new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })
-          : new Response(JSON.stringify({ access_token: `tok-${tokens}`, expires_in: 3600 }), { status: 200 });
+          : new Response(JSON.stringify({ access_token: `tok-${tokens}`, expires_in: 3600, scope: "https://www.googleapis.com/auth/drive.file" }), { status: 200 });
       }
       if (url.includes("uploadType=resumable")) return new Response("", { status: 200, headers: { Location: "https://www.googleapis.com/upload/drive/v3/files?upload_id=sessao-1" } });
       if (url.includes("upload_id=sessao-1")) {
@@ -73,7 +73,7 @@ describe("Google Drive", () => {
           ? { files: [{ id: "arq-2", size: "7", createdTime: "2026-10-16T06:00:00Z", appProperties: { infinityKey: "infinity/2026/10/infinity-20261016T060000Z-00000002.ibk" } }] }
           : { nextPageToken: "p2", files: [{ id: "arq-1", size: "9", createdTime: "2026-10-17T06:00:00Z", appProperties: { infinityKey: KEY } }, { id: "outro", size: "1", createdTime: "2026-01-01T00:00:00Z" }] }), { status: 200 });
       }
-      if (init.method === "DELETE") return new Response(null, { status: 204 });
+      if (init.method === "DELETE" || init.method === "PATCH") return new Response("{}", { status: 200 });
       if (url.includes("alt=media")) return new Response("baixado do drive", { status: 200 });
       return new Response("{}", { status: 404 });
     }) as unknown as typeof fetch;
@@ -91,10 +91,10 @@ describe("Google Drive", () => {
     expect(form.get("grant_type")).toBe("refresh_token");
     expect(f.tokens()).toBe(1);   // token reaproveitado no envio
   });
-  it("MD5 devolvido diferente → apaga o arquivo enviado e falha", async () => {
+  it("MD5 devolvido diferente → manda o arquivo enviado para a lixeira e falha", async () => {
     const f = fakeDrive({ md5: "0".repeat(32) }); const d = new GDriveBackupDestination(CFG, f.http);
     await expect(d.put(KEY, file, { bytes: body.length, md5 })).rejects.toThrow(/não confere/);
-    expect(f.calls.some((c) => c.init.method === "DELETE" && c.url.endsWith("/files/arq-1"))).toBe(true);
+    expect(f.calls.some((c) => c.init.method === "PATCH" && c.url.endsWith("/files/arq-1"))).toBe(true);
   });
   it("autorização recusada → erro claro, sem token nem segredo na mensagem", async () => {
     const d = new GDriveBackupDestination(CFG, fakeDrive({ tokenError: true }).http);
@@ -106,7 +106,7 @@ describe("Google Drive", () => {
     const f = fakeDrive(); const d = new GDriveBackupDestination(CFG, f.http);
     expect((await d.list("infinity/")).map((o) => o.key)).toEqual([KEY, "infinity/2026/10/infinity-20261016T060000Z-00000002.ibk"]);
     const out = path.join(dir, "do-drive"); await d.get(KEY, out); expect(readFileSync(out, "utf8")).toBe("baixado do drive");
-    await d.delete(KEY); expect(f.calls.some((c) => c.init.method === "DELETE" && c.url.endsWith("/files/arq-1"))).toBe(true);
+    await d.delete(KEY); expect(f.calls.some((c) => c.init.method === "PATCH" && c.url.endsWith("/files/arq-1"))).toBe(true);
   });
   it("id da pasta com caracteres estranhos (injeção na busca) → recusa na criação", () => {
     expect(() => new GDriveBackupDestination({ ...CFG, folderId: "x' or name contains '" }, fakeDrive().http)).toThrow(/FOLDER_ID/);

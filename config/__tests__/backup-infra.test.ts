@@ -45,20 +45,21 @@ describe("A-2 (revisão) — o arquivo da chave privada e os backups nunca entra
     const ex = read("scripts/ops/export.sh");
     expect(ex).toMatch(/-name '\*\.chave-backup'/);
     expect(ex).toMatch(/-name '\*\.ibk'/);
-    expect(ex).toMatch(/"kind": "infinity-backup-private-key"/);
+    // montado em partes: este arquivo também passa pelo export.sh, que aborta se achar o marcador inteiro
+    expect(ex).toContain(['"kind": "infinity-backup-', 'private-key"'].join(""));
   });
 });
 
 describe(".env.example e comandos", () => {
   it("as variáveis BACKUP_* estão documentadas e SEM valor (nenhum segredo de exemplo)", () => {
     const env = read(".env.example");
-    for (const k of ["BACKUP_TARGET", "BACKUP_PUBLIC_KEY", "BACKUP_S3_ENDPOINT", "BACKUP_S3_SECRET_KEY", "BACKUP_GDRIVE_REFRESH_TOKEN", "BACKUP_GDRIVE_FOLDER_ID", "BACKUP_HOUR"])
+    for (const k of ["BACKUP_TARGET", "BACKUP_PUBLIC_KEY", "BACKUP_S3_ENDPOINT", "BACKUP_S3_SECRET_KEY", "BACKUP_GDRIVE_REFRESH_TOKEN", "BACKUP_GDRIVE_FOLDER_ID", "BACKUP_HOUR",
+      "BACKUP_MIN_FREE_MB", "BACKUP_PROTECTION_DECLARED_AT", "BACKUP_PROTECTION_DECLARED_BY"])
       expect(env, k).toMatch(new RegExp(`^${k}=""`, "m"));
   });
-  it("package.json tem os três comandos", () => {
+  it("package.json tem os comandos (inclusive o recibo da prova e a autorização do Drive, da revisão)", () => {
     const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
-    expect(scripts["ops:backup-offsite"]).toMatch(/scripts\/ops\/backup-offsite\.ts/);
-    expect(scripts["ops:backup-restore"]).toMatch(/scripts\/ops\/backup-restore\.ts/);
-    expect(scripts["ops:backup-keygen"]).toMatch(/scripts\/ops\/backup-keygen\.ts/);
+    for (const c of ["offsite", "restore", "keygen", "proof", "gdrive-auth"])
+      expect(scripts[`ops:backup-${c}`], c).toMatch(new RegExp(`scripts/ops/backup-${c}\\.ts`));
   });
 });

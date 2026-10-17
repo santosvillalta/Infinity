@@ -24,6 +24,7 @@ export class DirBackupDestination implements BackupDestination {
   async put(key: string, filePath: string, info: { bytes: number; md5: Buffer }) {
     const dest = this.resolve(key); const part = `${dest}.parcial`;
     await mkdir(path.dirname(dest), { recursive: true });
+    if (await stat(dest).then(() => true, () => false)) throw new Error("já existe um backup com esse nome no destino — nada foi sobrescrito");   // revisão A-1
     await copyFile(filePath, part);
     const st = await stat(part);
     if (st.size !== info.bytes || !(await md5Of(part)).equals(info.md5)) { await unlink(part).catch(() => undefined); throw new Error("a cópia gravada no destino não confere (MD5/tamanho)"); }
@@ -36,7 +37,7 @@ export class DirBackupDestination implements BackupDestination {
       for (const n of names.sort()) {
         const full = path.join(dir, n); const key = rel ? `${rel}/${n}` : n; const st = await stat(full);
         if (st.isDirectory()) await walk(full, key);
-        else if (key.endsWith(".ibk") && key.startsWith(prefix)) out.push({ key, bytes: st.size, createdAt: parseBackupKey(key) ?? st.mtime });
+        else if (key.endsWith(".ibk") && key.startsWith(prefix)) out.push({ key, bytes: st.size, createdAt: parseBackupKey(key) ?? st.mtime, writtenAt: st.mtime });
       }
     };
     await walk(path.resolve(this.root), "");

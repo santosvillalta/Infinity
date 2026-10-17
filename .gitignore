@@ -29,11 +29,15 @@ e2e-artifacts/
 *.cer
 *.jks
 *.keystore
+# R-04 (revisão A-2): arquivo da chave PRIVADA do backup — nunca no repositório
+*.chave-backup
 
 # Bancos, dumps e exports
 *.dump
 *.bak
 *.backup
+# R-04: backups cifrados baixados para teste de restauração
+*.ibk
 *.sqlite
 *.sqlite3
 
@@ -56,7 +60,7 @@ secrets.json
 
 # Cache incremental do TypeScript
 *.tsbuildinfo
-# Template seguro de vari�veis de ambiente
+# Template seguro de vari�veis de ambiente
 !.env.example
 # Template da demonstração local (docker-compose.demo.yml); o .env.demo preenchido continua ignorado
 !.env.demo.example

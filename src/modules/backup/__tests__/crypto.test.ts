@@ -15,7 +15,9 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const CHUNK = 64;   // blocos pequenos: cobre os limites sem arquivos grandes
 const PASS = "senha-de-teste-bem-comprida";
 const kp = generateBackupKeyPair();
-const priv = () => unprotectPrivateKey(protectPrivateKey(kp.privateKeyRaw, PASS, kp.publicKey), PASS).privateKey;
+// uma vez só: com scrypt N=2^17 (revisão M-4) cada abertura do arquivo da chave leva ~0,5 s
+let privOnce: ReturnType<typeof unprotectPrivateKey>["privateKey"] | undefined;
+const priv = () => (privOnce ??= unprotectPrivateKey(protectPrivateKey(kp.privateKeyRaw, PASS, kp.publicKey), PASS).privateKey);
 let n = 0;
 async function roundtrip(plain: Buffer) {
   const i = path.join(dir, `p${++n}`), o = `${i}.ibk`, back = `${i}.out`; writeFileSync(i, plain);
@@ -84,8 +86,8 @@ describe("chaves", () => {
     expect(() => unprotectPrivateKey(file, "outra-senha-qualquer")).toThrow(/senha/i);
     expect(unprotectPrivateKey(file, PASS).publicKey).toBe(kp.publicKey);
   });
-  it("senha curta demais é recusada ao proteger", () => {
-    expect(() => protectPrivateKey(kp.privateKeyRaw, "curta", kp.publicKey)).toThrow(/12/);
+  it("senha curta demais é recusada ao proteger (mínimo 16 — revisão M-4)", () => {
+    expect(() => protectPrivateKey(kp.privateKeyRaw, "curta", kp.publicKey)).toThrow(/16/);
   });
   it("publicKeyProblem: aceita a pública; recusa vazia, curta, lixo e o arquivo da privada colado por engano", () => {
     expect(publicKeyProblem(kp.publicKey)).toBeNull();

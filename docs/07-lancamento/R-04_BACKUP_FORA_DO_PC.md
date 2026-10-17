@@ -32,20 +32,28 @@ e anexos de clientes, sem volta.
    data, última migration, contagens por tabela, SHA-256 do dump e de cada arquivo).
 4. **Criptografia com a chave PÚBLICA do dono.** O servidor guarda só a chave pública (`BACKUP_PUBLIC_KEY`): consegue cifrar, mas
    **não consegue abrir** nenhum backup — quem invadir o servidor não lê os backups antigos. A chave privada fica num arquivo
-   protegido por senha que o dono guarda **fora do servidor** (pendrive + gerenciador de senhas). Detalhe técnico no §6.
+   protegido por senha que o dono guarda **fora do servidor e fora da pasta do projeto** (pendrive + gerenciador de senhas; nunca na
+   mesma conta dos backups nem no e-mail). Detalhe técnico no §6.
 5. **Envio para fora** por uma porta (`BackupDestination`), sem amarrar a um serviço:
-   - `s3` — qualquer serviço S3-compatível (Backblaze B2, Cloudflare R2, AWS S3, Wasabi, MinIO). O envio manda o MD5 do arquivo
-     (`Content-MD5`): o provedor **recusa** se chegou diferente. Credencial recomendada: **só de escrita**, num bucket só para
-     backup (diferente do bucket de imagens), com regra de ciclo de vida e, se o provedor tiver, bloqueio de objeto.
+   - `s3` — serviço S3-compatível que aceite gravação condicional (AWS S3, Cloudflare R2 e outros — conferir no provedor escolhido).
+     O envio manda o MD5 do arquivo (`Content-MD5`): o provedor **recusa** se chegou diferente; e manda `If-None-Match: *`: o provedor
+     **recusa** gravar por cima de um nome que já existe (revisão A-1). **Obrigatório** (a prontidão exige a declaração): bucket só
+     para backup, com **versionamento + bloqueio de objeto** (retenção ≥ 30 dias), credencial **sem permissão de apagar nem de
+     sobrescrever versões**, e regra de ciclo de vida. Sem essas travas do provedor, quem invadir o servidor consegue destruir os
+     backups.
    - `gdrive` — Google Drive da conta do dono, numa pasta, com permissão `drive.file` (o sistema só enxerga os arquivos que ele
-     mesmo criou; não lê o resto do Drive). O Drive devolve o MD5 do que gravou, e o backup confere.
+     mesmo criou; não lê o resto do Drive; token com escopo maior é recusado). O Drive devolve o MD5 do que gravou, e o backup
+     confere. **Não resiste a quem invadir o servidor**: o Drive não tem bloqueio de objeto, e a mesma permissão que grava também
+     apaga o que o sistema criou (a prontidão fica no máximo em AVISO).
    - `dir` — uma pasta (disco montado). Só para teste e para cópia extra: **em produção não conta como "fora do PC"** (a
      prontidão bloqueia).
 6. **Retenção** (padrão: 14 diários, 8 semanais, 12 mensais). Dois modos:
-   - `provider` (padrão no `s3`): quem apaga é a **regra de ciclo de vida do bucket**; a credencial do servidor nem tem
-     permissão de apagar (um invasor não consegue apagar os backups).
-   - `app` (necessário no `gdrive`, que não tem ciclo de vida): o próprio comando apaga os que saíram da janela — **nunca** o mais
-     recente, **nunca** se o envio de hoje falhou, e só arquivos com o nome do backup.
+   - `provider` (padrão no `s3`): quem apaga é a **regra de ciclo de vida do bucket**; a credencial do servidor não deve ter
+     permissão de apagar. A proteção contra um invasor do servidor vem do **provedor** (versionamento + bloqueio de objeto + a
+     credencial limitada) — o código só garante que ele mesmo não grava por cima (`If-None-Match`).
+   - `app` (necessário no `gdrive`, que não tem ciclo de vida): o próprio comando tira os que saíram da janela — **nunca** o mais
+     recente, **nunca** se o envio de hoje falhou, só arquivos com o nome do backup e ignorando nomes com data no futuro (B-2). No
+     Drive, "tirar" é mandar para a **lixeira** (30 dias para o dono recuperar) — mas quem tem o servidor também pode apagar de vez.
 7. **Registro.** Cada execução grava na auditoria `backup.offsite.succeeded` ou `backup.offsite.failed` (destino, nome do objeto,
    tamanho, SHA-256, quantidades — **sem** segredo, sem caminho do servidor, sem dado de cliente).
 8. **Uma execução por vez.** Trava por `pg_try_advisory_lock`: dois containers ao mesmo tempo → o segundo pula.
@@ -55,9 +63,10 @@ e anexos de clientes, sem volta.
 
 ### 2.2 Chave (`pnpm ops:backup-keygen`)
 
-Gera o par de chaves. Mostra a **chave pública** (vai para `BACKUP_PUBLIC_KEY`) e grava a **privada** num arquivo cifrado com a
-senha que o dono escolhe (mínimo 12 caracteres; `scrypt` + AES-256-GCM). Roda **no computador do dono** (ou do técnico), não no
-servidor. Sem a chave privada **e** a senha, nenhum backup abre — por isso o Manual pede duas cópias do arquivo e a senha no
+Gera o par de chaves. Mostra a **chave pública** (vai para `BACKUP_PUBLIC_KEY`) e grava a **privada** num arquivo `.chave-backup`
+cifrado com uma senha que a **ferramenta gera** (24 caracteres, mostrada uma vez; senha própria só com 16+; `scrypt` N=2^17 +
+AES-256-GCM). Roda **no computador do dono** (ou do técnico), não no servidor, e **recusa** gravar dentro de uma pasta de projeto
+(git) — revisões A-2 e M-4. Sem a chave privada **e** a senha, nenhum backup abre — por isso o Manual pede duas cópias do arquivo e a senha no
 gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas ainda existem.
 
 ### 2.3 Restauração (`pnpm ops:backup-restore`)
@@ -67,20 +76,28 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
 2. Decifra com o arquivo da chave + senha **para uma pasta temporária**, conferindo a autenticação de cada bloco e o fim do
    arquivo (adulterado ou cortado → recusa, nada é restaurado).
 3. Confere o manifesto: SHA-256 do dump e de cada arquivo.
-4. Restaura o banco num banco **novo e vazio** (`TARGET_DATABASE_URL`): recusa banco com tabelas e recusa o mesmo banco do
-   `DATABASE_URL` (produção). Restaura os arquivos numa pasta **nova** (recusa pasta com conteúdo; extrai em `<pasta>.parcial` e só
-   renomeia depois de conferir).
-5. Compara as contagens de cada tabela do banco restaurado com as do manifesto e os SHA-256 dos arquivos.
-6. Tudo igual → grava `backup.restore.verified` na auditoria do banco de produção (qual backup, quando, contagens conferidas) e
-   mostra a linha `BACKUP_RESTORE_PROVEN_AT=AAAA-MM-DD` para o `.env.production`. Qualquer diferença → para e diz o quê.
+4. **Mostra** o SHA-256 do `.ibk`, a impressão da chave, a data do backup e as contagens (com `--objeto`, também a data de gravação
+   do provedor, com aviso se diferir da do nome) e só segue com "SIM". **Um backup que abre não prova que veio da loja** (a chave
+   pública não é segredo): por isso o passo 7.
+5. Restaura o banco num banco **novo e vazio** (`TARGET_DATABASE_URL`) com um papel **comum**, dono só desse banco: recusa
+   superusuário (um backup forjado executaria comandos no servidor do banco), banco com qualquer objeto e o banco de produção (pelo
+   URL e pela identidade do servidor); tudo numa transação (`--single-transaction`). Restaura os arquivos numa pasta **nova**
+   (recusa pasta com conteúdo ou ilegível; extrai em `<pasta>.parcial` e só renomeia depois de conferir).
+6. Compara as contagens de cada tabela do banco restaurado com as do manifesto e os SHA-256 dos arquivos.
+7. Roda no **computador** do dono/técnico e termina num **recibo** (sem segredo). No servidor, `pnpm ops:backup-proof <recibo>` grava
+   `backup.restore.verified` só se o SHA-256 e a impressão da chave baterem com um backup que a loja registrou (revisão M-5); depois,
+   `BACKUP_RESTORE_PROVEN_AT=AAAA-MM-DD` no `.env.production`. Qualquer diferença → para e diz o quê.
 
 ### 2.4 Prontidão (trava de lançamento)
 
 - `BACKUP_RESTORE` (sem banco, `launchGateChecks`) fica **BLOQUEADO** até: destino `s3` ou `gdrive` configurado (com as variáveis
-  dele), `BACKUP_PUBLIC_KEY` válida e `BACKUP_RESTORE_PROVEN_AT` declarada há **no máximo 92 dias** (o teste é trimestral). Destino
+  dele), `BACKUP_PUBLIC_KEY` válida, `BACKUP_RESTORE_PROVEN_AT` declarada há **no máximo 92 dias** (o teste é trimestral) e as
+  travas do destino declaradas (`BACKUP_PROTECTION_DECLARED_AT/BY` — revisão A-1). Google Drive → no máximo **AVISO**. Destino
   `dir` em produção → BLOQUEADO ("não é fora do servidor").
 - `BACKUP_OFFSITE` (novo, com banco): **BLOQUEADO** se o último `backup.offsite.succeeded` tem mais de **36 horas**, se não
-  incluiu os arquivos, ou se não há `backup.restore.verified` nos últimos 92 dias.
+  incluiu os arquivos, se a impressão da `BACKUP_PUBLIC_KEY` não é a do último backup (chave trocada), ou se não há
+  `backup.restore.verified` nos últimos 92 dias **com a mesma chave**, de banco não vazio e de backup recente (revisão M-2).
+  0 arquivos → AVISO; falha depois do último sucesso aparece no texto.
 
 ## 3. O que não muda (limites, escritos)
 
@@ -90,6 +107,11 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
   um banco restaurado é preciso o **mesmo** `APP_ENCRYPTION_KEY` (2FA e tokens do Mercado Livre estão cifrados com ela) e o mesmo
   `AUTH_SECRET` (códigos de recuperação). `MP_ACCESS_TOKEN` não está no banco (só no ambiente).
 - **Ponto no tempo:** um backup por dia → pode perder até ~24 h (RPO). Arquivamento contínuo (WAL) fica para depois.
+- **LGPD (revisão B-7):** um dado apagado a pedido do titular continua nos backups até eles saírem da janela (até 12 meses, pelos
+  mensais) e **volta** se um backup antigo for restaurado. Depois de restaurar, refazer as exclusões pedidas desde a data do backup
+  (registradas na auditoria); a política de privacidade deve dizer o prazo dos backups. (Linha de risco no §9.)
+- **O serviço `backup` recebe todo o `.env.production` (revisão B-6):** o acesso ao banco já exige `AUTH_SECRET` e
+  `APP_ENCRYPTION_KEY`; um arquivo de ambiente só do backup fica para depois (registrado).
 - O `pnpm ops:backup`/`ops:restore` antigos (local, sem cifrar) continuam existindo: servem para o backup antes de migration.
 - Loja e painel: **nada muda** para o cliente nem para a equipe.
 
@@ -98,17 +120,18 @@ gerenciador de senhas, e o teste de restauração a cada 3 meses prova que elas 
 | Cenário | O que acontece |
 |---|---|
 | Provedor fora, rede caída, credencial errada | `backup.offsite.failed` com o motivo curto; retenção **não** roda; nova tentativa na próxima rodada (até 3 no dia); passou de 36 h sem sucesso → prontidão BLOQUEADA |
-| Envio chega diferente (corrompido no caminho) | S3 recusa pelo `Content-MD5`; Drive: MD5 da resposta diferente → falha (e o arquivo enviado é apagado se o modo permitir) |
+| Envio chega diferente (corrompido no caminho) | S3 recusa pelo `Content-MD5`; Drive: MD5 da resposta diferente → falha (e o arquivo enviado vai para a lixeira) |
+| Envio com um nome que já existe | S3 recusa (`If-None-Match`, 412) e a pasta `dir` também; provedor que não aceita o cabeçalho → falha clara |
 | `pg_dump` falha, versão errada do cliente, banco fora | falha antes de enviar qualquer coisa; temporários apagados |
-| Disco cheio na pasta temporária | falha; temporários apagados no `finally` |
+| Disco sem espaço na pasta temporária | confere ANTES do dump (`statfs`: ~2× banco + arquivos + `BACKUP_MIN_FREE_MB`) e falha sem gravar nada; o pacote é cifrado em fluxo (nunca em claro no disco); sobras de execuções mortas são apagadas no começo |
 | Dois backups ao mesmo tempo (deploy sobreposto) | trava no Postgres: o segundo pula |
 | Anexo apagado no meio da cópia | o backup segue; o manifesto conta "sumiu durante o backup" |
 | Compra no meio do backup | não entra (ficou depois da foto); entra no backup do dia seguinte; as contagens batem com a foto |
 | `BACKUP_PUBLIC_KEY` inválida | recusa **antes** do dump |
 | Dono perdeu a chave privada ou a senha | backups ficam inúteis → por isso duas cópias + teste trimestral (que só passa com a chave) |
-| Invasor com acesso ao servidor | vê a chave pública (não abre nada) e a credencial de escrita: consegue gravar lixo, **não** consegue ler; no modo `provider` também não apaga. No `gdrive` (modo `app`) a credencial apaga o que ela criou → o Manual recomenda o S3-compatível com bloqueio de objeto |
+| Invasor com acesso ao servidor | vê a chave pública (não abre nada) e a credencial do destino. No S3: não lê; não grava por cima (`If-None-Match`); com **versionamento + bloqueio de objeto** e credencial sem apagar (declarados — a prontidão exige), não destrói os backups; **sem** essas travas do provedor, destruiria. Pode gravar backups **forjados** (a chave pública não é segredo): eles abrem, mas a prova é recusada (o SHA não está na auditoria) e a restauração mostra o SHA antes e recusa alvo superusuário. Pode **trocar** a `BACKUP_PUBLIC_KEY`: a prontidão bloqueia na hora. No `gdrive`: apaga de vez o que o sistema criou (o Drive não tem bloqueio de objeto) → prontidão em AVISO; o Manual recomenda S3-compatível com bloqueio |
 | Backup adulterado ou cortado | a autenticação de bloco falha → restauração recusa **antes** de mexer em banco ou pasta |
-| Restaurar por cima da produção | recusa: banco com tabelas, banco igual ao `DATABASE_URL`, pasta com conteúdo |
+| Restaurar por cima da produção | recusa: banco com qualquer objeto, banco igual ao `DATABASE_URL` (pelo URL e pela identidade do servidor), papel superusuário, pasta com conteúdo ou ilegível. No desastre real (o banco restaurado vai VIRAR a produção), restaurar num banco novo e só depois apontar o `DATABASE_URL` para ele |
 | Log | só contagens, tamanhos, SHA-256 e nome do objeto; nunca caminho do servidor, segredo ou dado de cliente |
 
 ## 5. Impacto e rollback
@@ -205,7 +228,7 @@ DESTINO e a PROVA. Ordem: este desenho → testes que falham em `f4502d3` (`revi
 | **M-7** o texto prometia a lixeira do Drive, mas o código apagava de vez | Retenção e "envio errado" no Drive mandam para a **lixeira** (`trashed: true`), não apagam. Texto corrigido: a lixeira guarda 30 dias, mas quem tem o servidor também pode apagar de vez o que o sistema criou. |
 | **M-3** o token do Drive não tinha o escopo conferido e o Manual não tinha o passo | O token é **recusado** se o escopo não for só `drive.file`. Comando novo `pnpm ops:backup-gdrive-auth` (no computador do técnico): autorização no navegador com escopo `drive.file` fixo (PKCE, porta local), devolve o "refresh token". Passo a passo no Manual. **Não testado com conta real** (não temos credencial; fica para o 1º uso do dono). |
 | **M-4** senha mínima de 12 e scrypt N=2^15 | scrypt N=2^17; o `keygen` **gera** a senha (forte, mostrada uma vez) por padrão; senha própria só com 16+ caracteres. |
-| Baixas | B-1 alvo "vazio" passa a olhar todos os esquemas e a identidade do banco (nome + servidor), não só o URL; B-2 retenção ignora nomes com data no futuro (envenenamento); B-3 teto para o bloco do cabeçalho (16 MiB) e para o manifesto (64 MB); B-4 mantém `sslmode` e afins no URL (tira só os parâmetros do Prisma); B-5 `BACKUP_KEY_PASSPHRASE` recusada em produção e o `pg_dump`/`pg_restore` recebem só o ambiente necessário; B-7 LGPD escrito no §3; B-8 arquivo com nome fora do padrão é pulado e contado (não derruba o backup); B-9 `BACKUP_OFFSITE` cita falha recente também quando está verde, e 0 arquivos vira AVISO; B-10 erro ao ler a pasta alvo = recusa, e falha no `rename` final diz onde ficaram os arquivos; B-12 linhas de risco (R-136, R-137). B-6 (o serviço recebe todo o `.env.production`) fica registrado: o acesso ao banco exige `AUTH_SECRET` e `APP_ENCRYPTION_KEY` mesmo assim. B-11 é o CI no Linux, no PR. |
+| Baixas | B-1 alvo "vazio" passa a olhar todos os esquemas e a identidade do banco (nome + servidor), não só o URL; B-2 retenção ignora nomes com data no futuro (envenenamento); B-3 teto para o tamanho do bloco declarado no cabeçalho (16 MiB), para o cabeçalho (4 KiB) e para o manifesto (64 MB); B-4 mantém `sslmode` e afins no URL (tira só os parâmetros do Prisma); B-5 `BACKUP_KEY_PASSPHRASE` recusada em produção e o `pg_dump`/`pg_restore` recebem só o ambiente necessário; B-7 LGPD escrito no §3; B-8 arquivo com nome fora do padrão é pulado e contado (não derruba o backup); B-9 `BACKUP_OFFSITE` cita falha recente também quando está verde, e 0 arquivos vira AVISO; B-10 erro ao ler a pasta alvo = recusa, e falha no `rename` final diz onde ficaram os arquivos; B-12 linhas de risco (R-136, R-137). B-6 (o serviço recebe todo o `.env.production`) fica registrado: o acesso ao banco exige `AUTH_SECRET` e `APP_ENCRYPTION_KEY` mesmo assim. B-11 é o CI no Linux, no PR. |
 
 **Cenários de falha (novos).** Invasor do servidor tenta gravar por cima de um backup → o provedor recusa (412) e, com versionamento +
 bloqueio, a versão antiga continua. Invasor troca `BACKUP_PUBLIC_KEY` → `BACKUP_OFFSITE` bloqueia na hora. Backup forjado com a chave

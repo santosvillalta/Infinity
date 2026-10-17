@@ -1,23 +1,28 @@
 /**
- * BACKUP FORA DO PC (R-04; docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md §2.1). Uma execução:
- *  1. trava (`pg_try_advisory_lock`): outra execução em curso → pula, sem registrar falha;
- *  2. banco numa FOTO só: transação REPEATABLE READ, `pg_export_snapshot()`, `pg_dump --snapshot` e as contagens de cada tabela
+ * BACKUP FORA DO PC (R-04; docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md §2.1 e §10). Uma execução:
+ *  1. trava (`pg_try_advisory_lock`): outra execução em curso → pula, sem registrar falha; com a trava na mão, apaga sobras
+ *     `infinity-backup-*` de execuções que morreram (revisão M-6);
+ *  2. confere o espaço livre ANTES de gravar qualquer coisa: ~2× (banco + arquivos) + a folga mínima (revisão M-6);
+ *  3. banco numa FOTO só: transação REPEATABLE READ, `pg_export_snapshot()`, `pg_dump --snapshot` e as contagens de cada tabela
  *     na mesma foto (a restauração confere contra elas);
- *  3. arquivos: anexos privados e, quando locais, as imagens públicas — com SHA-256 de cada um;
- *  4. pacote (`archive.ts`) com o manifesto no fim → cifrado com a chave PÚBLICA do dono (`crypto.ts`) → destino (porta), que
- *     confere o MD5 do que recebeu;
- *  5. auditoria `backup.offsite.succeeded`/`failed` (sem segredo, sem caminho do servidor, sem dado de cliente);
- *  6. retenção só no modo `app`, só depois do sucesso, nunca o mais recente.
+ *  4. arquivos: anexos privados e, quando locais, as imagens públicas — com SHA-256 de cada um; nome fora do padrão é pulado e
+ *     contado, sem derrubar o backup (revisão B-8);
+ *  5. pacote com o manifesto no fim, cifrado EM FLUXO com a chave PÚBLICA do dono (nunca fica em claro no disco — revisão M-6) →
+ *     destino (porta), que confere a integridade e não grava por cima de um nome existente (revisão A-1);
+ *  6. auditoria `backup.offsite.succeeded` (com a impressão da chave, `keyId` — revisão M-2) ou `failed`: sem segredo, sem caminho
+ *     do servidor, sem dado de cliente;
+ *  7. retenção só no modo `app`, só depois do sucesso, nunca o mais recente.
  * Temporários sempre apagados no fim.
  */
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat, statfs } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { audit } from "@/modules/audit/audit.service";
-import { ArchiveWriter, ENTRY } from "./archive";
-import { encryptFile, publicKeyProblem } from "./crypto";
+import { ArchiveWriter, ENTRY, safeEntryName } from "./archive";
+import { EncryptWriter, publicKeyId, publicKeyProblem } from "./crypto";
+import { libpqUrl } from "./db-url";
 import { backupObjectKey, planRetention, type RetentionPolicy } from "./retention";
 import type { BackupDestination } from "./ports/backup-destination";
 import type { DbDumper } from "./ports/db-dumper";
@@ -25,6 +30,7 @@ import type { DbDumper } from "./ports/db-dumper";
 /** Chave da trava do backup no Postgres (faixa 22_1xx: fora das dos jobs do worker, 22_0xx). */
 export const BACKUP_LOCK_KEY = 22_100;
 export const MANIFEST_VERSION = 1;
+const TMP_PREFIX = "infinity-backup-";
 
 type PgClient = { connect(): Promise<void>; end(): Promise<void>; query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }> };
 const pg = createRequire(import.meta.url)("pg") as { Client: new (o: { connectionString: string }) => PgClient };
@@ -32,7 +38,7 @@ const pg = createRequire(import.meta.url)("pg") as { Client: new (o: { connectio
 export type BackupManifest = {
   v: 1; id: string; createdAt: string; lastMigration: string | null;
   db: { name: "db.dump"; bytes: number; sha256: string; tables: Record<string, number> };
-  files: { roots: string[]; count: number; bytes: number; missing: number; entries: { name: string; size: number; sha256: string }[] };
+  files: { roots: string[]; count: number; bytes: number; missing: number; skipped?: number; entries: { name: string; size: number; sha256: string }[] };
 };
 
 export type BackupRunOptions = {
@@ -41,6 +47,10 @@ export type BackupRunOptions = {
   roots: { private: string; uploads?: string | null };
   retention: RetentionPolicy & { mode: "provider" | "app" };
   prefix?: string; now?: Date; tmpDir?: string;
+  /** Folga mínima que tem de SOBRAR no disco dos temporários depois do backup (revisão M-6). */
+  minFreeBytes?: number;
+  /** Espaço livre (bytes) na pasta dos temporários — `statfs` por padrão (os testes trocam). */
+  freeSpace?: (dir: string) => Promise<number>;
 };
 export type BackupRunResult = { status: "succeeded" | "failed" | "skipped"; objectKey?: string; bytes?: number; files?: number; deleted?: number; reason?: string };
 
@@ -49,19 +59,24 @@ export function shortReason(e: unknown) {
   return String((e as Error)?.message ?? e).replace(/postgres(?:ql)?:\/\/\S+/gi, "<banco>").replace(/(?:[A-Za-z]:)?[\\/](?:[^\s'"\\/]+[\\/])+[^\s'"]*/g, "<caminho>").slice(0, 300);
 }
 
-/** Todos os arquivos regulares sob `root` (sem seguir links), em ordem estável. Pasta inexistente → null. */
-async function listFiles(root: string): Promise<string[] | null> {
+const defaultFreeSpace = async (dir: string) => { const s = await statfs(dir); return Number(s.bavail) * Number(s.bsize); };
+
+/** Todos os arquivos regulares sob `root` (sem seguir links), em ordem estável, com tamanho. Pasta inexistente → null. */
+async function listFiles(root: string): Promise<{ rel: string; size: number }[] | null> {
   try { if (!(await stat(root)).isDirectory()) return null; } catch { return null; }
-  const out: string[] = [];
+  const out: { rel: string; size: number }[] = [];
   const walk = async (dir: string, rel: string) => {
     for (const e of (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) await walk(path.join(dir, e.name), r); else if (e.isFile()) out.push(r);
+      const r = rel ? `${rel}/${e.name}` : e.name; const full = path.join(dir, e.name);
+      if (e.isDirectory()) await walk(full, r);
+      else if (e.isFile()) out.push({ rel: r, size: (await stat(full).catch(() => ({ size: 0 }))).size });
     }
   };
   await walk(root, "");
   return out;
 }
+
+class SpaceError extends Error {}
 
 export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunResult> {
   const now = o.now ?? new Date();
@@ -71,18 +86,34 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
   };
   const keyProblem = publicKeyProblem(o.publicKey);
   if (keyProblem) return fail(`chave pública do backup ${keyProblem}`, "config");
+  const keyId = publicKeyId(o.publicKey);
+  const tmpRoot = o.tmpDir ?? tmpdir();
 
-  const client = new pg.Client({ connectionString: o.databaseUrl.split("?")[0]! });
+  const client = new pg.Client({ connectionString: libpqUrl(o.databaseUrl) });
   await client.connect();
   let locked = false; let work = "";
   try {
     locked = Boolean((await client.query("SELECT pg_try_advisory_lock($1) AS ok", [BACKUP_LOCK_KEY])).rows[0]?.ok);
     if (!locked) return { status: "skipped", reason: "outro backup em curso" };
-    work = await mkdtemp(path.join(o.tmpDir ?? tmpdir(), "infinity-backup-"));
+    // 1) com a trava na mão, nenhuma outra execução está viva: o que sobrou com o prefixo é de execução que morreu
+    for (const n of await readdir(tmpRoot).catch(() => [] as string[]))
+      if (n.startsWith(TMP_PREFIX)) await rm(path.join(tmpRoot, n), { recursive: true, force: true }).catch(() => undefined);
     const id = `${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z-${randomBytes(4).toString("hex")}`;
-    let stage = "banco";
+    let stage = "espaço";
     try {
-      // 2) banco + contagens na mesma foto
+      // 2) espaço livre antes de qualquer gravação
+      const roots: [string, string][] = [["private", o.roots.private], ...(o.roots.uploads ? [["uploads", o.roots.uploads] as [string, string]] : [])];
+      const lists = new Map<string, { rel: string; size: number }[] | null>();
+      for (const [label, root] of roots) lists.set(label, await listFiles(root));
+      const filesBytes = [...lists.values()].reduce((s, l) => s + (l ?? []).reduce((a, f) => a + f.size, 0), 0);
+      const dbBytes = Number((await client.query("SELECT pg_database_size(current_database()) AS n")).rows[0]!.n);
+      const need = 2 * (dbBytes + filesBytes) + (o.minFreeBytes ?? 0);
+      const free = await (o.freeSpace ?? defaultFreeSpace)(tmpRoot);
+      if (free < need) throw new SpaceError(`espaço livre insuficiente para o backup: ${Math.floor(free / 2 ** 20)} MB livres, precisa de ~${Math.ceil(need / 2 ** 20)} MB (banco + arquivos ×2 + folga) — nada foi gravado`);
+      work = await mkdtemp(path.join(tmpRoot, TMP_PREFIX));
+
+      // 3) banco + contagens na mesma foto
+      stage = "banco";
       const dumpPath = path.join(work, "db.dump");
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
       let tables: Record<string, number> = {}; let lastMigration: string | null = null;
@@ -97,49 +128,52 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       tables = Object.fromEntries(Object.entries(tables).sort(([a], [b]) => (a < b ? -1 : 1)));
       await o.dumper.validate(dumpPath);
 
-      // 3) e 4) pacote: dump, arquivos e o manifesto no fim
-      stage = "arquivos";
-      const archivePath = path.join(work, "pacote");
-      const w = await ArchiveWriter.open(archivePath);
+      // 4) e 5) pacote cifrado em fluxo: dump, arquivos e o manifesto no fim
+      stage = "pacote";
+      const ibk = path.join(work, "backup.ibk");
+      const enc = await EncryptWriter.open(ibk, o.publicKey);
+      let encInfo: { bytes: number; sha256: string; md5: Buffer } | null = null;
+      const w = await ArchiveWriter.toSink({ write: (b) => enc.write(b), close: async () => { encInfo = await enc.close(); } });
       const dbEntry = await w.addFile(ENTRY.DB, "db.dump", dumpPath);
-      const roots: [string, string][] = [["private", o.roots.private], ...(o.roots.uploads ? [["uploads", o.roots.uploads] as [string, string]] : [])];
-      const entries: BackupManifest["files"]["entries"] = []; let missing = 0; let includesFiles = true;
+      const entries: BackupManifest["files"]["entries"] = []; let missing = 0; let skipped = 0; let includesFiles = true;
       for (const [label, root] of roots) {
-        const list = await listFiles(root);
-        if (list === null) { if (label === "private") includesFiles = false; continue; }   // pasta dos anexos ausente: o backup sai, mas a prontidão bloqueia
-        for (const rel of list) {
-          const full = path.join(root, ...rel.split("/")); const name = `${label}/${rel}`;
+        const list = lists.get(label);
+        if (!list) { if (label === "private") includesFiles = false; continue; }   // pasta dos anexos ausente: o backup sai, mas a prontidão bloqueia
+        for (const { rel } of list) {
+          const name = `${label}/${rel}`;
+          if (!safeEntryName(name)) { skipped++; continue; }   // nome fora do padrão: pulado e contado (B-8)
+          const full = path.join(root, ...rel.split("/"));
           try { await stat(full); } catch { missing++; continue; }   // apagado entre a listagem e a cópia
           const r = await w.addFile(ENTRY.FILE, name, full); entries.push({ name, size: r.size, sha256: r.sha256 });
         }
       }
       const manifest: BackupManifest = { v: MANIFEST_VERSION, id, createdAt: now.toISOString(), lastMigration,
         db: { name: "db.dump", bytes: dbEntry.size, sha256: dbEntry.sha256, tables },
-        files: { roots: roots.map(([l]) => l), count: entries.length, bytes: entries.reduce((s, e) => s + e.size, 0), missing, entries } };
+        files: { roots: roots.map(([l]) => l), count: entries.length, bytes: entries.reduce((s, e) => s + e.size, 0), missing, skipped, entries } };
       await w.addBuffer(ENTRY.MANIFEST, "manifest.json", Buffer.from(JSON.stringify(manifest)));
       await w.close();
+      const info = encInfo as { bytes: number; sha256: string; md5: Buffer } | null;
+      if (!info) throw new Error("a cifra do pacote não terminou");
+      await rm(dumpPath, { force: true });   // o dump em claro sai do disco antes do envio
 
-      stage = "cifrar";
-      const ibk = path.join(work, "backup.ibk");
-      const enc = await encryptFile(archivePath, ibk, o.publicKey);
       stage = "enviar";
       const objectKey = backupObjectKey(now, id.slice(-8), o.prefix ?? "infinity/");
-      await o.destination.put(objectKey, ibk, { bytes: enc.bytes, md5: enc.md5 });
+      await o.destination.put(objectKey, ibk, { bytes: info.bytes, md5: info.md5 });
       await audit({ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", entityId: objectKey,
-        after: { destination: o.destination.id, objectKey, bytes: enc.bytes, sha256: enc.sha256, includesFiles, files: entries.length, filesBytes: manifest.files.bytes,
-          missing, tables: Object.keys(tables).length, lastMigration } });
+        after: { destination: o.destination.id, objectKey, bytes: info.bytes, sha256: info.sha256, keyId, includesFiles, files: entries.length,
+          filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration } });
 
-      // 6) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado
+      // 7) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado
       let deleted = 0;
       if (o.retention.mode === "app") {
         try {
-          const plan = planRetention(await o.destination.list(o.prefix ?? "infinity/"), o.retention);
+          const plan = planRetention(await o.destination.list(o.prefix ?? "infinity/"), o.retention, now);
           for (const k of plan.delete) if (k !== objectKey) { await o.destination.delete(k); deleted++; }
         } catch (e) {
           await audit({ actorType: "system", action: "backup.retention.failed", entityType: "backup", after: { destination: o.destination.id, reason: shortReason(e) } }).catch(() => undefined);
         }
       }
-      return { status: "succeeded", objectKey, bytes: enc.bytes, files: entries.length, deleted };
+      return { status: "succeeded", objectKey, bytes: info.bytes, files: entries.length, deleted };
     } catch (e) {
       return fail(shortReason(e), stage);
     }

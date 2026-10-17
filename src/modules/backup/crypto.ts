@@ -4,11 +4,13 @@
  * - Cada backup: par efêmero X25519 + sal novos → chave AES-256 própria (HKDF-SHA256). O arquivo vai em blocos (1 MiB) cifrados com
  *   AES-256-GCM; nonce = contador (11 bytes) ‖ marca de último bloco (1 byte); AAD = cabeçalho inteiro. Bloco adulterado, faltando,
  *   trocado de lugar ou arquivo cortado → recusa (fail-closed), e a saída parcial é apagada.
- * - A chave privada fica num arquivo protegido por senha (scrypt + AES-256-GCM), guardado pelo dono FORA do servidor.
+ * - Revisão (M-6): a cifra também é em FLUXO (`EncryptWriter`) — o pacote nunca precisa ficar em claro no disco.
+ * - A chave privada fica num arquivo protegido por senha (scrypt N=2^17 + AES-256-GCM; revisão M-4), guardado pelo dono FORA do
+ *   servidor e fora da pasta do projeto (revisão A-2, `key-file.ts`).
  * Só `node:crypto`: nenhuma dependência nova.
  */
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync,
-  randomBytes, scryptSync, type KeyObject } from "node:crypto";
+  randomBytes, randomInt, scryptSync, type Hash, type KeyObject } from "node:crypto";
 import { open, unlink, type FileHandle } from "node:fs/promises";
 
 export const BACKUP_MAGIC = Buffer.from("INFBK1\n");
@@ -17,11 +19,17 @@ const ALG = "X25519-HKDF-SHA256-AES256GCM-STREAM";
 const INFO = Buffer.from("infinity-backup v1");
 const TAG = 16;
 const DEFAULT_CHUNK = 1 << 20;
+/** Revisão (B-3): teto do bloco declarado no cabeçalho — conferido ANTES de alocar memória. */
+const MAX_CHUNK = 16 << 20;
 const MAX_HEADER = 4096;
 /** Prefixo DER PKCS#8 de uma chave privada X25519 (RFC 8410): os 32 bytes da chave vêm em seguida. */
 const PKCS8_X25519 = Buffer.from("302e020100300506032b656e04220420", "hex");
 const KEYFILE_KIND = "infinity-backup-private-key";
-const SCRYPT = { N: 1 << 15, r: 8, p: 1 } as const;
+/** Revisão (M-4): N = 2^17 (~128 MiB por tentativa). Arquivos antigos guardam o próprio N e continuam abrindo. */
+const SCRYPT = { N: 1 << 17, r: 8, p: 1 } as const;
+const SCRYPT_MAXMEM = 512 * 1024 * 1024;
+/** Senha própria: mínimo 16 caracteres (a gerada pela ferramenta tem 120 bits). */
+export const MIN_OWN_PASSPHRASE = 16;
 
 /** Backup que não passou na conferência de integridade (adulterado, cortado, de outro formato). */
 export class BackupIntegrityError extends Error { override name = "BackupIntegrityError"; }
@@ -51,6 +59,11 @@ function publicKeyObject(pub: string): { key: KeyObject; raw: Buffer } {
   return { key: createPublicKey({ key: { kty: "OKP", crv: "X25519", x: b64u(raw) }, format: "jwk" }), raw };
 }
 
+/** Revisão (M-2): impressão da chave pública (16 hex) — a mesma do cabeçalho dos backups; amarra backup, prova e ambiente. */
+export function publicKeyId(pub: string) { return keyId(publicKeyObject(pub).raw); }
+/** Impressão da chave pública que corresponde a uma chave privada aberta. */
+export function privateKeyId(priv: KeyObject) { return keyId(rawPublic(createPublicKey(priv))); }
+
 const privateFromRaw = (raw: Buffer) => createPrivateKey({ key: Buffer.concat([PKCS8_X25519, raw]), format: "der", type: "pkcs8" });
 const publicStringOf = (priv: KeyObject) => `${PUB_PREFIX}${b64u(rawPublic(createPublicKey(priv)))}`;
 
@@ -60,14 +73,21 @@ export function generateBackupKeyPair(): { publicKey: string; privateKeyRaw: Buf
   return { publicKey: publicStringOf(privateKey), privateKeyRaw: fromB64u(String(privateKey.export({ format: "jwk" }).d)) };
 }
 
+/** Revisão (M-4): senha gerada pela ferramenta — 24 caracteres sem ambiguidade (sem 0/O, 1/I), em grupos de 4 (~120 bits). */
+export function generatePassphrase() {
+  const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const chars = Array.from({ length: 24 }, () => ALPHA[randomInt(ALPHA.length)]);
+  return Array.from({ length: 6 }, (_, i) => chars.slice(i * 4, i * 4 + 4).join("")).join("-");
+}
+
 const keyFileAad = (pub: string) => Buffer.from(`${KEYFILE_KIND} v1|${pub}`);
 
-/** Arquivo da chave privada (JSON), cifrado com a senha do dono (mínimo 12 caracteres). */
+/** Arquivo da chave privada (JSON), cifrado com a senha (mínimo 16 caracteres). */
 export function protectPrivateKey(privateKeyRaw: Buffer, passphrase: string, publicKey: string): string {
-  if (passphrase.length < 12) throw new BackupKeyError("A senha da chave do backup precisa de pelo menos 12 caracteres.");
+  if (passphrase.length < MIN_OWN_PASSPHRASE) throw new BackupKeyError(`A senha da chave do backup precisa de pelo menos ${MIN_OWN_PASSPHRASE} caracteres (ou use a senha gerada).`);
   if (privateKeyRaw.length !== 32 || publicStringOf(privateFromRaw(privateKeyRaw)) !== publicKey.trim()) throw new BackupKeyError("A chave privada não corresponde à chave pública.");
   const salt = randomBytes(16), iv = randomBytes(12);
-  const k = scryptSync(passphrase, salt, 32, { ...SCRYPT, maxmem: 64 * 1024 * 1024 });
+  const k = scryptSync(passphrase, salt, 32, { ...SCRYPT, maxmem: SCRYPT_MAXMEM });
   const c = createCipheriv("aes-256-gcm", k, iv); c.setAAD(keyFileAad(publicKey.trim()));
   const ct = Buffer.concat([c.update(privateKeyRaw), c.final()]);
   return JSON.stringify({ v: 1, kind: KEYFILE_KIND, pub: publicKey.trim(), kdf: "scrypt", ...SCRYPT, salt: b64u(salt), iv: b64u(iv), ct: b64u(ct), tag: b64u(c.getAuthTag()) }, null, 2);
@@ -80,7 +100,9 @@ export function unprotectPrivateKey(file: string, passphrase: string): { private
   if (j.kind !== KEYFILE_KIND || j.v !== 1 || j.kdf !== "scrypt") throw new BackupKeyError("Arquivo da chave do backup inválido (não é o arquivo gerado por ops:backup-keygen).");
   const pub = String(j.pub ?? "");
   try {
-    const k = scryptSync(passphrase, fromB64u(String(j.salt)), 32, { N: Number(j.N), r: Number(j.r), p: Number(j.p), maxmem: 64 * 1024 * 1024 });
+    const N = Number(j.N), r = Number(j.r), p = Number(j.p);
+    if (!(N >= 1 << 14 && N <= 1 << 20 && r >= 1 && r <= 16 && p >= 1 && p <= 4)) throw new Error("parâmetros");
+    const k = scryptSync(passphrase, fromB64u(String(j.salt)), 32, { N, r, p, maxmem: SCRYPT_MAXMEM });
     const d = createDecipheriv("aes-256-gcm", k, fromB64u(String(j.iv))); d.setAAD(keyFileAad(pub)); d.setAuthTag(fromB64u(String(j.tag)));
     const raw = Buffer.concat([d.update(fromB64u(String(j.ct))), d.final()]);
     const privateKey = privateFromRaw(raw);
@@ -102,35 +124,60 @@ async function readUpTo(fh: FileHandle, len: number): Promise<Buffer> {
   return got === len ? buf : buf.subarray(0, got);
 }
 
+/**
+ * Cifra em FLUXO (revisão M-6): o que é escrito vai para o `.ibk` bloco a bloco; nada fica em claro no disco. Um bloco só é cifrado
+ * quando já existe o byte seguinte (para saber se é o último); `close()` cifra o resto como o último bloco.
+ */
+export class EncryptWriter {
+  private pending: Buffer[] = []; private pendingLen = 0; private counter = BigInt(0);
+  private readonly sha: Hash = createHash("sha256"); private readonly md5: Hash = createHash("md5"); private bytes = 0;
+  private constructor(private readonly fout: FileHandle, private readonly outPath: string, private readonly key: Buffer, private readonly header: Buffer, private readonly chunk: number) {}
+
+  static async open(outPath: string, publicKey: string, opts: { chunkSize?: number } = {}) {
+    const chunk = opts.chunkSize ?? DEFAULT_CHUNK;
+    const recipient = publicKeyObject(publicKey);
+    const eph = generateKeyPairSync("x25519");
+    const epk = rawPublic(eph.publicKey), salt = randomBytes(32);
+    const key = Buffer.from(hkdfSync("sha256", diffieHellman({ privateKey: eph.privateKey, publicKey: recipient.key }), salt, Buffer.concat([INFO, epk, recipient.raw]), 32));
+    const header = Buffer.from(JSON.stringify({ v: 1, alg: ALG, epk: b64u(epk), salt: b64u(salt), chunk, keyId: keyId(recipient.raw) }));
+    const w = new EncryptWriter(await open(outPath, "w"), outPath, key, header, chunk);
+    const len = Buffer.alloc(4); len.writeUInt32BE(header.length);
+    await w.out(BACKUP_MAGIC); await w.out(len); await w.out(header);
+    return w;
+  }
+  private async out(b: Buffer) { await this.fout.write(b); this.sha.update(b); this.md5.update(b); this.bytes += b.length; }
+  private async seal(plain: Buffer, last: boolean) {
+    const c = createCipheriv("aes-256-gcm", this.key, nonce(this.counter, last)); c.setAAD(this.header);
+    await this.out(Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]));
+    this.counter += BigInt(1);
+  }
+  async write(b: Buffer) {
+    if (!b.length) return;
+    this.pending.push(b); this.pendingLen += b.length;
+    if (this.pendingLen <= this.chunk) return;
+    let all = Buffer.concat(this.pending);
+    while (all.length > this.chunk) { await this.seal(all.subarray(0, this.chunk), false); all = all.subarray(this.chunk); }
+    this.pending = [all]; this.pendingLen = all.length;
+  }
+  async close(): Promise<{ bytes: number; sha256: string; md5: Buffer }> {
+    await this.seal(Buffer.concat(this.pending), true); this.pending = []; this.pendingLen = 0;
+    await this.fout.close();
+    return { bytes: this.bytes, sha256: this.sha.digest("hex"), md5: this.md5.digest() };
+  }
+  /** Desiste: fecha e apaga o arquivo parcial. */
+  async abort() { await this.fout.close().catch(() => undefined); await unlink(this.outPath).catch(() => undefined); }
+}
+
 /** Cifra `inPath` em `outPath` para a chave pública do dono. Devolve tamanho, SHA-256 e MD5 do arquivo cifrado (o que vai para fora). */
 export async function encryptFile(inPath: string, outPath: string, publicKey: string, opts: { chunkSize?: number } = {}):
     Promise<{ bytes: number; sha256: string; md5: Buffer }> {
-  const chunk = opts.chunkSize ?? DEFAULT_CHUNK;
-  const recipient = publicKeyObject(publicKey);
-  const eph = generateKeyPairSync("x25519");
-  const epk = rawPublic(eph.publicKey), salt = randomBytes(32);
-  const key = Buffer.from(hkdfSync("sha256", diffieHellman({ privateKey: eph.privateKey, publicKey: recipient.key }), salt, Buffer.concat([INFO, epk, recipient.raw]), 32));
-  const header = Buffer.from(JSON.stringify({ v: 1, alg: ALG, epk: b64u(epk), salt: b64u(salt), chunk, keyId: keyId(recipient.raw) }));
-  const sha = createHash("sha256"), md5 = createHash("md5"); let bytes = 0;
-  const fin = await open(inPath, "r"); const fout = await open(outPath, "w");
-  const write = async (b: Buffer) => { await fout.write(b); sha.update(b); md5.update(b); bytes += b.length; };
+  const w = await EncryptWriter.open(outPath, publicKey, opts);
+  const fin = await open(inPath, "r");
   try {
-    const len = Buffer.alloc(4); len.writeUInt32BE(header.length);
-    await write(BACKUP_MAGIC); await write(len); await write(header);
-    let counter = BigInt(0); let cur = await readUpTo(fin, chunk);
-    for (;;) {
-      const next = cur.length === chunk ? await readUpTo(fin, chunk) : Buffer.alloc(0);
-      const last = cur.length < chunk || next.length === 0;
-      const c = createCipheriv("aes-256-gcm", key, nonce(counter, last)); c.setAAD(header);
-      await write(Buffer.concat([c.update(cur), c.final(), c.getAuthTag()]));
-      counter += BigInt(1);
-      if (last) break;
-      cur = next;
-    }
-  } catch (e) { await fout.close().catch(() => undefined); await unlink(outPath).catch(() => undefined); throw e; }
+    for (;;) { const b = await readUpTo(fin, 1 << 20); if (!b.length) break; await w.write(b); }
+    return await w.close();
+  } catch (e) { await w.abort(); throw e; }
   finally { await fin.close(); }
-  await fout.close();
-  return { bytes, sha256: sha.digest("hex"), md5: md5.digest() };
 }
 
 /** Decifra um `.ibk` com a chave privada do dono. Qualquer falha de integridade → BackupIntegrityError, e `outPath` é apagado. */
@@ -145,7 +192,8 @@ export async function decryptFile(inPath: string, outPath: string, privateKey: K
     const header = await readUpTo(fin, hlen);
     let h: { v?: number; alg?: string; epk?: string; salt?: string; chunk?: number; keyId?: string };
     try { h = JSON.parse(header.toString("utf8")); } catch { throw new BackupIntegrityError("Cabeçalho inválido: backup adulterado ou cortado — nada foi restaurado."); }
-    if (header.length !== hlen || h.v !== 1 || h.alg !== ALG || typeof h.epk !== "string" || typeof h.salt !== "string" || !Number.isInteger(h.chunk) || (h.chunk ?? 0) <= 0)
+    if (header.length !== hlen || h.v !== 1 || h.alg !== ALG || typeof h.epk !== "string" || typeof h.salt !== "string" || !Number.isInteger(h.chunk)
+        || (h.chunk ?? 0) <= 0 || (h.chunk ?? 0) > MAX_CHUNK)
       throw new BackupIntegrityError("Cabeçalho inválido: backup adulterado ou cortado — nada foi restaurado.");
     const myPub = rawPublic(createPublicKey(privateKey));
     if (h.keyId !== keyId(myPub)) throw new BackupKeyError("Este backup foi cifrado para OUTRA chave (ou o cabeçalho foi adulterado): a chave privada informada não abre.");

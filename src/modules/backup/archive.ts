@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, open, stat, type FileHandle } from "node:fs/promises";
+import { mkdir, open, stat } from "node:fs/promises";
 import path from "node:path";
 
 export const ENTRY = { END: 0, MANIFEST: 1, DB: 2, FILE: 3 } as const;
@@ -18,19 +18,24 @@ export function safeEntryName(name: string) {
   return name.length > 0 && name.length <= 512 && name.split("/").every((s) => SEGMENT.test(s));
 }
 
+/** Para onde o pacote vai: um arquivo, ou a cifra em fluxo (revisão M-6: o pacote nunca fica em claro no disco). */
+export type ArchiveSink = { write(b: Buffer): Promise<unknown>; close(): Promise<unknown> };
+
 export class ArchiveWriter {
-  private constructor(private readonly fh: FileHandle) {}
+  private constructor(private readonly sink: ArchiveSink) {}
   static async open(outPath: string) {
-    const fh = await open(outPath, "w"); await fh.write(AR_MAGIC); return new ArchiveWriter(fh);
+    const fh = await open(outPath, "w");
+    return ArchiveWriter.toSink({ write: (b) => fh.write(b), close: () => fh.close() });
   }
+  static async toSink(sink: ArchiveSink) { await sink.write(AR_MAGIC); return new ArchiveWriter(sink); }
   private async header(type: EntryType, name: string, size: number) {
     if (!safeEntryName(name)) throw new Error(`Nome de entrada inválido no pacote: ${JSON.stringify(name.slice(0, 80))}`);
     const n = Buffer.from(name, "utf8"); const h = Buffer.alloc(1 + 2 + n.length + 8);
     h.writeUInt8(type, 0); h.writeUInt16BE(n.length, 1); n.copy(h, 3); h.writeBigUInt64BE(BigInt(size), 3 + n.length);
-    await this.fh.write(h);
+    await this.sink.write(h);
   }
   async addBuffer(type: EntryType, name: string, body: Buffer) {
-    await this.header(type, name, body.length); await this.fh.write(body);
+    await this.header(type, name, body.length); await this.sink.write(body);
     return { size: body.length, sha256: createHash("sha256").update(body).digest("hex") };
   }
   /** Copia o arquivo em pedaços (sem carregar tudo na memória). Se o tamanho mudar durante a cópia → erro (o backup falha). */
@@ -41,12 +46,12 @@ export class ArchiveWriter {
     for await (const piece of createReadStream(srcPath, { highWaterMark: 1 << 20 })) {
       const b = piece as Buffer; copied += b.length;
       if (copied > size) break;
-      sha.update(b); await this.fh.write(b);
+      sha.update(b); await this.sink.write(b);
     }
     if (copied !== size) throw new Error("um arquivo mudou de tamanho durante o backup");
     return { size, sha256: sha.digest("hex") };
   }
-  async close() { await this.fh.write(Buffer.from([ENTRY.END])); await this.fh.close(); }
+  async close() { await this.sink.write(Buffer.from([ENTRY.END])); await this.sink.close(); }
 }
 
 export type ArchiveEntry = {

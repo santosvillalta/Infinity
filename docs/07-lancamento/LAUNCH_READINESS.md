@@ -103,7 +103,7 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 | G-PAYMENT | Checkout Pro homologado com contas de teste e domínio real (contratos K1–K8 de `CHECKOUT_PRO.md`; roteiro `HOMOLOGACAO_R06.md` §11); webhook recebido e validado; K1/K6 comprovados por mudança de código revisada antes de produção; R-03/R-12 corrigidos antes do 1º estorno real | **Aberto** — R-03 e R-12 (MP) resolvidos em 26C.3; falta a homologação real (R-06, readiness `PAYMENT_HOMOLOGATION` BLOCKED); R-37 resolvido no código (fechamento com o CI do PR); incluir R-40 na homologação |
 | G-DATA | Sem IDOR, sem segredo exposto, sem PAN/CVV | **Fechado** (evidência no `RISK_REGISTER`) |
 | G-OPERATIONS | Pedido operável do início ao fim (pedido → pago → preparar → enviar → entregue → pós-venda/estorno) | **Fechado com fixture**; reabrir com gateway real |
-| G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Código pronto** (backup fora do PC, R-04: `pnpm ops:backup-offsite` + serviço `backup`, restauração `pnpm ops:backup-restore` provada em banco `_test`; prontidão `BACKUP_RESTORE` + `BACKUP_OFFSITE`). **Falta (operação):** escolher o destino, gerar a chave, 1º teste de restauração com o dono |
+| G-RECOVERY | Backup automático do banco E dos arquivos, criptografado, offsite; restore provado nos dois | **Código pronto** (backup fora do PC, R-04: `pnpm ops:backup-offsite` + serviço `backup`, restauração `pnpm ops:backup-restore` provada em banco `_test`; prontidão `BACKUP_RESTORE` + `BACKUP_OFFSITE`). **Falta (operação):** escolher o destino e conferir/declarar a proteção dele (versionamento + bloqueio de objeto), gerar a chave fora da pasta do projeto, 1º teste de restauração com o dono + `ops:backup-proof` |
 | G-CI | CI verde de ponta a ponta, E2E autocontido, rodando em todo PR e no `main` | **FECHADO / PASS** — run 36508494768 (commit `d8a5554`, 29/09/2026, 12m34s), todas as etapas verdes. Recomendação separada (não é critério deste gate): proteger o `main` com status check `ci / verify` obrigatório e fixar actions por SHA (R-35) |
 | G-OBSERVABILITY | Alertas para: erro 5xx, checkout falhando, webhook recusado/valor divergente, `refund.failed`, `email.failed`, job com erro, `/api/health` | **Aberto** (R-23) |
 | G-FISCAL | Nota fiscal no lançamento: **emitida à mão**, sob pedido do cliente e sempre para comprador CNPJ — decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae); declaração na prontidão (`FISCAL_MANUAL_INVOICE_DECLARED_AT` + `_BY`). A NF-e automática (STAGE 27: Central Fiscal, XML/DANFE, cancelamento/devolução, homologação) **saiu do caminho do lançamento** e vira pós-lançamento | **Aberto até a declaração** (R-39, HIGH) — `docs/07-lancamento/NF_EMITIDA_A_MAO.md` |
@@ -114,15 +114,25 @@ e é recusada no servidor. Religá-la exige revisão completa: R-42, R-75 e o ac
 - **Backup fora do PC (R-04, [`R-04_BACKUP_FORA_DO_PC.md`](R-04_BACKUP_FORA_DO_PC.md)):** serviço `backup` do compose, uma vez por dia depois de `BACKUP_HOUR`
   (Brasília): banco numa foto só (`pg_dump --snapshot`, contagens na mesma foto) + anexos/documentos (volume `private`) + imagens locais
   (volume `uploads`, quando não há S3/R2), num pacote cifrado com a chave **pública** do dono (o servidor não abre os backups) e enviado ao
-  destino (`s3` S3-compatível com `Content-MD5`, ou `gdrive`), com retenção 14 diários / 8 semanais / 12 mensais e auditoria
-  `backup.offsite.*`. Credencial do destino só de escrita, bucket só para backup, ciclo de vida e bloqueio de objeto no provedor.
+  destino (`s3` S3-compatível com `Content-MD5` e `If-None-Match: *` — nunca sobrescreve —, ou `gdrive` só com o escopo `drive.file`),
+  com retenção 14 diários / 8 semanais / 12 mensais e auditoria `backup.offsite.*` (com o `keyId` da chave). **Quem protege as cópias
+  contra quem invadir o servidor é o provedor, não o app:** no `s3`, bucket só para backup com **versionamento + bloqueio de objeto**
+  (retenção ≥ 30 dias) e credencial sem apagar nem trocar versões, conferidos e declarados (`BACKUP_PROTECTION_DECLARED_AT` + `_BY`;
+  sem isso, BLOQUEADO). O `gdrive` não tem bloqueio: quem tem o token apaga as cópias do app → a prontidão fica em AVISO (risco aceito
+  pelo dono, R-137).
 - Banco antes de migration: `scripts/ops/backup.sh` (local, sem cifrar) continua para o backup imediato antes de mudar o schema.
-- Segredos: fora do backup de dados; guardados no cofre do provedor + cópia offline do dono. A chave PRIVADA do backup fica com o dono
-  (duas cópias + senha no gerenciador de senhas), nunca no servidor.
-- **Prova de restore (gate, trimestral):** `pnpm ops:backup-restore` num banco NOVO e numa pasta NOVA → decifra e confere o pacote
-  (SHA-256 do dump e de cada arquivo) → restaura → compara as contagens de TODAS as tabelas com as da foto → grava
-  `backup.restore.verified`; depois `BACKUP_RESTORE_PROVEN_AT` (vale 92 dias). Para ir ao ar, ainda: app sobe sobre o banco restaurado
-  (`/api/health`) e abrir um documento e um anexo restaurados. Ensaio: `docs/evidence/backup-fora-do-pc/`.
+- Segredos: fora do backup de dados; guardados no cofre do provedor + cópia offline do dono. A chave PRIVADA do backup é gerada no
+  computador do dono, **fora da pasta do projeto** (`ops:backup-keygen` recusa caminho dentro de um repositório git; `*.chave-backup` e
+  `*.ibk` bloqueados no `.gitignore`, `.dockerignore` e `export.sh`), com senha gerada (ou própria de 16+); duas cópias + senha no
+  gerenciador de senhas, nunca no servidor, nem na mesma conta do destino.
+- **Prova de restore (gate, trimestral), no computador do dono/técnico — nunca no servidor:** `pnpm ops:backup-restore` num banco NOVO
+  (de um usuário **comum** do PostgreSQL, dono do banco; superusuário é recusado) e numa pasta NOVA → mostra data, SHA-256 e `keyId` do
+  pacote e pede **SIM** → decifra e confere (SHA-256 do dump e de cada arquivo) → `pg_restore --single-transaction` → compara as
+  contagens de TODAS as tabelas com as da foto → imprime o **recibo**. No servidor, `pnpm ops:backup-proof <recibo>` grava
+  `backup.restore.verified` só se SHA e `keyId` baterem com um `backup.offsite.succeeded` da própria loja; depois
+  `BACKUP_RESTORE_PROVEN_AT` (vale 92 dias). Trocar a `BACKUP_PUBLIC_KEY` invalida a prova (outra chave = nova prova). Para ir ao ar,
+  ainda: app sobe sobre o banco restaurado (`/api/health`) e abrir um documento e um anexo restaurados. Ensaio:
+  `docs/evidence/backup-fora-do-pc/`.
 
 ## Test strategy
 1. Vitest (unit + banco `_test`) — portão de todo commit (contagem atual no CI).

@@ -9,8 +9,9 @@ type Sender = { send(command: unknown): Promise<unknown> };
 const MAX_SINGLE_PUT = 5 * 1024 ** 3;   // limite do PutObject único no S3
 
 /**
- * Destino `s3` (R-04): qualquer serviço S3-compatível — Backblaze B2, Cloudflare R2, AWS S3, Wasabi, MinIO. Um bucket SÓ para
- * backup (não o das imagens), credencial recomendada só de escrita (sem ler nem apagar) e regra de ciclo de vida no provedor.
+ * Destino `s3` (R-04): qualquer serviço S3-compatível que aceite gravação condicional (`If-None-Match`). Um bucket SÓ para backup (não
+ * o das imagens) com VERSIONAMENTO + BLOQUEIO DE OBJETO, credencial sem permissão de apagar nem de sobrescrever versões e regra de
+ * ciclo de vida no provedor (revisão A-1: sem isso, quem invadir o servidor destrói os backups).
  * O envio leva o `Content-MD5`: o provedor RECUSA se o que chegou não bate. Checksums "flexíveis" do SDK só quando exigidos
  * (alguns provedores compatíveis recusam os cabeçalhos novos).
  */
@@ -24,15 +25,23 @@ export class S3BackupDestination implements BackupDestination {
   }
   async put(key: string, filePath: string, info: { bytes: number; md5: Buffer }) {
     if (info.bytes > MAX_SINGLE_PUT) throw new Error("backup maior que 5 GB: o envio em partes ainda não existe (avise o técnico)");
-    await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: createReadStream(filePath), ContentLength: info.bytes,
-      ContentMD5: info.md5.toString("base64"), ContentType: "application/octet-stream" }));
+    try {
+      await this.client.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: key, Body: createReadStream(filePath), ContentLength: info.bytes,
+        ContentMD5: info.md5.toString("base64"), ContentType: "application/octet-stream", IfNoneMatch: "*" }));
+    } catch (e) {
+      // revisão A-1: gravação condicional — o provedor não deixa sobrescrever um backup existente
+      const x = e as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (x.$metadata?.httpStatusCode === 412 || x.name === "PreconditionFailed") throw new Error("já existe um backup com esse nome no destino — nada foi sobrescrito");
+      if (x.$metadata?.httpStatusCode === 501 || x.name === "NotImplemented") throw new Error("o provedor não aceita gravação condicional (If-None-Match) — escolha um provedor que aceite, para um backup não poder ser sobrescrito");
+      throw e;
+    }
   }
   async list(prefix: string): Promise<BackupObject[]> {
     const out: BackupObject[] = []; let token: string | undefined;
     do {
       const r = (await this.client.send(new ListObjectsV2Command({ Bucket: this.cfg.bucket, Prefix: prefix, ContinuationToken: token }))) as
         { Contents?: { Key?: string; Size?: number; LastModified?: Date }[]; IsTruncated?: boolean; NextContinuationToken?: string };
-      for (const o of r.Contents ?? []) if (o.Key) out.push({ key: o.Key, bytes: o.Size ?? 0, createdAt: parseBackupKey(o.Key) ?? o.LastModified ?? new Date(0) });
+      for (const o of r.Contents ?? []) if (o.Key) out.push({ key: o.Key, bytes: o.Size ?? 0, createdAt: parseBackupKey(o.Key) ?? o.LastModified ?? new Date(0), writtenAt: o.LastModified });
       token = r.IsTruncated ? r.NextContinuationToken : undefined;
     } while (token);
     return out;

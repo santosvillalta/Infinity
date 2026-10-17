@@ -54,7 +54,14 @@ export function backupSetupFromEnv(env: Env = process.env): BackupRunOptions {
   const destination = destinationFromEnv(env);
   return { destination, dumper: dumperFromEnv(env), publicKey: v(env, "BACKUP_PUBLIC_KEY"), databaseUrl,
     roots: { private: privateRoot(), uploads: publicImagesLocal(env) ? uploadRoot() : null },
-    retention: retentionFromEnv(env, destination.id), prefix: "infinity/", tmpDir: v(env, "BACKUP_TMP_DIR") || undefined };
+    retention: retentionFromEnv(env, destination.id), prefix: "infinity/", tmpDir: v(env, "BACKUP_TMP_DIR") || undefined,
+    minFreeBytes: minFreeMb(env) * 1024 * 1024 };
+}
+
+/** Folga mínima (MB) que tem de sobrar no disco dos temporários depois do backup (revisão M-6). Padrão 2048. */
+export function minFreeMb(env: Env = process.env) {
+  const n = Number.parseInt(v(env, "BACKUP_MIN_FREE_MB"), 10);
+  return Number.isInteger(n) && n >= 0 && n <= 1_000_000 ? n : 2048;
 }
 
 /** Hora (0–23, horário de Brasília) a partir da qual o backup do dia roda. Padrão 3h. */

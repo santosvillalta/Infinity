@@ -29,8 +29,13 @@ function spWeek(d: Date) {   // segunda-feira da semana (horário de Brasília)
   return new Date(local.getTime() - wd * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function planRetention(objects: { key: string }[], policy: RetentionPolicy): { keep: string[]; delete: string[] } {
-  const backups = objects.map((o) => ({ key: o.key, at: parseBackupKey(o.key) })).filter((o): o is { key: string; at: Date } => o.at !== null)
+/**
+ * Revisão (B-2): nomes com data no FUTURO (mais de 1 h à frente) ficam fora do plano — nem contam como o mais recente nem empurram os
+ * backups reais para fora da janela (quem só tem permissão de gravar não envenena a retenção); também não são apagados.
+ */
+export function planRetention(objects: { key: string }[], policy: RetentionPolicy, now: Date = new Date()): { keep: string[]; delete: string[] } {
+  const limit = now.getTime() + 3_600_000;
+  const backups = objects.map((o) => ({ key: o.key, at: parseBackupKey(o.key) })).filter((o): o is { key: string; at: Date } => o.at !== null && o.at.getTime() <= limit)
     .sort((a, b) => b.at.getTime() - a.at.getTime() || (a.key < b.key ? 1 : -1));
   const keep = new Set<string>();
   if (backups[0]) keep.add(backups[0].key);   // o mais recente nunca sai
