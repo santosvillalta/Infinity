@@ -105,8 +105,12 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
   3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). **Avise a equipe** (o comando lembra): as contas foram
      desativadas de propósito. A equipe legítima volta **uma pessoa por vez, depois de conferir a auditoria** (§3.5): pela tela,
      **Gerar senha provisória** e **Redefinir 2 etapas** de cada pessoa, depois **Reativar**; sem o painel, no servidor,
-     `ops:admin-reset-2fa <e-mail>` e depois `ops:admin-reactivate <e-mail>`. A tela **e** o servidor recusam reativar conta
-     desativada no incidente sem senha provisória nova e 2FA zerado (4ª revisão, M4-3; §12).
+     `ops:admin-reset-2fa <e-mail>` e depois `ops:admin-reactivate <e-mail>`. Isso vale para **todas** as contas do painel,
+     **inclusive as que já estavam inativas antes do comando** (o invasor pode ter gerado a senha de alguém e desativado a conta
+     antes; o comando as lista à parte). A tela **e** o servidor recusam reativar, sem senha provisória nova e 2FA zerado, conta
+     desativada no incidente ou que já estava inativa nele (4ª revisão, M4-3; §12; 6ª conferência, N-1, §14). Se o comando disser
+     "PARE o app e rode o comando de novo" (impasse com uma gravação do painel ou tabela presa), nada foi mudado: pare o app (§3.0)
+     e rode de novo.
 - **Não** use `ops:admin-reactivate` no dono nem `ops:admin-reset-2fa` seguido de reativação: são dois comandos, com uma janela
   entre eles, e o dono rebaixado continuaria sem o papel de administrador.
 

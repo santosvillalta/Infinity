@@ -377,3 +377,10 @@ export const ADMIN_ACTIONS = {
 } as const satisfies Record<string, AdminActionDef>;
 
 export type AdminActionKey = keyof typeof ADMIN_ACTIONS;
+
+/**
+ * Ações de ACESSO (a própria segurança, usuários e papéis): código digitado agora, sempre — sem a janela de 5 minutos (revisão do
+ * #69, P-3). Fonte única: o servidor (`requireStepUp`) e o aviso de impacto (que também roda no navegador) leem daqui
+ * (6ª conferência do #72, plano de emergência §14).
+ */
+export const stepUpAlwaysFresh = (key: string) => key.startsWith("access.");

@@ -344,7 +344,7 @@ export async function breakGlassResetMfa(email: string, by: string, now = new Da
  * Auditado como sistema (`auth.owner_restored`, com quem fez, quem foi desativado e o que o dono tinha antes; nunca a senha).
  * Depois, o dono reativa pela tela a equipe legítima — a tela exige senha provisória e 2FA novos antes (M4-3).
  */
-export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; deactivatedDetail: { email: string; roles: string[] }[]; sessions: number }> {
+export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; deactivatedDetail: { email: string; roles: string[] }[]; alreadyInactive: { email: string; roles: string[] }[]; sessions: number }> {
   const who = (by ?? "").trim();
   if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta tomada\").", "by");
   const owner = await db.user.findUnique({ where: { email: accountKey(email) }, select: { id: true, email: true, isActive: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
@@ -353,6 +353,9 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);   // argon2 fora da transação
   const r = await db.$transaction(async (tx) => {
+    // 6ª conferência do #72 (N-3): prazo para a trava — com a tabela presa por outra gravação por mais de 5 s, o comando desiste
+    // inteiro (mensagem do N-2) em vez de deixar os logins do painel na fila atrás dele
+    await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
     // 5ª revisão do #72 (M5-1, "fantasma no restore"): trava a TABELA de contas antes de escolher quem desativar. Toda gravação em
     // `users` que já começou (criar, reativar) termina antes — e a seleção abaixo, feita depois, a enxerga; toda gravação que chega
     // depois espera este commit (e o escritor, reconferido sob trava, encontra a própria conta desativada). Ordem cruzada → impasse
@@ -367,6 +370,13 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
        WHERE u.id <> ${owner.id}::uuid AND u.is_active
        ORDER BY u.id FOR UPDATE OF u`;
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${owner.id}::uuid FOR UPDATE`;
+    // 6ª conferência do #72 (N-1): as contas que JÁ estavam inativas também aparecem (saída e auditoria) — só voltam com senha
+    // provisória nova e 2FA zerado (a guarda da reativação usa este restore como marco)
+    const alreadyInactive = await tx.$queryRaw<{ email: string; roles: string[] }[]>`
+      SELECT u.email, ARRAY(SELECT r.code::text FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id ORDER BY r.code::text) AS roles
+        FROM users u
+       WHERE u.id <> ${owner.id}::uuid AND NOT u.is_active
+       ORDER BY u.email`;
     for (const o of others) {
       await tx.user.update({ where: { id: o.id }, data: { isActive: false } });
       await revokeUserSessions(o.id, "deactivated", { tx, now });
@@ -379,10 +389,23 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
     const sessions = await revokeAllAdminSessionsInTx(tx, { by: who }, now);
     await audit({ actorType: "system", action: "auth.owner_restored", entityType: "user", entityId: owner.id,
       before: { isActive: owner.isActive, roles: owner.roles.map((x) => x.role.code), mfa: !!owner.totpEnabledAt },
-      after: { by: who.slice(0, 120), via: "servidor", deactivated: others.map((o) => o.email), sessions } }, tx);
-    return { deactivated: others.map((o) => o.email), deactivatedDetail: others.map((o) => ({ email: o.email, roles: o.roles })), sessions };
-  }, TX_OPTS);
+      after: { by: who.slice(0, 120), via: "servidor", deactivated: others.map((o) => o.email), alreadyInactive: alreadyInactive.map((o) => o.email), sessions } }, tx);
+    return { deactivated: others.map((o) => o.email), deactivatedDetail: others.map((o) => ({ email: o.email, roles: o.roles })),
+      alreadyInactive: alreadyInactive.map((o) => ({ email: o.email, roles: o.roles })), sessions };
+  }, TX_OPTS).catch((e: unknown) => {
+    // 6ª conferência do #72 (N-2): impasse com uma gravação do painel ou tabela presa — a transação foi desfeita inteira
+    if (restoreLockConflict(e)) throw new ConflictError("Impasse com uma gravação do painel (ou a tabela de contas está presa): nada foi mudado. PARE o app (plano §3.0) e rode o comando de novo.");
+    throw e;
+  });
   return { email: owner.email, temporaryPassword, ...r };
+}
+
+/** 6ª conferência do #72 (N-2/N-3): impasse (`40P01`, `P2034`) ou trava que não veio no prazo (`55P03`, `lock_timeout`). */
+export function restoreLockConflict(e: unknown): boolean {
+  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
+  if (x?.code === "P2034") return true;
+  if (x?.meta?.code === "40P01" || x?.meta?.code === "55P03") return true;
+  return /40P01|55P03|deadlock detected|lock timeout/i.test(String((e as Error)?.message ?? ""));
 }
 
 /** Situação do 2FA para as telas (Segurança, Usuários). */

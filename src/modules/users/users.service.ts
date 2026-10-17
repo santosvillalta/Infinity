@@ -137,13 +137,22 @@ async function assertReactivationAllowed(tx: Prisma.TransactionClient, userId: s
     SELECT password_changed_at, must_change_password, totp_enabled_at FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0];
   if (!u) throw new NotFoundError("Usuário");
   const last = await tx.auditLog.findFirst({ where: { action: "user.deactivated", entityType: "user", entityId: userId }, orderBy: { createdAt: "desc" }, select: { createdAt: true, after: true } });
-  if ((last?.after as { via?: string } | null)?.via !== "servidor") return;
+  // 6ª conferência do #72 (N-1, "conta adormecida"): o MARCO é o mais recente entre a desativação pelo servidor e o último restore em
+  // que a conta JÁ estava inativa (desativada antes dele, por qualquer via, ou sem desativação registrada) — o invasor que gerou a
+  // senha de alguém e o desativou pela tela antes do restore não ganha uma conta que volta sem a guarda. Conta desativada pela tela
+  // DEPOIS do último restore (férias, desligamento) volta como antes (plano §14)
+  const restore = await tx.auditLog.findFirst({ where: { action: "auth.owner_restored" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  const marks: number[] = [];
+  if ((last?.after as { via?: string } | null)?.via === "servidor") marks.push(last!.createdAt.getTime());
+  if (restore && (!last || last.createdAt.getTime() <= restore.createdAt.getTime())) marks.push(restore.createdAt.getTime());
+  if (!marks.length) return;
+  const mark = Math.max(...marks);
   const falta: string[] = [];
-  if (!u.must_change_password || !u.password_changed_at || u.password_changed_at.getTime() <= last!.createdAt.getTime()) falta.push("gere uma senha provisória nova");
+  if (!u.must_change_password || !u.password_changed_at || u.password_changed_at.getTime() <= mark) falta.push("gere uma senha provisória nova");
   if (u.totp_enabled_at) falta.push("redefina as 2 etapas");
   if (!falta.length) return;
-  if (via === "servidor") throw new ConflictError("Esta conta foi desativada no incidente. Antes de reativar pelo servidor, rode `pnpm ops:admin-reset-2fa <e-mail> \"Nome — motivo\"` (senha provisória nova e 2 etapas zeradas): o invasor pode ter trocado a senha ou o celular.", "isActive");
-  throw new ConflictError(`Esta conta foi desativada pelo servidor (incidente). Antes de reativar, ${falta.join(" e ")} dela — o invasor pode ter trocado a senha ou o celular.`, "isActive");
+  if (via === "servidor") throw new ConflictError("Esta conta foi desativada no incidente (ou já estava inativa no restore). Antes de reativar pelo servidor, rode `pnpm ops:admin-reset-2fa <e-mail> \"Nome — motivo\"` (senha provisória nova e 2 etapas zeradas): o invasor pode ter trocado a senha ou o celular.", "isActive");
+  throw new ConflictError(`Esta conta foi desativada pelo servidor no incidente (ou já estava inativa quando a loja foi devolvida ao dono). Antes de reativar, ${falta.join(" e ")} dela — o invasor pode ter trocado a senha ou o celular.`, "isActive");
 }
 
 export async function setUserActive(actor: SessionUser, userId: string, active: boolean) {

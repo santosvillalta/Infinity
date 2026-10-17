@@ -11,6 +11,8 @@
  * senha nunca vai para a auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada — por isso a troca
  * no 1º acesso é obrigatória. O prazo de 15 minutos para o dono entrar é INSTRUÇÃO (saída e plano), não regra do sistema (R-128 t).
  * 5ª revisão (M5-1): o comando trava a tabela de contas; no fim, relê e mostra as contas ativas além do dono (deve ser nenhuma).
+ * 6ª conferência (N-1/N-2/N-3): lista também as contas que já estavam inativas (`alreadyInactive`; a reativação delas exige senha e
+ * 2FA novos); com a tabela presa por mais de 5 s ou num impasse, desiste inteiro e diz "PARE o app e rode de novo".
  */
 import { createInterface } from "node:readline/promises";
 import { db } from "@/lib/db";
@@ -72,6 +74,12 @@ async function main() {
     console.log("\"Gerar senha provisória\" e \"Redefinir 2 etapas\" de cada uma (o invasor pode ter trocado as delas):");
     for (const d of r.deactivatedDetail) console.log(`  - ${termSafe(d.email, 80)} (${d.roles.join(", ") || "sem papel"})`);
   } else console.log("Nenhuma outra conta estava ativa.");
+  // 6ª conferência (N-1, "conta adormecida"): o invasor pode ter gerado a senha de alguém e desativado a conta ANTES do comando
+  if (r.alreadyInactive.length) {
+    console.log("Contas que JÁ ESTAVAM INATIVAS antes do comando (o invasor pode ter gerado a senha delas). Também só voltam com");
+    console.log("\"Gerar senha provisória\" e \"Redefinir 2 etapas\" (ou `ops:admin-reset-2fa`) — a tela e o servidor exigem:");
+    for (const d of r.alreadyInactive) console.log(`  - ${termSafe(d.email, 80)} (${d.roles.join(", ") || "sem papel"})`);
+  }
   console.log(`Sessões do painel encerradas: ${r.sessions}. Logins no meio recusados.`);
   console.log(`Senha provisória (anote agora, ela não aparece de novo): ${r.temporaryPassword}`);
   console.log("Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.");

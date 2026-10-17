@@ -277,7 +277,7 @@ stdout | tests/db/admin-ops.test.ts
 stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\inventory\inventory.service.ts:288:42
+<repo>\src\modules\inventory\inventory.service.ts:288:42
 
   285 return db.$transaction(async (tx) => {
   286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
