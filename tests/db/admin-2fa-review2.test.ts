@@ -78,7 +78,7 @@ describe("N-1 / N-6 — limite de erros da reautenticação dentro da trava", ()
     const users = await Promise.all(Array.from({ length: 20 }, () => resolveAdminSession(s.userId, s.sessionId, depois)));
     const r = await Promise.allSettled(users.map((u) => requireStepUp(u!, wrong(p.secret, depois), "refund.execute", depois)));
     expect(r.every((x) => x.status === "rejected")).toBe(true);
-    expect(await failures(s.sessionId)).toBeLessThanOrEqual(5);
+    expect(await failures(s.sessionId)).toBe(5);   // 4ª revisão (R3-6): exato
     expect(await resolveAdminSession(s.userId, s.sessionId, depois)).toBeNull();
   });
 
