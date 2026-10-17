@@ -18,9 +18,9 @@ import { adminSecurity as C } from "@config/admin-security";
 import { requirePermission, type SessionUser } from "./rbac";
 import { accountKey } from "./auth.service";
 import { formatSecretForHumans, generateTotpSecret, matchTotp, otpauthUri } from "./totp";
-import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
+import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeRecoveryCode, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
 import { markStepUp, revokeSession, revokeUserSessions } from "./admin-sessions.service";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { generateTemporaryPassword } from "@/modules/users/users.service";
 
 type Tx = Prisma.TransactionClient;
@@ -69,7 +69,9 @@ async function registerFailure(tx: Tx, u: Pick<UserRow, "id" | "mfa_failed_count
 
 /**
  * Confere o código com a linha do usuário JÁ travada (`lockUserRow`). TOTP: passo novo (> último aceito) dentro da janela.
- * Recuperação (só no login): um código ainda não usado. Repetição de um código já aceito não conta como erro.
+ * Recuperação (no login; na reautenticação, só em "Trocar de celular" e "Gerar novos códigos", junto com a senha — 4ª e 5ª
+ * revisões): um código ainda não usado. Repetição de um código já aceito não conta como erro. `countFailure: false` (reautenticação):
+ * NENHUM erro toca o bloqueio do login — o erro é da sessão (5ª revisão, A-1).
  */
 export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { allowRecovery: boolean; now: Date; countFailure?: boolean;
   /** reautenticação (2ª revisão do #69, N-2): tem o próprio limite por sessão; o bloqueio do LOGIN não a trava */
@@ -111,6 +113,9 @@ export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { all
     await tx.auditLog.create({ data: { actorType: "system", action: "auth.mfa.recovery_failed", entityType: "user", entityId: u.id, createdAt: now } });
     return { ok: false, reason: "invalid" };
   }
+  // 5ª revisão do #69 (A-1): texto que não é código do aplicativo nem de recuperação ("abc", "0189"): na reautenticação é erro DA
+  // SESSÃO — somar aqui deixava uma sessão roubada (ou o dono digitando 0/1/8/9) trancar o código do aplicativo no login
+  if (opts.countFailure === false) return { ok: false, reason: "invalid" };
   return registerFailure(tx, u, now);
 }
 
@@ -127,8 +132,26 @@ export type StepUpVerifyResult = VerifyResult | { ok: false; reason: "session_li
  * CHECK sem `step_up_failed`), as tentativas seguintes continuam recusadas pela contagem: o caminho fica fechado.
  */
 export async function verifyStepUp(userId: string, sessionId: string, code: string, now = new Date(),
-  /** 4ª revisão do #69 (M-1): só "Trocar de celular" e "Gerar novos códigos" aceitam um código de recuperação (que é gasto) */
-  opts: { allowRecovery?: boolean } = {}): Promise<StepUpVerifyResult> {
+  /**
+   * 4ª revisão do #69 (M-1): só "Trocar de celular" e "Gerar novos códigos" aceitam um código de recuperação (que é gasto).
+   * 5ª revisão (A-2): e só JUNTO COM A SENHA da conta (`password`) — sessão roubada + 1 código não troca o 2FA.
+   */
+  opts: { allowRecovery?: boolean; password?: string | null } = {}): Promise<StepUpVerifyResult> {
+  const recoveryTyped = opts.allowRecovery === true && looksLikeRecoveryCode(String(code ?? "").trim());
+  // A-2: a senha é conferida (argon2) FORA da transação travada, depois de uma conferência barata — sessão encerrada ou já com 5
+  // erros não gasta argon2 (a transação abaixo recusa de novo, com a contagem exata)
+  let passwordOk = false; let changedAt: number | null = null;
+  if (recoveryTyped && opts.password) {
+    const pre = await db.adminSession.findUnique({ where: { id: sessionId }, select: { userId: true, revokedAt: true, stepUpAt: true } });
+    const since = new Date(Math.max(now.getTime() - C.session.absoluteHours * 3_600_000, pre?.stepUpAt?.getTime() ?? 0));
+    const alive = !!pre && pre.userId === userId && !pre.revokedAt
+      && (await db.auditLog.count({ where: { action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: { gt: since } } })) < C.stepUp.maxFailuresPerSession;
+    if (alive) {
+      const row = await db.user.findUnique({ where: { id: userId }, select: { passwordHash: true, passwordChangedAt: true } });
+      passwordOk = !!row && await verifyPassword(row.passwordHash, opts.password).catch(() => false);
+      changedAt = row?.passwordChangedAt?.getTime() ?? null;
+    }
+  }
   const r = await db.$transaction(async (tx): Promise<StepUpVerifyResult & { failures?: number }> => {
     const u = await lockUserRow(tx, userId);
     if (!u || !u.is_active) return { ok: false, reason: "no_mfa" };
@@ -137,6 +160,14 @@ export async function verifyStepUp(userId: string, sessionId: string, code: stri
     const since = new Date(Math.max(now.getTime() - C.session.absoluteHours * 3_600_000, s.stepUpAt?.getTime() ?? 0));
     const failures = await tx.auditLog.count({ where: { action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: { gt: since } } });
     if (failures >= C.stepUp.maxFailuresPerSession) return { ok: false, reason: "session_limit", failures };
+    if (recoveryTyped) {
+      // A-2: senha errada (ou trocada entre a conferência e aqui) → erro da sessão, e o código de recuperação NÃO é gasto
+      const pc = (await tx.$queryRaw<{ password_changed_at: Date | null }[]>`SELECT password_changed_at FROM users WHERE id = ${userId}::uuid`)[0];
+      if (!passwordOk || (pc?.password_changed_at?.getTime() ?? null) !== changedAt) {
+        await tx.auditLog.create({ data: { actorType: "user", actorId: userId, action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: now } });
+        return { ok: false, reason: "invalid", failures: failures + 1 };
+      }
+    }
     const v = await verifyLocked(tx, u, code, { allowRecovery: opts.allowRecovery === true, now, countFailure: false, ignoreLock: true });
     if (v.ok) { await markStepUp(sessionId, now, tx); return v; }
     if (v.reason === "invalid") {

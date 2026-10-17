@@ -71,8 +71,9 @@ describe("A-1 — lixo no campo do código não toca o bloqueio do login", () =>
   it("'abc', '0189', '1234567', 'abcd0-efgh1' em Trocar de celular: 5 erros DA SESSÃO, a sessão cai; o login do dono segue livre", async () => {
     const p = await withMfa();
     const u = (await login(p.email, p.secret))!;
+    const later = new Date(Date.now() + 60 * 60_000);   // depois da confirmação do login (o relógio do teste anda em passos de 30 s)
     for (const lixo of ["abc", "0189", "1234567", "abcd0-efgh1", "%%%"])
-      await expect(requireStepUp(u, form({ stepUpCode: lixo, stepUpPassword: SENHA }), "access.mfa_change")).rejects.toThrow();
+      await expect(requireStepUp(u, form({ stepUpCode: lixo, stepUpPassword: SENHA }), "access.mfa_change", later)).rejects.toThrow();
     const row = await db.user.findUniqueOrThrow({ where: { id: p.id }, select: { mfaFailedCount: true, mfaLockedUntil: true } });
     expect(row).toEqual({ mfaFailedCount: 0, mfaLockedUntil: null });
     expect(await db.auditLog.count({ where: { action: "auth.mfa.locked", entityId: p.id } })).toBe(0);
