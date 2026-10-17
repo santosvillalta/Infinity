@@ -1,0 +1,89 @@
+# Frete mais fácil — rodada da revisão do #71 — DEPOIS: código no commit cde4b76 (sobre 4466ed8; nenhum teste foi alterado depois de escrito)
+# frete-page 26/26; admin-action-impact 36/36 (registro do #59); held-charge-cancel-texts 5/5; roles 3/3.
+# typecheck e lint: revisao-checks.log. Build e E2E: o CI roda.
+== src/components/admin/__tests__/frete-page.test.ts (10:01:51)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > quatro seções numeradas: 1 De onde sai e retirada → 2 Melhor Envio → 3 Tabela própria → 4 Testar frete
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > o Melhor Envio é o principal: a cotação é automática e precisa do CEP de origem e do peso e das medidas dos produtos
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > a tabela própria é opcional e diz que quem usa o Melhor Envio não precisa dela; e é a reserva (só entra se o Melhor Envio falha)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — a ordem em que as coisas acontecem > o produto sem peso/medidas aparece na seção do Melhor Envio (e não só no teste), com link para cada um
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > as mesmas cinco ações, nas mesmas formas
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > os mesmos campos enviados (nome de cada <input>)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > os três painéis de impacto do #59, cada um onde estava (origem, opções da tabela, faixas)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > as âncoras #tabela e #testar (outras telas apontam para elas) e a confirmação ao remover uma faixa
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — nada do que o frete faz mudou > a página continua exigindo a permissão pelo serviço e a frase de que sem cobertura a compra fica bloqueada
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > origem e retirada: CEP e endereço de exemplo
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > tabela: o exemplo completo de faixa e um exemplo em cada campo
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > texto verdadeiro: vale a faixa cadastrada primeiro (não 'a mais barata') e o frete grátis é 'a partir de' (>=)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — um exemplo em cada campo, com texto simples e verdadeiro > testar frete: exemplos nos campos (CEP, pedido, pacote manual)
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'CEP de destino' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Produto' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Quantidade' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Peso (kg)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Altura (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Largura (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > só UM controle da página tem 'Comprimento (cm)' no nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — não atrapalhar os testes de ponta a ponta (eles procuram os nomes por TRECHO, sem diferenciar maiúscula) > o botão e o resumo que o teste clica continuam com o mesmo nome
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5) > B-1: o painel de impacto do frete grátis diz 'a partir do valor' (o código usa >=), como o campo da tela — nunca 'acima do valor'
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5) > B-2: o CEP de origem é pré-requisito de TUDO (nem a tabela nem a retirada sem ele), na ajuda do campo, na seção 2 e num aviso fixo quando est…
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5) > B-3: a tabela entra quando o Melhor Envio não está configurado, não responde OU não devolve opção para o CEP; o frete grátis é da tabela e só…
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5) > B-4: o link do aviso de produtos sem medidas diz 'Ver produtos' (leva à lista geral), não 'Ver todos'
+ ✓ src/components/admin/__tests__/frete-page.test.ts > Frete — rodada da revisão do #71 (B-1, B-2, B-3, B-4, B-5) > B-5: no computador o campo do produto ocupa duas colunas (cinco no total): o seletor não corta '— informar pacote manualmente'
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+== status=0 (10:01:55)
+== config/__tests__/admin-action-impact.test.ts (10:01:56)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1649ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (10:02:03)
+== config/__tests__/held-charge-cancel-texts.test.ts (10:02:03)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > cancelar com cobrança retida — texto único > o texto separa os casos: aprovada (devolver pelo painel do Mercado Pago; o e-mail promete o estorno), pendente (cancelar lá), disputa (conferir antes)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pedido no painel — cartão Cancelar > com retida: o aviso e a confirmação do texto único; sem retida: os textos de sempre (as duas mensagens, por ramo)
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > lê a retida pela mesma função do R-89, só no pedido não pago
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — Executar cancelamento (MÉDIA-1 da revisão do #57) > com retida: aviso do texto único e sem "Não envolve dinheiro"; sem retida: os textos de sempre
+ ✓ config/__tests__/held-charge-cancel-texts.test.ts > pós-venda — o painel de impacto do "Executar cancelamento" (achado na captura da revisão do #57) > "No financeiro" não diz mais só "Nenhum: o pedido não foi pago": avisa que a cobrança retida (se houver…
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (10:02:07)
+== config/__tests__/roles.test.ts (10:02:07)
+ ✓ config/__tests__/roles.test.ts > config/roles > admin tem todas as permissões; nenhum papel usa permissão inexistente
+ ✓ config/__tests__/roles.test.ts > config/roles > financeiro sem escrita de produto; estoque e atendimento sem finance.read (regra 2)
+ ✓ config/__tests__/roles.test.ts > config/roles > Etapa 26: atendimento trabalha suporte; financeiro e estoque não; suporte é separado de estorno/estoque
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (10:02:11)
