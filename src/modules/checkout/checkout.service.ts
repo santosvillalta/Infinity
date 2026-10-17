@@ -16,7 +16,7 @@ import { getCart } from "@/modules/cart/cart.service";
 import { resolveUnitPrice } from "@/modules/pricing/pricing.service";
 import { validateCoupon } from "@/modules/coupons/coupons.service";
 import { saleUnitCostAt } from "@/modules/costs/costs.service";
-import { getStock, InsufficientStockError } from "@/modules/inventory/inventory.service";
+import { getStock, InsufficientStockError, kitParts, lockProductRows, physicalNeeds } from "@/modules/inventory/inventory.service";
 import { getSetting } from "@/modules/settings/settings.service";
 import { checkoutConfig } from "@config/checkout";
 import { ReservationStatus } from "@/generated/prisma/enums";
@@ -168,6 +168,19 @@ async function upsertCustomer(tx: Tx, input: CheckoutInput, customerId: string |
  * Cria o pedido. Transação única: valida → recalcula → grava pedido e itens (com snapshots) → reserva estoque.
  * Qualquer falha desfaz tudo (sem pedido órfão, sem reserva órfã). Idempotente por `idempotencyKey`.
  */
+/**
+ * Revisão do PR #78 (M-1): a composição que decidiu O QUE TRAVAR foi lida antes da trava. Depois de travar o kit e as peças, ela é lida
+ * de novo: se apareceu peça fora do conjunto travado (peça nova no kit, kit que passou a "estoque pelas peças") ou kit que ficou sem
+ * composição, recusa sem gravar nada — senão a peça nova seria reservada sem trava (a corrida do R-135 de volta). Com o kit travado,
+ * a composição não muda mais até o fim da transação (a gravação da composição espera a trava do kit).
+ */
+async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds: readonly string[], before: { partIds: string[]; kitsWithoutParts: string[] }) {
+  const again = await kitParts(tx, productIds);
+  const locked = new Set([...productIds, ...before.partIds]);
+  if (again.partIds.some((id) => !locked.has(id)) || again.kitsWithoutParts.some((id) => !before.kitsWithoutParts.includes(id)))
+    throw new CheckoutBlockedError(["A composição de um kit mudou enquanto o pedido era feito. Tente de novo."]);
+}
+
 export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown): Promise<CheckoutResult> {
   const input = checkoutInputSchema.parse(raw);
 
@@ -195,9 +208,14 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
       if (!cart || cart.items.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
 
-      // trava os produtos envolvidos (ordem determinística) antes de recalcular disponibilidade
-      const productIds = [...new Set(cart.items.map((i) => i.offer.productId))].sort();
-      await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+      // trava os produtos envolvidos (ordem determinística) antes de recalcular disponibilidade — R-135: também as PEÇAS dos kits de
+      // estoque pelas peças (o que será reservado), senão duas compras leem a mesma última peça como livre
+      const productIds = [...new Set(cart.items.map((i) => i.offer.productId))];
+      const kp = await kitParts(tx, productIds);
+      const semComposicao = cart.items.find((i) => kp.kitsWithoutParts.includes(i.offer.productId));
+      if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer.product.name}: composição do kit não confirmada.`]);
+      await lockProductRows(tx, [...productIds, ...kp.partIds]);
+      await assertKitPartsUnchanged(tx, productIds, kp);
 
       const items: Prisma.OrderItemCreateManyOrderInput[] = [];
       let subtotalCents = 0;
@@ -270,20 +288,15 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
       // Quantidades são AGREGADAS por produto: duas ofertas do mesmo produto (100 e 1.000 un.) geram
       // uma única reserva, respeitando o índice único (order_id, product_id) WHERE status = 'active'.
       const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
-      const needByProduct = new Map<string, number>();
-      let allowBackorderAll = true;
-      for (const it of items) {
-        const p = cart.items.find((c) => c.offerId === it.offerId)!.offer.product;
-        if (!p.allowBackorder) allowBackorderAll = false;
-        const lines = p.kind === "bundle" && p.bundleStockMode === "from_components"
-          ? (await tx.bundleItem.findMany({ where: { bundleProductId: p.id } })).map((b) => ({ productId: b.componentProductId, quantity: b.quantity * it.quantity }))
-          : [{ productId: p.id, quantity: it.baseUnits }];
-        if (p.kind === "bundle" && p.bundleStockMode === "from_components" && lines.length === 0) throw new CheckoutBlockedError([`${p.name}: composição do kit não confirmada.`]);
-        for (const line of lines) needByProduct.set(line.productId, (needByProduct.get(line.productId) ?? 0) + line.quantity);
-      }
+      // R-135: o que reservar fisicamente (kit de estoque pelas peças → as peças) vem da fonte única do estoque, a mesma do orçamento
+      const allowBackorderAll = items.every((it) => cart.items.find((c) => c.offerId === it.offerId)!.offer.product.allowBackorder);
+      const needByProduct = await physicalNeeds(tx, items.map((it) => ({ productId: it.productId, baseUnits: it.baseUnits })));
       for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
         const stock = await getStock(productId, tx);
-        if (quantity > stock.available && !allowBackorderAll) throw new InsufficientStockError(productId, stock.available, quantity);
+        // revisão do PR #78 (B-2): vender sem estoque exige também a regra da PEÇA (a do gatilho) — sem isso, o gatilho recusava com
+        // erro cru; o site continua exigindo que todos os itens permitam (mais restritivo)
+        const partBackorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
+        if (quantity > stock.available && !(allowBackorderAll && partBackorder)) throw new InsufficientStockError(productId, stock.available, quantity);
         await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
       }
 
@@ -361,8 +374,13 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     if (quote.shippingCents == null) throw new CheckoutBlockedError(["O orçamento está sem frete: reabra para análise, defina o frete (0 se for retirada ou por conta do cliente) e envie de novo para o cliente aprovar."]);
     const input = quoteOrderSchema.parse({ ...(raw as object), name: (raw as { name?: string }).name ?? quote.name, email: (raw as { email?: string }).email ?? quote.email, phone: (raw as { phone?: string }).phone ?? quote.phone });
 
-    const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))].sort();
-    await tx.$queryRaw`SELECT id FROM products WHERE id IN (${Prisma.join(productIds.map((i) => Prisma.sql`${i}::uuid`))}) ORDER BY id FOR UPDATE`;
+    // R-135: trava os produtos do orçamento E as peças dos kits de estoque pelas peças (o que será reservado), em ordem de id
+    const productIds = [...new Set(quote.items.map((i) => i.offer!.productId))];
+    const kp = await kitParts(tx, productIds);
+    const semComposicao = quote.items.find((i) => kp.kitsWithoutParts.includes(i.offer!.productId));
+    if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer!.product.name}: composição do kit não confirmada.`]);
+    await lockProductRows(tx, [...productIds, ...kp.partIds]);
+    await assertKitPartsUnchanged(tx, productIds, kp);
 
     const items: Prisma.OrderItemCreateManyOrderInput[] = [];
     let subtotalCents = 0;
@@ -373,7 +391,14 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
       const baseUnits = qi.quantity * offer.packQty;
       if (!p.allowBackorder) {
         const stock = await getStock(p.id, tx);
-        if (baseUnits > stock.available) throw new CheckoutBlockedError([`${label}: estoque insuficiente (disponível para ${Math.floor(stock.available / offer.packQty)} unidade(s)).`]);
+        if (baseUnits > stock.available) {
+          // revisão do PR #78 (B-6): kit pelas peças — diz QUAL peça falta (a equipe sabe o que repor)
+          const falta: string[] = [];
+          if (p.kind === "bundle" && p.bundleStockMode === "from_components")
+            for (const b of await tx.bundleItem.findMany({ where: { bundleProductId: p.id }, include: { component: { select: { sku: true } } }, orderBy: { componentProductId: "asc" } }))
+              if (baseUnits * b.quantity > (await getStock(b.componentProductId, tx)).available) falta.push(b.component.sku);
+          throw new CheckoutBlockedError([`${label}: estoque insuficiente (disponível para ${Math.floor(stock.available / offer.packQty)} unidade(s))${falta.length ? `; falta a peça ${falta.join(", ")}` : ""}.`]);
+        }
       }
       subtotalCents += qi.unitPriceCents! * qi.quantity;
       items.push({ productId: p.id, offerId: offer.id, skuSnapshot: p.sku, nameSnapshot: p.name, offerLabelSnapshot: offer.label, packQtySnapshot: offer.packQty,
@@ -408,12 +433,17 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     } });
 
     const expiresAt = new Date(Date.now() + checkoutConfig.reservationTtlMinutes * 60_000);
-    const needByProduct = new Map<string, number>();
-    for (const it of items) needByProduct.set(it.productId, (needByProduct.get(it.productId) ?? 0) + it.baseUnits);
+    // R-135: reserva o que é FÍSICO (kit de estoque pelas peças → as peças), pela mesma fonte do site; antes reservava o próprio kit,
+    // que não tem estoque, e o banco recusava. "Vender sem estoque" é o da peça (a mesma regra do trigger)
+    const needByProduct = await physicalNeeds(tx, items.map((it) => ({ productId: it.productId, baseUnits: it.baseUnits })));
     for (const [productId, quantity] of [...needByProduct].sort(([a], [b]) => a.localeCompare(b))) {
       const stock = await getStock(productId, tx);
-      const p = quote.items.find((i) => i.offer!.productId === productId)!.offer!.product;
-      if (quantity > stock.available && !p.allowBackorder) throw new InsufficientStockError(productId, stock.available, quantity);
+      const backorder = (await tx.product.findUnique({ where: { id: productId }, select: { allowBackorder: true } }))?.allowBackorder ?? false;
+      if (quantity > stock.available && !backorder) {
+        // revisão do PR #78 (B-6): a recusa diz a peça (SKU e nome), não o id
+        const part = await tx.product.findUnique({ where: { id: productId }, select: { sku: true, name: true } });
+        throw new CheckoutBlockedError([`Peça ${part?.sku ?? productId} (${part?.name ?? "?"}): estoque insuficiente (disponível ${stock.available}, pedido ${quantity}).`]);
+      }
       await tx.stockReservation.create({ data: { productId, orderId: order.id, customerId: customer.id, quantity, expiresAt } });
     }
 
