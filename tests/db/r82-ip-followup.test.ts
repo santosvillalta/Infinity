@@ -66,6 +66,9 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     expect(body).toMatch(/^export async function beginAdminLogin\(raw: unknown, ctx: LoginCtx/);
     expect(body).toMatch(/const r = await loginWithCredentials\(\s*raw\s*,\s*ctx\s*\)/);
     expect(body).not.toMatch(/\bctx\s*=[^=>]/);                               // ninguém reescreve o contexto no caminho
+    // 4ª revisão do #72 (B4-3): nem por propriedade, nem por Object.assign, nem apagando um campo
+    expect(body).not.toMatch(/\bctx(\.\w+|\[[^\]]+\])\s*=[^=>]/);
+    expect(body).not.toMatch(/Object\.assign\(\s*ctx\b|\bdelete\s+ctx\b/);
     for (const src of [action, begin, code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"))])
       expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);              // nada montado à mão
   });

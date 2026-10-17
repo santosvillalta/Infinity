@@ -321,3 +321,38 @@ motivos de encerramento usados já existem no CHECK do B1). Nada muda para o cli
 
 **Rollback.** Reverter o código. Nada a desfazer no banco: contas desativadas pelo `restore-owner` continuam desativadas (o dono
 reativa pela tela) e as sessões encerradas só obrigam a entrar de novo.
+
+## 11. 4ª revisão do PR #72 (delta `d87e134..8baff52`, comentário 6229919442) — desenho ANTES do código
+
+Veredito CORREÇÃO (escopo pequeno): três MÉDIAS (M4-1 a M4-3) e baixas. Ordem: este desenho → testes que falham antes
+(`tests/db/emergency-review4.test.ts`, `docs/evidence/plano-de-emergencia/revisao4-before.log`) → código → depois. O #69 entra de
+novo (4ª revisão dele: código de recuperação também troca de celular — o "perdi o celular" deixa de precisar do servidor).
+
+| Achado | Decisão |
+|---|---|
+| **M4-1** "sem janela" valia ENTRE comandos: a requisição do painel que já passou da reautenticação gravava DEPOIS do commit do `restore-owner` (senha provisória do invasor por cima, administrador novo) | **Código:** todo escritor de conta do painel (`createUser`, `setUserRoles`, `setUserActive`, `resetUserPassword`, `resetUserMfa`, `changeOwnPassword`) passa a **reconferir quem age DENTRO da transação que grava**: trava a linha da pessoa que age (`FOR SHARE`) e recusa se ela foi desativada ou se a sessão dela foi encerrada. O `restore-owner` trava as mesmas linhas (`FOR UPDATE`): ou o escritor termina antes (e o restore grava por cima, por último), ou espera o restore e encontra a conta desativada e a sessão encerrada — nunca grava depois. `changeOwnPassword` grava só se a senha ainda é a que ele conferiu (compara `password_changed_at` sob a trava). Um impasse entre os dois (40P01) desfaz um deles inteiro: se for o restore, rode de novo (§3.0). **Plano:** "pare o `app` durante o `restore-owner`" (`docker compose … stop app` → comando → `start app`) e o texto exato no lugar de "sem janela": sem janela entre comandos; com o app parado, nenhuma requisição em voo. |
+| **M4-2** o restore devolvia o PAINEL, não a loja: contas não administradoras do invasor seguiam ativas e o plano mandava pular a revisão | O `restore-owner` desativa **todas** as outras contas ativas do painel (administradores e equipe), no lado seguro da regra do dono ("na dúvida, bloquear"), e lista na saída quem desativou, com os papéis. O dono reativa a equipe pela tela, **com senha provisória e 2FA novos** (M4-3 trava isso). A linha 1 do §2 deixa de mandar pular o passo 2. |
+| **M4-3** reativar pela TELA não trocava senha nem 2FA — o A-1 dependia de disciplina | Reativar uma conta que foi desativada **pelo servidor** (`restore-owner` ou `ops:admin-deactivate`) passa a exigir, antes, **senha provisória nova** (gerada depois da desativação) **e** o 2FA redefinido; senão a tela recusa e diz o que falta. Desativação feita pela tela segue como hoje (férias, desligamento). |
+| **B4-1** o §10 dizia que o teste do intruso conferia `revokedAt` | O teste passa a conferir `revokedAt` da sessão do intruso (não só "sessão nula", que passava pela conta inativa) e a limpeza mexe só no que ele mudou. |
+| **B4-2** senha provisória sem prazo e impressa sem conferir o terminal | Sem terminal interativo, o comando **recusa** (a não ser com `--confirmar <e-mail>`, para o ensaio); a saída e o plano dizem: entregue a senha ao dono **agora**; se ele não entrar em 15 minutos, rode de novo (vale só a senha da última execução — B4-10). |
+| **B4-4** "criada por sistema/instalação" sem registro | Texto honesto: "sem registro de criação no painel"; a lista mostra também "troca de senha pendente", "senha trocada em" e sessões abertas. |
+| **B4-5** e-mails cortados em 20 caracteres | Limite próprio de 80 na lista de papéis do resumo. |
+| **B4-7** ordem do passo 2 com o dono no controle | Desativar o suspeito **primeiro**, depois "Encerrar todas"; na dúvida, `restore-owner`. |
+| **B4-9** sem eco nem confirmação da conta-alvo; sósia de e-mail | O comando mostra a conta (criada em, por quem, último acesso, papéis) e pede para **digitar o e-mail de novo**; avisa em destaque quando a conta foi criada por outra conta, é recente (menos de 30 dias) ou nunca entrou. |
+| **B4-12** "perdi o celular e os códigos" (sem ataque) | Linha nova no §5: `ops:admin-reset-2fa` no dono — nunca o `restore-owner`, que derruba a equipe. |
+| B4-3 | O teste estático do r82 barra também atribuição a propriedade (`ctx.x =`), `Object.assign(ctx` e `delete ctx.`. |
+| B4-15 | §3.0: `docker compose … run --rm --build` (ou conferir que a imagem tem o comando) — imagem antiga não tem os scripts do #72. |
+| B4-6, B4-8, B4-10 (impasse; a saída já diz "vale a última"), B4-11, B4-13, B4-14 | **R-128** (acompanhamentos do B3), com dono e condição. |
+
+**Cenários de falha.** Requisição do invasor já autorizada durante o restore: espera a trava e é recusada (teste com a trava
+segura). Restore durante a requisição: a requisição termina antes e o restore grava por cima. Impasse: um dos dois é desfeito
+inteiro; o restore roda de novo. Restore rodado duas vezes: vale a senha da última; ninguém a mais é desativado. Operador digita o
+e-mail errado: a confirmação recusa. Conta da equipe desativada pelo restore reativada às pressas: a tela recusa sem senha e 2FA
+novos. Banco fora: nada pela metade, a senha não é impressa.
+
+**Impacto.** Os escritores de conta fazem uma leitura travada a mais (contas de equipe: poucas, raramente escritas). O restore
+passa a desativar também a equipe (o dono reativa pela tela, com senha e 2FA novos). Reativar conta desativada pelo servidor pede
+senha provisória e 2FA redefinido antes. **Sem migration.**
+
+**Rollback.** Reverter o código. Nada a desfazer no banco: contas desativadas continuam desativadas (o dono reativa pela tela) e
+sessões encerradas só obrigam a entrar de novo.

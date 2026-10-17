@@ -74,6 +74,8 @@ describe("N-1 — desfazer o acesso que o invasor criou, pelo servidor", () => {
     const s = await sessionOf(intruso.email);
     await serverSetUserActive(intruso.email, false, "Eduardo (dono) — conta desconhecida");
     expect(await resolveAdminSession(s.userId, s.sessionId)).toBeNull();
+    // 4ª revisão (B4-1): a sessão foi ENCERRADA no servidor — não só barrada pela conta inativa
+    expect((await db.adminSession.findUniqueOrThrow({ where: { id: s.sessionId } })).revokedAt).not.toBeNull();
     resetAdminLoginLimitsForTests(null, intruso.email);
     expect(await beginAdminLogin({ email: intruso.email, password: SENHA }, ctx, null)).toMatchObject({ kind: "error" });
     const a = await db.auditLog.findFirstOrThrow({ where: { action: "user.deactivated", entityId: intruso.id } });
@@ -89,9 +91,11 @@ describe("N-1 — desfazer o acesso que o invasor criou, pelo servidor", () => {
     await serverSetUserActive(dono.email, true, "Eduardo (dono) — fui desativado");
     expect((await db.user.findUniqueOrThrow({ where: { id: dono.id } })).isActive).toBe(true);
     await expect(serverSetUserActive(dono.email, false, "")).rejects.toThrow(/quem/i);
-    await db.user.updateMany({ where: { id: { not: dono.id }, roles: { some: { role: { code: "admin" } } } }, data: { isActive: false } });
+    // 4ª revisão (B4-1): a limpeza reativa só quem este teste desativou
+    const outros = (await db.user.findMany({ where: { id: { not: dono.id }, isActive: true, roles: { some: { role: { code: "admin" } } } }, select: { id: true } })).map((u) => u.id);
+    await db.user.updateMany({ where: { id: { in: outros } }, data: { isActive: false } });
     expect(await serverSetUserActive(dono.email, false, "Teste — último")).toMatchObject({ active: false, activeAdminsLeft: 0 });
-    await db.user.updateMany({ where: { roles: { some: { role: { code: "admin" } } } }, data: { isActive: true } });
+    await db.user.updateMany({ where: { id: { in: [...outros, dono.id] } }, data: { isActive: true } });
   });
 });
 
