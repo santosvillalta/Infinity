@@ -97,7 +97,7 @@ continua dentro mesmo depois de o dono trocar a senha.
   duas abas, atacante que viu o código) → só um passa.
 - **Segredo cifrado** com `APP_ENCRYPTION_KEY` (AES-256-GCM, `lib/crypto.ts`, o mesmo dos tokens de integração). Trocar a chave
   (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (HMAC com o `AUTH_SECRET`, não depende da `APP_ENCRYPTION_KEY`; §13) e troca
-  de celular confirmando com outro código de recuperação (§15). Isso vai para o plano de emergência (B3).
+  de celular confirmando com outro código de recuperação e a senha (§15, §16). Isso vai para o plano de emergência (B3).
 - Comparação em tempo constante (`timingSafeEqual`).
 - **QR code** gerado no servidor por um codificador próprio (`src/lib/qr.ts`, modo byte, correção M) → SVG. Nada de serviço
   externo de QR (vazaria o segredo). A chave em texto aparece junto (para digitar, se a câmera não ler).
@@ -160,9 +160,9 @@ continua dentro mesmo depois de o dono trocar a senha.
 | Clique duplo / duas abas / concorrência no código | UPDATE condicional do passo e do desafio: só um envio passa; o outro recebe "código já usado — espere o próximo". |
 | Resposta perdida no login | O bilhete só é consumido pelo Auth.js; se a resposta se perder, a pessoa repete o login (desafio novo). Nunca duas sessões pelo mesmo bilhete. |
 | Relógio do celular errado | Até ±30 s aceito. Mais que isso: a tela diz para acertar a hora automática do celular, ou usar um código de recuperação. |
-| Celular perdido | Código de recuperação → entra → "Trocar de celular" confirmando com **outro** código de recuperação (§15, M-1) → escaneia o QR no celular novo → 10 códigos novos. O uso de cada código fica na auditoria (alerta). Se aparecer "código bloqueado" ao confirmar o celular novo, alguém está errando códigos com a sua senha: troque a senha primeiro. |
+| Celular perdido | Código de recuperação → entra → "Trocar de celular" confirmando com **outro** código de recuperação **e a senha** (§15, M-1; §16, A-2) → escaneia o QR no celular novo → 10 códigos novos. O uso de cada código fica na auditoria (alerta). Se aparecer "código bloqueado" ao confirmar o celular novo, alguém está errando códigos com a sua senha: troque a senha primeiro. |
 | Celular e códigos perdidos | Outro administrador redefine (Usuários). Único administrador: script break-glass no servidor (§2), auditado. |
-| `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → entra com um código de recuperação → "Trocar de celular" com outro código de recuperação (§15). Documentado no plano de emergência. |
+| `APP_ENCRYPTION_KEY` trocada (R-77) | Segredo ilegível → entra com um código de recuperação → "Trocar de celular" com outro código de recuperação e a senha (§15, §16). Documentado no plano de emergência. |
 | `AUTH_SECRET` girado | Os códigos de recuperação deixam de valer (HMAC, §13): quem gira gera códigos novos em Segurança, com o código do aplicativo. A tela continua mostrando "10 de 10" (R-134). |
 | E-mail fora do ar / não configurado | O login não depende do e-mail: o B1 só grava a auditoria; o envio é dos alertas (fila de entregas com tentativas). |
 | Banco cai no meio do login | Tudo do 2º passo numa transação: ou cria sessão + consome desafio + registra aparelho, ou nada. |

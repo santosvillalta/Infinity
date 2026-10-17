@@ -63,6 +63,8 @@ describe("campo do código (P-8)", () => {
     // celular E códigos perdidos: a tela de entrar diz o caminho inteiro (outro administrador ou o comando de servidor)
     const { readFileSync } = await import("node:fs");
     expect(readFileSync("src/components/admin/login-code-form.tsx", "utf8")).toMatch(/comando de emergência no servidor/);
+    // e o caminho "perdi o celular" diz a regra inteira: outro código de recuperação JUNTO COM A SENHA (A-2)
+    expect(readFileSync("src/components/admin/login-code-form.tsx", "utf8")).toMatch(/outro<\/b> código de recuperação e a sua senha/);
   });
 });
 
