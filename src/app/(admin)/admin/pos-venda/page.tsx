@@ -27,12 +27,12 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
       count: t.v === "ativas" ? (r.counts.open ?? 0) + (r.counts.under_review ?? 0) + (r.counts.approved ?? 0) : r.counts[t.v as AfterSalesStatus | "acao" | "devolucao"] }))} /></div>
     <p className="mb-4 flex flex-wrap gap-3 text-sm"><span className="text-slate-500">Tipo:</span>
       {[{ v: "", l: "Todos" }, { v: "cancel", l: "Cancelamento" }, { v: "return", l: "Devolução" }].map((t) => <Link key={t.v} aria-current={(r.filter.tipo ?? "") === t.v ? "true" : undefined}
-        className={`underline-offset-2 ${(r.filter.tipo ?? "") === t.v ? "font-semibold" : "underline"}`} href={`/admin/pos-venda?status=${r.filter.status}${t.v ? `&tipo=${t.v}` : ""}`}>{t.l}</Link>)}</p>
+        className={(r.filter.tipo ?? "") === t.v ? "font-bold" : "ui-link"} href={`/admin/pos-venda?status=${r.filter.status}${t.v ? `&tipo=${t.v}` : ""}`}>{t.l}</Link>)}</p>
     {r.items.length === 0 ? <EmptyState title="Nada nesta visão" description="Quando um cliente pedir cancelamento ou devolução pela conta, ela aparece aqui." />
       : <DataTable caption="Solicitações de pós-venda">
         <THead><TH>Pedido</TH><TH>Cliente</TH><TH>Tipo</TH><TH>Motivo</TH><TH>Recebida</TH><TH>Situação</TH></THead>
         <TBody>{r.items.map((i) => (<TR key={i.id}>
-          <TD label="Pedido" m="title"><Link className="font-medium underline underline-offset-2" href={`/admin/pos-venda/${i.id}`}>#{i.order.number}</Link><span className="block text-xs text-slate-500">{formatBRL(i.order.totalCents)}</span></TD>
+          <TD label="Pedido" m="title"><Link className="ui-link" href={`/admin/pos-venda/${i.id}`}>#{i.order.number}</Link><span className="block text-xs text-slate-500">{formatBRL(i.order.totalCents)}</span></TD>
           <TD label="Cliente" m="meta">{i.order.customerName || "—"}</TD>
           <TD label="Tipo">{TYPE_LABEL[i.type as AfterSalesType]}</TD>
           <TD label="Motivo">{reasonLabel(i.type, i.reason)}</TD>
@@ -44,7 +44,7 @@ export default async function AfterSalesQueue({ searchParams }: { searchParams: 
             {i.beforeDelivery && <Badge tone="warning">{WITHDRAW_IN_TRANSIT.badge}</Badge>}</span></TD>
         </TR>))}</TBody>
       </DataTable>}
-    {r.pages > 1 && <p className="mt-3 flex gap-3 text-sm">{r.page > 1 && <Link className="underline" href={q(`&page=${r.page - 1}`)}>Anterior</Link>}
-      <span>Página {r.page} de {r.pages}</span>{r.page < r.pages && <Link className="underline" href={q(`&page=${r.page + 1}`)}>Próxima</Link>}</p>}
+    {r.pages > 1 && <p className="mt-3 flex gap-3 text-sm">{r.page > 1 && <Link className="ui-link" href={q(`&page=${r.page - 1}`)}>Anterior</Link>}
+      <span>Página {r.page} de {r.pages}</span>{r.page < r.pages && <Link className="ui-link" href={q(`&page=${r.page + 1}`)}>Próxima</Link>}</p>}
   </div>);
 }

@@ -34,7 +34,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <li key={r.orderId}><Card className="p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <Link href={`/admin/pedidos/${r.orderId}`} className="font-semibold text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">Pedido #{r.number}</Link>
+              <Link href={`/admin/pedidos/${r.orderId}`} className="ui-link">Pedido #{r.number}</Link>
               <span className="ml-2 text-xs text-slate-500">{d(r.placedAt)} · {r.customerName} · {r.city ?? "—"}/{r.uf ?? "—"}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1">
@@ -47,7 +47,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
             <thead className="max-sm:sr-only"><tr className="text-left text-xs text-slate-500"><th className="py-1">Produto</th><th>Qtd.</th><th>Unitário</th><th>Total</th></tr></thead>
             <tbody>{r.items.map((i) => (
               <tr key={i.itemId} className="border-t border-slate-100 dark:border-slate-800 max-sm:flex max-sm:flex-wrap max-sm:gap-x-3">
-                <td className="py-1.5"><span className="flex items-center gap-3"><ProductThumb thumb={thumbs[i.productId]} /><span className="min-w-0"><Link href={`/admin/pedidos/${r.orderId}/itens/${i.itemId}`} className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{i.name}</Link>
+                <td className="py-1.5"><span className="flex items-center gap-3"><ProductThumb thumb={thumbs[i.productId]} /><span className="min-w-0"><Link href={`/admin/pedidos/${r.orderId}/itens/${i.itemId}`} className="ui-link">{i.name}</Link>
                   <span className="block text-xs text-slate-500">{i.offerLabel ?? ""} · {i.sku}</span></span></span></td>
                 <td>{i.quantity}×</td><td>{money(i.unitPriceCents)}</td><td>{money(i.totalCents)}</td>
               </tr>))}</tbody>

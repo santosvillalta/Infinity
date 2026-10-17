@@ -19,6 +19,8 @@ import { quoteNoticeLink, quoteWhatsappNotice } from "@/modules/quotes/quote-not
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
 import { historyLabel } from "../labels";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import type { AdminActionKey } from "@config/admin-actions";
 import { StaffConversationPanel } from "@/components/admin/staff-conversation";
 
@@ -36,6 +38,7 @@ const NEXT_LABEL: Partial<Record<QuoteStatus, string>> = { in_progress: "Começa
  */
 export default async function QuoteDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-2): enviar ao cliente e converter em pedido pedem o código
   const { id } = await params; const { erro, ok } = await searchParams;
   let q; try { q = await getQuote(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
   const offers = await db.productOffer.findMany({ where: { isActive: true, product: { status: "active", deletedAt: null } }, include: { product: { select: { sku: true, name: true } } }, orderBy: { product: { sku: "asc" } }, take: 200 });
@@ -113,7 +116,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         </Section>}
 
         <Section title="Itens" description={valuesEditable ? "Ajuste quantidade e preço unitário de cada item; o total é recalculado no servidor." : undefined}>
-          {valuesEditable && <div className="mb-3"><ImpactPanel action="quote.edit" compact /></div>}
+          {valuesEditable && <div className="mb-3"><ImpactPanel action={q.status === "sent" ? "quote.edit_sent" : "quote.edit"} compact /></div>}
           {q.items.length === 0 ? <EmptyState title="Nenhum item ainda" description={editable ? "Adicione produtos do catálogo ou itens livres abaixo." : undefined} />
             : <ul className="grid gap-2">{q.items.map((i) => (<li key={i.id} className="rounded-lg border border-ad-line p-3" style={{ borderLeft: `3px solid var(--ad-${i.totalCents == null ? "warning" : "success"})` }}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -125,8 +128,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <form action={updateItemAction} className="flex flex-wrap items-end gap-2"><H /><input type="hidden" name="itemId" value={i.id} />
                   <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={i.quantity} className="w-24" /></FieldLabel>
                   <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" defaultValue={brl(i.unitPriceCents)} placeholder="0,00" className="w-32" /></FieldLabel>
+                  {q.status === "sent" && <StepUpField stepUp={su} id={`su-item-${i.id}`} compact />}
                   <Button type="submit" size="sm" variant="secondary">Salvar item</Button></form>
-                <form action={removeItemAction}><H /><input type="hidden" name="itemId" value={i.id} /><Button type="submit" size="sm" variant="ghost">Remover</Button></form>
+                <form action={removeItemAction} className="flex items-center gap-1"><H /><input type="hidden" name="itemId" value={i.id} />{q.status === "sent" && <StepUpField stepUp={su} id={`su-remover-${i.id}`} compact />}<Button type="submit" size="sm" variant="ghost">Remover</Button></form>
               </div>}
             </li>))}</ul>}
           {valuesEditable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
@@ -134,18 +138,21 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             <FieldLabel label="Descrição"><Input name="description" placeholder="só para item livre" /></FieldLabel>
             <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
             <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" /></FieldLabel>
+            {/* R-02 §14 (C-1): enviado, adicionar item também pede o código — o campo fica no próprio formulário */}
+            {q.status === "sent" && <div className="sm:col-span-2 lg:col-span-5"><StepUpField stepUp={su} id="su-adicionar" /></div>}
             <Button type="submit" variant="secondary">Adicionar item</Button></form>}
         </Section>
 
         <Section title="Condições">
           {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
           {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
-          {editable && <div className="mb-3"><ImpactPanel action={valuesEditable ? "quote.edit" : "quote.edit_accepted"} compact /></div>}
+          {editable && <div className="mb-3"><ImpactPanel action={!valuesEditable ? "quote.edit_accepted" : q.status === "sent" ? "quote.edit_sent" : "quote.edit"} compact /></div>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
+            {editable && q.status === "sent" && <div className="sm:col-span-2 lg:col-span-3"><StepUpField stepUp={su} id="su-condicoes" /></div>}
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
         </Section>
       </div>
@@ -173,6 +180,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
             {moves.filter((s) => s !== "rejected").map((s) => (
               <form key={s} action={statusAction} className="grid gap-2"><H /><input type="hidden" name="status" value={s} />
                 <ImpactPanel action={statusImpact(s)} compact={s === "in_progress" ? !accepted : s !== "sent" && !accepted} />
+                {s === "sent" && <StepUpField stepUp={su} id="su-enviar" />}
                 {s === "in_progress" && q.status === "accepted"
                   ? <ConfirmButton size="md" variant="secondary" message="Reabrir apaga a aprovação do cliente. Depois de mudar os valores, envie de novo: ele precisa aprovar outra vez. Reabrir?">Reabrir para análise</ConfirmButton>
                   : <Button type="submit" className="w-full" variant={s === "sent" || s === "in_progress" ? "primary" : "secondary"}>{s === "in_progress" && reopenable ? "Reabrir para análise" : NEXT_LABEL[s] ?? quoteStatusLabels[s]?.label}</Button>}</form>))}
@@ -217,6 +225,7 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <FieldLabel label="Bairro"><Input name="district" required /></FieldLabel>
         <FieldLabel label="Cidade"><Input name="city" required /></FieldLabel>
         <FieldLabel label="UF"><Input name="state" maxLength={2} required /></FieldLabel>
+        <div className="sm:col-span-2 lg:col-span-3"><StepUpField stepUp={su} id="su-converter" /></div>
         <div className="sm:col-span-2 lg:col-span-3"><Button type="submit">Criar pedido</Button></div></form>
     </Section>}
 

@@ -14,6 +14,8 @@ import { productStatusLabels } from "@config/labels";
 import { Feedback, PageHeader, Section, StatusBadge, Button, ButtonLink, Input, Select, Textarea, FieldLabel, Card, Badge, EmptyState, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView, type StepUpView } from "@/modules/auth/step-up";
 import { ImageDropzone } from "@/components/admin/image-dropzone";
 import * as A from "../actions";
 import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
@@ -33,6 +35,7 @@ const num = (v: number | null | undefined, div: number) => (v == null ? "" : Str
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
   const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-2): preço por opção de venda pede o código
   const { id } = await params; const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.key === sp.aba)?.key ?? "informacoes");
   let p; try { p = await getProduct(user, id); } catch (e) { if (e instanceof NotFoundError) notFound(); throw e; }
@@ -117,11 +120,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <label className="flex items-center gap-2"><input type="checkbox" name="isFeatured" defaultChecked={p.isFeatured} disabled={!canWrite} className="h-4 w-4" /> Destaque na página inicial</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
         </div>
+        {/* 2ª revisão do #69 (N-3): produto PUBLICADO — trocar a categoria pede o código (a promoção da categoria vale na hora) */}
+        {/* 3ª revisão do #69 (R3-4): a categoria pede o código em qualquer situação do produto */}
+        {canWrite && <div className="grid gap-2 md:col-span-2"><ImpactPanel action="product.category" compact /><StepUpField stepUp={su} id="su-produto-categoria" /><p className="text-xs text-ad-muted">Só pede o código se a categoria mudar.</p></div>}
         {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar informações</Button> <span className="ml-2 text-xs text-slate-500">Pode salvar incompleto: o produto só é publicado quando o checklist estiver completo.</span></div>}
       </form>
     </Section>}
 
-    {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} />}
+    {tab === "venda" && <VendaTab p={p} canWrite={canWrite} H={H} su={su} />}
     {tab === "estoque" && <EstoqueTab productId={p.id} kind={p.kind} stockMin={p.stockMin} canAdjust={user.permissions.includes("inventory.write")} user={user} H={H} />}
 
     {tab === "fotos" && <Section title="Fotos" description="A primeira foto marcada como principal aparece no catálogo. JPG, PNG ou WEBP, até 5 MB cada.">
@@ -189,7 +195,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
 type Prod = Awaited<ReturnType<typeof getProduct>>;
 
-async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () => React.ReactNode }) {
+async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H: () => React.ReactNode; su: StepUpView }) {
   const site = await db.salesChannel.findUniqueOrThrow({ where: { code: "site" } });
   const prices = await db.channelPrice.findMany({ where: { productId: p.id, channelId: site.id } });
   const comps = p.kind === "bundle" ? await db.product.findMany({ where: { kind: "simple", deletedAt: null, id: { not: p.id } }, select: { id: true, sku: true, name: true }, orderBy: { name: "asc" } }) : [];
@@ -208,6 +214,7 @@ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () 
               <form action={A.setOfferPriceAction} className="flex items-center gap-1"><H /><input type="hidden" name="offerId" value={o.id} />
                 <label className="sr-only" htmlFor={`preco-${o.id}`}>Preço de {o.label}</label>
                 <Input id={`preco-${o.id}`} name="price" inputMode="decimal" placeholder="0,00" defaultValue={brl(cp?.regularPriceCents)} className="w-28" />
+                <StepUpField stepUp={su} id={`su-preco-${o.id}`} compact />
                 <Button size="sm" type="submit" variant="secondary">Salvar</Button></form>)
               : (cp ? formatBRL(cp.regularPriceCents) : "—")}
               {cp?.promoPriceCents != null && <span className="block text-xs text-slate-500">promocional {formatBRL(cp.promoPriceCents)}</span>}
@@ -228,12 +235,13 @@ async function VendaTab({ p, canWrite, H }: { p: Prod; canWrite: boolean; H: () 
       <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (
         <li key={b.componentProductId} className="flex items-center gap-2 border-b border-slate-100 py-1 dark:border-slate-800">
           <span>{b.quantity} × {b.component.name} <span className="font-mono text-xs text-slate-500">{b.component.sku}</span></span>
-          {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
+          {canWrite && <form action={A.removeBundleComponentAction} className="ml-auto flex items-center gap-1"><H /><input type="hidden" name="componentProductId" value={b.componentProductId} /><StepUpField stepUp={su} id={`su-kit-${b.componentProductId}`} compact /><ConfirmButton size="sm" message="Remover esta peça do kit?">Remover</ConfirmButton></form>}
         </li>))}</ul>
       {canWrite && <div className="mb-3"><ImpactPanel action="bundle.change" compact /></div>}
       {canWrite && <form action={A.addBundleComponentAction} className="flex flex-wrap items-end gap-2"><H />
         <FieldLabel label="Peça"><Select name="componentProductId" required defaultValue=""><option value="" disabled>Escolha…</option>{comps.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.sku})</option>)}</Select></FieldLabel>
         <FieldLabel label="Quantidade no kit"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
+        <StepUpField stepUp={su} id="su-kit-novo" compact />
         <Button type="submit" variant="secondary">Adicionar ao kit</Button></form>}
     </Section>}
   </>);

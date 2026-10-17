@@ -3,6 +3,8 @@ import { requireCurrentUser } from "@/lib/auth";
 import { listCategories } from "@/modules/categories/categories.service";
 import { Section, Alert, Button, Input, Select, FieldLabel, StatCard, Badge, ButtonLink, PageHeader, EmptyState } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { createCategoryAction, updateCategoryAction, deleteCategoryAction } from "./actions";
 
 /**
@@ -12,6 +14,7 @@ import { createCategoryAction, updateCategoryAction, deleteCategoryAction } from
  */
 export default async function CategoriesPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const user = await requireCurrentUser(); const { erro } = await searchParams;
+  const su = stepUpView(user);   // 2ª revisão do #69 (N-3): editar categoria pede o código
   const cats = await listCategories(user);
   const canWrite = user.permissions.includes("products.write");
   const roots = cats.filter((c) => !c.parentId || !cats.some((p) => p.id === c.parentId));
@@ -41,6 +44,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
               <FieldLabel label="Ordem"><Input name="sortOrder" type="number" defaultValue={c.sortOrder} /></FieldLabel>
               <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9"><input type="checkbox" name="isActive" defaultChecked={c.isActive} className="size-4" /> Visível na loja</label>
               <Button type="submit" size="sm">Salvar</Button>
+              <div className="sm:col-span-4"><StepUpField stepUp={su} id={`su-categoria-${c.id}`} /></div>
               <div className="sm:col-span-4"><ImpactPanel action="category.change" compact /></div>
             </form>
           </details>

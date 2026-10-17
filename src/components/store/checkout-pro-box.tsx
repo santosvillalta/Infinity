@@ -24,7 +24,7 @@ export function CheckoutProBox({ orderId, session, enabled, whatsappUrl, totalCe
   const [vState, verify, verifying] = useActionState<CheckoutProState, FormData>(verifyCheckoutProAction, {});
   // link devolvido pelo servidor (já validado: https + host do Mercado Pago) → navegação, não envio de formulário
   useEffect(() => { if (state.url) window.location.assign(state.url); }, [state.url]);
-  const contact = whatsappUrl ? <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a> : null;
+  const contact = whatsappUrl ? <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a> : null;
   const verifyForm = (<form action={verify} className="mt-3"><input type="hidden" name="orderId" value={orderId} />
     <button disabled={verifying} className="st-btn st-btn-secondary min-h-11">{verifying ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Verificando…</> : <><RefreshCw className="h-4 w-4" aria-hidden />Verificar agora</>}</button>
   </form>);

@@ -36,16 +36,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     {dataInvalida && <Feedback kind="warning">Data inválida no filtro: mostrando os pedidos sem o filtro de datas.</Feedback>}
     {/* 26C.3: estorno sem resultado confirmado precisa ser visto — valor reservado até verificar no Mercado Pago */}
     {sp.estorno === "sem_confirmacao"
-      ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : semConfirmacao > 0 && <Feedback kind="warning">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className="underline" href="/admin/pedidos?estorno=sem_confirmacao">Ver pedidos</Link></Feedback>}
+      ? <Feedback kind="warning">Mostrando só pedidos com estorno sem resultado confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
+      : semConfirmacao > 0 && <Feedback kind="warning">{semConfirmacao} estorno(s) com resultado ainda não confirmado pelo Mercado Pago — o valor está reservado. <Link className="ui-link" href="/admin/pedidos?estorno=sem_confirmacao">Ver pedidos</Link></Feedback>}
     {/* R-37: dinheiro recebido fora do fluxo normal (sem estoque, pedido cancelado, cobrança sem vínculo) */}
     {sp.pagamento === "excecao"
-      ? <Feedback kind="error">Mostrando só pedidos com pagamento que exige ação (recebido sem estoque, em pedido cancelado ou sem vínculo). Abra cada um e resolva. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : excecoes > 0 && <Feedback kind="error">{excecoes} pagamento(s) recebido(s) que exigem ação — não prepare nem envie esses pedidos sem resolver. <Link className="underline" href="/admin/pedidos?pagamento=excecao">Abrir pedidos que exigem ação</Link></Feedback>}
+      ? <Feedback kind="error">Mostrando só pedidos com pagamento que exige ação (recebido sem estoque, em pedido cancelado ou sem vínculo). Abra cada um e resolva. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
+      : excecoes > 0 && <Feedback kind="error">{excecoes} pagamento(s) recebido(s) que exigem ação — não prepare nem envie esses pedidos sem resolver. <Link className="ui-link" href="/admin/pedidos?pagamento=excecao">Abrir pedidos que exigem ação</Link></Feedback>}
     {/* R-37: cobrança possivelmente criada no Mercado Pago sem a resposta ter chegado */}
     {sp.pagamento === "sem_confirmacao"
-      ? <Feedback kind="warning">Mostrando só pedidos com cobrança de resultado não confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="underline" href="/admin/pedidos">Ver todos</Link></Feedback>
-      : cobrancasSemConfirmacao > 0 && <Feedback kind="warning">{cobrancasSemConfirmacao} cobrança(s) com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className="underline" href="/admin/pedidos?pagamento=sem_confirmacao">Ver pedidos</Link></Feedback>}
+      ? <Feedback kind="warning">Mostrando só pedidos com cobrança de resultado não confirmado. Abra cada um e use “Verificar situação no Mercado Pago”. <Link className="ui-link" href="/admin/pedidos">Ver todos</Link></Feedback>
+      : cobrancasSemConfirmacao > 0 && <Feedback kind="warning">{cobrancasSemConfirmacao} cobrança(s) com resultado ainda não confirmado pelo Mercado Pago — não gere outra cobrança. <Link className="ui-link" href="/admin/pedidos?pagamento=sem_confirmacao">Ver pedidos</Link></Feedback>}
     <FilterTabs current={sp.status}
       items={[{ label: "Todos", href: "/admin/pedidos" },
         ...Object.entries(orderStatusLabels).map(([v, l]) => ({ label: l.label, href: `/admin/pedidos?status=${v}`, value: v, count: counters[v as keyof typeof counters] }))]} />
@@ -61,7 +61,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <Card className="p-4"><DataTable caption="Pedidos"><THead><TH>Nº</TH><TH>Data</TH><TH>Cliente</TH><TH>Produtos</TH><TH>Total</TH><TH>Pagamento</TH><TH>Envio</TH><TH>Situação</TH></THead><TBody>
       {items.map((o) => { const c = o.customerSnapshot as { name?: string; email?: string }; const p = o.payments[0]; const s = o.shipments[0];
         return (<TR key={o.id}>
-          <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">#{o.number}</Link></TD>
+          <TD label="Nº" m="title"><Link href={`/admin/pedidos/${o.id}`} className="ui-link">#{o.number}</Link></TD>
           <TD label="Data" m="meta"><span className="text-xs">{o.placedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</span></TD>
           <TD label="Cliente" m="meta">{c.name}<span className="block text-xs text-slate-500">{c.email}</span></TD>
           <TD label="Produtos" m="wide"><OrderProducts preview={previews[o.id]} /></TD>
@@ -74,6 +74,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       description={sp.q || sp.status || sp.from ? "Tente outro filtro ou período." : "Quando um cliente finalizar a compra na loja, o pedido aparece aqui."} />}
     </Card>
     {/* a paginação leva o período (De / Até válidos) e os outros filtros — antes a página 2 perdia o período */}
-    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={periodHref("/admin/pedidos", { from, to }, { ...keep, page: String(n) })} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
+    {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={periodHref("/admin/pedidos", { from, to }, { ...keep, page: String(n) })} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}
   </div>);
 }

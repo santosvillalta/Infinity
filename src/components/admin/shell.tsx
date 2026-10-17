@@ -63,12 +63,15 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
   const quick = QUICK.filter((q) => hrefs.includes(q.href)).slice(0, 4)
     .map((q) => ({ ...q, badge: q.badgeFrom.map((h) => badges[h]).find(Boolean) }));
 
-  const navList = (compact: boolean) => (
+  const navList = (compact: boolean, place: string) => (
     <nav aria-label="Seções do painel" className="flex-1 overflow-y-auto px-2 py-3">
-      {nav.map((g) => (
-        <div key={g.group} className="mb-4 last:mb-0">
-          {compact ? <div aria-hidden="true" className="mx-3 mb-2 border-t border-ad-line first:hidden" /> : <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ad-muted">{g.group}</p>}
-          <ul className="space-y-0.5">
+      {nav.map((g, gi) => {
+        const gid = `menu-${place}-grupo-${gi}`;   // um id por grupo e por lugar (a lateral e a gaveta existem ao mesmo tempo)
+        return (
+        <div key={g.group} className={cn("mb-4 last:mb-0", compact && "border-t border-ad-line pt-3 first:border-t-0 first:pt-0")}>
+          {/* o nome do grupo existe sempre (recolhido, só para leitor de tela); a lista é nomeada por ele */}
+          <p id={gid} className={compact ? "sr-only" : "px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ad-muted"}>{g.group}</p>
+          <ul aria-labelledby={gid} className="space-y-0.5">
             {g.items.map((i) => {
               const active = i.href === activeHref; const Icon = ICONS[i.href] ?? Circle; const b = badges[i.href];
               const tip = [compact ? i.label : i.description, b?.hint ? `${b.count} ${b.hint}` : null].filter(Boolean).join(" · ");
@@ -91,7 +94,8 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
             })}
           </ul>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 
@@ -139,7 +143,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
               {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <PanelLeftClose aria-hidden="true" className="h-4 w-4" />}
             </button>
           </div>
-          {navList(collapsed)}
+          {navList(collapsed, "lateral")}
           {rodape(collapsed)}
         </aside>
 
@@ -155,7 +159,7 @@ export function AdminShell({ nav, user, storeName, signOut, children, badges = {
                   <X aria-hidden="true" className="h-5 w-5" />
                 </button>
               </div>
-              {navList(false)}
+              {navList(false, "gaveta")}
               {rodape(false)}
             </div>
           </div>

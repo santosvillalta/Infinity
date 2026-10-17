@@ -258,7 +258,7 @@ export function MaintenanceWizard({ whatsappUrl }: { whatsappUrl: string | null 
               <Review title="Arquivos" edit={() => go(3)}>{sum.photos}</Review>
             </dl>
           </div>
-          <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder esta solicitação. <Link href="/institucional/privacidade" className="inline-flex min-h-10 items-center underline">Privacidade</Link></p>
+          <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder esta solicitação. <Link href="/institucional/privacidade" className="ui-link inline-flex min-h-10 items-center">Privacidade</Link></p>
           <div className="mt-6 grid gap-3">
           <SubmitFeedback error={error} fieldsInvalid={touched && Object.keys(cErr).length > 0} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">

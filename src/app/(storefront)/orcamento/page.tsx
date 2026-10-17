@@ -66,9 +66,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
           <h1 className="mt-3 text-balance text-[2rem] font-semibold leading-[1.1] tracking-tight sm:text-[2.6rem]">Acompanhar solicitação</h1>
           <p className="mt-3 max-w-2xl text-lg leading-relaxed text-st-muted">Veja seus orçamentos com o e-mail usado no pedido. Para sua segurança, confirmamos esse e-mail com um código.</p>
           <div className="mt-5 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
-            <Link href="/orcamento" className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><PlusCircle className="h-4 w-4" aria-hidden />Precisa de outros valores? <span className="font-medium text-st-ink">Fazer novo pedido</span></Link>
-            {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar no WhatsApp</span></a>
-              : <Link href={CONTACT_HREF} className="inline-flex min-h-11 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar com a equipe</span></Link>}
+            <Link href="/orcamento" className="ui-link inline-flex min-h-11 items-center gap-1.5"><PlusCircle className="h-4 w-4" aria-hidden />Precisa de outros valores? <span className="font-medium text-st-ink">Fazer novo pedido</span></Link>
+            {contact.whatsappUrl ? <a href={quoteWhatsappHref(contact.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="ui-link inline-flex min-h-11 items-center gap-1.5"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar no WhatsApp</span></a>
+              : <Link href={CONTACT_HREF} className="ui-link inline-flex min-h-11 items-center gap-1.5"><MessageCircle className="h-4 w-4" aria-hidden />Dúvidas? <span className="font-medium text-st-ink">Falar com a equipe</span></Link>}
           </div>
         </div>
       </section>
@@ -134,8 +134,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
             : <Link href={CONTACT_HREF} className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
         </div>
         <ul className="mt-6 flex flex-col gap-1 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
-          <li><Link href="/orcamento?acompanhar=1" className="inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Search className="h-4 w-4" aria-hidden />Já enviou um pedido? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link></li>
-          <li><Link href={MAINTENANCE_START_HREF} className="inline-flex min-h-10 items-center gap-1.5 text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Wrench className="h-4 w-4" aria-hidden />Painel com defeito? <span className="font-medium text-st-ink">Manutenção</span></Link></li>
+          <li><Link href="/orcamento?acompanhar=1" className="ui-link inline-flex min-h-10 items-center gap-1.5"><Search className="h-4 w-4" aria-hidden />Já enviou um pedido? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link></li>
+          <li><Link href={MAINTENANCE_START_HREF} className="ui-link inline-flex min-h-10 items-center gap-1.5"><Wrench className="h-4 w-4" aria-hidden />Painel com defeito? <span className="font-medium text-st-ink">Manutenção</span></Link></li>
         </ul>
         </div>
         <ol aria-label="Como funciona" className="hidden gap-3 lg:grid">
@@ -156,7 +156,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
       <div className={`${CONTAINER} grid gap-6 py-10 md:py-14 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-10`}>
         <div>
           <h2 id="acompanhar-titulo" className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Acompanhar solicitação</h2>
-          <p className="mt-2 text-st-muted">Veja os orçamentos já pedidos com o seu e-mail, sem precisar do número. <Link href="/orcamento?acompanhar=1" className="font-medium text-st-ink underline underline-offset-4">Abrir a consulta</Link></p>
+          <p className="mt-2 text-st-muted">Veja os orçamentos já pedidos com o seu e-mail, sem precisar do número. <Link href="/orcamento?acompanhar=1" className="ui-link">Abrir a consulta</Link></p>
         </div>
         <div className="min-w-0 max-w-xl">
           {!open && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">A consulta de orçamentos está temporariamente indisponível. Fale com a equipe pelo WhatsApp ou e-mail.</p>}

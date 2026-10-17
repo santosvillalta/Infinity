@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { runAdminAction, formToObject } from "@/lib/admin-action";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal } from "@/lib/money";
 import * as S from "@/modules/shipping/shipping-admin.service";
@@ -9,11 +10,13 @@ import type { ShippingOption } from "@/modules/shipping/ports/shipping-provider"
 const done = (r: { error?: string }, ok: string, hash = "") => { revalidatePath("/admin/frete"); backWith(`/admin/frete${hash}`, r, ok); };
 
 export async function saveOriginAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await S.setOriginAndPickup(u, formToObject(fd)); });
+  // revisão do #69 (P-11): endereço de retirada é golpe em nome da loja se trocado por sessão roubada
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "shipping.origin"); const { stepUpCode: _c, ...data } = formToObject(fd); void _c; await S.setOriginAndPickup(u, data); });
   done(r, "Origem e retirada salvas.");
 }
 export async function addRuleAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "shipping.table");                    // revisão do #69 (P-2): frete muda o que o cliente paga
     const price = String(fd.get("price") ?? "").trim();
     if (!price) return { error: "Informe o valor do frete para esta faixa (use 0 somente se for grátis de propósito)." };
     await S.addTableRule(u, { zipFrom: fd.get("zipFrom"), zipTo: fd.get("zipTo"), maxWeightKg: String(fd.get("maxWeightKg") ?? "").replace(",", "."), priceCents: fromDecimal(price), etaDays: fd.get("etaDays") || null });
@@ -21,11 +24,12 @@ export async function addRuleAction(fd: FormData) {
   done(r, "Faixa de frete adicionada.", "#tabela");
 }
 export async function removeRuleAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await S.removeTableRule(u, Number(fd.get("index"))); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "shipping.table"); await S.removeTableRule(u, Number(fd.get("index"))); });
   done(r, "Faixa removida.", "#tabela");
 }
 export async function saveTableOptionsAction(fd: FormData) {
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "shipping.free_above");
     const free = String(fd.get("freeAbove") ?? "").trim();
     await S.setTableOptions(u, { displayName: fd.get("displayName"), freeAboveCents: free ? fromDecimal(free) : null, isActive: fd.get("isActive") === "on" });
   });

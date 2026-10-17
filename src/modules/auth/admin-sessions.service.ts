@@ -1,0 +1,127 @@
+/**
+ * SESSÃO DO PAINEL NO SERVIDOR (B1 — R-02, R-125; docs/05-seguranca/R-02_2FA_PAINEL.md §3 e §4.1).
+ * O JWT do Auth.js carrega só o id da sessão (`sid`). Aqui ficam: a criação da sessão pendente com bilhete de uso único (fim do
+ * login, todos os fatores conferidos), o consumo do bilhete pelo `authorize` (a ÚNICA porta do Auth.js), a validação a cada
+ * requisição (prazo de 30 min parada / 8 h, revogação, invariante do 2FA) e a revogação.
+ * Por que no servidor: o Auth.js reemite o JWT com `iat` novo a cada requisição — a regra antiga `passwordChangedAt > iat`
+ * deixava a sessão antiga voltar depois da troca de senha (R-125). Revogar aqui não depende do token.
+ */
+import { createHash, randomBytes } from "node:crypto";
+import { db, type Prisma } from "@/lib/db";
+import { NotFoundError } from "@/lib/errors";
+import { adminSecurity as C } from "@config/admin-security";
+import { deviceLabel, requiresMfa, sessionVerdict, shouldTouch } from "./admin-security-rules";
+import { loadSessionUser } from "./session-user";
+import type { SessionUser } from "./rbac";
+
+type Tx = Prisma.TransactionClient;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+/** Token aleatório de 256 bits (bilhete, desafio, aparelho). */
+export const newToken = () => randomBytes(32).toString("base64url");
+export const isTokenShape = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{43}$/.test(s);
+
+export type RevokeReason = "logout" | "idle" | "expired" | "password_changed" | "password_reset" | "deactivated" | "mfa_enrolled" | "mfa_reset"
+  | "user_revoked" | "other_sessions" | "all_sessions" | "step_up_failed";
+
+/** Usuário do painel com a sessão do servidor: o que as páginas, as actions e a reautenticação usam. */
+export type AdminSessionUser = SessionUser & {
+  sessionId: string;
+  /** última reautenticação desta sessão (o login com código conta); null = nunca */
+  stepUpAt: Date | null;
+  mfaEnabled: boolean;
+  /** papel com 2FA obrigatório e sem 2FA ativo: sem permissões, só a ativação */
+  mustEnrollMfa: boolean;
+};
+
+/** Sessão PENDENTE + bilhete (fim do login). O bilhete só existe em memória do servidor; no banco, só o hash. */
+export async function createPendingSession(tx: Tx, p: { userId: string; deviceId: string | null; mfa: boolean; ip: string | null; userAgent: string | null; now: Date }) {
+  const ticket = newToken();
+  const s = await tx.adminSession.create({ data: {
+    userId: p.userId, deviceId: p.deviceId, mfa: p.mfa, ticketHash: sha256(ticket), ticketExpiresAt: new Date(p.now.getTime() + C.session.ticketSeconds * 1000),
+    lastSeenAt: p.now, expiresAt: new Date(p.now.getTime() + C.session.absoluteHours * 3_600_000), stepUpAt: p.mfa ? p.now : null,
+    ip: p.ip, deviceLabel: deviceLabel(p.userAgent), createdAt: p.now,
+  }, select: { id: true } });
+  return { sessionId: s.id, ticket };
+}
+
+/**
+ * Bilhete → sessão ativa, numa instrução só (uso único mesmo com consumos simultâneos). Vencido, já usado, revogado ou
+ * inventado → null. É o que o `authorize` do Auth.js chama: sem bilhete, nenhuma sessão nasce.
+ */
+export async function consumeLoginTicket(ticket: unknown, now = new Date()): Promise<{ userId: string; sessionId: string } | null> {
+  if (!isTokenShape(ticket)) return null;
+  const rows = await db.$queryRaw<{ id: string; user_id: string }[]>`
+    UPDATE admin_sessions SET activated_at = ${now}, ticket_hash = NULL, ticket_expires_at = NULL, last_seen_at = ${now}
+    WHERE ticket_hash = ${sha256(ticket)} AND activated_at IS NULL AND revoked_at IS NULL AND ticket_expires_at > ${now}
+    RETURNING id::text, user_id::text`;
+  const r = rows[0];
+  return r ? { userId: r.user_id, sessionId: r.id } : null;
+}
+
+/**
+ * Usuário da sessão, relido do banco a cada requisição (usado por `currentUser()` e pelo middleware). null = fora do painel:
+ * sessão inexistente, de outra pessoa, pendente, revogada, vencida (8 h) ou parada (30 min) — as duas últimas ficam marcadas —,
+ * usuário inativo, ou pessoa com 2FA numa sessão aberta sem o 2º fator (invariante).
+ */
+export async function resolveAdminSession(userId: string | null | undefined, sessionId: string | null | undefined, now = new Date()): Promise<AdminSessionUser | null> {
+  if (!userId || !sessionId || !UUID.test(userId) || !UUID.test(sessionId)) return null;
+  const s = await db.adminSession.findUnique({ where: { id: sessionId },
+    select: { id: true, userId: true, mfa: true, activatedAt: true, revokedAt: true, expiresAt: true, lastSeenAt: true, stepUpAt: true, user: { select: { totpEnabledAt: true } } } });
+  if (!s || s.userId !== userId) return null;
+  const verdict = sessionVerdict(s, now);
+  if (verdict !== "ok") {
+    if (verdict === "idle" || verdict === "expired") await revokeSession(s.id, verdict, now);
+    return null;
+  }
+  const mfaEnabled = !!s.user.totpEnabledAt;
+  if (mfaEnabled && !s.mfa) return null;
+  const base = await loadSessionUser(userId);
+  if (!base) return null;
+  if (shouldTouch(s.lastSeenAt, now))
+    await db.adminSession.updateMany({ where: { id: s.id, revokedAt: null, lastSeenAt: { lte: new Date(now.getTime() - C.session.touchEverySeconds * 1000) } }, data: { lastSeenAt: now } });
+  const mustEnrollMfa = !mfaEnabled && requiresMfa(base.permissions);   // revisão do #69 (P-1): pelas permissões de ação crítica
+  return { ...base, permissions: mustEnrollMfa ? [] : base.permissions, sessionId: s.id, stepUpAt: s.mfa ? s.stepUpAt : null, mfaEnabled, mustEnrollMfa };
+}
+
+/** Revoga uma sessão (idempotente: a 1ª revogação e o motivo dela ficam). */
+export async function revokeSession(sessionId: string, reason: RevokeReason, now = new Date(), tx: Tx | typeof db = db) {
+  if (!UUID.test(sessionId)) return 0;
+  return (await tx.adminSession.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: now, revokeReason: reason } })).count;
+}
+
+/** Revoga todas as sessões de uma pessoa (menos `except`). Use DENTRO da transação da mudança (senha, desativação, 2FA). */
+export async function revokeUserSessions(userId: string, reason: RevokeReason, opts: { except?: string; tx?: Tx; now?: Date } = {}) {
+  const tx = opts.tx ?? db;
+  return (await tx.adminSession.updateMany({ where: { userId, revokedAt: null, ...(opts.except ? { id: { not: opts.except } } : {}) },
+    data: { revokedAt: opts.now ?? new Date(), revokeReason: reason } })).count;
+}
+
+/** Marca a reautenticação na sessão (código conferido agora). */
+export async function markStepUp(sessionId: string, now: Date, tx: Tx | typeof db = db) {
+  await tx.adminSession.updateMany({ where: { id: sessionId, revokedAt: null }, data: { stepUpAt: now } });
+}
+
+export type OwnSession = { id: string; device: string; createdAt: Date; lastSeenAt: Date; mfa: boolean; ip: string | null; current: boolean };
+
+/** Sessões ABERTAS da própria conta (tela Segurança). Nunca bilhete, hash ou o user-agent inteiro. */
+export async function listOwnSessions(user: Pick<AdminSessionUser, "id"> & { sessionId?: string }, now = new Date()): Promise<OwnSession[]> {
+  const rows = await db.adminSession.findMany({ where: { userId: user.id, revokedAt: null, activatedAt: { not: null }, expiresAt: { gt: now } }, orderBy: { lastSeenAt: "desc" },
+    select: { id: true, deviceLabel: true, createdAt: true, lastSeenAt: true, mfa: true, ip: true, activatedAt: true, revokedAt: true, expiresAt: true } });
+  return rows.filter((r) => sessionVerdict(r, now) === "ok")
+    .map((r) => ({ id: r.id, device: r.deviceLabel ?? "Navegador não identificado", createdAt: r.createdAt, lastSeenAt: r.lastSeenAt, mfa: r.mfa, ip: r.ip, current: r.id === user.sessionId }));
+}
+
+/** "Encerrar" uma sessão da PRÓPRIA conta (o id vem do formulário, mas só vale se for da pessoa logada). */
+export async function revokeOwnSession(user: Pick<SessionUser, "id">, sessionId: string, now = new Date()) {
+  if (!UUID.test(sessionId)) throw new NotFoundError("Sessão");
+  const n = (await db.adminSession.updateMany({ where: { id: sessionId, userId: user.id, revokedAt: null }, data: { revokedAt: now, revokeReason: "user_revoked" } })).count;
+  if (n === 0) throw new NotFoundError("Sessão");
+}
+
+/** "Encerrar todas as outras": mantém só a sessão atual. Devolve quantas foram encerradas. */
+export async function revokeOtherOwnSessions(user: Pick<AdminSessionUser, "id" | "sessionId">, now = new Date()) {
+  if (!user.sessionId) throw new NotFoundError("Sessão");
+  return revokeUserSessions(user.id, "other_sessions", { except: user.sessionId, now });
+}

@@ -4,6 +4,7 @@ import { ACCESS_CODE_PURPOSE_LABEL } from "@/modules/customers/access-codes-admi
 import { PageHeader, Card, EmptyState } from "@/components/admin/ui";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import { UnlockCodesForm } from "@/components/admin/unlock-codes-form";
+import { stepUpView } from "@/modules/auth/step-up";
 import { unlockCodesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function UnlockCodesPage() {
     {header}
     <div className="grid max-w-3xl gap-4">
       <ImpactPanel action="customer.unlock_codes" />
-      <Card className="p-4 sm:p-6"><UnlockCodesForm action={unlockCodesAction} purposes={purposes} /></Card>
+      <Card className="p-4 sm:p-6"><UnlockCodesForm action={unlockCodesAction} purposes={purposes} stepUp={stepUpView(user)} /></Card>
     </div>
   </div>);
 }

@@ -54,7 +54,7 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
         : <p>Recebemos seu pagamento. Já vamos preparar o envio.</p>)
       : payment?.status === "partially_refunded"
         // dinheiro parcialmente devolvido com o pedido ainda aguardando: situação em conferência — nem cobrança nova, nem promessa
-        ? <p data-payment-state="reviewing">Estamos conferindo o pagamento deste pedido. Não é preciso pagar nada agora.{whatsappUrl && <> Se tiver dúvida, <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>}</p>
+        ? <p data-payment-state="reviewing">Estamos conferindo o pagamento deste pedido. Não é preciso pagar nada agora.{whatsappUrl && <> Se tiver dúvida, <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>}</p>
       : payable && payment?.pixQrCode && !retry ? (<div>
           <p className="mb-2">Pague pelo PIX para confirmar o pedido. A confirmação é automática.</p>
           {payment.pixQrBase64 && (
@@ -63,9 +63,9 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
           <p className="mt-2 break-all rounded-xl bg-st-soft p-2.5 font-mono text-xs">{payment.pixQrCode}</p>
           {payment.pixExpiresAt && <p className="mt-1 text-xs text-st-muted">Válido até {new Date(payment.pixExpiresAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}.</p>}
         </div>)
-      : payable && payment?.boletoUrl && !retry ? <p><a className="font-medium underline" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
+      : payable && payment?.boletoUrl && !retry ? <p><a className="ui-link" href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a>{payment.boletoBarcode && <span className="mt-1 block break-all font-mono text-xs">{payment.boletoBarcode}</span>}</p>
       : closed && !gatewayReady ? <div data-payment-state="instrument-closed"><p>{payment?.status === "chargeback" ? "O pagamento anterior deste pedido foi contestado" : "O pagamento anterior deste pedido foi estornado"} e não vale mais — não use o PIX ou o boleto gerados antes.</p>
-          <p className="mt-1 text-st-muted">Para continuar com este pedido,{whatsappUrl ? <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</> : " fale conosco pelos contatos da loja."}</p></div>
+          <p className="mt-1 text-st-muted">Para continuar com este pedido,{whatsappUrl ? <> <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</> : " fale conosco pelos contatos da loja."}</p></div>
       : gatewayReady ? (<form action={action} className="grid gap-3" data-payment-state={closed ? "instrument-closed" : undefined}>
           <input type="hidden" name="orderId" value={orderId} />
           {email && <input type="hidden" name="email" value={email} />}
@@ -82,7 +82,7 @@ export function PaymentBox({ orderId, email, status, payment, gatewayReady, what
           <button disabled={pending} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
             {pending ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Gerando pagamento…</> : <><Lock className="h-4 w-4" aria-hidden />Pagar {formatBRL(totalCents)} com {method === "pix" ? "PIX" : "boleto"}</>}</button>
         </form>)
-      : <p>O pagamento online ainda não está ativo nesta loja. Seus itens estão separados e combinamos o pagamento com você pelos contatos informados.{whatsappUrl && <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />Fale conosco</a></>}</p>}
+      : <p>O pagamento online ainda não está ativo nesta loja. Seus itens estão separados e combinamos o pagamento com você pelos contatos informados.{whatsappUrl && <> <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />Fale conosco</a></>}</p>}
   </section>);
 }
 
@@ -104,7 +104,7 @@ function SettledPayment({ status, payment, whatsappUrl }: { status: string; paym
       ? <p data-payment-state="stock-review">Recebemos seu pagamento. Estamos verificando a disponibilidade de um item e vamos falar com você antes do envio.</p>
       : <p>{SETTLED_MESSAGE[status] ?? "Situação do pagamento em atualização."}</p>}
     {!payment && status !== "refunded" && <p className="mt-1 text-st-muted">Não é preciso pagar nada agora. Se tiver dúvida sobre o pagamento deste pedido,{whatsappUrl
-      ? <> <a className="inline-flex min-h-10 items-center gap-1 font-medium underline" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>
+      ? <> <a className="ui-link inline-flex min-h-10 items-center gap-1" href={whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" aria-hidden />fale conosco</a>.</>
       : " fale conosco pelos contatos da loja."}</p>}
   </section>);
 }

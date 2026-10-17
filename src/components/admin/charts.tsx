@@ -16,7 +16,7 @@ const niceMax = (v: number) => { if (v <= 0) return 1; const p = Math.pow(10, Ma
 function DataTable({ points, format, prevLabel }: { points: ChartPoint[]; format: (v: number) => string; prevLabel?: string }) {
   return (<details className="mt-2 text-sm"><summary className="inline-flex min-h-10 cursor-pointer items-center text-ad-muted hover:text-ad-ink sm:min-h-8">Ver dados em tabela</summary>
     <div className="mt-2 max-h-72 overflow-auto"><table className="w-full text-left text-xs"><thead className="text-ad-muted"><tr><th className="py-1 font-medium">Período</th><th className="py-1 font-medium">Valor</th>{prevLabel && <th className="py-1 font-medium">{prevLabel}</th>}</tr></thead>
-      <tbody>{points.map((p) => <tr key={p.key} className="border-t border-ad-line"><td className="py-1">{p.href ? <Link className="hover:underline" href={p.href}>{p.label}</Link> : p.label}</td><td className="py-1 tabular-nums">{p.value == null ? "—" : format(p.value)}</td>{prevLabel && <td className="py-1 tabular-nums">{p.prev == null ? "—" : format(p.prev)}</td>}</tr>)}</tbody></table></div></details>);
+      <tbody>{points.map((p) => <tr key={p.key} className="border-t border-ad-line"><td className="py-1">{p.href ? <Link className="ui-link" href={p.href}>{p.label}</Link> : p.label}</td><td className="py-1 tabular-nums">{p.value == null ? "—" : format(p.value)}</td>{prevLabel && <td className="py-1 tabular-nums">{p.prev == null ? "—" : format(p.prev)}</td>}</tr>)}</tbody></table></div></details>);
 }
 
 /** Linha + área da série atual; período anterior (mesmo índice) tracejado. Pontos = links para o detalhe do dia/semana. */
@@ -90,7 +90,7 @@ export function RankBars({ items, format, empty = "Sem dados.", color = "var(--a
   if (!items.length) return <p className="text-sm text-ad-muted">{empty}</p>;
   const max = Math.max(1, ...items.map((i) => i.value));
   return (<ol className="grid gap-2.5">{items.map((i) => (<li key={i.key} className="min-w-0 text-sm">
-    <div className="flex items-baseline justify-between gap-2"><span className="min-w-0 truncate">{i.href ? <Link className="hover:underline" href={i.href}>{i.label}</Link> : i.label}</span><span className="shrink-0 font-medium tabular-nums">{format(i.value)}</span></div>
+    <div className="flex items-baseline justify-between gap-2"><span className="min-w-0 truncate">{i.href ? <Link className="ui-link" href={i.href}>{i.label}</Link> : i.label}</span><span className="shrink-0 font-medium tabular-nums">{format(i.value)}</span></div>
     <div className="mt-1 h-2 rounded-full bg-ad-subtle"><div className="h-2 rounded-full" style={{ width: `${Math.max(2, (i.value / max) * 100)}%`, background: i.tone ? `var(--ad-${i.tone})` : color }} /></div>
     {i.sub && <p className={`mt-0.5 text-xs ${i.tone ? TONE_TEXT[i.tone] : "text-ad-muted"}`}>{i.sub}</p>}
   </li>))}</ol>);
@@ -104,7 +104,7 @@ export function SplitBar({ parts, format }: { parts: { key: string; label: strin
     <div className="flex h-3 overflow-hidden rounded-full bg-ad-subtle" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(", ")}>
       {parts.map((p) => <div key={p.key} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />)}</div>
     <ul className="mt-2 grid gap-1 text-sm">{parts.map((p) => <li key={p.key} className="flex items-center justify-between gap-2">
-      <span className="inline-flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} />{p.href ? <Link className="hover:underline" href={p.href}>{p.label}</Link> : p.label}</span>
+      <span className="inline-flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} />{p.href ? <Link className="ui-link" href={p.href}>{p.label}</Link> : p.label}</span>
       <span className="tabular-nums">{format(p.value)} <span className="text-ad-muted">· {Math.round((p.value / total) * 100)}%</span></span></li>)}</ul>
   </div>);
 }
