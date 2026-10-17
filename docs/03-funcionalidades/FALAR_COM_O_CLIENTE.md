@@ -272,3 +272,12 @@ Os três commits (desenho, testes antes, código) foram reaplicados sobre a `mai
 Conflitos resolvidos: o bloco do cliente (`entity-conversation.tsx`) junta o título da solicitação com o aviso fixo do M-3; o aviso por
 e-mail (`deliveries.service.ts`) usa o link e a regra de conta do M-1 e o tipo da solicitação. Testes: a parte 2 (9) e a parte 1
 (`staff-conversation`, `staff-conversation-review`) verdes sobre a `main`.
+### 10.5 Empilhada no PR #68 (17/10, decisão da coordenação)
+Para o aviso por e-mail da solicitação já sair no layout e nas regras do #68, a parte 2 foi reaplicada sobre o `claude/email-brand-layout`
+(`4171dd2`); a base do PR é o #68 e troca para a `main` quando ele entrar. Nos arquivos de e-mail do #68, **só acréscimos**:
+- `templates.ts`: a variante "sobre a sua solicitação de cancelamento/devolução do pedido nº X" em `staffConversationEmail`, sem o texto
+  da conversa — o resto (layout da marca, "por que você recebeu", aviso de segurança, link só do site) é o do #68;
+- `deliveries.service.ts`: o campo `afterSalesType` ao lado do `brand` sem contatos de Empresa que o #68 já usa (M-3 do #62) — a
+  conversa pode falar de estorno, então não leva contatos; a ajuda é a página do pedido (o botão).
+- prévias (`scripts/dev/email-previews.ts`, 32 e 33) e o teste das regras de texto do #68 (`email-texts.test.ts`) com a variante nova.
+Testes: parte 2 (9), parte 1 (18 + 7), devoluções (20) e os de texto de e-mail verdes sobre o #68 (`docs/evidence/falar-com-o-cliente/parte2-after.log`).

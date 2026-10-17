@@ -67,6 +67,9 @@ const emails: [string, RenderedEmail][] = [
   // "Falar com o cliente" (#62): e-mail iniciado pela equipe — sem contatos de Empresa, sem o texto da mensagem
   ["30-falar-com-cliente-orcamento", staffConversationEmail({ kind: "quote", number: "2", link: `${site}/orcamento?numero=2`, viaCode: true, brand: bare })],
   ["31-falar-com-cliente-pedido", staffConversationEmail({ kind: "order", number: "2", link: `${site}/minha-conta/suporte/1`, viaCode: false, brand: bare })],
+  // parte 2: a conversa da solicitação de pós-venda (cancelamento ou devolução do pedido)
+  ["32-falar-com-cliente-cancelamento", staffConversationEmail({ kind: "after_sales", afterSalesType: "cancel", number: "2", link: `${site}/pedido/2`, viaCode: true, brand: bare })],
+  ["33-falar-com-cliente-devolucao", staffConversationEmail({ kind: "after_sales", afterSalesType: "return", number: "2", link: `${site}/minha-conta/suporte/1`, viaCode: false, brand: bare })],
 ];
 
 async function main() {

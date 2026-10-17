@@ -1,0 +1,14 @@
+# Falar com o cliente — parte 2 — DEPOIS, empilhada no PR #68 (4171dd2)
+## Parte 2 empilhada no #68 (4171dd2): suítes de banco, uma por vez, banco _test do Arquiteto 2
+      Tests  9 passed (9)
+=== exit 0 tests/db/staff-conversation-part2.test.ts
+      Tests  18 passed (18)
+=== exit 0 tests/db/staff-conversation.test.ts
+      Tests  7 passed (7)
+=== exit 0 tests/db/staff-conversation-review.test.ts
+      Tests  20 passed (20)
+=== exit 0 tests/db/stage25-returns.test.ts
+
+## Unidade (src, config, tests/scripts; inclui email-texts e staff-conversation-model), typecheck e lint limpos
+ Test Files  87 passed (87)
+      Tests  809 passed (809)
