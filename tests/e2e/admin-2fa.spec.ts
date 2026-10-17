@@ -95,11 +95,14 @@ test.describe.serial("2FA do painel — administrador", () => {
     await page.getByRole("button", { name: "Confirmar e entrar" }).click();
     await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
     await page.goto("/admin/empresa");
-    await expect(page.getByText(/esta ação não pede o código agora/)).toBeVisible();                     // entrou com código há pouco
+    // entrou com código há pouco: o campo aparece sempre (revisão do #69, 8baf75f), mas opcional — "pode enviar sem digitar"
+    const campo = page.getByLabel("Código do aplicativo autenticador");
+    await expect(campo).toHaveAttribute("data-step-up-required", "false");
+    await expect(page.getByText(/Você confirmou com o código há pouco/)).toBeVisible();
     envelhecerReautenticacao(PESSOA.email);
     await page.reload();
-    const campo = page.getByLabel("Código do aplicativo autenticador");
-    await expect(campo).toBeVisible();
+    await expect(campo).toHaveAttribute("data-step-up-required", "true");                                 // venceu: obrigatório de novo
+    await expect(page.getByText(/Ação crítica: confirme que é você/)).toBeVisible();
     await expect(page.getByTestId("impacto-store.company")).toContainText(/pede o código do aplicativo/);
     await page.getByRole("button", { name: "Salvar dados" }).click();
     await expect(page.getByRole("alert").filter({ hasText: /pede o código de 6 dígitos/ })).toBeVisible();
