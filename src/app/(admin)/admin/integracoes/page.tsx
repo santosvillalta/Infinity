@@ -42,7 +42,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       </div>
 
       {status.state === "not_configured" ? (
-        <p className="mt-4 text-sm">Cadastre <code>ML_CLIENT_ID</code> e <code>ML_CLIENT_SECRET</code> no servidor para habilitar a leitura. Enquanto isso, a importação por arquivo continua disponível em <Link href="/admin/importacao" className="underline">Importação</Link>.</p>
+        <p className="mt-4 text-sm">Cadastre <code>ML_CLIENT_ID</code> e <code>ML_CLIENT_SECRET</code> no servidor para habilitar a leitura. Enquanto isso, a importação por arquivo continua disponível em <Link href="/admin/importacao" className="ui-link">Importação</Link>.</p>
       ) : (<>
         <div className="mt-4 flex flex-wrap gap-2">
           {conectado && <>

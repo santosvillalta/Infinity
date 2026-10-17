@@ -29,7 +29,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       actions={<ButtonLink href={`/admin/financeiro`} variant="secondary" size="sm">Abrir Financeiro</ButtonLink>} />
     {erro && <Feedback kind="error">{erro} Mostrando os últimos 30 dias.</Feedback>}
     <PeriodFilter base={`/admin/indicadores/${m}`} f={f} />
-    {f.produto && <Feedback kind="info">Filtrado por um produto. <Link className="underline" href={`/admin/indicadores/${m}${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}
+    {f.produto && <Feedback kind="info">Filtrado por um produto. <Link className="ui-link" href={`/admin/indicadores/${m}${qs({ ...f, produto: undefined })}`}>Remover filtro</Link></Feedback>}
 
     <div className="grid gap-3 sm:grid-cols-3">
       <Card className="p-4"><p className="text-xs text-slate-500">{drill.label} no período</p><p className="mt-1 text-2xl font-semibold tabular-nums">{fmt(m, drill.value)}</p>
@@ -38,7 +38,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <Card className="p-4 text-sm"><p className="text-xs text-slate-500">Composição</p>
         <p>Faturamento {money(c.revenueCents)}</p><p>Custo dos produtos {c.costCents === null ? "indisponível" : money(c.costCents)}</p>
         <p>Taxas {money(c.feesCents)} · Frete pago {money(c.shippingCostCents)} · Imposto {money(c.taxCents)}</p>
-        {c.missingCostLines > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">! {c.missingCostLines} linha(s) sem custo: lucro e margem ficam indisponíveis. <Link href="/admin/custos" className="underline">Cadastrar custos</Link></p>}
+        {c.missingCostLines > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">! {c.missingCostLines} linha(s) sem custo: lucro e margem ficam indisponíveis. <Link href="/admin/custos" className="ui-link">Cadastrar custos</Link></p>}
       </Card>
     </div>
 
@@ -48,7 +48,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           <THead><TH>Pedido</TH><TH>Data</TH><TH>Canal</TH><TH>Itens</TH><TH>Faturamento</TH><TH>Taxas</TH><TH>Frete pago</TH>{drill.canSeeCost && <><TH>Custo</TH><TH>Lucro</TH></>}</THead>
           <TBody>
             {drill.rows.map((r) => (<TR key={r.orderRef}>
-              <TD label="Pedido">{r.href ? <Link href={r.href} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{r.label}</Link> : <span>{r.label}</span>}</TD>
+              <TD label="Pedido">{r.href ? <Link href={r.href} className="ui-link">{r.label}</Link> : <span>{r.label}</span>}</TD>
               <TD label="Data"><span className="text-xs">{r.orderedAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span></TD>
               <TD label="Canal">{r.channel}</TD><TD label="Itens">{r.items}</TD><TD label="Faturamento">{money(r.revenueCents)}</TD>
               <TD label="Taxas">{money(r.feesCents)}</TD><TD label="Frete pago">{money(r.shippingCostCents)}</TD>

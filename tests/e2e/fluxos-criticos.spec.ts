@@ -211,7 +211,7 @@ test.describe.serial("painel administrativo", () => {
   test("HUD: navegação agrupada, item ativo marcado, sidebar recolhe e trilha aparece", async ({ page }) => {
     await login(page, ADMIN);
     const menu = page.getByRole("navigation", { name: "Seções do painel" });
-    for (const grupo of ["Vendas", "Catálogo", "Operação", "Financeiro", "Canais", "Administração"]) {
+    for (const grupo of ["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]) {   // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
       await expect(menu.getByText(grupo, { exact: true })).toBeVisible();
     }
     await menu.getByRole("link", { name: "Pedidos" }).click();

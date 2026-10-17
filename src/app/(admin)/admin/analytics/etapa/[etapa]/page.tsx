@@ -26,9 +26,9 @@ export default async function StepPage({ params, searchParams }: { params: Promi
       <DataTable caption={`Sessões por produto na etapa ${d.step.label}`}>
         <THead><TH>Produto</TH><TH>Sessões</TH><TH>Eventos</TH><TH><span className="sr-only">Ações</span></TH></THead>
         <TBody>{d.byProduct.map((p) => (<TR key={p.productId}>
-          <TD label="Produto"><Link className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300" href={`/admin/produtos/${p.productId}?aba=desempenho`}>{p.name}</Link> <span className="font-mono text-xs text-slate-500">{p.sku}</span></TD>
+          <TD label="Produto"><Link className="ui-link" href={`/admin/produtos/${p.productId}?aba=desempenho`}>{p.name}</Link> <span className="font-mono text-xs text-slate-500">{p.sku}</span></TD>
           <TD label="Sessões">{p.sessions}</TD><TD label="Eventos">{p.events}</TD>
-          <TD label="Ações"><Link className="text-xs underline" href={`/admin/analytics${qs({ ...f, produto: p.productId })}`}>funil deste produto</Link></TD></TR>))}</TBody>
+          <TD label="Ações"><Link className="ui-link text-xs" href={`/admin/analytics${qs({ ...f, produto: p.productId })}`}>funil deste produto</Link></TD></TR>))}</TBody>
       </DataTable>
       {d.byProduct.length === 0 && <EmptyState title="Sem sessões nesta etapa no período" />}
     </Section>

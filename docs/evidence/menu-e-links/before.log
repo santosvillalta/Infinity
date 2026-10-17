@@ -1,0 +1,66 @@
+# Menu em 8 grupos e estilo único de link — ANTES: doc e testes novos no commit b645fd0, SEM a mudança (base main 708181d)
+# Saída do runner (vitest, reporter verbose), só as linhas de resultado.
+# admin-menu 11 de 16 falham; shell-menu 3 de 5; link-style 6 de 13 (20 no total). As que passam são as travas: itens e permissões iguais, contraste dos tokens atuais, exceções ainda com o padrão antigo.
+== config/__tests__/admin-menu.test.ts (22:34:45)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > são 8 grupos, nesta ordem, e 'Equipe e segurança' fica por último
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Início: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Vendas: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Clientes: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Catálogo: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Entregas: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Financeiro: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Loja e empresa: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Equipe e segurança: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nenhum item se perdeu nem se repetiu: cada destino de antes aparece UMA vez
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > a permissão de cada item é a MESMA de antes (reorganizar não muda quem vê o quê)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > o mapa de rotas (a 2ª barreira, do middleware) continua com TODAS as permissões de antes
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > 'Clientes' (ainda não existe) continua escondido; sem nenhuma permissão sobra só a visão geral, sem grupo vazio
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nome de grupo nunca é igual a nome de item (o mesmo menu não repete a palavra duas vezes)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nenhum grupo tem mais de 8 itens (lista curta, fácil de ler)
+ × config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > papéis com poucas permissões enxergam só os grupos que cabem a eles (o estoque não vê Financeiro nem Entregas de frete)
+AssertionError: expected [ Array(8) ] to deeply equal [ Array(8) ]
+AssertionError: expected [ '/admin', '/admin/atencao' ] to deeply equal [ '/admin', '/admin/atencao', …(1) ]
+AssertionError: expected [ '/admin/operacao', …(3) ] to deeply equal [ '/admin/pedidos', …(3) ]
+TypeError: Cannot read properties of undefined (reading 'items')
+AssertionError: expected [ '/admin/produtos', …(3) ] to deeply equal [ '/admin/produtos', …(6) ]
+AssertionError: expected [ Array(2) ] to deeply equal [ '/admin/financeiro', …(2) ]
+AssertionError: /admin/analytics/produtos: expected undefined to be 'finance.read' // Object.is equality
+AssertionError: expected [ 'Início', 'Catálogo', 'Operação' ] to deeply equal [ 'Início', 'Catálogo' ]
+ Test Files  1 failed (1)
+      Tests  11 failed | 5 passed (16)
+== status=1 (22:34:51)
+== src/components/admin/__tests__/shell-menu.test.ts (22:34:51)
+ × src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > cada grupo é uma <ul> ligada ao nome do grupo por aria-labelledby
+ × src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o nome do grupo continua no DOM com o menu recolhido (só para leitor de tela), e o divisor visual separa os grupos
+ × src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > a lateral e a gaveta não repetem ids: o prefixo vem de quem desenha (lateral / gaveta)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o item ativo mantém aria-current, o nome do item existe recolhido e a descrição é só informação extra (title)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > os atalhos do celular (início, pedidos, conversas, produtos, estoque) e a gaveta continuam como estavam
+AssertionError: expected '"use client";\r\nimport { useEffect, …' to match /<ul aria-labelledby=\{[^}]+\}/
+AssertionError: expected '"use client";\r\nimport { useEffect, …' to match /compact \? "sr-only"/
+AssertionError: expected '"use client";\r\nimport { useEffect, …' to match /navList\(collapsed, "lateral"\)/
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed (5)
+== status=1 (22:34:54)
+== src/components/__tests__/link-style.test.ts (22:34:54)
+ × src/components/__tests__/link-style.test.ts > estilo único de link — as regras > existe a classe .ui-link: sublinhado SEMPRE visível (a cor sozinha não distingue o link), espessura e distância definidas
+ × src/components/__tests__/link-style.test.ts > estilo único de link — as regras > a cor é o tom principal de texto de cada área (painel: --ad-ink; loja: --st-ink), nunca azul avulso
+ × src/components/__tests__/link-style.test.ts > estilo único de link — as regras > o foco continua visível: o anel de 2 px de cada área existe e .ui-link nunca o esconde
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel claro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de f…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel escuro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de …
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja clara: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de foc…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja escura: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de fo…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > a faixa escura da loja (st-band), onde há links, também passa
+ × src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > a migração aconteceu: mais de cem links de texto usam ui-link
+ × src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > nenhum link de texto fora das exceções usa o padrão antigo (sublinhado avulso, sublinhado só no hover, azul 'sky')
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > cada exceção ainda tem o padrão antigo (lista velha falha: quem migrar um arquivo o tira da lista)
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > dentro de um ui-link não há outro estilo por cima (sublinhado, azul ou cor de texto avulsos): o estilo é um só
+ × src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > os botões em forma de link (st-btn) não levam sublinhado de link (são botões)
+AssertionError: não achei: .ui-link {: expected -1 to be greater than or equal to 0
+AssertionError: não achei: .adm .ui-link {: expected -1 to be greater than or equal to 0
+AssertionError: não achei: .ui-link {: expected -1 to be greater than or equal to 0
+AssertionError: expected 0 to be greater than 100
+AssertionError: expected [ …(125) ] to deeply equal []
+AssertionError: expected [ …(2) ] to deeply equal []
+ Test Files  1 failed (1)
+      Tests  6 failed | 7 passed (13)
+== status=1 (22:34:57)

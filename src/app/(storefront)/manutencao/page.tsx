@@ -40,7 +40,7 @@ export default async function MaintenancePage() {
             {contact.whatsappUrl ? <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="st-btn st-btn-secondary w-full sm:w-auto"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>
               : <Link href="/institucional/contato" className="st-btn st-btn-secondary w-full sm:w-auto">Falar com a equipe</Link>}
           </div>
-          <Link href="/orcamento?acompanhar=1" className="mt-5 inline-flex min-h-10 items-center gap-1.5 text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline"><Search className="h-4 w-4" aria-hidden />Já enviou uma solicitação? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link>
+          <Link href="/orcamento?acompanhar=1" className="ui-link mt-5 inline-flex min-h-10 items-center gap-1.5 text-sm"><Search className="h-4 w-4" aria-hidden />Já enviou uma solicitação? <span className="font-medium text-st-ink">Acompanhar solicitação</span></Link>
         </div>
         <LedPanelArt id="arte-manutencao-hero" diagnostic className="mx-auto hidden w-full max-w-lg sm:block lg:max-w-none" />
       </div>

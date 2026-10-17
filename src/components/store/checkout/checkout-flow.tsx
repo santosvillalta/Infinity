@@ -232,7 +232,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
       {banner && <div ref={bannerRef} tabIndex={-1} role="alert" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 outline-none dark:bg-amber-950 dark:text-amber-200">
         <p className="font-medium">{banner.text}</p>
         {banner.issues && banner.issues.length > 0 && <ul className="mt-1 list-disc pl-5">{banner.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
-        {banner.cart && <Link href="/carrinho" className="mt-2 inline-flex min-h-10 items-center font-semibold underline">Voltar ao carrinho</Link>}
+        {banner.cart && <Link href="/carrinho" className="ui-link mt-2 inline-flex min-h-10 items-center">Voltar ao carrinho</Link>}
       </div>}
 
       {/* ===== 1. identificação ===== */}
@@ -318,7 +318,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
             {!quoting && quoteFresh && quote.options.length === 0 && <div className="rounded-xl bg-st-soft px-4 py-3 text-sm">
               <p>{quote.unavailableReason ?? "Nenhuma forma de entrega disponível para este CEP no momento."}</p>
               {quote.unquotedAllowed ? <p className="mt-1 text-st-muted">Você pode finalizar e combinamos o envio e o valor do frete antes do pagamento.</p>
-                : <p className="mt-1">Sem frete calculado não é possível fechar o pedido pelo site. <Link href="/institucional/contato" className="font-medium underline">Fale conosco</Link> para concluir a compra.</p>}
+                : <p className="mt-1">Sem frete calculado não é possível fechar o pedido pelo site. <Link href="/institucional/contato" className="ui-link">Fale conosco</Link> para concluir a compra.</p>}
             </div>}
             {!quoting && quoteFresh && quote.options.length > 0 && <div role="radiogroup" aria-label="Formas de entrega" className="grid gap-2.5">
               {quote.options.map((o) => { const on = o.id === optionId; const eta = etaLabel(o.etaDays, o.estimated); const pickup = o.id.startsWith("pickup:");

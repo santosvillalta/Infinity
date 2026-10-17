@@ -45,7 +45,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           <TBody>{items.map((it) => {
             const soon = it.validUntil && it.status === "sent" ? it.validUntil.getTime() - now : null;
             return (<TR key={it.id}>
-              <TD label="Nº"><Link href={`/admin/orcamentos/${it.id}`} className="font-semibold underline-offset-2 hover:underline">#{it.number}</Link>
+              <TD label="Nº"><Link href={`/admin/orcamentos/${it.id}`} className="ui-link">#{it.number}</Link>
                 <span className="block text-xs text-ad-muted">{day(it.createdAt)}</span></TD>
               <TD label="Cliente"><span className="block font-medium">{it.name}</span>{it.company && <span className="block text-xs text-ad-muted">{it.company}</span>}<span className="block break-all text-xs text-ad-muted">{it.email}</span></TD>
               <TD label="Itens"><span className="inline-flex flex-wrap items-center gap-1.5">{it.kind === "maintenance" ? <Badge tone="info">manutenção</Badge> : <span className="tabular-nums">{it.itemCount} item(ns)</span>}
@@ -54,12 +54,12 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               <TD label="Validade">{it.validUntil ? <span className={soon != null && soon < 0 ? "text-ad-danger" : soon != null && soon < 2 * 86_400_000 ? "text-ad-warning" : undefined}>
                 {day(it.validUntil)}{soon != null && soon < 0 ? " · vencido" : soon != null && soon < 2 * 86_400_000 ? " · vence logo" : ""}</span> : <span className="text-ad-muted">—</span>}</TD>
               <TD label="Situação"><span className="inline-flex flex-wrap items-center gap-1.5"><StatusBadge value={it.status} dict={quoteStatusLabels} />
-                {it.convertedOrder && <Link href={`/admin/pedidos/${it.convertedOrder.id}`} className="text-xs underline">pedido #{it.convertedOrder.number}</Link>}</span></TD>
+                {it.convertedOrder && <Link href={`/admin/pedidos/${it.convertedOrder.id}`} className="ui-link text-xs">pedido #{it.convertedOrder.number}</Link>}</span></TD>
             </TR>); })}</TBody></DataTable></div>}
 
     {pages > 1 && <nav aria-label="Páginas" className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-      {page > 1 && <Link className="underline" href={pageHref(page - 1)}>Anterior</Link>}
+      {page > 1 && <Link className="ui-link" href={pageHref(page - 1)}>Anterior</Link>}
       <span className="text-ad-muted">Página {page} de {pages}</span>
-      {page < pages && <Link className="underline" href={pageHref(page + 1)}>Próxima</Link>}</nav>}
+      {page < pages && <Link className="ui-link" href={pageHref(page + 1)}>Próxima</Link>}</nav>}
   </div>);
 }
