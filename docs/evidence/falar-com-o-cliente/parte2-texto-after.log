@@ -1,0 +1,65 @@
+# DEPOIS (17/10/2026): os mesmos testes e os vizinhos passam. typecheck e eslint limpos; verificador de links OK. Só texto: nenhuma lógica tocada.
+
+=== src/modules/support/__tests__/staff-conversation-safety.test.ts ===
+ ✓ src/modules/support/__tests__/staff-conversation-safety.test.ts (4 tests) 8ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (17 tests) 98ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (4 tests) 74ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 53ms
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (23 tests) 59ms
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+=== src/modules/notifications/__tests__/templates.test.ts ===
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 6ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== src/modules/support/__tests__/staff-conversation-model.test.ts ===
+ ✓ src/modules/support/__tests__/staff-conversation-model.test.ts (8 tests) 16ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+=== tests/db/staff-conversation.test.ts ===
+ ✓ tests/db/staff-conversation.test.ts (18 tests) 12217ms
+   ✓ limite de e-mails (§3) > cliente respondeu: a próxima mensagem da equipe avisa na hora (a contagem recomeça) 352ms
+   ✓ acesso do cliente ao orçamento: só com o código (SEC-01) ou a conta do e-mail > com o código (sessão de consulta do e-mail): vê só mensagens públicas, a equipe como 'Equipe Infinity'; responde → o caso volta para a equipe 307ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido DA conta: aviso com o link do Atendimento da conta; a conversa aparece na conta e o cliente responde por lá 525ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > pedido feito SEM conta: aviso com o link de 'Meus pedidos' (código); a conversa NÃO aparece em conta nenhuma, nem depois de o e-mail virar conta (R-87) 450ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > página do pedido: sem cookie, cookie de OUTRO pedido ou conta de outra pessoa → nada; com o cookie do pedido → lê e responde 1165ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > a conversa do pedido é só dele: o bloco de um pedido nunca mostra a de outro 790ms
+   ✓ pedido: link certo, acesso pelo código (R-71) ou pela conta dona, R-87 > nada na conversa altera o pedido nem o pagamento 440ms
+   ✓ bloqueios e permissão > sem `support.reply` → recusado; conta excluída → bloqueado; orçamento com a consulta fechada → bloqueado (nada gravado, nada enviado) 412ms
+   ✓ Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 984ms
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+=== tests/db/staff-conversation-part2.test.ts ===
+ ✓ tests/db/staff-conversation-part2.test.ts (9 tests) 14185ms
+   ✓ abrir a conversa pela solicitação de pós-venda > cancelamento: caso da loja ligado ao pedido E à solicitação, assunto 'Cancelamento do pedido #N'; aviso SEM o texto, com o texto do cancelamento 843ms
+   ✓ abrir a conversa pela solicitação de pós-venda > devolução: texto da devolução; sem conta (R-87) o link é o 'Meus pedidos' com o número (código por e-mail) 1294ms
+   ✓ abrir a conversa pela solicitação de pós-venda > uma conversa por solicitação (também com dois atendentes ao mesmo tempo) e SEPARADA da conversa do pedido 873ms
+   ✓ abrir a conversa pela solicitação de pós-venda > painel: vínculo, destino (C1) e a conversa só desta solicitação; nada muda na solicitação 832ms
+   ✓ abrir a conversa pela solicitação de pós-venda > solicitação inexistente → não encontrada; sem support.reply → recusado 543ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > com o acesso do pedido: as conversas das solicitações dele; responder leva a conversa para 'precisa responder' 767ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > sem acesso, com o acesso de OUTRO pedido, ou com a solicitação de outro pedido → nada (não encontrado) 1567ms
+   ✓ cliente: lê e responde pela página do pedido (mesmo acesso), nunca a de outro pedido > R-87: solicitação de pedido feito sem conta não aparece no Atendimento da conta do mesmo e-mail; a de pedido da conta aparece 1443ms
+   ✓ Atendimento: filtro 'Pós-venda' e vínculo > a fila 'Iniciados pela loja' filtra a pós-venda; o vínculo leva à solicitação no painel 1308ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/staff-conversation-review.test.ts ===
+ ✓ tests/db/staff-conversation-review.test.ts (7 tests) 8483ms
+   ✓ M-1 — e-mail do orçamento trocado DEPOIS de aberta a conversa > a próxima mensagem religa o caso ao cliente do e-mail atual (auditado): a conta nova vê, responde com o próprio nome e recebe o aviso mesmo dentro das 12 h; a antiga não vê 663ms
+   ✓ M-1 — e-mail do orçamento trocado DEPOIS de aberta a conversa > e-mail trocado ENTRE a fila e a entrega do aviso: o link é o da consulta com código, nunca o da conta de quem ainda não é o cliente do caso 317ms
+   ✓ M-3 — freios contra golpe em nome da Infinity > limite de conversas NOVAS por pessoa em 24 h (contado no banco): acima dele, recusa com motivo, audita e não grava nem envia; conversa já aberta continua 459ms
+   ✓ M-3 — freios contra golpe em nome da Infinity > limite de mensagens da equipe por conversa em 24 h (pelo bloco e pela resposta no Atendimento); mensagens antigas e do cliente não contam 359ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== FIM ===

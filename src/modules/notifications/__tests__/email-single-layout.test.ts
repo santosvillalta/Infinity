@@ -29,3 +29,11 @@ describe("um layout só (revisão do #68, B-7)", () => {
     expect(RAW_HTML.test("const x = a < b && c > d")).toBe(false);
   });
 });
+
+describe("prévia 32 — link real do aviso da pós-venda para quem comprou sem conta (revisão do PR #79, B-2)", () => {
+  it("usa /meus-pedidos?numero=N (o link de staffCustomerLink), nunca /pedido/N", () => {
+    const line = readFileSync("scripts/dev/email-previews.ts", "utf8").split("\n").find((l) => l.includes('"32-falar-com-cliente-cancelamento"')) ?? "";
+    expect(line).toContain("/meus-pedidos?numero=2");
+    expect(line).not.toMatch(/\/pedido\/\d/);
+  });
+});

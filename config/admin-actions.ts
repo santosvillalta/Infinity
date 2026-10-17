@@ -351,8 +351,8 @@ export const ADMIN_ACTIONS = {
   // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md) — registrada no ACTION_IMPACT como atendimento/staffConversationAction
   "support.staff_message": { label: "Falar com o cliente", cls: "sensitive", reversibility: "irreversible",
     undo: "Mensagem enviada não se apaga nem se edita (fica na conversa). Se errar, escreva a correção na mesma conversa.",
-    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento, com um código enviado ao e-mail.",
-    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento ou no estoque.",
+    customer: "Recebe um aviso por e-mail SEM o texto e lê a mensagem pela conta ou pela página do pedido/orçamento — ou, na conversa de uma solicitação de pós-venda (cancelamento ou devolução), pela página do pedido —, com um código enviado ao e-mail.",
+    operation: "Abre (ou reaproveita) a conversa desta tela no Atendimento, na aba “Iniciados pela loja”. Nada muda no pedido, no orçamento, na solicitação de pós-venda ou no estoque.",
     money: "Nenhum.", permission: "support.reply",
     // M-3 (revisão do PR #62): o volume tem teto e trilha — quem abre, quando e para qual destino (mascarado), nunca o texto
     risk: `Confira o e-mail do destino com o cliente antes da primeira mensagem e não escreva dado sensível antes disso. Limites contra uso indevido: ${STAFF_LIMITS.newPerUserDay} conversas novas por pessoa e ${STAFF_LIMITS.newGlobalDay} da loja em 24 h; ${STAFF_LIMITS.staffMessagesPerCaseDay} mensagens da equipe por conversa em 24 h — tudo fica na auditoria.` },

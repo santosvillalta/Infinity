@@ -29,6 +29,9 @@ const DOWN_R38C = readFileSync(path.resolve("docs/rollback/20261012120000_r38_ev
 const DOWN_R38D = readFileSync(path.resolve("docs/rollback/20261013120000_r38_refund_effects_obligation.down.sql"), "utf8");
 const DOWN_R38E = readFileSync(path.resolve("docs/rollback/20261014120000_r38_refund_effects_guard.down.sql"), "utf8");
 const DOWN_R38F = readFileSync(path.resolve("docs/rollback/20261015120000_r38_provider_status_confirmation.down.sql"), "utf8");
+// pacote financeiro (docs/03-funcionalidades/PACOTE_FINANCEIRO.md §12): as views da 20261028190000 leem a evidência do R-38 — o
+// rollback delas vem ANTES do da 20261012 (que recusa enquanto ela estiver aplicada)
+const DOWN_FIN = readFileSync(path.resolve("docs/rollback/20261028190000_finance_net_revenue.down.sql"), "utf8");
 let c: PgClient;
 
 const deploy = () => execFileSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"],
@@ -68,6 +71,14 @@ beforeAll(async () => {
   expect(await runDown(DOWN_R38F)).toBeNull();
   expect(await runDown(DOWN_R38E)).toBeNull();
   expect(await runDown(DOWN_R38D)).toBeNull();
+  // PACOTE_FINANCEIRO §12: com a 20261028190000 aplicada, o rollback da 20261012 RECUSA com mensagem clara e nada muda (sem
+  // CASCADE: nenhuma view é apagada em silêncio); a função que as views leem continua lá
+  const antes = await snapshot();
+  expect(await runDown(DOWN_R38C)).toMatch(/reverta antes a migration 20261028190000_finance_net_revenue/);
+  expect(await snapshot()).toEqual(antes);
+  expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'payment_refunded_out'`)).n).toBe(1);
+  expect((await one<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'v_sale_lines' AND column_name = 'refund_settled'`)).n).toBe(1);
+  expect(await runDown(DOWN_FIN)).toBeNull();                         // o operador desfaz o pacote financeiro primeiro (só views)
   expect(await runDown(DOWN_R38C)).toBeNull();
   expect(await runDown(DOWN_R38B)).toBeNull();
   expect(await runDown(DOWN_R38)).toBeNull();

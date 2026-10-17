@@ -15,6 +15,7 @@ import { openPaymentExceptionCount } from "@/modules/payments/payment-exceptions
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { productRevenueSql, saleMoneyCols } from "@/modules/finance/product-revenue";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { civilDayBounds } from "@/lib/dates";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -91,10 +92,17 @@ type Totals = { revenueCents: number; costCents: number | null; feesCents: numbe
 
 /** Totais do período (fonte única: v_sale_lines_profit). Exportado para a Visão Geral 26A.3 (mesma conta dos cards). */
 export async function periodTotals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> { return totals(r, canal, produto, categoria); }
+/**
+ * Revisão do PR #77 (M1): com filtro de PRODUTO ou CATEGORIA, a receita é a do produto (itens, sem o frete) e o lucro não desconta o
+ * frete pago — o mesmo número do card do produto e de `moneyByProduct`. Sem filtro, o resultado da loja (com o frete). Fonte única:
+ * `saleMoneyCols` (também usada pelo gráfico da Visão Geral — conferência final, N-1).
+ */
+const moneyCols = saleMoneyCols;
 async function totals(r: Range, canal: string, produto?: string, categoria?: string): Promise<Totals> {
+  const c = moneyCols(produto, categoria);
   const [row] = await db.$queryRaw<Record<string, unknown>[]>`
-    SELECT COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(quantity),0) AS items, COALESCE(SUM(revenue_cents),0) AS revenue,
-           SUM(cost_cents) AS cost, COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fees, COALESCE(SUM(shipping_cost_cents),0) AS shipping,
+    SELECT COUNT(DISTINCT order_ref) AS orders, COALESCE(SUM(quantity),0) AS items, COALESCE(SUM(${c.revenue}),0) AS revenue,
+           SUM(cost_cents) AS cost, COALESCE(SUM(channel_fee_cents + gateway_fee_cents),0) AS fees, COALESCE(SUM(${c.shipping}),0) AS shipping,
            COALESCE(SUM(tax_cents),0) AS tax, COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(canal)} AND ${productSql(produto, categoria)}`;
   const revenue = n(row?.revenue); const missing = n(row?.missing); const orders = n(row?.orders);
@@ -120,10 +128,11 @@ export async function getMetricDrill(user: SessionUser, metricRaw: string, raw: 
   const r = resolveRange(i);
   const [cur, prev] = await Promise.all([totals(r, i.canal, i.produto, i.categoria), totals(previousRange(r), i.canal, i.produto, i.categoria)]);
   const offset = (i.pagina - 1) * PAGE_SIZE_MAX;
+  const c = moneyCols(i.produto, i.categoria);   // M1: o detalhe soma o mesmo que o card
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
-    SELECT order_ref, channel_code, MIN(ordered_at) AS ordered_at, SUM(quantity) AS items, SUM(revenue_cents) AS revenue,
+    SELECT order_ref, channel_code, MIN(ordered_at) AS ordered_at, SUM(quantity) AS items, SUM(${c.revenue}) AS revenue,
            CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(shipping_cost_cents) AS shipping, SUM(tax_cents) AS tax
+           SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(${c.shipping}) AS shipping, SUM(tax_cents) AS tax
       FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to} AND ${channelSql(i.canal)} AND ${productSql(i.produto, i.categoria)}
      GROUP BY order_ref, channel_code ORDER BY MIN(ordered_at) DESC, order_ref LIMIT ${PAGE_SIZE_MAX} OFFSET ${offset}`;
   const siteIds = rows.filter((x) => x.channel_code === "site").map((x) => String(x.order_ref));
@@ -318,9 +327,10 @@ export async function getProductSummary(user: SessionUser, productId: string) {
   let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null } | null = null;
   if (canFin) {
     const [row] = await db.$queryRaw<Record<string, unknown>[]>`
-      SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(revenue_cents),0) AS revenue,
+      -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e sem o frete pago — o frete é do pedido
+      SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(${productRevenueSql()}),0) AS revenue,
              CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + shipping_cost_cents + tax_cents),0) AS other
+             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other
         FROM v_sale_lines_profit WHERE product_id = ${id}::uuid`;
     const revenue = n(row?.revenue); const cost = row?.cost == null ? null : n(row.cost);
     const profit = canCost && cost !== null && revenue > 0 ? Math.round(revenue - cost - n(row?.other)) : null;

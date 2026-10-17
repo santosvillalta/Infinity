@@ -166,7 +166,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           <TrendChart title="Lucro" color="var(--ad-c-profit)" format={(v) => money(Math.round(v))} emptyText="Sem lucro calculável no período (vendas sem custo cadastrado)."
             points={c.current.map((p, i) => ({ key: p.key, label: p.label, value: p.profitCents, prev: c.previous[i]?.profitCents ?? null, href: dayHref(p.from, p.to, "lucro"), hint: p.marginRatio != null ? `margem ${pct(p.marginRatio)}` : undefined }))} />
         </Section> : <Section landmark title="Lucro" className="mt-0"><p className="text-sm text-ad-muted">Lucro e margem por período exigem acesso a custos.</p></Section>}
-        <Section landmark title="Mais vendidos" description="Por faturamento no período" className="mt-0">
+        <Section landmark title="Mais vendidos" description="Por faturamento dos itens no período (sem o frete)" className="mt-0">
           <RankBars format={(v) => money(v)} empty="Nenhuma venda no período." items={c.top.map((t) => ({ key: t.id, label: t.name, value: t.revenueCents, href: `/admin/produtos/${t.id}?aba=desempenho`,
             // margem negativa = vermelho; abaixo de 15% = amarelo (texto diz "margem baixa" — cor nunca sozinha)
             tone: t.marginRatio == null ? undefined : t.marginRatio < 0 ? "danger" as const : t.marginRatio < 0.15 ? "warning" as const : undefined,

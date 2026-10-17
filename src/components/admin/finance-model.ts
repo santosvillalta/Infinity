@@ -65,6 +65,35 @@ export function shippingPendingText(pending: number, total: number): string | nu
   return pending > 0 ? `${pending} de ${total} pedido(s) sem custo de frete registrado` : null;
 }
 
+/**
+ * Pacote financeiro (R-131; docs/03-funcionalidades/PACOTE_FINANCEIRO.md): o lucro calculado é ESTIMADO quando há pedido da loja
+ * própria sem custo de frete registrado (conta R$ 0: o real pode ser menor) ou com estorno sem resultado confirmado (nada foi
+ * abatido dele). A nota diz as duas contagens; sem nenhuma, null (o lucro é exato).
+ */
+export function estimatedProfitNote(withoutShippingCost: number, siteOrders: number, refundPending: number): string | null {
+  const parts = [
+    withoutShippingCost > 0 ? `${withoutShippingCost} de ${siteOrders} pedido(s) da loja própria sem custo de frete registrado (o lucro pode ser menor)` : null,
+    refundPending > 0 ? `${refundPending} pedido(s) com estorno sem resultado confirmado (nada foi abatido deles)` : null,
+  ].filter((x): x is string => !!x);
+  return parts.length ? `estimado: ${parts.join(" · ")}` : null;
+}
+
+// ------------------------------------------------------------------ de onde vem o faturamento
+export type RevenuePart = { key: "items" | "shipping" | "discount" | "refund"; label: string; cents: number; sign: 1 | -1 };
+/**
+ * Pacote financeiro (R-130): faturamento = itens − desconto do pedido + frete cobrado − estorno confirmado (a conta é da view; aqui
+ * só a lista para a tela). Partes zeradas (fora os itens) não aparecem; a soma com sinal é o faturamento.
+ */
+export function revenueParts(k: { itemsRevenueCents: number; shippingChargedCents: number; discountCents: number; refundedCents: number }): RevenuePart[] {
+  const all: RevenuePart[] = [
+    { key: "items", label: "Vendas dos itens", cents: k.itemsRevenueCents, sign: 1 },
+    { key: "shipping", label: "Frete cobrado do cliente", cents: k.shippingChargedCents, sign: 1 },
+    { key: "discount", label: "Descontos (cupom e orçamento)", cents: k.discountCents, sign: -1 },
+    { key: "refund", label: "Estornos confirmados", cents: k.refundedCents, sign: -1 },
+  ];
+  return all.filter((p) => p.key === "items" || p.cents !== 0);
+}
+
 // ------------------------------------------------------------------ período do Financeiro (M-1)
 export type FinancePeriod = { from: Date; to: Date; inProgress: boolean };
 const dayEdge = (s: string | undefined, edge: "start" | "end"): Date | null => { if (!s) return null; try { return civilDayBounds(s)[edge]; } catch { return null; } };

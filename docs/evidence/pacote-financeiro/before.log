@@ -1,0 +1,364 @@
+# Pacote financeiro — ANTES (main 708181d, sem o código do pacote). Banco _test do Arquiteto; um arquivo por vez.
+=== tests/db/finance-net-revenue.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/finance-net-revenue.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stderr | tests/db/finance-net-revenue.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 estornado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-134 (registro do comportamento ATUAL, fora deste pacote): orçamento com kit de estoque PELOS COMPONENTES é recusado na conversão — falha fechada, nenhum pedido
+[e-mail:dev] para=pf.kit.componentes@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-134 (registro do comportamento ATUAL, fora deste pacote): orçamento com kit de estoque PELOS COMPONENTES é recusado na conversão — falha fechada, nenhum pedido
+prisma:error 
+Invalid `prisma.stockReservation.create()` invocation:
+
+
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque insuficiente para o produto b9bf7595-8823-4c77-9649-d1b58ef99cdb: disponível 0, solicitado 1", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ❯ tests/db/finance-net-revenue.test.ts (13 tests | 12 failed) 13004ms
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00) 701ms
+     → expected 4975 to be 7475 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento 692ms
+     → expected 9950 to be 11450 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando 813ms
+     → expected 4975 to be 6475 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem 781ms
+     → expected 4975 to be 7475 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento 644ms
+     → expected 4975 to be 7475 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado') 585ms
+     → expected 4975 to be 7475 // Object.is equality
+   × R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133) 760ms
+     → expected { pago: 2499, fat: 39975 } to deeply equal { pago: 2500, fat: 42475 }
+   × R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado 441ms
+     → expected 3975 to be 6475 // Object.is equality
+   × R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero) 507ms
+     → expected null to be 19000 // Object.is equality
+   × R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma 339ms
+     → expected null to be 19000 // Object.is equality
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > R-134 (registro do comportamento ATUAL, fora deste pacote): orçamento com kit de estoque PELOS COMPONENTES é recusado na conversão — falha fechada, nenhum pedido 364ms
+   × R-129 — venda de kit grava o custo (soma dos componentes) > importação do Mercado Livre: prévia sem aviso de custo e venda importada com a soma; componente sem custo → NULL 82ms
+     → expected 2 to be 1 // Object.is equality
+   × R-132 — margem por produto exige costs.read > sem costs.read: custo, lucro e MARGEM nulos; listas por margem vazias (a ordem já revelaria a margem) 16ms
+     → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+AssertionError: expected 4975 to be 7475 // Object.is equality
+
+- Expected
++ Received
+
+- 7475
++ 4975
+
+ ❯ tests/db/finance-net-revenue.test.ts:135:28
+    133|     await registerShipment(admin, o.orderId, { provider: "Transportado…
+    134|     const k = await Fin.getKpis(admin, o.periodo);
+    135|     expect(k.revenueCents).toBe(4975 + 2500);
+       |                            ^
+    136|     expect(k.shippingCostCents).toBe(1800);
+    137|     expect(k.costCents).toBe(1000);   // 100 pixels × R$ 0,10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+AssertionError: expected 9950 to be 11450 // Object.is equality
+
+- Expected
++ Received
+
+- 11450
++ 9950
+
+ ❯ tests/db/finance-net-revenue.test.ts:154:28
+    152|     expect(order.discountCents).toBe(1000);
+    153|     const k = await Fin.getKpis(admin, o.periodo);
+    154|     expect(k.revenueCents).toBe(9950 - 1000 + 2500);
+       |                            ^
+    155|     expect(k.revenueCents).toBe(order.totalCents);   // faturamento = …
+    156|     expect(k).toMatchObject({ itemsRevenueCents: 9950, discountCents: …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+AssertionError: expected 4975 to be 6475 // Object.is equality
+
+- Expected
++ Received
+
+- 6475
++ 4975
+
+ ❯ tests/db/finance-net-revenue.test.ts:167:28
+    165|     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId …
+    166|     const k = await Fin.getKpis(admin, o.periodo);
+    167|     expect(k.revenueCents).toBe(7475 - 1000);
+       |                            ^
+    168|     expect(k.refundedCents).toBe(1000);
+    169|     expect(k.gatewayFeeCents).toBe(300);   // antes, o pagamento `part…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+AssertionError: expected 4975 to be 7475 // Object.is equality
+
+- Expected
++ Received
+
+- 7475
++ 4975
+
+ ❯ tests/db/finance-net-revenue.test.ts:181:28
+    179|     gw.mode = "instant";
+    180|     const k = await Fin.getKpis(admin, o.periodo);
+    181|     expect(k.revenueCents).toBe(7475);
+       |                            ^
+    182|     expect(k.refundedCents).toBe(0);
+    183|     expect(k).toMatchObject({ profitEstimated: true, ordersWithRefundP…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+AssertionError: expected 4975 to be 7475 // Object.is equality
+
+- Expected
++ Received
+
+- 7475
++ 4975
+
+ ❯ tests/db/finance-net-revenue.test.ts:198:28
+    196|     expect(out).toBe(7475);   // o dinheiro da 2ª cobrança voltou, mas…
+    197|     const k = await Fin.getKpis(admin, o.periodo);
+    198|     expect(k.revenueCents).toBe(7475);
+       |                            ^
+    199|     expect(k.refundedCents).toBe(0);
+    200|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+AssertionError: expected 4975 to be 7475 // Object.is equality
+
+- Expected
++ Received
+
+- 7475
++ 4975
+
+ ❯ tests/db/finance-net-revenue.test.ts:208:28
+    206|     await db.$executeRaw`UPDATE orders SET settled_payment_id = NULL W…
+    207|     const k = await Fin.getKpis(admin, o.periodo);
+    208|     expect(k.revenueCents).toBe(7475);
+       |                            ^
+    209|     expect(k).toMatchObject({ refundedCents: 0, profitEstimated: true,…
+    210|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+AssertionError: expected { pago: 2499, fat: 39975 } to deeply equal { pago: 2500, fat: 42475 }
+
+- Expected
++ Received
+
+  Object {
+-   "fat": 42475,
+-   "pago": 2500,
++   "fat": 39975,
++   "pago": 2499,
+  }
+
+ ❯ tests/db/finance-net-revenue.test.ts:216:100
+    214|     await registerShipment(admin, o.orderId, { provider: "Transportado…
+    215|     // 2500 × 4975/39975 = 311,1… e 2500 × 35000/39975 = 2188,8…: a di…
+    216|     expect(await linhas(o.orderId, "SUM(shipping_cost_cents) AS pago, …
+       |                                                                                                    ^
+    217|     expect(await linhas(o.orderId, "SUM(shipping_charged_cents) AS cob…
+    218|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+AssertionError: expected 3975 to be 6475 // Object.is equality
+
+- Expected
++ Received
+
+- 6475
++ 3975
+
+ ❯ tests/db/finance-net-revenue.test.ts:225:27
+    223|     const o = await pedido("pf.semfrete@exemplo.com", [{ offerId: off1…
+    224|     const k = await Fin.getKpis(admin, o.periodo);
+    225|     expect(k.profitCents).toBe(7475 - 1000);   // o custo ausente cont…
+       |                           ^
+    226|     expect(k).toMatchObject({ profitEstimated: true, ordersWithoutShip…
+    227|     expect((await Fin.getSeries(admin, o.periodo))[0].estimatedOrders)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+AssertionError: expected null to be 19000 // Object.is equality
+
+- Expected: 
+19000
+
++ Received: 
+null
+
+ ❯ tests/db/finance-net-revenue.test.ts:239:40
+    237|     const o = await pedido("pf.kit@exemplo.com", [{ offerId: kitOffer,…
+    238|     const item = await db.orderItem.findFirstOrThrow({ where: { orderI…
+    239|     expect(item.unitCostSnapshotCents).toBe(await custoKit());
+       |                                        ^
+    240|     await registerShipment(admin, o.orderId, { provider: "Transportado…
+    241|     const k = await Fin.getKpis(admin, o.periodo);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+AssertionError: expected null to be 19000 // Object.is equality
+
+- Expected: 
+19000
+
++ Received: 
+null
+
+ ❯ tests/db/finance-net-revenue.test.ts:263:108
+    261|     const id = await orcamentoAceito(email, kitProprioOffer, "pf-kit-1…
+    262|     const o = await Q.convertQuoteToOrder(admin, id, { name: "Cliente …
+    263|     expect((await db.orderItem.findFirstOrThrow({ where: { orderId: o.…
+       |                                                                                                            ^
+    264|   });
+    265|   it("R-134 (registro do comportamento ATUAL, fora deste pacote): orça…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > importação do Mercado Livre: prévia sem aviso de custo e venda importada com a soma; componente sem custo → NULL
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/db/finance-net-revenue.test.ts:282:39
+    280|     ];
+    281|     const p = await Imp.previewMercadoLivreSales(admin, "kit.csv", row…
+    282|     expect(p.counts.itemsWithoutCost).toBe(1);   // só o kit com compo…
+       |                                       ^
+    283|     await Imp.applyMercadoLivreSales(admin, p.importId);
+    284|     const com = await db.channelOrderItem.findFirstOrThrow({ where: { …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/12]⎯
+
+ FAIL  tests/db/finance-net-revenue.test.ts > R-132 — margem por produto exige costs.read > sem costs.read: custo, lucro e MARGEM nulos; listas por margem vazias (a ordem já revelaria a margem)
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/db/finance-net-revenue.test.ts:298:117
+    296|     const sem = await Fin.getProductPerformance(soFinanceiro, periodo);
+    297|     expect(sem.topByRevenue.length).toBeGreaterThan(0);
+    298|     expect(sem.topByRevenue.every((p) => p.costCents === null && p.pro…
+       |                                                                                                                     ^
+    299|     expect(sem.topByMargin).toEqual([]);
+    300|     expect(sem.worstByMargin).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/12]⎯
+
+ Test Files  1 failed (1)
+      Tests  12 failed | 1 passed (13)
+   Start at  23:12:55
+   Duration  18.80s (transform 1.75s, setup 48ms, collect 4.84s, tests 13.00s, environment 0ms, prepare 307ms)
+
+=== exit 1 tests/db/finance-net-revenue.test.ts
+=== DONE
