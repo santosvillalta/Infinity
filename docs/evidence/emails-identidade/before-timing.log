@@ -1,0 +1,72 @@
+# ANTES da correção (15/10/2026): o envio do código de acesso/segurança esperava a leitura de Empresa (banco) antes de chamar o remetente
+# Achado na rodada de banco: tests/db/quote-admin-flow.test.ts (5 falhas: 'código não validou') e, antes, sec01-quote-access (3) e quote-email-lookup (1) — intermitentes.
+# Causa: customer-auth.service chama 'void sendAccessCodeEmail' (envio fora da resposta); os testes leem o código logo após a emissão.
+
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+   × código de acesso e segurança da conta > código (login): frases de antes, código em destaque, FORA do assunto 21ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > código (order_lookup): frases de antes, código em destaque, FORA do assunto 2ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > código (quote_access): frases de antes, código em destaque, FORA do assunto 1ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > código (quote_list): frases de antes, código em destaque, FORA do assunto 1ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > segurança (verify_email): layout da marca, assunto e frases de antes 2ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > segurança (password_reset): layout da marca, assunto e frases de antes 2ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > segurança (signup_existing): layout da marca, assunto e frases de antes 1ms
+     → expected [] to have a length of 1 but got +0
+   × código de acesso e segurança da conta > segurança (password_changed): layout da marca, assunto e frases de antes 1ms
+     → expected [] to have a length of 1 but got +0
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > código (login): frases de antes, código em destaque, FORA do assunto
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > código (order_lookup): frases de antes, código em destaque, FORA do assunto
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > código (quote_access): frases de antes, código em destaque, FORA do assunto
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > código (quote_list): frases de antes, código em destaque, FORA do assunto
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > segurança (verify_email): layout da marca, assunto e frases de antes
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > segurança (password_reset): layout da marca, assunto e frases de antes
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > segurança (signup_existing): layout da marca, assunto e frases de antes
+ FAIL  src/modules/notifications/__tests__/email-brand-catalog.test.ts > código de acesso e segurança da conta > segurança (password_changed): layout da marca, assunto e frases de antes
+AssertionError: expected [] to have a length of 1 but got +0
+ Test Files  1 failed (1)
+      Tests  8 failed | 14 passed (22)
+
+=== trecho da rodada de banco que revelou o problema (antes da correção) ===
+=== tests/db/quote-admin-flow.test.ts ===
+   × tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 522ms
+   × tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito 570ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > condições: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 673ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > preço do item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 555ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 517ms
+   × ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 474ms
+   × ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 386ms
+   × ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 442ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/quote-admin-flow.test.ts > tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda
+Error: código não validou
+ FAIL  tests/db/quote-admin-flow.test.ts > tela antiga do admin não altera em silêncio a decisão do cliente > concorrência: edição da tela 'enviado' disputando com a aprovação — nunca grava por cima de um aceito
+Error: código não validou
+ FAIL  tests/db/quote-admin-flow.test.ts > ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente
+Error: código não validou
+ FAIL  tests/db/quote-admin-flow.test.ts > ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava
+Error: código não validou
+ FAIL  tests/db/quote-admin-flow.test.ts > ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada
+Error: código não validou
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+=== tests/db/r104-account-guest-data.test.ts ===
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > cadastro + confirmação sobre linha de visitante: nome digitado; telefone e documento de quem comprou apagados; o pedido guarda os dele 554ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > "Esqueci minha senha" sobre linha de visitante: telefone e documento apagados (o nome fica — resíduo, editável em Meus dados) 432ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > comprovante antigo (sem o nome): a confirmação continua valendo; telefone e documento herdados apagados; nome não muda 527ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: cadastro → "Entrar" antes do código (MESMO navegador) → confirmação: o nome digitado continua valendo 512ms
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > M-1: nome inválido no comprovante apresentado ao login é descartado (não vira nome da conta) 477ms
+   × R-104 — a conta não herda os dados de quem comprou sem conta > R-106 (d): "Entrar" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem 490ms
+     → expected false to be true // Object.is equality
+   ✓ R-104 — a conta não herda os dados de quem comprou sem conta > B-3b/c: código errado (outra pessoa) não confirma nem apaga nada; clique duplo: a 2ª confirmação é recusada e a limpeza é auditada UMA vez 541ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/r104-account-guest-data.test.ts > R-104 — a conta não herda os dados de quem comprou sem conta > R-106 (d): "Entrar" em OUTRO navegador (sem o comprovante do cadastro) → comprovante novo sem nome; na confirmação o nome da linha fica (resíduo); telefone e documento saem
+AssertionError: expected false to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)

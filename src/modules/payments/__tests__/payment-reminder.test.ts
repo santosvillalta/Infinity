@@ -7,6 +7,7 @@ import { parseEnv } from "@config/env";
 import { checkoutConfig } from "@config/checkout";
 import { reminderDecision, reminderTimeLabel, type ReminderFacts } from "../payment-reminder";
 import { paymentReminderEmail } from "@/modules/notifications/notifications.service";
+import { buildBrand } from "@/modules/notifications/email-layout";
 
 const NOW = new Date("2026-10-12T17:20:00Z");                                 // 14:20 em Brasília
 const min = (m: number) => new Date(NOW.getTime() + m * 60_000);
@@ -97,6 +98,26 @@ describe("texto do e-mail", () => {
     expect(m.text).toContain("https://loja.exemplo.com/meus-pedidos?numero=1234");
     expect(m.text).toContain("código");
     expect(m.text).not.toContain("/minha-conta");
+  });
+  it("layout único da marca (identidade dos e-mails): botão para o pedido, frases e ordem de antes no texto, contatos de Empresa no rodapé, só links do site", () => {
+    const brand = buildBrand({ name: "Infinity Technology", whatsappUrl: "https://wa.me/5511999990000", whatsappDigits: "11999990000", email: "contato@loja.exemplo.com" }, base.site);
+    const conta = paymentReminderEmail({ ...base, inAccount: true, brand });
+    for (const c of ["#ff4a5a", "#19c37d", "#3b7bff", "prefers-color-scheme: dark", "max-width:600px"]) expect(conta.html, c).toContain(c);
+    expect(conta.html).toMatch(/<a href="https:\/\/loja\.exemplo\.com\/minha-conta\/pedidos\/1234"[^>]*>Pagar pedido<\/a>/);
+    expect(conta.text).toContain(["Para pagar, abra o pedido na sua conta:", "https://loja.exemplo.com/minha-conta/pedidos/1234"].join("\n"));
+    expect(conta.text.indexOf("Olá, Maria!")).toBeLessThan(conta.text.indexOf("Seus itens estão separados"));
+    expect(conta.text.indexOf("https://loja.exemplo.com/minha-conta/pedidos/1234")).toBeLessThan(conta.text.indexOf("Se você já pagou"));
+    expect(conta.text.indexOf("Se você já pagou")).toBeLessThan(conta.text.indexOf("Este é o único lembrete deste pedido."));
+    expect(conta.text).toContain("WhatsApp: https://wa.me/5511999990000");
+    expect(conta.text).toContain("E-mail: contato@loja.exemplo.com");
+    const visitante = paymentReminderEmail({ ...base, name: null, inAccount: false, brand });
+    expect(visitante.html).toMatch(/<a href="https:\/\/loja\.exemplo\.com\/meus-pedidos\?numero=1234"[^>]*>Pagar pedido<\/a>/);
+    expect(visitante.text).toContain(["Para pagar, abra o link abaixo e informe o e-mail da compra; enviaremos um código para ele.", "https://loja.exemplo.com/meus-pedidos?numero=1234"].join("\n"));
+    for (const m of [conta, visitante]) {
+      for (const l of [...m.html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((x) => x[1]!)) expect(l === base.site || l.startsWith(`${base.site}/`) || l.startsWith("https://wa.me/") || l.startsWith("mailto:"), l).toBe(true);
+      expect(m.html + m.text).not.toMatch(/R\$|undefined|\bNaN\b/);
+      expect(m.text).not.toMatch(/<\/?(p|div|table|td|a|span|br)\b|&amp;|&lt;/i);
+    }
   });
   it("nome com HTML não vira marcação no corpo HTML", () => {
     const m = paymentReminderEmail({ ...base, name: "<b>Ana</b> Lima", inAccount: true });
