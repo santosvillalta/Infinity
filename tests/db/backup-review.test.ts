@@ -82,11 +82,13 @@ describe("backup: keyId, nomes fora do padrão, espaço e sobras", () => {
     const before = ibkFiles().length;
     const r = await runOffsiteBackup(opts({ freeSpace: async () => 1024 }));
     expect(r.status).toBe("failed");
-    expect(r.reason).toMatch(/espaço/i);
+    expect(r.reason).toMatch(/espaço livre insuficiente/i);   // 2ª conferência N-9: não casar com o nome do arquivo de teste
     expect(ibkFiles()).toHaveLength(before);
-    mkdirSync(path.join(work, "infinity-backup-morto"), { recursive: true }); writeFileSync(path.join(work, "infinity-backup-morto", "db.dump"), "sobra");
+    // sobra de uma execução morta: o formato e a marca que o próprio processo cria (2ª conferência N-11)
+    const dead = path.join(work, "infinity-backup-Mort01"); mkdirSync(dead, { recursive: true });
+    writeFileSync(path.join(dead, ".infinity-tmp"), ""); writeFileSync(path.join(dead, "db.dump"), "sobra");
     expect((await runOffsiteBackup(opts())).status).toBe("succeeded");
-    expect(existsSync(path.join(work, "infinity-backup-morto"))).toBe(false);
+    expect(existsSync(dead)).toBe(false);
   });
 });
 
