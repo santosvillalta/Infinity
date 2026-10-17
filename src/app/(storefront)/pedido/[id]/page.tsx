@@ -20,6 +20,8 @@ import { REASONS } from "@config/after-sales";
 import { requestOrderAfterSalesAction } from "./actions";
 import { ReturnCard } from "@/components/store/account/returns-ui";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
+import { EntityConversation } from "@/components/store/account/entity-conversation";
+import { getEntityConversationForCustomer } from "@/modules/support/support.service";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido criado", robots: { index: false } };
@@ -34,9 +36,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   // só o UUID não basta: pedido criado/comprovado (código) neste navegador, ou conta dona do pedido (24B.2)
   if (!(await canAccessOrder(id, { ownedOrderIds: owned, customerId: me?.id ?? null }))) redirect("/meus-pedidos");
   const inAccount = !!me && (await canAccessOrder(id, { customerId: me.id }));
-  const [order, contact, payment, checkoutPro, pv] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
+  const [order, contact, payment, checkoutPro, pv, conv] = await Promise.all([getOrderConfirmation(id), storeContact(), getPublicPaymentState(id), getCheckoutProPublicState(id),
     // R-87: pós-venda pela permissão do pedido (quem comprou sem conta); quem está na conta dona usa a conta
-    inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id)]);
+    inAccount ? Promise.resolve(null) : orderLinkAfterSalesView({ ownedOrderIds: owned, customerId: me?.id ?? null }, id),
+    // "Falar com o cliente": a conversa da loja sobre ESTE pedido, com o mesmo acesso da página (abrir marca como lida)
+    getEntityConversationForCustomer({ kind: "order", orderId: id }, { order: { ownedOrderIds: owned, customerId: me?.id ?? null } })]);
   const gatewayReady = directChargeReady();                     // cobrança direta: só se ligada E configurada
   if (!order) notFound();
   const addr = order.shippingAddress as Record<string, string>;
@@ -64,6 +68,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     {order.status === "awaiting_payment" && (checkoutPro.enabled || checkoutPro.session)
       ? <CheckoutProBox orderId={order.id} session={checkoutPro.session} enabled={checkoutPro.enabled} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} returned={retorno === "mp"} lastAttemptFailed={checkoutPro.lastAttemptFailed} chargeInProgress={checkoutPro.chargeInProgress} />
       : <PaymentBox email={null} orderId={order.id} status={order.status} payment={payment} gatewayReady={gatewayReady} whatsappUrl={contact.whatsappUrl} totalCents={order.totalCents} preferred={pagamento ?? null} />}
+
+    {conv && <EntityConversation conv={conv} kind="order" number={order.number} endpoint={`/pedido/${order.id}/conversa`} fields={{}} />}
 
     <section aria-labelledby="itens-t" className="mt-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
       <h2 id="itens-t" className="mb-3 text-lg font-semibold">Itens</h2>

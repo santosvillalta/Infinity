@@ -88,7 +88,7 @@ function declaredDateProblem(v: string | undefined, now = Date.now()): string | 
 
 /**
  * R-83 (revisão do sistema inteiro, 10/10/2026): o portão de go-live não chega a PRONTO sem fiscal (R-39), backup com restore
- * provado (R-04) e alertas (R-23). FISCAL só é liberado por mudança de código revisada, junto com a emissão (Stage 27).
+ * provado (R-04) e alertas (R-23). FISCAL: declaração da nota emitida à mão (decisão do dono, 15/10 — `fiscalCheck`).
  */
 export function launchGateChecks(env: Env): Check[] {
   const declared = (id: string, label: string, ref: string, key: string, what: string): Check => {
@@ -97,13 +97,29 @@ export function launchGateChecks(env: Env): Check[] {
       detail: problem ? `${key} ${problem} — ${what}` : `declarado em ${env[key]} (${key})` };
   };
   return [
-    { id: "FISCAL", area: "fiscal", label: "Emissão de nota fiscal (NF-e)", ref: "R-39", status: "BLOCKED",
-      detail: "a emissão fiscal ainda não existe (Stage 27): nenhuma venda real sem nota — a liberação é uma mudança de código revisada, junto com a emissão" },
+    fiscalCheck(env),
     declared("BACKUP_RESTORE", "Backup com restauração provada", "R-04", "BACKUP_RESTORE_PROVEN_AT",
       "defina a data (AAAA-MM-DD) só depois de restaurar de verdade o banco E os arquivos, a partir de backup criptografado com cópia externa"),
     declared("ALERTS", "Alertas de operação", "R-23", "ALERTS_CONFIGURED_AT",
       "defina a data (AAAA-MM-DD) só depois de configurar alertas de erro 5xx, checkout, webhook, refund.*, email.failed, jobs e um monitor externo do /api/health"),
   ];
+}
+
+/**
+ * FISCAL (R-39) — decisão do dono (15/10/2026, "NF sim, é uma decisão minha" — decisão DELE, sem confirmação do Sebrae): a loja
+ * lança com nota fiscal EMITIDA À MÃO, sob pedido do cliente e sempre que o comprador for CNPJ; a NF-e automática (Etapa 27) é
+ * pós-lançamento. A trava aceita a DECLARAÇÃO disso no mesmo formato de BACKUP_RESTORE/ALERTS, com data e responsável
+ * (docs/07-lancamento/NF_EMITIDA_A_MAO.md). Sem a declaração completa, continua BLOQUEADA.
+ */
+function fiscalCheck(env: Env): Check {
+  const base = { id: "FISCAL", area: "fiscal", label: "Nota fiscal no lançamento (emitida à mão, sob pedido)", ref: "R-39" } as const;
+  const how = "declare FISCAL_MANUAL_INVOICE_DECLARED_AT (AAAA-MM-DD) e FISCAL_MANUAL_INVOICE_DECLARED_BY (quem responde pela emissão à mão) só com a decisão do dono: nota emitida à mão, sob pedido e sempre para comprador CNPJ";
+  const dateProblem = declaredDateProblem(env.FISCAL_MANUAL_INVOICE_DECLARED_AT);
+  const by = (env.FISCAL_MANUAL_INVOICE_DECLARED_BY ?? "").trim();
+  if (dateProblem) return { ...base, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_AT ${dateProblem} — ${how}` };
+  if (by.length < 3) return { ...base, status: "BLOCKED", detail: `FISCAL_MANUAL_INVOICE_DECLARED_BY ${by ? "curto demais" : "ausente"} — ${how}` };
+  return { ...base, status: "READY",
+    detail: `nota emitida à mão, sob pedido e sempre para comprador CNPJ — declarado em ${env.FISCAL_MANUAL_INVOICE_DECLARED_AT} por ${by}; NF-e automática (Etapa 27) é pós-lançamento; acompanhe o limite de faturamento do MEI` };
 }
 
 function envChecks(env: Env): Check[] {

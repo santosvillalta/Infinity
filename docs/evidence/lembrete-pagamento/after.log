@@ -1,0 +1,826 @@
+=== lembrete de pagamento: DEPOIS do código, sobre ce988b3 — um arquivo por vez, banco de teste descartável, Mercado Pago simulado, e-mail em memória
+=== typecheck (tsc --noEmit): 0 erros; eslint nas áreas alteradas: 0 erros (3 avisos antigos do payments.service, fora deste PR); next build: compila e gera as 18 páginas estáticas (o EPERM no passo standalone é o link simbólico deste Windows)
+=== unidade 25/25 (lembrete 14, aviso fiscal 4, env 3, chaves do Google 4); banco 118/120 (lembrete 16, ops 15/17 — 2 falhas só deste Windows: CRLF e zip —, R-87 19+4, pós-venda 10, Google 18, R-103 7, R-89 15, estoque 14)
+=== src/modules/payments/__tests__/payment-reminder.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/payments/__tests__/payment-reminder.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ src/modules/payments/__tests__/payment-reminder.test.ts (14 tests) 87ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  01:45:23
+   Duration  3.65s (transform 979ms, setup 53ms, collect 2.82s, tests 87ms, environment 0ms, prepare 248ms)
+
+=== exit 0 src/modules/payments/__tests__/payment-reminder.test.ts
+=== src/lib/__tests__/fiscal-notice.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/fiscal-notice.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ src/lib/__tests__/fiscal-notice.test.ts (4 tests) 20ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:45:29
+   Duration  3.06s (transform 853ms, setup 33ms, collect 2.55s, tests 20ms, environment 0ms, prepare 172ms)
+
+=== exit 0 src/lib/__tests__/fiscal-notice.test.ts
+=== config/__tests__/env.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/env.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ config/__tests__/env.test.ts (3 tests) 6ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:45:33
+   Duration  826ms (transform 87ms, setup 47ms, collect 142ms, tests 6ms, environment 0ms, prepare 288ms)
+
+=== exit 0 config/__tests__/env.test.ts
+=== src/lib/__tests__/google-signin-config.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/lib/__tests__/google-signin-config.test.ts
+◇ injected env (3) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ src/lib/__tests__/google-signin-config.test.ts (4 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:45:36
+   Duration  715ms (transform 84ms, setup 39ms, collect 224ms, tests 5ms, environment 0ms, prepare 167ms)
+
+=== exit 0 src/lib/__tests__/google-signin-config.test.ts
+=== tests/db/payment-reminder.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/payment-reminder.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/payment-reminder.test.ts (16 tests) 14946ms
+   ✓ envio único dentro da janela > pedido DA conta, faltando 9 min: UM e-mail com o horário de Brasília e o link da conta; a segunda rodada não reenvia 497ms
+   ✓ envio único dentro da janela > pedido SEM conta: link de 'Meus pedidos' com o número preenchido 339ms
+   ✓ envio único dentro da janela > fora da janela: faltando 15 min, 4 min ou já vencida → nada (e nenhuma marca) 338ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > Pix gerado (pagamento pendente) → não envia; contraprova: Pix recusado → envia 421ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > tentativa de cobrança com resultado DESCONHECIDO → não envia 319ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > cobrança RETIDA pela conferência → não envia; contraprova: a retida foi recusada no Mercado Pago → envia 575ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão do Checkout Pro com resultado desconhecido ou com o prazo vencido → não envia 1081ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão ABERTA com link (cliente abriu o Mercado Pago e não pagou) → envia 591ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > nenhum meio de pagamento ligado (Checkout Pro desligado, cobrança direta desligada) → não envia; contraprova: religado → envia 691ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido PAGO → não envia 500ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido CANCELADO → não envia 600ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > reserva vencida e liberada → não envia; reserva REALOCADA depois de um lembrete → nenhum segundo 784ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > provedor de e-mail fora: fica `email.failed` e o lembrete NÃO é tentado de novo (no máximo uma vez) 446ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > duas rodadas AO MESMO TEMPO (duas cópias do worker, sem a trava do job) → um e-mail só 377ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > chave PAYMENT_REMINDER_EMAIL=off → nada sai, nada é marcado 302ms
+   ✓ worker > job `payment-reminders` no worker existente: a cada 60 s, trava própria (22_011) 3192ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  01:45:38
+   Duration  19.86s (transform 2.62s, setup 37ms, collect 4.35s, tests 14.95s, environment 0ms, prepare 191ms)
+
+=== exit 0 tests/db/payment-reminder.test.ts
+=== tests/db/ops.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/ops.test.ts
+◇ injected env (3) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/ops.test.ts (17 tests | 2 failed) 48747ms
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 937ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL (R-83) 1206ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 1124ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 330ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 530ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 21ms
+     → scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 619ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 323ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 877ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 36986ms
+     → Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/import-http-check.ts: expected '/** Verificação HTTP-equivalente do f…' to match /async function main\(\) \{\n\s+assert…/
+
+- Expected: 
+/async function main\(\) \{\n\s+assertNotProduction\(/
+
++ Received: 
+"/** Verificação HTTP-equivalente do fluxo prévia → confirmação usando os serviços reais. */
+import { db } from \"@/lib/db\";
+import { roles } from \"@config/roles\";
+import { previewMercadoLivreSales, applyMercadoLivreSales, parseSalesCsv } from \"@/modules/imports/imports.service\";
+import { readFileSync } from \"node:fs\";
+import { assertNotProduction } from \"@/lib/runtime-guard\";
+async function main() {
+  assertNotProduction(\"scripts/dev/import-http-check.ts\");
+  const u = { id: (await db.user.findFirstOrThrow()).id, email: \"a\", name: \"a\", roles: [\"admin\"], permissions: [...roles.admin] } as never;
+  const rows = parseSalesCsv(readFileSync(\"/tmp/vendas.csv\", \"utf8\"));
+  const p = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  console.log(\"PREVIA\", JSON.stringify(p.counts), \"pedidos_antes=\", await db.channelOrder.count());
+  const r = await applyMercadoLivreSales(u, p.importId);
+  console.log(\"APLICADA criados=\", r.created.channelOrders.length, \"itens=\", r.created.items);
+  const p2 = await previewMercadoLivreSales(u, \"vendas.csv\", rows);
+  const r2 = await applyMercadoLivreSales(u, p2.importId);
+  console.log(\"REIMPORT criados=\", r2.created.channelOrders.length, \"duplicados=\", r2.skipped.duplicated.length, \"total_pedidos=\", await db.channelOrder.count());
+  const k = await db.$queryRaw`SELECT revenue_cents, cost_cents, channel_fee_cents, shipping_cost_cents, profit_cents, orders_count, items_count FROM v_weekly_kpis WHERE week_start='2026-09-07' AND channel_code='mercado_livre'`;
+  console.log(\"KPI\", JSON.stringify(k, (_, v) => (typeof v === \"bigint\" ? Number(v) : v)));
+  console.log(\"ID_PREVIA\", p2.importId);
+  await db.$disconnect();
+}
+main();
+"
+
+ ❯ tests/db/ops.test.ts:159:66
+    157|     const { readdirSync, readFileSync } = await import("node:fs");
+    158|     const arquivos = [...readdirSync("scripts/dev").filter((f) => f.en…
+    159|     for (const f of arquivos) expect(readFileSync(f, "utf8"), f).toMat…
+       |                                                                  ^
+    160|   });
+    161| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh <local>
+scripts/ops/export.sh: line 42: zip: command not found
+
+ ❯ tests/db/ops.test.ts:242:5
+    240|     const dir = mkdtempSync(path.join(tmpdir(), "export-"));
+    241|     const zip = path.join(dir, "pacote.zip");
+    242|     execFileSync("bash", ["scripts/ops/export.sh", zip], { stdio: "pip…
+       |     ^
+    243|     execFileSync("unzip", ["-q", zip, "-d", dir]);
+    244|     const raiz = path.join(dir, path.basename(process.cwd()));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+   Start at  01:46:00
+   Duration  55.87s (transform 2.13s, setup 32ms, collect 6.62s, tests 48.75s, environment 0ms, prepare 145ms)
+
+=== exit 1 tests/db/ops.test.ts
+=== tests/db/r87-guest-orders.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-guest-orders.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta
+[e-mail:dev] para=r87-dona@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta)
+[e-mail:dev] para=r87-logada@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta
+[e-mail:dev] para=r87-orcamento@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão
+[e-mail:dev] para=r87-acesso@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua
+[e-mail:dev] para=r87-conta@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos
+[e-mail:dev] para=r87-visitante@exemplo.com assunto=Pedido 7: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-a@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado
+[e-mail:dev] para=r87-b@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento
+[e-mail:dev] para=r87-enviado@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado
+[e-mail:dev] para=r87-troca@exemplo.com assunto=Pedido 11: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta
+[e-mail:dev] para=r87-conta-email@exemplo.com assunto=Pedido 12: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente
+[e-mail:dev] para=r87-antigos@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 16: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve
+[e-mail:dev] para=r87-devolucao@exemplo.com assunto=Pedido 17: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 enviado
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18 entregue
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: devolução — solicitação recebida
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: etiqueta de devolução disponível
+
+stdout | tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta
+[e-mail:dev] para=r87-emails@exemplo.com assunto=Pedido 18: reembolso iniciado
+
+ ✓ tests/db/r87-guest-orders.test.ts (19 tests) 11874ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 485ms
+   ✓ R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 351ms
+   ✓ R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 590ms
+   ✓ R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 511ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e Meus pedidos 519ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 824ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 489ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 1133ms
+   ✓ R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 537ms
+   ✓ R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 781ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1248ms
+   ✓ R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 657ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  01:46:57
+   Duration  18.28s (transform 2.17s, setup 54ms, collect 5.77s, tests 11.87s, environment 0ms, prepare 289ms)
+
+=== exit 0 tests/db/r87-guest-orders.test.ts
+=== tests/db/r87-delta-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r87-delta-review.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre
+[e-mail:dev] para=r87-d2-pagar@exemplo.com assunto=Seu código de acesso à Infinity
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 2: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404
+[e-mail:dev] para=r87-d2-etiqueta@exemplo.com assunto=Pedido 3: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4 entregue
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece
+[e-mail:dev] para=r87-d2-pagina@exemplo.com assunto=Pedido 4: devolução — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-naopago@exemplo.com assunto=Pedido 6: cancelamento — solicitação recebida
+
+stdout | tests/db/r87-delta-review.test.ts > R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não
+[e-mail:dev] para=r87-d2-tardio@exemplo.com assunto=Pedido 5 cancelado
+
+ ✓ tests/db/r87-delta-review.test.ts (4 tests) 9400ms
+   ✓ R-87 delta (B-5, M-1) — quem está logado paga o pedido marcado pelo código > a sessão sozinha não abre o pagamento; consulta com código (Meus pedidos) → permissão do pedido → o Checkout Pro abre 770ms
+   ✓ R-87 delta (B-5, M-2) — etiqueta pela página do pedido > rota: com a permissão do pedido → PDF privado (no-store, nosniff, sandbox, attachment); sem acesso, só a conta, outro pedido ou etiqueta cancelada → 404 1574ms
+   ✓ R-87 delta (B-2) — a página pública do pedido mostra os estornos > estorno da devolução no cartão da devolução; estorno fora de devolução na lista; estorno que falhou não aparece 1019ms
+   ✓ R-87 delta (B-1) — "estornar logo" pelo PAGAMENTO, não pelo status do pedido > pedido cancelado pelo painel com arrependimento ativo + pagamento tardio aprovado → dinheiro na loja → "estornar logo"; sem pagamento → não 1150ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  01:47:18
+   Duration  17.08s (transform 2.60s, setup 51ms, collect 6.87s, tests 9.40s, environment 0ms, prepare 274ms)
+
+=== exit 0 tests/db/r87-delta-review.test.ts
+=== tests/db/after-sales.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/after-sales.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/after-sales.test.ts (10 tests) 12436ms
+   ✓ 24B.3 — cancelamento solicitado > cria para análise, SEM mexer em pedido, pagamento, envio ou estoque; e-mail uma vez; auditado 688ms
+   ✓ 24B.3 — cancelamento solicitado > clique duplo / envios simultâneos → UMA solicitação 495ms
+   ✓ 24B.3 — cancelamento solicitado > pedido já postado/entregue não permite pedir cancelamento 513ms
+   ✓ 24B.3 — cancelamento solicitado > concorrência com a expedição: nunca nasce solicitação de cancelamento DEPOIS de o pedido ser postado 1607ms
+   ✓ 24B.3 — cancelamento solicitado > Cliente B não solicita nem enxerga nada do pedido de A; número do pedido não dá acesso 303ms
+   ✓ 24B.3 — cancelamento solicitado > mass assignment: status, aprovação, reembolso, estoque, nota interna vindos do cliente são recusados 392ms
+   ✓ 24B.3 — devolução solicitada > só depois de entregue; nenhum estoque volta; nenhum estorno; pedido de outra pessoa recusado 1689ms
+   ✓ 24B.3 — painel e histórico > transições válidas, concorrência otimista, auditoria com antes/depois; leitor não decide; cliente não vê nota interna 582ms
+   ✓ 24B.3 — painel e histórico > falha de e-mail não desfaz a solicitação nem a decisão; nada de PII/texto do cliente no console 416ms
+   ✓ 24B.3 — visão do cliente > card traz a solicitação ativa sem N+1; detalhe traz elegibilidade, próxima informação e rastreio real 1110ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:47:38
+   Duration  17.98s (transform 2.04s, setup 50ms, collect 4.98s, tests 12.44s, environment 0ms, prepare 185ms)
+
+=== exit 0 tests/db/after-sales.test.ts
+=== tests/db/google-sign-in.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/google-sign-in.test.ts
+◇ injected env (3) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/google-sign-in.test.ts > falhas e repetição > duas voltas AO MESMO TEMPO para o mesmo e-mail novo: as duas entram, UMA conta só
+prisma:error 
+Invalid `tx.customer.create()` invocation in
+<repo>\src\modules\customers\customer-auth.service.ts:440:31
+
+  437 if (c?.deletedAt) return { ok: false, reason: "invalid" };
+  438 let id: string; let created = false;
+  439 if (!c) {
+→ 440   id = (await tx.customer.create(
+Unique constraint failed on the fields: (`email`)
+
+ ✓ tests/db/google-sign-in.test.ts (18 tests) 5301ms
+   ✓ regras da conta pelo e-mail comprovado > CADASTRO NÃO CONFIRMADO de outra pessoa (R-99): a marca some, a senha dela nunca entra e a confirmação pendente não vale mais 337ms
+   ✓ revisão do PR #58 (b3dad53) — correções > BAIXA-5: o cliente que só entra pelo Google (sem senha) acompanha o pedido pela CONTA nos e-mails 440ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  01:47:58
+   Duration  11.21s (transform 2.01s, setup 67ms, collect 5.27s, tests 5.30s, environment 0ms, prepare 229ms)
+
+=== exit 0 tests/db/google-sign-in.test.ts
+=== tests/db/r103-withdraw-in-transit.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar")
+[e-mail:dev] para=r103-visitante@exemplo.com assunto=Pedido 1: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação
+[e-mail:dev] para=r103-conta@exemplo.com assunto=Pedido 2: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-a@exemplo.com assunto=Pedido 3 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado
+[e-mail:dev] para=r103-b@exemplo.com assunto=Pedido 4 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo@exemplo.com assunto=Pedido 5 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-incompatible@exemplo.com assunto=Pedido 6: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado
+[e-mail:dev] para=r103-motivo-other@exemplo.com assunto=Pedido 7: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir"
+[e-mail:dev] para=r103-estornado@exemplo.com assunto=Pedido 8 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10: devolução — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-troca@exemplo.com assunto=Pedido 9 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega
+[e-mail:dev] para=r103-rastreio-desist@exemplo.com assunto=Pedido 10 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pagamento do pedido 11 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11: desistência (devolução) — solicitação recebida
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-painel@exemplo.com assunto=Pedido 11 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pagamento do pedido 12 aprovado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 enviado
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12 entregue
+
+stdout | tests/db/r103-withdraw-in-transit.test.ts > R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada
+[e-mail:dev] para=r103-normal@exemplo.com assunto=Pedido 12: devolução — solicitação recebida
+
+ ✓ tests/db/r103-withdraw-in-transit.test.ts (7 tests) 23776ms
+   ✓ R-103 — desistir com o pedido a caminho > sem conta, pela página do pedido: o botão aparece, a desistência é registrada e o e-mail traz o texto definido (sem "recusar") 1176ms
+   ✓ R-103 — desistir com o pedido a caminho > pela conta (pedido feito com ela): também; clique duplo devolve a MESMA solicitação 896ms
+   ✓ R-103 — desistir com o pedido a caminho > permissão de OUTRO pedido não serve ("pedido inexistente"); nada é criado 5189ms
+   ✓ R-103 — desistir com o pedido a caminho > a caminho, motivo que só existe depois de receber (danificado, produto diferente) ou troca é recusado; nada é criado 4382ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-1): pedido a caminho que foi ESTORNADO não oferece desistência nem fala em "Desistir" 896ms
+   ✓ R-103 — desistir com o pedido a caminho > revisão do PR #48 (M-2): entregue pelo RASTREIO (pedido ainda "enviado") → devolução normal, sem marca nem e-mail de desistência, mesmo depois que a equipe confirma a entrega 2596ms
+   ✓ R-103 — desistir com o pedido a caminho > painel: "pedida antes da entrega" + selo de arrependimento; continua marcada depois que o pedido é entregue; devolução depois da entrega não é marcada 1891ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  01:48:11
+   Duration  30.77s (transform 2.64s, setup 48ms, collect 6.10s, tests 23.78s, environment 0ms, prepare 274ms)
+
+=== exit 0 tests/db/r103-withdraw-in-transit.test.ts
+=== tests/db/r89-no-second-charge.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r89-no-second-charge.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix")
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "in_mediation" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "charged_back" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "authorized" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "refunded" no Mercado Pago → continua retida (lado seguro), sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança DIRETA (R-37, legado) viva com o Checkout Pro ligado → em andamento: nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/r89-no-second-charge.test.ts > baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > sessão FALHA que foi cobrada (failed_but_charged) → em andamento, com a auditoria; nenhuma sessão nova, nenhum link
+[e-mail:dev] para=r89.cliente@exemplo.com assunto=Pedido 15 recebido
+
+ ✓ tests/db/r89-no-second-charge.test.ts (15 tests) 20699ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > Pix gerado e PENDENTE: a página e a reabertura não trazem o link (era "Continuar… não gera outro") 1116ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cartão EM ANÁLISE: idem 999ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > cobrança APROVADA mas RETIDA pela conferência (saldo em conta, K8): idem — o pedido continua aguardando, sem link 1031ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > conferência do delta (N-1): Pix PENDENTE e cobrança RETIDA ao mesmo tempo → vale a RETIDA (texto da equipe, não "pode pagar pelo Pix") 1103ms
+   ✓ R-89 — cobrança em andamento: o link do Mercado Pago não é entregue > sessão encerrada (com prova) e cobrança retida: abrir o pagamento de novo é RECUSADO — nenhuma sessão nova, nenhum link 821ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cartão RECUSADO: o link continua 857ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > cobrança retida mas RECUSADA no Mercado Pago: o link continua 695ms
+   ✓ R-89 — sem cobrança em andamento, o link continua (ou volta) > Pix pendente que depois é CANCELADO no Mercado Pago (ex.: a cobrança foi cancelada) dentro do prazo da sessão: o link volta 1121ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "in_mediation" no Mercado Pago → continua retida (lado seguro), sem link 1046ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "charged_back" no Mercado Pago → continua retida (lado seguro), sem link 656ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "authorized" no Mercado Pago → continua retida (lado seguro), sem link 636ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação "refunded" no Mercado Pago → continua retida (lado seguro), sem link 595ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança RETIDA com situação NULA (o provedor não informou) → retida, sem link 590ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > cobrança DIRETA (R-37, legado) viva com o Checkout Pro ligado → em andamento: nenhuma sessão nova, nenhum link 557ms
+   ✓ baixos parte 3 — B-4 do #49: mais casos de cobrança em andamento > sessão FALHA que foi cobrada (failed_but_charged) → em andamento, com a auditoria; nenhuma sessão nova, nenhum link 609ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  01:48:46
+   Duration  26.76s (transform 2.25s, setup 80ms, collect 4.98s, tests 20.70s, environment 1ms, prepare 354ms)
+
+=== exit 0 tests/db/r89-no-second-charge.test.ts
+=== tests/db/inventory.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/inventory.test.ts
+◇ injected env (3) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:288:42
+
+  285 return db.$transaction(async (tx) => {
+  286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  287   const before = await ownStock(tx, input.productId);
+→ 288   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 1bba8e69-32b8-4636-8900-b171634a9bc0 (atual 10, movimento -11)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.update()` invocation in
+<repo>\tests\db\inventory.test.ts:50:39
+
+  47 
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+→ 50   await expect(db.inventoryMovement.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.delete()` invocation in
+<repo>\tests\db\inventory.test.ts:51:39
+
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+  50   await expect(db.inventoryMovement.update({ where: { id: wrong.id }, data: { quantity: 3 } })).rejects.toThrow(/imutável/);
+→ 51   await expect(db.inventoryMovement.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
+prisma:error 
+Invalid `expect(db.stockReservation.create()` invocation in
+<repo>\tests\db\inventory.test.ts:75:38
+
+  72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
+  73 expect((await I.getStock(pcb)).reserved).toBe(6);
+  74 // tentativa direta de segunda reserva ativa para o mesmo par é barrada pelo índice único parcial
+→ 75 await expect(db.stockReservation.create(
+Unique constraint failed on the fields: (`order_id`,`product_id`)
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\inventory.test.ts:96:39
+
+  93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
+  94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
+  95 expect(await db.inventoryMovement.count({ where: { referenceId: o.id, type: "sale" } })).toBe(1);
+→ 96 await expect(db.inventoryMovement.create(
+Unique constraint failed on the fields: (`reference_id`)
+
+ ✓ tests/db/inventory.test.ts (14 tests) 6892ms
+   ✓ Etapa 8 — estoque (área crítica) > duas reservas concorrentes contra o mesmo estoque: nunca overselling (disponível 4 → 3 e 3 → só uma passa) 428ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  01:49:15
+   Duration  11.30s (transform 1.52s, setup 42ms, collect 3.72s, tests 6.89s, environment 0ms, prepare 242ms)
+
+=== exit 0 tests/db/inventory.test.ts
+=== DONE

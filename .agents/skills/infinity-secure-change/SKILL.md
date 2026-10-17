@@ -1,0 +1,69 @@
+---
+name: infinity-secure-change
+description: Use BEFORE writing and before pushing any change in the Infinity Technology repository that touches checkout, payment, refund, order, stock/reservation, access/authentication, personal data, admin actions or migrations. Author-side security checklist distilled from the project's incidents and reviews (R-71, R-72, R-87, R-88, R-89, R-99, R-102, R-104…); complements the reviewer skills, never replaces them.
+---
+
+# infinity-secure-change
+
+Checklist **do autor**: use antes de escrever e antes de cada push em mudança sensível. As skills de revisão
+(`infinity-reviewer`, `infinity-financial-review`, `infinity-visual-accessibility-review`) continuam obrigatórias depois. Esta
+skill serve para que a revisão não precise devolver o PR pelos mesmos motivos de antes.
+
+A fonte de verdade é sempre o repositório. Esta skill **aponta** para os documentos e não repete regras. Se algo aqui divergir
+de `CLAUDE.md`, `AGENTS.md`, `PROJECT_CONTEXT.md` ou `docs/00-comece-aqui/START_HERE.md`, valem eles. Corrija esta skill no
+mesmo PR.
+
+## 1. Antes de escrever código
+
+1. Leia `CLAUDE.md` (regra "Segurança e dinheiro vêm antes de prazo"), `AGENTS.md`, `PROJECT_CONTEXT.md` e
+   `docs/06-riscos-e-bugs/RISK_REGISTER.md`. Veja se já existe um R-xx para o assunto antes de abrir outro.
+2. Escreva no repositório, **antes** de implementar, um documento curto em `docs/<categoria>/` com: o que muda, o impacto,
+   os cenários de falha e o rollback. Os documentos R-xx de `docs/05-seguranca/` e `docs/04-pagamentos/` servem de modelo.
+3. Escreva o **teste primeiro**: ele precisa falhar no código atual pelo motivo certo. Guarde a prova em
+   `docs/evidence/<item>/before.log`.
+
+## 2. Perguntas que já pegaram este projeto (responda cada uma)
+
+| Pergunta | Onde o projeto aprendeu |
+|---|---|
+| A resposta, o tempo, um cookie ou um e-mail revelam se um e-mail tem conta, compra ou orçamento? As respostas precisam ser iguais e com custo igual em todos os casos, incluindo e-mail inexistente e com **bilhete real** (não nulo) | `docs/05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md`, `R-99_CADASTRO_LOGIN_SEM_ORACULO.md`, `SEC-01_ORCAMENTO_PUBLICO.md` |
+| O acesso a pedido ou orçamento de visitante passa só pela permissão assinada ou pelo código no e-mail? O id do produto, o endereço ou os dados de outra pessoa aparecem para quem só tem o link? | `R-71_ACESSO_PEDIDO.md`, `R-87_PEDIDO_SEM_CONTA.md`, `R-72_ORCAMENTO_TEXTO_APOS_ENVIO.md` |
+| Uma compra sem login altera a conta de alguém? A conta nova herda dados de quem comprou sem conta? | `R-87_PEDIDO_SEM_CONTA.md`, `R-104_CONTA_NAO_HERDA_DADOS.md` |
+| Os limites por IP usam só o IP confiável? | `R-33_R-57_IP_CONFIAVEL.md`, `R-52_PRODUCAO_SEM_POLITICA_IP.md` |
+| Algo cobra, estorna, libera saldo ou dá acesso **por suposição** (tempo decorrido, ausência de resposta)? O resultado desconhecido fica desconhecido | `CLAUDE.md`, `docs/04-pagamentos/CHECKOUT_PRO.md` |
+| O cliente pode ser levado a pagar duas vezes, ou a pagar um valor diferente do que aprovou? | `R-89_SEM_SEGUNDA_COBRANCA.md`, `docs/03-funcionalidades/R-102_ORCAMENTO_VALORES_APOS_ACEITE.md` |
+| O cliente consegue desistir, trocar e devolver pelo site, com ou sem conta, e recebe confirmação imediata? (CDC art. 49; Decreto 7.962/2013 art. 5º) | `R-87_PEDIDO_SEM_CONTA.md`, `docs/03-funcionalidades/R-103_DESISTENCIA_A_CAMINHO.md` |
+| A ação nova do painel que mexe com dinheiro, pedido, estoque, cliente ou acesso está registrada no painel de impacto? | `docs/03-funcionalidades/PAINEL_IMPACTO_ACOES.md` |
+| Algum texto do painel manda fazer o que o sistema não faz ("registrar manualmente", "estornar automaticamente")? | `R-90_PEDIDO_SEM_SAIDA.md`, `R-101_TEXTOS_PAINEL.md` |
+| Texto provisório entre colchetes pode chegar à loja? | `TEXTO_PROVISORIO_PUBLICACAO.md` |
+| Corridas: clique duplo, duas abas, webhook × retorno, job × usuário. Tem trava e teste de concorrência? | revisões dos PRs #34, #43 e #48 |
+| A trava cobre a linha que vai MUDAR (as peças de um kit, o estoque reservado), ou só a que o pedido cita? O trigger do banco é a 2ª barreira: ele não vê a reserva ainda não confirmada de outra transação. A lista do que travar veio de uma leitura ANTERIOR à trava? (releia sob a trava e recuse se mudou) | `docs/03-funcionalidades/R-135_KIT_RESERVA_PECAS.md` (corrida determinística em `tests/db/r135-kit-reservation.test.ts`) |
+
+## 3. Banco e migrations
+
+- Migration nova usa um timestamp **posterior à última da main e à de todo PR aberto** (lista em `CURRENT_STATE.md`), nunca
+  anterior. Uma vez a revisão pegou isso (P-1 do #43). Respeite as faixas reservadas do START_HERE §10, como a `20261023`–`20261027`
+  da IA.
+- Migration nova tem **script de rollback em `docs/rollback/`** (START_HERE §5) e o plano no documento do item. Quando mexer
+  em dinheiro, estoque, pedido, acesso ou dados pessoais, o script é **ensaiado** num banco descartável `_test`, com log em
+  `docs/evidence/`. Exceção para migration trivial só se for escrita e justificada no documento do item.
+- Nunca rode seed destrutivo, reset ou atualização de dependências sem confirmação. Nunca use dados comerciais reais.
+- Ao trocar de branch com schema diferente, rode `prisma generate`. No banco de teste, rode `prisma migrate deploy`.
+
+## 4. Antes do push
+
+- [ ] O teste novo passa, e a prova está em `docs/evidence/<item>/after.log`.
+- [ ] Rodou **só as suítes afetadas**, uma por vez, num banco de teste **seu**. O CI completo roda no runner do PC do dono
+      (`docs/00-comece-aqui/CI_LOCAL.md`).
+- [ ] `RISK_REGISTER.md`: a linha do risco foi atualizada e as contagens MEDIUM/LOW foram recontadas. O número novo segue o
+      bloco vigente (§ "faixas" do próprio registro).
+- [ ] Nenhuma credencial, token, e-mail ou telefone real em código, teste, log, captura ou documento.
+- [ ] Mudança de tela ou de e-mail tem captura (computador e celular) para o "sim" do dono. Sem esse "sim", não há merge.
+- [ ] Um push só por rodada. Cada push dispara ~30 min de CI no PC do dono.
+- [ ] Depois do push, peça a revisão independente: `infinity-reviewer` sempre, e `infinity-financial-review` quando tocar
+      dinheiro, pedido, estoque ou webhook. Quem faz o merge é a coordenação, nunca o autor.
+
+## 5. Se estiver em dúvida
+
+Fique do lado seguro: bloqueie, reserve ou peça revisão humana. Registre a dúvida no PR e avise a coordenação. Decisão
+fiscal, legal ou que gaste dinheiro do dono é sempre do dono.

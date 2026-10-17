@@ -119,6 +119,8 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "atendimento/escalateAction": ["support.escalate"],
   "atendimento/removeEscalationAction": ["support.deescalate"],
   "atendimento/resendEmailAction": ["support.resend_email"],
+  // "Falar com o cliente" (docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md): bloco único nas telas do orçamento e do pedido
+  "atendimento/staffConversationAction": ["support.staff_message"],
   // ---------------------------------------------------------------- importação, integração, busca, atenção e IA
   "importacao/previewAction": PREVIA,
   "importacao/applyAction": ["import.apply"],

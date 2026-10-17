@@ -1,0 +1,118 @@
+# Rodada de correção do #63 (revisão de 308ae18) — ANTES: doc + testes novos no commit f466d48, SEM o código
+# Saída do runner (vitest, reporter verbose), um arquivo por vez; só as linhas de resultado.
+# Unidade: finance-review 21 de 22 falham (financePeriod, shippingPendingText, seriesBucketCount não existem; shippingBalance sem pendência; barParts devolve [] com faturamento zero; fillSeries traz os PRIMEIROS dias);
+#          finance-pages 7 de 15 falham (a tela ainda usa o período e a frase antigos); finance-model 12/12 (nada do que já existia mudou).
+# Banco (finance-ui-reads): 8 de 15 falham (a contagem ordersWithoutShippingCost não existe; financePeriod não existe).
+== src/components/admin/__tests__/finance-review.test.ts (08:38:20)
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > 'Hoje' às 10h vai de 00:00 de hoje até AGORA (não até 23:59 de hoje) e está em andamento
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > '7 dias' e 'Este mês' (o Até do atalho é hoje) também terminam em agora
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > sem parâmetros: De = início do dia de hoje − 29 (o dia 16/09 NÃO sai pela metade) e Até = agora
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > 'Aplicar' sem mudar nada devolve o MESMO período (os campos mostram o dia de Brasília de De e de Até)
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > Até já passado: o fim do dia (23:59:59.999), como antes — período fechado não muda um centavo
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > Até no futuro é limitado a agora
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > só Até (sem De): De = hoje − 29; só De: Até = agora
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > De no futuro: a janela vale só o instante De (vazia), nunca de cabeça para baixo; nada em andamento
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > De depois de Até (os dois no passado): janela vazia, sem inverter
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > data inválida ou fora do formato é ignorada (vale o padrão), nunca um período inventado
+ × src/components/admin/__tests__/finance-review.test.ts > M-1 — financePeriod: o período anterior compara o MESMO tempo > virada do dia: às 00:30 de Brasília 'Hoje' tem 30 minutos (não o dia inteiro)
+ × src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > sem pendência: exato, como antes — sobra, falta ou empate
+ × src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pelo menos um pedido sem custo registrado: 'incompleto', NUNCA 'sobra' (nem a frase 'cobrou mais do que pagou')
+ × src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pendência e resultado já negativo: a loja bancou PELO MENOS isso (custo ausente nunca é negativo)
+ × src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > com pendência e empate aparente: continua incompleto (não afirma 'cobrado = pago')
+ × src/components/admin/__tests__/finance-review.test.ts > M-2 — a diferença do frete não conclui nada com custo de frete desconhecido > o texto da pendência diz quantos pedidos faltam; sem pendência não aparece
+ × src/components/admin/__tests__/finance-review.test.ts > B-1 — período sem venda não desenha barra vazia > faturamento zero (e tudo zero): barParts devolve null (nunca [] — que é 'verdadeiro' no JSX)
+ ✓ src/components/admin/__tests__/finance-review.test.ts > B-1 — período sem venda não desenha barra vazia > com faturamento e custo conhecido, a barra continua como antes
+ × src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > de 01/01/2025 até hoje, por dia: 653 dias; o gráfico traz os 400 mais recentes (o último é hoje) e 253 fi…
+ × src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > período curto não muda: todos os dias, nada de fora
+ × src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > por semana: a contagem acompanha a segunda-feira de cada semana
+ × src/components/admin/__tests__/finance-review.test.ts > B-2 — período longo: o gráfico mostra os ÚLTIMOS 400 e a tela sabe quantos ficaram de fora > o limite pode ser dado (aqui, 3 dias): vêm os 3 mais recentes
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+AssertionError: expected undefined to be 'a loja cobrou mais do que pagou' // Object.is equality
+AssertionError: expected 'sobra' to be 'incompleto' // Object.is equality
+AssertionError: expected 'falta' to be 'incompleto' // Object.is equality
+AssertionError: expected 'empate' to be 'incompleto' // Object.is equality
+TypeError: shippingPendingText is not a function
+AssertionError: expected [] to be null
+TypeError: seriesBucketCount is not a function
+TypeError: seriesBucketCount is not a function
+TypeError: seriesBucketCount is not a function
+AssertionError: expected [ '2026-10-01', '2026-10-02', …(3) ] to deeply equal [ '2026-10-03', '2026-10-04', …(1) ]
+ Test Files  1 failed (1)
+      Tests  21 failed | 1 passed (22)
+== status=1 (08:38:24)
+== src/components/admin/__tests__/finance-pages.test.ts (08:38:24)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > sem Prisma nem db na tela: a leitura vem de listCostOverview (que reúne costAt, bundleCostAt e estimateMargin)
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o formulário "Novo custo" usa a MESMA action e os MESMOS campos, só com permissão de escrita e só em produto simples
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > o painel de impacto da ação cost.set (#59) fica acima da lista, só para quem pode gravar custo
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Custos — a tela não lê o banco; o formulário de custo não mudou > destaque para os SEM custo (o Financeiro mostra a margem deles como desconhecida) e filtros por situação e busca
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > o período anterior vem de previousRange (o mesmo da Visão Geral) e a variação do componente Delta
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > frete cobrado × pago: a leitura nova (só soma) e o saldo da parte pura
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > gráfico do painel (barras com rótulo e tabela equivalente), não o MiniBars que só mostrava o valo…
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > custo e lucro desconhecidos ficam como 'desconhecido' (nunca zero) e o aviso leva a Custos
+ ✓ src/components/admin/__tests__/finance-pages.test.ts > Financeiro — só lê os serviços existentes; comparação com o período anterior; nada depende de hover > a faixa de atalhos do #41/#56 continua a mesma e a permissão do serviço continua exigida
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > M-1: o período vem de financePeriod (Até limitado a agora, padrão no início do dia) e a tela avisa quando …
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > M-2: a diferença usa a contagem de pedidos sem custo de frete; a tela NÃO escreve 'cobrou mais do que pago…
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > P-1: as quatro linhas do frete e a nota 'Como o lucro é calculado' (o frete cobrado não entra no faturamen…
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > P-2/B-6: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que kit ainda não grava (…
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > B-1/B-2: sem venda não há barra vazia nem gráfico sem aviso; período longo avisa quantos dias ficaram de fora
+ × src/components/admin/__tests__/finance-pages.test.ts > Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1, P-2, B-1, B-2, B-5, B-6) > B-5: 'Mais vendidos' conta itens (soma de quantity), não 'un.'
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /shippingBalance\(freteCobrado\.charge…/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /financePeriod\(sp\)/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /shippingPendingText\(freteCobrado\.or…/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to contain 'Faturamento dos itens'
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /R-129/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /seriesBucketCount\(from, to, granular…/
+AssertionError: expected 'import Link from "next/link";\r\nimpo…' to match /\$\{p\.itemsCount\} item\(ns\)/
+ Test Files  1 failed (1)
+      Tests  7 failed | 8 passed (15)
+== status=1 (08:38:27)
+== src/components/admin/__tests__/finance-model.test.ts (08:38:27)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > as seis partes em ordem fixa, cada uma com R$ e % do faturamento; com custo conhecido elas somam o faturamento
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > venda sem custo: custo e lucro DESCONHECIDOS (null, nunca zero) e sem %
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > prejuízo: lucro negativo fica na lista e marca a perda
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > faturamento zero: nenhuma % (sem divisão por zero)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > para onde vai o faturamento > a barra só aparece quando as partes somam o faturamento: custo conhecido, sem prejuízo e sem parte negativa
+ ✓ src/components/admin/__tests__/finance-model.test.ts > frete da loja própria: cobrado do cliente × pago pela loja > diferença = cobrado − pago, com o sentido em palavras
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por dia: preenche os dias sem venda entre De e Até (dias de Brasília) e mantém os que existem
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > por semana: começa na segunda-feira e anda de 7 em 7
+ ✓ src/components/admin/__tests__/finance-model.test.ts > série por dia/semana: dia sem venda é zero, não buraco > o fim do período é o dia de Brasília (23h de São Paulo já é o dia seguinte em UTC)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > situação: sem custo > sem preço no site > prejuízo > abaixo do mínimo > ok
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > filtros: aba de situação e busca por nome ou código (sem diferenciar maiúscula nem acento)
+ ✓ src/components/admin/__tests__/finance-model.test.ts > Custos: situação, filtros e contagens > contagens do resumo: cada produto conta numa situação só
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+== status=0 (08:38:30)
+== tests/db/finance-ui-reads.test.ts (08:38:38)
+ × tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis 686ms
+ × tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam…
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: o filtro 'todos os canais' conta o mesmo conjunto do site (a contagem não olha o Mercado Livre)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > filtro só Mercado Livre: não há frete cobrado da loja própria (null — a tela explica)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > período sem venda do site: zero pedidos e zero frete (não inventa)
+ ✓ tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > exige finance.read
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho 'Hoje': De, Até e o período anterior iguais aos da Visão Geral
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho '7 dias': De, Até e o período anterior iguais aos da Visão Geral
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho '30 dias': De, Até e o período anterior iguais aos da Visão Geral
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > atalho 'Este mês': De, Até e o período anterior iguais aos da Visão Geral
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > o padrão (sem parâmetros) é o '30 dias' da Visão Geral
+ × tests/db/finance-ui-reads.test.ts > M-1 — o período do Financeiro é o MESMO da Visão Geral (e o anterior também) > 'Hoje' às 10h: o anterior termina à meia-noite de ontem e tem a MESMA duração do atual (10 h), não o dia inteiro
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > custo vigente e, por opção de venda, a MESMA margem estimada da tela de Preços; produto sem custo fica sem custo (null)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > opção sem preço no site: preço e margem null (não estima)
+ ✓ tests/db/finance-ui-reads.test.ts > visão dos custos (leitura que saiu da tela de Custos) > exige costs.read (quem só tem finance.read não abre)
+AssertionError: expected { ordersCount: 1, chargedCents: 1500 } to deeply equal { ordersCount: 1, …(2) }
+AssertionError: expected undefined to be NaN // Object.is equality
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+TypeError: financePeriod is not a function
+ Test Files  1 failed (1)
+      Tests  8 failed | 7 passed (15)
+== status=1 (08:38:53)

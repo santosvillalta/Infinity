@@ -13,6 +13,8 @@ import { QuoteDetail, QuoteListCard, viewStatus } from "@/components/store/quote
 import { QUOTES_COOKIE } from "@/modules/quotes/quote-access";
 import { quoteAccessFromRequest } from "@/modules/quotes/quote-access-request";
 import { quotePublicAccessOpen } from "@/modules/customers/customer-auth.service";
+import { EntityConversation } from "@/components/store/account/entity-conversation";
+import { getEntityConversationForCustomer } from "@/modules/support/support.service";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Orçamento", robots: { index: false } };
@@ -54,6 +56,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
 
   if (tracking) {
     const selected = numero ? shown.find((q) => q.number === numero) ?? null : null;
+    // "Falar com o cliente": a conversa da loja sobre ESTE orçamento, com o mesmo acesso da consulta (SEC-01)
+    const conv = selected && access ? await getEntityConversationForCustomer({ kind: "quote", quoteNumber: selected.number }, { quote: access }) : null;
     const waiting = shown.filter((q) => viewStatus(q) === "sent").length;
     return (<div data-layout="full">
       <section className="border-b border-st-line bg-st-surface">
@@ -90,7 +94,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
             ].map((t, i) => (<li key={i} className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-st-ink text-xs font-semibold text-st-bg">{i + 1}</span><span className="pt-1 text-st-muted">{t}</span></li>))}</ol>
           </aside>
         </div>)
-        : selected ? (<div className="max-w-3xl"><QuoteDetail q={selected} backHref="/orcamento?acompanhar=1" whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} /></div>)
+        : selected ? (<div className="max-w-3xl">
+          {conv && <EntityConversation conv={conv} kind="quote" number={selected.number} endpoint="/orcamento/conversa" fields={{ quoteNumber: selected.number }} />}
+          <QuoteDetail q={selected} backHref="/orcamento?acompanhar=1" whatsappUrl={contact.whatsappUrl} contactHref={CONTACT_HREF} /></div>)
         : (<div className="max-w-3xl">
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <div>

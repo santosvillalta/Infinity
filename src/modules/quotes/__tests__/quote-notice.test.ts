@@ -3,9 +3,11 @@
  * nem token; o link leva à consulta que pede o código no mesmo e-mail (SEC-01B). Ver docs/03-funcionalidades/B-10_AVISO_ORCAMENTO_PRONTO.md.
  */
 import { describe, expect, it } from "vitest";
+import { buildBrand } from "@/modules/notifications/email-layout";
 import { customerWhatsappDigits, maskEmail, quoteNoticeEmail, quoteNoticeLink, quoteWhatsappNotice } from "../quote-notice";
 
 const SITE = "https://loja.exemplo.com";
+const brand = buildBrand({}, SITE);              // os links do e-mail só valem se forem do PRÓPRIO site
 const validade = new Date("2026-10-20T02:59:00.000Z");   // 19/10/2026 23:59 no fuso da loja
 
 describe("e-mail do aviso", () => {
@@ -15,7 +17,7 @@ describe("e-mail do aviso", () => {
   });
 
   it("primeiro envio: \"está pronto\", com número, validade no fuso da loja, link e o código; nenhum valor", () => {
-    const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated: false, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+    const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated: false, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology", brand });
     expect(m.subject).toBe("Seu orçamento 1234 está pronto");
     for (const body of [m.text, m.html]) {
       expect(body).toContain("https://loja.exemplo.com/orcamento?numero=1234");
@@ -27,7 +29,7 @@ describe("e-mail do aviso", () => {
   });
 
   it("reenvio: \"foi atualizado\" e pede para conferir a versão atual antes de aprovar", () => {
-    const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+    const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated: true, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology", brand });
     expect(m.subject).toBe("Seu orçamento 1234 foi atualizado");
     expect(m.text).toMatch(/confira a versão atual antes de aprovar/);
     expect(m.text).not.toMatch(/R\$/);
@@ -35,7 +37,7 @@ describe("e-mail do aviso", () => {
 
   it("revisão do PR #55 (BAIXA-2): a página PODE pedir o código — quem tem conta com e-mail comprovado não recebe o pedido", () => {
     for (const updated of [false, true]) {
-      const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology" });
+      const m = quoteNoticeEmail({ number: "1234", validUntil: validade, updated, link: quoteNoticeLink(SITE, "1234"), storeName: "Infinity Technology", brand });
       for (const body of [m.text, m.html]) {
         expect(body).toContain("a página pode pedir um código");
         expect(body).not.toContain("vai pedir");
@@ -44,7 +46,7 @@ describe("e-mail do aviso", () => {
   });
 
   it("html escapa o nome da loja (vem das configurações)", () => {
-    const m = quoteNoticeEmail({ number: "1", validUntil: validade, updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "A&B <Loja>" });
+    const m = quoteNoticeEmail({ number: "1", validUntil: validade, updated: false, link: quoteNoticeLink(SITE, "1"), storeName: "A&B <Loja>", brand });
     expect(m.html).toContain("A&amp;B &lt;Loja&gt;");
     expect(m.html).not.toContain("<Loja>");
   });

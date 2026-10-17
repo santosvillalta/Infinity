@@ -28,7 +28,7 @@ Lugares:
 4. página de Atendimento (`/institucional/contato`): um bloco "Nota fiscal" que aponta para os canais da própria página.
 
 ## O que NÃO muda
-A trava `FISCAL` da prontidão (fica BLOQUEADA até a confirmação do Sebrae e o Stage 27), valores, pedidos, pagamentos,
+A trava `FISCAL` da prontidão (desde 15/10/2026, BLOQUEADA até a declaração da nota emitida à mão — `docs/07-lancamento/NF_EMITIDA_A_MAO.md`), valores, pedidos, pagamentos,
 estoque, outros e-mails.
 
 ## Impacto e rollback

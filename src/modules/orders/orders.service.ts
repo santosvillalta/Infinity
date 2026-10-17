@@ -23,6 +23,7 @@ import { unconfirmedPaymentWhere } from "@/modules/payments/payment-creation.ser
 import { openPaymentExceptionWhere, openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
 import { chargeInProgress } from "@/modules/payments/checkout-sessions.service";
 import { selectableTrackingProviders } from "@/modules/shipping/logistics.registry";
+import { carrierTextSchema, trackingCodeSchema } from "@/modules/shipping/carrier-text";
 import { ACTIVE_AFTER_SALES } from "@config/after-sales";
 import { SHIPPING_HOLD_MESSAGE } from "@config/logistics";
 import type { OrderStatus } from "@/generated/prisma/enums";
@@ -234,9 +235,10 @@ export async function changeOrderStatus(user: SessionUser, orderId: string, next
 }
 
 export const shipmentInputSchema = z.object({
-  provider: z.string().trim().min(2).max(40),
-  serviceName: z.string().trim().min(2).max(60),
-  trackingCode: z.string().trim().max(60).optional().nullable(),
+  // texto livre que vai no e-mail "Pedido enviado": só nome de transportadora/serviço e código de rastreio (M-2 da revisão do #68)
+  provider: carrierTextSchema(2, 40),
+  serviceName: carrierTextSchema(2, 60),
+  trackingCode: trackingCodeSchema,
   /** Custo real pago pela loja — informação administrativa, nunca exibida ao cliente. */
   costCents: z.coerce.number().int().min(0).optional().nullable(),
   markShipped: z.coerce.boolean().default(false),

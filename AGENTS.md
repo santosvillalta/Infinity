@@ -125,7 +125,11 @@ O ciclo se repete até a decisão ser `APROVADO PARA AVANÇAR` ou `APROVADO COM 
 | `infinity-reviewer` | toda revisão de PR, commit, migration, teste, arquitetura ou prontidão de release |
 | `infinity-visual-accessibility-review` | junto com `infinity-reviewer` em revisão de UI, responsividade, acessibilidade ou checkpoint visual; aprovação visual permanece com o usuário |
 | `infinity-financial-review` | junto com `infinity-reviewer` sempre que a mudança tocar pagamento, estorno, Mercado Pago, pedido, cancelamento, reserva, baixa de estoque, webhook, idempotência ou conciliação |
+| `infinity-security-review` | junto com `infinity-reviewer` sempre que a mudança tocar acesso, login, sessão, painel e permissões, dados pessoais, uploads, webhooks, segredos ou cabeçalhos; e na revisão de segurança completa antes do lançamento (com o Fable 5.1), na checagem de produção e a cada 3 meses |
 | `infinity-claude-handoff` | depois de uma revisão concluir que Claude Code precisa corrigir algo ou implementar o próximo estágio aprovado |
+| `infinity-secure-change` | pelo **autor**, antes de escrever e antes de cada push em mudança que toque checkout, pagamento, estorno, pedido, estoque/reserva, acesso, dados pessoais, ação sensível do painel ou migration (checklist das lições dos R-xx) |
+| `infinity-windows-dev` | ao rodar, testar, capturar telas ou gerir worktrees no PC do dono (Windows, várias sessões em paralelo, runner do CI) |
+| `infinity-coordination` | pela sessão de coordenação do Claude Code, sob a autorização do dono do START_HERE §10: trava de merge, runner do CI, conflitos em documento vivo, aprovações do dono, Painel da Infinity, demonstração e troca de sessões. O Codex continua sem fazer merge |
 
 ## 5. Regras de comunicação
 
