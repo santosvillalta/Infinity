@@ -11,6 +11,8 @@ import { PageHeader, Section, Card, Badge, ButtonLink, BackLink, StatCard, Empty
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 import { discardDraftAction, endPromotionAction, pausePromotionAction, resumePromotionAction, unschedulePromotionAction } from "../actions";
 import { brl, discountLabel, fmtDateTime, pct } from "../format";
 
@@ -103,6 +105,7 @@ export default async function PromotionDetail({ params, searchParams }: { params
             warning={pv.blockers.length ? `Não é possível reativar: ${pv.blockers[0].message}` : undefined}>
             {hidden}<input type="hidden" name="fingerprint" value={pv.fingerprint} />
             {pv.acks.map((a) => <label key={a.code} className="flex items-start gap-2 text-sm"><input type="checkbox" name="ack" value={a.code} className="mt-0.5 size-4" />{a.message}</label>)}
+            <StepUpField stepUp={stepUpView(user)} id="su-reativar" />
           </OpsAction>}
           {st === "ended" && <ImpactPanel action="promotion.end" compact />}
         </div>}

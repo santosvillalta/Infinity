@@ -38,7 +38,7 @@ function ReadingCard({ r }: { r: Reading }) {
   return (<li className={cn("rounded-xl border p-3 text-sm", READ_TONE[r.tone])}>
     <p className="flex items-start gap-2"><I aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0"><span className="sr-only">{READ_LABEL[r.tone]}: </span><span className="font-semibold">{r.title}</span>
       <span className="mt-0.5 block text-ad-ink-2">{r.detail}</span></span></p>
-    {r.href && <Link href={r.href} className="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-medium hover:underline sm:min-h-0">{r.cta ?? "Ver"} <ArrowRight className="h-3 w-3" aria-hidden /></Link>}
+    {r.href && <Link href={r.href} className="ui-link mt-2 inline-flex min-h-10 items-center gap-1 text-xs sm:min-h-0">{r.cta ?? "Ver"} <ArrowRight className="h-3 w-3" aria-hidden /></Link>}
   </li>);
 }
 
@@ -188,18 +188,18 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
           <p className="font-semibold">{s.title}</p><p className="mt-1 text-ad-ink-2">{s.reason}</p>
           {s.discount && <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs"><Badge tone="info">{`Desconto sugerido ${s.discount.value}%`}</Badge>
             <Badge tone={s.risk.level === "alto" ? "danger" : s.risk.level === "médio" ? "warning" : "success"}>{`Risco ${s.risk.level}`}</Badge></p>}
-          <Link href={s.cta.href} className="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-medium hover:underline sm:min-h-0">{s.cta.label} <ArrowRight className="h-3 w-3" aria-hidden /></Link></li>))}</ul>
+          <Link href={s.cta.href} className="ui-link mt-2 inline-flex min-h-10 items-center gap-1 text-xs sm:min-h-0">{s.cta.label} <ArrowRight className="h-3 w-3" aria-hidden /></Link></li>))}</ul>
       </Section>}
 
       {att && (att.counts.total > 0 ? <Section landmark title="Precisa da sua atenção" description="Prioridade calculada pelos números; nada é alterado sozinho."
         actions={<ButtonLink href="/admin/atencao" variant="secondary" size="sm">Ver Centro de Atenção</ButtonLink>}>
         <p className="mb-3 flex flex-wrap gap-4 text-sm">
-          <Link className="underline-offset-2 hover:underline" href="/admin/atencao?prioridade=alta"><b>{att.altaAtivos}</b> item(ns) de alta prioridade</Link>
-          <Link className="underline-offset-2 hover:underline" href="/admin/atencao?estado=em_analise"><b>{att.emAnalise}</b> em análise</Link>
+          <Link className="ui-link" href="/admin/atencao?prioridade=alta"><b>{att.altaAtivos}</b> item(ns) de alta prioridade</Link>
+          <Link className="ui-link" href="/admin/atencao?estado=em_analise"><b>{att.emAnalise}</b> em análise</Link>
         </p>
         <ul className="divide-y divide-ad-line text-sm">{att.top.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <Link className="underline-offset-2 hover:underline" href={`/admin/atencao/${i.id.replace(/^atencao:/, "")}`}>{i.title}</Link>
+            <Link className="ui-link" href={`/admin/atencao/${i.id.replace(/^atencao:/, "")}`}>{i.title}</Link>
             <span className="text-xs text-ad-muted">{PRIORITY_LABEL[i.priority]} · {STATE_LABEL[i.state]}</span>
           </li>))}</ul>
       </Section> : null)}

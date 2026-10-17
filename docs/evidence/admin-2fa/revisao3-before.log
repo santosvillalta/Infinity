@@ -1,0 +1,173 @@
+# 3ª revisão do #69 — ANTES (código em e31c37d): os testes novos falham pelo motivo de cada achado. Banco _test do Arquiteto; um arquivo por vez.
+=== tests/db/admin-2fa-review3.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review3.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stderr | tests/db/admin-2fa-review3.test.ts
+SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o seed de novo).
+
+ ❯ tests/db/admin-2fa-review3.test.ts (7 tests | 7 failed) 12375ms
+   × R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > rajada: 20 envios ao mesmo tempo num desafio novo → nenhum argon2, só 5 tentativas gastas 2774ms
+     → expected 200 to be +0 // Object.is equality
+   × R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > desafio ESGOTADO: o envio com cara de recuperação é recusado sem nenhum argon2 802ms
+     → expected 10 to be +0 // Object.is equality
+   × R3-2 — quem só tem a senha não tranca o dono fora do login > o código de recuperação CERTO entra depois de muitos erros de recuperação e com o código do aplicativo bloqueado 2318ms
+     → expected { kind: 'error', …(2) } to match object { kind: 'session', via: 'recovery' }
+(2 matching properties omitted from actual)
+   × R3-2 — quem só tem a senha não tranca o dono fora do login > erro de código de recuperação não soma no bloqueio do código do aplicativo (fica só na auditoria) 1662ms
+     → expected [ 5, 2026-10-17T04:14:00.000Z ] to deeply equal [ +0, null ]
+   × R3-2 — quem só tem a senha não tranca o dono fora do login > o banco guarda só o HMAC do código de recuperação (nunca o código; nada de argon2 para conferir) 286ms
+     → expected '$argon2id$v=19$m=19456,t=2,p=1$u6N0Z/…' to match /^[0-9a-f]{64}$/
+   × R3-3 — orçamento enviado: a chave do código vem do orçamento DO ITEM > mudar o preço do item de um orçamento ENVIADO mandando o quoteId de OUTRO orçamento (em análise) ou inexistente, sem código: recusado 268ms
+     → expected '' not to be '' // Object.is equality
+   × R3-4 — categoria não muda sem o código tirando o produto da loja > publicado → tirar da loja → mudar a categoria sem código: recusado 104ms
+     → expected '' to match /código/i
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > rajada: 20 envios ao mesmo tempo num desafio novo → nenhum argon2, só 5 tentativas gastas
+AssertionError: expected 200 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 200
+
+ ❯ tests/db/admin-2fa-review3.test.ts:85:31
+     83|     argon.verifyCalls = 0;
+     84|     const rs = await Promise.all(Array.from({ length: 20 }, () => comp…
+     85|     expect(argon.verifyCalls).toBe(0);
+       |                               ^
+     86|     expect(rs.every((r) => r.kind === "error")).toBe(true);
+     87|     expect(rs.filter((r) => r.kind === "error" && r.reason === "invali…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-1 — nenhum argon2 no 2º passo para código com cara de recuperação > desafio ESGOTADO: o envio com cara de recuperação é recusado sem nenhum argon2
+AssertionError: expected 10 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 10
+
+ ❯ tests/db/admin-2fa-review3.test.ts:98:31
+     96|     argon.verifyCalls = 0;
+     97|     expect(await completeAdminLogin(c.token, ERRADO, ctx, null, c.now)…
+     98|     expect(argon.verifyCalls).toBe(0);
+       |                               ^
+     99|   });
+    100| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-2 — quem só tem a senha não tranca o dono fora do login > o código de recuperação CERTO entra depois de muitos erros de recuperação e com o código do aplicativo bloqueado
+AssertionError: expected { kind: 'error', …(2) } to match object { kind: 'session', via: 'recovery' }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "kind": "session",
+-   "via": "recovery",
++   "kind": "error",
+  }
+
+ ❯ tests/db/admin-2fa-review3.test.ts:109:15
+    107|     const c = await challenge(p.email);
+    108|     const r = await completeAdminLogin(c.token, p.recoveryCodes[0], ct…
+    109|     expect(r).toMatchObject({ kind: "session", via: "recovery" });
+       |               ^
+    110|     expect(await db.adminRecoveryCode.count({ where: { userId: p.id, u…
+    111|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-2 — quem só tem a senha não tranca o dono fora do login > erro de código de recuperação não soma no bloqueio do código do aplicativo (fica só na auditoria)
+AssertionError: expected [ 5, 2026-10-17T04:14:00.000Z ] to deeply equal [ +0, null ]
+
+- Expected
++ Received
+
+  Array [
+-   0,
+-   null,
++   5,
++   2026-10-17T04:14:00.000Z,
+  ]
+
+ ❯ tests/db/admin-2fa-review3.test.ts:117:54
+    115|     for (let i = 0; i < 5; i++) { const c = await challenge(p.email); …
+    116|     const row = await db.user.findUniqueOrThrow({ where: { id: p.id } …
+    117|     expect([row.mfaFailedCount, row.mfaLockedUntil]).toEqual([0, null]…
+       |                                                      ^
+    118|     expect(await db.auditLog.count({ where: { action: "auth.mfa.recove…
+    119|     // e o código do aplicativo continua entrando
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-2 — quem só tem a senha não tranca o dono fora do login > o banco guarda só o HMAC do código de recuperação (nunca o código; nada de argon2 para conferir)
+AssertionError: expected '$argon2id$v=19$m=19456,t=2,p=1$u6N0Z/…' to match /^[0-9a-f]{64}$/
+
+- Expected: 
+/^[0-9a-f]{64}$/
+
++ Received: 
+"$argon2id$v=19$m=19456,t=2,p=1$u6N0Z/pFy/TUIqN5trJpGg$/BvvwsDeTPbJkP/ytK8zxelC0lIIAoxGJAHhOo6bRXg"
+
+ ❯ tests/db/admin-2fa-review3.test.ts:128:48
+    126|     const rows = await db.adminRecoveryCode.findMany({ where: { userId…
+    127|     expect(rows).toHaveLength(10);
+    128|     for (const r of rows) { expect(r.codeHash).toMatch(/^[0-9a-f]{64}$…
+       |                                                ^
+    129|   });
+    130| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-3 — orçamento enviado: a chave do código vem do orçamento DO ITEM > mudar o preço do item de um orçamento ENVIADO mandando o quoteId de OUTRO orçamento (em análise) ou inexistente, sem código: recusado
+AssertionError: expected '' not to be '' // Object.is equality
+ ❯ tests/db/admin-2fa-review3.test.ts:143:29
+    141|     for (const quoteId of [outro.quoteId, randomUUID()]) {
+    142|       const url = await run(O.updateItemAction(form({ quoteId, itemId:…
+    143|       expect(erro(url)).not.toBe("");
+       |                             ^
+    144|       expect((await db.quoteItem.findUniqueOrThrow({ where: { id: envi…
+    145|       const rem = await run(O.removeItemAction(form({ quoteId, itemId:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/db/admin-2fa-review3.test.ts > R3-4 — categoria não muda sem o código tirando o produto da loja > publicado → tirar da loja → mudar a categoria sem código: recusado
+AssertionError: expected '' to match /código/i
+
+- Expected: 
+/código/i
+
++ Received: 
+""
+
+ ❯ tests/db/admin-2fa-review3.test.ts:159:23
+    157|     expect(erro(await run(P.setStatusAction(form({ $id: pub.id, status…
+    158|     const url = await run(P.updateProductAction(form({ $id: pub.id, $t…
+    159|     expect(erro(url)).toMatch(/código/i);
+       |                       ^
+    160|     expect((await db.product.findUniqueOrThrow({ where: { id: pub.id }…
+    161|     expect(erro(await run(P.setStatusAction(form({ $id: pub.id, status…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed (7)
+   Start at  00:50:15
+   Duration  23.30s (transform 3.80s, setup 59ms, collect 8.47s, tests 12.37s, environment 0ms, prepare 1.56s)
+
+=== exit 1 tests/db/admin-2fa-review3.test.ts
+=== DONE

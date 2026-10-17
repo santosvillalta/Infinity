@@ -22,6 +22,8 @@ import { buildQuotePayload, composeMessage, newItem, REPAIR_HEADER } from "@/com
 const seen = async (id: string) => (await Q.quoteValuesFingerprintOf(id)) ?? undefined;
 
 const admin: SessionUser = { id: "00000000-0000-4000-8000-0000000005f1", email: "a@x", name: "a", roles: ["admin"], permissions: [...roles.admin] };
+/** 4ª revisão do #69 (B4-1): a tela já reautenticou — sem isto, orçamento ENVIADO não muda pelo serviço (falha fechada). */
+const REAUT = { beforeEdit: async () => {} };
 const sent: EmailMessage[] = [];
 let off100 = ""; let seq = 0;
 const ip = () => `198.51.100.${(seq++ % 250) + 1}`;
@@ -118,7 +120,7 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
     const acc = await sessao(email);
     const [resp, edit] = await Promise.allSettled([
       Q.respondToQuote({ quoteId: q.quoteId, accept: true, seenValues: await seen(q.quoteId) }, acc, { ip: ip() }),
-      Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 77_700 }, { expectedFrom: "sent" }),
+      Q.updateQuoteTerms(admin, q.quoteId, { shippingCents: 77_700 }, { expectedFrom: "sent", ...REAUT }),
     ]);
     const final = await db.quote.findUniqueOrThrow({ where: { id: q.quoteId }, select: { status: true, shippingCents: true } });
     // R-102: o cliente aprova o que VIU (frete 0). Ou a aprovação entra primeiro (aceito com o frete visto; a edição vira
@@ -138,9 +140,9 @@ describe("tela antiga do admin não altera em silêncio a decisão do cliente", 
 
 describe("tela antiga do admin — ordem forçada pelo banco", () => {
   for (const [nome, editar] of [
-    ["condições", (id: string) => Q.updateQuoteTerms(admin, id, { shippingCents: 55_500 }, { expectedFrom: "sent" })],
-    ["preço do item", (_id: string, item: string) => Q.updateQuoteItem(admin, item, { unitPriceCents: 1 }, { expectedFrom: "sent" })],
-    ["remover item", (_id: string, item: string) => Q.removeQuoteItem(admin, item, { expectedFrom: "sent" })],
+    ["condições", (id: string) => Q.updateQuoteTerms(admin, id, { shippingCents: 55_500 }, { expectedFrom: "sent", ...REAUT })],
+    ["preço do item", (_id: string, item: string) => Q.updateQuoteItem(admin, item, { unitPriceCents: 1 }, { expectedFrom: "sent", ...REAUT })],
+    ["remover item", (_id: string, item: string) => Q.removeQuoteItem(admin, item, { expectedFrom: "sent", ...REAUT })],
   ] as [string, (id: string, item: string) => Promise<unknown>][]) {
     it(`${nome}: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda`, async () => {
       const email = `trava.${nome.replace(/\W/g, "")}@exemplo.com`;

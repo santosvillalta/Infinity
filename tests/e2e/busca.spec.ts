@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /**
  * 24B.2.5 — busca inteligente (loja + painel). Alvo: prévia `_test` preparada por scripts/e2e/prepare-search.ts
@@ -140,10 +141,7 @@ test.describe("busca — painel", () => {
     const pageErrors: string[] = [];
     page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 200)));
     page.on("console", (m) => { if (m.type() === "error" && /cannot contain a nested|cannot be a child|Hydration/.test(m.text())) pageErrors.push(m.text().slice(0, 200)); });
-    await page.goto("/admin/login");
-    await page.getByLabel(/e-mail/i).fill(ADMIN.email); await page.getByLabel(/senha/i).fill(ADMIN.password);
-    await page.getByRole("button", { name: /entrar/i }).click();
-    await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+    await staffLogin(page, ADMIN);                              // B1: senha + código do aplicativo (admin de teste com 2FA)
     await page.goto("/admin/busca", { timeout: 120_000 });
     await expect(page.getByRole("heading", { name: "Busca inteligente" })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Possível alias: “cartao rx”/ })).toBeVisible();                           // J

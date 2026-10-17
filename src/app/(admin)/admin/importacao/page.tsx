@@ -27,7 +27,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     <Section title="Execuções">
       <table className="w-full text-sm"><thead><tr className="border-b text-left opacity-70"><th className="py-1">Arquivo</th><th>Quando</th><th>Linhas</th><th>Pedidos criados</th><th>Situação</th></tr></thead><tbody>
         {imports.map((i) => (<tr key={i.id} className="border-b border-black/5">
-          <td className="py-1.5"><Link href={`/admin/importacao/${i.id}`} className="underline">{i.fileName}</Link></td>
+          <td className="py-1.5"><Link href={`/admin/importacao/${i.id}`} className="ui-link">{i.fileName}</Link></td>
           <td className="text-xs">{i.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</td>
           <td>{i.rows}{i.counts?.errors ? <span className="ml-1 text-xs text-amber-700">({i.counts.errors} com erro)</span> : null}</td>
           <td>{i.orders}</td><td>{STATUS[i.status] ?? i.status}</td></tr>))}

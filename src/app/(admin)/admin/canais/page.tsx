@@ -27,14 +27,14 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
       <DataTable caption="Resultado por canal">
         <THead><TH>Canal</TH><TH>Faturamento</TH><TH>Pedidos</TH><TH>Unidades</TH><TH>Ticket médio</TH><TH>Tarifas e taxas</TH><TH>Frete (custo)</TH>{o.showCost && <TH>Lucro</TH>}{o.showCost && <TH>Margem</TH>}</THead>
         <TBody>{linhas.map(([k, m, p]) => (<TR key={k} className={k === "total" ? "font-semibold" : undefined}>
-          <TD label="Canal">{k === "total" ? "Total" : <Link className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300" href={`/admin/canais/${k}${qs(base)}`}>{CHANNEL_LABEL[k]}</Link>}</TD>
-          <TD label="Faturamento"><Link className="underline-offset-2 hover:underline" href={ind("faturamento", k)}>{formatBRL(m.revenueCents)}</Link><span className="block"><Delta cur={m.revenueCents} prev={p.revenueCents} /></span></TD>
-          <TD label="Pedidos"><Link className="underline-offset-2 hover:underline" href={ind("pedidos", k)}>{m.orders}</Link></TD>
-          <TD label="Unidades"><Link className="underline-offset-2 hover:underline" href={ind("itens", k)}>{m.units}</Link></TD>
-          <TD label="Ticket médio"><Link className="underline-offset-2 hover:underline" href={ind("ticket", k)}>{m.avgTicketCents == null ? "—" : formatBRL(m.avgTicketCents)}</Link></TD>
+          <TD label="Canal">{k === "total" ? "Total" : <Link className="ui-link" href={`/admin/canais/${k}${qs(base)}`}>{CHANNEL_LABEL[k]}</Link>}</TD>
+          <TD label="Faturamento"><Link className="ui-link" href={ind("faturamento", k)}>{formatBRL(m.revenueCents)}</Link><span className="block"><Delta cur={m.revenueCents} prev={p.revenueCents} /></span></TD>
+          <TD label="Pedidos"><Link className="ui-link" href={ind("pedidos", k)}>{m.orders}</Link></TD>
+          <TD label="Unidades"><Link className="ui-link" href={ind("itens", k)}>{m.units}</Link></TD>
+          <TD label="Ticket médio"><Link className="ui-link" href={ind("ticket", k)}>{m.avgTicketCents == null ? "—" : formatBRL(m.avgTicketCents)}</Link></TD>
           <TD label="Tarifas e taxas">{formatBRL(m.feesCents)}</TD>
           <TD label="Frete (custo)">{formatBRL(m.shippingCostCents)}</TD>
-          {o.showCost && <TD label="Lucro"><Link className="underline-offset-2 hover:underline" href={ind("lucro", k)}>{m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)}</Link></TD>}
+          {o.showCost && <TD label="Lucro"><Link className="ui-link" href={ind("lucro", k)}>{m.profitCents == null ? "indisponível" : formatBRL(m.profitCents)}</Link></TD>}
           {o.showCost && <TD label="Margem">{pct1(m.marginRatio)}</TD>}
         </TR>))}</TBody>
       </DataTable>

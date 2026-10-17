@@ -19,6 +19,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   // ---------------------------------------------------------------- entrar e sair
   "./signInAction": { fora: "Entrar no painel: a própria autenticação." },
   "./signOutAction": { fora: "Sair do painel: encerra só a sua sessão." },
+  "./verifyLoginCodeAction": { fora: "Entrar no painel: 2º passo (código do celular) da própria autenticação." },
   "trocar-senha/changePasswordAction": ["access.own_password"],
   // ---------------------------------------------------------------- pedido
   "pedidos/changeStatusAction": ["order.prepare", "order.ship", "order.deliver"],
@@ -49,16 +50,16 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   // revisão do #59 (B9): grava eventos e avança o envio/devolução — não é "só consulta" (usada no pedido e no pós-venda)
   "pos-venda/refreshTrackingAction": ["tracking.refresh"],
   // ---------------------------------------------------------------- orçamentos
-  "orcamentos/addItemAction": ["quote.edit"],
-  "orcamentos/updateItemAction": ["quote.edit"],
-  "orcamentos/removeItemAction": ["quote.edit"],
-  "orcamentos/termsAction": ["quote.edit", "quote.edit_accepted"],
+  "orcamentos/addItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/updateItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/removeItemAction": ["quote.edit", "quote.edit_sent"],
+  "orcamentos/termsAction": ["quote.edit", "quote.edit_accepted", "quote.edit_sent"],
   "orcamentos/statusAction": ["quote.start", "quote.send", "quote.send_offline", "quote.reject", "quote.expire", "quote.reopen", "quote.reject_accepted", "quote.expire_accepted"],
   "orcamentos/convertAction": ["quote.convert"],
   "link:orcamentos/avisar-whatsapp": ["quote.whatsapp"],
   // ---------------------------------------------------------------- catálogo, preço, estoque e custo
   "produtos/createProductAction": { fora: "Produto novo nasce como rascunho: não aparece na loja até ser publicado (com painel)." },
-  "produtos/updateProductAction": ["product.edit_live"],
+  "produtos/updateProductAction": ["product.edit_live", "product.category"],
   "produtos/setStatusAction": ["product.publish", "product.unpublish", "product.archive"],
   "produtos/quickProductAction": ["product.publish", "product.unpublish"],
   "produtos/addOfferAction": ["offer.add"],
@@ -111,6 +112,14 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "usuarios/setRolesAction": ["access.roles"],
   "usuarios/setActiveAction": ["access.deactivate", "access.reactivate"],
   "atendimento/codigos/unlockCodesAction": ["customer.unlock_codes"],
+  "usuarios/resetMfaAction": ["access.mfa_reset"],
+  "usuarios/revokeAllSessionsAction": ["access.revoke_all_sessions"],
+  // ---------------------------------------------------------------- a própria segurança (B1 — R-02)
+  "seguranca/confirmMfaAction": ["access.mfa_enroll"],
+  "seguranca/startMfaChangeAction": ["access.mfa_change"],
+  "seguranca/regenerateRecoveryCodesAction": ["access.recovery_regenerate"],
+  "seguranca/revokeSessionAction": ["access.session_revoke"],
+  "seguranca/revokeOtherSessionsAction": ["access.session_revoke"],
   // ---------------------------------------------------------------- atendimento
   "atendimento/staffReplyAction": ["support.reply"],
   "atendimento/internalNoteAction": INTERNO,

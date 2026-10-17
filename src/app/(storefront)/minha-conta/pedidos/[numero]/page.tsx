@@ -61,10 +61,10 @@ export default async function AccountOrderDetail({ params }: { params: Promise<{
       <Link href={`/pedido/${o.id}`} className="st-btn st-btn-primary min-h-11">Ver e pagar</Link></div>}
     {o.returns[0] && !o.returns[0].cancelled && <div className="flex items-start gap-2 rounded-2xl border border-st-line-strong bg-st-soft p-4 text-sm" data-testid="devolucao-destaque">
       <ClipboardList className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <p><b>{o.returns[0].label}.</b> {o.returns[0].status === "authorized" && !o.returns[0].shipment ? "O próximo passo depende de você: enviar o produto de volta." : o.returns[0].hint} <a href="#pos-venda" className="underline underline-offset-4">Ver devolução</a></p></div>}
+      <p><b>{o.returns[0].label}.</b> {o.returns[0].status === "authorized" && !o.returns[0].shipment ? "O próximo passo depende de você: enviar o produto de volta." : o.returns[0].hint} <a href="#pos-venda" className="ui-link">Ver devolução</a></p></div>}
     {activeReq && !o.returns[0] && <div className="flex items-start gap-2 rounded-2xl border border-st-line-strong bg-st-soft p-4 text-sm">
       <ClipboardList className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <p><b>{activeReq.typeLabel}: {activeReq.statusLabel.toLowerCase()}.</b> {activeReq.statusHint} <a href="#pos-venda" className="underline underline-offset-4">Ver solicitação</a></p></div>}
+      <p><b>{activeReq.typeLabel}: {activeReq.statusLabel.toLowerCase()}.</b> {activeReq.statusHint} <a href="#pos-venda" className="ui-link">Ver solicitação</a></p></div>}
 
     {/* ===== andamento ===== */}
     <section aria-labelledby="andamento-t" className={card}>

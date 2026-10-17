@@ -258,6 +258,9 @@ export async function setBundleItems(user: Actor, bundleId: string, rawItems: un
   const components = await db.product.findMany({ where: { id: { in: items.map((i) => i.componentProductId) }, kind: "simple", deletedAt: null }, select: { id: true } });
   if (components.length !== new Set(items.map((i) => i.componentProductId)).size) throw new ValidationError("Componente inválido (inexistente ou é outro bundle)");
   await db.$transaction(async (tx) => {
+    // revisão do PR #78 (B-1n): trava o KIT antes de mexer na composição — assim TODA gravação (inclusive esvaziar, que não insere
+    // nada e não esperava a trava) espera a compra/conversão que travou o kit, e a compra nunca vê a composição mudar no meio
+    await tx.$queryRaw`SELECT id FROM products WHERE id = ${bundleId}::uuid FOR UPDATE`;
     const before = await tx.bundleItem.findMany({ where: { bundleProductId: bundleId } });
     await tx.bundleItem.deleteMany({ where: { bundleProductId: bundleId } });
     await tx.bundleItem.createMany({ data: items.map((i) => ({ bundleProductId: bundleId, componentProductId: i.componentProductId, quantity: i.quantity })) });

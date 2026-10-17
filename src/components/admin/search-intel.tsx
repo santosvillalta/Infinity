@@ -54,4 +54,4 @@ export function MiniBars({ rows }: { rows: { label: string; value: number; extra
 }
 
 export const TermLink = ({ q, periodo }: { q: string; periodo?: string }) => (
-  <Link className="underline underline-offset-2 [overflow-wrap:anywhere]" href={`/admin/busca/termo?q=${encodeURIComponent(q)}${periodo && periodo !== "30d" ? `&periodo=${periodo}` : ""}`}>“{q}”</Link>);
+  <Link className="ui-link [overflow-wrap:anywhere]" href={`/admin/busca/termo?q=${encodeURIComponent(q)}${periodo && periodo !== "30d" ? `&periodo=${periodo}` : ""}`}>“{q}”</Link>);

@@ -37,7 +37,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Pr
       <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">Site Infinity</option><option value="mercado_livre">Mercado Livre</option></select></label>
       <label><span className="block text-slate-500">Tipo</span><select name="tipo" defaultValue={f.tipo ?? ""} className={sel}><option value="">Todos</option>{r.types.map((t) => <option key={t} value={t}>{INSIGHT_TYPE_LABEL[t]}</option>)}</select></label>
       <button type="submit" className="h-8 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700">Filtrar</button>
-      {produto && <Link className="self-center underline" href={`/admin/atencao${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}
+      {produto && <Link className="ui-link self-center" href={`/admin/atencao${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}
     </form>
     <section aria-label="Itens por prioridade" className="mb-4 grid gap-3 sm:grid-cols-3">
       {([["alta", "Prioridade alta"], ["media", "Prioridade média"], ["baixa", "Prioridade baixa"]] as const).map(([k, l]) => (
@@ -48,6 +48,6 @@ export default async function AttentionPage({ searchParams }: { searchParams: Pr
       ? <EmptyState title="Nada pedindo atenção neste recorte" description="Sem evidência suficiente para destacar algo. Veja também a seção “Dados insuficientes” em Insights." />
       : <div className="grid gap-3 lg:grid-cols-2">{r.items.map((i) => <AttentionCard key={i.id} item={i}
           actions={canWrite ? <AttentionActions attentionId={i.id} state={i.state} version={i.tracking?.version} newEvidence={!!i.tracking?.newEvidenceAt} back={`/admin/atencao${qs(keep)}`} action={changeStateAction} /> : undefined} />)}</div>}
-    <Card className="mt-6 p-3 text-xs text-slate-500">Prioridade = impacto + urgência, ajustada pelo esforço; confiança baixa nunca passa de média. Calculada no servidor, sem IA. <Link className="underline" href={`/admin/insights${qs(keep)}`}>Ver todos os insights</Link>.</Card>
+    <Card className="mt-6 p-3 text-xs text-slate-500">Prioridade = impacto + urgência, ajustada pelo esforço; confiança baixa nunca passa de média. Calculada no servidor, sem IA. <Link className="ui-link" href={`/admin/insights${qs(keep)}`}>Ver todos os insights</Link>.</Card>
   </div>);
 }

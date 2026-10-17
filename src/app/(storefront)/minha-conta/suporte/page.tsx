@@ -54,8 +54,8 @@ export default async function SupportList({ searchParams }: { searchParams: Prom
         </Link></li>))}</ul>}
 
     {r.pages > 1 && <nav aria-label="Páginas" className="flex items-center gap-3 text-sm">
-      {r.page > 1 && <Link className="st-btn min-h-11 underline" href={`/minha-conta/suporte?pagina=${r.page - 1}`}>Anterior</Link>}
+      {r.page > 1 && <Link className="st-btn min-h-11" href={`/minha-conta/suporte?pagina=${r.page - 1}`}>Anterior</Link>}
       <span>Página {r.page} de {r.pages}</span>
-      {r.page < r.pages && <Link className="st-btn min-h-11 underline" href={`/minha-conta/suporte?pagina=${r.page + 1}`}>Próxima</Link>}</nav>}
+      {r.page < r.pages && <Link className="st-btn min-h-11" href={`/minha-conta/suporte?pagina=${r.page + 1}`}>Próxima</Link>}</nav>}
   </div>);
 }

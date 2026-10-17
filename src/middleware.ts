@@ -1,9 +1,8 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/lib/auth.config";
-import { permissionForAdminPath } from "@config/admin-menu";
 import { adminRouteDecision } from "@/modules/auth/admin-route-guard";
-import { loadSessionUser } from "@/modules/auth/session-user";
+import { resolveAdminSession } from "@/modules/auth/admin-sessions.service";
 
 const { auth } = NextAuth(authConfig);
 
@@ -14,16 +13,21 @@ const { auth } = NextAuth(authConfig);
  * Correção 26A (RBAC): as permissões vêm do BANCO (`loadSessionUser`, a MESMA fonte do menu, das páginas e dos
  * serviços), não de um snapshot gravado no JWT no login. Antes, uma sessão emitida antes de uma permissão nova
  * (ex.: `support.*` da Etapa 26) via o item no menu e era barrada aqui por até 8 h. Por isso o runtime Node.
+ *
+ * B1 (R-02, R-125): toda rota protegida confere a SESSÃO DO SERVIDOR (`resolveAdminSession`). Cookie do Auth.js presente mas
+ * sessão vencida/revogada/sem `sid` → login (com aviso de sessão encerrada), nunca o painel.
  */
 export default auth(async (req) => {
   const { pathname } = req.nextUrl;
-  const u = req.auth?.user as { id?: string; issuedAt?: number } | undefined;
-  // só consulta o banco quando a rota exige permissão; desativado/sessão invalidada → null → sem permissão
-  const fresh = u?.id && permissionForAdminPath(pathname) ? await loadSessionUser(u.id, u.issuedAt ?? null) : null;
-  const decision = adminRouteDecision(pathname, !!req.auth, fresh);
+  const u = req.auth?.user as { id?: string; sessionId?: string } | undefined;
+  const isPublic = adminRouteDecision(pathname, false, null) === "public";
+  // sessão do servidor em toda rota protegida: desativado, revogada, vencida ou sem `sid` → null → login
+  const fresh = u?.id && !isPublic ? await resolveAdminSession(u.id, u.sessionId ?? null) : null;
+  const decision = adminRouteDecision(pathname, !!fresh, fresh);
   if (decision === "login") {
     const url = new URL("/admin/login", req.nextUrl.origin);
     url.searchParams.set("callbackUrl", pathname);
+    if (req.auth) url.searchParams.set("sessao", "encerrada");
     return NextResponse.redirect(url);
   }
   if (decision === "forbidden") {

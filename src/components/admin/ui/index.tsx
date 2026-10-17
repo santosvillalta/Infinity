@@ -90,7 +90,7 @@ export function PageHeader({ title, description, breadcrumbs, actions, meta }: {
           <ol className="flex flex-wrap items-center gap-1">
             {breadcrumbs.map((b, i) => (
               <li key={`${b.label}-${i}`} className="flex items-center gap-1">
-                {b.href ? <Link href={b.href} className="hover:text-ad-ink hover:underline">{b.label}</Link> : <span aria-current="page">{b.label}</span>}
+                {b.href ? <Link href={b.href} className="ui-link">{b.label}</Link> : <span aria-current="page">{b.label}</span>}
                 {i < breadcrumbs.length - 1 && <span aria-hidden="true">›</span>}
               </li>
             ))}

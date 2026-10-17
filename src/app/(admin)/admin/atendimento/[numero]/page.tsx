@@ -86,7 +86,7 @@ export default async function SupportCaseAdmin({ params, searchParams }: { param
         {c.origin === "staff" ? null : c.intentLabel ? <Badge>{c.intentLabel}</Badge> : <span className="text-xs text-ad-muted">Tipo não informado (conversa anterior à 26A)</span>}
         <span className="text-sm text-ad-muted">· {c.assignee ? `Responsável: ${c.assignee.name}` : "Sem responsável"}</span>
         {waiting && <span className="text-sm font-medium">· aguardando a equipe {waiting}</span>}
-        <AutoRefresh marker={c.messages.filter((m) => m.author === "customer").at(-1)?.id ?? "-"} message="O cliente escreveu uma nova mensagem" className="text-ad-info" />
+        <AutoRefresh stopWhenIdle marker={c.messages.filter((m) => m.author === "customer").at(-1)?.id ?? "-"} message="O cliente escreveu uma nova mensagem" className="text-ad-info" />
       </>} />
     <PageFeedback sp={sp} />
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">

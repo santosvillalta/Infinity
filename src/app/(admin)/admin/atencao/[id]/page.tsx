@@ -43,9 +43,9 @@ export default async function AttentionDetailPage({ params, searchParams }: { pa
         {c.evidence.map((e, k) => (<div key={k}><dt className="text-xs text-slate-500">{e.label} <span className="text-slate-400">· {e.from}</span></dt><dd className="font-medium tabular-nums">{e.value}{e.previous != null && <span className="font-normal text-slate-500"> (antes: {e.previous})</span>}</dd></div>))}
       </dl>
       <p className="mt-3 text-sm"><span className="font-medium">Próxima ação sugerida:</span> {c.nextAction}</p>
-      <p className="mt-2 text-sm"><Link className="text-sky-800 underline dark:text-sky-300" href={c.href}>Ver os dados</Link>
-        {(c.product ?? d.product) && <> · <Link className="text-sky-800 underline dark:text-sky-300" href={`/admin/produtos/${(c.product ?? d.product)!.id}?aba=desempenho`}>Desempenho do produto</Link>
-          · <Link className="text-sky-800 underline dark:text-sky-300" href={`/admin/produtos/${(c.product ?? d.product)!.id}?aba=estoque`}>Estoque</Link></>}</p>
+      <p className="mt-2 text-sm"><Link className="ui-link" href={c.href}>Ver os dados</Link>
+        {(c.product ?? d.product) && <> · <Link className="ui-link" href={`/admin/produtos/${(c.product ?? d.product)!.id}?aba=desempenho`}>Desempenho do produto</Link>
+          · <Link className="ui-link" href={`/admin/produtos/${(c.product ?? d.product)!.id}?aba=estoque`}>Estoque</Link></>}</p>
     </Section>}
 
     {c && c.insights.length > 1 && <Section title="Sinais agrupados"><ul className="ml-5 list-disc text-sm">{c.insights.map((i) => <li key={i.id}>{i.title}</li>)}</ul></Section>}
@@ -55,7 +55,7 @@ export default async function AttentionDetailPage({ params, searchParams }: { pa
         {c.ai.status === "stale" && <p className="text-xs text-amber-800 dark:text-amber-300">Os números mudaram desde esta análise.</p>}
         <p>{c.ai.interpretation.summary}</p><p className="mt-2 text-slate-700 dark:text-slate-300">{c.ai.interpretation.interpretation}</p>
         <ol className="ml-5 mt-2 list-decimal">{c.ai.interpretation.recommended_actions.map((a, k) => <li key={k}><span className="text-xs text-slate-500">{ACTION_LABEL[a.category]}:</span> {a.text}</li>)}</ol>
-      </div> : <p className="text-sm text-slate-500">Nenhuma análise gerada. Gere em <Link className="underline" href="/admin/insights">Insights</Link> (se a IA estiver configurada).</p>}
+      </div> : <p className="text-sm text-slate-500">Nenhuma análise gerada. Gere em <Link className="ui-link" href="/admin/insights">Insights</Link> (se a IA estiver configurada).</p>}
     </Section>
 
     <Section title="Acompanhamento" description="“Resolvido” = você considera tratado; não significa que os números melhoraram. Se o problema reaparecer com nova evidência, o item volta.">
