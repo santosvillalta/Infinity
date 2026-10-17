@@ -39,7 +39,7 @@ export default async function AccountHome() {
     {ov.activeOrders.length > 0 && <section aria-labelledby="andamento-t">
       <h2 id="andamento-t" className="mb-3 text-lg font-semibold">{ov.activeOrders.length === 1 ? "Pedido em andamento" : "Pedidos em andamento"}</h2>
       <div className="grid gap-4 xl:grid-cols-2">{ov.activeOrders.map((o) => <OrderCard key={o.number} o={o} />)}</div>
-      {ov.hasMoreActive && <Link href="/minha-conta/pedidos" className="mt-3 inline-flex min-h-10 items-center text-sm font-medium underline">Ver todos os pedidos em andamento</Link>}
+      {ov.hasMoreActive && <Link href="/minha-conta/pedidos" className="ui-link mt-3 inline-flex min-h-10 items-center text-sm">Ver todos os pedidos em andamento</Link>}
     </section>}
 
     {last && <section aria-labelledby="ultimo-t">
@@ -62,7 +62,7 @@ export default async function AccountHome() {
             <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-st-soft"><Icon className="h-5 w-5" /></span>
             <span><span className="block font-medium">{label}</span><span className="block text-sm text-st-muted">{text}</span></span></Link></li>))}
       </ul>
-      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-medium underline"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
+      {contact.whatsappUrl && <a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link mt-3 inline-flex min-h-10 items-center gap-2 text-sm"><MessageCircle className="h-4 w-4" aria-hidden />Falar no WhatsApp</a>}
     </section>
   </div>);
 }

@@ -34,16 +34,16 @@ export default async function InstitutionalPage({ params }: { params: Promise<{ 
         <ul className="grid gap-3">
           <li className="rounded-xl border border-st-line p-4"><p className="font-medium">Já é cliente?</p>
             <p className="mt-1 text-st-muted">Entre na sua conta para abrir e acompanhar um atendimento sobre pedidos, entregas e devoluções — com histórico e aviso por e-mail.</p>
-            <Link href="/minha-conta/suporte" className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">Ir para o atendimento da minha conta</Link></li>
+            <Link href="/minha-conta/suporte" className="ui-link mt-2 inline-flex min-h-11 items-center">Ir para o atendimento da minha conta</Link></li>
           <li className="rounded-xl border border-st-line p-4"><p className="font-medium">Manutenção de painel?</p>
             <p className="mt-1 text-st-muted">Descreva os sintomas e envie fotos pelo fluxo de manutenção.</p>
-            <Link href="/manutencao" className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4">Solicitar avaliação</Link></li>
+            <Link href="/manutencao" className="ui-link mt-2 inline-flex min-h-11 items-center">Solicitar avaliação</Link></li>
         </ul>
         <div className="space-y-2">
           <p className="font-medium">Assunto geral</p>
           <p>Fale com a {contact.name} sobre produtos, quantidades e orçamentos.</p>
-          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="underline">WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
-          {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="underline">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
+          {contact.whatsappUrl ? <p><a href={contact.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link">WhatsApp</a></p> : <p className="opacity-70">Canal de WhatsApp em configuração.</p>}
+          {contact.email ? <p>E-mail: <a href={`mailto:${contact.email}`} className="ui-link">{contact.email}</a></p> : <p className="opacity-70">E-mail de contato em configuração.</p>}
         </div>
         {/* nota fiscal SOB PEDIDO (MEI; @/lib/fiscal-notice): aqui os canais são os da própria página */}
         <div className="space-y-2" data-testid="aviso-nota-fiscal">

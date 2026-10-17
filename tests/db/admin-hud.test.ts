@@ -51,7 +51,7 @@ describe("Etapa 23A — navegação", () => {
     expect(itens.map((i) => i.href)).toContain("/admin/status");
     expect(itens.map((i) => i.href)).not.toContain("/admin/clientes");   // ainda não construída
     expect(itens.map((i) => i.href)).toEqual(expect.arrayContaining(["/admin/usuarios", "/admin/empresa", "/admin/politicas"])); // 23B
-    expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Catálogo", "Operação", "Financeiro", "Inteligência", "Canais", "Administração"]); // 26A.1: "Análise" → "Inteligência"
+    expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]); // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
   });
 
   it("cada papel vê só o que pode: estoque não enxerga financeiro nem canais", () => {

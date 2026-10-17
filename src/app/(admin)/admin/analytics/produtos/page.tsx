@@ -35,14 +35,14 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <DataTable caption="Comparação entre produtos">
         <THead><TH>Produto</TH><TH>Sessões que viram</TH><TH>Carrinho</TH><TH>Conversão</TH><TH>Abandono</TH><TH>Vendidos</TH><TH>Receita</TH>{canCost && <TH>Lucro</TH>}<TH>Estoque</TH></THead>
         <TBody>{r.rows.map((p) => (<TR key={p.productId}>
-          <TD label="Produto"><Link className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300" href={`/admin/produtos/${p.productId}?aba=desempenho${qs({ periodo: f.periodo, de: f.de, ate: f.ate }).replace("?", "&")}`}>{p.name}</Link>
+          <TD label="Produto"><Link className="ui-link" href={`/admin/produtos/${p.productId}?aba=desempenho${qs({ periodo: f.periodo, de: f.de, ate: f.ate }).replace("?", "&")}`}>{p.name}</Link>
             {p.lowSample && <Badge tone="neutral" title={`Menos de ${MIN_SAMPLE} sessões`}>amostra pequena</Badge>}</TD>
-          <TD label="Sessões que viram"><Link className="underline-offset-2 hover:underline" href={`/admin/analytics${qs({ ...f, produto: p.productId })}`}>{p.viewSessions}</Link> <span className="text-xs text-slate-500">({p.views} visualiz.)</span></TD>
+          <TD label="Sessões que viram"><Link className="ui-link" href={`/admin/analytics${qs({ ...f, produto: p.productId })}`}>{p.viewSessions}</Link> <span className="text-xs text-slate-500">({p.views} visualiz.)</span></TD>
           <TD label="Carrinho">{p.cartSessions} <span className="text-xs text-slate-500">{pct1(p.cartRate)}</span></TD>
           <TD label="Conversão">{pct1(p.conversion)}</TD>
           <TD label="Abandono">{pct1(p.abandonment)}</TD>
-          <TD label="Vendidos"><Link className="underline-offset-2 hover:underline" href={`/admin/indicadores/itens${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{p.unitsSold}</Link></TD>
-          <TD label="Receita"><Link className="underline-offset-2 hover:underline" href={`/admin/indicadores/faturamento${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{formatBRL(p.revenueCents)}</Link></TD>
+          <TD label="Vendidos"><Link className="ui-link" href={`/admin/indicadores/itens${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{p.unitsSold}</Link></TD>
+          <TD label="Receita"><Link className="ui-link" href={`/admin/indicadores/faturamento${qs({ periodo: f.periodo, de: f.de, ate: f.ate, produto: p.productId })}`}>{formatBRL(p.revenueCents)}</Link></TD>
           {canCost && <TD label="Lucro">{p.profitCents == null ? <span className="text-xs text-slate-500">indisponível</span> : formatBRL(p.profitCents)}</TD>}
           <TD label="Estoque">{p.available}{p.daysOfCover != null && <span className="block text-xs text-slate-500">≈ {p.daysOfCover} dia(s) no ritmo atual</span>}</TD>
         </TR>))}</TBody>

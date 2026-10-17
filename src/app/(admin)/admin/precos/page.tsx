@@ -59,6 +59,6 @@ export default async function PricesPage({ searchParams }: { searchParams: Promi
                   {diff < 0 ? "▼" : "▲"} site {Math.abs(diff * 100).toFixed(0)}% {diff < 0 ? "mais barato" : "mais caro"}</span>}</span>}</TD>
               <TD label="Ação" className="md:text-right"><ButtonLink href={`/admin/precos/${o.id}`} size="sm" variant={price ? "secondary" : "primary"} aria-label={`${price ? "Alterar" : "Definir"} preço de ${o.product.name} (${o.label})`}>{price ? "Alterar" : "Definir preço"}</ButtonLink></TD>
             </TR>); })}</TBody></DataTable></div>}
-    <p className="mt-3 text-xs text-ad-muted">O preço do Mercado Livre é só referência — nunca é copiado automaticamente. Anúncios e site têm preços independentes. <Link href="/admin/promocoes" className="underline">Promoções</Link> ficam na central própria.</p>
+    <p className="mt-3 text-xs text-ad-muted">O preço do Mercado Livre é só referência — nunca é copiado automaticamente. Anúncios e site têm preços independentes. <Link href="/admin/promocoes" className="ui-link">Promoções</Link> ficam na central própria.</p>
   </div>);
 }
