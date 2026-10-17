@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { productRevenueSql } from "@/modules/finance/product-revenue";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { periodInput, resolveRange, previousRange, type Range } from "@/modules/insights/insights.service";
@@ -137,7 +138,7 @@ export async function getStepBreakdown(user: SessionUser, stepRaw: string, raw: 
 export async function moneyByProduct(r: Range, productIds?: string[] | null, canal?: string) {
   const rows = await db.$queryRaw<{ product_id: string; units: bigint; base_units: bigint; orders: bigint; revenue: bigint; cost: bigint | null; missing: bigint; fees: bigint; tax: bigint }[]>`
     SELECT product_id, SUM(quantity) AS units, SUM(base_units) AS base_units, COUNT(DISTINCT order_ref) AS orders,
-           SUM(items_revenue_cents - discount_cents - refunded_cents) AS revenue, SUM(cost_cents) AS cost,
+           SUM(${productRevenueSql()}) AS revenue, SUM(cost_cents) AS cost,
            COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing, SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(tax_cents) AS tax
     FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
       ${canal && canal !== "all" ? Prisma.sql`AND channel_code = ${canal}` : Prisma.empty}

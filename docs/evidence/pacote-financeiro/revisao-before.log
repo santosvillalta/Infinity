@@ -182,10 +182,10 @@ Invalid `prisma.stockReservation.create()` invocation:
 
 Error occurred during query execution:
 ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque insuficiente para o produto ce636539-b201-437b-8444-005f87e807b4: disponível 0, solicitado 1", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
- ❯ Wn.handleRequestError ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
- ❯ Wn.handleAndLogRequestError ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
- ❯ Wn.request ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
- ❯ a ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
+ ❯ Wn.handleRequestError <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13
+ ❯ Wn.handleAndLogRequestError <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12
+ ❯ Wn.request <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12
+ ❯ a <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24
  ❯ db.$transaction.isolationLevel src/modules/checkout/checkout.service.ts:417:7
     415|       const p = quote.items.find((i) => i.offer!.productId === product…
     416|       if (quantity > stock.available && !p.allowBackorder) throw new I…
@@ -193,7 +193,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
        |       ^
     418|     }
     419| 
- ❯ Proxy._transactionWithCallback ../infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/elated-cannon-256306/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
+ ❯ Proxy._transactionWithCallback <repo>/node_modules/.pnpm/@prisma+client@6.19.3_prisma@6.19.3_typescript@5.9.3__typescript@5.9.3/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:722:18
  ❯ Module.placeOrderFromQuote src/modules/checkout/checkout.service.ts:346:15
  ❯ tests/db/finance-net-revenue.test.ts:272:15
 

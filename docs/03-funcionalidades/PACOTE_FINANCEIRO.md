@@ -199,4 +199,8 @@ continua no total da loja, do canal e da série. **Rollback:** como no §5 (reve
 | **B-n3** associação legada (observação aprovada cujo id está em `legacy_provider_refund_id`) deixa o pedido "estimado" para sempre | Lado conservador e correto (a exposição do R-38 conta a observação; a saída não). Registrado no R-131 (item do "estimado"). |
 | B-n2 | Imposto 0 em todos os testes e o ramo "todas as linhas a R$ 0" sem teste: risco baixo (mesma fórmula e mesmos pesos); registrado no R-133. |
 | B-n4 | `pay_id` nulo com pagamentos aprovados todos excluídos por exceção: a view diz "exato, estorno 0" e a barreira do R-38 diz `ambiguous_payment`. Anterior ao pacote; registrado no R-130 (mexer na migration de novo pediria outro ensaio de rollback). |
-| B-n6 | O `rollback.log` passa a citar o SHA e o hash (SHA-256) da migration ensaiada. |
+| B-n6 | O `rollback.log` passa a citar o commit da migration ensaiada (`b4bfc1d`) e o hash do blob git dela (`e54a26c…`, o mesmo texto no head do PR: a migration não mudou depois do ensaio). |
+
+**Evidência.** O teste do M1 (`finance-net-revenue`, "M1 (2ª revisão)") falha em `0fb95b2` (`revisao2-before.log`: o indicador
+filtrado dava 7475 = itens + frete; o card do produto, 4975) e passa depois (`revisao2-after.log`, com as suítes de Financeiro,
+Análises, Insights, IA e kit). Fragmento único: `src/modules/finance/product-revenue.ts` (`productRevenueSql`).

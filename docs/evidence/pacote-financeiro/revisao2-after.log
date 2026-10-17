@@ -1,0 +1,1123 @@
+# 2ª revisão do PR #77 (doc §10) — DEPOIS, no commit da correção (sobre 43a42e2): com filtro de produto/categoria, o indicador usa a receita do produto (productRevenueSql): card do produto = indicador = detalhe = moneyByProduct (4975); 23 suítes afetadas, cada uma sozinha, no banco _test
+=== tests/db/finance-net-revenue.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/finance-net-revenue.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00)
+[e-mail:dev] para=pf.frete@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento
+[e-mail:dev] para=pf.cupom@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando
+[e-mail:dev] para=pf.estorno@exemplo.com assunto=Pedido 3 estornado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem
+[e-mail:dev] para=pf.desconhecido@exemplo.com assunto=Pedido 4: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento
+[e-mail:dev] para=pf.adicional@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado')
+[e-mail:dev] para=pf.legado@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pedido 7 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133)
+[e-mail:dev] para=pf.rateio@exemplo.com assunto=Pagamento do pedido 7 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado
+[e-mail:dev] para=pf.semfrete@exemplo.com assunto=Pagamento do pedido 8 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit@exemplo.com assunto=Pagamento do pedido 9 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit.semcusto@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero)
+[e-mail:dev] para=pf.kit.semcusto@exemplo.com assunto=Pagamento do pedido 10 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma
+[e-mail:dev] para=pf.kit.orcamento@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit
+[e-mail:dev] para=pf.kit.componentes@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/finance-net-revenue.test.ts > R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit
+[e-mail:dev] para=pf.kit.componentes@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido
+[e-mail:dev] para=pf.rateio3@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido
+[e-mail:dev] para=pf.rateio3@exemplo.com assunto=Pagamento do pedido 13 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01)
+[e-mail:dev] para=pf.rateio7@exemplo.com assunto=Pedido 14 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01)
+[e-mail:dev] para=pf.rateio7@exemplo.com assunto=Pagamento do pedido 14 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pagamento do pedido 15 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15: reembolso iniciado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15: reembolso concluído
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido
+[e-mail:dev] para=pf.rateio10@exemplo.com assunto=Pedido 15 estornado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado'
+[e-mail:dev] para=pf.unrecognized@exemplo.com assunto=Pedido 16 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado'
+[e-mail:dev] para=pf.unrecognized@exemplo.com assunto=Pagamento do pedido 16 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato
+[e-mail:dev] para=pf.mp.aprovado@exemplo.com assunto=Pedido 17 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato
+[e-mail:dev] para=pf.mp.aprovado@exemplo.com assunto=Pagamento do pedido 17 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado
+[e-mail:dev] para=pf.porproduto@exemplo.com assunto=Pedido 18 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado
+[e-mail:dev] para=pf.porproduto@exemplo.com assunto=Pagamento do pedido 18 aprovado
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete
+[e-mail:dev] para=pf.m1@exemplo.com assunto=Pedido 19 recebido
+
+stdout | tests/db/finance-net-revenue.test.ts > revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete
+[e-mail:dev] para=pf.m1@exemplo.com assunto=Pagamento do pedido 19 aprovado
+
+ ✓ tests/db/finance-net-revenue.test.ts (20 tests) 21906ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > frete cobrado entra no faturamento e no lucro (1 pacote R$ 49,75 + frete R$ 25,00; custo de frete R$ 18,00) 730ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > cupom (desconto do pedido) reduz o faturamento 654ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno parcial CONFIRMADO reduz o faturamento; a taxa do meio de pagamento continua contando 834ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > estorno com resultado DESCONHECIDO não abate (nunca por suposição) e deixa o lucro 'estimado' com a contagem 683ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > devolver a COBRANÇA ADICIONAL (não é o pagamento que liquidou o pedido) não reduz o faturamento 567ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > legado sem identidade com DOIS pagamentos candidatos: nada é abatido e o pedido fica marcado ('estimado') 591ms
+   ✓ R-130 — o faturamento do site inclui o frete cobrado e abate desconto e estorno confirmado > rateio exato: as linhas somam EXATAMENTE o frete cobrado e o pago (2 linhas, sem 'sobra R$ 0,01' — causa do R-133) 794ms
+   ✓ R-131 — custo de frete ausente: lucro 'estimado' com a contagem > pedido pago sem custo de frete registrado → lucro calculado, mas estimado; custo 0 informado → não é estimado 587ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > site: kit com componentes com custo grava a soma; kit com componente sem custo grava NULL (nunca zero) 1419ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > orçamento: o pedido do orçamento com kit grava a soma 512ms
+   ✓ R-129 — venda de kit grava o custo (soma dos componentes) > R-135 (corrigido no PR #78): orçamento com kit de estoque PELAS PEÇAS vira pedido, reserva as peças e grava o custo do kit 513ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 3 linhas (R$ 49,75 + R$ 350,00 + R$ 600,00) com frete de R$ 25,00, taxa R$ 2,99, frete pago R$ 25,01: cada coluna soma EXATAMENTE o do pedido 1102ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 7 linhas iguais de R$ 10,00 + cupom de R$ 10,00: o desconto das linhas soma EXATAMENTE R$ 10,00 (não R$ 10,01) 2310ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A1: 10 linhas + estorno parcial confirmado de R$ 29,99: cada coluna soma exatamente o do pedido 2742ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A3: estorno OBSERVADO no Mercado Pago com situação 'unrecognized' → não abate e o lucro fica 'estimado' 423ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > B5: estorno APROVADO só no Mercado Pago, no pagamento que liquidou → abate e o lucro é exato 487ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > A2: por produto vale a receita dos ITENS (sem o frete): preço por unidade e margem não mudam com o frete cobrado 426ms
+   ✓ revisão do PR #77 — rateio exato de verdade, por produto sem o frete, estorno não reconhecido > M1 (2ª revisão): com filtro de PRODUTO, o indicador (card e detalhe) = o card do produto = moneyByProduct — itens, sem frete 454ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  07:26:10
+   Duration  27.97s (transform 1.58s, setup 46ms, collect 5.49s, tests 21.91s, environment 0ms, prepare 203ms)
+
+=== exit 0 tests/db/finance-net-revenue.test.ts
+=== tests/db/finance.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/finance.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/finance.test.ts > Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais
+[e-mail:dev] para=sitevenda@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/finance.test.ts > Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais
+[e-mail:dev] para=sitevenda@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+ ✓ tests/db/finance.test.ts (10 tests) 3887ms
+   ✓ Etapa 17 — financeiro > venda do site entra na mesma visão: pedido pago aparece nos KPIs e na comparação de canais 486ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:26:39
+   Duration  7.95s (transform 944ms, setup 39ms, collect 3.44s, tests 3.89s, environment 0ms, prepare 226ms)
+
+=== exit 0 tests/db/finance.test.ts
+=== tests/db/finance-ui-reads.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/finance-ui-reads.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis
+[e-mail:dev] para=frete.pago@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis
+[e-mail:dev] para=frete.pago@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis
+[e-mail:dev] para=frete.aberto@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.sem.exp@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.sem.exp@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.nulo@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.nulo@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.zero@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.zero@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.duas@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/finance-ui-reads.test.ts > frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados
+[e-mail:dev] para=frete.duas@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+ ✓ tests/db/finance-ui-reads.test.ts (15 tests) 7614ms
+   ✓ frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > soma o frete dos pedidos PAGOS do site; pedido aguardando pagamento não entra; o frete pago pela loja segue vindo de getKpis 898ms
+   ✓ frete cobrado do cliente (loja própria) — só soma, mesmos pedidos do Financeiro > M-2: conta os pedidos SEM custo de frete registrado (sem expedição, custo NULL); custo 0 informado e expedição dupla com um custo contam como registrados 2297ms
+   ✓ visão dos custos (leitura que saiu da tela de Custos) > custo vigente e, por opção de venda, a MESMA margem estimada da tela de Preços; produto sem custo fica sem custo (null) 382ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  07:26:49
+   Duration  13.34s (transform 1.25s, setup 53ms, collect 4.94s, tests 7.61s, environment 0ms, prepare 288ms)
+
+=== exit 0 tests/db/finance-ui-reads.test.ts
+=== tests/db/stage26a-overview.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/stage26a-overview.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage26a-overview.test.ts
+[e-mail:dev] para=cli26a-ov@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+ ✓ tests/db/stage26a-overview.test.ts (5 tests) 4210ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  07:27:04
+   Duration  10.65s (transform 1.82s, setup 41ms, collect 5.91s, tests 4.21s, environment 0ms, prepare 202ms)
+
+=== exit 0 tests/db/stage26a-overview.test.ts
+=== tests/db/stage26a-promotions.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/stage26a-promotions.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
+prisma:error 
+Invalid `expect(db.promotion.create()` invocation in
+<repo>\tests\db\stage26a-promotions.test.ts:138:31
+
+  135   await expect(P.savePromotion(boss, { mode: "draft", draft: draft(extra) }), JSON.stringify(extra)).rejects.toBeInstanceOf(ZodError);
+  136 }
+  137 await expect(P.savePromotion(boss, { mode: "draft", draft: draft(), status: "active" })).rejects.toBeInstanceOf(ZodError);
+→ 138 await expect(db.promotion.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"promotions\" violates check constraint \"promotions_active_published_chk\"", severity: "ERROR", detail: Some("Failing row contains (f58cdb97-82c1-4335-a95e-0cdf16c18dd0, x, percent, 10, 2026-10-17 10:27:27.271+00, null, t, all, null, 2026-10-17 10:27:27.273+00, 2026-10-17 10:27:27.273+00, null, null, manual, null, null, 1)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
+prisma:error 
+Invalid `expect(db.promotion.create()` invocation in
+<repo>\tests\db\stage26a-promotions.test.ts:139:31
+
+  136 }
+  137 await expect(P.savePromotion(boss, { mode: "draft", draft: draft(), status: "active" })).rejects.toBeInstanceOf(ZodError);
+  138 await expect(db.promotion.create({ data: { name: "x", type: "percent", value: 10, startsAt: new Date(), isActive: true, scope: "all" } })).rejects.toThrow(/active_published_chk/);
+→ 139 await expect(db.promotion.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"promotions\" violates check constraint \"promotions_value_chk\"", severity: "ERROR", detail: Some("Failing row contains (4b0c9edf-195c-4754-8505-b26d8fe4c244, x, percent, 95, 2026-10-17 10:27:27.32+00, null, f, all, null, 2026-10-17 10:27:27.323+00, 2026-10-17 10:27:27.323+00, null, null, manual, null, null, 1)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra
+[e-mail:dev] para=cli26a-promo@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/stage26a-promotions.test.ts (12 tests) 6444ms
+   ✓ 26A.4 — rascunho, prévia e publicação > RASCUNHO não muda o preço; publicar muda; o pedido grava origem do preço, promoção e preço regular 822ms
+   ✓ 26A.4 — rascunho, prévia e publicação > prévia: BLOQUEIA prejuízo e preço zero; pede CIÊNCIA de margem baixa e loja inteira; avisa sem estoque/sobreposição 542ms
+   ✓ 26A.4 — rascunho, prévia e publicação > publicar exige a MESMA impressão digital (impacto não mudou) e a ciência de cada aviso 302ms
+   ✓ 26A.4 — rascunho, prévia e publicação > ciclo: pausar (preço volta) → reativar exige prévia → encerrar é IRREVERSÍVEL (não edita mais); agendada → cancelar agendamento vira rascunho 611ms
+   ✓ 26A.4 — desempenho, sugestões e calendário > desempenho: vendas COM a promoção pelo snapshot; janela × base; recomendação 'dados insuficientes' com pouca amostra 1047ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:27:16
+   Duration  12.33s (transform 1.36s, setup 39ms, collect 5.39s, tests 6.44s, environment 0ms, prepare 173ms)
+
+=== exit 0 tests/db/stage26a-promotions.test.ts
+=== tests/db/analytics.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/analytics.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/analytics.test.ts > 23C.2 — coleta de eventos > navegador NÃO fabrica carrinho, pagamento ou compra — nem pela aplicação, nem direto no banco
+prisma:error 
+Invalid `expect(db.analyticsEvent.create()` invocation in
+<repo>\tests\db\analytics.test.ts:97:36
+
+  94 for (const type of ["purchase_completed", "payment_started", "add_to_cart", "order_placed"]) {
+  95   expect(await C.ingestBrowserEvent(ctx(randomUUID()), { type, eventId: randomUUID(), productId: pixA })).toEqual({ accepted: false, reason: "invalid" });
+  96 }
+→ 97 await expect(db.analyticsEvent.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"analytics_events\" violates check constraint \"analytics_events_browser_scope\"", severity: "ERROR", detail: Some("Failing row contains (d00e0fec-89ac-4981-9a26-33c715789e40, d520b271-ef19-458a-892f-f78cc202b68b, purchase_completed, browser, 2026-10-17 10:27:38.409+00, 38e718ca-8fd8-44aa-bd77-dc0c43c17f43, e55ae163-c0cb-4e0e-b836-b1d576f5804b, null, null, null, site, unknown, unknown, f, null)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-6aab7ee5-4a9b-436d-a322-6f6e64ee304b@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-34eee0fb-a91e-4f78-8625-26f859f11835@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-34eee0fb-a91e-4f78-8625-26f859f11835@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-07475415-499a-46fe-a6fb-b95ad33370b0@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor
+[e-mail:dev] para=a-07475415-499a-46fe-a6fb-b95ad33370b0@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-f656028a-c8e6-4f86-a013-03c7cd0aaf81@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-f656028a-c8e6-4f86-a013-03c7cd0aaf81@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item
+[e-mail:dev] para=a-6aab7ee5-4a9b-436d-a322-6f6e64ee304b@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL
+[e-mail:dev] para=a-4a4bd670-19d3-4f78-a1ef-6b9db3e5e3dd@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL
+[e-mail:dev] para=a-4a4bd670-19d3-4f78-a1ef-6b9db3e5e3dd@exemplo.com assunto=Pagamento do pedido 5 aprovado
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão
+[e-mail:dev] para=a-095a724b-df99-45fb-ba81-4813b33aa959@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/analytics.test.ts > 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão
+[e-mail:dev] para=a-095a724b-df99-45fb-ba81-4813b33aa959@exemplo.com assunto=Pagamento do pedido 6 aprovado
+
+ ✓ tests/db/analytics.test.ts (20 tests) 7952ms
+   ✓ 23C.2 — coleta de eventos > limite por sessão+IP barra abuso automatizado 771ms
+   ✓ 23C.2 — funil estrito e compra confirmada pelo servidor > compra sob webhook + polling + repetição simultâneos: exatamente um evento por item 578ms
+   ✓ 23C.2 — produto, comparação e canais > desempenho do produto: funil + vendas reais + estoque + período anterior; custo ausente = NULL 594ms
+   ✓ 23C.2 — produto, comparação e canais > comparação: volume ao lado da taxa; amostra pequena não lidera ranking por conversão 574ms
+   ✓ 23C.2 — produto, comparação e canais > canais: TOTAL = Site + Mercado Livre; ML sem visualizações nem conversão inventadas 414ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  07:27:30
+   Duration  13.23s (transform 1.16s, setup 38ms, collect 4.79s, tests 7.95s, environment 0ms, prepare 183ms)
+
+=== exit 0 tests/db/analytics.test.ts
+=== tests/db/insights.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/insights.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=cupom@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semenvio@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/insights.test.ts
+[e-mail:dev] para=semcusto@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+ ✓ tests/db/insights.test.ts (16 tests) 5846ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  07:27:45
+   Duration  11.44s (transform 1.28s, setup 37ms, collect 5.08s, tests 5.85s, environment 0ms, prepare 175ms)
+
+=== exit 0 tests/db/insights.test.ts
+=== tests/db/insights-engine.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/insights-engine.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > F: risco de estoque pelo ritmo real de vendas; G: estoque sem giro por critério explícito
+[e-mail:dev] para=i-3a25f50f-aad6-414e-96f2-13359e4ee0c3@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > F: risco de estoque pelo ritmo real de vendas; G: estoque sem giro por critério explícito
+[e-mail:dev] para=i-3a25f50f-aad6-414e-96f2-13359e4ee0c3@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > F com poucas vendas: ritmo não estimável, sem previsão
+[e-mail:dev] para=i-3d067a14-8094-4fd2-8307-e89f61818e86@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > F com poucas vendas: ritmo não estimável, sem previsão
+[e-mail:dev] para=i-3d067a14-8094-4fd2-8307-e89f61818e86@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > H: diferença entre canais sem dizer qual é melhor; margem só com permissão de custo
+[e-mail:dev] para=i-dc080cdf-9c32-4059-b5d0-bad20e2cc3cc@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/insights-engine.test.ts > 23D.1 — estoque e canais (vendas reais) > H: diferença entre canais sem dizer qual é melhor; margem só com permissão de custo
+[e-mail:dev] para=i-dc080cdf-9c32-4059-b5d0-bad20e2cc3cc@exemplo.com assunto=Pagamento do pedido 3 aprovado
+
+stdout | tests/db/insights-engine.test.ts > 23D.2 — precaução B: pacote ≠ unidade > ML vende pacote de 100 a preço proporcional ao site por unidade: sem falsa diferença; pacotes distintos viram ressalva
+[e-mail:dev] para=i-18871a6c-188d-461c-bd2b-88875fac53f4@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/insights-engine.test.ts > 23D.2 — precaução B: pacote ≠ unidade > ML vende pacote de 100 a preço proporcional ao site por unidade: sem falsa diferença; pacotes distintos viram ressalva
+[e-mail:dev] para=i-18871a6c-188d-461c-bd2b-88875fac53f4@exemplo.com assunto=Pagamento do pedido 4 aprovado
+
+ ✓ tests/db/insights-engine.test.ts (15 tests) 6872ms
+   ✓ 23D.1 — estoque e canais (vendas reais) > F: risco de estoque pelo ritmo real de vendas; G: estoque sem giro por critério explícito 922ms
+   ✓ 23D.1 — estoque e canais (vendas reais) > F com poucas vendas: ritmo não estimável, sem previsão 534ms
+   ✓ 23D.1 — estoque e canais (vendas reais) > H: diferença entre canais sem dizer qual é melhor; margem só com permissão de custo 618ms
+   ✓ 23D.2 — precaução B: pacote ≠ unidade > ML vende pacote de 100 a preço proporcional ao site por unidade: sem falsa diferença; pacotes distintos viram ressalva 563ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  07:27:58
+   Duration  12.83s (transform 1.29s, setup 49ms, collect 5.36s, tests 6.87s, environment 1ms, prepare 240ms)
+
+=== exit 0 tests/db/insights-engine.test.ts
+=== tests/db/ai-insights.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/ai-insights.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > modelo 'contaminado' que inventa números (exfiltração/alucinação) é descartado e nada é gravado
+[ai] resposta descartada ungrounded_number
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > HTML/script na resposta vira texto limpo; causalidade e 'já executei' são recusados
+[ai] resposta descartada causal_claim
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > HTML/script na resposta vira texto limpo; causalidade e 'já executei' são recusados
+[ai] resposta descartada claims_execution
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > IA indisponível, timeout, erro do provedor e resposta inválida falham com segurança; o insight segue disponível
+[ai] provider timeout
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > IA indisponível, timeout, erro do provedor e resposta inválida falham com segurança; o insight segue disponível
+[ai] provider http
+
+stderr | tests/db/ai-insights.test.ts > 23D.2 — o que entra (saída do modelo) e falhas > IA indisponível, timeout, erro do provedor e resposta inválida falham com segurança; o insight segue disponível
+[ai] resposta descartada schema
+
+ ✓ tests/db/ai-insights.test.ts (14 tests) 7265ms
+   ✓ 23D.2 — interpretação, cache e proveniência > mesmo contexto reaproveita sem chamar a IA; 'gerar de novo' chama; insight alterado vira 'desatualizada' e gera outra 467ms
+   ✓ 23D.2 — segurança e não execução > limite de gerações por hora por usuário 1392ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  07:28:12
+   Duration  13.29s (transform 1.51s, setup 39ms, collect 5.54s, tests 7.27s, environment 0ms, prepare 187ms)
+
+=== exit 0 tests/db/ai-insights.test.ts
+=== tests/db/ai-guardrails-attention.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/ai-guardrails-attention.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — guardrails de custo > orçamento diário por usuário: conta tentativas (sucesso e falha), reaproveitar não conta, e bloqueia sem chamar o provedor
+[ai] provider http
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — limite mensal e timeout > timeout configurável: o limite chega ao provedor e o serviço corta mesmo se ele não responder; fallback seguro
+[ai] provider timeout
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] resposta descartada prompt_leak
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] resposta descartada prompt_leak
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] resposta descartada prompt_leak
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] provider http
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] provider http
+
+stderr | tests/db/ai-guardrails-attention.test.ts > 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor
+[ai] provider http
+
+ ✓ tests/db/ai-guardrails-attention.test.ts (12 tests) 6082ms
+   ✓ 23D.3C — guardrails de custo > orçamento diário por usuário: conta tentativas (sucesso e falha), reaproveitar não conta, e bloqueia sem chamar o provedor 487ms
+   ✓ 23D.3C — limite mensal e timeout > timeout configurável: o limite chega ao provedor e o serviço corta mesmo se ele não responder; fallback seguro 1135ms
+   ✓ 23D.3C — circuit breaker > abre após falhas seguidas, pausa sem chamar o provedor; resposta inválida não conta como falha do provedor 406ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:28:26
+   Duration  12.21s (transform 1.32s, setup 30ms, collect 5.73s, tests 6.08s, environment 0ms, prepare 152ms)
+
+=== exit 0 tests/db/ai-guardrails-attention.test.ts
+=== tests/db/attention.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/attention.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/attention.test.ts
+[e-mail:dev] para=c-619a2256-7263-46de-9afb-ee61af05818e@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/attention.test.ts
+[e-mail:dev] para=c-619a2256-7263-46de-9afb-ee61af05818e@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/attention.test.ts
+[e-mail:dev] para=c-f10560cc-d080-49fd-b677-c2c4b2550804@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/attention.test.ts
+[e-mail:dev] para=c-f10560cc-d080-49fd-b677-c2c4b2550804@exemplo.com assunto=Pagamento do pedido 2 aprovado
+
+ ✓ tests/db/attention.test.ts (11 tests) 3894ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  07:28:40
+   Duration  9.95s (transform 1.13s, setup 30ms, collect 5.60s, tests 3.89s, environment 0ms, prepare 157ms)
+
+=== exit 0 tests/db/attention.test.ts
+=== tests/db/attention-tracking.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/attention-tracking.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/attention-tracking.test.ts
+[e-mail:dev] para=c-01702a20-9439-4a64-91a9-90329c13eb64@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/attention-tracking.test.ts
+[e-mail:dev] para=c-01702a20-9439-4a64-91a9-90329c13eb64@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+
+stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+
+stdout | tests/db/attention-tracking.test.ts > 23D.3B — detecção, estados e histórico > primeira observação: registra 'aberto' + evento 'detectado' uma única vez (idempotente no dia, também em paralelo)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+prisma:error 
+Invalid `tx.attentionItem.create()` invocation in
+<repo>\src\modules\attention\tracking.service.ts:42:46
+
+  39 // criação atômica: numa corrida, só UMA sincronização cria e registra "detectado"; a outra lê o que já existe
+  40 try {
+  41   const created = await db.$transaction(async (tx) => {
+→ 42     const row = await tx.attentionItem.create(
+Unique constraint failed on the fields: (`attention_id`)
+
+ ✓ tests/db/attention-tracking.test.ts (16 tests) 9636ms
+   ✓ 23D.3B — detecção, estados e histórico > aberto → em análise → acompanhado → resolvido: versões, responsável, histórico e auditoria 370ms
+   ✓ 23D.3B — detecção, estados e histórico > transições inválidas são recusadas; ignorar e reabrir funcionam 335ms
+   ✓ 23D.3B — detecção, estados e histórico > filtro por estado: padrão mostra só em aberto; 'ignorado' e 'todos' funcionam 373ms
+   ✓ 23D.3B — nova evidência e duração observada > resolvido que reaparece após a carência é reaberto, com histórico preservado; ignorado continua ignorado mas sinalizado 518ms
+   ✓ 23D.3B — nova evidência e duração observada > nova evidência também por sinal novo que não existia ao tratar (sem esperar a carência) 302ms
+   ✓ 23D.3B — nova evidência e duração observada > duração: dias de observação só contam quando registrados; persistência eleva a urgência e a prioridade 654ms
+   ✓ 23D.3B — detalhe, Visão Geral e job > Visão Geral: alta prioridade e 'em análise' batem com o Centro de Atenção; itens levam ao detalhe 400ms
+   ✓ 23D.3B — segurança > nota: marcação removida, limite de tamanho; limite de mutações por usuário 1350ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  07:28:51
+   Duration  15.25s (transform 1.19s, setup 26ms, collect 5.27s, tests 9.64s, environment 0ms, prepare 124ms)
+
+=== exit 0 tests/db/attention-tracking.test.ts
+=== tests/db/search-insights.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/search-insights.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ✓ tests/db/search-insights.test.ts (16 tests) 3686ms
+   ✓ 24B.2.5 — detectores (cenários controlados) > tudo entra no motor de insights e no Centro de Atenção — um item POR CONSULTA 319ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  07:29:07
+   Duration  9.72s (transform 1.10s, setup 34ms, collect 5.57s, tests 3.69s, environment 0ms, prepare 178ms)
+
+=== exit 0 tests/db/search-insights.test.ts
+=== tests/db/orders-date-filter.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/orders-date-filter.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ✓ tests/db/orders-date-filter.test.ts (8 tests) 1242ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:29:18
+   Duration  5.92s (transform 913ms, setup 31ms, collect 4.27s, tests 1.24s, environment 0ms, prepare 149ms)
+
+=== exit 0 tests/db/orders-date-filter.test.ts
+=== tests/db/pricing.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/pricing.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ✓ tests/db/pricing.test.ts (12 tests) 3913ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:29:26
+   Duration  7.29s (transform 666ms, setup 31ms, collect 2.96s, tests 3.91s, environment 0ms, prepare 148ms)
+
+=== exit 0 tests/db/pricing.test.ts
+=== tests/db/domain-rules.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/domain-rules.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos
+prisma:error 
+Invalid `expect(db.channelPrice.create()` invocation in
+<repo>\tests\db\domain-rules.test.ts:20:34
+
+  17 describe("R2 — unicidade de channel_prices com offer_id nulo", () => {
+  18   it("permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos", async () => {
+  19     await db.channelPrice.create({ data: { channelId, productId, regularPriceCents: 5000 } });
+→ 20     await expect(db.channelPrice.create(
+Unique constraint failed on the fields: (`channel_id`,`product_id`)
+
+stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos
+prisma:error 
+Invalid `expect(db.channelPrice.create()` invocation in
+<repo>\tests\db\domain-rules.test.ts:22:34
+
+  19 await db.channelPrice.create({ data: { channelId, productId, regularPriceCents: 5000 } });
+  20 await expect(db.channelPrice.create({ data: { channelId, productId, regularPriceCents: 5100 } })).rejects.toThrow();
+  21 await db.channelPrice.create({ data: { channelId, productId, offerId: offer100, regularPriceCents: 4975 } });
+→ 22 await expect(db.channelPrice.create(
+Unique constraint failed on the fields: (`channel_id`,`offer_id`)
+
+stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > rejeita oferta que não pertence ao produto
+prisma:error 
+Invalid `expect(db.channelPrice.create()` invocation in
+<repo>\tests\db\domain-rules.test.ts:28:34
+
+  25 });
+  26 it("rejeita oferta que não pertence ao produto", async () => {
+  27   const other = await db.product.create({ data: { sku: "PCB-P39", name: "PCB P3.9", slug: "pcb-p39" } });
+→ 28   await expect(db.channelPrice.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "channel_prices: offer ff115288-0281-478f-bbf4-c7e1998903c7 não pertence ao produto 0beab209-2bb8-4a15-ab9c-eb3bce446430", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/domain-rules.test.ts > SKU canônico imutável > bloqueia UPDATE de sku
+prisma:error 
+Invalid `expect(db.product.update()` invocation in
+<repo>\tests\db\domain-rules.test.ts:43:29
+
+  40 
+  41 describe("SKU canônico imutável", () => {
+  42   it("bloqueia UPDATE de sku", async () => {
+→ 43     await expect(db.product.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "SKU canônico é imutável (PIX-P39-OUT). Use product_aliases.", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/domain-rules.test.ts > estoque: caches derivados e reserva concorrente (R5) > on_hand = soma de movimentos; movimento zero é rejeitado
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\domain-rules.test.ts:50:39
+
+  47 describe("estoque: caches derivados e reserva concorrente (R5)", () => {
+  48   it("on_hand = soma de movimentos; movimento zero é rejeitado", async () => {
+  49     await db.inventoryMovement.create({ data: { productId, type: "in_", quantity: 5 } });
+→ 50     await expect(db.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"inventory_movements\" violates check constraint \"inventory_movements_qty_nonzero\"", severity: "ERROR", detail: Some("Failing row contains (0a711a25-432a-4269-9f76-a9b7778b02d7, fc07fd30-6209-40b6-92cc-2c7394a4fc4f, adjustment, 0, null, null, null, null, null, 2026-10-17 10:29:36.887+00)."), column: None, hint: None }), transient: false })
+
+stdout | tests/db/domain-rules.test.ts > estoque: caches derivados e reserva concorrente (R5) > disponível 5: reservar 4 e 3 em paralelo → exatamente uma falha; nunca 7 reservados
+prisma:error 
+Invalid `tx.stockReservation.create()` invocation in
+<repo>\tests\db\domain-rules.test.ts:59:36
+
+  56 const results = await Promise.allSettled([4, 3].map((quantity) =>
+  57   db.$transaction(async (tx) => {
+  58     await tx.$executeRaw`SELECT 1 FROM products WHERE id = ${productId}::uuid FOR UPDATE`;
+→ 59     return tx.stockReservation.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque insuficiente para o produto fc07fd30-6209-40b6-92cc-2c7394a4fc4f: disponível 1, solicitado 3", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+ ✓ tests/db/domain-rules.test.ts (8 tests) 1332ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:29:34
+   Duration  2.60s (transform 323ms, setup 55ms, collect 772ms, tests 1.33s, environment 0ms, prepare 221ms)
+
+=== exit 0 tests/db/domain-rules.test.ts
+=== tests/db/checkout.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/checkout.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita
+[e-mail:dev] para=carlos@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido
+[e-mail:dev] para=snap@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > preço enviado pelo navegador é ignorado: subtotal/total/desconto vêm do servidor
+[e-mail:dev] para=hack@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva
+[e-mail:dev] para=estoque@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem@exemplo.com assunto=Pedido 5 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+[e-mail:dev] para=idem2@exemplo.com assunto=Pedido 6 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo
+[e-mail:dev] para=corrida2@exemplo.com assunto=Pedido 8 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada
+[e-mail:dev] para=duas-ofertas@exemplo.com assunto=Pedido 9 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido
+[e-mail:dev] para=cupom@exemplo.com assunto=Pedido 10 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > cliente autenticado: pedido vinculado, endereço salvo, sem duplicar cadastro
+[e-mail:dev] para=logado@exemplo.com assunto=Pedido 11 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=expira@exemplo.com assunto=Pedido 12 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado
+[e-mail:dev] para=consome@exemplo.com assunto=Pedido 13 recebido
+
+stdout | tests/db/checkout.test.ts > Etapa 12 — checkout > confirmação pública do pedido não expõe custo nem dados internos
+[e-mail:dev] para=conf@exemplo.com assunto=Pedido 14 recebido
+
+ ✓ tests/db/checkout.test.ts (13 tests) 6690ms
+   ✓ Etapa 12 — checkout > visitante: cria pedido awaiting_payment com reserva na mesma transação; entrega provisória explícita 328ms
+   ✓ Etapa 12 — checkout > snapshots preservam o histórico: alterar preço, nome e custo depois não muda o pedido 323ms
+   ✓ Etapa 12 — checkout > carrinho vazio, item inativo, oferta inativa, sem preço e quantidade inválida bloqueiam com motivo claro 347ms
+   ✓ Etapa 12 — checkout > estoque alterado desde o carrinho interrompe o pedido sem criar reserva 397ms
+   ✓ Etapa 12 — checkout > idempotência: mesmo idempotencyKey não cria segundo pedido nem segunda reserva — inclusive em paralelo 578ms
+   ✓ Etapa 12 — checkout > dois clientes disputando a última unidade: só um pedido é criado, sem estoque negativo 326ms
+   ✓ Etapa 12 — checkout > duas ofertas do MESMO produto no pedido geram uma única reserva agregada 368ms
+   ✓ Etapa 12 — checkout > cupom é revalidado no servidor e registrado no pedido 303ms
+   ✓ Etapa 12 — checkout > expiração libera a reserva; cancelamento também; consumo mantém o estoque baixado 560ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  07:29:38
+   Duration  10.34s (transform 720ms, setup 33ms, collect 3.21s, tests 6.69s, environment 0ms, prepare 150ms)
+
+=== exit 0 tests/db/checkout.test.ts
+=== tests/db/checkout-ux.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/checkout-ux.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava
+[e-mail:dev] para=rev1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa
+[e-mail:dev] para=preco@exemplo.com assunto=Pedido 2 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado
+[e-mail:dev] para=baixo@exemplo.com assunto=Pedido 3 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar)
+[e-mail:dev] para=replay@exemplo.com assunto=Pedido 4 recebido
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar)
+prisma:error 
+Invalid `prisma.order.create()` invocation:
+
+
+Unique constraint failed on the fields: (`idempotency_key`)
+
+stdout | tests/db/checkout-ux.test.ts > 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço
+[e-mail:dev] para=pii@exemplo.com assunto=Pedido 6 recebido
+
+ ✓ tests/db/checkout-ux.test.ts (12 tests) 7030ms
+   ✓ 24B.1 — revisão = pedido (servidor é a autoridade) > revisão recota o frete pelo id e o total é o mesmo que o pedido grava 502ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > preço mudou depois da revisão → 'price' com o item; sem pedido, sem reserva, carrinho intacto; revisão nova passa 877ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > valor do frete mudou → 'shipping' (a tela recalcula a entrega) 341ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > carrinho mudou em outra aba (quantidade) ou oferta trocada no `expected` → 'cart' 544ms
+   ✓ 24B.1 — divergência entre o revisado e o recalculado é RECUSADA (nada gravado) > total/frete/preço adulterados para BAIXO não viram cobrança menor: o pedido é recusado 555ms
+   ✓ 24B.1 — replay, duplo clique e analytics > mesma chave: o 2º envio devolve o MESMO pedido mesmo que o preço tenha mudado depois (sem duplicar, sem recusar) 343ms
+   ✓ 24B.1 — replay, duplo clique e analytics > eventos do pedido não carregam nome, e-mail, telefone nem endereço 305ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  07:29:50
+   Duration  10.82s (transform 722ms, setup 47ms, collect 3.33s, tests 7.03s, environment 0ms, prepare 153ms)
+
+=== exit 0 tests/db/checkout-ux.test.ts
+=== tests/db/quote-admin-flow.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/quote-admin-flow.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ✓ tests/db/quote-admin-flow.test.ts (8 tests) 4351ms
+   ✓ tela antiga do admin não altera em silêncio a decisão do cliente > cliente aprova; condições, preço, inclusão e remoção vindas da tela 'enviado' viram conflito e nada muda 303ms
+   ✓ tela antiga do admin — ordem forçada pelo banco > remover item: a edição espera a trava; a aprovação grava antes; ao seguir, a edição vira conflito e nada muda 358ms
+   ✓ ciclo completo admin → cliente → admin > relatos, itens e valores coincidem nos dois lados; decisão do cliente aparece no admin; conversão vira pedido visível ao cliente 411ms
+   ✓ ciclo completo admin → cliente → admin > orçamento só de catálogo (link contextual de produto): aprovado → convertido; cliente vê o pedido; orçamento trava 322ms
+   ✓ ciclo completo admin → cliente → admin > recusa do cliente e expiração: admin vê o estado atual; resposta depois do prazo é recusada 545ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  07:30:02
+   Duration  8.34s (transform 820ms, setup 25ms, collect 3.64s, tests 4.35s, environment 0ms, prepare 129ms)
+
+=== exit 0 tests/db/quote-admin-flow.test.ts
+=== tests/db/r135-kit-reservation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/r135-kit-reservation.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada)
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ✓ tests/db/r135-kit-reservation.test.ts (10 tests) 4656ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 375ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 377ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  07:30:12
+   Duration  8.63s (transform 805ms, setup 27ms, collect 3.60s, tests 4.66s, environment 0ms, prepare 135ms)
+
+=== exit 0 tests/db/r135-kit-reservation.test.ts
+=== tests/db/imports.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/imports.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ✓ tests/db/imports.test.ts (13 tests) 3012ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  07:30:21
+   Duration  6.45s (transform 684ms, setup 26ms, collect 3.09s, tests 3.01s, environment 0ms, prepare 128ms)
+
+=== exit 0 tests/db/imports.test.ts
+=== tests/db/inventory.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/inventory.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > estoque físico nunca negativo: saída maior que o disponível é rejeitada pelo banco
+prisma:error 
+Invalid `tx.inventoryMovement.create()` invocation in
+<repo>\src\modules\inventory\inventory.service.ts:317:42
+
+  314 return db.$transaction(async (tx) => {
+  315   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
+  316   const before = await ownStock(tx, input.productId);
+→ 317   const m = await tx.inventoryMovement.create(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "Estoque físico ficaria negativo para o produto 87763a0b-3f56-4b04-b419-8594e3598202 (atual 10, movimento -11)", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.update()` invocation in
+<repo>\tests\db\inventory.test.ts:50:39
+
+  47 
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+→ 50   await expect(db.inventoryMovement.update(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente
+prisma:error 
+Invalid `expect(db.inventoryMovement.delete()` invocation in
+<repo>\tests\db\inventory.test.ts:51:39
+
+  48 it("histórico é imutável: UPDATE/DELETE em inventory_movements falham; correção = movimento de estorno idempotente", async () => {
+  49   const wrong = await I.recordMovement(admin, { productId: pcb, type: "in_", quantity: 5, note: "erro de digitação" });
+  50   await expect(db.inventoryMovement.update({ where: { id: wrong.id }, data: { quantity: 3 } })).rejects.toThrow(/imutável/);
+→ 51   await expect(db.inventoryMovement.delete(
+Error occurred during query execution:
+ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "inventory_movements é histórico imutável — registre um movimento de correção", severity: "ERROR", detail: None, column: None, hint: None }), transient: false })
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > reserva duplicada (mesmo pedido/produto) é idempotente: devolve a mesma reserva, sem somar
+prisma:error 
+Invalid `expect(db.stockReservation.create()` invocation in
+<repo>\tests\db\inventory.test.ts:75:38
+
+  72 expect(b.reused).toBe(true); expect(b.reservations[0].id).toBe(a.reservations[0].id);
+  73 expect((await I.getStock(pcb)).reserved).toBe(6);
+  74 // tentativa direta de segunda reserva ativa para o mesmo par é barrada pelo índice único parcial
+→ 75 await expect(db.stockReservation.create(
+Unique constraint failed on the fields: (`order_id`,`product_id`)
+
+stdout | tests/db/inventory.test.ts > Etapa 8 — estoque (área crítica) > consume: gera UM movimento sale; consumo duplicado é idempotente (mesmo movimento); trigger impede segundo sale por reserva
+prisma:error 
+Invalid `expect(db.inventoryMovement.create()` invocation in
+<repo>\tests\db\inventory.test.ts:96:39
+
+  93 const c1 = await I.consume(o.id); const c2 = await I.consume(o.id);
+  94 expect(c1.reused).toBe(false); expect(c2.reused).toBe(true); expect(c2.movementId).toBe(c1.movementId);
+  95 expect(await db.inventoryMovement.count({ where: { referenceId: o.id, type: "sale" } })).toBe(1);
+→ 96 await expect(db.inventoryMovement.create(
+Unique constraint failed on the fields: (`reference_id`)
+
+ ✓ tests/db/inventory.test.ts (14 tests) 5907ms
+   ✓ Etapa 8 — estoque (área crítica) > duas reservas concorrentes contra o mesmo estoque: nunca overselling (disponível 4 → 3 e 3 → só uma passa) 544ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  07:30:29
+   Duration  8.98s (transform 847ms, setup 26ms, collect 2.70s, tests 5.91s, environment 0ms, prepare 127ms)
+
+=== exit 0 tests/db/inventory.test.ts
+=== tests/db/products.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/products.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ✓ tests/db/products.test.ts (9 tests) 4332ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  07:30:40
+   Duration  9.00s (transform 1.40s, setup 82ms, collect 3.83s, tests 4.33s, environment 1ms, prepare 338ms)
+
+=== exit 0 tests/db/products.test.ts
+=== DONE
+
+# Sem banco (tests/regression, tests/scripts, src): Test Files 71 passed (71), Tests 607 passed (607)
+# config: Test Files 12 passed (12), Tests 85 passed (85)
+# tsc --noEmit: exit 0; eslint (finance, analytics, insights, teste): exit 0

@@ -1,4 +1,5 @@
 # Ensaio do rollback de 20261028190000_finance_net_revenue — REFEITO na revisão do PR #77 (migration corrigida: pesos inteiros, A1; refund_settled pela evidência do R-38, A3), num banco _test descartável; referência: banco _test só com as migrations da main
+# Migration ensaiada: a do commit b4bfc1d (blob git e54a26ca8df7119dfe8f71c9ef324d00252c9817, o mesmo texto no head do PR); data: 17/10/2026; comando: PSQL="docker exec -i <container> psql -U infinity" bash docs/evidence/pacote-financeiro/rollback-rehearsal.sh <novo>_test <referência só da main>_test (revisão 2 do #77, B-n6).
    seed: 14 produtos, 4 custos
 1. migrations aplicadas: 43 (última: 20261028190000_finance_net_revenue)
    colunas de v_sale_lines: 19

@@ -252,7 +252,7 @@ stdout | tests/db/analytics.test.ts
 stdout | tests/db/analytics.test.ts > 23C.2 — coleta de eventos > navegador NÃO fabrica carrinho, pagamento ou compra — nem pela aplicação, nem direto no banco
 prisma:error 
 Invalid `expect(db.analyticsEvent.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\analytics.test.ts:97:36
+<repo>\tests\db\analytics.test.ts:97:36
 
   94 for (const type of ["purchase_completed", "payment_started", "add_to_cart", "order_placed"]) {
   95   expect(await C.ingestBrowserEvent(ctx(randomUUID()), { type, eventId: randomUUID(), productId: pixA })).toEqual({ accepted: false, reason: "invalid" });
@@ -408,7 +408,7 @@ stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — rascunho, prévia e pu
 stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
 prisma:error 
 Invalid `expect(db.promotion.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\stage26a-promotions.test.ts:138:31
+<repo>\tests\db\stage26a-promotions.test.ts:138:31
 
   135   await expect(P.savePromotion(boss, { mode: "draft", draft: draft(extra) }), JSON.stringify(extra)).rejects.toBeInstanceOf(ZodError);
   136 }
@@ -420,7 +420,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/stage26a-promotions.test.ts > 26A.4 — segurança > mass assignment: isActive/publishedAt/version/createdById no rascunho → recusados; o banco recusa ativa sem publicação e % > 90
 prisma:error 
 Invalid `expect(db.promotion.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\stage26a-promotions.test.ts:139:31
+<repo>\tests\db\stage26a-promotions.test.ts:139:31
 
   136 }
   137 await expect(P.savePromotion(boss, { mode: "draft", draft: draft(), status: "active" })).rejects.toBeInstanceOf(ZodError);
@@ -582,7 +582,7 @@ stdout | tests/db/domain-rules.test.ts
 stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos
 prisma:error 
 Invalid `expect(db.channelPrice.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:20:34
+<repo>\tests\db\domain-rules.test.ts:20:34
 
   17 describe("R2 — unicidade de channel_prices com offer_id nulo", () => {
   18   it("permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos", async () => {
@@ -593,7 +593,7 @@ Unique constraint failed on the fields: (`channel_id`,`product_id`)
 stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > permite 1 preço de produto (sem oferta) e 1 por oferta; rejeita duplicatas em ambos os casos
 prisma:error 
 Invalid `expect(db.channelPrice.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:22:34
+<repo>\tests\db\domain-rules.test.ts:22:34
 
   19 await db.channelPrice.create({ data: { channelId, productId, regularPriceCents: 5000 } });
   20 await expect(db.channelPrice.create({ data: { channelId, productId, regularPriceCents: 5100 } })).rejects.toThrow();
@@ -604,7 +604,7 @@ Unique constraint failed on the fields: (`channel_id`,`offer_id`)
 stdout | tests/db/domain-rules.test.ts > R2 — unicidade de channel_prices com offer_id nulo > rejeita oferta que não pertence ao produto
 prisma:error 
 Invalid `expect(db.channelPrice.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:28:34
+<repo>\tests\db\domain-rules.test.ts:28:34
 
   25 });
   26 it("rejeita oferta que não pertence ao produto", async () => {
@@ -616,7 +616,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/domain-rules.test.ts > SKU canônico imutável > bloqueia UPDATE de sku
 prisma:error 
 Invalid `expect(db.product.update()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:43:29
+<repo>\tests\db\domain-rules.test.ts:43:29
 
   40 
   41 describe("SKU canônico imutável", () => {
@@ -628,7 +628,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/domain-rules.test.ts > estoque: caches derivados e reserva concorrente (R5) > on_hand = soma de movimentos; movimento zero é rejeitado
 prisma:error 
 Invalid `expect(db.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:50:39
+<repo>\tests\db\domain-rules.test.ts:50:39
 
   47 describe("estoque: caches derivados e reserva concorrente (R5)", () => {
   48   it("on_hand = soma de movimentos; movimento zero é rejeitado", async () => {
@@ -640,7 +640,7 @@ ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(Postgr
 stdout | tests/db/domain-rules.test.ts > estoque: caches derivados e reserva concorrente (R5) > disponível 5: reservar 4 e 3 em paralelo → exatamente uma falha; nunca 7 reservados
 prisma:error 
 Invalid `tx.stockReservation.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\domain-rules.test.ts:59:36
+<repo>\tests\db\domain-rules.test.ts:59:36
 
   56 const results = await Promise.allSettled([4, 3].map((quantity) =>
   57   db.$transaction(async (tx) => {

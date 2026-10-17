@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { db, Prisma } from "@/lib/db";
+import { productRevenueSql } from "./product-revenue";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getTaxRatePercent } from "@/modules/settings/settings.service";
 import { civilDayBounds, weekStart } from "@/lib/dates";
@@ -207,7 +208,7 @@ export async function getProductPerformance(user: SessionUser, raw: unknown, lim
     SELECT l.product_id, p.sku, p.name, COALESCE(SUM(l.quantity),0) AS items_count,
            COUNT(DISTINCT l.order_ref) AS orders_count,
            -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e o lucro sem o frete pago — o frete é do pedido
-           COALESCE(SUM(l.items_revenue_cents - l.discount_cents - l.refunded_cents),0) AS revenue_cents,
+           COALESCE(SUM(${productRevenueSql("l.")}),0) AS revenue_cents,
            SUM(l.cost_cents) AS cost_cents, COALESCE(SUM(l.channel_fee_cents + l.gateway_fee_cents),0) AS fee_cents,
            COALESCE(SUM(l.tax_cents),0) AS tax_cents,
            COUNT(*) FILTER (WHERE l.cost_cents IS NULL) AS missing_cost_lines
