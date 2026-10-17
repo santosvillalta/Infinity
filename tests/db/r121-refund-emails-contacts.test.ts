@@ -36,6 +36,10 @@ class InstantRefunds implements PaymentGateway {
 const EMAIL = "lia.r121@exemplo.com";
 const mailer = new ConsoleEmailSender();
 const CONTACTS = /wa\.me|mailto:|WhatsApp:|E-mail:|atendimento@r121\.exemplo|91234-5678/;
+/** M-3 (revisão do #68, 17/10): a página de Atendimento mostra o WhatsApp/e-mail de Empresa — os e-mails do R-121 não levam até ela. */
+const SEM_PAGINA_DE_CONTATO = /institucional\/contato|página de Atendimento/;
+/** M-1: no Checkout Pro o estorno feito no painel do Mercado Pago não manda e-mail — nenhum texto promete "outros e-mails". */
+const SEM_PROMESSA_DE_OUTRO_EMAIL = /outros e-mails|outro aviso|novos e-mails/i;
 let cid = "";
 const mine = () => mailer.sent.filter((m) => m.to === EMAIL);
 
@@ -66,6 +70,8 @@ describe("R-121 — e-mails do estorno sem os contatos de Empresa", () => {
       expect(m, `e-mail ${re}`).toBeTruthy();
       expect(m!.html, `${re} layout`).toContain("#ff4a5a");                       // o layout é o mesmo: só os contatos somem
       expect(m!.html + m!.text, `${re} contatos`).not.toMatch(CONTACTS);
+      expect(m!.html + m!.text, `${re} página de contato`).not.toMatch(SEM_PAGINA_DE_CONTATO);
+      expect(m!.text, `${re} ajuda pelo pedido`).toContain("Peça ajuda pela página do pedido");
       expect(m!.text, `${re} nome da loja`).toContain("Infinity");
     }
   });
@@ -79,6 +85,9 @@ describe("R-121 — e-mails do estorno sem os contatos de Empresa", () => {
     expect(m, "e-mail de pedido cancelado").toBeTruthy();
     expect(m!.html).toContain("#ff4a5a");
     expect(m!.html + m!.text).not.toMatch(CONTACTS);
+    expect(m!.html + m!.text).not.toMatch(SEM_PAGINA_DE_CONTATO);
+    expect(m!.text).not.toMatch(SEM_PROMESSA_DE_OUTRO_EMAIL);
+    expect(m!.text).toContain("Peça ajuda pela página do pedido");
   });
 
   it("estorno PARCIAL pelo pedido: os avisos também saem sem os contatos", async () => {

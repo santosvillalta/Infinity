@@ -46,6 +46,7 @@
 | | [`EMAILS_IDENTIDADE_VISUAL.md`](03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md) | identidade da Infinity em TODOS os e-mails (layout único, celular, modo escuro, texto igual): segurança, falhas e rollback | vivo |
 | | [`FALAR_COM_O_CLIENTE.md`](03-funcionalidades/FALAR_COM_O_CLIENTE.md) | "Falar com o cliente": conversa iniciada pela loja a partir do orçamento e do pedido (aviso sem o texto, limite de e-mails, freios contra golpe, rollback fail-closed), R-120 | vivo |
 | | [`UIUX_FINANCEIRO_CUSTOS.md`](03-funcionalidades/UIUX_FINANCEIRO_CUSTOS.md) | Financeiro e Custos no visual do painel (sem regra de dinheiro nova; soma do frete cobrado; leitura de Custos em serviço): impacto, falhas e rollback | referência |
+| | [`UIUX_FRETE_MAIS_FACIL.md`](03-funcionalidades/UIUX_FRETE_MAIS_FACIL.md) | página de Frete na ordem em que as coisas acontecem (origem, Melhor Envio, tabela própria, teste), com exemplos e textos simples; nenhuma regra de frete muda: impacto, falhas e rollback | referência |
 | **Pagamentos** | [`CHECKOUT_PRO.md`](04-pagamentos/CHECKOUT_PRO.md) | o único meio de pagamento: Checkout Pro (página do Mercado Pago), decisões e contratos K1–K8 | vivo — **fonte de verdade do pagamento** |
 | | [`HOMOLOGACAO_R06.md`](04-pagamentos/HOMOLOGACAO_R06.md) | roteiro da homologação real com o Mercado Pago | vivo |
 | | [`HOMOLOGACAO_LOCAL_RESULTADOS.md`](04-pagamentos/HOMOLOGACAO_LOCAL_RESULTADOS.md) | resultados da homologação local de 02/10 | histórico |

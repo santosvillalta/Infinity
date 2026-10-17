@@ -125,6 +125,20 @@ describe("Etapa 15 — pedidos", () => {
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("awaiting_payment");
   });
 
+  it("expedição (M-2 da revisão de 17/10): recusa isca de golpe na transportadora, no serviço e no código — nada é gravado nem enviado", async () => {
+    const o = await novoPedido("envio-golpe@exemplo.com");
+    await Orders.changeOrderStatus(atend, o.orderId, "preparing");
+    const iscas = [
+      { provider: "Correios - taxa pendente", serviceName: "pague em correios-taxa.com.br ou (11) 91234-5678" },
+      { provider: "https://golpe.example/pagar", serviceName: "PAC" },
+      { provider: "correios", serviceName: "PAC", trackingCode: "BR123 pague a taxa: www.correios-taxa.com" },
+      { provider: "correios\nPague a taxa", serviceName: "PAC" },
+    ];
+    for (const raw of iscas) await expect(Orders.registerShipment(atend, o.orderId, { ...raw, markShipped: true }), JSON.stringify(raw)).rejects.toThrow();
+    expect(await db.shipment.count({ where: { orderId: o.orderId } })).toBe(0);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("preparing");
+  });
+
   it("expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado", async () => {
     const o = await novoPedido("envio@exemplo.com");
     await Orders.changeOrderStatus(atend, o.orderId, "preparing");

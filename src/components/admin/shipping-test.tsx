@@ -17,18 +17,19 @@ export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, f
   };
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <FieldLabel label="CEP de destino"><Input name="destinationZip" required inputMode="numeric" placeholder="00000-000" /></FieldLabel>
-        <FieldLabel label="Produto" hint="Usa as medidas cadastradas do produto."><Select name="offerId" defaultValue=""><option value="">— informar pacote manualmente —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Select></FieldLabel>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <FieldLabel label="CEP de destino"><Input name="destinationZip" required inputMode="numeric" placeholder="04567-000" /></FieldLabel>
+        <FieldLabel label="Produto" hint="Usa as medidas cadastradas do produto." className="lg:col-span-2"><Select name="offerId" defaultValue=""><option value="">— informar pacote manualmente —</option>{offers.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</Select></FieldLabel>
         <FieldLabel label="Quantidade"><Input name="quantity" type="number" min={1} defaultValue={1} /></FieldLabel>
-        <FieldLabel label="Valor do pedido (R$)" hint="Para testar frete grátis."><Input name="subtotal" inputMode="decimal" placeholder="0,00" /></FieldLabel>
+        <FieldLabel label="Valor do pedido (R$)" hint="Para testar frete grátis. Exemplo: 350,00."><Input name="subtotal" inputMode="decimal" placeholder="350,00" /></FieldLabel>
       </div>
       <details className="text-sm"><summary className="cursor-pointer">Ou informe o pacote manualmente</summary>
+        <p className="mt-2 text-xs text-ad-muted">Exemplo: uma caixa de 0,5 kg, com 10 cm de altura, 15 de largura e 20 de comprimento.</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-4">
-          <FieldLabel label="Peso (kg)"><Input name="weightKg" inputMode="decimal" /></FieldLabel>
-          <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" /></FieldLabel>
-          <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" /></FieldLabel>
-          <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" /></FieldLabel>
+          <FieldLabel label="Peso (kg)"><Input name="weightKg" inputMode="decimal" placeholder="0,5" /></FieldLabel>
+          <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" placeholder="10" /></FieldLabel>
+          <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" placeholder="15" /></FieldLabel>
+          <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" placeholder="20" /></FieldLabel>
         </div></details>
       <Button type="submit" disabled={pending}>{pending ? "Consultando…" : "Testar frete"}</Button>
       {/* resultado anterior fica visível até o novo chegar, marcado como desatualizado */}

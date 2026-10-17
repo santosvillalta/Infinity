@@ -6,13 +6,17 @@
  * NADA é inventado: todo número vem do MESMO lugar que o sistema usa (`config/checkout`, `config/after-sales`) ou do dado do
  * pedido (prazo escolhido na compra, prazo de despacho do produto, transportadora gravada na Expedição). Sem o dado, a frase some
  * — nunca vira um número chutado. O endereço de rastreio dos Correios vai como TEXTO, nunca como link: o layout só liga endereço
- * do próprio site, e o sistema não guarda URL de transportadora (TRACKING_LINKS vazio, Etapa 25). Ajuda: só a página de
- * Atendimento do site (endereço fixo) — o WhatsApp e o e-mail de Empresa ficam no rodapé, e NUNCA nos e-mails de estorno,
- * reembolso e cancelamento (R-121). Cabeça de golpista: nenhum texto pede senha, código ou dado de cartão nem manda ligar.
+ * do próprio site, e o sistema não guarda URL de transportadora (TRACKING_LINKS vazio, Etapa 25). Ajuda: a página de
+ * Atendimento do site (endereço fixo) — mas ela MOSTRA o WhatsApp e o e-mail de Empresa; por isso nos e-mails de estorno,
+ * reembolso e cancelamento (R-121) a ajuda é a PÁGINA DO PEDIDO (`helpInOrderBlock`), que exige conta ou código. O WhatsApp de
+ * Empresa fica no rodapé (nunca nesses e-mails); o 01 também o cita no corpo, na linha da nota fiscal (`fiscalInline`).
+ * Texto digitado no painel (transportadora, serviço, código de rastreio) só entra se passar por `carrier-text` (M-2 da revisão do
+ * #68). Cabeça de golpista: nenhum texto pede senha, código ou dado de cartão nem manda ligar.
  * Funções puras (sem banco).
  */
 import { checkoutConfig } from "@config/checkout";
 import { afterSalesConfig } from "@config/after-sales";
+import { isSafeCarrierText, isSafeTrackingCode } from "@/modules/shipping/carrier-text";
 import type { EmailBlock } from "./email-layout";
 
 export type OrderCopyKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
@@ -35,17 +39,28 @@ const days = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
 /** "Onde pedir ajuda": só a página de Atendimento do site (o rodapé leva os contatos de Empresa, quando o e-mail pode ter). */
 export const helpBlock = (supportUrl: string): EmailBlock => para(`Ficou com alguma dúvida? Fale com a gente pela página de Atendimento: ${supportUrl}`);
 
+/**
+ * Ajuda dos e-mails do R-121 (estorno, reembolso, cancelamento): a página do pedido, que só abre com a conta ou o código enviado ao
+ * e-mail. NÃO leva à página de Atendimento, que mostra o WhatsApp e o e-mail de Empresa (M-3 da revisão do #68, 17/10/2026).
+ */
+export const helpInOrderBlock = (): EmailBlock => para("Ficou com alguma dúvida? Peça ajuda pela página do pedido.");
+
 /** Correios (ou um serviço deles): o único site de rastreio que o texto cita, como TEXTO. */
 const isCorreios = (t: { provider: string; service?: string | null }) => /correios/i.test(t.provider) || /\b(sedex|pac)\b/i.test(`${t.provider} ${t.service ?? ""}`);
 
 function trackingBlocks(t: OrderCopyInput["tracking"]): EmailBlock[] {
-  const carrier = t?.provider?.trim();
+  // texto livre da Expedição: só entra o que parece nome de transportadora/serviço e código de rastreio (M-2 da revisão do #68);
+  // valor suspeito (site, telefone, aviso) é omitido — vale também para registros já gravados antes da validação no cadastro
+  const [rawCarrier, rawService, rawCode] = [t?.provider, t?.service, t?.code];
+  const carrier = isSafeCarrierText(rawCarrier) ? rawCarrier.trim() : null;
+  const service = isSafeCarrierText(rawService) ? rawService.trim() : null;
+  const code = isSafeTrackingCode(rawCode) ? rawCode.trim() : null;
   const out: EmailBlock[] = [];
-  if (carrier) out.push(para(`Ele foi enviado por ${carrier}${t?.service?.trim() ? ` (${t.service.trim()})` : ""}.`));
-  if (t?.code) {
-    out.push({ kind: "facts", rows: [{ label: "Código de rastreio", value: t.code }] });
+  if (carrier) out.push(para(`Ele foi enviado por ${carrier}${service ? ` (${service})` : ""}.`));
+  if (code) {
+    out.push({ kind: "facts", rows: [{ label: "Código de rastreio", value: code }] });
     out.push(para(bold("O que é o código de rastreio?"),
-      ` É o número que identifica o seu pacote na transportadora. Digite-o no site ou no aplicativo da transportadora para ver por onde o pedido está.${t && isCorreios(t) ? " No caso dos Correios, o site é rastreamento.correios.com.br." : ""}`));
+      ` É o número que identifica o seu pacote na transportadora. Digite-o no site ou no aplicativo da transportadora para ver por onde o pedido está.${carrier && isCorreios({ provider: carrier, service }) ? " No caso dos Correios, o site é rastreamento.correios.com.br." : ""}`));
     out.push(para("Às vezes o código leva algumas horas para aparecer no rastreamento. Você também encontra o código na página do pedido (botão abaixo)."));
   } else {
     out.push(para("O código de rastreio ainda não foi informado. Quando a nossa equipe o registrar, ele aparece na página do pedido (botão abaixo)."));
@@ -101,9 +116,9 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
       intro: "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio.",
       before: [
         para(bold("O que isso significa:"), " o pedido não será enviado e os itens separados voltam para a venda. Se você ainda não tinha pagado, nada foi cobrado: não faça o pagamento deste pedido, ele foi cancelado."),
-        para(bold("Se o pagamento já tinha sido confirmado:"), " o valor volta pelo mesmo meio de pagamento e você recebe outros e-mails sobre o estorno. O prazo para o valor aparecer na fatura ou no extrato depende do seu banco ou operadora. Você não precisa fazer nada."),
+        para(bold("Se o pagamento já tinha sido confirmado:"), " o valor volta pelo mesmo meio de pagamento. A nossa equipe faz o estorno e a situação aparece na página do pedido. O prazo para o valor aparecer na fatura ou no extrato depende do seu banco ou operadora. Você não precisa fazer nada."),
       ],
-      after: [help],
+      after: [helpInOrderBlock()],
     };
     case "order_refunded": return {
       intro: "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.",
@@ -111,7 +126,7 @@ export function orderCopy(kind: OrderCopyKind, o: OrderCopyInput): { before: Ema
         para(bold("O que isso significa:"), " o valor estornado volta pelo mesmo meio que você usou para pagar. Você não precisa fazer nada."),
         para("O prazo para o valor aparecer na fatura do cartão ou no extrato depende do seu banco ou operadora."),
       ],
-      after: [help],
+      after: [helpInOrderBlock()],
     };
   }
 }

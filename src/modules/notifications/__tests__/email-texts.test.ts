@@ -15,7 +15,7 @@ import { env } from "@config/env";
 import { checkoutConfig } from "@config/checkout";
 import { afterSalesConfig } from "@config/after-sales";
 import { formatBRL } from "@/lib/money";
-import { buildBrand, type RenderedEmail } from "../email-layout";
+import { buildBrand, withoutContacts, type RenderedEmail } from "../email-layout";
 import { RETURN_TEXT, accessCodeEmail, accountSecurityMail, afterSalesEmail, followUp, orderEmail, orderNoticeEmail, paymentReminderEmail, refundNotice, type OrderEmailKind } from "../notifications.service";
 import { staffConversationEmail, supportTemplates } from "../templates";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
@@ -74,6 +74,16 @@ describe("pedido — cada aviso explica o que aconteceu, o que vem agora e onde 
     expect(e.html).toContain(">Ver pedido<");
     expectSafeCopy("03", e);
   });
+  it("03 (M-2 da revisão de 17/10): transportadora, serviço e código com isca de golpe NÃO entram no corpo do e-mail", () => {
+    const e = mail("order_shipped", { tracking: { code: "BR123 pague a taxa: www.correios-taxa.com", provider: "Correios - taxa pendente www.correios-taxa.com", service: "pague em correios-taxa.com.br ou (11) 91234-5678" } });
+    expect(e.html + e.text).not.toMatch(/taxa|correios-taxa|91234|www\.|pague/i);
+    has(e, "Seu pedido foi enviado e está a caminho.", "O código de rastreio ainda não foi informado");      // nada suspeito: segue como "sem código"
+    expect(e.text).not.toContain("Ele foi enviado por");
+    // valores de verdade continuam aparecendo
+    const ok = mail("order_shipped", { tracking: { code: "BR123456789BR", provider: "Transportadora (teste)", service: "Envio (teste)" } });
+    has(ok, "Ele foi enviado por Transportadora (teste) (Envio (teste)).", "Código de rastreio: BR123456789BR");
+    for (const t of [{ code: "x\ny", provider: "Correios\nPague a taxa", service: null }, { code: "http://golpe.example", provider: "Loggi\u202E", service: "(11) 91234-5678" }]) expect(mail("order_shipped", { tracking: t }).text).not.toMatch(/golpe|91234|Pague a taxa/);
+  });
   it("03: outra transportadora → nome + orientação, sem site inventado; sem código → diz que ainda não foi informado; prazo 1 dia/mesmo dia", () => {
     const j = mail("order_shipped", { tracking: { code: "JD0001", provider: "Jadlog", service: "Package" } });
     has(j, "Ele foi enviado por Jadlog (Package).", "site ou no aplicativo da transportadora");
@@ -105,14 +115,21 @@ describe("pedido — cada aviso explica o que aconteceu, o que vem agora e onde 
     const e = mail("order_cancelled");
     has(e, "Seu pedido foi cancelado. Se houver pagamento confirmado, o estorno é feito pelo mesmo meio.", "o pedido não será enviado",
       "os itens separados voltam para a venda", "Se você ainda não tinha pagado, nada foi cobrado: não faça o pagamento deste pedido, ele foi cancelado.", "Se o pagamento já tinha sido confirmado:",
-      "outros e-mails sobre o estorno", "banco ou operadora", "Você não precisa fazer nada.", `página de Atendimento: ${SUP}`);
+      "banco ou operadora", "Você não precisa fazer nada.", "A nossa equipe faz o estorno e a situação aparece na página do pedido.", "Ficou com alguma dúvida? Peça ajuda pela página do pedido.");
+    // M-1 (revisão de 17/10): no Checkout Pro o estorno é feito no painel do Mercado Pago e NENHUM e-mail de estorno sai: não prometer
+    expect(e.text).not.toMatch(/outros e-mails|outro e-mail|outro aviso|novos e-mails/i);
+    // M-3: a página de Atendimento mostra o WhatsApp/e-mail de Empresa — os e-mails do R-121 não levam até ela
+    expect(e.html + e.text).not.toContain("/institucional/contato");
+    expect(e.html + e.text).not.toMatch(/página de Atendimento/);
     expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);
     expectSafeCopy("05", e);
   });
   it("06 estornado (sem contatos): o valor volta pelo mesmo meio, sem ação do cliente, prazo depende do banco, onde pedir ajuda", () => {
     const e = mail("order_refunded");
     has(e, "O estorno do seu pedido foi processado pelo mesmo meio de pagamento.", "o valor estornado volta pelo mesmo meio", "Você não precisa fazer nada.",
-      "fatura do cartão ou no extrato depende do seu banco ou operadora", `página de Atendimento: ${SUP}`);
+      "fatura do cartão ou no extrato depende do seu banco ou operadora", "Ficou com alguma dúvida? Peça ajuda pela página do pedido.");
+    expect(e.html + e.text).not.toContain("/institucional/contato");
+    expect(e.html + e.text).not.toMatch(/página de Atendimento/);
     expect(e.html + e.text).not.toMatch(/wa\.me|mailto:|WhatsApp:|E-mail:/);
     expectSafeCopy("06", e);
   });
@@ -120,18 +137,22 @@ describe("pedido — cada aviso explica o que aconteceu, o que vem agora e onde 
 
 describe("devolução, reembolso e pós-venda — próximo passo de cada etapa, sem prazo inventado", () => {
   const notice = (subject: string, body: string | string[]) => orderNoticeEmail({ number: "1042", subject, body, follow: account, brand, supportUrl: SUP });
+  /** Os e-mails do R-121 (reembolso): a ajuda é a página do pedido, nunca a página de Atendimento (que mostra o WhatsApp de Empresa). */
+  const refundMail = (event: "requested" | "completed") => orderNoticeEmail({ number: "1042", subject: refundNotice(event, 4975).subject, body: refundNotice(event, 4975).body, follow: account, brand: withoutContacts(brand), helpInOrder: true });
   it("reembolso iniciado / concluído", () => {
-    const a = notice(refundNotice("requested", 4975).subject, refundNotice("requested", 4975).body);
-    has(a, `Iniciamos um reembolso de ${formatBRL(4975)} pelo mesmo meio de pagamento.`, "Você não precisa fazer nada", "avisamos por e-mail quando ele for concluído", `página de Atendimento: ${SUP}`);
-    const c = notice(refundNotice("completed", 4975).subject, refundNotice("completed", 4975).body);
-    has(c, `O reembolso de ${formatBRL(4975)} foi concluído pelo mesmo meio de pagamento.`, "fatura ou no extrato depende do seu banco ou operadora", "Se não aparecer, fale com a gente pela página de Atendimento");
+    const a = refundMail("requested");
+    has(a, `Iniciamos um reembolso de ${formatBRL(4975)} pelo mesmo meio de pagamento.`, "Você não precisa fazer nada", "avisamos por e-mail quando ele for concluído", "Ficou com alguma dúvida? Peça ajuda pela página do pedido.");
+    const c = refundMail("completed");
+    has(c, `O reembolso de ${formatBRL(4975)} foi concluído pelo mesmo meio de pagamento.`, "fatura ou no extrato depende do seu banco ou operadora", "Se o valor não aparecer, use a ajuda da página do pedido.");
+    for (const e of [a, c]) { expect(e.html + e.text).not.toContain("/institucional/contato"); expect(e.html + e.text).not.toMatch(/página de Atendimento|wa\.me|mailto:/); }
     expectSafeCopy("reembolso", a); expectSafeCopy("reembolso concluído", c);
   });
   it("devolução: autorizada, etiqueta, recebida, análise concluída", () => {
     has(notice(RETURN_TEXT.authorized.subject, RETURN_TEXT.authorized.body), "Sua devolução foi autorizada.", "O próximo passo é com você", "instruções da página do pedido", "Não envie nada antes de ler as instruções");
     has(notice(RETURN_TEXT.label_ready.subject, RETURN_TEXT.label_ready.body), "A etiqueta para enviar o produto de volta está disponível na página do pedido.", "Siga as instruções da página do pedido para embalar e postar");
     has(notice(RETURN_TEXT.received.subject, RETURN_TEXT.received.body), "Recebemos o produto devolvido.", "Você não precisa fazer nada agora.", "avisamos por e-mail quando a análise terminar");
-    has(notice(RETURN_TEXT.resolved.subject, RETURN_TEXT.resolved.body), "A análise do produto devolvido foi concluída.", "O resultado está na página do pedido", "Se houver reembolso, você recebe outro aviso quando ele for processado.");
+    has(notice(RETURN_TEXT.resolved.subject, RETURN_TEXT.resolved.body), "A análise do produto devolvido foi concluída.", "O resultado está na página do pedido");
+    expect(notice(RETURN_TEXT.resolved.subject, RETURN_TEXT.resolved.body).text).not.toMatch(/outro aviso|outros e-mails|Se houver reembolso/i);   // M-1: o e-mail de reembolso nem sempre existe (Checkout Pro)
     for (const [k, v] of Object.entries(RETURN_TEXT)) expectSafeCopy(`devolução ${k}`, notice(v.subject, v.body));
   });
   it("pós-venda: a cada mudança chega um e-mail; não precisa fazer nada agora; onde pedir ajuda", () => {

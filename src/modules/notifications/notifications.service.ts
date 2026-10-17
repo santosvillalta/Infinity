@@ -14,7 +14,7 @@ import { afterSalesNextStep, firstDelivery, requestedBeforeDelivery } from "@/mo
 import type { EmailSender } from "./ports/email-sender";
 import { buildBrand, renderEmail, withoutContacts, type EmailBlock, type EmailBrand, type EmailSpec, type Inline, type RenderedEmail } from "./email-layout";
 import { loadEmailBrand } from "./email-brand";
-import { helpBlock, orderCopy } from "./email-copy";
+import { helpBlock, helpInOrderBlock, orderCopy } from "./email-copy";
 import { storeContact } from "@/modules/settings/store-contact";
 import { getSetting } from "@/modules/settings/settings.service";
 import { absoluteUrl } from "@/modules/seo/seo.service";
@@ -216,7 +216,7 @@ export const RETURN_TEXT: Record<ReturnEmailEvent, { subject: string; body: stri
   authorized: { subject: "devolução autorizada", body: ["Sua devolução foi autorizada. O próximo passo é enviar o produto de volta — veja como na página do pedido.", "O próximo passo é com você: siga as instruções da página do pedido (botão abaixo) para embalar e postar o produto. Não envie nada antes de ler as instruções."] },
   label_ready: { subject: "etiqueta de devolução disponível", body: ["A etiqueta para enviar o produto de volta está disponível na página do pedido.", "Siga as instruções da página do pedido para embalar e postar o produto de volta."] },
   received: { subject: "devolução recebida", body: ["Recebemos o produto devolvido. Ele vai passar por análise; avisamos quando concluir.", "Você não precisa fazer nada agora. Se algo mudar, avisamos por e-mail quando a análise terminar."] },
-  resolved: { subject: "análise da devolução concluída", body: ["A análise do produto devolvido foi concluída. Se houver reembolso, você recebe outro aviso quando ele for processado.", "O resultado está na página do pedido (botão abaixo)."] },
+  resolved: { subject: "análise da devolução concluída", body: ["A análise do produto devolvido foi concluída.", "O resultado está na página do pedido (botão abaixo)."] },
 };
 
 /**
@@ -243,11 +243,15 @@ export function followUp(site: string, n: string, o: FollowOrder): NonNullable<E
     : { label: "Acompanhar pedido", href: `${site}/meus-pedidos`, textLine, hint: `Acompanhe com o número do pedido (${n}) e um código enviado a este e-mail.` };
 }
 
-/** Aviso do pedido que só leva uma frase e o "acompanhe" (devolução e reembolso). */
-export function orderNoticeEmail(i: { number: string; subject: string; body: string | string[]; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand; supportUrl?: string }): RenderedEmail {
+/**
+ * Aviso do pedido que só leva uma frase e o "acompanhe" (devolução e reembolso). `helpInOrder` (e-mails do R-121): a ajuda é a página
+ * do pedido, não a página de Atendimento, que mostra o WhatsApp e o e-mail de Empresa (M-3 da revisão do #68).
+ */
+export function orderNoticeEmail(i: { number: string; subject: string; body: string | string[]; follow: NonNullable<EmailSpec["cta"]>; brand?: EmailBrand; supportUrl?: string; helpInOrder?: boolean }): RenderedEmail {
   const subject = `Pedido ${i.number}: ${i.subject}`;
   const paragraphs = (Array.isArray(i.body) ? i.body : [i.body]).map((text): EmailBlock => ({ kind: "p", text }));
-  return renderEmail({ subject, title: subject, brand: i.brand, blocks: [...paragraphs, ...(i.supportUrl ? [helpBlock(i.supportUrl)] : [])], cta: i.follow });
+  const help = i.helpInOrder ? [helpInOrderBlock()] : i.supportUrl ? [helpBlock(i.supportUrl)] : [];
+  return renderEmail({ subject, title: subject, brand: i.brand, blocks: [...paragraphs, ...help], cta: i.follow });
 }
 
 /** Pós-venda (cancelamento/devolução solicitados e mudanças de situação). Exportado para teste (sem banco). */
@@ -265,7 +269,7 @@ async function sendOnce(entityType: string, entityId: string, action: string, or
   if (await db.auditLog.findFirst({ where: { entityType, entityId, action } })) return { sent: false, reason: "já enviado" };
   if (!to) return { sent: false, reason: "sem e-mail" };
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
-  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts), supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) });
+  const mail = orderNoticeEmail({ number: orderNumber, subject, body: bodyText, follow: followUp(site, orderNumber, order), brand: await loadEmailBrand(opts), ...(opts.contacts === false ? { helpInOrder: true } : { supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }) });
   const sender = getEmailSender();
   try {
     await sender.send({ to, ...mail });
@@ -290,7 +294,7 @@ export function refundNotice(event: RefundEmailEvent, amountCents: number) {
     subject: event === "requested" ? "reembolso iniciado" : "reembolso concluído",
     body: event === "requested"
       ? [`Iniciamos um reembolso de ${formatBRL(amountCents)} pelo mesmo meio de pagamento. Avisamos quando for concluído.`, "Você não precisa fazer nada: avisamos por e-mail quando ele for concluído."]
-      : [`O reembolso de ${formatBRL(amountCents)} foi concluído pelo mesmo meio de pagamento.`, "O prazo para aparecer na fatura ou no extrato depende do seu banco ou operadora. Se não aparecer, fale com a gente pela página de Atendimento, informando o número do pedido."],
+      : [`O reembolso de ${formatBRL(amountCents)} foi concluído pelo mesmo meio de pagamento.`, "O prazo para aparecer na fatura ou no extrato depende do seu banco ou operadora. Se o valor não aparecer, use a ajuda da página do pedido."],
   };
 }
 
