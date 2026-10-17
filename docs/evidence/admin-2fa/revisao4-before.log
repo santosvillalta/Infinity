@@ -1,0 +1,229 @@
+# 4ª revisão do #69 (R-02 §15) — ANTES da correção, em 0590a94: 8 testes novos falham pelo motivo certo (M-1, B4-1, B4-4, B4-7); o R3-6 (rajada exata) já passava
+=== tests/db/admin-2fa-review4.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review4.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ tests/db/admin-2fa-review4.test.ts (8 tests | 6 failed) 5756ms
+   × M-1 — perdi o celular: o código de recuperação leva até o celular novo > entra com o código 1, troca de celular com o código 2, confirma o celular novo: o novo vale, o antigo não; 10 códigos novos 389ms
+     → expected '/admin/seguranca?erro=C%C3%B3digo+do+…' to be '/admin/seguranca/ativar' // Object.is equality
+   × M-1 — perdi o celular: o código de recuperação leva até o celular novo > gerar novos códigos confirmando com um código de recuperação: 10 novos, os antigos deixam de valer 434ms
+     → expected 'Código do aplicativo incorreto. Confi…' to be undefined
+   × M-1 — perdi o celular: o código de recuperação leva até o celular novo > clique duplo com o MESMO código de recuperação na troca de celular: só um envio o gasta 452ms
+     → expected [] to have a length of 1 but got +0
+   × M-1 — perdi o celular: o código de recuperação leva até o celular novo > nas outras ações críticas o código de recuperação é recusado com mensagem própria — não é gasto e não conta erro 351ms
+     → expected [Function] to throw error matching /recuperação/i but got 'Código do aplicativo incorreto. Confi…'
+   ✓ M-1 — perdi o celular: o código de recuperação leva até o celular novo > código de recuperação ERRADO na troca de celular conta como erro da sessão (o limite de 5 vale) 346ms
+   × B4-1 / B4-7 — edição de orçamento ENVIADO > B4-1: pelo SERVIÇO, sem a reautenticação (`beforeEdit`), orçamento enviado não muda (falha fechada); em análise, muda 191ms
+     → promise resolved "{ …(8) }" instead of rejecting
+   × B4-1 / B4-7 — edição de orçamento ENVIADO > B4-7: `quoteId` de OUTRO orçamento ou VAZIO, com a confirmação recente válida: "não encontrado", nada muda 276ms
+     → expected '' to match /não encontrad/i
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > M-1 — perdi o celular: o código de recuperação leva até o celular novo > entra com o código 1, troca de celular com o código 2, confirma o celular novo: o novo vale, o antigo não; 10 códigos novos
+AssertionError: expected '/admin/seguranca?erro=C%C3%B3digo+do+…' to be '/admin/seguranca/ativar' // Object.is equality
+
+Expected: "/admin/seguranca/ativar"
+Received: "/admin/seguranca?erro=C%C3%B3digo+do+aplicativo+incorreto.+Confira+os+6+d%C3%ADgitos+%28e+se+a+hora+do+celular+est%C3%A1+autom%C3%A1tica%29."
+
+ ❯ tests/db/admin-2fa-review4.test.ts:87:89
+     85|     expect(u).not.toBeNull();
+     86|     session.user = u;
+     87|     expect(await run(S.startMfaChangeAction(form({ stepUpCode: p.recov…
+       |                                                                                         ^
+     88|     const v = (await enrollmentView(u!, new Date()))!;
+     89|     expect(v.change).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > M-1 — perdi o celular: o código de recuperação leva até o celular novo > gerar novos códigos confirmando com um código de recuperação: 10 novos, os antigos deixam de valer
+AssertionError: expected 'Código do aplicativo incorreto. Confi…' to be undefined
+
+- Expected: 
+undefined
+
++ Received: 
+"Código do aplicativo incorreto. Confira os 6 dígitos (e se a hora do celular está automática)."
+
+ ❯ tests/db/admin-2fa-review4.test.ts:104:21
+    102|     session.user = await login(p.email, () => p.recoveryCodes[0]);
+    103|     const r = await S.regenerateRecoveryCodesAction({}, form({ stepUpC…
+    104|     expect(r.error).toBeUndefined();
+       |                     ^
+    105|     expect(r.recoveryCodes).toHaveLength(10);
+    106|     expect(await login(p.email, () => p.recoveryCodes[2])).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > M-1 — perdi o celular: o código de recuperação leva até o celular novo > clique duplo com o MESMO código de recuperação na troca de celular: só um envio o gasta
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/db/admin-2fa-review4.test.ts:115:78
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > M-1 — perdi o celular: o código de recuperação leva até o celular novo > nas outras ações críticas o código de recuperação é recusado com mensagem própria — não é gasto e não conta erro
+AssertionError: expected [Function] to throw error matching /recuperação/i but got 'Código do aplicativo incorreto. Confi…'
+
+- Expected: 
+/recuperação/i
+
++ Received: 
+"Código do aplicativo incorreto. Confira os 6 dígitos (e se a hora do celular está automática)."
+
+ ❯ tests/db/admin-2fa-review4.test.ts:125:7
+    123|     const later = new Date(Date.now() + 60 * 60_000);   // a confirmaç…
+    124|     for (const key of ["store.company", "refund.execute", "access.role…
+    125|       await expect(requireStepUp(u, p.recoveryCodes[3], key, later)).r…
+       |       ^
+    126|     }
+    127|     expect(await unused(p.id)).toBe(10);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > B4-1 / B4-7 — edição de orçamento ENVIADO > B4-1: pelo SERVIÇO, sem a reautenticação (`beforeEdit`), orçamento enviado não muda (falha fechada); em análise, muda
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- [Error: rejected promise]
++ Object {
++   "description": "Pixel/lâmpada LED P3.9 outdoor (100 unidades)",
++   "id": "60a19676-082d-49a6-9a60-7d775ad39835",
++   "offerId": "4bedb26c-20db-4d7a-ad15-8c30477ce0b2",
++   "productId": "32a64042-6aa7-4661-b0f0-0e2a292badb7",
++   "quantity": 3,
++   "quoteId": "3aa018a8-7842-4f71-b5aa-a1c93b0f0fb3",
++   "totalCents": 14925,
++   "unitPriceCents": 4975,
++ }
+
+ ❯ tests/db/admin-2fa-review4.test.ts:149:78
+    147|   it("B4-1: pelo SERVIÇO, sem a reautenticação (`beforeEdit`), orçamen…
+    148|     const enviado = await quoteIn("sent", "rev4.servico@exemplo.com");
+    149|     await expect(Q.updateQuoteItem(H.admin, enviado.item.id, { quantit…
+       |                                                                              ^
+    150|     await expect(Q.addQuoteItem(H.admin, enviado.quoteId, { descriptio…
+    151|     await expect(Q.removeQuoteItem(H.admin, enviado.item.id)).rejects.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/admin-2fa-review4.test.ts > B4-1 / B4-7 — edição de orçamento ENVIADO > B4-7: `quoteId` de OUTRO orçamento ou VAZIO, com a confirmação recente válida: "não encontrado", nada muda
+AssertionError: expected '' to match /não encontrad/i
+
+- Expected: 
+/não encontrad/i
+
++ Received: 
+""
+
+ ❯ tests/db/admin-2fa-review4.test.ts:166:143
+    164|     session.user = freshAdmin();
+    165|     for (const quoteId of [outro.quoteId, ""]) {
+    166|       expect(erro(await run(O.updateItemAction(form({ quoteId, itemId:…
+       |                                                                                                                                               ^
+    167|       expect(erro(await run(O.removeItemAction(form({ quoteId, itemId:…
+    168|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed (8)
+   Start at  02:50:29
+   Duration  11.33s (transform 1.37s, setup 45ms, collect 5.01s, tests 5.76s, environment 0ms, prepare 201ms)
+
+=== exit 1 tests/db/admin-2fa-review4.test.ts
+=== tests/db/admin-2fa-review2.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/admin-2fa-review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ✓ tests/db/admin-2fa-review2.test.ts (6 tests) 8107ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > rajada de 20 envios errados AO MESMO TEMPO na mesma sessão: no máximo 5 códigos avaliados e a sessão encerrada 899ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > depois de 5 erros, nem o código CERTO é avaliado (não é gasto) — a sessão já caiu 697ms
+   ✓ N-1 / N-6 — limite de erros da reautenticação dentro da trava > '5 SEGUIDOS': 4 erros, um acerto e mais 4 erros não derrubam a sessão 753ms
+   ✓ N-2 — quem só tem a senha não trava a reautenticação do dono > com o código do aplicativo BLOQUEADO por erros no login, a sessão do dono ainda reautentica com um código novo 1005ms
+   ✓ N-2 — quem só tem a senha não trava a reautenticação do dono > trocar a própria senha zera o bloqueio do código 396ms
+   ✓ N-4 → R3-2 — tentativa errada com cara de código de recuperação > fica na auditoria (auth.mfa.recovery_failed), NÃO soma no bloqueio do código do aplicativo e não faz argon2 410ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  02:50:42
+   Duration  12.46s (transform 1.22s, setup 44ms, collect 3.76s, tests 8.11s, environment 0ms, prepare 207ms)
+
+=== exit 0 tests/db/admin-2fa-review2.test.ts
+=== DONE
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | src/modules/auth/__tests__/admin-security-rules.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ src/modules/auth/__tests__/admin-security-rules.test.ts (14 tests | 1 failed) 20ms
+   × mensagem do 2º passo do login (4ª revisão do #69, B4-4) > código de RECUPERAÇÃO errado não manda conferir os 6 dígitos do aplicativo 7ms
+     → loginCodeErrorText is not a function
+stdout | src/components/admin/__tests__/step-up-field.test.ts
+◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ src/components/admin/__tests__/step-up-field.test.ts (7 tests | 1 failed) 537ms
+   × campo do código (P-8) > 4ª revisão do #69 (M-1): trocar de celular e gerar códigos aceitam um código de RECUPERAÇÃO — o campo deixa digitar e diz isso 16ms
+     → expected '<label for="su-trocar" class="grid ga…' not to match /pattern="\[0-9 \]\{6,7\}"/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > 4ª revisão do #69 (M-1): trocar de celular e gerar códigos aceitam um código de RECUPERAÇÃO — o campo deixa digitar e diz isso
+AssertionError: expected '<label for="su-trocar" class="grid ga…' not to match /pattern="\[0-9 \]\{6,7\}"/
+
+- Expected: 
+/pattern="\[0-9 \]\{6,7\}"/
+
++ Received: 
+"<label for=\"su-trocar\" class=\"grid gap-1 text-sm font-medium\"><span class=\"flex items-center gap-1.5\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-key-round h-4 w-4 text-ad-muted\" aria-hidden=\"true\"><path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"></path><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"></circle></svg>Código do aplicativo autenticador</span><input id=\"su-trocar\" inputMode=\"numeric\" autoComplete=\"one-time-code\" pattern=\"[0-9 ]{6,7}\" maxLength=\"7\" spellCheck=\"false\" data-step-up-required=\"true\" aria-describedby=\"su-trocar-ajuda\" class=\"h-11 w-full rounded-lg border border-ad-line-strong bg-ad-raised px-3 text-sm text-ad-ink placeholder:text-ad-muted/80 focus-visible:border-ad-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ad-focus/40 disabled:opacity-60 sm:h-9 max-w-[12rem] tracking-[0.3em]\" name=\"stepUpCode\"/><span id=\"su-trocar-ajuda\" class=\"text-xs font-normal text-ad-muted\">Ação de acesso: confirme com os 6 dígitos do celular. Ela pede o código toda vez.</span></label>"
+
+ ❯ src/components/admin/__tests__/step-up-field.test.ts:46:19
+     44|     const h = html({ required: true, mfaEnabled: true }, { always: tru…
+     45|     expect(h).toContain('name="stepUpCode"');
+     46|     expect(h).not.toMatch(/pattern="\[0-9 \]\{6,7\}"/);      // o códi…
+       |                   ^
+     47|     expect(h).not.toContain('maxLength="7"');
+     48|     expect(h).toMatch(/código de recuperação/i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/auth/__tests__/admin-security-rules.test.ts > mensagem do 2º passo do login (4ª revisão do #69, B4-4) > código de RECUPERAÇÃO errado não manda conferir os 6 dígitos do aplicativo
+TypeError: loginCodeErrorText is not a function
+ ❯ src/modules/auth/__tests__/admin-security-rules.test.ts:120:15
+    118|   it("código de RECUPERAÇÃO errado não manda conferir os 6 dígitos do …
+    119|     const { loginCodeErrorText } = await import("../admin-security-rul…
+    120|     const r = loginCodeErrorText("aaaaa-bbbbb", 3);
+       |               ^
+    121|     expect(r).toMatch(/código de recuperação/i);
+    122|     expect(r).not.toMatch(/6 dígitos/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 19 passed (21)
+   Start at  02:50:57
+   Duration  2.60s (transform 301ms, setup 68ms, collect 500ms, tests 557ms, environment 0ms, prepare 596ms)
+

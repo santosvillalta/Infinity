@@ -41,6 +41,7 @@
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
+| | [`UIUX_MENU_E_LINKS.md`](03-funcionalidades/UIUX_MENU_E_LINKS.md) | menu do painel em 8 grupos (mesmas rotas e permissões) e estilo único de link, com foco visível e contraste AA calculado: impacto, falhas e rollback | referência |
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
 | | [`EMAILS_IDENTIDADE_VISUAL.md`](03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md) | identidade da Infinity em TODOS os e-mails (layout único, celular, modo escuro, texto igual): segurança, falhas e rollback | vivo |
@@ -65,6 +66,7 @@
 | | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |
 | | [`R-88_BOTAO_LIBERAR_CODIGOS.md`](05-seguranca/R-88_BOTAO_LIBERAR_CODIGOS.md) | botão "Liberar códigos deste e-mail" no painel (Atendimento): permissão, auditoria, cenários e rollback | referência |
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
+| | [`R-02_2FA_PAINEL.md`](05-seguranca/R-02_2FA_PAINEL.md) | verificação em duas etapas no painel (senha + código do celular), códigos de recuperação, sessão com prazo, aviso de aparelho novo e reautenticação nas ações críticas; R-125 (sessão antiga revivia) | vivo |
 | | [`LOGIN_GOOGLE.md`](05-seguranca/LOGIN_GOOGLE.md) | "Entrar com o Google" na conta do cliente, atrás de uma chave desligada: fluxo, regras da conta (R-104/R-106 c), falhas, rollback; Apple planejada | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |

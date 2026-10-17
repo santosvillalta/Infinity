@@ -21,6 +21,8 @@ import { changeAfterSalesStatus, createAfterSalesRequest } from "@/modules/after
 import { executeCancellation } from "@/modules/after-sales/cancellation.service";
 import { checkoutProConfig } from "@config/checkout-pro";
 import type { SessionUser } from "@/modules/auth/rbac";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 const A = { id: "", email: "gil.cpa10@exemplo.com" };
 const ON = { CHECKOUT_PRO_ENABLED: true, MP_EXPECTED_ENVIRONMENT: "homologation" as const, MP_EXPECTED_ACCOUNT_ID: "123456" };
@@ -90,7 +92,7 @@ describe("A-10.1 — padrão: estorno do Checkout Pro só no painel; o servidor 
     const o = await paid();
     const r = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" });
     await changeAfterSalesStatus(admin, { id: r.id, to: "approved", version: 1 });
-    await expect(executeCancellation(admin, { requestId: r.id, idempotencyKey: `a10-c-${r.id}` })).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
+    await expect(executeCancellation(admin, { requestId: r.id, idempotencyKey: `a10-c-${r.id}` }, SEM_REAUT)).rejects.toThrow(Refunds.CHECKOUT_PRO_REFUND_MESSAGE);
     expect(mp.posts).toBe(0);
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("approved");
   });
@@ -183,7 +185,7 @@ describe("A-10.4 — estorno TOTAL no painel (SIMULADO — não provado no Merca
     const q = await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id } });
     expect(q.status).toBe("approved");                                                       // sem estorno do ledger: nenhuma associação inventada
     // "Executar cancelamento" com o pedido já estornado: converge sem POST (já feito) — continua sem concluir por associação
-    expect(await executeCancellation(admin, { requestId: r.id, idempotencyKey: `a10-cc-${r.id}` })).toEqual({ kind: "already_done" });
+    expect(await executeCancellation(admin, { requestId: r.id, idempotencyKey: `a10-cc-${r.id}` }, SEM_REAUT)).toEqual({ kind: "already_done" });
     expect(mp.posts).toBe(0);
     await changeAfterSalesStatus(admin, { id: r.id, to: "completed", version: q.version });  // conclusão humana, auditada
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("completed");

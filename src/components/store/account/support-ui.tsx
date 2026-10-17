@@ -141,7 +141,7 @@ export function NewSupportCase({ intents, categories, orders, initial, limits }:
       {orders.length > 0 && <p className="mt-1 text-xs text-st-muted">Não achou um pedido mais antigo? Abra a página dele em “Meus pedidos” e use “Preciso de ajuda com este pedido”.</p>}
       {aboutReturn && <p className="mt-2 rounded-lg bg-st-soft px-3 py-2 text-sm">Sobre a devolução deste pedido. Isto é uma conversa — não cria outra devolução nem muda a atual.</p>}
     </div>}
-    {intent && category === "maintenance" && <p className="rounded-xl bg-st-soft p-4 text-sm">Para pedir avaliação de um painel com sintomas e fotos, use o <a href="/manutencao" className="font-medium underline underline-offset-4">fluxo de manutenção</a>. Aqui você pode tirar dúvidas gerais.</p>}
+    {intent && category === "maintenance" && <p className="rounded-xl bg-st-soft p-4 text-sm">Para pedir avaliação de um painel com sintomas e fotos, use o <a href="/manutencao" className="ui-link">fluxo de manutenção</a>. Aqui você pode tirar dúvidas gerais.</p>}
     {category && !intent && <p className="rounded-xl bg-st-soft p-3 text-sm" role="status">Escolha acima se é uma dúvida, um problema ou uma reclamação para escrever a mensagem.</p>}
     {intent && category && <div>
       <p className="mb-2 text-base font-semibold">{n("msg")}. Mensagem</p>

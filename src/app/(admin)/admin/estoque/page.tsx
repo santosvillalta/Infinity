@@ -19,7 +19,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <THead><TH>Produto</TH><TH>Em mãos</TH><TH>Reservado</TH><TH>Disponível</TH><TH>Mínimo</TH><TH>Situação</TH></THead>
         <TBody>{rows.map((r) => (
           <TR key={r.id} className={r.stock.available <= r.stockMin ? "bg-amber-50/60 dark:bg-amber-950/20" : undefined}>
-            <TD label="Produto" m="title"><Link href={`/admin/estoque/${r.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{r.name}</Link>
+            <TD label="Produto" m="title"><Link href={`/admin/estoque/${r.id}`} className="ui-link">{r.name}</Link>
               <span className="ml-2 font-mono text-xs text-slate-500">{r.sku}</span>
               {r.kind === "bundle" && <span className="ml-1 text-xs text-slate-500">kit · {r.bundleStockMode === "own" ? "estoque próprio" : "derivado dos componentes"}</span>}</TD>
             <TD label="Em mãos">{r.stock.onHand}</TD>

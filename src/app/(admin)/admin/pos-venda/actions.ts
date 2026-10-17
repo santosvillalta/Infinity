@@ -1,5 +1,6 @@
 "use server";
 import { runAdminAction } from "@/lib/admin-action";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal, formatBRL } from "@/lib/money";
 import { changeAfterSalesStatus } from "@/modules/after-sales/after-sales.service";
@@ -31,7 +32,10 @@ export async function changeAfterSalesAction(to: string, fd: FormData) {
 export async function executeCancellationAction(fd: FormData) {
   let msg = "Cancelamento executado."; let warning: string | undefined;
   const r = await runAdminAction(async (u) => {
-    const out = await executeCancellation(u, { requestId: s(fd, "requestId"), idempotencyKey: s(fd, "k") });
+    // revisão do #69 (B-7/B-8): o serviço decide o plano sob a trava e confere a permissão do EFEITO; só o cancelamento COM estorno
+    // pede o código, logo antes de qualquer efeito (o não pago é operação, como em Pedidos)
+    const out = await executeCancellation(u, { requestId: s(fd, "requestId"), idempotencyKey: s(fd, "k") },
+      { beforeRefund: async () => { await requireStepUp(u, fd, "cancellation.refund"); } });
     msg = out.kind === "cancelled" ? "Pedido cancelado e reserva de estoque liberada."
       : out.kind === "already_done" ? "Este cancelamento já tinha sido executado — nada foi repetido."
       : out.refund.status === "succeeded" ? `Estorno de ${formatBRL(out.refund.amountCents)} concluído; pedido estornado.`
@@ -89,6 +93,7 @@ export async function quarantineAction(fd: FormData) {
 export async function refundAction(fd: FormData) {
   let msg = ""; let warning: string | undefined;
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "refund.return");                                      // B1: estorno = ação crítica
     const amount = s(fd, "amount");
     const out = await requestRefund(u, { orderId: s(fd, "orderId"), reason: s(fd, "reason"), returnCaseId: s(fd, "returnCaseId"), afterSalesRequestId: s(fd, "afterSalesRequestId"),
       ...(amount ? { amountCents: fromDecimal(amount) } : {}), idempotencyKey: s(fd, "k") });
@@ -105,7 +110,7 @@ export async function refundAction(fd: FormData) {
 }
 
 export async function confirmManualRefundAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await confirmManualRefund(u, String(fd.get("refundId") ?? "")); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "refund.confirm_manual"); await confirmManualRefund(u, String(fd.get("refundId") ?? "")); });
   backWith(back(fd), r, "Estorno manual confirmado como realizado.");
 }
 export async function cancelManualRefundAction(fd: FormData) {

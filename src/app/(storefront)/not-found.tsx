@@ -27,7 +27,7 @@ export default function StoreNotFound() {
             <span className="min-w-0 flex-1"><span className="block font-medium">{p.label}</span><span className="block text-sm text-st-muted">{p.hint}</span></span>
             <ArrowRight className="st-shift h-4 w-4 text-st-muted" aria-hidden /></Link></li>); })}
       </ul>
-      <p className="mt-8 text-sm"><Link href="/" className="font-medium underline underline-offset-4">Voltar para a página inicial</Link></p>
+      <p className="mt-8 text-sm"><Link href="/" className="ui-link">Voltar para a página inicial</Link></p>
     </div>
   );
 }

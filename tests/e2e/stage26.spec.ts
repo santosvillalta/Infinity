@@ -4,6 +4,7 @@ import path from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /**
  * Etapa 26 — ATENDIMENTO. Alvo: prévia `_test` preparada por prepare-stage25.ts + prepare-stage26.ts (servidor com
@@ -40,9 +41,7 @@ async function customer(browser: Browser, email: string) {
 }
 async function adminLogin(browser: Browser, email: string = E2E_STAFF.admin.email, password: string = E2E_STAFF.admin.password) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(email); await page.getByLabel(/senha/i).fill(password);
-  await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  await staffLogin(page, { email, password });                  // B1: senha + código do aplicativo (admin de teste com 2FA)
   return { ctx, page };
 }
 function pngBuffer() {

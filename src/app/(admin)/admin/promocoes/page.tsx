@@ -108,14 +108,14 @@ export default async function PromotionsCentral({ searchParams }: { searchParams
           : <ul className="grid gap-3 lg:grid-cols-3">{sug.suggestions.slice(0, 3).map((s) => <SuggestionCard key={s.key} s={s} canCost={canCost} />)}</ul>}
       </Section>}
       {summary.topProducts.length > 0 && <Section title="Produtos com melhor resposta promocional (30 dias)" className="mt-0 lg:col-span-2">
-        <ul className="grid gap-1 text-sm">{summary.topProducts.map((t) => <li key={t.id} className="flex justify-between gap-2"><Link className="hover:underline" href={`/admin/produtos/${t.id}`}>{t.name}</Link><span className="tabular-nums">{t.units} un.</span></li>)}</ul>
+        <ul className="grid gap-1 text-sm">{summary.topProducts.map((t) => <li key={t.id} className="flex justify-between gap-2"><Link className="ui-link" href={`/admin/produtos/${t.id}`}>{t.name}</Link><span className="tabular-nums">{t.units} un.</span></li>)}</ul>
       </Section>}
     </div>}
 
     {tab === "promocoes" && <>
       <nav aria-label="Filtrar por situação" className="mb-3 flex flex-wrap gap-2 text-sm">
-        <Link href="/admin/promocoes?aba=promocoes" className={!filtro ? "font-semibold underline" : "text-ad-muted hover:underline"}>Todas ({promos.length})</Link>
-        {(Object.keys(PROMOTION_STATUS) as PromotionStatus[]).map((s) => <Link key={s} href={`/admin/promocoes?aba=promocoes&situacao=${s}`} className={filtro === s ? "font-semibold underline" : "text-ad-muted hover:underline"}>{PROMOTION_STATUS[s].label} ({count(s)})</Link>)}
+        <Link href="/admin/promocoes?aba=promocoes" className={!filtro ? "font-bold" : "ui-link"}>Todas ({promos.length})</Link>
+        {(Object.keys(PROMOTION_STATUS) as PromotionStatus[]).map((s) => <Link key={s} href={`/admin/promocoes?aba=promocoes&situacao=${s}`} className={filtro === s ? "font-bold" : "ui-link"}>{PROMOTION_STATUS[s].label} ({count(s)})</Link>)}
       </nav>
       {promos.filter((p) => !filtro || p.status === filtro).length === 0 ? <EmptyState title="Nenhuma promoção nesta visão" action={canWrite ? <ButtonLink href="/admin/promocoes/nova" size="sm">Nova promoção</ButtonLink> : undefined} />
         : <ul className="grid gap-2" aria-label="Promoções">{promos.filter((p) => !filtro || p.status === filtro).map((p) => <PromoCard key={p.id} p={p} />)}</ul>}

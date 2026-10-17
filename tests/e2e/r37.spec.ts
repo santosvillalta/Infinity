@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
+import { staffLogin } from "./helpers/staff-login";
 
 /**
  * R-37 — cobrança com resultado NÃO confirmado. Gateway de TESTE (PAYMENT_GATEWAY_MODE=fixture): a fixture pede a cobrança
@@ -25,9 +26,7 @@ function watch(page: Page) {
 }
 async function staff(browser: Browser, who: "admin" | "atendimento", viewport = { width: 1280, height: 900 }) {
   const ctx = await browser.newContext({ viewport, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(E2E_STAFF[who].email); await page.getByLabel(/senha/i).fill(E2E_STAFF[who].password);
-  await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  await staffLogin(page, E2E_STAFF[who]);                       // B1: senha + código do aplicativo (admin de teste com 2FA)
   return { ctx, page };
 }
 async function fabio(browser: Browser, viewport = { width: 1280, height: 900 }) {

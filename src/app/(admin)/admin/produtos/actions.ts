@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { runAdminAction, formToObject, type ActionState } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import { fromDecimal } from "@/lib/money";
@@ -28,6 +29,16 @@ export async function createProductAction(_: ActionState, fd: FormData): Promise
 }
 
 /** Salva os campos de UMA aba — o rascunho pode ficar incompleto (nada exigido só na publicação é cobrado aqui). */
+/**
+ * 2ª revisão do #69 (N-3): troca de categoria (a promoção da categoria passa a valer no preço do produto). 3ª revisão (R3-4): em
+ * QUALQUER situação do produto — antes só no publicado, e tirar da loja → mudar → publicar (sem código) contornava.
+ */
+async function categoryChange(id: string, raw: Record<string, unknown>) {
+  if (!("categoryId" in raw)) return false;
+  const p = await db.product.findUnique({ where: { id }, select: { categoryId: true } });
+  return !!p && (p.categoryId ?? "") !== String(raw.categoryId ?? "");
+}
+
 export async function updateProductAction(fd: FormData) {
   const id = String(fd.get("$id")); const tab = tabOf(fd, "informacoes");
   const checks = String(fd.get("$checks") ?? "").split(",").filter(Boolean);
@@ -38,7 +49,9 @@ export async function updateProductAction(fd: FormData) {
     Object.assign(raw, { weightGrams: g("weightKg", 1000), heightMm: g("heightCm", 10), widthMm: g("widthCm", 10), lengthMm: g("lengthCm", 10) });
     for (const k of ["weightKg", "heightCm", "widthCm", "lengthCm"]) delete raw[k];
   }
-  const r = await runAdminAction(async (u) => { await P.updateProduct(u, id, raw); });
+  const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, (await categoryChange(id, raw)) ? "product.category" : "product.edit_live");
+    delete raw.stepUpCode; await P.updateProduct(u, id, raw); });
   back(id, tab, r, "Alterações salvas.");
 }
 
@@ -80,6 +93,7 @@ export async function toggleOfferAction(fd: FormData) {
 export async function setOfferPriceAction(fd: FormData) {
   const id = String(fd.get("$id")); const offerId = String(fd.get("offerId"));
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "price.set");                         // revisão do #69 (P-2): preço muda o que o cliente paga
     const price = String(fd.get("price") ?? "").trim();
     if (!price) return { error: "Informe o preço de venda." };
     const offer = await db.productOffer.findUnique({ where: { id: offerId }, select: { productId: true } });
@@ -102,6 +116,7 @@ export async function adjustStockAction(fd: FormData) {
 export async function addBundleComponentAction(fd: FormData) {
   const id = String(fd.get("$id"));
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "bundle.change");                         // 2ª revisão do #69 (N-3): a composição do kit muda o que ele custa
     const atuais = await db.bundleItem.findMany({ where: { bundleProductId: id } });
     const comp = String(fd.get("componentProductId") ?? ""); const qty = Number(fd.get("quantity") ?? 0);
     if (!comp) return { error: "Escolha a peça que faz parte do kit." };
@@ -113,6 +128,7 @@ export async function addBundleComponentAction(fd: FormData) {
 export async function removeBundleComponentAction(fd: FormData) {
   const id = String(fd.get("$id")); const comp = String(fd.get("componentProductId"));
   const r = await runAdminAction(async (u) => {
+    await requireStepUp(u, fd, "bundle.change");                         // 2ª revisão do #69 (N-3): a composição do kit muda o que ele custa
     const atuais = await db.bundleItem.findMany({ where: { bundleProductId: id } });
     await P.setBundleItems(u, id, atuais.filter((a) => a.componentProductId !== comp).map((a) => ({ componentProductId: a.componentProductId, quantity: a.quantity })));
   });

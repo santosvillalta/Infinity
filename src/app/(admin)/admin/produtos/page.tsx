@@ -51,7 +51,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <TR key={p.id}>
               <TD label="Produto" m="title"><span className="flex items-center gap-3">
                 <ProductThumb thumb={{ url: img?.url ?? null, categoryName: p.category?.name ?? null }} />
-                <span className="min-w-0"><Link href={`/admin/produtos/${p.id}`} className="font-medium text-sky-800 underline-offset-2 hover:underline dark:text-sky-300">{p.name}</Link>
+                <span className="min-w-0"><Link href={`/admin/produtos/${p.id}`} className="ui-link">{p.name}</Link>
                 {p.kind === "bundle" && <span className="ml-2 text-xs text-slate-500">kit</span>}
                 {(() => { const prov = visiblePlaceholders({ name: p.name, shortDescription: p.shortDescription, technicalHtml: p.technicalHtml, warrantyText: p.warrantyText,
                   seoTitle: p.seoTitle, seoDescription: p.seoDescription, brandName: p.brand?.name, offerLabels: p.offers.map((x) => x.label) });
@@ -79,7 +79,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           description={sp.q || sp.status ? "Tente outro termo ou remova os filtros." : "Cadastre seu primeiro produto para começar a montar o catálogo."}
           action={<ButtonLink href="/admin/produtos/novo">Novo produto</ButtonLink>} />}
       </Card>
-      {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}&page=${n}`} className={n === page ? "font-bold" : "underline"}>{n}</Link>)}</div>}
+      {pages > 1 && <div className="mt-3 flex gap-2 text-sm">{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <Link key={n} href={`?q=${sp.q ?? ""}&status=${sp.status ?? ""}&page=${n}`} className={n === page ? "font-bold" : "ui-link"}>{n}</Link>)}</div>}
     </div>
   );
 }

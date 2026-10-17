@@ -15,6 +15,8 @@ import { MercadoPagoGateway } from "@/integrations/payments/mercadopago/mercadop
 import { GatewayCallError, type PaymentGateway, type ProviderRefund, type RefundResult } from "@/modules/payments/ports/payment-gateway";
 import { runReadiness } from "@/modules/ops/readiness";
 import { paymentsConfig } from "@config/payments";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 // ------------------------------------------------------------------ gateway falso programável (injeção de falha)
 type Mode = "ok" | "reject" | "lost_before" | "exec_timeout" | "exec_reset" | "exec_500" | "exec_invalid" | "in_process" | "hang_after_exec";
@@ -404,10 +406,10 @@ describe("4 — cancelamento: decisão ≠ efeito financeiro", () => {
     const req = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" });
     await changeAfterSalesStatus(admin, { id: req.id, to: "approved", version: 1 });
     fake.modes = ["in_process"];                                                                // aceito, ainda sem resultado final
-    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() });
+    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT);
     expect(out).toMatchObject({ kind: "refund", refund: { status: "processing" } });
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe("approved");
-    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).rejects.toThrow(/disponível/);
+    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).rejects.toThrow(/disponível/);
     expect(fake.executions).toBe(1);
     const fila = await listAfterSales(admin, { status: "acao" });
     expect(fila.items.some((x: { id: string }) => x.id === req.id)).toBe(true);

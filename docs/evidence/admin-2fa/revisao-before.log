@@ -1,0 +1,119 @@
+# Revisão completa do PR #69 — ANTES da correção, sobre o merge da main a662d2f (f8dbfe9) + desenho (13cf27c).
+
+## 1. Os 3 testes que falharam no CI do c43c130, rodados aqui do jeito que estavam (admin-hud, r82-ip-followup, rbac-26a-refunds)
+   × Etapa 23A — navegação > toda página do painel tem permissão declarada — esconder do menu não é autorização 12ms
+     → /admin/seguranca sem permissão no mapa de rotas: expected undefined to be truthy
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+- Expected: 
++ Received: 
+      Tests  1 failed | 6 passed (7)
+=== exit 1 tests/db/admin-hud.test.ts
+   × R-82 (1) — contexto do login do painel (ligação do R-57) > o `authorize` do painel passa ao `loginWithCredentials` exatamente o contexto da função (apagar o limitKey quebra aqui) 14ms
+     → expected '\r\nimport NextAuth, { type DefaultSe…' to match /loginWithCredentials\(\s*credentials\…/
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada do IP (30 falhas de e-mails diferentes no mesmo IP) → `ip` 1577ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada da conta → `conta` 833ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+- Expected: 
++ Received: 
+      Tests  1 failed | 11 passed (12)
+=== exit 1 tests/db/r82-ip-followup.test.ts
+   × 26A.0 — política de refunds.execute > Server Actions reais (sessão de atendimento): estorno e cancelamento pago voltam com erro de permissão; nada se move 1110ms
+     → expected 'Sessão do painel inválida. Saia e ent…' to be 'Permissão necessária: refunds.execute' // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+Expected: "Permissão necessária: refunds.execute"
+Received: "Sessão do painel inválida. Saia e entre de novo."
+      Tests  1 failed | 5 passed (6)
+=== exit 1 tests/db/rbac-26a-refunds.test.ts
+
+## 2. Testes novos e ajustados (banco, um arquivo por vez). admin-hud e r82 já passam porque a correção deles é no próprio teste (P-7 e a exceção de /admin/seguranca).
+   × P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > financeiro só com a senha: vai para a ativação, sessão SEM permissões, ação crítica recusada pela permissão 146ms
+   × P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > estoque só com a senha: vai para a ativação, sessão SEM permissões, ação crítica recusada pela permissão 111ms
+   × P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > atendimento só com a senha: vai para a ativação, sessão SEM permissões, ação crítica recusada pela permissão 98ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 396ms
+   × P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 404ms
+   × P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 994ms
+   × P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 405ms
+   × P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 710ms
+   × P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 1419ms
+   × P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 322ms
+   × P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 1066ms
+   × P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 770ms
+   × B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 1473ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ startTests node_modules/.pnpm/@vitest+runner@2.1.9/node_modules/@vitest/runner/dist/index.js:1271:3
+      Tests  12 failed | 1 passed (13)
+=== exit 1 tests/db/admin-2fa-review.test.ts
+   × 1º acesso e ativação obrigatória do administrador > revisão do #69 (P-1): Financeiro sem 2FA também cai na ativação obrigatória, SEM permissões (estorno é ação crítica) 226ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código errado não ativa (e conta para o bloqueio); ativação pendente vencida (15 min) é recusada 778ms
+   ✓ 1º acesso e ativação obrigatória do administrador > código certo ativa: 10 códigos de recuperação (só hash argon2 no banco), sessão atual com 2FA e reautenticada, OUTRAS sessões encerradas 746ms
+   ✓ login com 2FA > o mesmo código não vale duas vezes — nem em dois envios simultâneos (clique duplo / duas abas) 432ms
+   ✓ login com 2FA > 5 erros seguidos → bloqueio de 15 min + auditoria auth.mfa.locked (o alerta ao dono lê); no bloqueio nem o código certo entra; depois volta e zera 588ms
+   ✓ códigos de recuperação > entram uma vez só (também em dois envios simultâneos) e o uso fica na auditoria (fonte do alerta) 1664ms
+   ✓ códigos de recuperação > gerar novos códigos invalida os antigos (e só com 2FA ativo) 1673ms
+   ✓ aparelho novo > 1º login completo num navegador: auditoria auth.login.new_device (formato combinado com os alertas); com o cookie, não registra de novo; outro navegador registra 633ms
+   ✓ aparelho novo > navegador compartilhado: conhecido para uma pessoa, novo para outra → registro só para a outra (login sem 2FA = method password) 394ms
+   × reautenticação (ações críticas) > fresca (até 5 min do código) passa sem código; vencida exige o código; o código certo renova 162ms
+   × reautenticação (ações críticas) > código errado recusa e conta POR SESSÃO (revisão do #69, P-5: não no bloqueio do login); código de recuperação NÃO serve para reautenticar 135ms
+   × reautenticação (ações críticas) > sem 2FA ativo (Financeiro tentando estornar): a sessão não tem permissões — recusa pela permissão, antes do código (P-1/B-7) 116ms
+   ✓ redefinir o 2FA de outra pessoa e break-glass > administrador redefine o 2FA de outro: apaga segredo e códigos, encerra as sessões dele e audita (o aviso por e-mail é dos alertas); nunca o próprio; sem users.write, recusado 1084ms
+   × redefinir o 2FA de outra pessoa e break-glass > break-glass (servidor): apaga o 2FA de um e-mail, troca a senha (P-5), encerra as sessões e audita como sistema com o nome de quem fez 180ms
+   × prontidão: trava ADMIN_MFA > BLOQUEADO com alguém da equipe com ação crítica sem 2FA (revisão do #69, P-1); PRONTO quando todos ativaram; desativado não conta 1961ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  6 failed | 16 passed (22)
+=== exit 1 tests/db/admin-2fa.test.ts
+ ✓ tests/db/r82-ip-followup.test.ts (12 tests) 9107ms
+   ✓ R-82 (2) — guarda estático por nome literal de header > nenhum arquivo de `src/` tem nome de header de IP como texto literal fora dos arquivos da política 1468ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > IPv4 e IPv6 da cauda com `ip: null` (cadeia recusada): `after.limit` é `ip-conta`, sem endereço 2023ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada do IP (30 falhas de e-mails diferentes no mesmo IP) → `ip` 1514ms
+   ✓ R-82 (3) — auditoria de login barrado grava a camada, nunca o IP > camada da conta → `conta` 717ms
+      Tests  12 passed (12)
+=== exit 0 tests/db/r82-ip-followup.test.ts
+ ✓ tests/db/admin-hud.test.ts (7 tests) 23ms
+      Tests  7 passed (7)
+=== exit 0 tests/db/admin-hud.test.ts
+   ✓ 26A.0 — política de refunds.execute > atendimento: serviço de estorno, confirmação manual, estorno legado e cancelamento PAGO falham — nada se move 954ms
+   × 26A.0 — política de refunds.execute > Server Actions reais (sessão de atendimento): estorno e cancelamento pago voltam com erro de permissão; nada se move 1371ms
+   ✓ 26A.0 — política de refunds.execute > financeiro executa o cancelamento pago (estorno total) decidido pelo atendimento; repetir não estorna de novo 1394ms
+   ✓ 26A.0 — política de refunds.execute > pedido NÃO pago: cancelar é operação — atendimento executa; financeiro (sem orders.status) não 806ms
+   ✓ 26A.0 — política de refunds.execute > estoque (nenhuma das duas) é barrado antes de ler a solicitação; admin continua podendo tudo 1921ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 5 passed (6)
+=== exit 1 tests/db/rbac-26a-refunds.test.ts
+
+## 3. Unidade e estáticos (2FA derivado, catálogo stepUp, por formulário, stepUpExempt, campo sempre visível, atualização automática, textos)
+ ❯ config/__tests__/admin-step-up.test.ts (10 tests | 5 failed) 852ms
+   × reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento 20ms
+   × reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança) 3ms
+   × reautenticação nas ações críticas > toda action ligada a uma chave com reautenticação chama requireStepUp com a CHAVE escrita (permissão antes do código; comentário não conta) 26ms
+   × reautenticação nas ações críticas > chave financeira, de acesso, da loja ou de cliente SEM reautenticação tem o motivo escrito (`stepUpExempt`) 2ms
+   × reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 487ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 302ms
+ ❯ src/modules/auth/__tests__/admin-security-rules.test.ts (13 tests | 1 failed) 29ms
+   × papéis e aparelho > revisão do #69 (P-1): 2FA obrigatório para quem tem QUALQUER permissão de ação crítica — derivado das chaves stepUp do catálogo 12ms
+ ❯ src/components/admin/__tests__/step-up-field.test.ts (5 tests | 5 skipped) 2496ms
+ ❯ config/__tests__/admin-security-texts.test.ts (3 tests | 3 failed) 90ms
+   × textos de segurança sem promessa de e-mail (P-10) > as ações de acesso do catálogo dizem que fica registrado e que o aviso vem com os alertas 58ms
+   × textos de segurança sem promessa de e-mail (P-10) > as mensagens de bloqueio do login e da reautenticação não prometem e-mail 10ms
+   × textos de segurança sem promessa de e-mail (P-10) > o registro de riscos não diz que o B1 manda aviso de aparelho novo por e-mail 15ms
+Error: Failed to load url ../../auto-refresh-idle (resolved id: ../../auto-refresh-idle) in <repo>/src/components/admin/__tests__/step-up-field.test.ts. Does the file exist?
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: admin: expected false to be true // Object.is equality
+ ❯ src/modules/auth/__tests__/admin-security-rules.test.ts:96:114
+AssertionError: access.mfa_reset: expected 'Apaga o 2FA e os códigos de recuperaç…' not to match /\b(avisa|avisamos|avisaremos|enviamo…/i
+ ❯ config/__tests__/admin-security-texts.test.ts:15:98
+AssertionError: src/app/(admin)/admin/actions.ts: expected '"use server";\r\nimport { cookies, he…' not to match /\b(avisa|avisamos|avisaremos|enviamo…/i
+ ❯ config/__tests__/admin-security-texts.test.ts:21:46
+AssertionError: expected '| R-02 | **Admin com fator único (sem…' not to match /aviso de aparelho novo por e-mail/i
+ ❯ config/__tests__/admin-security-texts.test.ts:25:21
+AssertionError: expected [ 'access.deactivate', …(16) ] to deeply equal [ 'access.deactivate', …(26) ]
+ ❯ config/__tests__/admin-step-up.test.ts:37:26
+AssertionError: expected [ …(15) ] to deeply equal [ …(26) ]
+ ❯ config/__tests__/admin-step-up.test.ts:50:53
+AssertionError: actions críticas sem `await requireStepUp(…, "<chave>")`: expected [ 'pedidos/refundAction', …(14) ] to deeply equal []
+ ❯ config/__tests__/admin-step-up.test.ts:69:101
+AssertionError: chaves sensíveis sem `stepUp` e sem `stepUpExempt`: expected [ Array(13) ] to deeply equal []
+ ❯ config/__tests__/admin-step-up.test.ts:93:77
+AssertionError: formulários de ação crítica sem o campo do código: expected [ …(5) ] to deeply equal []
+ ❯ config/__tests__/admin-step-up.test.ts:111:75
+ Test Files  4 failed (4)
+      Tests  9 failed | 17 passed | 5 skipped (31)
