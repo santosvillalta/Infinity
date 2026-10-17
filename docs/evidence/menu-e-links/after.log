@@ -1,0 +1,173 @@
+# Menu em 8 grupos e estilo único de link — DEPOIS: código no commit 60423fe (sobre b645fd0)
+# Unidade: admin-menu 16, shell-menu 5, link-style 13, google-signin-ui 2, quote-notice-panel 8, orders-list-period 3, staff-conversation-safety 3, admin-action-impact 36, admin-route-guard 4.
+# Banco _test: admin-hud 7, rbac-26a 5, r87-guest-orders 19.
+# typecheck e lint: checks.log. Build e E2E: o CI roda.
+== config/__tests__/admin-menu.test.ts (22:46:22)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > são 8 grupos, nesta ordem, e 'Equipe e segurança' fica por último
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Início: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Vendas: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Clientes: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Catálogo: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Entregas: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Financeiro: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Loja e empresa: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > grupo Equipe e segurança: os itens previstos, na ordem (um item novo entra DEPOIS deles)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nenhum item se perdeu nem se repetiu: cada destino de antes aparece UMA vez
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > a permissão de cada item é a MESMA de antes (reorganizar não muda quem vê o quê)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > o mapa de rotas (a 2ª barreira, do middleware) continua com TODAS as permissões de antes
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > 'Clientes' (ainda não existe) continua escondido; sem nenhuma permissão sobra só a visão geral, sem grupo vazio
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nome de grupo nunca é igual a nome de item (o mesmo menu não repete a palavra duas vezes)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > nenhum grupo tem mais de 8 itens (lista curta, fácil de ler)
+ ✓ config/__tests__/admin-menu.test.ts > menu do painel — 8 grupos > papéis com poucas permissões enxergam só os grupos que cabem a eles (o estoque não vê Financeiro nem Entregas de frete)
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+== status=0 (22:46:28)
+== src/components/admin/__tests__/shell-menu.test.ts (22:46:28)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > cada grupo é uma <ul> ligada ao nome do grupo por aria-labelledby
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o nome do grupo continua no DOM com o menu recolhido (só para leitor de tela), e o divisor visual separa os grupos
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > a lateral e a gaveta não repetem ids: o prefixo vem de quem desenha (lateral / gaveta)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o item ativo mantém aria-current, o nome do item existe recolhido e a descrição é só informação extra (title)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > os atalhos do celular (início, pedidos, conversas, produtos, estoque) e a gaveta continuam como estavam
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (22:46:34)
+== src/components/__tests__/link-style.test.ts (22:46:34)
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > existe a classe .ui-link: sublinhado SEMPRE visível (a cor sozinha não distingue o link), espessura e distância definidas
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > a cor é o tom principal de texto de cada área (painel: --ad-ink; loja: --st-ink), nunca azul avulso
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > o foco continua visível: o anel de 2 px de cada área existe e .ui-link nunca o esconde
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel claro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de f…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel escuro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de …
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja clara: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de foc…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja escura: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de fo…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > a faixa escura da loja (st-band, grafite nos dois temas, texto claro): o link dentro dela usa o texto da fai…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > a migração aconteceu: mais de cem links de texto usam ui-link
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > nenhum link de texto fora das exceções usa o padrão antigo (sublinhado avulso, sublinhado só no hover, azul 'sky')
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > cada exceção ainda tem o padrão antigo (lista velha falha: quem migrar um arquivo o tira da lista)
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > dentro de um ui-link não há outro estilo por cima (sublinhado, azul ou cor de texto avulsos): o estilo é um só
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > os botões em forma de link (st-btn) não levam sublinhado de link (são botões)
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+== status=0 (22:46:41)
+== config/__tests__/google-signin-ui.test.ts (22:46:42)
+ ✓ config/__tests__/google-signin-ui.test.ts > telas e rotas do login com o Google > /entrar e /criar-conta só mostram o botão com googleSignInAvailable()
+ ✓ config/__tests__/google-signin-ui.test.ts > telas e rotas do login com o Google > rotas: 404 com a chave desligada; a volta apaga o cookie do state e, na falha, vai para /entrar?google=erro
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+== status=0 (22:46:47)
+== config/__tests__/quote-notice-panel.test.ts (22:46:47)
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > o botão do WhatsApp vem de quoteWhatsappNotice e só existe com o orçamento enviado; abre em nova aba sem passar a página
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > mostra a situação do aviso por e-mail (enviado, falhou, não registrado)
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > histórico: rótulos do aviso
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 (MÉDIA-1): "atualizado" vem da situação do aviso (uma fonte só), não da contagem no histórico da tela
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 (BAIXA-2): com a consulta fechada, o painel diz que o aviso não foi enviado e não oferece o WhatsApp
+ ✓ config/__tests__/quote-notice-panel.test.ts > painel do orçamento × aviso ao cliente > revisão do PR #55 — C1 (decisão do dono, R-111): junto de "Marcar como enviado ao cliente", o destino do aviso para a equipe conferir com o cliente
+ ✓ config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > nenhuma promessa de valores no e-mail
+ ✓ config/__tests__/quote-notice-panel.test.ts > revisão do PR #55 — MÉDIA-2: os textos da loja não prometem valores por e-mail (o aviso não leva valores) > os textos novos falam do aviso e de ver os valores no site
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+== status=0 (22:46:52)
+== src/components/admin/__tests__/orders-list-period.test.ts (22:46:53)
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > faixa de atalhos compartilhada, com 'Todo o período' e os filtros da tela
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > a paginação leva De / Até (os válidos) e os outros filtros
+ ✓ src/components/admin/__tests__/orders-list-period.test.ts > lista de pedidos × período > Financeiro: a mesma faixa (sem 'Todo o período'), nada de marcação própria
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (22:47:00)
+== src/modules/support/__tests__/staff-conversation-safety.test.ts (22:47:01)
+ ✓ src/modules/support/__tests__/staff-conversation-safety.test.ts > aviso fixo de segurança na conversa com a loja > o texto diz que a Infinity nunca pede senha, código ou pagamento por aqui
+ ✓ src/modules/support/__tests__/staff-conversation-safety.test.ts > aviso fixo de segurança na conversa com a loja > src/components/store/account/entity-conversation.tsx mostra o aviso (fonte única, não um texto copiado)
+ ✓ src/modules/support/__tests__/staff-conversation-safety.test.ts > aviso fixo de segurança na conversa com a loja > src/app/(storefront)/minha-conta/suporte/[numero]/page.tsx mostra o aviso (fonte única, não um texto copiado)
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== status=0 (22:47:05)
+== config/__tests__/admin-action-impact.test.ts (22:47:05)
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda server action exportada está no registro, e o registro não tem action que não existe
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > B14: server action do painel só em actions.ts ("use server" em outro arquivo escaparia do registro); a varredura pega os dois jeitos de exportar
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > cada entrada tem chave(s) do config ou um motivo para ficar fora
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > toda chave do config serve a alguma action e aparece em alguma tela do painel
+ ✓ config/__tests__/admin-action-impact.test.ts > registro ACTION_IMPACT — toda action do painel classificada > todo texto está completo (cliente, operação, financeiro e como desfazer)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A1: decidir o pós-venda é uma chave por situação; aprovar, recusar e concluir não voltam atrás (AFTER_SALES_TRANSITIONS)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A2: cancelar não promete que a cobrança do Mercado Pago deixa de valer (só pede, sem prova); a linha da retida do #57 fica
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A3: salvar a expedição (reversível, sem e-mail) é diferente de marcar como enviado (irreversível, com e-mail)
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A4: estornar diz o e-mail na hora, os desfechos e que o Checkout Pro não estorna pela Infinity; variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > só consulta ou registro (verificar, ciência, análise, WhatsApp): 'Nada a desfazer', sem o alarme vermelho de irreversível
+ ✓ config/__tests__/admin-action-impact.test.ts > achados da Fase 1 — texto igual ao código > A5: ajustar estoque mostra o painel nas duas telas que ajustam (aba Estoque do produto e tela Estoque)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M1: concluir um CANCELAMENTO aprovado tem variante própria, Sensível e completa: nada é cancelado/estornado e a retenção da expedição acaba
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M2: devolução com envio reverso registrado não se cancela nem se edita pela tela (reversibilidade verdadeira)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > M3: a descrição do "Cancelar o pedido (ainda não pago)" do pós-venda vem da fonte única e não promete cancelar a cobrança
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B1/B2: estorno — "pedido estornado" só se concluir na hora; recusado depois do "reembolso iniciado" manda avisar
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B3: desfazer importação não promete trava de dependência (o serviço apaga sempre)
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B4: enviado, o frete não trava — só não pode ficar em branco, e o cliente vê a mudança na hora
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B5: recusar/expirar um orçamento ACEITO e as condições do aceito têm variantes próprias
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B6: painéis de expedição só quando o serviço aceita: salvar em pago/preparação/enviado; marcar como enviado só com a transição possível
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B7: depois de cancelar a devolução, o caminho para outra é concluir a solicitação
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B8: salvar a expedição COM código: o sistema considera que a mercadoria saiu
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B9: "Atualizar rastreio" grava eventos e avança o envio — tem painel, não "nada é gravado"
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B10/B11: verificar estorno ou exceção é chave própria (permissão de estorno) e diz o que um resultado confirmado faz
+ ✓ config/__tests__/admin-action-impact.test.ts > revisão do #59 — textos iguais ao código > B15: salvar o preço reativa um preço inativo
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N1: concluir cancelamento — com estorno feito ou pedido (aqui ou no painel do Mercado Pago) o dinheiro não 'continua com a loja'; estorno em…
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N2: pendência de pagamento tem chave própria (exception.verify): encerrar NÃO manda e-mail — avisar pelo atendimento; refund.verify fala só …
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N3: atualizar rastreio com 'entregue' passa a valer como data de entrega (7 dias de arrependimento; devolução pelo site)
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N4: a caixa do 'Decidir' não diz mais que decidir 'só registra': recusar ou concluir um cancelamento acaba com a retenção da expedição
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > N7: salvar expedição — as recusas de cancelamento, estorno e disputa valem só antes do envio
+ ✓ config/__tests__/admin-action-impact.test.ts > conferência de 39be60e — textos iguais ao código (N1–N4, N7, B9) > B9: prévias da importação gravam o registro da prévia (não 'nada é gravado')
+ ✓ config/__tests__/admin-action-impact.test.ts > B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1301ms
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pedido no painel
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > estorno na lista (pedido e pós-venda)
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > pós-venda
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > orçamento
+ ✓ config/__tests__/admin-action-impact.test.ts > telas de dinheiro e pedido — as chaves certas > usuários (acesso)
+ Test Files  1 passed (1)
+      Tests  36 passed (36)
+== status=0 (22:47:15)
+== src/modules/auth/__tests__/admin-route-guard.test.ts (22:47:15)
+ ✓ src/modules/auth/__tests__/admin-route-guard.test.ts > Correção 26A — guard de rota do painel (mesma política do menu) > Atendimento: admin e atendimento entram (fila e detalhe); financeiro e estoque são barrados
+ ✓ src/modules/auth/__tests__/admin-route-guard.test.ts > Correção 26A — guard de rota do painel (mesma política do menu) > sem bypass por papel: o que vale é a permissão explícita (papel 'admin' sem support.read é barrado)
+ ✓ src/modules/auth/__tests__/admin-route-guard.test.ts > Correção 26A — guard de rota do painel (mesma política do menu) > menu × rota: para TODO papel, item visível ⇔ rota liberada (nunca 'aparece no menu e dá sem acesso')
+ ✓ src/modules/auth/__tests__/admin-route-guard.test.ts > Correção 26A — guard de rota do painel (mesma política do menu) > JWT não carrega papéis/permissões (só identifica); token antigo com snapshot é limpo
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+== status=0 (22:47:20)
+== tests/db/admin-hud.test.ts (22:40:38)
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — rótulos em português > todo valor dos enums do domínio tem rótulo humano (nenhum enum cru na tela)
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — rótulos em português > valor desconhecido vira texto legível, nunca o enum cru com underline
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — rótulos em português > toda situação carrega tom E texto (acessibilidade: nunca só cor)
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — navegação > só mostra itens implementados e permitidos; admin vê todos os grupos
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — navegação > cada papel vê só o que pode: estoque não enxerga financeiro nem canais
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — navegação > toda página do painel tem permissão declarada — esconder do menu não é autorização
+ ✓ tests/db/admin-hud.test.ts > Etapa 23A — navegação > rota casa com o item mais específico e a raiz do painel é livre para quem tem sessão
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+== status=0 (22:40:46)
+== tests/db/rbac-26a.test.ts (22:40:46)
+ ✓ tests/db/rbac-26a.test.ts > 26A — admin e atendimento trabalham o Atendimento (permissões do banco) > admin: menu mostra, fila e detalhe liberados, lista, abre e responde 738ms
+ ✓ tests/db/rbac-26a.test.ts > 26A — admin e atendimento trabalham o Atendimento (permissões do banco) > atendimento: menu mostra e rota abre
+ ✓ tests/db/rbac-26a.test.ts > 26A — admin e atendimento trabalham o Atendimento (permissões do banco) > estoque e financeiro: sem item no menu, rota direta barrada e o serviço não entrega dados
+ ✓ tests/db/rbac-26a.test.ts > 26A — admin e atendimento trabalham o Atendimento (permissões do banco) > suporte NÃO implica estorno/estoque/envio/fiscal (nada foi concedido junto)
+ ✓ tests/db/rbac-26a.test.ts > 26A — sessão emitida antes da mudança de RBAC > permissão concedida depois do login vale na próxima requisição (sem novo login); retirada também
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+== status=0 (22:41:24)
+== tests/db/r87-guest-orders.test.ts (22:41:24)
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > e-mail de conta confirmada: nome, telefone e documento intactos; nenhum endereço; carrinho sem cliente; pedido marcado e na conta 674ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > com sessão: pedido NÃO marcado e o comportamento atual continua (endereço salvo na conta) 415ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — checkout sem entrar na conta nunca altera a conta > orçamento convertido: pedido marcado (o pedido de orçamento é público) e a conta intacta 467ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — acesso público ao pedido marcado > a sessão da dona do e-mail não abre (página, pagar); a permissão do pedido abre; pedido não marcado abre pela sessão 1158ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — Minha conta (B revisada) > pedido marcado: sem endereço, observação e documentos (download recusado); aviso; pós-venda continua 863ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > cancelamento SEM foto e SEM texto: criado para o cliente do pedido, auditado via order_link; clique duplo = a mesma; e-mail com o próximo passo e …
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > sem permissão, com a permissão de OUTRO pedido ou só com a sessão de outra pessoa: "pedido inexistente"; nada é criado 942ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > a regra de quando pode pedir continua: pedido enviado não aceita cancelamento 681ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > troca entra como motivo da devolução ("Quero trocar o produto"); e-mail da devolução fala das fotos SEM link quebrado 1145ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pós-venda de quem comprou sem conta (pela permissão do pedido) > conta (pedido não marcado, cliente com senha): o e-mail continua apontando para Minha conta 500ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — selo de arrependimento no painel (condição d) > cancelamento antes da entrega: sempre; devolução até 7 dias da entrega; sem data de entrega: sim (lado seguro)
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — selo de arrependimento no painel (condição d) > revisão do PR #38: o prazo conta em DIAS do calendário (o 7º dia vale inteiro) e a troca não é arrependimento
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > marca os sem prova de sessão e os de orçamento; deixa os com `order.placed` de cliente 1172ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-5): o padrão da coluna é MARCADO (lado seguro) — pedido criado por caminho que esqueça o campo nasce marcado
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — pedidos antigos (preenchimento da migration) > revisão do PR #38 (M-4): o rollback é atômico e trava a tabela antes de conferir as trocas
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-1: quem está logado chega à consulta com código (Meus pedidos não redireciona; número preenchido) e a conta oferece "Pagar" pelo código
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-3: a página do pedido não promete "pagamento, envio e documentos" na conta
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2: devolução sem conta — a página do pedido mostra a devolução e a etiqueta (pela permissão do pedido); outro pedido não serve 1693ms
+ ✓ tests/db/r87-guest-orders.test.ts > R-87 — revisão do PR #38: caminhos que travavam > M-2 (e-mails): devolução e estorno de pedido marcado levam a Meus pedidos, nunca à conta 781ms
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+== status=0 (22:42:00)
