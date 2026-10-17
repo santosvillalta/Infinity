@@ -16,7 +16,7 @@ import { roles } from "@config/roles";
 import type { SessionUser } from "@/modules/auth/rbac";
 import { setChannelPrice } from "@/modules/pricing/pricing.service";
 import { addImage, setBundleItems, setProductStatus, updateProduct } from "@/modules/products/products.service";
-import { getStock, InsufficientStockError, recordMovement } from "@/modules/inventory/inventory.service";
+import { getStock, InsufficientStockError, physicalNeeds, recordMovement } from "@/modules/inventory/inventory.service";
 import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
 import { ConsoleEmailSender } from "@/integrations/email/console/console-sender";
 import * as Cart from "@/modules/cart/cart.service";
@@ -204,5 +204,23 @@ describe("revisão do PR #78 — composição, conferência agregada e vender se
       expect(e).toBeInstanceOf(InsufficientStockError);
       expect(await reservado(rcv)).toBe(0);
     } finally { await db.product.update({ where: { id: kitRcv }, data: { allowBackorder: false } }); }
+  });
+});
+
+describe("revisão do PR #78 (2ª) — B-1n: toda gravação da composição espera a trava do kit", () => {
+  it("esvaziar a composição (remover a última peça) ESPERA a trava do kit que a compra segura", async () => {
+    const antes = await db.bundleItem.findMany({ where: { bundleProductId: kitRcv }, select: { componentProductId: true, quantity: true } });
+    try {
+      // a transação de apoio faz o papel da compra: trava o kit; a edição do dono (esvaziar) tem de ESPERAR
+      const r = await segurando(async (tx) => { await tx.$queryRaw`SELECT id FROM products WHERE id = ${kitRcv}::uuid FOR UPDATE`; },
+        () => setBundleItems(admin, kitRcv, []));
+      expect(r.ok).toBe(true);
+    } finally { await setBundleItems(admin, kitRcv, antes); }
+  });
+
+  it("kit sem composição na reserva: a mensagem não traz caminho de documento interno (pode chegar ao cliente)", async () => {
+    const e = await db.$transaction((tx) => physicalNeeds(tx, [{ productId: kitVazio, baseUnits: 1 }])).then(() => null, (x: unknown) => x as Error);
+    expect(e?.message).toMatch(/composição do kit não confirmada/i);
+    expect(e?.message).not.toMatch(/docs\//);
   });
 });
