@@ -4,18 +4,22 @@
 --
 -- Faturamento da LOJA PRÓPRIA por linha = itens − desconto do pedido + frete cobrado − estorno CONFIRMADO, com os valores do
 -- pedido rateados entre as linhas pelo valor de cada linha em arredondamento ACUMULADO (parte da linha i =
--- ⌊A·Σi/W⌋ − ⌊A·Σi−1/W⌋, na ordem do id): a soma das linhas é EXATAMENTE o valor do pedido. Pedido com todas as linhas a
--- R$ 0: peso igual. Mercado Livre: igual a antes (a planilha de 07/09/2026 continua batendo).
+-- ⌊A·Σi/W⌋ − ⌊A·Σi−1/W⌋, na ordem do id): a soma das linhas é EXATAMENTE o valor do pedido. Os pesos são `bigint` ANTES da
+-- divisão (revisão do PR #77, A1: `sum(bigint)` vira `numeric` e o `::integer` arredondava cada diferença — 3 linhas + frete de
+-- R$ 25,00 somavam R$ 24,99); a divisão inteira de valores não negativos é o piso. Pedido com todas as linhas a R$ 0: peso igual.
+-- Mercado Livre: igual a antes (a planilha de 07/09/2026 continua batendo).
 --   - estorno: `payment_refunded_out` do pagamento que LIQUIDOU o pedido (R-38: saída confirmada). Legado sem identidade: o
 --     candidato único (mesma regra de `order_refund_fulfillment_block`); ambíguo → nada é abatido e `refund_settled` = false.
---     Estorno em andamento, desconhecido, manual pendente ou observado "em processamento" → não abate e `refund_settled` = false
---     (nunca "estornado por suposição"). O abatimento nunca passa do total do pedido.
+--     Qualquer estorno POSSÍVEL e não confirmado (a exposição do R-38 maior que a saída confirmada: em andamento, desconhecido,
+--     manual pendente, observado "em processamento" ou "não reconhecido") → não abate e `refund_settled` = false (revisão do PR
+--     #77, A3; nunca "estornado por suposição"). O abatimento nunca passa do total do pedido.
 --   - taxa do meio de pagamento: pagamentos `approved` E `partially_refunded` (antes o estorno parcial fazia a taxa sumir).
 --   - `shipping_cost_known`: há expedição com custo informado (a mesma regra de `getSiteShippingCharged`, PR #63). O custo
 --     ausente continua somando 0 na coluna; o serviço usa a marca para dizer "estimado".
 -- As partições das janelas incluem `placed_at` e o canal (constantes no pedido) para que o filtro de período e de canal de quem
 -- lê a view continue indo direto ao índice de `orders`.
--- Mesmas colunas, na mesma ordem e com os mesmos tipos de antes; as novas ficam no fim.
+-- Mesmas colunas, na mesma ordem e com os mesmos tipos de antes; as novas ficam no fim (em `v_sale_lines_profit`, `profit_cents`
+-- fica depois delas — nenhum leitor lê por posição).
 
 DROP VIEW v_weekly_kpis;
 DROP VIEW v_orders_summary;
@@ -44,9 +48,9 @@ SELECT a.channel_code, a.order_ref, a.ordered_at, week_start(a.ordered_at) AS we
                CASE WHEN oi.unit_cost_snapshot_cents IS NULL THEN NULL ELSE oi.unit_cost_snapshot_cents * oi.base_units END AS cost_cents,
                o.discount_cents::bigint AS discount_total, o.shipping_cents::bigint AS shipping_total, o.tax_cents::bigint AS tax_total,
                f.gateway_fee_total, f.shipping_cost_total, f.shipping_cost_known, f.refunded_total, f.refund_settled,
-               CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_run ELSE ROW_NUMBER() OVER w_run END AS cum_w,
-               CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_run - oi.total_cents ELSE ROW_NUMBER() OVER w_run - 1 END AS prev_w,
-               CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_all ELSE COUNT(*) OVER w_all END AS tot_w
+               (CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_run ELSE ROW_NUMBER() OVER w_run END)::bigint AS cum_w,
+               (CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_run - oi.total_cents ELSE ROW_NUMBER() OVER w_run - 1 END)::bigint AS prev_w,
+               (CASE WHEN SUM(oi.total_cents) OVER w_all > 0 THEN SUM(oi.total_cents::bigint) OVER w_all ELSE COUNT(*) OVER w_all END)::bigint AS tot_w
           FROM order_items oi
           JOIN orders o ON o.id = oi.order_id
           JOIN sales_channels c ON c.id = o.channel_id
@@ -56,8 +60,7 @@ SELECT a.channel_code, a.order_ref, a.ordered_at, week_start(a.ordered_at) AS we
                    EXISTS (SELECT 1 FROM shipments s WHERE s.order_id = o.id AND s.cost_cents IS NOT NULL) AS shipping_cost_known,
                    (CASE WHEN sp.pay_id IS NULL THEN 0 ELSE LEAST(payment_refunded_out(sp.pay_id), o.total_cents) END)::bigint AS refunded_total,
                    (NOT sp.ambiguous
-                    AND NOT EXISTS (SELECT 1 FROM payment_refunds r WHERE r.payment_id = sp.pay_id AND r.status IN ('processing','unknown','manual_pending'))
-                    AND NOT EXISTS (SELECT 1 FROM provider_refund_observations x WHERE x.payment_id = sp.pay_id AND x.status = 'in_process')) AS refund_settled
+                    AND (sp.pay_id IS NULL OR payment_refund_exposure(sp.pay_id) <= payment_refunded_out(sp.pay_id))) AS refund_settled
               FROM (
                 SELECT CASE WHEN o.settled_payment_id IS NOT NULL THEN o.settled_payment_id
                             WHEN count(*) = 1 THEN (array_agg(p.id))[1] END AS pay_id,

@@ -318,9 +318,10 @@ export async function getProductSummary(user: SessionUser, productId: string) {
   let sales: { units: number; revenueCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null } | null = null;
   if (canFin) {
     const [row] = await db.$queryRaw<Record<string, unknown>[]>`
-      SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(revenue_cents),0) AS revenue,
+      -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e sem o frete pago — o frete é do pedido
+      SELECT COALESCE(SUM(base_units),0) AS units, COALESCE(SUM(items_revenue_cents - discount_cents - refunded_cents),0) AS revenue,
              CASE WHEN COUNT(*) FILTER (WHERE cost_cents IS NULL) > 0 THEN NULL ELSE SUM(cost_cents) END AS cost,
-             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + shipping_cost_cents + tax_cents),0) AS other
+             COALESCE(SUM(channel_fee_cents + gateway_fee_cents + tax_cents),0) AS other
         FROM v_sale_lines_profit WHERE product_id = ${id}::uuid`;
     const revenue = n(row?.revenue); const cost = row?.cost == null ? null : n(row.cost);
     const profit = canCost && cost !== null && revenue > 0 ? Math.round(revenue - cost - n(row?.other)) : null;

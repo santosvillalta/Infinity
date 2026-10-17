@@ -374,7 +374,7 @@ describe("revisão do PR #77 — rateio exato de verdade, por produto sem o fret
     const o = await pedido("pf.porproduto@exemplo.com", [{ offerId: off100, qty: 1 }]);   // R$ 49,75 + frete R$ 25,00, custo R$ 10,00
     const m = (await moneyByProduct({ from: o.periodo.from, to: o.periodo.to, days: 1, label: "" }, [pix], "site")).get(pix)!;
     expect(m.revenueCents).toBe(4975);
-    expect(m.revenueCents / m.baseUnits).toBeCloseTo(0.4975, 4);   // R$ 0,4975 por pixel — não R$ 0,7475 com o frete
+    expect(m.revenueCents / m.baseUnits).toBeCloseTo(49.75, 2);   // 49,75 centavos por pixel — não 74,75 com o frete
     expect(m.profitCents).toBe(4975 - 1000);
     expect(m.marginRatio).toBeCloseTo((4975 - 1000) / 4975, 6);
     const perf = await Fin.getProductPerformance(admin, o.periodo);

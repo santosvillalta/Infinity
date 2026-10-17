@@ -28,7 +28,7 @@ margem      = lucro ÷ faturamento        (custo de produto ausente → custo, l
 
 ### 1.1 Onde (uma fonte só)
 - **Migration nova `20261028190000_finance_net_revenue`** (só views; nenhum dado é escrito). Recria `v_sale_lines` e as três views
-  que dependem dela (`v_sale_lines_profit`, `v_orders_summary`, `v_weekly_kpis`), com as mesmas colunas na mesma ordem e cinco
+  que dependem dela (`v_sale_lines_profit`, `v_orders_summary`, `v_weekly_kpis`), com as mesmas colunas na mesma ordem e seis
   colunas novas no fim: `items_revenue_cents`, `discount_cents`, `shipping_charged_cents`, `refunded_cents` (as partes do
   faturamento) e `shipping_cost_known`, `refund_settled` (as marcas do "estimado"). Todos os leitores (Financeiro, Visão Geral,
   Análises, Atenção, Promoções, contexto da IA) já leem `revenue_cents` desta view: a correção vale para todos de uma vez, sem
@@ -76,10 +76,11 @@ margem      = lucro ÷ faturamento        (custo de produto ausente → custo, l
   frete. Isso vale para todas as telas que leem a view (Financeiro, Visão Geral, Análises, canais, Atenção, desempenho de
   promoção). As telas que já mostram "frete cobrado" e "descontos" à parte (canal Loja própria, Operação, item do pedido) só
   informam; nenhuma soma de novo.
-- **"Mais vendidos por faturamento"** e o desempenho por produto passam a incluir a parte rateada do frete cobrado e do desconto
-  do pedido (o mesmo rateio que o frete pago já tinha).
+- **Por produto** ("Mais vendidos", margem por produto, desempenho do produto, comparação, alerta site × Mercado Livre, promoção,
+  sugestões, IA): vale a receita dos **itens** (itens − desconto − estorno), **sem o frete** — o frete é do pedido (revisão do PR
+  #77, A2, §9). O Mercado Livre não tem frete na receita, então a comparação site × ML por produto continua justa.
 - **Atenção/insights** que comparam margem com o mínimo podem mudar de nível com os números corrigidos.
-- **Banco:** só views; leitura um pouco mais pesada (uma chamada de `payment_refunded_out` por pedido do período). Volume da loja
+- **Banco:** só views; leitura um pouco mais pesada (chamadas de `payment_refunded_out` e `payment_refund_exposure` por **linha** do período). Volume da loja
   pequeno; índices existentes (`payments.order_id`, `payment_refunds.order_id`, `shipments.order_id`).
 - **Venda de kit:** `placeOrder`/`placeOrderFromQuote` fazem até N leituras a mais (uma por componente), dentro da transação que
   já trava os produtos. Nenhuma regra de estoque ou preço muda.

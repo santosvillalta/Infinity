@@ -113,7 +113,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <dl className="grid gap-x-6 text-sm sm:grid-cols-2">{partes.map((p) => (<div key={p.key} className="flex items-baseline justify-between gap-3 py-1">
           <dt>{p.label}</dt><dd className="shrink-0 tabular-nums">{p.sign < 0 ? "− " : ""}{money(p.cents)}</dd></div>))}
           <div className="flex items-baseline justify-between gap-3 border-t border-ad-line py-1 font-semibold sm:col-span-2"><dt>Faturamento</dt><dd className="shrink-0 tabular-nums">{money(kpis.revenueCents)}</dd></div></dl>
-        <p className="mt-1 text-xs text-ad-muted">Estorno só entra quando o Mercado Pago confirma a devolução; estorno sem resultado confirmado não é abatido.</p>
+        <p className="mt-1 text-xs text-ad-muted">Estorno só entra quando é confirmado (pelo Mercado Pago ou pela equipe, no estorno manual); estorno sem resultado confirmado não é abatido. Um estorno confirmado depois reduz o faturamento da semana do pedido.</p>
       </div>}
       {bar && <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-ad-subtle" role="img" aria-label={bar.map((p) => `${p.label} ${pct(p.share)}`).join(", ")}>
         {bar.map((p) => <div key={p.key} style={{ width: `${(p.cents! / kpis.revenueCents) * 100}%`, background: PART_COLOR[p.key] }} />)}</div>}
@@ -177,11 +177,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
     {/* ===== produtos ===== */}
     <div className="grid gap-x-6 2xl:grid-cols-2">
-      <Section landmark title="Mais vendidos" description="Por faturamento no período.">
+      <Section landmark title="Mais vendidos" description="Por faturamento dos itens no período (sem o frete, que é do pedido).">
         <RankBars items={perf.topByRevenue.map((p) => ({ key: p.productId, label: p.name, value: p.revenueCents, sub: `${p.sku} · ${p.itemsCount} item(ns) · ${p.ordersCount} pedido(s)`, href: `/admin/produtos/${p.productId}` }))}
           format={money} empty="Sem vendas no período." />
       </Section>
-      <Section landmark title="Margem por produto" description="Lucro ÷ faturamento de cada produto no período.">
+      <Section landmark title="Margem por produto" description="Lucro ÷ faturamento dos itens de cada produto no período (o frete fica no resultado do pedido).">
         {perf.topByMargin.length === 0 ? <p className="text-sm text-ad-muted">Sem margem calculável no período.</p>
           : perf.topByMargin.length < PERF_LIMIT ? (   // poucos produtos: todos cabem em uma lista, do maior para o menor (duas listas repetiriam os mesmos)
             <MarginList items={perf.topByMargin} />)

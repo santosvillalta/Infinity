@@ -89,7 +89,7 @@ export function revenueParts(k: { itemsRevenueCents: number; shippingChargedCent
     { key: "items", label: "Vendas dos itens", cents: k.itemsRevenueCents, sign: 1 },
     { key: "shipping", label: "Frete cobrado do cliente", cents: k.shippingChargedCents, sign: 1 },
     { key: "discount", label: "Descontos (cupom e orçamento)", cents: k.discountCents, sign: -1 },
-    { key: "refund", label: "Estornos parciais confirmados", cents: k.refundedCents, sign: -1 },
+    { key: "refund", label: "Estornos confirmados", cents: k.refundedCents, sign: -1 },
   ];
   return all.filter((p) => p.key === "items" || p.cents !== 0);
 }

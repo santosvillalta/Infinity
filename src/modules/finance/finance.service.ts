@@ -205,9 +205,11 @@ export async function getProductPerformance(user: SessionUser, raw: unknown, lim
   const { from, to, channelFilter } = range(p);
   const rows = await db.$queryRaw<Record<string, unknown>[]>`
     SELECT l.product_id, p.sku, p.name, COALESCE(SUM(l.quantity),0) AS items_count,
-           COUNT(DISTINCT l.order_ref) AS orders_count, COALESCE(SUM(l.revenue_cents),0) AS revenue_cents,
+           COUNT(DISTINCT l.order_ref) AS orders_count,
+           -- revisão do PR #77 (A2): por produto, a receita dos ITENS (sem o frete) e o lucro sem o frete pago — o frete é do pedido
+           COALESCE(SUM(l.items_revenue_cents - l.discount_cents - l.refunded_cents),0) AS revenue_cents,
            SUM(l.cost_cents) AS cost_cents, COALESCE(SUM(l.channel_fee_cents + l.gateway_fee_cents),0) AS fee_cents,
-           COALESCE(SUM(l.shipping_cost_cents),0) AS shipping_cents, COALESCE(SUM(l.tax_cents),0) AS tax_cents,
+           COALESCE(SUM(l.tax_cents),0) AS tax_cents,
            COUNT(*) FILTER (WHERE l.cost_cents IS NULL) AS missing_cost_lines
       FROM v_sale_lines_profit l JOIN products p ON p.id = l.product_id
      WHERE l.ordered_at >= ${from} AND l.ordered_at <= ${to} AND ${channelFilter}
@@ -216,7 +218,7 @@ export async function getProductPerformance(user: SessionUser, raw: unknown, lim
   const items = rows.map((r) => {
     const revenue = n(r.revenue_cents); const missing = n(r.missing_cost_lines);
     const cost = missing > 0 ? null : n(r.cost_cents);
-    const profit = cost === null ? null : Math.round(revenue - cost - n(r.fee_cents) - n(r.shipping_cents) - n(r.tax_cents));
+    const profit = cost === null ? null : Math.round(revenue - cost - n(r.fee_cents) - n(r.tax_cents));
     return { productId: String(r.product_id), sku: String(r.sku), name: String(r.name),
       itemsCount: n(r.items_count), ordersCount: n(r.orders_count), revenueCents: revenue,
       costCents: canSeeCost ? cost : null, profitCents: canSeeCost ? profit : null,
