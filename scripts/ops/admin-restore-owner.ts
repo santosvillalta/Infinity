@@ -4,18 +4,20 @@
  * `docker compose -f docker-compose.prod.yml run --rm --build migrate …`), num terminal INTERATIVO:
  *   pnpm ops:admin-restore-owner <e-mail do dono> "Nome de quem faz — motivo"
  * Antes de rodar, mostra a conta-alvo (criada em, por quem, último acesso, papéis), avisa sinais de sósia e pede o e-mail DE NOVO
- * (4ª revisão, B4-9). Sem terminal interativo, recusa — a não ser com `--confirmar <e-mail>` (ensaio num banco `_test`; B4-2).
+ * (4ª revisão, B4-9). Sem terminal interativo, recusa — a não ser com `--confirmar <e-mail>`, que só vale num banco `_test` (ensaio;
+ * B4-2, 5ª revisão B5-9: em produção a confirmação é sempre no terminal).
  * Numa transação só: desativa TODAS as outras contas ativas do painel (M4-2), reativa o dono como administrador com senha provisória
  * nova (mostrada UMA vez, aqui) e 2FA zerado, e encerra todas as sessões do painel. Auditado como sistema (`auth.owner_restored`); a
  * senha nunca vai para a auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada — por isso a troca
- * no 1º acesso é obrigatória e o prazo é curto (15 minutos; senão, rode de novo).
+ * no 1º acesso é obrigatória. O prazo de 15 minutos para o dono entrar é INSTRUÇÃO (saída e plano), não regra do sistema (R-128 t).
+ * 5ª revisão (M5-1): o comando trava a tabela de contas; no fim, relê e mostra as contas ativas além do dono (deve ser nenhuma).
  */
 import { createInterface } from "node:readline/promises";
 import { db } from "@/lib/db";
 import { STORE_TIMEZONE } from "@/lib/dates";
 import { serverRestoreOwner } from "@/modules/auth/admin-mfa.service";
 import { accountKey } from "@/modules/auth/auth.service";
-import { serverAccountPreview } from "@/modules/users/users.service";
+import { serverAccountPreview, serverListUsers } from "@/modules/users/users.service";
 import { termSafe } from "@/modules/ops/security-audit";
 
 const when = (d: Date | null) => (d ? d.toLocaleString("pt-BR", { timeZone: STORE_TIMEZONE, dateStyle: "short", timeStyle: "short" }) : "nunca");
@@ -45,6 +47,11 @@ async function main() {
   console.log(`  papéis: ${pv.roles.join(", ") || "nenhum"} · ${pv.isActive ? "ativa" : "INATIVA"} · criada em ${when(pv.createdAt)} ${pv.createdBy ? `por ${termSafe(pv.createdBy, 80)}` : "(sem registro de criação no painel)"} · último acesso ${when(pv.lastLoginAt)}`);
   for (const w of pv.warnings) console.log(`  ATENÇÃO: ${w.toUpperCase()} — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).`);
   let typed = confirm;
+  if (typed !== null) {
+    // 5ª revisão (B5-9): `--confirmar` é só para o ensaio — em produção a confirmação é no terminal, com a senha só na tela
+    const [{ name }] = await db.$queryRaw<{ name: string }[]>`SELECT current_database()::text AS name`;
+    if (!name.endsWith("_test")) { console.error("Recusado: --confirmar só vale no ensaio (banco _test). Em produção, rode num terminal interativo."); process.exit(2); }
+  }
   if (typed === null) {
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
       console.error("Recusado: rode num terminal interativo (o `docker compose … run --rm …` abre um) para conferir a conta e ver a senha só na tela.");
@@ -71,6 +78,11 @@ async function main() {
   console.log("O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).");
   console.log("Avise a equipe: as contas foram desativadas de propósito. Cada pessoa volta uma por vez, depois de conferir a auditoria,");
   console.log("com senha provisória nova e o 2FA refeito (§3.1 do plano).");
+  // 5ª revisão (M5-1): confere DEPOIS do commit — nenhuma outra conta ativa (uma conta que aparecer aqui foi criada ou reativada
+  // depois do comando: desative pela tela ou rode de novo)
+  const outras = (await serverListUsers()).filter((u) => u.isActive && u.email !== r.email);
+  console.log(outras.length ? `ATENÇÃO: contas ativas agora além do dono: ${outras.map((u) => termSafe(u.email, 80)).join(", ")} — desative-as ou rode o comando de novo.`
+    : "Conferido depois do commit: nenhuma outra conta ativa além do dono.");
   console.log("Se o app foi parado para o comando (§3.0), suba-o de novo agora.");
 }
 

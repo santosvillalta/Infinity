@@ -156,6 +156,11 @@ export async function setUserActive(actor: SessionUser, userId: string, active: 
   await assertCanGrant(actor, target.roles.map((r) => r.role.code));
   await db.$transaction(async (tx) => {
     await lockActorLive(tx, actor);
+    // 5ª revisão do #72 (B5-1): sem efeito → recusado e SEM auditoria nova (desativar de novo uma conta desativada pelo servidor
+    // gravaria uma desativação "da tela" por cima da marca que a guarda do M4-3 lê)
+    const now = (await tx.$queryRaw<{ is_active: boolean }[]>`SELECT is_active FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0];
+    if (!now) throw new NotFoundError("Usuário");
+    if (now.is_active === active) throw new ConflictError(active ? "A conta já está ativa: nada a mudar." : "A conta já está desativada: nada a mudar.", "isActive");
     if (active) await assertReactivationAllowed(tx, userId);
     await tx.user.update({ where: { id: userId }, data: { isActive: active } });
     // B1 (R-125): desativar encerra as sessões NO SERVIDOR — reativar depois não ressuscita nenhuma

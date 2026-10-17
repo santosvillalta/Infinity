@@ -353,6 +353,11 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);   // argon2 fora da transação
   const r = await db.$transaction(async (tx) => {
+    // 5ª revisão do #72 (M5-1, "fantasma no restore"): trava a TABELA de contas antes de escolher quem desativar. Toda gravação em
+    // `users` que já começou (criar, reativar) termina antes — e a seleção abaixo, feita depois, a enxerga; toda gravação que chega
+    // depois espera este commit (e o escritor, reconferido sob trava, encontra a própria conta desativada). Ordem cruzada → impasse
+    // (40P01): um dos dois é desfeito inteiro; se for este comando, rode de novo (plano §3.0)
+    await tx.$executeRaw`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`;
     // trava TODAS as outras contas ativas e o dono (ordem por id: dois comandos ao mesmo tempo esperam um pelo outro). 4ª revisão do
     // #72 (M4-2): não só administradores — a conta financeiro ou atendimento do invasor também cai (o dono reativa a equipe pela tela,
     // com senha provisória e 2FA novos: M4-3)
