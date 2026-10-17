@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -96,10 +96,12 @@ describe("Etapa 22 — readiness", () => {
       observed: { homologation: { liveMode: false, isTest: true }, production: { liveMode: true, isTest: false } } });
     // R-04 (backup fora do PC): destino fora do servidor + chave pública + prova recente, e a auditoria do backup do dia (com os
     // arquivos) e da restauração verificada — só a data declarada não basta mais (tests/db/backup-readiness.test.ts)
-    const BACKUP_OK = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: generateBackupKeyPair().publicKey, BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com", BACKUP_S3_BUCKET: "infinity-backup",
+    const BACKUP_PUB = generateBackupKeyPair().publicKey;
+    const BACKUP_KEYID = createHash("sha256").update(Buffer.from(BACKUP_PUB.slice("infbk1pub:".length), "base64url")).digest("hex").slice(0, 16);
+    const BACKUP_OK = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: BACKUP_PUB, BACKUP_PROTECTION_DECLARED_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10), BACKUP_PROTECTION_DECLARED_BY: "Eduardo (dono)", BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com", BACKUP_S3_BUCKET: "infinity-backup",
       BACKUP_S3_ACCESS_KEY: "chave-de-teste", BACKUP_S3_SECRET_KEY: "segredo-de-teste", BACKUP_RESTORE_PROVEN_AT: new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10) };
-    await db.auditLog.createMany({ data: [{ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { includesFiles: true, files: 1 } },
-      { actorType: "system", action: "backup.restore.verified", entityType: "backup", after: { files: 1 } }] });
+    await db.auditLog.createMany({ data: [{ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", after: { includesFiles: true, files: 1, keyId: BACKUP_KEYID, sha256: "a".repeat(64) } },
+      { actorType: "system", action: "backup.restore.verified", entityType: "backup", after: { files: 1, rows: 100, tables: 80, keyId: BACKUP_KEYID, ibkSha256: "a".repeat(64), backupCreatedAt: new Date().toISOString() } }] });
     // R-83/R-84: runtime de produção declarado e as provas de backup e alertas registradas por data
     const r = await runReadiness({ ...ENV_PRODUCAO, NODE_ENV: "production", ...BACKUP_OK, ALERTS_CONFIGURED_AT: "2026-10-09",
       CHECKOUT_PRO_ENABLED: "true", MP_EXPECTED_ENVIRONMENT: "production", MP_EXPECTED_ACCOUNT_ID: "123456" })

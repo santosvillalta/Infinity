@@ -51,7 +51,7 @@ describe("R-83 — fiscal, backup e alertas entram na prontidão", () => {
     // R-04 (backup fora do PC): a data do BACKUP_RESTORE só vale com o destino fora do servidor e a chave pública, e por 92 dias
     // (o resto das regras novas está em tests/db/backup-readiness.test.ts)
     const recente = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
-    const BACKUP = { BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: generateBackupKeyPair().publicKey, BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com",
+    const BACKUP = { BACKUP_PROTECTION_DECLARED_AT: recente, BACKUP_PROTECTION_DECLARED_BY: "Eduardo (dono)", BACKUP_TARGET: "s3", BACKUP_PUBLIC_KEY: generateBackupKeyPair().publicKey, BACKUP_S3_ENDPOINT: "https://s3.exemplo-provedor.com",
       BACKUP_S3_BUCKET: "infinity-backup", BACKUP_S3_ACCESS_KEY: "chave-de-teste", BACKUP_S3_SECRET_KEY: "segredo-de-teste" };
     for (const [id, key, extra] of [["BACKUP_RESTORE", "BACKUP_RESTORE_PROVEN_AT", BACKUP], ["ALERTS", "ALERTS_CONFIGURED_AT", {}]] as const) {
       expect((await check({ ...PROD, ...extra }, id))?.status, `${id} sem data`).toBe("BLOCKED");

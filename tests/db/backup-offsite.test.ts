@@ -30,7 +30,9 @@ const SOURCE = process.env.DATABASE_URL!;
 const base = new URL(SOURCE);
 const adminUrl = Object.assign(new URL(base.href), { pathname: "/postgres" }).href;
 const tmpDb = (tag: string) => `${base.pathname.slice(1)}_bk${tag}${process.pid}_test`;
-const urlOf = (name: string) => Object.assign(new URL(base.href), { pathname: `/${name}` }).href;
+// M-1 (revisão): a restauração recusa alvo SUPERUSUÁRIO — os bancos de destino são de um papel comum, dono só do banco novo
+const ROLE = `infbk_e2e_${process.pid}`, ROLE_PASS = "senha-de-teste-do-papel";
+const urlOf = (name: string) => Object.assign(new URL(base.href), { pathname: `/${name}`, username: ROLE, password: ROLE_PASS }).href;
 
 function makeDumper() {
   if (spawnSync("pg_dump", ["--version"]).status === 0) return new PgCliDumper();
@@ -45,7 +47,7 @@ let work = ""; let priv = ""; let up = ""; let dest = ""; let keyFile = ""; let 
 const dumper = makeDumper();
 const created: string[] = [];
 async function admin<T>(fn: (c: PgClient) => Promise<T>) { const c = new pg.Client({ connectionString: adminUrl }); await c.connect(); try { return await fn(c); } finally { await c.end(); } }
-async function newDb(tag: string) { const n = tmpDb(tag); await admin(async (c) => { await c.query(`DROP DATABASE IF EXISTS "${n}"`); await c.query(`CREATE DATABASE "${n}"`); }); created.push(n); return urlOf(n); }
+async function newDb(tag: string) { const n = tmpDb(tag); await admin(async (c) => { await c.query(`DROP DATABASE IF EXISTS "${n}"`); await c.query(`CREATE DATABASE "${n}" OWNER "${ROLE}"`); }); created.push(n); return urlOf(n); }
 async function tableCount(url: string) { const c = new pg.Client({ connectionString: url }); await c.connect();
   try { return Number((await c.query(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`)).rows[0]!.n); } finally { await c.end(); } }
 async function rows(url: string, table: string) { const c = new pg.Client({ connectionString: url }); await c.connect();
@@ -62,10 +64,11 @@ beforeAll(async () => {
     [up, "products/p1/img.webp", "imagem de produto (teste)"]] as const) { mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); writeFileSync(path.join(root, rel), body); }
   mkdirSync(dest, { recursive: true });
   const k = generateBackupKeyPair(); pub = k.publicKey;
-  keyFile = path.join(work, "chave-privada.json"); writeFileSync(keyFile, protectPrivateKey(k.privateKeyRaw, PASS, k.publicKey));
+  await admin(async (c) => { await c.query(`DROP ROLE IF EXISTS "${ROLE}"`).catch(() => undefined); await c.query(`CREATE ROLE "${ROLE}" LOGIN PASSWORD '${ROLE_PASS}'`); });
+  keyFile = path.join(work, "chave-privada.chave-backup"); writeFileSync(keyFile, protectPrivateKey(k.privateKeyRaw, PASS, k.publicKey));
 }, 120_000);
 afterAll(async () => {
-  await admin(async (c) => { for (const n of created) await c.query(`DROP DATABASE IF EXISTS "${n}"`); }).catch(() => undefined);
+  await admin(async (c) => { for (const n of created) await c.query(`DROP DATABASE IF EXISTS "${n}"`); await c.query(`DROP ROLE IF EXISTS "${ROLE}"`); }).catch(() => undefined);
   rmSync(work, { recursive: true, force: true }); await truncateAll(); await db.$disconnect();
 });
 
@@ -85,11 +88,11 @@ describe("backup → restauração (banco e arquivos)", () => {
     expect(JSON.stringify(after)).not.toContain(work);   // nenhum caminho do servidor na auditoria
   });
 
-  it("restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; registra a verificação", async () => {
+  it("restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação", async () => {
     const target = await newDb("ok"); const outDir = path.join(work, "restaurado");
     const r = await restoreBackup({ file: ibk, privateKeyFile: keyFile, passphrase: PASS, targetDatabaseUrl: target, productionDatabaseUrl: SOURCE,
-      targetFilesDir: outDir, dumper, tmpDir: work });
-    expect(r.tablesChecked).toBeGreaterThan(20);
+      targetFilesDir: outDir, dumper, tmpDir: work, confirm: async () => true } as never) as unknown as { tables: number; rows: number; files: number };
+    expect(r.tables).toBeGreaterThan(20);
     expect(r.files).toBe(3);
     // (a auditoria do próprio backup e da verificação entrou DEPOIS da foto: fica de fora desta comparação direta; a restauração
     // já conferiu TODAS as tabelas contra as contagens da foto, no manifesto)
@@ -98,6 +101,10 @@ describe("backup → restauração (banco e arquivos)", () => {
     expect(readFileSync(path.join(outDir, "private/orders/o1/nota.pdf"), "utf8")).toBe("%PDF documento de teste");
     expect(readFileSync(path.join(outDir, "uploads/products/p1/img.webp"), "utf8")).toBe("imagem de produto (teste)");
     expect(existsSync(`${outDir}.parcial`)).toBe(false);
+    // M-5 (revisão): a restauração (no computador do dono) não grava na produção; o recibo, no servidor, grava a prova
+    expect(await db.auditLog.count({ where: { action: "backup.restore.verified" } })).toBe(0);
+    const { recordRestoreProof } = await import("@/modules/backup/proof.service");
+    await recordRestoreProof(r as never);
     const v = await db.auditLog.findFirst({ where: { action: "backup.restore.verified" } });
     expect(v?.after).toMatchObject({ files: 3 });
   });

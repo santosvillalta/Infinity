@@ -1,0 +1,920 @@
+# Revisão de f4502d3 (R-04 §10) — ANTES, em f4502d3: A-1 (envio sem If-None-Match; prontidão sem a declaração das travas do provedor), A-2 (sem extensão própria, ignores e checagem de árvore git), M-1 (aceita alvo superusuário; sem confirmação), M-2 (prova sem keyId), M-3/M-7 (escopo não conferido; Drive apaga de vez), M-5 (sem recibo), M-6 (sem checagem de espaço nem limpeza de sobras) e B-8 (nome fora do padrão derruba o backup inteiro — as falhas de restauração do backup-review são cascata disso) falham pelo motivo certo
+=== tests/db/backup-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+(node:21864) Warning: Closing file descriptor 5 on garbage collection
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:21864) [DEP0137] DeprecationWarning: Closing a FileHandle object on garbage collection is deprecated. Please close FileHandle objects explicitly using FileHandle.prototype.close(). In the future, an error will be thrown if a file descriptor is closed during garbage collection.
+(node:21864) Warning: Closing file descriptor 4 on garbage collection
+(node:21864) Warning: Closing file descriptor 4 on garbage collection
+ ❯ tests/db/backup-review.test.ts (12 tests | 11 failed) 9527ms
+   × backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8) 1433ms
+     → expected 'failed' to be 'succeeded' // Object.is equality
+   × backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar 1907ms
+     → expected 'failed' to be 'succeeded' // Object.is equality
+   × restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco) 331ms
+     → expected [Function] to throw error matching /superusu/i but got 'The "path" argument must be of type s…'
+   × restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada 264ms
+     → expected [Function] to throw error matching /cancel/i but got 'The "path" argument must be of type s…'
+   × restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo 269ms
+     → The "path" argument must be of type string or an instance of Buffer or URL. Received undefined
+   × restauração (M-1) e recibo (M-5) > recibo que não bate com um backup da loja (SHA, keyId, linhas 0, velho) → recusado; o certo grava a prova com keyId e SHA 3ms
+     → expected 'undefined' to be 'function' // Object.is equality
+   × prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO 169ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração 94ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × prontidão (A-1, M-2, B-9) > M-2: a chave pública do servidor mudou (≠ do último backup) → BLOQUEADO na hora 95ms
+     → expected 'READY' to be 'BLOCKED' // Object.is equality
+   × prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO 85ms
+     → {"proofKeyId":"2222222222222222"}: expected 'READY' to be 'BLOCKED' // Object.is equality
+   × prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO 91ms
+     → expected 'último backup há 1 h, com 2 arquivo(s…' to match /falh/i
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-review.test.ts > backup: keyId, nomes fora do padrão, espaço e sobras > o sucesso grava a keyId; o arquivo com nome fora do padrão é pulado e contado (B-8)
+AssertionError: expected 'failed' to be 'succeeded' // Object.is equality
+
+Expected: "succeeded"
+Received: "failed"
+
+ ❯ tests/db/backup-review.test.ts:77:22
+     75|   it("o sucesso grava a keyId; o arquivo com nome fora do padrão é pul…
+     76|     const r = await runOffsiteBackup(opts());
+     77|     expect(r.status).toBe("succeeded");
+       |                      ^
+     78|     const a = await db.auditLog.findFirstOrThrow({ where: { action: "b…
+     79|     expect(a.after).toMatchObject({ keyId: keyIdOf(pub), files: 2, ski…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > backup: keyId, nomes fora do padrão, espaço e sobras > M-6: espaço livre insuficiente → falha ANTES do dump (nada enviado); sobras `infinity-backup-*` são apagadas ao começar
+AssertionError: expected 'failed' to be 'succeeded' // Object.is equality
+
+Expected: "succeeded"
+Received: "failed"
+
+ ❯ tests/db/backup-review.test.ts:88:53
+     86|     expect(ibkFiles()).toHaveLength(before);
+     87|     mkdirSync(path.join(work, "infinity-backup-morto"), { recursive: t…
+     88|     expect((await runOffsiteBackup(opts())).status).toBe("succeeded");
+       |                                                     ^
+     89|     expect(existsSync(path.join(work, "infinity-backup-morto"))).toBe(…
+     90|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > restauração (M-1) e recibo (M-5) > alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup forjado executaria comandos no servidor do banco)
+AssertionError: expected [Function] to throw error matching /superusu/i but got 'The "path" argument must be of type s…'
+
+- Expected: 
+/superusu/i
+
++ Received: 
+"The \"path\" argument must be of type string or an instance of Buffer or URL. Received undefined"
+
+ ❯ tests/db/backup-review.test.ts:98:5
+     96|   it("alvo SUPERUSUÁRIO → recusa antes de abrir a chave (um backup for…
+     97|     const n = await newDb("su");
+     98|     await expect(restoreBackup({ file: ibk(), privateKeyFile: keyFile,…
+       |     ^
+     99|       targetFilesDir: path.join(work, "r-su"), dumper, tmpDir: work } …
+    100|     expect(await tableCount(urlAs(n))).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > restauração (M-1) e recibo (M-5) > mostra SHA-256, keyId e data ANTES de restaurar; cancelar não toca em nada
+AssertionError: expected [Function] to throw error matching /cancel/i but got 'The "path" argument must be of type s…'
+
+- Expected: 
+/cancel/i
+
++ Received: 
+"The \"path\" argument must be of type string or an instance of Buffer or URL. Received undefined"
+
+ ❯ tests/db/backup-review.test.ts:104:5
+    102|   it("mostra SHA-256, keyId e data ANTES de restaurar; cancelar não to…
+    103|     const n = await newDb("cancel", ROLE); let seen: Record<string, un…
+    104|     await expect(restoreBackup({ file: ibk(), privateKeyFile: keyFile,…
+       |     ^
+    105|       targetFilesDir: path.join(work, "r-cancel"), dumper, tmpDir: wor…
+    106|     expect(seen).toMatchObject({ keyId: keyIdOf(pub), ibkSha256: expec…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > restauração (M-1) e recibo (M-5) > papel dono só do banco novo: restaura (tudo numa transação) e devolve um RECIBO sem segredo
+TypeError: The "path" argument must be of type string or an instance of Buffer or URL. Received undefined
+ ❯ Module.decryptFile src/modules/backup/crypto.ts:138:21
+    136| /** Decifra um `.ibk` com a chave privada do dono. Qualquer falha de i…
+    137| export async function decryptFile(inPath: string, outPath: string, pri…
+    138|   const fin = await open(inPath, "r"); const fout = await open(outPath…
+       |                     ^
+    139|   try {
+    140|     const magic = await readUpTo(fin, BACKUP_MAGIC.length);
+ ❯ Module.restoreBackup src/modules/backup/restore.service.ts:58:11
+ ❯ tests/db/backup-review.test.ts:112:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > restauração (M-1) e recibo (M-5) > recibo que não bate com um backup da loja (SHA, keyId, linhas 0, velho) → recusado; o certo grava a prova com keyId e SHA
+AssertionError: expected 'undefined' to be 'function' // Object.is equality
+
+Expected: "function"
+Received: "undefined"
+
+ ❯ tests/db/backup-review.test.ts:122:39
+    120|   it("recibo que não bate com um backup da loja (SHA, keyId, linhas 0,…
+    121|     const { recordRestoreProof } = await api() as { recordRestoreProof…
+    122|     expect(typeof recordRestoreProof).toBe("function");
+       |                                       ^
+    123|     await expect(recordRestoreProof({ ...receipt, ibkSha256: "0".repea…
+    124|     await expect(recordRestoreProof({ ...receipt, keyId: "f".repeat(16…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > prontidão (A-1, M-2, B-9) > A-1: S3 sem a declaração de versionamento + bloqueio de objeto → BLOQUEADO; com → PRONTO
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-review.test.ts:154:23
+    152|   it("A-1: S3 sem a declaração de versionamento + bloqueio de objeto →…
+    153|     const c = await check({ ...PROD, ...S3() }, "BACKUP_RESTORE");
+    154|     expect(c?.status).toBe("BLOCKED"); expect(c?.detail).toMatch(/BACK…
+       |                       ^
+    155|     expect((await check({ ...PROD, ...S3(), ...PROT }, "BACKUP_RESTORE…
+    156|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > prontidão (A-1, M-2, B-9) > A-1: Google Drive → no máximo AVISO (não resiste a quem invadir o servidor), e só com a declaração
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-review.test.ts:160:72
+    158|     const G = { BACKUP_TARGET: "gdrive", BACKUP_PUBLIC_KEY: pub, BACKU…
+    159|       BACKUP_GDRIVE_FOLDER_ID: "pasta_de_teste_123", BACKUP_RESTORE_PR…
+    160|     expect((await check({ ...PROD, ...G }, "BACKUP_RESTORE"))?.status)…
+       |                                                                        ^
+    161|     const c = await check({ ...PROD, ...G, ...PROT }, "BACKUP_RESTORE"…
+    162|     expect(c?.status).toBe("WARNING"); expect(c?.detail).toMatch(/não …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > prontidão (A-1, M-2, B-9) > M-2: a chave pública do servidor mudou (≠ do último backup) → BLOQUEADO na hora
+AssertionError: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-review.test.ts:171:23
+    169|     await evidence({ keyId: "1".repeat(16), proofKeyId: "1".repeat(16)…
+    170|     const c = await check({ ...PROD, ...S3(), ...PROT }, "BACKUP_OFFSI…
+    171|     expect(c?.status).toBe("BLOCKED"); expect(c?.detail).toMatch(/chav…
+       |                       ^
+    172|   });
+    173|   it("M-2: prova feita com OUTRA chave, prova de banco vazio, ou de ba…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > prontidão (A-1, M-2, B-9) > M-2: prova feita com OUTRA chave, prova de banco vazio, ou de backup velho demais → BLOQUEADO
+AssertionError: {"proofKeyId":"2222222222222222"}: expected 'READY' to be 'BLOCKED' // Object.is equality
+
+Expected: "BLOCKED"
+Received: "READY"
+
+ ❯ tests/db/backup-review.test.ts:176:105
+    174|     for (const o of [{ proofKeyId: "2".repeat(16) }, { rows: 0 }, { ba…
+    175|       await evidence(o);
+    176|       expect((await check({ ...PROD, ...S3(), ...PROT }, "BACKUP_OFFSI…
+       |                                                                                                         ^
+    177|     }
+    178|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  tests/db/backup-review.test.ts > prontidão (A-1, M-2, B-9) > B-9: verde, mas com falha depois do último sucesso → o texto cita a falha; 0 arquivos → AVISO
+AssertionError: expected 'último backup há 1 h, com 2 arquivo(s…' to match /falh/i
+
+- Expected: 
+/falh/i
+
++ Received: 
+"último backup há 1 h, com 2 arquivo(s); restauração verificada em 2026-10-15"
+
+ ❯ tests/db/backup-review.test.ts:182:56
+    180|     await evidence({ failedAfter: true });
+    181|     const c = await check({ ...PROD, ...S3(), ...PROT }, "BACKUP_OFFSI…
+    182|     expect(c?.status).toBe("READY"); expect(c?.detail).toMatch(/falh/i…
+       |                                                        ^
+    183|     await evidence({ files: 0 });
+    184|     expect((await check({ ...PROD, ...S3(), ...PROT }, "BACKUP_OFFSITE…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+ Test Files  1 failed (1)
+      Tests  11 failed | 1 passed (12)
+   Start at  15:15:32
+   Duration  14.10s (transform 1.23s, setup 68ms, collect 3.80s, tests 9.53s, environment 0ms, prepare 309ms)
+
+=== exit 1 tests/db/backup-review.test.ts
+=== tests/db/backup-readiness.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-readiness.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ tests/db/backup-readiness.test.ts (11 tests | 1 failed) 5282ms
+   × BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também 225ms
+     → expected { id: 'BACKUP_RESTORE', …(6) } to match object { status: 'WARNING' }
+(6 matching properties omitted from actual)
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > chave pública ausente ou inválida (inclusive uma chave PRIVADA colada por engano) → BLOQUEADO 432ms
+   ✓ BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > prova de restauração com mais de 92 dias, ausente, inválida ou no futuro → BLOQUEADO 466ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-readiness.test.ts > BACKUP_RESTORE — destino fora do servidor, chave pública e prova trimestral > S3-compatível completo + chave pública + prova recente → PRONTO; Google Drive completo também
+AssertionError: expected { id: 'BACKUP_RESTORE', …(6) } to match object { status: 'WARNING' }
+(6 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "status": "WARNING",
++   "status": "READY",
+  }
+
+ ❯ tests/db/backup-readiness.test.ts:55:106
+     53|     expect(await check({ ...PROD, ...S3, BACKUP_RESTORE_PROVEN_AT: day…
+     54|     // Google Drive: no máximo AVISO — não resiste a quem invadir o se…
+     55|     expect(await check({ ...PROD, ...GDRIVE, BACKUP_RESTORE_PROVEN_AT:…
+       |                                                                                                          ^
+     56|   });
+     57|   it("pasta local (`dir`) em produção não é fora do servidor → BLOQUEA…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  15:15:48
+   Duration  9.17s (transform 1.11s, setup 36ms, collect 3.36s, tests 5.28s, environment 0ms, prepare 197ms)
+
+=== exit 1 tests/db/backup-readiness.test.ts
+=== tests/db/backup-offsite.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | tests/db/backup-offsite.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ tests/db/backup-offsite.test.ts (9 tests | 1 failed) 9024ms
+   ✓ backup → restauração (banco e arquivos) > o backup sai cifrado para o destino, com os arquivos, e fica na auditoria (sem caminho do servidor) 766ms
+   × backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação 1687ms
+     → actual value must be number or bigint, received "undefined"
+   ✓ backup → restauração (banco e arquivos) > backup CORTADO (faltando o fim) e senha errada → recusa 331ms
+   ✓ falhas do backup > destino fora do ar → `backup.offsite.failed`, nada de retenção, temporários apagados 782ms
+   ✓ falhas do backup > retenção no modo `app`: apaga os antigos fora da janela, nunca o mais recente 1703ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/backup-offsite.test.ts > backup → restauração (banco e arquivos) > restaura num banco NOVO e numa pasta NOVA: contagens por tabela e arquivos iguais; o RECIBO, levado ao servidor, registra a verificação
+TypeError: actual value must be number or bigint, received "undefined"
+ ❯ tests/db/backup-offsite.test.ts:95:22
+     93|     const r = await restoreBackup({ file: ibk, privateKeyFile: keyFile…
+     94|       targetFilesDir: outDir, dumper, tmpDir: work, confirm: async () …
+     95|     expect(r.tables).toBeGreaterThan(20);
+       |                      ^
+     96|     expect(r.files).toBe(3);
+     97|     // (a auditoria do próprio backup e da verificação entrou DEPOIS d…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 passed (9)
+   Start at  15:15:59
+   Duration  13.30s (transform 870ms, setup 61ms, collect 3.59s, tests 9.02s, environment 0ms, prepare 296ms)
+
+=== exit 1 tests/db/backup-offsite.test.ts
+=== src/modules/backup/__tests__/review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+
+ ❯ src/modules/backup/__tests__/review.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/review.test.ts [ src/modules/backup/__tests__/review.test.ts ]
+Error: Failed to load url ../key-file (resolved id: ../key-file) in <local> Does the file exist?
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  15:16:14
+   Duration  1.22s (transform 133ms, setup 57ms, collect 0ms, tests 0ms, environment 0ms, prepare 378ms)
+
+=== exit 1 src/modules/backup/__tests__/review.test.ts
+=== src/integrations/backup/__tests__/destinations-review.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/integrations/backup/__tests__/destinations-review.test.ts
+◇ injected env (0) from .env.test // tip: ◈ encrypted .env [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts (8 tests | 8 failed) 67ms
+   × A-1 — S3 não sobrescreve > o envio leva If-None-Match: * (o provedor recusa gravar por cima) 25ms
+     → expected { Bucket: 'infinity-backup', …(5) } to match object { IfNoneMatch: '*' }
+(22 matching properties omitted from actual)
+   × A-1 — S3 não sobrescreve > 412 (já existe) → falha clara, sem tentar de novo por cima 4ms
+     → expected [Function] to throw error matching /já existe/i but got 'At least one of the pre-conditions yo…'
+   × A-1 — S3 não sobrescreve > provedor que não aceita gravação condicional (501) → falha clara 6ms
+     → expected [Function] to throw error matching /não aceita/i but got 'not implemented'
+   × A-1 — S3 não sobrescreve > a listagem traz a data de gravação do provedor 6ms
+     → expected undefined to be '2026-10-20T10:00:00.000Z' // Object.is equality
+   × Google Drive — escopo e lixeira > M-3: token com escopo amplo (`drive`) → recusado, sem vazar segredo 6ms
+     → expected '[object Object]' to match /escopo/i
+   × Google Drive — escopo e lixeira > M-7: apagar = mandar para a LIXEIRA (PATCH trashed:true), nunca DELETE 2ms
+     → expected true to be false // Object.is equality
+   × M-3 — comando de autorização do Drive > URL só com o escopo drive.file, PKCE S256, retorno local e acesso offline 10ms
+     → Failed to load url ../gdrive/gdrive-auth (resolved id: ../gdrive/gdrive-auth) in <local> Does the file exist?
+   × M-3 — comando de autorização do Drive > troca do código: escopo diferente de drive.file → recusa; certo → devolve o refresh token 3ms
+     → Failed to load url ../gdrive/gdrive-auth (resolved id: ../gdrive/gdrive-auth) in <local> Does the file exist?
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > A-1 — S3 não sobrescreve > o envio leva If-None-Match: * (o provedor recusa gravar por cima)
+AssertionError: expected { Bucket: 'infinity-backup', …(5) } to match object { IfNoneMatch: '*' }
+(22 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "IfNoneMatch": "*",
++   "Body": ReadStream {
++     "_events": Object {
++       "close": undefined,
++       "data": undefined,
++       "end": undefined,
++       "error": undefined,
++       "readable": undefined,
++       Symbol(kConstruct): [Function bound onceWrapper],
++     },
++     "_eventsCount": 1,
++     "_maxListeners": undefined,
++     "_readableState": ReadableState {
++       "awaitDrainWriters": null,
++       "buffer": Array [],
++       "bufferIndex": 0,
++       "highWaterMark": 65536,
++       "length": 0,
++       "pipes": Array [],
++       Symbol(kState): 1052684,
++     },
++     "bytesRead": 0,
++     "end": Infinity,
++     "fd": null,
++     "flags": "r",
++     "mode": 438,
++     "path": "C:\\Users\\evo\\AppData\\Local\\Temp\\infbk-destrev-MyfkoI\\b.ibk",
++     "pos": undefined,
++     "start": undefined,
++     Symbol(kFs): Object {
++       "Dir": [Function Dir],
++       "Dirent": [Function Dirent],
++       "F_OK": 0,
++       "FileReadStream": [Function ReadStream],
++       "FileWriteStream": [Function WriteStream],
++       "R_OK": 4,
++       "ReadStream": [Function ReadStream],
++       "Stats": [Function deprecated],
++       "W_OK": 2,
++       "WriteStream": [Function WriteStream],
++       "X_OK": 1,
++       "_toUnixTimestamp": [Function toUnixTimestamp],
++       "access": [Function access],
++       "accessSync": [Function accessSync],
++       "appendFile": [Function appendFile],
++       "appendFileSync": [Function appendFileSync],
++       "chmod": [Function chmod],
++       "chmodSync": [Function chmodSync],
++       "chown": [Function chown],
++       "chownSync": [Function chownSync],
++       "close": [Function close],
++       "closeSync": [Function closeSync],
++       "constants": Object {
++         "COPYFILE_EXCL": 1,
++         "COPYFILE_FICLONE": 2,
++         "COPYFILE_FICLONE_FORCE": 4,
++         "F_OK": 0,
++         "O_APPEND": 8,
++         "O_CREAT": 256,
++         "O_EXCL": 1024,
++         "O_RDONLY": 0,
++         "O_RDWR": 2,
++         "O_TRUNC": 512,
++         "O_WRONLY": 1,
++         "R_OK": 4,
++         "S_IFCHR": 8192,
++         "S_IFDIR": 16384,
++         "S_IFIFO": 4096,
++         "S_IFLNK": 40960,
++         "S_IFMT": 61440,
++         "S_IFREG": 32768,
++         "S_IRUSR": 256,
++         "S_IWUSR": 128,
++         "UV_DIRENT_BLOCK": 7,
++         "UV_DIRENT_CHAR": 6,
++         "UV_DIRENT_DIR": 2,
++         "UV_DIRENT_FIFO": 4,
++         "UV_DIRENT_FILE": 1,
++         "UV_DIRENT_LINK": 3,
++         "UV_DIRENT_SOCKET": 5,
++         "UV_DIRENT_UNKNOWN": 0,
++         "UV_FS_COPYFILE_EXCL": 1,
++         "UV_FS_COPYFILE_FICLONE": 2,
++         "UV_FS_COPYFILE_FICLONE_FORCE": 4,
++         "UV_FS_O_FILEMAP": 536870912,
++         "UV_FS_SYMLINK_DIR": 1,
++         "UV_FS_SYMLINK_JUNCTION": 2,
++         "W_OK": 2,
++         "X_OK": 1,
++       },
++       "copyFile": [Function copyFile],
++       "copyFileSync": [Function copyFileSync],
++       "cp": [Function cp],
++       "cpSync": [Function cpSync],
++       "createReadStream": [Function createReadStream],
++       "createWriteStream": [Function createWriteStream],
++       "exists": [Function exists],
++       "existsSync": [Function existsSync],
++       "fchmod": [Function fchmod],
++       "fchmodSync": [Function fchmodSync],
++       "fchown": [Function fchown],
++       "fchownSync": [Function fchownSync],
++       "fdatasync": [Function fdatasync],
++       "fdatasyncSync": [Function fdatasyncSync],
++       "fstat": [Function fstat],
++       "fstatSync": [Function fstatSync],
++       "fsync": [Function fsync],
++       "fsyncSync": [Function fsyncSync],
++       "ftruncate": [Function ftruncate],
++       "ftruncateSync": [Function ftruncateSync],
++       "futimes": [Function futimes],
++       "futimesSync": [Function futimesSync],
++       "glob": [Function glob],
++       "globSync": [Function globSync],
++       "lchmod": undefined,
++       "lchmodSync": undefined,
++       "lchown": [Function lchown],
++       "lchownSync": [Function lchownSync],
++       "link": [Function link],
++       "linkSync": [Function linkSync],
++       "lstat": [Function lstat],
++       "lstatSync": [Function lstatSync],
++       "lutimes": [Function lutimes],
++       "lutimesSync": [Function lutimesSync],
++       "mkdir": [Function mkdir],
++       "mkdirSync": [Function mkdirSync],
++       "mkdtemp": [Function mkdtemp],
++       "mkdtempSync": [Function mkdtempSync],
++       "open": [Function open],
++       "openAsBlob": [Function openAsBlob],
++       "openSync": [Function openSync],
++       "opendir": [Function opendir],
++       "opendirSync": [Function opendirSync],
++       "promises": Object {
++         "access": [Function access],
++         "appendFile": [Function appendFile],
++         "chmod": [Function chmod],
++         "chown": [Function chown],
++         "constants": Object {
++           "COPYFILE_EXCL": 1,
++           "COPYFILE_FICLONE": 2,
++           "COPYFILE_FICLONE_FORCE": 4,
++           "F_OK": 0,
++           "O_APPEND": 8,
++           "O_CREAT": 256,
++           "O_EXCL": 1024,
++           "O_RDONLY": 0,
++           "O_RDWR": 2,
++           "O_TRUNC": 512,
++           "O_WRONLY": 1,
++           "R_OK": 4,
++           "S_IFCHR": 8192,
++           "S_IFDIR": 16384,
++           "S_IFIFO": 4096,
++           "S_IFLNK": 40960,
++           "S_IFMT": 61440,
++           "S_IFREG": 32768,
++           "S_IRUSR": 256,
++           "S_IWUSR": 128,
++           "UV_DIRENT_BLOCK": 7,
++           "UV_DIRENT_CHAR": 6,
++           "UV_DIRENT_DIR": 2,
++           "UV_DIRENT_FIFO": 4,
++           "UV_DIRENT_FILE": 1,
++           "UV_DIRENT_LINK": 3,
++           "UV_DIRENT_SOCKET": 5,
++           "UV_DIRENT_UNKNOWN": 0,
++           "UV_FS_COPYFILE_EXCL": 1,
++           "UV_FS_COPYFILE_FICLONE": 2,
++           "UV_FS_COPYFILE_FICLONE_FORCE": 4,
++           "UV_FS_O_FILEMAP": 536870912,
++           "UV_FS_SYMLINK_DIR": 1,
++           "UV_FS_SYMLINK_JUNCTION": 2,
++           "W_OK": 2,
++           "X_OK": 1,
++         },
++         "copyFile": [Function copyFile],
++         "cp": [Function cp],
++         "glob": [Function glob],
++         "lchmod": [Function lchmod],
++         "lchown": [Function lchown],
++         "link": [Function link],
++         "lstat": [Function lstat],
++         "lutimes": [Function lutimes],
++         "mkdir": [Function mkdir],
++         "mkdtemp": [Function mkdtemp],
++         "open": [Function open],
++         "opendir": [Function opendir],
++         "readFile": [Function readFile],
++         "readdir": [Function readdir],
++         "readlink": [Function readlink],
++         "realpath": [Function realpath],
++         "rename": [Function rename],
++         "rm": [Function rm],
++         "rmdir": [Function rmdir],
++         "stat": [Function stat],
++         "statfs": [Function statfs],
++         "symlink": [Function symlink],
++         "truncate": [Function truncate],
++         "unlink": [Function unlink],
++         "utimes": [Function utimes],
++         "watch": [Function watch],
++         "writeFile": [Function writeFile],
++       },
++       "read": [Function read],
++       "readFile": [Function readFile],
++       "readFileSync": [Function readFileSync],
++       "readSync": [Function readSync],
++       "readdir": [Function readdir],
++       "readdirSync": [Function readdirSync],
++       "readlink": [Function readlink],
++       "readlinkSync": [Function readlinkSync],
++       "readv": [Function readv],
++       "readvSync": [Function readvSync],
++       "realpath": [Function realpath],
++       "realpathSync": [Function realpathSync],
++       "rename": [Function rename],
++       "renameSync": [Function renameSync],
++       "rm": [Function rm],
++       "rmSync": [Function rmSync],
++       "rmdir": [Function rmdir],
++       "rmdirSync": [Function rmdirSync],
++       "stat": [Function stat],
++       "statSync": [Function statSync],
++       "statfs": [Function statfs],
++       "statfsSync": [Function statfsSync],
++       "symlink": [Function symlink],
++       "symlinkSync": [Function symlinkSync],
++       "truncate": [Function truncate],
++       "truncateSync": [Function truncateSync],
++       "unlink": [Function unlink],
++       "unlinkSync": [Function unlinkSync],
++       "unwatchFile": [Function unwatchFile],
++       "utimes": [Function utimes],
++       "utimesSync": [Function utimesSync],
++       "watch": [Function watch],
++       "watchFile": [Function watchFile],
++       "write": [Function write],
++       "writeFile": [Function writeFile],
++       "writeFileSync": [Function writeFileSync],
++       "writeSync": [Function writeSync],
++       "writev": [Function writev],
++       "writevSync": [Function writevSync],
++     },
++     Symbol(kIsPerformingIO): false,
++     Symbol(shapeMode): true,
++     Symbol(kCapture): false,
++   },
++   "Bucket": "infinity-backup",
++   "ContentLength": 16,
++   "ContentMD5": "lqvZYALKYIWfTIWBQ/V4fg==",
++   "ContentType": "application/octet-stream",
++   "Key": "infinity/2026/10/infinity-20261017T060000Z-abcd1234.ibk",
+  }
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:29:49
+     27|     const sent: unknown[] = [];
+     28|     await new S3BackupDestination(s3cfg, { send: async (c: unknown) =>…
+     29|     expect((sent[0] as PutObjectCommand).input).toMatchObject({ IfNone…
+       |                                                 ^
+     30|   });
+     31|   it("412 (já existe) → falha clara, sem tentar de novo por cima", asy…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > A-1 — S3 não sobrescreve > 412 (já existe) → falha clara, sem tentar de novo por cima
+AssertionError: expected [Function] to throw error matching /já existe/i but got 'At least one of the pre-conditions yo…'
+
+- Expected: 
+/já existe/i
+
++ Received: 
+"At least one of the pre-conditions you specified did not hold"
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:35:5
+     33|     let calls = 0;
+     34|     const d = new S3BackupDestination(s3cfg, { send: async () => { cal…
+     35|     await expect(d.put(KEY, file, { bytes: 16, md5 })).rejects.toThrow…
+       |     ^
+     36|     expect(calls).toBe(1);
+     37|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > A-1 — S3 não sobrescreve > provedor que não aceita gravação condicional (501) → falha clara
+AssertionError: expected [Function] to throw error matching /não aceita/i but got 'not implemented'
+
+- Expected: 
+/não aceita/i
+
++ Received: 
+"not implemented"
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:41:5
+     39|     const err = Object.assign(new Error("not implemented"), { name: "N…
+     40|     const d = new S3BackupDestination(s3cfg, { send: async () => { thr…
+     41|     await expect(d.put(KEY, file, { bytes: 16, md5 })).rejects.toThrow…
+       |     ^
+     42|   });
+     43|   it("a listagem traz a data de gravação do provedor", async () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > A-1 — S3 não sobrescreve > a listagem traz a data de gravação do provedor
+AssertionError: expected undefined to be '2026-10-20T10:00:00.000Z' // Object.is equality
+
+- Expected: 
+"2026-10-20T10:00:00.000Z"
+
++ Received: 
+undefined
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:48:77
+     46|     const [o] = await d.list("infinity/");
+     47|     expect(o!.createdAt.toISOString()).toBe("2026-10-17T06:00:00.000Z"…
+     48|     expect((o as unknown as { writtenAt?: Date }).writtenAt?.toISOStri…
+       |                                                                             ^
+     49|   });
+     50| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > Google Drive — escopo e lixeira > M-3: token com escopo amplo (`drive`) → recusado, sem vazar segredo
+AssertionError: expected '[object Object]' to match /escopo/i
+
+- Expected: 
+/escopo/i
+
++ Received: 
+"[object Object]"
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:67:25
+     65|     const d = new GDriveBackupDestination(CFG, drive("https://www.goog…
+     66|     const err = await d.list("infinity/").catch((e: Error) => e);
+     67|     expect(String(err)).toMatch(/escopo/i);
+       |                         ^
+     68|     expect(String(err)).not.toMatch(/NAO-PODE-VAZAR/);
+     69|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > Google Drive — escopo e lixeira > M-7: apagar = mandar para a LIXEIRA (PATCH trashed:true), nunca DELETE
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/integrations/backup/__tests__/destinations-review.test.ts:73:61
+     71|     const f = drive("https://www.googleapis.com/auth/drive.file"); con…
+     72|     await d.delete(KEY);
+     73|     expect(f.calls.some((c) => c.init.method === "DELETE")).toBe(false…
+       |                                                             ^
+     74|     const patch = f.calls.find((c) => c.init.method === "PATCH" && c.u…
+     75|     expect(JSON.parse(String(patch.init.body))).toEqual({ trashed: tru…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > M-3 — comando de autorização do Drive > URL só com o escopo drive.file, PKCE S256, retorno local e acesso offline
+ FAIL  src/integrations/backup/__tests__/destinations-review.test.ts > M-3 — comando de autorização do Drive > troca do código: escopo diferente de drive.file → recusa; certo → devolve o refresh token
+Error: Failed to load url ../gdrive/gdrive-auth (resolved id: ../gdrive/gdrive-auth) in <local> Does the file exist?
+ ❯ loadAndTransform <repo>/node_modules/.pnpm/vite@5.4.21_@types+node@20.19.43_lightningcss@1.32.0/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed (8)
+   Start at  15:16:18
+   Duration  1.25s (transform 112ms, setup 43ms, collect 539ms, tests 67ms, environment 0ms, prepare 220ms)
+
+=== exit 1 src/integrations/backup/__tests__/destinations-review.test.ts
+=== config/__tests__/backup-infra.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | config/__tests__/backup-infra.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ config/__tests__/backup-infra.test.ts (7 tests | 2 failed) 21ms
+   × A-2 (revisão) — o arquivo da chave privada e os backups nunca entram no repositório, na imagem nem no pacote > .gitignore e .dockerignore ignoram *.chave-backup e *.ibk 11ms
+     → *.chave-backup: expected '!.env.example\n*.pdf\n.env\n.env.*\n.…' to match /^\*\.chave-backup$/m
+   × A-2 (revisão) — o arquivo da chave privada e os backups nunca entram no repositório, na imagem nem no pacote > export.sh aborta com um arquivo .chave-backup/.ibk ou com o CONTEÚDO do arquivo da chave 1ms
+     → expected '#!/usr/bin/env bash\n# Exporta o proj…' to match /-name '\*\.chave-backup'/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/backup-infra.test.ts > A-2 (revisão) — o arquivo da chave privada e os backups nunca entram no repositório, na imagem nem no pacote > .gitignore e .dockerignore ignoram *.chave-backup e *.ibk
+AssertionError: *.chave-backup: expected '!.env.example\n*.pdf\n.env\n.env.*\n.…' to match /^\*\.chave-backup$/m
+
+- Expected: 
+/^\*\.chave-backup$/m
+
++ Received: 
+"!.env.example
+*.pdf
+.env
+.env.*
+.env.production
+.next
+backups/
+coverage
+node_modules
+out
+playwright-report
+public/uploads
+src/generated
+/storage/
+storage/uploads-e2e/
+test-results
+# 26C.2: relatórios/traces/logs do E2E (artefato do CI; nunca versionar)
+e2e-artifacts/
+.next-preview
+.next-e2e
+# qualquer distDir alternativo de build/teste (NEXT_DIST_DIR=.next-<nome>) — só artefato regenerável
+/.next-*/
+# Secrets / certificados / chaves privadas
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.cer
+*.jks
+*.keystore
+
+# Bancos, dumps e exports
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+
+# Arquivos temporários do sistema/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Credenciais/configurações locais sensíveis
+*.secret
+*.secrets
+credentials.json
+secrets.json
+# Configuração local do Claude
+.claude/
+
+# Cache incremental do TypeScript
+*.tsbuildinfo
+# Template seguro de vari�veis de ambiente
+!.env.example
+# Template da demonstração local (docker-compose.demo.yml); o .env.demo preenchido continua ignorado
+!.env.demo.example
+
+# grafo local do graphify (gerado; nunca versionar — incidente do PR #38)
+graphify-out/
+"
+
+ ❯ config/__tests__/backup-infra.test.ts:41:64
+     39|   it(".gitignore e .dockerignore ignoram *.chave-backup e *.ibk", () =…
+     40|     const gi = read(".gitignore"), di = read(".dockerignore");
+     41|     for (const p of ["*.chave-backup", "*.ibk"]) expect(gi, p).toMatch…
+       |                                                                ^
+     42|     for (const p of ["**/*.chave-backup", "**/*.ibk"]) expect(di, p).t…
+     43|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  config/__tests__/backup-infra.test.ts > A-2 (revisão) — o arquivo da chave privada e os backups nunca entram no repositório, na imagem nem no pacote > export.sh aborta com um arquivo .chave-backup/.ibk ou com o CONTEÚDO do arquivo da chave
+AssertionError: expected '#!/usr/bin/env bash\n# Exporta o proj…' to match /-name '\*\.chave-backup'/
+
+- Expected: 
+/-name '\*\.chave-backup'/
+
++ Received: 
+"#!/usr/bin/env bash
+# Exporta o projeto para um ZIP autocontido e SEGURO (sem segredos nem artefatos regeneráveis).
+# Uso: bash scripts/ops/export.sh <arquivo-saida.zip>
+#
+# Por que este script existe: exclusões do `tar` sem âncora (ex.: --exclude=storage) casam com QUALQUER
+# pasta de mesmo nome — um pacote anterior perdeu src/modules/storage e src/integrations/storage assim.
+# Aqui toda exclusão é ANCORADA na raiz do projeto e o resultado é conferido arquivo a arquivo.
+set -euo pipefail
+OUT_ARG=\"${1:?informe o arquivo de saída .zip}\"
+OUT=\"$(cd \"$(dirname \"$OUT_ARG\")\" && pwd)/$(basename \"$OUT_ARG\")\"
+ROOT=\"$(cd \"$(dirname \"$0\")/../..\" && pwd)\"
+NAME=\"$(basename \"$ROOT\")\"
+WORK=\"$(mktemp -d)\"; trap 'rm -rf \"$WORK\"' EXIT
+
+# Somente caminhos da RAIZ. Nada aqui pode casar com pastas de código.
+# `.next-*` = distDirs alternativos de build/teste (NEXT_DIST_DIR), ancorado: só casa na raiz.
+ROOT_EXCLUDES=(node_modules .next .next-preview .next-e2e '.next-*' src/generated storage backups test-results playwright-report public/uploads .env .env.production .env.local .env.development.local .env.test.local coverage)
+
+cd \"$ROOT\"
+args=(--anchored)
+for p in \"${ROOT_EXCLUDES[@]}\"; do args+=(--exclude=\"./$p\"); done
+tar \"${args[@]}\" --no-anchored --exclude='*.tsbuildinfo' --exclude='.DS_Store' -cf - . | (mkdir -p \"$WORK/$NAME\" && cd \"$WORK/$NAME\" && tar xf -)
+
+# 1) nenhum arquivo de código pode ter ficado para trás
+missing=0
+while IFS= read -r f; do
+  [ -e \"$WORK/$NAME/$f\" ] || { echo \"FALTANDO NO PACOTE: $f\"; missing=1; }
+done < <(find src config prisma scripts tests docs .github -type f 2>/dev/null | grep -vE '^src/generated/|\\.tsbuildinfo$')
+for f in package.json pnpm-lock.yaml tsconfig.json next.config.ts Dockerfile .dockerignore .gitignore .env.example; do
+  [ -e \"$WORK/$NAME/$f\" ] || { echo \"FALTANDO NO PACOTE: $f\"; missing=1; }
+done
+[ \"$missing\" = 0 ] || { echo \"exportação ABORTADA: arquivos de código ausentes\"; exit 1; }
+
+# 2) nada sensível ou regenerável pode ter entrado
+leaks=$(cd \"$WORK/$NAME\" && find . \\( -name node_modules -o -name .next -o -name .next-preview -o -name .next-e2e -o -path './.next-*' -o -name backups \\) -prune -print; find \"$WORK/$NAME\" -name '.env' -o -name '.env.production' -o -name '.env.local' | sed \"s|$WORK/$NAME/||\")
+[ -z \"$leaks\" ] || { echo \"exportação ABORTADA: itens proibidos no pacote:\"; echo \"$leaks\"; exit 1; }
+if grep -rqE --exclude=export.sh 'APP_USR-[0-9]{6,}|re_[A-Za-z0-9]{24,}|sk_live_|-----BEGIN (RSA |EC )?PRIVATE KEY' \"$WORK/$NAME\" 2>/dev/null; then
+  echo \"exportação ABORTADA: padrão de credencial encontrado\"; exit 1
+fi
+
+rm -f \"$OUT\" \"$OUT.tmp\"
+(cd \"$WORK\" && zip -qr \"$OUT.tmp\" \"$NAME\")
+mv \"$OUT.tmp\" \"$OUT\"
+echo \"exportado: $OUT ($(du -h \"$OUT\" | cut -f1), $(unzip -l \"$OUT\" | tail -1 | awk '{print $2}') arquivos) — conferido: nenhum arquivo de código ausente, nenhum segredo\"
+"
+
+ ❯ config/__tests__/backup-infra.test.ts:46:16
+     44|   it("export.sh aborta com um arquivo .chave-backup/.ibk ou com o CONT…
+     45|     const ex = read("scripts/ops/export.sh");
+     46|     expect(ex).toMatch(/-name '\*\.chave-backup'/);
+       |                ^
+     47|     expect(ex).toMatch(/-name '\*\.ibk'/);
+     48|     expect(ex).toMatch(/"kind": "infinity-backup-private-key"/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  15:16:21
+   Duration  696ms (transform 62ms, setup 43ms, collect 80ms, tests 21ms, environment 0ms, prepare 251ms)
+
+=== exit 1 config/__tests__/backup-infra.test.ts
+=== DONE

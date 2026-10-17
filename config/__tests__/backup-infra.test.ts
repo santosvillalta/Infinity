@@ -35,6 +35,20 @@ describe("Dockerfile — imagem tools", () => {
   });
 });
 
+describe("A-2 (revisão) — o arquivo da chave privada e os backups nunca entram no repositório, na imagem nem no pacote", () => {
+  it(".gitignore e .dockerignore ignoram *.chave-backup e *.ibk", () => {
+    const gi = read(".gitignore"), di = read(".dockerignore");
+    for (const p of ["*.chave-backup", "*.ibk"]) expect(gi, p).toMatch(new RegExp(`^${p.replace(/[.*]/g, (m) => `\\${m}`)}$`, "m"));
+    for (const p of ["**/*.chave-backup", "**/*.ibk"]) expect(di, p).toMatch(new RegExp(`^${p.replace(/[.*]/g, (m) => `\\${m}`)}$`, "m"));
+  });
+  it("export.sh aborta com um arquivo .chave-backup/.ibk ou com o CONTEÚDO do arquivo da chave", () => {
+    const ex = read("scripts/ops/export.sh");
+    expect(ex).toMatch(/-name '\*\.chave-backup'/);
+    expect(ex).toMatch(/-name '\*\.ibk'/);
+    expect(ex).toMatch(/"kind": "infinity-backup-private-key"/);
+  });
+});
+
 describe(".env.example e comandos", () => {
   it("as variáveis BACKUP_* estão documentadas e SEM valor (nenhum segredo de exemplo)", () => {
     const env = read(".env.example");
