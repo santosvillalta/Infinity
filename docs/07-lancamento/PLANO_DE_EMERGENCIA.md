@@ -371,3 +371,15 @@ senha provisória e 2FA redefinido antes. **Sem migration.**
 
 **Rollback.** Reverter o código. Nada a desfazer no banco: contas desativadas continuam desativadas (o dono reativa pela tela) e
 sessões encerradas só obrigam a entrar de novo.
+
+## 12. Ajustes da coordenação depois da 4ª revisão (17/10) e junção do #69 `29aaa6f` — desenho ANTES do código
+
+| Item | Decisão |
+|---|---|
+| Voltar a equipe depois do `restore-owner` (pedido da coordenação) | Uma pessoa por vez, **depois de conferir a auditoria** (§3.5). Pela tela: "Gerar senha provisória" + "Redefinir 2 etapas" + "Reativar". Sem o painel, no servidor: `ops:admin-reset-2fa <e-mail>` (senha provisória + 2FA zerado) e depois `ops:admin-reactivate <e-mail>`. O comando do restore termina mandando o dono **avisar a equipe** (as contas foram desativadas de propósito; cada pessoa volta com senha nova e 2FA refeito). |
+| A reativação pelo SERVIDOR também exige senha e 2FA novos | Para o passo acima não reabrir o M4-3: `ops:admin-reactivate` de uma conta desativada pelo servidor (incidente) recusa enquanto a senha provisória não for gerada **depois** da desativação e o 2FA não for zerado — a mesma regra da tela. Teste antes. |
+| §3.4, linha da `APP_ENCRYPTION_KEY` (A-5 da 5ª revisão do #69) | O motivo "Trocar de celular pede o código do aplicativo" deixou de ser verdade: com os códigos de recuperação (que não dependem dessa chave), cada pessoa entra com um e troca de celular com outro **junto com a senha**; sem os códigos, `ops:admin-reset-2fa` no servidor. Não gire o `AUTH_SECRET` junto: ele invalida os códigos. |
+| B-9 em dois riscos (A-7 da 5ª revisão do #69) | Fica só no R-128 (c); o R-134 (e) aponta para ele. O `restore-owner` já confirma o e-mail (4ª revisão, B4-9); os outros comandos ainda não. |
+
+**Impacto.** Reativar pelo servidor uma conta desativada no incidente pede, antes, o `ops:admin-reset-2fa`. **Rollback:** reverter o
+código; nada no banco muda.
