@@ -14,6 +14,8 @@ import { setGatewayForTests } from "@/modules/payments/payments.service";
 import { setLogisticsProvidersForTests } from "@/modules/shipping/logistics.registry";
 import { FixtureLogisticsProvider } from "@/integrations/shipping/fixture/fixture-logistics";
 import { randomUUID } from "node:crypto";
+/** 2ª revisão do #69 (N-5): a reautenticação antes do estorno é obrigatória no serviço; nos testes de serviço ela não pede código. */
+const SEM_REAUT = { beforeRefund: async () => {} };
 
 const A = { id: "", email: "ana.25r@exemplo.com" }; const B = { id: "", email: "bia.25r@exemplo.com" };
 const k = () => randomUUID();
@@ -230,13 +232,13 @@ describe("25.5 — executar cancelamento", () => {
   it("não pago: cancela o pedido, libera reserva, conclui a solicitação; repetir é no-op", async () => {
     const o = await orderFor(A.id, A.email, "awaiting_payment");
     const req = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "changed_mind" });
-    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).rejects.toThrow(/Aprove/);
+    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).rejects.toThrow(/Aprove/);
     await changeAfterSalesStatus(admin, { id: req.id, to: "approved", version: 1 });
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).toEqual({ kind: "cancelled" });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).toEqual({ kind: "cancelled" });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("cancelled");
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe("completed");
     expect(await db.stockReservation.count({ where: { orderId: o.orderId, status: "active" } })).toBe(0);
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).toEqual({ kind: "already_done" });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).toEqual({ kind: "already_done" });
   });
   it("pago, não expedido: estorno TOTAL pelo ledger → pedido estornado, venda volta ao estoque (mercadoria não saiu)", async () => {
     const o = await orderFor(A.id, A.email, "preparing", 2);
@@ -244,18 +246,18 @@ describe("25.5 — executar cancelamento", () => {
     const req = await createAfterSalesRequest(A.id, { orderNumber: o.orderNumber, type: "cancel", reason: "delay" });
     await changeAfterSalesStatus(admin, { id: req.id, to: "approved", version: 1 });
     const key = k();
-    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: key });
+    const out = await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT);
     expect(out).toMatchObject({ kind: "refund", refund: { status: "succeeded" } });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("refunded");
     expect(await onHand()).toBe(stockPaid + 200);
     expect((await db.afterSalesRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe("completed");
-    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key })).toEqual({ kind: "already_done" });
+    expect(await executeCancellation(admin, { requestId: req.id, idempotencyKey: key }, SEM_REAUT)).toEqual({ kind: "already_done" });
     expect(gatewayCalls.refund).toHaveLength(1);
   });
   it("mercadoria já saiu: execução recusada (caminho = devolução); estorno de pedido expedido não repõe estoque", async () => {
     const o = await orderFor(A.id, A.email, "shipped");
     const req = await db.afterSalesRequest.create({ data: { orderId: o.orderId, customerId: A.id, type: "cancel", reason: "other", status: "approved" } });   // corrida antiga simulada
-    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() })).rejects.toThrow(/devolução/);
+    await expect(executeCancellation(admin, { requestId: req.id, idempotencyKey: k() }, SEM_REAUT)).rejects.toThrow(/devolução/);
     const stock = await onHand();
     await requestRefund(admin, { orderId: o.orderId, reason: "adjustment", idempotencyKey: k() });
     expect((await db.order.findUniqueOrThrow({ where: { id: o.orderId } })).status).toBe("refunded");

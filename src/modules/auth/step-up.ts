@@ -14,9 +14,7 @@ import { adminSecurity as C } from "@config/admin-security";
 import { ADMIN_ACTIONS } from "@config/admin-actions";
 import { stepUpFieldRequired, stepUpFresh, stepUpRemainingMs } from "./admin-security-rules";
 import { db } from "@/lib/db";
-import { audit } from "@/modules/audit/audit.service";
-import { markStepUp, revokeSession } from "./admin-sessions.service";
-import { verifyFailMessage, verifySecondFactor } from "./admin-mfa.service";
+import { verifyFailMessage, verifyStepUp, type VerifyFail } from "./admin-mfa.service";
 import { requirePermission, type SessionUser } from "./rbac";
 import type { Permission } from "@config/roles";
 
@@ -38,17 +36,6 @@ export function stepUpView(user: StepUpUser, now = new Date()): StepUpView {
 /** Ações de ACESSO (a própria segurança, usuários e papéis): código digitado agora, sempre (revisão do #69, P-3). */
 export const stepUpAlwaysFresh = (key: string) => key.startsWith("access.");
 
-/** Erro na reautenticação: conta nesta sessão; no limite, encerra a sessão (P-5). Devolve true se encerrou. */
-async function stepUpFailure(user: StepUpUser, sid: string, now: Date): Promise<boolean> {
-  await audit({ actorType: "user", actorId: user.id, action: "auth.stepup.failed", entityType: "admin_session", entityId: sid });
-  const since = new Date(now.getTime() - C.session.absoluteHours * 3_600_000);
-  const errors = await db.auditLog.count({ where: { action: "auth.stepup.failed", entityId: sid, createdAt: { gte: since } } });
-  if (errors < C.stepUp.maxFailuresPerSession) return false;
-  await revokeSession(sid, "step_up_failed", now);
-  await audit({ actorType: "system", action: "auth.stepup.session_revoked", entityType: "admin_session", entityId: sid, after: { userId: user.id, failures: errors } });
-  return true;
-}
-
 /**
  * Exige reautenticação para a ação `key`; `input` = o FormData da action (campo `stepUpCode`) ou o código em texto.
  * Ordem: permissão da chave → chave sem `stepUp` segue → janela de 5 min (não em `access.*`) → código.
@@ -65,7 +52,8 @@ export async function requireStepUp(user: StepUpUser, input: FormData | string |
   if (!code) throw new StepUpError(fresh ? "Esta ação de acesso pede o código de 6 dígitos do aplicativo toda vez. Digite o código e confirme."
     : "Esta ação pede o código de 6 dígitos do aplicativo autenticador. Digite o código e confirme de novo.");
   const sid = user.sessionId;
-  const r = await verifySecondFactor(user.id, code, { allowRecovery: false, now, countFailure: false, onOk: (tx) => markStepUp(sid, now, tx) });
+  // 2ª revisão do #69 (N-1/N-2): limite por sessão DENTRO da trava, antes de avaliar o código; o bloqueio do login não vale aqui
+  const r = await verifyStepUp(user.id, sid, code, now);
   if (!r.ok) {
     // clique duplo / duas abas: o mesmo código acabou de confirmar ESTA sessão no envio vizinho → já está reautenticada. De outra
     // sessão (alguém que viu o código), a sessão dele não está marcada → recusa. Em `access.*` não há esse atalho (P-3): o código
@@ -74,11 +62,10 @@ export async function requireStepUp(user: StepUpUser, input: FormData | string |
       const s = await db.adminSession.findUnique({ where: { id: sid }, select: { stepUpAt: true, revokedAt: true } });
       if (s && !s.revokedAt && stepUpFresh(s.stepUpAt, now)) { user.stepUpAt = s.stepUpAt; return; }
     }
-    if (r.reason === "invalid") {
-      if (await stepUpFailure(user, sid, now)) throw new StepUpError("Muitos códigos errados nesta sessão: por segurança, a sessão foi encerrada. Entre de novo.");
-      throw new StepUpError("Código do aplicativo incorreto. Confira os 6 dígitos (e se a hora do celular está automática).");
-    }
-    throw new StepUpError(verifyFailMessage(r));
+    if (r.reason === "session_limit") throw new StepUpError("Muitos códigos errados nesta sessão: por segurança, a sessão foi encerrada. Entre de novo.");
+    if (r.reason === "session_revoked") throw new StepUpError("Esta sessão do painel foi encerrada. Entre de novo.");
+    if (r.reason === "invalid") throw new StepUpError("Código do aplicativo incorreto. Confira os 6 dígitos (e se a hora do celular está automática).");
+    throw new StepUpError(verifyFailMessage(r as VerifyFail));
   }
   user.stepUpAt = now;
 }

@@ -1,11 +1,13 @@
 /**
- * B1 (R-02) — BREAK-GLASS: redefine a verificação em duas etapas de uma conta do painel quando NÃO há outro administrador para
- * fazer isso pela tela Usuários (ex.: o único administrador perdeu o celular E os códigos de recuperação).
+ * B1 (R-02) — BREAK-GLASS: troca a SENHA e redefine a verificação em duas etapas de uma conta do painel quando NÃO há outro
+ * administrador para fazer isso pela tela Usuários (ex.: o único administrador perdeu o celular E os códigos, ou a conta foi tomada).
  * Uso (no servidor, com o MESMO ambiente do app e acesso ao banco):
  *   pnpm ops:admin-reset-2fa admin@dominio.com.br "Nome de quem faz — motivo"
- * Efeito (o mesmo da tela Usuários): apaga o segredo e os códigos de recuperação, encerra TODAS as sessões da conta e audita como
- * sistema (`auth.mfa.reset_breakglass`, com o nome informado). Não dá acesso a ninguém: no próximo login a pessoa entra com a senha
- * e ativa o 2FA de novo (administrador: ativação obrigatória). Ver docs/05-seguranca/R-02_2FA_PAINEL.md e o plano de emergência.
+ * Efeito, numa transação: senha provisória nova (mostrada UMA vez, aqui no terminal), troca obrigatória no próximo acesso, apaga o
+ * segredo e os códigos de recuperação, encerra TODAS as sessões da conta e audita como sistema
+ * (`auth.mfa.reset_breakglass`, com o nome informado; a senha nunca vai para a auditoria). Rode num terminal INTERATIVO: num
+ * contêiner com log centralizado, a saída pode ficar guardada — por isso a troca no 1º acesso é obrigatória (2ª revisão do #69, N-10).
+ * Ver docs/05-seguranca/R-02_2FA_PAINEL.md e o plano de emergência.
  */
 import { db } from "@/lib/db";
 import { breakGlassResetMfa } from "@/modules/auth/admin-mfa.service";

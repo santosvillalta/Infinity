@@ -15,14 +15,16 @@ import { autoRefreshAllowed } from "./auto-refresh-idle";
  *  - Revisão do #69 (P-6): PARA depois de 25 min sem tecla/toque/clique (abaixo dos 30 min de sessão parada do painel) — uma aba
  *    esquecida não mantém a sessão viva; volta na próxima interação.
  */
-export function AutoRefresh({ marker, message = "Nova mensagem", intervalMs = 30_000, className }: { marker: string; message?: string; intervalMs?: number; className?: string }) {
+export function AutoRefresh({ marker, message = "Nova mensagem", intervalMs = 30_000, className, stopWhenIdle = false }: { marker: string; message?: string; intervalMs?: number; className?: string;
+  /** painel (2ª revisão do #69, N-13): para depois de um tempo sem interação; na conta do cliente a atualização continua */
+  stopWhenIdle?: boolean }) {
   const router = useRouter();
   const first = useRef(marker); const baseTitle = useRef<string | null>(null);
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     let t: ReturnType<typeof setInterval> | null = null;
     let lastInteraction = Date.now();
-    const active = () => autoRefreshAllowed(lastInteraction, Date.now());
+    const active = () => !stopWhenIdle || autoRefreshAllowed(lastInteraction, Date.now());
     const tick = () => { if (document.visibilityState === "visible" && active()) router.refresh(); };
     const start = () => { if (!t) t = setInterval(tick, Math.max(10_000, intervalMs)); };
     const onVis = () => { if (document.visibilityState === "visible") { if (active()) router.refresh(); start(); } else if (t) { clearInterval(t); t = null; } };
@@ -30,7 +32,7 @@ export function AutoRefresh({ marker, message = "Nova mensagem", intervalMs = 30
     start(); document.addEventListener("visibilitychange", onVis);
     for (const ev of ["pointerdown", "keydown"] as const) window.addEventListener(ev, touched, { passive: true });
     return () => { if (t) clearInterval(t); document.removeEventListener("visibilitychange", onVis); for (const ev of ["pointerdown", "keydown"] as const) window.removeEventListener(ev, touched); };
-  }, [router, intervalMs]);
+  }, [router, intervalMs, stopWhenIdle]);
   useEffect(() => {
     if (marker === first.current) return;
     first.current = marker; setFresh((n) => n + 1);

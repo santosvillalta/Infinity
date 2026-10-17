@@ -22,7 +22,7 @@ Mercado Pago. Este item fecha o outro lado: fica muito mais difícil alguém ent
 | Tema | Como fica |
 |---|---|
 | **Login** | 1º passo: e-mail e senha (com os limites que já existem, R-01). 2º passo: código de 6 dígitos do aplicativo (ou um código de recuperação). A sessão só nasce depois dos dois. |
-| **Obrigatório para administrador** | Papel **Administrador** sem 2FA ativo entra só na tela de ativação: **nenhuma permissão** até ativar (como a senha provisória hoje). Os outros papéis podem ativar quando quiserem — e precisam ter ativado para fazer as ações críticas (§2.1). |
+| **Obrigatório para toda a equipe com ação crítica** | Quem tem qualquer permissão de uma ação crítica (§2.1) — hoje Administrador, Financeiro, Estoque e Atendimento — e está sem 2FA ativo entra só na tela de ativação: **nenhuma permissão** até ativar (como a senha provisória). Regra derivada do catálogo (§11, P-1). |
 | **Ativação** | Tela **Segurança → Ativar verificação em duas etapas**: QR code (gerado no próprio servidor — o segredo nunca vai para serviço de fora) e a chave em texto; confirma com um código; mostra **10 códigos de recuperação uma única vez**. |
 | **Códigos de recuperação** | 10 códigos `xxxxx-xxxxx`, uso único, guardados só como hash (argon2). Servem se o celular sumir. "Gerar novos" invalida os antigos (pede reautenticação). Usar um código fica na auditoria (`auth.mfa.recovery_used`) → alerta. |
 | **Aparelho novo** | Cookie de aparelho (aleatório, `httpOnly`) + tabela. Login completo num navegador que ainda não era conhecido para aquela conta → auditoria `auth.login.new_device` (pessoa, navegador/sistema, IP confiável ou nulo, método: senha, código ou recuperação) e os **alertas por e-mail ao dono** (sessão de E-mails, R-23 — PR próprio) leem a auditoria e mandam o aviso. Formato combinado com aquela sessão em 15/10/2026. |
@@ -31,7 +31,7 @@ Mercado Pago. Este item fecha o outro lado: fica muito mais difícil alguém ent
 | **Sessões e aparelhos** | Tela **Segurança** lista as sessões abertas da própria conta, com "Encerrar" e "Encerrar todas as outras". |
 | **Redefinir o 2FA de outra pessoa** | Administrador, na tela **Usuários**, com reautenticação: apaga o 2FA e os códigos da pessoa, encerra as sessões dela e audita (`auth.mfa.reset` → alerta); ela ativa de novo no próximo login. |
 | **Emergência (break-glass)** | Se o único administrador perder o celular **e** os códigos: `pnpm ops:admin-reset-2fa <e-mail> "<quem faz — motivo>"` no servidor (precisa de acesso ao banco), auditado. Entra no plano de emergência (B3). |
-| **Prontidão** | Nova trava `ADMIN_MFA`: produção BLOQUEADA enquanto houver administrador ativo sem 2FA. |
+| **Prontidão** | Nova trava `ADMIN_MFA`: produção BLOQUEADA enquanto houver alguém da equipe com ação crítica sem 2FA. |
 
 ### 2.1 Ações que pedem reautenticação
 Marcadas no catálogo único `config/admin-actions.ts` (`stepUp: true`) — o painel de impacto mostra "Pede o código do
@@ -135,8 +135,8 @@ continua dentro mesmo depois de o dono trocar a senha.
   (`config/__tests__/admin-step-up.test.ts`) garante a cobertura: toda action ligada a uma chave `stepUp` chama
   `requireStepUp`, e toda tela que usa essas actions tem o `<StepUpField>`.
 
-### 4.7 Ativação obrigatória do administrador
-- `mustEnrollMfa` = papel Administrador e sem 2FA ativo → permissões vazias (todo serviço barra, qualquer rota) e o layout
+### 4.7 Ativação obrigatória (toda a equipe com ação crítica)
+- `mustEnrollMfa` = alguma permissão de ação crítica (§11, P-1) e sem 2FA ativo → permissões vazias (todo serviço barra, qualquer rota) e o layout
   leva para `/admin/seguranca/ativar`. Invariante de defesa: pessoa **com** 2FA numa sessão aberta **sem** 2º fator →
   sessão recusada.
 - Janela de risco do 1º acesso (alguém com a senha ativar antes do dono): a trava `ADMIN_MFA` bloqueia a produção até todos os
@@ -174,7 +174,7 @@ continua dentro mesmo depois de o dono trocar a senha.
 | Navegador compartilhado por duas pessoas | Cada pessoa tem o seu registro de aparelho; registro (e alerta) para cada uma na 1ª vez. |
 
 ## 7. Impacto
-- **Todos entram de novo** depois do deploy (sessões antigas sem `sid`). **Administradores ativam o 2FA** no 1º acesso.
+- **Todos entram de novo** depois do deploy (sessões antigas sem `sid`). **Toda a equipe com ação crítica ativa o 2FA** no 1º acesso.
 - Financeiro, Estoque e Atendimento: entram como hoje; para estorno, promoção, liberar códigos etc. precisam ativar o 2FA.
 - E2E: um ajudante único de login (`tests/e2e/helpers/staff-login.ts`) faz o 2º passo com o segredo de TESTE do admin
   (`scripts/e2e/accounts.ts`) e reaproveita a sessão entre specs (o mesmo código não vale duas vezes); o preparo do banco de
@@ -190,7 +190,11 @@ continua dentro mesmo depois de o dono trocar a senha.
   quebra; sessões emitidas pelo código novo continuam válidas no antigo (ele ignora o `sid`). Não precisa desfazer a migration.
 - **Desfazer o banco (só se necessário):** `DROP TABLE admin_recovery_codes, admin_devices, admin_login_challenges,
   admin_sessions;` e `ALTER TABLE users DROP COLUMN totp_secret, …` (lista em §5) — apaga os 2FA ativados (todos ativariam de
-  novo). Script no comentário do fim da migration.
+  novo). Script: `docs/rollback/20261028180000_admin_mfa.down.sql` (ensaio em `docs/evidence/admin-2fa/rollback.log`).
+- **Banco local ou de prévia que aplicou uma versão ANTERIOR desta migration** (antes do valor `step_up_failed` no CHECK de
+  `admin_sessions.revoke_reason`): recriar o banco ou rodar `ALTER TABLE admin_sessions DROP CONSTRAINT admin_sessions_reason_chk`
+  e o `ADD CONSTRAINT` com a lista da migration. Sem isso, encerrar a sessão por erros de reautenticação falha — mas as tentativas
+  continuam recusadas pela contagem (§12, N-1), então o caminho fica fechado. Produção nunca aplicou a versão antiga.
 - **Emergência sem reverter:** break-glass por pessoa (`ops:admin-reset-2fa`).
 - **Atenção:** reverter reabre o R-125 (sessão antiga revive) e o R-02. Só com motivo forte.
 
@@ -213,7 +217,7 @@ continua dentro mesmo depois de o dono trocar a senha.
 ## 10. Riscos residuais (registrados)
 - Limites de login continuam em memória (R-13): com várias instâncias, por instância. O bloqueio do 2FA é no banco.
 - Passkeys/WebAuthn (melhor que TOTP contra phishing em tempo real) ficam para depois do lançamento.
-- O 1º acesso do administrador depende só da senha até ativar (§4.7), mitigado pela trava `ADMIN_MFA` e pelo registro de aparelho novo (alerta).
+- O 1º acesso de quem ainda não ativou depende só da senha até ativar (§4.7) — R-126, mitigado pela trava `ADMIN_MFA`, pelas sessões só com senha caindo ao ativar e pela auditoria (o alerta por e-mail é da sessão de alertas).
 
 ## 11. Revisão completa do PR #69 — o que muda (desenho ANTES do código)
 

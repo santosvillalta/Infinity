@@ -19,7 +19,7 @@ import { requirePermission, type SessionUser } from "./rbac";
 import { accountKey } from "./auth.service";
 import { formatSecretForHumans, generateTotpSecret, matchTotp, otpauthUri } from "./totp";
 import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
-import { markStepUp, revokeUserSessions } from "./admin-sessions.service";
+import { markStepUp, revokeSession, revokeUserSessions } from "./admin-sessions.service";
 import { hashPassword } from "@/lib/password";
 import { generateTemporaryPassword } from "@/modules/users/users.service";
 
@@ -60,14 +60,18 @@ async function registerFailure(tx: Tx, u: Pick<UserRow, "id" | "mfa_failed_count
  * Confere o código com a linha do usuário JÁ travada (`lockUserRow`). TOTP: passo novo (> último aceito) dentro da janela.
  * Recuperação (só no login): um código ainda não usado. Repetição de um código já aceito não conta como erro.
  */
-export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { allowRecovery: boolean; now: Date; countFailure?: boolean }): Promise<VerifyResult> {
+export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { allowRecovery: boolean; now: Date; countFailure?: boolean;
+  /** reautenticação (2ª revisão do #69, N-2): tem o próprio limite por sessão; o bloqueio do LOGIN não a trava */
+  ignoreLock?: boolean;
+  /** recuperação (N-4): o candidato já comparado FORA da transação por `recoveryPrecheck` (null = nenhum confere) */
+  recoveryCandidateId?: string | null }): Promise<VerifyResult> {
   const { now } = opts;
   if (!u.totp_enabled_at) return { ok: false, reason: "no_mfa" };
   const typed = String(code ?? "").trim();
   // revisão do #69 (P-5): o bloqueio barra o código do APLICATIVO; o código de recuperação (só no login) continua entrando —
-  // quem tem só a senha não tranca o dono para sempre errando códigos
+  // quem tem só a senha não tranca o dono para sempre errando códigos (as tentativas de recuperação têm teto próprio, N-4)
   const recoveryAttempt = opts.allowRecovery && !looksLikeTotpCode(typed) && !!normalizeRecoveryCode(typed);
-  if (!recoveryAttempt && u.mfa_locked_until && u.mfa_locked_until.getTime() > now.getTime()) return { ok: false, reason: "locked", lockedUntil: u.mfa_locked_until };
+  if (!opts.ignoreLock && !recoveryAttempt && u.mfa_locked_until && u.mfa_locked_until.getTime() > now.getTime()) return { ok: false, reason: "locked", lockedUntil: u.mfa_locked_until };
   if (looksLikeTotpCode(typed)) {
     const secret = unseal(u.totp_secret);
     const step = secret ? matchTotp(secret, typed, now.getTime()) : null;
@@ -83,33 +87,76 @@ export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { all
   const rc = normalizeRecoveryCode(typed);
   if (!opts.allowRecovery) return { ok: false, reason: "invalid" };      // reautenticação: só o código do aplicativo
   if (rc) {
-    const codes = await tx.adminRecoveryCode.findMany({ where: { userId: u.id, usedAt: null }, select: { id: true, codeHash: true } });
-    for (const c of codes) {
-      if (await verify(c.codeHash, rc).catch(() => false)) {
-        const used = await tx.adminRecoveryCode.updateMany({ where: { id: c.id, usedAt: null }, data: { usedAt: now } });
-        if (used.count !== 1) break;
+    // 2ª revisão do #69 (N-4): nada de argon2 com a linha travada — a comparação já foi feita FORA da transação; aqui só se marca o
+    // candidato, se ele ainda estiver livre (dois envios do mesmo código ao mesmo tempo: só um passa)
+    if (opts.recoveryCandidateId) {
+      const used = await tx.adminRecoveryCode.updateMany({ where: { id: opts.recoveryCandidateId, userId: u.id, usedAt: null }, data: { usedAt: now } });
+      if (used.count === 1) {
         await tx.user.update({ where: { id: u.id }, data: { mfaFailedCount: 0, mfaLockedUntil: null } });
-        await audit({ actorType: "user", actorId: u.id, action: "auth.mfa.recovery_used", entityType: "user", entityId: u.id, after: { remaining: codes.length - 1 } }, tx);
-        return { ok: true, via: "recovery", recoveryCodeId: c.id };
+        const remaining = await tx.adminRecoveryCode.count({ where: { userId: u.id, usedAt: null } });
+        await audit({ actorType: "user", actorId: u.id, action: "auth.mfa.recovery_used", entityType: "user", entityId: u.id, after: { remaining } }, tx);
+        return { ok: true, via: "recovery", recoveryCodeId: opts.recoveryCandidateId };
       }
     }
+    // tentativa errada de recuperação: conta no teto por hora (`recoveryPrecheck`) e no bloqueio do código do aplicativo
+    await tx.auditLog.create({ data: { actorType: "system", action: "auth.mfa.recovery_failed", entityType: "user", entityId: u.id, createdAt: now } });
   }
   return registerFailure(tx, u, now);
 }
 
 /**
- * Conferência avulsa (reautenticação): trava, confere e grava numa transação; `onOk` roda na MESMA transação quando o código
- * vale (ex.: marcar a reautenticação na sessão — um 2º envio simultâneo do mesmo código já a encontra marcada).
+ * 2ª revisão do #69 (N-4): antes de travar a linha da pessoa, a tentativa com cara de código de recuperação passa pelo TETO
+ * (`recovery.maxFailuresPerHour` erradas na última hora → recusa sem nenhum argon2) e, se cabe, é comparada aqui, FORA da transação,
+ * com os códigos ainda não usados. Devolve o candidato (ou null) para `verifyLocked` só marcar.
  */
-export async function verifySecondFactor(userId: string, code: string, opts: { allowRecovery: boolean; now?: Date; countFailure?: boolean; onOk?: (tx: Tx) => Promise<void> }): Promise<VerifyResult> {
-  const now = opts.now ?? new Date();
-  const r = await db.$transaction(async (tx) => {
+export async function recoveryPrecheck(userId: string, code: string, now: Date): Promise<{ blockedUntil: Date } | { candidateId: string | null }> {
+  const rc = normalizeRecoveryCode(String(code ?? "").trim());
+  if (!rc) return { candidateId: null };
+  const recent = await db.auditLog.findMany({ where: { action: "auth.mfa.recovery_failed", entityType: "user", entityId: userId, createdAt: { gt: new Date(now.getTime() - 3_600_000) } },
+    orderBy: { createdAt: "desc" }, take: C.recovery.maxFailuresPerHour, select: { createdAt: true } });
+  if (recent.length >= C.recovery.maxFailuresPerHour) return { blockedUntil: new Date(recent[recent.length - 1].createdAt.getTime() + 3_600_000) };
+  const codes = await db.adminRecoveryCode.findMany({ where: { userId, usedAt: null }, select: { id: true, codeHash: true } });
+  for (const c of codes) if (await verify(c.codeHash, rc).catch(() => false)) return { candidateId: c.id };
+  return { candidateId: null };
+}
+
+export type StepUpVerifyResult = VerifyResult | { ok: false; reason: "session_limit" | "session_revoked" };
+
+/**
+ * REAUTENTICAÇÃO (2ª revisão do #69, N-1/N-6/N-2), numa transação com a linha da pessoa TRAVADA — todas as reautenticações dela
+ * ficam em fila, então a contagem é exata também numa rajada de envios ao mesmo tempo:
+ *  - conta os erros DESTA sessão desde a última confirmação certa (o login também conta) — "5 seguidos";
+ *  - com 5, RECUSA SEM AVALIAR o código (nenhum palpite a mais é conferido);
+ *  - o erro é gravado na mesma transação; o bloqueio do LOGIN não vale aqui (N-2: quem só tem a senha não trava o dono);
+ *  - certo: marca a reautenticação na sessão (um 2º envio do mesmo código já a encontra marcada).
+ * O encerramento da sessão vem logo depois do commit. Se ele falhar (banco local que aplicou a versão antiga da migration, com o
+ * CHECK sem `step_up_failed`), as tentativas seguintes continuam recusadas pela contagem: o caminho fica fechado.
+ */
+export async function verifyStepUp(userId: string, sessionId: string, code: string, now = new Date()): Promise<StepUpVerifyResult> {
+  const r = await db.$transaction(async (tx): Promise<StepUpVerifyResult & { failures?: number }> => {
     const u = await lockUserRow(tx, userId);
-    if (!u || !u.is_active) return { ok: false as const, reason: "no_mfa" as const };
-    const v = await verifyLocked(tx, u, code, { allowRecovery: opts.allowRecovery, now, countFailure: opts.countFailure });
-    if (v.ok && opts.onOk) await opts.onOk(tx);
+    if (!u || !u.is_active) return { ok: false, reason: "no_mfa" };
+    const s = await tx.adminSession.findUnique({ where: { id: sessionId }, select: { userId: true, revokedAt: true, stepUpAt: true } });
+    if (!s || s.userId !== userId || s.revokedAt) return { ok: false, reason: "session_revoked" };
+    const since = new Date(Math.max(now.getTime() - C.session.absoluteHours * 3_600_000, s.stepUpAt?.getTime() ?? 0));
+    const failures = await tx.auditLog.count({ where: { action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: { gt: since } } });
+    if (failures >= C.stepUp.maxFailuresPerSession) return { ok: false, reason: "session_limit", failures };
+    const v = await verifyLocked(tx, u, code, { allowRecovery: false, now, countFailure: false, ignoreLock: true });
+    if (v.ok) { await markStepUp(sessionId, now, tx); return v; }
+    if (v.reason === "invalid") {
+      await tx.auditLog.create({ data: { actorType: "user", actorId: userId, action: "auth.stepup.failed", entityType: "admin_session", entityId: sessionId, createdAt: now } });
+      return { ...v, failures: failures + 1 };
+    }
     return v;
   }, TX_OPTS);
+  if (!r.ok && (r.reason === "session_limit" || (r.reason === "invalid" && (r.failures ?? 0) >= C.stepUp.maxFailuresPerSession))) {
+    try {
+      if (await revokeSession(sessionId, "step_up_failed", now))
+        await audit({ actorType: "system", action: "auth.stepup.session_revoked", entityType: "admin_session", entityId: sessionId, after: { userId, failures: r.failures ?? null } });
+    } catch { /* fechado mesmo assim: a contagem já recusa os próximos */ }
+    return { ok: false, reason: "session_limit" };
+  }
+  if (!r.ok) return r.reason === "invalid" ? { ok: false, reason: "invalid" } : r;
   return r;
 }
 

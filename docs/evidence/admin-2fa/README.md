@@ -25,3 +25,12 @@ Ajustes de teste feitos **durante** a implementação, sem afrouxar nenhuma regr
 - a conferência por formulário vale para as actions em que **toda** chave pede o código. As mistas (status do orçamento,
   cancelamento, promoção) seguem com a conferência por arquivo;
 - a conferência passou a olhar o elemento inteiro até o fechamento dele (`</OpsAction>`), não só a tag de abertura.
+
+## 2ª revisão do PR #69 (16/10; delta `f8dbfe9..8baf75f`, comentário 6227072229)
+
+Desenho (`e95bca7`, `R-02_2FA_PAINEL.md` §12) → testes **antes** (`0cfb215`) → correção.
+
+| Arquivo | O que mostra |
+|---|---|
+| `revisao2-before.log` | `admin-2fa-review2` falha em 7 de 7: numa rajada, 20 códigos são avaliados; o código certo é gasto depois de 5 erros; a regra não é "5 seguidos"; o bloqueio do login trava a reautenticação; trocar a própria senha não zera o bloqueio; a tentativa de recuperação não tem auditoria própria; a 6ª tentativa faz argon2. `admin-stepup-side-doors` falha em 5 de 7: kit, categoria de produto publicado, categoria e orçamento enviado passam sem código; sem a reautenticação informada, o pedido pago é estornado. Os estáticos (chaves, actions, regra do efeito em dinheiro, atualização automática só no painel) também falham. |
+| `revisao2-after.log` | Depois: os mesmos passam; as suítes de 2FA, sessões, estornos e cancelamento (todas as chamadas de serviço agora passam a reautenticação obrigatória), orçamentos, troca de senha, R-82 e mapa de rotas não regridem. |

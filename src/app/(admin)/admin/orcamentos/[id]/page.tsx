@@ -127,8 +127,9 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
                 <form action={updateItemAction} className="flex flex-wrap items-end gap-2"><H /><input type="hidden" name="itemId" value={i.id} />
                   <FieldLabel label="Qtd."><Input name="quantity" type="number" min={1} defaultValue={i.quantity} className="w-24" /></FieldLabel>
                   <FieldLabel label="Preço un. (R$)"><Input name="unitPrice" inputMode="decimal" defaultValue={brl(i.unitPriceCents)} placeholder="0,00" className="w-32" /></FieldLabel>
+                  {q.status === "sent" && <StepUpField stepUp={su} id={`su-item-${i.id}`} compact />}
                   <Button type="submit" size="sm" variant="secondary">Salvar item</Button></form>
-                <form action={removeItemAction}><H /><input type="hidden" name="itemId" value={i.id} /><Button type="submit" size="sm" variant="ghost">Remover</Button></form>
+                <form action={removeItemAction} className="flex items-center gap-1"><H /><input type="hidden" name="itemId" value={i.id} />{q.status === "sent" && <StepUpField stepUp={su} id={`su-remover-${i.id}`} compact />}<Button type="submit" size="sm" variant="ghost">Remover</Button></form>
               </div>}
             </li>))}</ul>}
           {valuesEditable && <form action={addItemAction} className="mt-4 grid gap-3 rounded-lg bg-ad-subtle p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_8rem_auto] lg:items-end"><H />
@@ -142,12 +143,13 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         <Section title="Condições">
           {/* R-102: depois do "Aprovar" do cliente, valores travados — para mudar, reabrir e reenviar */}
           {q.status === "accepted" && <p className="mb-3 text-xs text-ad-muted" data-testid="valores-travados">O cliente já aprovou: itens, desconto e frete não mudam. Para mudar, use “Reabrir para análise” e envie de novo.</p>}
-          {editable && <div className="mb-3"><ImpactPanel action={valuesEditable ? "quote.edit" : "quote.edit_accepted"} compact /></div>}
+          {editable && <div className="mb-3"><ImpactPanel action={!valuesEditable ? "quote.edit_accepted" : q.status === "sent" ? "quote.edit_sent" : "quote.edit"} compact /></div>}
           <form action={termsAction} className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"><H />
             <FieldLabel label="Desconto (R$)"><Input name="discount" inputMode="decimal" defaultValue={brl(q.discountCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Frete (R$)" hint="obrigatório para enviar · 0 = retirada ou por conta do cliente"><Input name="shipping" inputMode="decimal" defaultValue={brl(q.shippingCents)} disabled={!editable} readOnly={!valuesEditable} className={valuesEditable ? undefined : LOCKED} /></FieldLabel>
             <FieldLabel label="Válido até"><Input name="validUntil" type="date" defaultValue={q.validUntil ? toCivilDate(q.validUntil) : ""} disabled={!editable} /></FieldLabel>
             <FieldLabel label="Nota interna" hint="não vai ao cliente" className="sm:col-span-2"><Input name="adminNotes" defaultValue={q.adminNotes ?? ""} disabled={!editable} /></FieldLabel>
+            {editable && q.status === "sent" && <div className="sm:col-span-2 lg:col-span-3"><StepUpField stepUp={su} id="su-condicoes" /></div>}
             {editable && <div><Button type="submit" variant="secondary">Salvar condições</Button></div>}</form>
         </Section>
       </div>
