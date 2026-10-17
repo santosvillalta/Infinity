@@ -32,7 +32,7 @@ link para entrar é golpe — não clique; entre digitando o endereço do painel
 | # | O quê | Quem faz | Onde |
 |---|---|---|---|
 | 0 | Anotar a hora e o que foi visto | dono | papel ou celular |
-| 1 | **A conta do DONO foi tomada, desativada ou rebaixada?** Então, no servidor, **um comando só**: `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"` — desativa todos os outros administradores, devolve ao dono o papel de administrador com senha provisória nova e 2FA zerado, e derruba todas as sessões. Sem janela para o invasor. Depois vá ao passo 3 | quem tem o servidor | §3.0 e §3.1 |
+| 1 | **A conta do DONO foi tomada, desativada ou rebaixada?** Então, no servidor, **um comando só**: `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"` — com o app **parado** (§3.0): desativa **todas** as outras contas do painel (administradores e equipe), devolve ao dono o papel de administrador com senha provisória nova e 2FA zerado, e derruba todas as sessões. Sem janela entre comandos; com o app parado, nenhuma requisição em voo. Depois: o dono entra, troca a senha, ativa o 2FA e segue o passo 2 (conferir Usuários) | quem tem o servidor | §3.0 e §3.1 |
 | 2 | **O dono ainda está no controle?** Derrubar **todas** as sessões do painel e **desativar** cada conta suspeita (criada ou promovida sem pedido, entrada estranha) | dono (painel) · ou quem tem o servidor | Usuários → Emergência e Usuários → Desativar · no servidor `ops:admin-revoke-sessions` e `ops:admin-deactivate` (§3.1a). Para achar a conta: `pnpm ops:admin-list-users` |
 | 3 | **Trocar as senhas** (painel e contas externas). Conta promovida que deve continuar: tirar o papel **e** gerar senha provisória **e** redefinir o 2FA, e só então reativar | dono e equipe | §3.1a e §3.2 |
 | 4 | **Mercado Pago:** renovar a chave de acesso e o segredo do webhook; conferir estornos (**não estornar durante a troca**) | quem tem o servidor + dono no painel do MP | §3.3 |
@@ -46,10 +46,13 @@ Servidor tomado (alguém mexeu na máquina): §3.9 — este plano sozinho **não
 ## 3. Passo a passo
 
 ### 3.0 Onde rodar os comandos (produção com Docker)
-Os comandos `pnpm ops:*` rodam **no servidor**, num contêiner novo da mesma imagem, que lê o `.env.production`:
+Os comandos `pnpm ops:*` rodam **no servidor**, num contêiner novo da mesma imagem, que lê o `.env.production`. Use `--build` (ou
+confira que a imagem é a desta versão): uma imagem anterior ao PR #72 não tem estes comandos.
 
 ```
-docker compose -f docker-compose.prod.yml run --rm migrate pnpm ops:admin-restore-owner <e-mail do dono> "Nome — motivo"
+docker compose -f docker-compose.prod.yml stop app
+docker compose -f docker-compose.prod.yml run --rm --build migrate pnpm ops:admin-restore-owner <e-mail do dono> "Nome — motivo"
+docker compose -f docker-compose.prod.yml start app
 docker compose -f docker-compose.prod.yml run --rm migrate pnpm ops:admin-list-users
 docker compose -f docker-compose.prod.yml run --rm migrate pnpm ops:admin-revoke-sessions "Nome — motivo"
 docker compose -f docker-compose.prod.yml run --rm migrate pnpm ops:admin-deactivate <e-mail> "Nome — motivo"
@@ -67,11 +70,18 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate app worker
 
 Se um comando falhar com erro de impasse ("deadlock") ou de tempo esgotado, **rode de novo**: nada fica pela metade (cada comando é
 uma transação só). Rode os comandos que mostram senha (`ops:admin-restore-owner`, `ops:admin-reset-2fa`) num terminal **interativo**.
+**`restore-owner` com o app parado** (4ª revisão, M4-1): uma requisição do painel que já passou da reautenticação espera as travas do
+comando e é recusada, mas parar o app tira até essa corrida (e um impasse que obrigaria a rodar de novo). O comando mostra a conta-
+alvo (criada em, por quem, último acesso) e pede o e-mail **de novo**; avisa em destaque conta criada por outra conta, recente ou que
+nunca entrou (sósia de e-mail: `l`/`1`, `rn`/`m`). Sem terminal interativo, recusa. A senha provisória vale para o dono entrar
+**agora**: se ele não entrar em 15 minutos, rode de novo (vale só a senha da última execução).
 
 Conferir com uma ação real, não só com o relatório de prontidão (que confere presença e formato): por exemplo, "Verificar
 situação no Mercado Pago" num pedido recente depois de trocar a chave do Mercado Pago.
 
 ### 3.1 A conta do dono tomada (passo 1) e derrubar todas as sessões do painel (passo 2)
+- **Ordem com o dono no controle (4ª revisão, B4-7):** primeiro **desativar** a conta suspeita (§3.1a), **depois** derrubar as
+  sessões — ao contrário, quem tem senha e código entra de novo entre um passo e outro. Na dúvida, `restore-owner`.
 - **Derrubar todas as sessões (passo 2, com o dono no controle).** No servidor: `pnpm ops:admin-revoke-sessions "Nome — motivo"` (§3.0). Encerra **todas** as sessões abertas
   de **todas** as pessoas, recusa os logins que estavam no meio (código ainda não digitado) e **neutraliza** os aparelhos
   conhecidos — a próxima entrada de qualquer um, inclusive do invasor, aparece como **aparelho novo** na auditoria; o histórico
@@ -82,15 +92,17 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
 - Fica na auditoria (`auth.sessions.revoked_all`, com quem fez e quantas sessões).
 - **Conta do dono tomada, desativada ou rebaixada** (2FA trocado por outra pessoa, senha + código roubados, ou o invasor tirou o
   papel de administrador do dono) — **um comando só, no servidor** (3ª revisão do PR #72, A-1):
-  1. `pnpm ops:admin-restore-owner <e-mail do dono> "Nome — motivo"` (§3.0). Numa transação só, com as contas travadas:
-     **desativa todos os outros administradores ativos** (só administrador mexe em usuários — sem outro administrador ativo,
-     ninguém redefine a senha do dono no meio da receita), **reativa o dono como administrador**, troca a senha dele (mostra uma
+  1. com o app parado, `pnpm ops:admin-restore-owner <e-mail do dono> "Nome — motivo"` (§3.0). Numa transação só, com as contas
+     travadas: **desativa todas as outras contas ativas do painel** — administradores **e** equipe (4ª revisão, M4-2: a conta
+     financeiro ou atendimento do invasor não sobra) —, **reativa o dono como administrador**, troca a senha dele (mostra uma
      senha provisória **uma vez**, no terminal), **zera o 2FA** e **encerra todas as sessões do painel** (e os logins no meio).
-     Quando o comando termina, a única conta de administrador ativa é a do dono, com uma senha que só o terminal viu;
+     Quando o comando termina, a única conta ativa do painel é a do dono, com uma senha que só o terminal viu (sem janela entre
+     comandos; e uma requisição do painel que já tinha passado da reautenticação espera as travas e é recusada — M4-1);
   2. o dono entra com a senha provisória → o painel **obriga a trocar a senha primeiro** → depois **obriga a ativar o 2FA** com o
      celular dele. A ativação fica presa à sessão do dono: outra sessão não vê o QR nem confirma (B1, revisão do #69, P-3);
-  3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). Os administradores legítimos que o comando desativou voltam
-     **pela tela**, com **senha provisória e 2FA novos** (o invasor pode ter trocado os deles) — nunca pela reativação do servidor.
+  3. já no painel: **Usuários** → conferir a lista e os papéis (§3.1a). A equipe legítima que o comando desativou volta **pela tela**:
+     **Gerar senha provisória** e **Redefinir 2 etapas** de cada pessoa, depois **Reativar** — a tela **recusa** reativar conta
+     desativada pelo servidor sem as duas coisas (4ª revisão, M4-3). Nunca pela reativação do servidor.
 - **Não** use `ops:admin-reactivate` no dono nem `ops:admin-reset-2fa` seguido de reativação: são dois comandos, com uma janela
   entre eles, e o dono rebaixado continuaria sem o papel de administrador.
 
@@ -103,7 +115,8 @@ situação no Mercado Pago" num pedido recente depois de trocar a chave do Merca
 - **Pessoa da equipe promovida a administrador sem pedido** → **tirar o papel e trocar senha e 2FA**: Alterar papéis (tirar
   administrador), **Gerar nova senha provisória** e **Redefinir 2 etapas** — o invasor pode ter trocado a senha ou o 2FA dela. Na dúvida,
   desative primeiro e reative depois, já com senha e 2FA novos.
-- **Nunca reative** uma conta que o invasor pode ter tocado sem antes trocar a senha e o 2FA dela.
+- **Nunca reative** uma conta que o invasor pode ter tocado sem antes trocar a senha e o 2FA dela. Conta desativada **pelo servidor**
+  (`restore-owner` ou `ops:admin-deactivate`): a tela só reativa depois de uma senha provisória nova **e** do 2FA redefinido.
 
 ### 3.2 Trocar as senhas (passo 3)
 - **Painel:** cada pessoa em **Trocar senha** (a troca já encerra as sessões dela e recusa os logins que estavam no meio); para a
@@ -232,8 +245,10 @@ um backup anterior à invasão** (conferindo com o advogado o que fazer com o qu
 | Clique duplo / dois administradores ao mesmo tempo | idempotente: a 2ª vez encerra 0 sessões; as duas ficam na auditoria |
 | Banco fora do ar | o comando falha com erro (nada pela metade: uma transação só); repetir quando voltar |
 | Ninguém consegue entrar no painel | `ops:admin-restore-owner` no dono (§3.1) |
-| Invasor criou um administrador, ou desativou ou rebaixou o dono | `ops:admin-restore-owner` no dono: um comando, uma transação — o administrador do invasor fica desativado e não há janela entre passos (3ª revisão, A-1) |
-| Invasor, no meio da receita, gera uma senha provisória nova para o dono | não adianta: o `restore-owner` troca a senha de novo na mesma transação que desativa o invasor, e a senha que ele viu deixa de valer (teste de banco) |
+| Invasor criou um administrador, ou desativou ou rebaixou o dono | `ops:admin-restore-owner` no dono, com o app parado: um comando, uma transação — todas as outras contas ficam desativadas e não há janela entre comandos (3ª revisão, A-1; 4ª, M4-2) |
+| Requisição do invasor já autorizada (passou da reautenticação) chega durante o `restore-owner` | espera as travas do comando e é recusada: quem age é reconferido dentro da transação que grava (4ª revisão, M4-1, teste de banco com o restore parado no meio); com o app parado, nem chega |
+| Dono perdeu o celular **e** os códigos de recuperação (sem ataque) | `ops:admin-reset-2fa` no dono (senha provisória + 2FA zerado) — **não** o `restore-owner`, que derruba a equipe inteira (4ª revisão, B4-12). Só o celular: entra com um código de recuperação e troca de celular com outro (B1, R-02 §15) |
+| Invasor, no meio da receita, gera uma senha provisória nova para o dono | antes do comando: o `restore-owner` troca a senha de novo e a dele deixa de valer; durante: espera e é recusada (M4-1). Os dois com teste de banco |
 | Invasor promoveu uma pessoa da equipe | tirar o papel **e** trocar a senha **e** redefinir o 2FA dela (§3.1a) |
 | Comando falha com impasse (deadlock) ou tempo esgotado | rode de novo: cada comando é uma transação só, nada fica pela metade (§3.0) |
 | Login em andamento enquanto a pessoa troca a senha (o atacante já tinha senha e código) | o login que conferiu a senha antiga é recusado: o desafio e a sessão são comparados com a hora da troca de senha |
@@ -303,10 +318,10 @@ novo (`e5ea0c8`): a recuperação passou a ser por HMAC, sem teto por pessoa —
 
 | Achado | Decisão |
 |---|---|
-| **A-1** (ALTA) dono desativado ou rebaixado pelo invasor: "último administrador ativo" protegia a conta do invasor; não havia comando de papel; janela entre comandos | **Comando novo `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"`**, que faz tudo numa **transação só, com as linhas travadas**: (1) **desativa todos os OUTROS administradores ativos** (só administrador mexe em usuários: sem outro administrador ativo, ninguém redefine a senha do dono no meio da receita); (2) **restaura o dono**: reativa, devolve o papel de administrador, gera senha provisória nova (mostrada uma vez, troca obrigatória), zera o 2FA (segredo, códigos, bloqueio); (3) **encerra todas as sessões do painel**, recusa os logins no meio e neutraliza os aparelhos (o mesmo do "Encerrar todas"). Auditoria `auth.owner_restored` (sistema, com quem fez, quem foi desativado e o que o dono tinha antes). Não há janela: quando o comando termina, a única conta de administrador ativa é a do dono, com uma senha que só o terminal viu. Depois, o dono reativa pela tela os administradores legítimos, **com senha provisória e 2FA novos** (o invasor pode ter trocado os deles). **`ops:admin-deactivate` no servidor desativa também o último administrador** (é a saída de recuperação) e avisa "nenhum administrador ativo agora — rode `ops:admin-restore-owner`"; na tela a trava continua (ninguém se tranca fora pelo painel). |
+| **A-1** (ALTA) dono desativado ou rebaixado pelo invasor: "último administrador ativo" protegia a conta do invasor; não havia comando de papel; janela entre comandos | **Comando novo `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"`**, que faz tudo numa **transação só, com as linhas travadas**: (1) **desativa todos os OUTROS administradores ativos** (só administrador mexe em usuários: sem outro administrador ativo, ninguém redefine a senha do dono no meio da receita); (2) **restaura o dono**: reativa, devolve o papel de administrador, gera senha provisória nova (mostrada uma vez, troca obrigatória), zera o 2FA (segredo, códigos, bloqueio); (3) **encerra todas as sessões do painel**, recusa os logins no meio e neutraliza os aparelhos (o mesmo do "Encerrar todas"). Auditoria `auth.owner_restored` (sistema, com quem fez, quem foi desativado e o que o dono tinha antes). Não há janela **entre comandos**: quando o comando termina, a única conta de administrador ativa é a do dono, com uma senha que só o terminal viu (4ª revisão, §11: a requisição já autorizada em voo é o M4-1; o restore passa a desativar todas as contas, M4-2). Depois, o dono reativa pela tela os administradores legítimos, **com senha provisória e 2FA novos** (o invasor pode ter trocado os deles). **`ops:admin-deactivate` no servidor desativa também o último administrador** (é a saída de recuperação) e avisa "nenhum administrador ativo agora — rode `ops:admin-restore-owner`"; na tela a trava continua (ninguém se tranca fora pelo painel). |
 | **M-1** pelo servidor não dava para saber QUAL conta foi criada, promovida ou desativada | Comando novo **`pnpm ops:admin-list-users`** (só leitura: e-mail, nome, papéis, ativo, 2FA, criado em, último acesso, quem criou). No resumo da auditoria, as ações de conta, 2FA e as tentativas erradas mostram a **conta-alvo** (`conta: e-mail`) e, na criação e na troca de papéis, os papéis. |
 | **M-2** ordens contraditórias; mensagens que empurravam a reativação antes da troca de senha | **Uma ordem só** em todo o plano (§2, §3.1, §3.1a, §5): conta do dono tomada, desativada ou rebaixada → `ops:admin-restore-owner`; conta desconhecida com o dono no controle → Desativar (tela ou servidor); conta promovida → tirar o papel **e** gerar senha provisória **e** redefinir o 2FA. As mensagens dos comandos dizem o próximo passo certo (reativar pelo servidor avisa: "a pessoa entra com a senha e o 2FA que a conta tem — se o invasor pode ter mexido, use `ops:admin-restore-owner` (dono) ou redefina senha e 2FA antes"). §3.0 com a linha Docker de cada comando; §6 e `comandos.log` refeitos (B-7). |
-| **M-3** as três defesas do N-2 não tinham teste | Testes de banco: desafio criado antes da troca de senha → `completeAdminLogin` recusa; sessão pendente criada antes → `consumeLoginTicket` nulo; sessão ativa criada antes → `resolveAdminSession` nulo; o teste do intruso confere `revokedAt` (B-3). |
+| **M-3** as três defesas do N-2 não tinham teste | Testes de banco: desafio criado antes da troca de senha → `completeAdminLogin` recusa; sessão pendente criada antes → `consumeLoginTicket` nulo; sessão ativa criada antes → `resolveAdminSession` nulo; o teste do intruso confere `revokedAt` (B-3; feito de fato na 4ª revisão, B4-1). |
 | **M-4** o resumo ainda era enterrável (o §8 dizia "FEITO") | As últimas ocorrências passam a vir **por AÇÃO** (N de cada uma; padrão 5): logins certos em laço ou a tela de ativação alternando não empurram `user.created`, `auth.mfa.locked` ou `auth.mfa.recovery_failed` para fora. Opção **`--acao <ação>`** (só aquela ação, até 200). §8 corrigido: o M-3 antigo foi PARCIAL até aqui. |
 | B-1 | O ramo sem 2FA do 1º passo e o bilhete conferem `is_active` sob a trava: sessão nascida durante a desativação não revive na reativação. |
 | B-5 | `termSafe` remove toda a categoria Unicode de controle e formato (`\p{Cc}`, `\p{Cf}`, `\p{Zl}`, `\p{Zp}`), inclusive U+061C e U+2060–2064. |

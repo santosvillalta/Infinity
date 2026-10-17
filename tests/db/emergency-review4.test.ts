@@ -185,11 +185,13 @@ describe("B4-4 / B4-9 / B4-5 / B4-2 — o que o operador vê", () => {
   it("resumo da auditoria: o e-mail desativado aparece inteiro (até 80 caracteres)", async () => {
     const dono = await withMfa("admin");
     const longo = `pessoa.da.equipe.com.email.longo.${++n}@exemplo.com`;
-    await withMfa("financeiro", longo);
+    const fin = await withMfa("financeiro", longo);
+    // só a conta longa fica ativa além do dono: a linha do restore lista um e-mail
+    await db.user.updateMany({ where: { id: { notIn: [dono.id, fin.id] } }, data: { isActive: false } });
     const since = new Date(Date.now() - 60_000);
     await serverRestoreOwner(dono.email, "Teste — B4-5");
     const txt = Audit.formatSecurityAudit(await Audit.securityAuditSummary({ since, until: new Date(Date.now() + 60_000) }));
-    const linha = txt.split("\n").find((l) => l.includes("desativados:"));   // a linha do `auth.owner_restored`
+    const linha = txt.split("\n").find((l) => l.includes("desativados ("));   // a linha do `auth.owner_restored`
     expect(linha).toBeDefined();
     expect(linha).toContain(longo);
     await reactivateAll();

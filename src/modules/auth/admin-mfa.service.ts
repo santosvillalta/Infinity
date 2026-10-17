@@ -21,7 +21,7 @@ import { formatSecretForHumans, generateTotpSecret, matchTotp, otpauthUri } from
 import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
 import { markStepUp, revokeAllAdminSessionsInTx, revokeSession, revokeUserSessions } from "./admin-sessions.service";
 import { hashPassword } from "@/lib/password";
-import { generateTemporaryPassword } from "@/modules/users/users.service";
+import { generateTemporaryPassword, lockActorLive } from "@/modules/users/users.service";
 
 type Tx = Prisma.TransactionClient;
 const TX_OPTS = { timeout: 20_000, maxWait: 10_000 } as const;
@@ -274,6 +274,7 @@ export async function resetUserMfa(actor: SessionUser, targetUserId: string, now
   const target = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true, totpEnabledAt: true } });
   if (!target) throw new NotFoundError("Usuário");
   await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);   // 4ª revisão do #72 (M4-1): quem age reconferido na transação que grava
     await clearMfa(tx, target.id, now);
     await audit({ actorType: "user", actorId: actor.id, action: "auth.mfa.reset", entityType: "user", entityId: target.id, before: { enabled: !!target.totpEnabledAt } }, tx);
   }, TX_OPTS);
@@ -304,13 +305,15 @@ export async function breakGlassResetMfa(email: string, by: string, now = new Da
 /**
  * 3ª revisão do PR #72 (A-1) — `pnpm ops:admin-restore-owner <e-mail> "<quem — motivo>"`: devolve a loja ao dono quando o invasor o
  * desativou ou rebaixou, numa transação SÓ, com as linhas travadas (sem janela entre comandos):
- *  1. desativa TODOS os outros administradores ativos (só administrador mexe em usuários: ninguém redefine a senha do dono no meio);
+ *  1. desativa TODAS as outras contas ativas do painel (4ª revisão, M4-2: administradores e equipe — ninguém redefine a senha do dono
+ *     no meio, e a conta financeiro/atendimento do invasor não sobra); quem age e já passou da reautenticação espera estas travas e
+ *     é recusado (M4-1, `lockActorLive`);
  *  2. restaura o dono: ativo, papel de administrador, senha provisória nova (devolvida UMA vez; troca obrigatória), 2FA zerado;
  *  3. encerra todas as sessões do painel, recusa os logins no meio e neutraliza os aparelhos (o "Encerrar todas").
  * Auditado como sistema (`auth.owner_restored`, com quem fez, quem foi desativado e o que o dono tinha antes; nunca a senha).
- * Depois, o dono reativa pela tela os administradores legítimos com senha provisória e 2FA novos.
+ * Depois, o dono reativa pela tela a equipe legítima — a tela exige senha provisória e 2FA novos antes (M4-3).
  */
-export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; sessions: number }> {
+export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; deactivatedDetail: { email: string; roles: string[] }[]; sessions: number }> {
   const who = (by ?? "").trim();
   if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta tomada\").", "by");
   const owner = await db.user.findUnique({ where: { email: accountKey(email) }, select: { id: true, email: true, isActive: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
@@ -319,11 +322,13 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);   // argon2 fora da transação
   const r = await db.$transaction(async (tx) => {
-    // trava os administradores ativos e o dono (ordem por id: dois comandos ao mesmo tempo esperam um pelo outro)
-    const others = await tx.$queryRaw<{ id: string; email: string }[]>`
-      SELECT u.id::text, u.email FROM users u
+    // trava TODAS as outras contas ativas e o dono (ordem por id: dois comandos ao mesmo tempo esperam um pelo outro). 4ª revisão do
+    // #72 (M4-2): não só administradores — a conta financeiro ou atendimento do invasor também cai (o dono reativa a equipe pela tela,
+    // com senha provisória e 2FA novos: M4-3)
+    const others = await tx.$queryRaw<{ id: string; email: string; roles: string[] }[]>`
+      SELECT u.id::text, u.email, ARRAY(SELECT r.code::text FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id ORDER BY r.code::text) AS roles
+        FROM users u
        WHERE u.id <> ${owner.id}::uuid AND u.is_active
-         AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.code = 'admin')
        ORDER BY u.id FOR UPDATE OF u`;
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${owner.id}::uuid FOR UPDATE`;
     for (const o of others) {
@@ -339,7 +344,7 @@ export async function serverRestoreOwner(email: string, by: string, now = new Da
     await audit({ actorType: "system", action: "auth.owner_restored", entityType: "user", entityId: owner.id,
       before: { isActive: owner.isActive, roles: owner.roles.map((x) => x.role.code), mfa: !!owner.totpEnabledAt },
       after: { by: who.slice(0, 120), via: "servidor", deactivated: others.map((o) => o.email), sessions } }, tx);
-    return { deactivated: others.map((o) => o.email), sessions };
+    return { deactivated: others.map((o) => o.email), deactivatedDetail: others.map((o) => ({ email: o.email, roles: o.roles })), sessions };
   }, TX_OPTS);
   return { email: owner.email, temporaryPassword, ...r };
 }

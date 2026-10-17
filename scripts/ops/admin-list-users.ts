@@ -3,7 +3,8 @@
  * desativou (docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1a e §3.5). Só LEITURA.
  * Uso (no servidor — em produção, `docker compose -f docker-compose.prod.yml run --rm migrate …`):
  *   pnpm ops:admin-list-users
- * Mostra e-mail, nome, papéis, ativo, 2FA, criado em, último acesso e quem criou. Nunca senha, hash, segredo ou código.
+ * Mostra e-mail, nome, papéis, ativo, 2FA, criado em, quem criou, último acesso, troca de senha pendente, senha trocada em e sessões
+ * abertas (4ª revisão, B4-4). Nunca senha, hash, segredo ou código.
  */
 import { db } from "@/lib/db";
 import { STORE_TIMEZONE } from "@/lib/dates";
@@ -17,7 +18,8 @@ async function main() {
   console.log(`Contas do painel (${rows.length}) — horário de Brasília`);
   for (const u of rows) {
     console.log(`  ${u.isActive ? "ATIVA   " : "inativa "} ${termSafe(u.email, 80)}  ${termSafe(u.name, 60)}`);
-    console.log(`           papéis: ${u.roles.join(", ") || "nenhum"} · 2FA: ${u.mfaEnabled ? "ativo" : "não"} · criada em ${when(u.createdAt)} por ${u.createdBy ? termSafe(u.createdBy, 80) : "sistema/instalação"} · último acesso ${when(u.lastLoginAt)}`);
+    console.log(`           papéis: ${u.roles.join(", ") || "nenhum"} · 2FA: ${u.mfaEnabled ? "ativo" : "não"} · criada em ${when(u.createdAt)} ${u.createdBy ? `por ${termSafe(u.createdBy, 80)}` : "(sem registro de criação no painel)"} · último acesso ${when(u.lastLoginAt)}`);
+    console.log(`           senha trocada em ${when(u.passwordChangedAt)}${u.mustChangePassword ? " (provisória: troca pendente)" : ""} · sessões abertas: ${u.openSessions}`);
   }
 }
 

@@ -1,15 +1,21 @@
-# Comandos de servidor do plano de emergência — ensaio num banco _test DESCARTÁVEL do container local (3ª revisão do PR #72, B-7).
+# Comandos de servidor do plano de emergência — ensaio num banco _test DESCARTÁVEL do container local (4ª revisão do PR #72).
 # Saída literal dos comandos (`pnpm --silent`), na ordem; só a senha provisória foi omitida. Cenário montado antes por SQL de teste:
-# o invasor criou o administrador invasor.ensaio@exemplo.com e REBAIXOU (tirou o papel de administrador) e DESATIVOU o dono.
-# 1º restore-owner: o invasor sai desativado e o dono volta administrador numa transação. Depois: desativar o último administrador
-# pelo servidor funciona e avisa; 2º restore-owner devolve o dono. Por fim, o resumo com a conta-alvo, --acao e as recusas de opção.
-
+# o invasor criou o administrador invasor.ensaio@exemplo.com e a conta-satélite financeiro.invasor.ensaio@exemplo.com, e REBAIXOU e
+# DESATIVOU o dono. restore-owner: 1º sem terminal e sem --confirmar → recusado (B4-2); 2º com um e-mail sósia (I maiúsculo no lugar
+# de l) → recusado (B4-9); 3º confirmado → o invasor E a conta-satélite saem desativados (M4-2) e o dono volta administrador. A conta-
+# alvo aparece antes, com os avisos (num banco novo, a conta do dono é recente e nunca entrou). Depois: desativar o último
+# administrador pelo servidor funciona e avisa; o 2º restore devolve o dono. Por fim, o resumo da auditoria e as recusas de opção.
 $ pnpm ops:admin-list-users
-Contas do painel (2) — horário de Brasília
+Contas do painel (3) — horário de Brasília
   ATIVA    invasor.ensaio@exemplo.com  Conta do invasor (ensaio)
-           papéis: admin · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+           papéis: admin · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em nunca · sessões abertas: 0
+  ATIVA    financeiro.invasor.ensaio@exemplo.com  Satélite do invasor (ensaio)
+           papéis: financeiro · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em nunca · sessões abertas: 0
   inativa  admin@infinity.local  Administrador
-           papéis: atendimento · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+           papéis: atendimento · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em nunca · sessões abertas: 0
 (saída: 0)
 
 $ pnpm ops:admin-reactivate admin@infinity.local
@@ -17,19 +23,49 @@ Uso: pnpm ops:admin-reactivate <e-mail da conta do painel> "<quem faz — motivo
 (saída: 2)
 
 $ pnpm ops:admin-restore-owner admin@infinity.local Eduardo dono — ensaio do plano
+Conta-alvo: admin@infinity.local (Administrador)
+  papéis: atendimento · INATIVA · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+  ATENÇÃO: CRIADA HÁ MENOS DE 30 DIAS — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+  ATENÇÃO: NUNCA ENTROU NO PAINEL — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+Recusado: rode num terminal interativo (o `docker compose … run --rm …` abre um) para conferir a conta e ver a senha só na tela.
+(saída: 2)
+
+$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo dono — ensaio do plano --confirmar admin@infinity.locaI
+Conta-alvo: admin@infinity.local (Administrador)
+  papéis: atendimento · INATIVA · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+  ATENÇÃO: CRIADA HÁ MENOS DE 30 DIAS — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+  ATENÇÃO: NUNCA ENTROU NO PAINEL — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+Recusado: o e-mail digitado não confere com a conta-alvo. Nada foi alterado.
+(saída: 2)
+
+$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo dono — ensaio do plano --confirmar admin@infinity.local
+Conta-alvo: admin@infinity.local (Administrador)
+  papéis: atendimento · INATIVA · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+  ATENÇÃO: CRIADA HÁ MENOS DE 30 DIAS — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+  ATENÇÃO: NUNCA ENTROU NO PAINEL — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
 Conta admin@infinity.local restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.
-Administradores DESATIVADOS (o dono reativa os legítimos pela tela, com senha provisória e 2FA novos): invasor.ensaio@exemplo.com
+Contas DESATIVADAS (todas as outras ativas). O dono reativa a equipe legítima pela tela Usuários — a tela exige, antes,
+"Gerar senha provisória" e "Redefinir 2 etapas" de cada uma (o invasor pode ter trocado as delas):
+  - financeiro.invasor.ensaio@exemplo.com (financeiro)
+  - invasor.ensaio@exemplo.com (admin)
 Sessões do painel encerradas: 0. Logins no meio recusados.
 Senha provisória (anote agora, ela não aparece de novo): <omitida da evidência>
+Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.
 O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).
+Se o app foi parado para o comando (§3.0), suba-o de novo agora.
 (saída: 0)
 
 $ pnpm ops:admin-list-users
-Contas do painel (2) — horário de Brasília
+Contas do painel (3) — horário de Brasília
   ATIVA    admin@infinity.local  Administrador
-           papéis: admin, atendimento · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+           papéis: admin, atendimento · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em 17/10/2026, 03:19 (provisória: troca pendente) · sessões abertas: 0
   inativa  invasor.ensaio@exemplo.com  Conta do invasor (ensaio)
-           papéis: admin · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+           papéis: admin · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em nunca · sessões abertas: 0
+  inativa  financeiro.invasor.ensaio@exemplo.com  Satélite do invasor (ensaio)
+           papéis: financeiro · 2FA: não · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+           senha trocada em nunca · sessões abertas: 0
 (saída: 0)
 
 $ pnpm ops:admin-deactivate admin@infinity.local Eduardo — ensaio do último administrador
@@ -37,16 +73,22 @@ Conta admin@infinity.local DESATIVADA: sessões encerradas e logins no meio recu
 Nenhum administrador ativo agora. Restaure o dono: `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"`.
 (saída: 0)
 
-$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo (dono) — ensaio, de novo
+$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo (dono) — ensaio, de novo --confirmar=admin@infinity.local
+Conta-alvo: admin@infinity.local (Administrador)
+  papéis: admin, atendimento · INATIVA · criada em 17/10/2026, 03:19 (sem registro de criação no painel) · último acesso nunca
+  ATENÇÃO: CRIADA HÁ MENOS DE 30 DIAS — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
+  ATENÇÃO: NUNCA ENTROU NO PAINEL — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).
 Conta admin@infinity.local restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.
-Nenhum outro administrador estava ativo.
+Nenhuma outra conta estava ativa.
 Sessões do painel encerradas: 0. Logins no meio recusados.
 Senha provisória (anote agora, ela não aparece de novo): <omitida da evidência>
+Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.
 O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).
+Se o app foi parado para o comando (§3.0), suba-o de novo agora.
 (saída: 0)
 
 $ pnpm ops:security-audit --horas 1
-Auditoria de segurança — de 17/10/2026, 00:34 a 17/10/2026, 01:34 (horário de Brasília)
+Auditoria de segurança — de 17/10/2026, 02:20 a 17/10/2026, 03:20 (horário de Brasília)
 
 Entradas no painel:
   nenhuma ocorrência
@@ -55,9 +97,9 @@ Tentativas erradas (login, código e recuperação):
   nenhuma ocorrência
 
 Contas, 2FA e sessões:
+  user.deactivated                     3
   auth.owner_restored                  2
   auth.sessions.revoked_all            2
-  user.deactivated                     2
 
 Dinheiro:
   nenhuma ocorrência
@@ -74,24 +116,25 @@ Catálogo, pedidos e conversas com clientes:
 Loja e integrações:
   nenhuma ocorrência
 
-Últimas ocorrências (6, as mais recentes de cada ação):
-  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados: nenhum
-  17/10/2026, 01:34  auth.sessions.revoked_all  sistema (por: Eduardo (dono) — ensaio, de novo)  — sessões encerradas: 0
-  17/10/2026, 01:34  user.deactivated  sistema (por: Eduardo — ensaio do último administrador)  — conta: admin@infinity.local
-  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados: invasor.ensaio@exemp
-  17/10/2026, 01:34  auth.sessions.revoked_all  sistema (por: Eduardo dono — ensaio do plano)  — sessões encerradas: 0
-  17/10/2026, 01:34  user.deactivated  sistema (por: Eduardo dono — ensaio do plano)  — conta: invasor.ensaio@exemplo.com
+Últimas ocorrências (7, as mais recentes de cada ação):
+  17/10/2026, 03:20  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados (0): nenhum
+  17/10/2026, 03:20  auth.sessions.revoked_all  sistema (por: Eduardo (dono) — ensaio, de novo)  — sessões encerradas: 0
+  17/10/2026, 03:20  user.deactivated  sistema (por: Eduardo — ensaio do último administrador)  — conta: admin@infinity.local
+  17/10/2026, 03:19  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados (2): financeiro.invasor.ensaio@exemplo.com, invasor.ensaio@exemplo.com
+  17/10/2026, 03:19  auth.sessions.revoked_all  sistema (por: Eduardo dono — ensaio do plano)  — sessões encerradas: 0
+  17/10/2026, 03:19  user.deactivated  sistema (por: Eduardo dono — ensaio do plano)  — conta: invasor.ensaio@exemplo.com
+  17/10/2026, 03:19  user.deactivated  sistema (por: Eduardo dono — ensaio do plano)  — conta: financeiro.invasor.ensaio@exemplo.com
 (saída: 0)
 
 $ pnpm ops:security-audit --acao auth.owner_restored --horas 1
-Auditoria de segurança — de 17/10/2026, 00:34 a 17/10/2026, 01:34 (horário de Brasília) — só a ação auth.owner_restored
+Auditoria de segurança — de 17/10/2026, 02:20 a 17/10/2026, 03:20 (horário de Brasília) — só a ação auth.owner_restored
 
 Contas, 2FA e sessões:
   auth.owner_restored                  2
 
 Últimas ocorrências (2, as mais recentes de cada ação):
-  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados: nenhum
-  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados: invasor.ensaio@exemp
+  17/10/2026, 03:20  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados (0): nenhum
+  17/10/2026, 03:19  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados (2): financeiro.invasor.ensaio@exemplo.com, invasor.ensaio@exemplo.com
 (saída: 0)
 
 $ pnpm ops:security-audit --acao Nao Existe

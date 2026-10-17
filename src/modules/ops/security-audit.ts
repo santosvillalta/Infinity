@@ -56,7 +56,10 @@ export type SecurityAuditSummary = {
   recent: { at: Date; action: string; actor: string; ip: string | null; detail: string | null }[];
 };
 
-const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 20)).join(", ") : null);
+// papéis e e-mails (desativados no restore): 4ª revisão do #72 (B4-5) — limite de 80, o mesmo dos e-mails no resto do resumo
+/** Detalhe de uma linha do resumo: cabe a lista de contas desativadas no restore (4ª revisão do #72, B4-5); a lista inteira: ops:admin-list-users */
+const DETAIL_MAX = 600;
+const roleList = (v: unknown) => (Array.isArray(v) ? v.map((x) => termSafe(String(x), 80)).join(", ") : null);
 
 /**
  * `limit` = últimas ocorrências POR AÇÃO (padrão 5; com `action`, padrão 50). `action` = só aquela ação (`--acao`).
@@ -86,7 +89,7 @@ export async function securityAuditSummary(p: { since: Date; until?: Date; limit
       conta ? `conta: ${termSafe(conta, 80)}` : null,
       r.action === "user.created" && roleList(after.roles) ? `papéis: ${roleList(after.roles)}` : null,
       r.action === "user.roles.changed" ? `papéis: ${roleList(before.roles) ?? "?"} → ${roleList(after.roles) ?? "?"}` : null,
-      r.action === "auth.owner_restored" && Array.isArray(after.deactivated) ? `desativados: ${roleList(after.deactivated) || "nenhum"}` : null,
+      r.action === "auth.owner_restored" && Array.isArray(after.deactivated) ? `desativados (${after.deactivated.length}): ${roleList(after.deactivated) || "nenhum"}` : null,
       r.action === "auth.login.new_device" && typeof after.device === "string" ? `${termSafe(after.device, 60)} (${termSafe(String(after.method ?? ""), 20)})` : null,
       r.action === "setting.updated" && r.entityId ? `campo: ${termSafe(r.entityId, 60)}` : null,
       r.action === "auth.sessions.revoked_all" ? `sessões encerradas: ${termSafe(String(after.count ?? "?"), 12)}` : null,
@@ -144,6 +147,6 @@ export function formatSecurityAudit(s: SecurityAuditSummary): string {
   }
   out.push(`Últimas ocorrências (${s.recent.length}, as mais recentes de cada ação):`);
   if (s.recent.length === 0) out.push("  nenhuma");
-  for (const r of s.recent) out.push(`  ${when(r.at)}  ${termSafe(r.action, 60)}  ${termSafe(r.actor, 120)}${r.ip ? `  IP ${termSafe(r.ip, 45)}` : ""}${r.detail ? `  — ${termSafe(r.detail, 200)}` : ""}`);
+  for (const r of s.recent) out.push(`  ${when(r.at)}  ${termSafe(r.action, 60)}  ${termSafe(r.actor, 120)}${r.ip ? `  IP ${termSafe(r.ip, 45)}` : ""}${r.detail ? `  — ${termSafe(r.detail, DETAIL_MAX)}` : ""}`);
   return out.join("\n");
 }

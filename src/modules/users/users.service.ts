@@ -10,7 +10,7 @@
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { hash } from "@node-rs/argon2";
-import { db } from "@/lib/db";
+import { db, type Prisma } from "@/lib/db";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
@@ -77,6 +77,22 @@ const createSchema = z.object({
   roles: z.array(z.string()).min(1, "Escolha ao menos um papel."),
 });
 
+type Actor = Pick<SessionUser, "id"> & { sessionId?: string };
+/**
+ * 4ª revisão do PR #72 (M4-1): quem AGE é reconferido DENTRO da transação que grava. Trava a linha da pessoa (`FOR SHARE`; o
+ * `restore-owner` e a desativação travam `FOR UPDATE`) e recusa conta desativada ou sessão encerrada. Assim uma requisição que já
+ * passou da reautenticação não grava DEPOIS do commit do `restore-owner`: ou termina antes (e o restore grava por cima), ou espera
+ * e é recusada. Conta inexistente (nenhuma sessão real chega aqui sem conta) também é recusada.
+ */
+export async function lockActorLive(tx: Prisma.TransactionClient, actor: Actor) {
+  const row = (await tx.$queryRaw<{ is_active: boolean }[]>`SELECT is_active FROM users WHERE id = ${actor.id}::uuid FOR SHARE`)[0];
+  if (!row?.is_active) throw new ConflictError("Sua conta foi desativada: nada foi alterado. Entre de novo ou fale com o dono.", "session");
+  if (actor.sessionId) {
+    const s = await tx.adminSession.findUnique({ where: { id: actor.sessionId }, select: { userId: true, revokedAt: true } });
+    if (!s || s.userId !== actor.id || s.revokedAt) throw new ConflictError("Esta sessão do painel foi encerrada: nada foi alterado. Entre de novo.", "session");
+  }
+}
+
 /** Cria o usuário com senha provisória (devolvida uma única vez para o operador repassar). */
 export async function createUser(actor: SessionUser, raw: unknown) {
   requirePermission(actor, "users.write");
@@ -85,6 +101,7 @@ export async function createUser(actor: SessionUser, raw: unknown) {
   if (await db.user.findUnique({ where: { email: i.email } })) throw new ConflictError("Já existe um usuário com este e-mail.", "email");
   const temporaryPassword = generateTemporaryPassword();
   const u = await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);
     const user = await tx.user.create({ data: { name: i.name, email: i.email, passwordHash: await hash(temporaryPassword), isActive: true, mustChangePassword: true } });
     for (const code of i.roles) await tx.userRole.create({ data: { userId: user.id, roleId: map.get(code)!.id } });
     await audit({ actorType: "user", actorId: actor.id, action: "user.created", entityType: "user", entityId: user.id, after: { name: i.name, email: i.email, roles: i.roles } }, tx);
@@ -103,10 +120,28 @@ export async function setUserRoles(actor: SessionUser, userId: string, rawRoles:
   if (before.includes("admin") && !roles.includes("admin") && (await activeAdminCount(userId)) === 0) throw new ConflictError("Este é o último administrador ativo: dê o papel de administrador a outra pessoa antes.", "roles");
   if (userId === actor.id && before.includes("admin") && !roles.includes("admin")) throw new ConflictError("Você não pode remover seu próprio papel de administrador.", "roles");
   await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);
     await tx.userRole.deleteMany({ where: { userId } });
     for (const code of roles) await tx.userRole.create({ data: { userId, roleId: map.get(code)!.id } });
     await audit({ actorType: "user", actorId: actor.id, action: "user.roles.changed", entityType: "user", entityId: userId, before: { roles: before }, after: { roles } }, tx);
   });
+}
+
+/**
+ * 4ª revisão do PR #72 (M4-3): conta desativada PELO SERVIDOR (`restore-owner` ou `ops:admin-deactivate` — incidente) só volta pela
+ * tela com uma senha provisória gerada DEPOIS da desativação e o 2FA redefinido (o invasor pode ter trocado os dela). Desativação
+ * feita pela tela (férias, desligamento) volta como sempre. A linha da conta fica travada até a reativação gravar.
+ */
+async function assertReactivationAllowed(tx: Prisma.TransactionClient, userId: string) {
+  const u = (await tx.$queryRaw<{ password_changed_at: Date | null; must_change_password: boolean; totp_enabled_at: Date | null }[]>`
+    SELECT password_changed_at, must_change_password, totp_enabled_at FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0];
+  if (!u) throw new NotFoundError("Usuário");
+  const last = await tx.auditLog.findFirst({ where: { action: "user.deactivated", entityType: "user", entityId: userId }, orderBy: { createdAt: "desc" }, select: { createdAt: true, after: true } });
+  if ((last?.after as { via?: string } | null)?.via !== "servidor") return;
+  const falta: string[] = [];
+  if (!u.must_change_password || !u.password_changed_at || u.password_changed_at.getTime() <= last!.createdAt.getTime()) falta.push("gere uma senha provisória nova");
+  if (u.totp_enabled_at) falta.push("redefina as 2 etapas");
+  if (falta.length) throw new ConflictError(`Esta conta foi desativada pelo servidor (incidente). Antes de reativar, ${falta.join(" e ")} dela — o invasor pode ter trocado a senha ou o celular.`, "isActive");
 }
 
 export async function setUserActive(actor: SessionUser, userId: string, active: boolean) {
@@ -118,6 +153,8 @@ export async function setUserActive(actor: SessionUser, userId: string, active: 
   // quem desativa um usuário não pode ter menos poder que ele (evita derrubar acessos maiores que o seu)
   await assertCanGrant(actor, target.roles.map((r) => r.role.code));
   await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);
+    if (active) await assertReactivationAllowed(tx, userId);
     await tx.user.update({ where: { id: userId }, data: { isActive: active } });
     // B1 (R-125): desativar encerra as sessões NO SERVIDOR — reativar depois não ressuscita nenhuma
     if (!active) await revokeUserSessions(userId, "deactivated", { tx });
@@ -153,15 +190,35 @@ export async function serverSetUserActive(email: string, active: boolean, by: st
  * invasor criou, promoveu ou desativou. Só LEITURA: e-mail, nome, papéis, ativo, 2FA, criado em, último acesso e quem criou (da
  * auditoria `user.created`). Nunca hash, segredo ou código.
  */
-export async function serverListUsers() {
+export async function serverListUsers(now = new Date()) {
   const users = await db.user.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
-    select: { id: true, name: true, email: true, isActive: true, createdAt: true, lastLoginAt: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
+    select: { id: true, name: true, email: true, isActive: true, createdAt: true, lastLoginAt: true, totpEnabledAt: true, mustChangePassword: true, passwordChangedAt: true,
+      roles: { select: { role: { select: { code: true } } } } } });
   const created = await db.auditLog.findMany({ where: { action: "user.created", entityType: "user", entityId: { in: users.map((u) => u.id) } }, select: { entityId: true, actorId: true } });
   const actorIds = [...new Set(created.map((c) => c.actorId).filter((x): x is string => !!x))];
   const actors = new Map((await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, email: true } })).map((a) => [a.id, a.email]));
   const creator = new Map(created.map((c) => [c.entityId, c.actorId ? actors.get(c.actorId) ?? null : null]));
+  // 4ª revisão (B4-4): sessões abertas por pessoa (não encerradas e dentro do prazo)
+  const open = await db.adminSession.groupBy({ by: ["userId"], where: { userId: { in: users.map((u) => u.id) }, revokedAt: null, expiresAt: { gt: now } }, _count: { _all: true } });
+  const sessions = new Map(open.map((o) => [o.userId, o._count._all]));
   return users.map((u) => ({ email: u.email, name: u.name, roles: u.roles.map((r) => r.role.code).sort(), isActive: u.isActive, mfaEnabled: !!u.totpEnabledAt,
-    createdAt: u.createdAt, lastLoginAt: u.lastLoginAt, createdBy: creator.get(u.id) ?? null }));
+    createdAt: u.createdAt, lastLoginAt: u.lastLoginAt, createdBy: creator.get(u.id) ?? null, createdInPanel: creator.has(u.id),
+    mustChangePassword: u.mustChangePassword, passwordChangedAt: u.passwordChangedAt, openSessions: sessions.get(u.id) ?? 0 }));
+}
+
+/**
+ * 4ª revisão do PR #72 (B4-9): a conta-ALVO do `restore-owner`, mostrada ANTES de rodar, para o operador conferir que é mesmo a do
+ * dono — e não um e-mail digitado errado nem um sósia criado pelo invasor (`l`/`1`, `rn`/`m`). Só leitura.
+ */
+export async function serverAccountPreview(email: string, now = new Date()) {
+  const key = accountKey(String(email ?? ""));
+  const row = (await serverListUsers(now)).find((u) => u.email === key);
+  if (!row) throw new NotFoundError("Usuário");
+  const warnings: string[] = [];
+  if (row.createdBy) warnings.push(`criada por outra conta (${row.createdBy})`);
+  if (now.getTime() - row.createdAt.getTime() < 30 * 86_400_000) warnings.push("criada há menos de 30 dias");
+  if (!row.lastLoginAt) warnings.push("nunca entrou no painel");
+  return { ...row, warnings };
 }
 
 /** Gera nova senha provisória. Mostrada uma vez; a anterior deixa de funcionar imediatamente. */
@@ -172,6 +229,7 @@ export async function resetUserPassword(actor: SessionUser, userId: string) {
   await assertCanGrant(actor, target.roles.map((r) => r.role.code));
   const temporaryPassword = generateTemporaryPassword();
   await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);
     // provisória + sessões anteriores encerradas: quem estava logado precisa entrar de novo e trocar
     // revisão do #69 (P-5): a senha nova zera também o bloqueio do 2º fator (quem errou códigos com a senha antiga não tranca a pessoa)
     await tx.user.update({ where: { id: userId }, data: { passwordHash: await hash(temporaryPassword), mustChangePassword: true, passwordChangedAt: new Date(), mfaFailedCount: 0, mfaLockedUntil: null } });
@@ -194,9 +252,9 @@ const changeSchema = z.object({
   newPassword: z.string(),
   confirmPassword: z.string(),
 });
-export async function changeOwnPassword(identity: Pick<SessionUser, "id">, raw: unknown) {
+export async function changeOwnPassword(identity: Actor, raw: unknown) {
   const i = changeSchema.parse(raw);
-  const u = await db.user.findUnique({ where: { id: identity.id }, select: { id: true, isActive: true, passwordHash: true, mustChangePassword: true } });
+  const u = await db.user.findUnique({ where: { id: identity.id }, select: { id: true, isActive: true, passwordHash: true, mustChangePassword: true, passwordChangedAt: true } });
   if (!u || !u.isActive) throw new NotFoundError("Usuário");
   if (!(await verify(u.passwordHash, i.currentPassword).catch(() => false))) throw new ValidationError("A senha atual não confere.", "currentPassword");
   const politica = passwordPolicyError(i.newPassword);
@@ -204,6 +262,13 @@ export async function changeOwnPassword(identity: Pick<SessionUser, "id">, raw: 
   if (i.newPassword !== i.confirmPassword) throw new ValidationError("A confirmação não é igual à nova senha.", "confirmPassword");
   if (await verify(u.passwordHash, i.newPassword).catch(() => false)) throw new ValidationError("A nova senha precisa ser diferente da atual.", "newPassword");
   await db.$transaction(async (tx) => {
+    // 4ª revisão do #72 (M4-1): grava só se a senha ainda é a que foi conferida acima (compara a hora da última troca, com a linha
+    // travada) e a sessão segue viva — uma troca em voo não passa por cima do `restore-owner` nem de outra troca
+    const now = (await tx.$queryRaw<{ is_active: boolean; password_changed_at: Date | null }[]>`
+      SELECT is_active, password_changed_at FROM users WHERE id = ${u.id}::uuid FOR UPDATE`)[0];
+    if (!now?.is_active || (now.password_changed_at?.getTime() ?? null) !== (u.passwordChangedAt?.getTime() ?? null))
+      throw new ConflictError("Sua senha ou sua conta mudaram enquanto você trocava a senha: nada foi alterado. Entre de novo.", "currentPassword");
+    await lockActorLive(tx, identity);
     // 2ª revisão do #69 (N-2): a senha nova zera também o bloqueio do código (quem errou códigos com a senha antiga não tranca a pessoa)
     await tx.user.update({ where: { id: u.id }, data: { passwordHash: await hash(i.newPassword), mustChangePassword: false, passwordChangedAt: new Date(), mfaFailedCount: 0, mfaLockedUntil: null } });
     await revokeUserSessions(u.id, "password_changed", { tx });
