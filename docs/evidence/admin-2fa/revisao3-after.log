@@ -62,7 +62,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/admin-2fa-review.test.ts > P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator
 prisma:error 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-2fa-review.test.ts:200:56
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
 
   197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
   198   const p = await withMfa("financeiro");
@@ -81,7 +81,7 @@ An operation failed because it depends on one or more records that were required
    × P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 279ms
      → 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-2fa-review.test.ts:200:56
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
 
   197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
   198   const p = await withMfa("financeiro");
@@ -96,7 +96,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/admin-2fa-review.test.ts > P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator
 PrismaClientKnownRequestError: 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-2fa-review.test.ts:200:56
+<repo>\tests\db\admin-2fa-review.test.ts:200:56
 
   197 it("a redefinição de senha pelo administrador zera o bloqueio do 2º fator", async () => {
   198   const p = await withMfa("financeiro");
@@ -138,7 +138,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/admin-2fa.test.ts
 prisma:error 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-2fa.test.ts:81:28
+<repo>\tests\db\admin-2fa.test.ts:81:28
 
   78 beforeAll(async () => {
   79   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
@@ -154,7 +154,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/admin-2fa.test.ts [ tests/db/admin-2fa.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-2fa.test.ts:81:28
+<repo>\tests\db\admin-2fa.test.ts:81:28
 
   78 beforeAll(async () => {
   79   process.env.SEED_ADMIN_PASSWORD = SEED_PW;
@@ -282,7 +282,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/admin-sessions.test.ts
 prisma:error 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-sessions.test.ts:37:28
+<repo>\tests\db\admin-sessions.test.ts:37:28
 
   34 beforeAll(async () => {
   35   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -298,7 +298,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/admin-sessions.test.ts [ tests/db/admin-sessions.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-sessions.test.ts:37:28
+<repo>\tests\db\admin-sessions.test.ts:37:28
 
   34 beforeAll(async () => {
   35   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -340,7 +340,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/password-change.test.ts
 prisma:error 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\password-change.test.ts:25:27
+<repo>\tests\db\password-change.test.ts:25:27
 
   22 beforeAll(async () => {
   23   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -356,7 +356,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/password-change.test.ts [ tests/db/password-change.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\password-change.test.ts:25:27
+<repo>\tests\db\password-change.test.ts:25:27
 
   22 beforeAll(async () => {
   23   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -398,7 +398,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/admin-ops.test.ts
 prisma:error 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-ops.test.ts:31:28
+<repo>\tests\db\admin-ops.test.ts:31:28
 
   28 beforeAll(async () => {
   29   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -414,7 +414,7 @@ An operation failed because it depends on one or more records that were required
  FAIL  tests/db/admin-ops.test.ts [ tests/db/admin-ops.test.ts ]
 PrismaClientKnownRequestError: 
 Invalid `db.user.findFirstOrThrow()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\tests\db\admin-ops.test.ts:31:28
+<repo>\tests\db\admin-ops.test.ts:31:28
 
   28 beforeAll(async () => {
   29   process.env.SEED_ADMIN_PASSWORD = "dev-only-change-me";
@@ -761,7 +761,7 @@ SEED_ADMIN_PASSWORD vazio — administrador NÃO criado (defina no .env e rode o
 stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
 prisma:error 
 Invalid `db.customer.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\support\support.service.ts:704:35
+<repo>\src\modules\support\support.service.ts:704:35
 
   701 async function ensureQuoteCustomer(t: StaffTarget): Promise<string> {
   702   if (t.customerId) return t.customerId;
@@ -772,7 +772,7 @@ Unique constraint failed on the fields: (`email`)
 stdout | tests/db/staff-conversation.test.ts > orçamento: abrir a conversa, aviso sem conteúdo, uma conversa por orçamento > dois atendentes ao mesmo tempo: um caso só, as duas mensagens, um aviso
 prisma:error 
 Invalid `tx.supportCase.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\support\support.service.ts:735:32
+<repo>\src\modules\support\support.service.ts:735:32
 
   732 if (!c) {
   733   const limited = await newConversationLimit(tx, user.id, now, true);
@@ -896,7 +896,7 @@ stdout | tests/db/admin-ops.test.ts
 stdout | tests/db/admin-ops.test.ts > 23B — ajuste de estoque > concorrência: duas saídas simultâneas que juntas estouram o saldo — só uma passa
 prisma:error 
 Invalid `tx.inventoryMovement.create()` invocation in
-C:\Users\evo\Downloads\infinity\infinity-store-etapa-23D-final\infinity-store\.claude\worktrees\elated-cannon-256306\src\modules\inventory\inventory.service.ts:288:42
+<repo>\src\modules\inventory\inventory.service.ts:288:42
 
   285 return db.$transaction(async (tx) => {
   286   await tx.$queryRaw`SELECT id FROM products WHERE id = ${input.productId}::uuid FOR UPDATE`;
