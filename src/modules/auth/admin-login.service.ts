@@ -12,7 +12,7 @@
 import { db, type Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { adminSecurity as C } from "@config/admin-security";
-import { loginWithCredentials } from "./auth.service";
+import { accountKey, loginWithCredentials } from "./auth.service";
 import { deviceLabel, requiresMfa } from "./admin-security-rules";
 import { createPendingSession, isTokenShape, newToken, sha256 } from "./admin-sessions.service";
 import { lockUserRow, verifyLocked } from "./admin-mfa.service";
@@ -34,6 +34,9 @@ async function landingFor(userId: string): Promise<Landing> {
   return "panel";
 }
 
+/** Mesma "versão" da senha (hora da última troca) que o 1º passo viu ANTES de conferir a senha — 2ª revisão do #72 (N-2). */
+const sameVersion = (a: Date | null | undefined, b: Date | null | undefined) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
+
 /** Fim do login (fatores conferidos): aparelho conhecido ou novo (+ auditoria), sessão pendente com bilhete. */
 async function finishLogin(tx: Tx, userId: string, p: { mfa: boolean; method: "password" | "totp" | "recovery"; ctx: LoginCtx; deviceToken: string | null | undefined; now: Date }) {
   const token = isTokenShape(p.deviceToken) ? p.deviceToken : newToken();
@@ -51,17 +54,34 @@ async function finishLogin(tx: Tx, userId: string, p: { mfa: boolean; method: "p
 
 /** 1º passo: e-mail e senha. `deviceToken` = cookie do aparelho (ou nada). */
 export async function beginAdminLogin(raw: unknown, ctx: LoginCtx, deviceToken?: string | null, now = new Date()): Promise<BeginResult> {
+  // 2ª revisão do #72 (N-2): a hora da última troca de senha é lida ANTES de conferir a senha; o desafio (ou a sessão) só nasce se
+  // ela não mudou no meio — um login que conferiu a senha antiga não sobrevive à troca feita pela própria pessoa
+  const email = (raw && typeof raw === "object" && typeof (raw as { email?: unknown }).email === "string") ? accountKey((raw as { email: string }).email) : null;
+  const seen = email ? (await db.user.findUnique({ where: { email }, select: { passwordChangedAt: true } }))?.passwordChangedAt ?? null : null;
   const r = await loginWithCredentials(raw, ctx);
   if (!r.ok) return { kind: "error", reason: r.reason };
   const u = await db.user.findUnique({ where: { id: r.user.id }, select: { totpEnabledAt: true } });
   if (u?.totpEnabledAt) {
     const challengeToken = newToken();
     const expiresAt = new Date(now.getTime() + C.challenge.minutes * 60_000);
-    await db.adminLoginChallenge.create({ data: { userId: r.user.id, tokenHash: sha256(challengeToken), expiresAt, createdAt: now } });
+    const created = await db.$transaction(async (tx) => {
+      const row = await lockUserRow(tx, r.user.id);
+      // 3ª revisão do #72 (B-1): conta desativada no meio do login também não ganha desafio
+      if (!row || !row.is_active || !sameVersion(row.password_changed_at, seen)) return false;
+      await tx.adminLoginChallenge.create({ data: { userId: r.user.id, tokenHash: sha256(challengeToken), expiresAt, createdAt: now } });
+      return true;
+    });
+    if (!created) return { kind: "error", reason: "invalid" };
     await audit({ actorType: "user", actorId: r.user.id, action: "auth.login.second_factor_required", entityType: "user", entityId: r.user.id, ip: ctx.ip ?? null, userAgent: ctx.userAgent });
     return { kind: "second_factor", challengeToken, expiresAt };
   }
-  const out = await db.$transaction((tx) => finishLogin(tx, r.user.id, { mfa: false, method: "password", ctx, deviceToken, now }));
+  const out = await db.$transaction(async (tx) => {
+    const row = await lockUserRow(tx, r.user.id);
+    // N-2: a senha mudou no meio; 3ª revisão do #72 (B-1): a conta foi desativada no meio (a sessão pendente não pode reviver na reativação)
+    if (!row || !row.is_active || !sameVersion(row.password_changed_at, seen)) return null;
+    return finishLogin(tx, r.user.id, { mfa: false, method: "password", ctx, deviceToken, now });
+  });
+  if (!out) return { kind: "error", reason: "invalid" };
   return { kind: "session", ticket: out.ticket, deviceToken: out.deviceToken, newDevice: out.newDevice, landing: await landingFor(r.user.id) };
 }
 
@@ -72,13 +92,15 @@ export async function completeAdminLogin(challengeToken: unknown, code: string, 
     // uma tentativa a menos, numa instrução só (dois envios simultâneos não passam do teto). 3ª revisão do #69 (R3-1): é a PRIMEIRA
     // coisa, antes de qualquer conferência — desafio esgotado ou vencido não custa nada; o código de recuperação confere por HMAC
     // (uma instrução, sem argon2) e não tem teto por pessoa (R3-2)
-    const claim = (await tx.$queryRaw<{ id: string; user_id: string; attempts: number }[]>`
+    const claim = (await tx.$queryRaw<{ id: string; user_id: string; attempts: number; created_at: Date }[]>`
       UPDATE admin_login_challenges SET attempts = attempts + 1
       WHERE token_hash = ${sha256(challengeToken)} AND consumed_at IS NULL AND expires_at > ${now} AND attempts < ${C.challenge.maxAttempts}
-      RETURNING id::text, user_id::text, attempts`)[0];
+      RETURNING id::text, user_id::text, attempts, created_at`)[0];
     if (!claim) return { out: { kind: "error", reason: "challenge_invalid" }, userId: "" };
     const u = await lockUserRow(tx, claim.user_id);
     if (!u || !u.is_active) return { out: { kind: "error", reason: "challenge_invalid" }, userId: "" };
+    // N-2: desafio aberto antes da última troca de senha não vale (a senha que o abriu já não é a da pessoa)
+    if (u.password_changed_at && claim.created_at.getTime() < u.password_changed_at.getTime()) return { out: { kind: "error", reason: "challenge_invalid" }, userId: "" };
     const v = await verifyLocked(tx, u, code, { allowRecovery: true, now });
     if (!v.ok) {
       await audit({ actorType: "system", action: "auth.login.second_factor_failed", entityType: "user", entityId: u.id, after: { reason: v.reason }, ip: ctx.ip ?? null, userAgent: ctx.userAgent }, tx);

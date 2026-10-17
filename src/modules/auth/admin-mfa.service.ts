@@ -19,9 +19,9 @@ import { requirePermission, type SessionUser } from "./rbac";
 import { accountKey } from "./auth.service";
 import { formatSecretForHumans, generateTotpSecret, matchTotp, otpauthUri } from "./totp";
 import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeRecoveryCode, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
-import { markStepUp, revokeSession, revokeUserSessions } from "./admin-sessions.service";
+import { markStepUp, revokeAllAdminSessionsInTx, revokeSession, revokeUserSessions } from "./admin-sessions.service";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { generateTemporaryPassword } from "@/modules/users/users.service";
+import { generateTemporaryPassword, lockActorLive } from "@/modules/users/users.service";
 
 type Tx = Prisma.TransactionClient;
 const TX_OPTS = { timeout: 20_000, maxWait: 10_000 } as const;
@@ -53,9 +53,10 @@ export type VerifyOk = { ok: true; via: "totp" | "recovery" };
 export type VerifyFail = { ok: false; reason: "invalid" | "replay" | "locked" | "no_mfa"; lockedUntil?: Date };
 export type VerifyResult = VerifyOk | VerifyFail;
 
-type UserRow = { id: string; is_active: boolean; totp_secret: Uint8Array | null; totp_enabled_at: Date | null; totp_last_step: bigint | null; mfa_failed_count: number; mfa_locked_until: Date | null };
+type UserRow = { id: string; is_active: boolean; totp_secret: Uint8Array | null; totp_enabled_at: Date | null; totp_last_step: bigint | null; mfa_failed_count: number; mfa_locked_until: Date | null;
+  password_changed_at: Date | null };
 export const lockUserRow = async (tx: Tx, userId: string) => (await tx.$queryRaw<UserRow[]>`
-  SELECT id::text, is_active, totp_secret, totp_enabled_at, totp_last_step, mfa_failed_count, mfa_locked_until FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0] ?? null;
+  SELECT id::text, is_active, totp_secret, totp_enabled_at, totp_last_step, mfa_failed_count, mfa_locked_until, password_changed_at FROM users WHERE id = ${userId}::uuid FOR UPDATE`)[0] ?? null;
 
 /** Erro do 2º fator: soma e bloqueia a cada N seguidos (auditoria `auth.mfa.locked` → alerta ao dono). */
 async function registerFailure(tx: Tx, u: Pick<UserRow, "id" | "mfa_failed_count">, now: Date): Promise<VerifyResult> {
@@ -287,7 +288,8 @@ export async function regenerateRecoveryCodes(user: Pick<SessionUser, "id">, now
 }
 
 // ---------------------------------------------------------------- redefinição (administrador) e break-glass
-async function clearMfa(tx: Tx, userId: string, now: Date) {
+/** Apaga segredo, códigos e bloqueio do 2FA e encerra as sessões da pessoa (redefinição, break-glass e `ops:admin-restore-owner`). */
+export async function clearMfa(tx: Tx, userId: string, now: Date) {
   await tx.user.update({ where: { id: userId }, data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null, totpPendingSecret: null, totpPendingAt: null, mfaFailedCount: 0, mfaLockedUntil: null } });
   await tx.adminRecoveryCode.deleteMany({ where: { userId } });
   await revokeUserSessions(userId, "mfa_reset", { tx, now });
@@ -303,6 +305,7 @@ export async function resetUserMfa(actor: SessionUser, targetUserId: string, now
   const target = await db.user.findUnique({ where: { id: targetUserId }, select: { id: true, totpEnabledAt: true } });
   if (!target) throw new NotFoundError("Usuário");
   await db.$transaction(async (tx) => {
+    await lockActorLive(tx, actor);   // 4ª revisão do #72 (M4-1): quem age reconferido na transação que grava
     await clearMfa(tx, target.id, now);
     await audit({ actorType: "user", actorId: actor.id, action: "auth.mfa.reset", entityType: "user", entityId: target.id, before: { enabled: !!target.totpEnabledAt } }, tx);
   }, TX_OPTS);
@@ -328,6 +331,81 @@ export async function breakGlassResetMfa(email: string, by: string, now = new Da
       after: { by: who.slice(0, 120), passwordReset: true } }, tx);
   }, TX_OPTS);
   return { temporaryPassword };
+}
+
+/**
+ * 3ª revisão do PR #72 (A-1) — `pnpm ops:admin-restore-owner <e-mail> "<quem — motivo>"`: devolve a loja ao dono quando o invasor o
+ * desativou ou rebaixou, numa transação SÓ, com as linhas travadas (sem janela entre comandos):
+ *  1. desativa TODAS as outras contas ativas do painel (4ª revisão, M4-2: administradores e equipe — ninguém redefine a senha do dono
+ *     no meio, e a conta financeiro/atendimento do invasor não sobra); quem age e já passou da reautenticação espera estas travas e
+ *     é recusado (M4-1, `lockActorLive`);
+ *  2. restaura o dono: ativo, papel de administrador, senha provisória nova (devolvida UMA vez; troca obrigatória), 2FA zerado;
+ *  3. encerra todas as sessões do painel, recusa os logins no meio e neutraliza os aparelhos (o "Encerrar todas").
+ * Auditado como sistema (`auth.owner_restored`, com quem fez, quem foi desativado e o que o dono tinha antes; nunca a senha).
+ * Depois, o dono reativa pela tela a equipe legítima — a tela exige senha provisória e 2FA novos antes (M4-3).
+ */
+export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; deactivatedDetail: { email: string; roles: string[] }[]; alreadyInactive: { email: string; roles: string[] }[]; sessions: number }> {
+  const who = (by ?? "").trim();
+  if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta tomada\").", "by");
+  const owner = await db.user.findUnique({ where: { email: accountKey(email) }, select: { id: true, email: true, isActive: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
+  if (!owner) throw new NotFoundError("Usuário");
+  const adminRole = await db.role.findUniqueOrThrow({ where: { code: "admin" }, select: { id: true } });
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);   // argon2 fora da transação
+  const r = await db.$transaction(async (tx) => {
+    // 6ª conferência do #72 (N-3): prazo para a trava — com a tabela presa por outra gravação por mais de 5 s, o comando desiste
+    // inteiro (mensagem do N-2) em vez de deixar os logins do painel na fila atrás dele
+    await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+    // 5ª revisão do #72 (M5-1, "fantasma no restore"): trava a TABELA de contas antes de escolher quem desativar. Toda gravação em
+    // `users` que já começou (criar, reativar) termina antes — e a seleção abaixo, feita depois, a enxerga; toda gravação que chega
+    // depois espera este commit (e o escritor, reconferido sob trava, encontra a própria conta desativada). Ordem cruzada → impasse
+    // (40P01): um dos dois é desfeito inteiro; se for este comando, rode de novo (plano §3.0)
+    await tx.$executeRaw`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`;
+    // trava TODAS as outras contas ativas e o dono (ordem por id: dois comandos ao mesmo tempo esperam um pelo outro). 4ª revisão do
+    // #72 (M4-2): não só administradores — a conta financeiro ou atendimento do invasor também cai (o dono reativa a equipe pela tela,
+    // com senha provisória e 2FA novos: M4-3)
+    const others = await tx.$queryRaw<{ id: string; email: string; roles: string[] }[]>`
+      SELECT u.id::text, u.email, ARRAY(SELECT r.code::text FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id ORDER BY r.code::text) AS roles
+        FROM users u
+       WHERE u.id <> ${owner.id}::uuid AND u.is_active
+       ORDER BY u.id FOR UPDATE OF u`;
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${owner.id}::uuid FOR UPDATE`;
+    // 6ª conferência do #72 (N-1): as contas que JÁ estavam inativas também aparecem (saída e auditoria) — só voltam com senha
+    // provisória nova e 2FA zerado (a guarda da reativação usa este restore como marco)
+    const alreadyInactive = await tx.$queryRaw<{ email: string; roles: string[] }[]>`
+      SELECT u.email, ARRAY(SELECT r.code::text FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id ORDER BY r.code::text) AS roles
+        FROM users u
+       WHERE u.id <> ${owner.id}::uuid AND NOT u.is_active
+       ORDER BY u.email`;
+    for (const o of others) {
+      await tx.user.update({ where: { id: o.id }, data: { isActive: false } });
+      await revokeUserSessions(o.id, "deactivated", { tx, now });
+      await audit({ actorType: "system", action: "user.deactivated", entityType: "user", entityId: o.id, before: { isActive: true },
+        after: { isActive: false, by: who.slice(0, 120), via: "servidor", reason: "restore_owner" } }, tx);
+    }
+    await clearMfa(tx, owner.id, now);
+    await tx.user.update({ where: { id: owner.id }, data: { isActive: true, passwordHash, mustChangePassword: true, passwordChangedAt: now } });
+    await tx.userRole.createMany({ data: [{ userId: owner.id, roleId: adminRole.id }], skipDuplicates: true });
+    const sessions = await revokeAllAdminSessionsInTx(tx, { by: who }, now);
+    await audit({ actorType: "system", action: "auth.owner_restored", entityType: "user", entityId: owner.id,
+      before: { isActive: owner.isActive, roles: owner.roles.map((x) => x.role.code), mfa: !!owner.totpEnabledAt },
+      after: { by: who.slice(0, 120), via: "servidor", deactivated: others.map((o) => o.email), alreadyInactive: alreadyInactive.map((o) => o.email), sessions } }, tx);
+    return { deactivated: others.map((o) => o.email), deactivatedDetail: others.map((o) => ({ email: o.email, roles: o.roles })),
+      alreadyInactive: alreadyInactive.map((o) => ({ email: o.email, roles: o.roles })), sessions };
+  }, TX_OPTS).catch((e: unknown) => {
+    // 6ª conferência do #72 (N-2): impasse com uma gravação do painel ou tabela presa — a transação foi desfeita inteira
+    if (restoreLockConflict(e)) throw new ConflictError("Impasse com uma gravação do painel (ou a tabela de contas está presa): nada foi mudado. PARE o app (plano §3.0) e rode o comando de novo.");
+    throw e;
+  });
+  return { email: owner.email, temporaryPassword, ...r };
+}
+
+/** 6ª conferência do #72 (N-2/N-3): impasse (`40P01`, `P2034`) ou trava que não veio no prazo (`55P03`, `lock_timeout`). */
+export function restoreLockConflict(e: unknown): boolean {
+  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
+  if (x?.code === "P2034") return true;
+  if (x?.meta?.code === "40P01" || x?.meta?.code === "55P03") return true;
+  return /40P01|55P03|deadlock detected|lock timeout/i.test(String((e as Error)?.message ?? ""));
 }
 
 /** Situação do 2FA para as telas (Segurança, Usuários). */

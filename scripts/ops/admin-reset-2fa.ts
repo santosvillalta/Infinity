@@ -13,8 +13,10 @@ import { db } from "@/lib/db";
 import { breakGlassResetMfa } from "@/modules/auth/admin-mfa.service";
 
 async function main() {
-  const [email, by] = process.argv.slice(2);
-  if (!email || !by?.trim()) {
+  // 3ª revisão do #72 (B-8): "quem — motivo" sem aspas não perde palavras — junta o resto da linha
+  const [email, ...rest] = process.argv.slice(2);
+  const by = rest.join(" ");
+  if (!email || !by.trim()) {
     console.error('Uso: pnpm ops:admin-reset-2fa <e-mail da conta do painel> "<quem faz — motivo>"');
     process.exit(2);
   }
