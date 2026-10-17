@@ -1,5 +1,5 @@
 # 5ª revisão do #69 (R-02 §16) — DEPOIS da correção
-## SHA de base: cfa1a93 (testes) + a correção deste commit. Suítes afetadas, uma por vez, banco _test do Arquiteto 2
+## SHA de base: cfa1a93 (testes) + a correção 29aaa6f. Suítes afetadas, uma por vez, banco _test do Arquiteto 2
       Tests  22 passed (22)
 === exit 0 tests/db/admin-2fa.test.ts
       Tests  13 passed (13)
