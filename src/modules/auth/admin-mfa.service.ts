@@ -7,10 +7,10 @@
  * E-mails de segurança (bloqueio, código de recuperação usado, 2FA redefinido): saem dos ALERTAS (sessão de E-mails, R-23), que
  * leem a auditoria `auth.mfa.*` gravada aqui.
  */
-import { hash, verify } from "@node-rs/argon2";
+import { createHmac } from "node:crypto";
 import { db, type Prisma } from "@/lib/db";
 import { decryptJson, encryptJson } from "@/lib/crypto";
-import { ARGON2_OPTIONS } from "@/lib/password";
+import { serverSecret } from "@/lib/access-grant";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { storeDefaults } from "@config/store";
@@ -37,8 +37,19 @@ const sealPending = (secret: string, sid: string | undefined) => encryptJson({ s
 const unsealPending = (payload: Uint8Array | null | undefined) => { const p = decryptJson<{ s: string; sid?: string | null }>(payload); return p?.s ? { secret: p.s, sid: p.sid ?? null } : null; };
 const OTHER_SESSION = "Esta ativação foi começada em outra sessão do painel. Comece de novo aqui: um QR code novo vai aparecer.";
 
+/**
+ * 3ª revisão do #69 (R3-1/R3-2): o banco guarda o HMAC-SHA256 do código de recuperação com o segredo do servidor (o mesmo dos
+ * códigos de acesso do cliente, com rótulo próprio), não argon2. O código tem 50 bits aleatórios: adivinhar pela tela é inviável (5
+ * tentativas por desafio, e cada desafio pede a senha) e o banco vazado sozinho não basta (falta o segredo). Conferir vira UMA
+ * instrução, sem custo de CPU — então não há teto por pessoa (que deixava quem tem só a senha trancar o dono fora).
+ * Girar o AUTH_SECRET invalida os códigos: gerar novos em Segurança (R-02_2FA_PAINEL.md §13).
+ */
+export const recoveryCodeHash = (userId: string, normalizedCode: string) =>
+  createHmac("sha256", serverSecret()).update(`admin-recovery|${userId}|${normalizedCode}`).digest("hex");
+const hashesFor = (userId: string, codes: string[]) => codes.map((c) => recoveryCodeHash(userId, normalizeRecoveryCode(c)!));
+
 // ---------------------------------------------------------------- conferência do 2º fator
-export type VerifyOk = { ok: true; via: "totp" | "recovery"; recoveryCodeId?: string };
+export type VerifyOk = { ok: true; via: "totp" | "recovery" };
 export type VerifyFail = { ok: false; reason: "invalid" | "replay" | "locked" | "no_mfa"; lockedUntil?: Date };
 export type VerifyResult = VerifyOk | VerifyFail;
 
@@ -63,14 +74,12 @@ async function registerFailure(tx: Tx, u: Pick<UserRow, "id" | "mfa_failed_count
  */
 export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { allowRecovery: boolean; now: Date; countFailure?: boolean;
   /** reautenticação (2ª revisão do #69, N-2): tem o próprio limite por sessão; o bloqueio do LOGIN não a trava */
-  ignoreLock?: boolean;
-  /** recuperação (N-4): o candidato já comparado FORA da transação por `recoveryPrecheck` (null = nenhum confere) */
-  recoveryCandidateId?: string | null }): Promise<VerifyResult> {
+  ignoreLock?: boolean }): Promise<VerifyResult> {
   const { now } = opts;
   if (!u.totp_enabled_at) return { ok: false, reason: "no_mfa" };
   const typed = String(code ?? "").trim();
   // revisão do #69 (P-5): o bloqueio barra o código do APLICATIVO; o código de recuperação (só no login) continua entrando —
-  // quem tem só a senha não tranca o dono para sempre errando códigos (as tentativas de recuperação têm teto próprio, N-4)
+  // quem tem só a senha não tranca o dono errando códigos (3ª revisão, R3-2: sem teto por pessoa; o limite é o do desafio)
   const recoveryAttempt = opts.allowRecovery && !looksLikeTotpCode(typed) && !!normalizeRecoveryCode(typed);
   if (!opts.ignoreLock && !recoveryAttempt && u.mfa_locked_until && u.mfa_locked_until.getTime() > now.getTime()) return { ok: false, reason: "locked", lockedUntil: u.mfa_locked_until };
   if (looksLikeTotpCode(typed)) {
@@ -88,37 +97,21 @@ export async function verifyLocked(tx: Tx, u: UserRow, code: string, opts: { all
   const rc = normalizeRecoveryCode(typed);
   if (!opts.allowRecovery) return { ok: false, reason: "invalid" };      // reautenticação: só o código do aplicativo
   if (rc) {
-    // 2ª revisão do #69 (N-4): nada de argon2 com a linha travada — a comparação já foi feita FORA da transação; aqui só se marca o
-    // candidato, se ele ainda estiver livre (dois envios do mesmo código ao mesmo tempo: só um passa)
-    if (opts.recoveryCandidateId) {
-      const used = await tx.adminRecoveryCode.updateMany({ where: { id: opts.recoveryCandidateId, userId: u.id, usedAt: null }, data: { usedAt: now } });
-      if (used.count === 1) {
-        await tx.user.update({ where: { id: u.id }, data: { mfaFailedCount: 0, mfaLockedUntil: null } });
-        const remaining = await tx.adminRecoveryCode.count({ where: { userId: u.id, usedAt: null } });
-        await audit({ actorType: "user", actorId: u.id, action: "auth.mfa.recovery_used", entityType: "user", entityId: u.id, after: { remaining } }, tx);
-        return { ok: true, via: "recovery", recoveryCodeId: opts.recoveryCandidateId };
-      }
+    // 3ª revisão do #69 (R3-1): conferir e marcar numa instrução só, pelo HMAC (sem argon2), com a linha da pessoa travada — dois
+    // envios do mesmo código ao mesmo tempo: só um passa
+    const used = await tx.adminRecoveryCode.updateMany({ where: { userId: u.id, codeHash: recoveryCodeHash(u.id, rc), usedAt: null }, data: { usedAt: now } });
+    if (used.count >= 1) {
+      await tx.user.update({ where: { id: u.id }, data: { mfaFailedCount: 0, mfaLockedUntil: null } });
+      const remaining = await tx.adminRecoveryCode.count({ where: { userId: u.id, usedAt: null } });
+      await audit({ actorType: "user", actorId: u.id, action: "auth.mfa.recovery_used", entityType: "user", entityId: u.id, after: { remaining } }, tx);
+      return { ok: true, via: "recovery" };
     }
-    // tentativa errada de recuperação: conta no teto por hora (`recoveryPrecheck`) e no bloqueio do código do aplicativo
+    // tentativa errada de recuperação (R3-2): fica na auditoria (alertas), mas NÃO soma no bloqueio do código do aplicativo — o
+    // limite de palpites é o do desafio (5 por desafio; cada desafio pede a senha)
     await tx.auditLog.create({ data: { actorType: "system", action: "auth.mfa.recovery_failed", entityType: "user", entityId: u.id, createdAt: now } });
+    return { ok: false, reason: "invalid" };
   }
   return registerFailure(tx, u, now);
-}
-
-/**
- * 2ª revisão do #69 (N-4): antes de travar a linha da pessoa, a tentativa com cara de código de recuperação passa pelo TETO
- * (`recovery.maxFailuresPerHour` erradas na última hora → recusa sem nenhum argon2) e, se cabe, é comparada aqui, FORA da transação,
- * com os códigos ainda não usados. Devolve o candidato (ou null) para `verifyLocked` só marcar.
- */
-export async function recoveryPrecheck(userId: string, code: string, now: Date): Promise<{ blockedUntil: Date } | { candidateId: string | null }> {
-  const rc = normalizeRecoveryCode(String(code ?? "").trim());
-  if (!rc) return { candidateId: null };
-  const recent = await db.auditLog.findMany({ where: { action: "auth.mfa.recovery_failed", entityType: "user", entityId: userId, createdAt: { gt: new Date(now.getTime() - 3_600_000) } },
-    orderBy: { createdAt: "desc" }, take: C.recovery.maxFailuresPerHour, select: { createdAt: true } });
-  if (recent.length >= C.recovery.maxFailuresPerHour) return { blockedUntil: new Date(recent[recent.length - 1].createdAt.getTime() + 3_600_000) };
-  const codes = await db.adminRecoveryCode.findMany({ where: { userId, usedAt: null }, select: { id: true, codeHash: true } });
-  for (const c of codes) if (await verify(c.codeHash, rc).catch(() => false)) return { candidateId: c.id };
-  return { candidateId: null };
 }
 
 export type StepUpVerifyResult = VerifyResult | { ok: false; reason: "session_limit" | "session_revoked" };
@@ -213,7 +206,7 @@ export async function enrollmentView(user: Pick<SessionUser, "id" | "email"> & {
  */
 export async function confirmMfaEnrollment(user: Pick<SessionUser, "id"> & { sessionId?: string }, code: string, now = new Date()): Promise<{ recoveryCodes: string[] }> {
   const recoveryCodes = generateRecoveryCodes();
-  const hashes = await Promise.all(recoveryCodes.map((c) => hash(c.replace("-", ""), ARGON2_OPTIONS)));
+  const hashes = hashesFor(user.id, recoveryCodes);
   const r = await db.$transaction(async (tx): Promise<{ ok: true } | { ok: false; error: string }> => {
     const u = await lockUserRow(tx, user.id);
     if (!u || !u.is_active) return { ok: false, error: "Usuário não encontrado." };
@@ -251,7 +244,7 @@ export async function regenerateRecoveryCodes(user: Pick<SessionUser, "id">, now
   const row = await db.user.findUnique({ where: { id: user.id }, select: { totpEnabledAt: true } });
   if (!row?.totpEnabledAt) throw new ValidationError("Ative a verificação em duas etapas primeiro (menu Segurança).");
   const recoveryCodes = generateRecoveryCodes();
-  const hashes = await Promise.all(recoveryCodes.map((c) => hash(c.replace("-", ""), ARGON2_OPTIONS)));
+  const hashes = hashesFor(user.id, recoveryCodes);
   await db.$transaction(async (tx) => {
     await tx.adminRecoveryCode.deleteMany({ where: { userId: user.id } });
     await tx.adminRecoveryCode.createMany({ data: hashes.map((codeHash) => ({ userId: user.id, codeHash, createdAt: now })) });

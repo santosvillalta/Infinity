@@ -74,6 +74,11 @@ describe("reautenticação nas ações críticas", () => {
   /** Onde a reautenticação não é a 1ª espera da action, o motivo fica escrito (revisão do #69, P-9). */
   const STEP_UP_NOT_FIRST: Record<string, string> = {
     "pos-venda/executeCancellationAction": "estorno decidido DEPOIS do plano travado no banco: o serviço chama a reautenticação antes de qualquer efeito; cancelamento não pago não pede (B-8)",
+    // 3ª revisão do #69 (R3-3/R3-8): o código é decidido pelo estado do orçamento DO ITEM, lido sob a trava do serviço
+    "orcamentos/addItemAction": "chave decidida DENTRO da trava do orçamento (beforeEdit): enviado pede o código, em análise não — pelo orçamento que será editado, nunca pelo campo da tela (R3-3)",
+    "orcamentos/updateItemAction": "chave decidida DENTRO da trava pelo orçamento DO ITEM (beforeEdit): o quoteId do formulário não escolhe mais a chave (R3-3)",
+    "orcamentos/removeItemAction": "chave decidida DENTRO da trava pelo orçamento DO ITEM (beforeEdit): o quoteId do formulário não escolhe mais a chave (R3-3)",
+    "orcamentos/termsAction": "chave decidida DENTRO da trava do orçamento (beforeEdit), antes de qualquer gravação das condições (R3-3/R3-8)",
   };
   it("a reautenticação é a PRIMEIRA espera da action (antes de qualquer serviço), salvo as exceções com motivo", () => {
     const fora = stepUpActions().filter(({ dir, name, id }) => {

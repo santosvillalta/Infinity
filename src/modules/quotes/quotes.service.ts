@@ -307,7 +307,14 @@ function assertEditable(status: QuoteStatus) {
 }
 
 /** Edição a partir de uma tela do painel. `expectedFrom` = estado que o atendente VIU (campo `from` do formulário). */
-export type QuoteEditOpts = { expectedFrom?: QuoteStatus };
+export type QuoteEditOpts = { expectedFrom?: QuoteStatus;
+  /** 3ª revisão do #69 (R3-3): o orçamento da tela — item de OUTRO orçamento é "não encontrado" */
+  quoteId?: string;
+  /**
+   * 3ª revisão do #69 (R3-3/R3-8): chamado DENTRO da trava, com o estado do orçamento que de fato será editado (o do item); a action
+   * passa a reautenticação por aqui (`quote.edit_sent` no enviado). Mesmo padrão do `beforeRefund` do cancelamento (N-5).
+   */
+  beforeEdit?: (status: QuoteStatus) => Promise<void> };
 const STALE_EDIT = "O orçamento mudou desde que você abriu a página (o cliente ou outra pessoa agiu antes). Recarregue e confira.";
 
 /**
@@ -324,8 +331,11 @@ async function lockQuoteForEdit(tx: Prisma.TransactionClient, quoteId: string, o
   if (!status) throw new NotFoundError("Orçamento");
   if (opts.expectedFrom && opts.expectedFrom !== status) throw new ConflictError(STALE_EDIT, "status");
   assertEditable(status);
+  if (opts.beforeEdit) await opts.beforeEdit(status);
   return status;
 }
+/** R3-3: o item precisa ser do orçamento da tela (quando a tela informa qual é). */
+const assertItemOf = (opts: QuoteEditOpts, itemQuoteId: string) => { if (opts.quoteId && opts.quoteId !== itemQuoteId) throw new NotFoundError("Item do orçamento"); };
 
 export async function addQuoteItem(user: SessionUser, quoteId: string, raw: unknown, opts: QuoteEditOpts = {}) {
   requirePermission(user, "quotes.write");
@@ -352,6 +362,7 @@ export async function updateQuoteItem(user: SessionUser, itemId: string, raw: un
   const input = quoteItemInputSchema.partial().parse(raw);
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
+  assertItemOf(opts, ref.quoteId);
   return db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
@@ -369,6 +380,7 @@ export async function removeQuoteItem(user: SessionUser, itemId: string, opts: Q
   requirePermission(user, "quotes.write");
   const ref = await db.quoteItem.findUnique({ where: { id: itemId }, select: { quoteId: true } });
   if (!ref) throw new NotFoundError("Item do orçamento");
+  assertItemOf(opts, ref.quoteId);
   await db.$transaction(async (tx) => {
     assertValuesEditable(await lockQuoteForEdit(tx, ref.quoteId, opts));
     const before = await tx.quoteItem.findUnique({ where: { id: itemId } });
