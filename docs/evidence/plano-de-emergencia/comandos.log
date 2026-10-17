@@ -1,94 +1,107 @@
-# Comandos de servidor do plano de emergência — rodados no banco _test do container local (revisão do PR #72, M-7).
-# Banco vazio depois dos testes: o resumo mostra 'nenhuma'. Mensagens de uso e de erro aparecem por inteiro.
+# Comandos de servidor do plano de emergência — ensaio num banco _test DESCARTÁVEL do container local (3ª revisão do PR #72, B-7).
+# Saída literal dos comandos (`pnpm --silent`), na ordem; só a senha provisória foi omitida. Cenário montado antes por SQL de teste:
+# o invasor criou o administrador invasor.ensaio@exemplo.com e REBAIXOU (tirou o papel de administrador) e DESATIVOU o dono.
+# 1º restore-owner: o invasor sai desativado e o dono volta administrador numa transação. Depois: desativar o último administrador
+# pelo servidor funciona e avisa; 2º restore-owner devolve o dono. Por fim, o resumo com a conta-alvo, --acao e as recusas de opção.
 
-$ pnpm ops:security-audit --desde 2026-13-45
-Data inválida: 2026-13-45 (use AAAA-MM-DD, uma data que existe).
+$ pnpm ops:admin-list-users
+Contas do painel (2) — horário de Brasília
+  ATIVA    invasor.ensaio@exemplo.com  Conta do invasor (ensaio)
+           papéis: admin · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+  inativa  admin@infinity.local  Administrador
+           papéis: atendimento · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+(saída: 0)
+
+$ pnpm ops:admin-reactivate admin@infinity.local
+Uso: pnpm ops:admin-reactivate <e-mail da conta do painel> "<quem faz — motivo>"
+(saída: 2)
+
+$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo dono — ensaio do plano
+Conta admin@infinity.local restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.
+Administradores DESATIVADOS (o dono reativa os legítimos pela tela, com senha provisória e 2FA novos): invasor.ensaio@exemplo.com
+Sessões do painel encerradas: 0. Logins no meio recusados.
+Senha provisória (anote agora, ela não aparece de novo): <omitida da evidência>
+O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).
+(saída: 0)
+
+$ pnpm ops:admin-list-users
+Contas do painel (2) — horário de Brasília
+  ATIVA    admin@infinity.local  Administrador
+           papéis: admin, atendimento · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+  inativa  invasor.ensaio@exemplo.com  Conta do invasor (ensaio)
+           papéis: admin · 2FA: não · criada em 17/10/2026, 01:34 por sistema/instalação · último acesso nunca
+(saída: 0)
+
+$ pnpm ops:admin-deactivate admin@infinity.local Eduardo — ensaio do último administrador
+Conta admin@infinity.local DESATIVADA: sessões encerradas e logins no meio recusados. Ela não entra mais até ser reativada.
+Nenhum administrador ativo agora. Restaure o dono: `pnpm ops:admin-restore-owner <e-mail do dono> "<quem — motivo>"`.
+(saída: 0)
+
+$ pnpm ops:admin-restore-owner admin@infinity.local Eduardo (dono) — ensaio, de novo
+Conta admin@infinity.local restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.
+Nenhum outro administrador estava ativo.
+Sessões do painel encerradas: 0. Logins no meio recusados.
+Senha provisória (anote agora, ela não aparece de novo): <omitida da evidência>
+O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).
+(saída: 0)
+
+$ pnpm ops:security-audit --horas 1
+Auditoria de segurança — de 17/10/2026, 00:34 a 17/10/2026, 01:34 (horário de Brasília)
+
+Entradas no painel:
+  nenhuma ocorrência
+
+Tentativas erradas (login, código e recuperação):
+  nenhuma ocorrência
+
+Contas, 2FA e sessões:
+  auth.owner_restored                  2
+  auth.sessions.revoked_all            2
+  user.deactivated                     2
+
+Dinheiro:
+  nenhuma ocorrência
+
+Anomalias de pagamento:
+  nenhuma ocorrência
+
+Preços, cupons, frete e orçamentos:
+  nenhuma ocorrência
+
+Catálogo, pedidos e conversas com clientes:
+  nenhuma ocorrência
+
+Loja e integrações:
+  nenhuma ocorrência
+
+Últimas ocorrências (6, as mais recentes de cada ação):
+  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados: nenhum
+  17/10/2026, 01:34  auth.sessions.revoked_all  sistema (por: Eduardo (dono) — ensaio, de novo)  — sessões encerradas: 0
+  17/10/2026, 01:34  user.deactivated  sistema (por: Eduardo — ensaio do último administrador)  — conta: admin@infinity.local
+  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados: invasor.ensaio@exemp
+  17/10/2026, 01:34  auth.sessions.revoked_all  sistema (por: Eduardo dono — ensaio do plano)  — sessões encerradas: 0
+  17/10/2026, 01:34  user.deactivated  sistema (por: Eduardo dono — ensaio do plano)  — conta: invasor.ensaio@exemplo.com
+(saída: 0)
+
+$ pnpm ops:security-audit --acao auth.owner_restored --horas 1
+Auditoria de segurança — de 17/10/2026, 00:34 a 17/10/2026, 01:34 (horário de Brasília) — só a ação auth.owner_restored
+
+Contas, 2FA e sessões:
+  auth.owner_restored                  2
+
+Últimas ocorrências (2, as mais recentes de cada ação):
+  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo (dono) — ensaio, de novo)  — conta: admin@infinity.local · desativados: nenhum
+  17/10/2026, 01:34  auth.owner_restored  sistema (por: Eduardo dono — ensaio do plano)  — conta: admin@infinity.local · desativados: invasor.ensaio@exemp
+(saída: 0)
+
+$ pnpm ops:security-audit --acao Nao Existe
+--acao precisa ser o nome de uma ação (ex.: user.created).
+(saída: 2)
+
+$ pnpm ops:security-audit --limite 0
+--limite precisa ser um número de 1 a 200 (ex.: 20).
 (saída: 2)
 
 $ pnpm ops:security-audit --desde 2026-02-30
 Data inválida: 2026-02-30 (use AAAA-MM-DD, uma data que existe).
 (saída: 2)
-
-$ pnpm ops:security-audit --horas 72 --desde 2026-10-15
-Use --horas OU --desde/--ate, não os dois.
-(saída: 2)
-
-$ pnpm ops:security-audit --desde 2026-10-16 --ate 2026-10-15
---ate é antes de --desde.
-(saída: 2)
-
-$ pnpm ops:security-audit --limite 0
---limite precisa ser um número de 1 a 999 (ex.: 20).
-(saída: 2)
-
-$ pnpm ops:security-audit --horas 72
-Auditoria de segurança — de 13/10/2026, 20:32 a 16/10/2026, 20:32 (horário de Brasília)
-Entradas no painel:
-  nenhuma ocorrência
-Contas, 2FA e sessões:
-  nenhuma ocorrência
-Dinheiro:
-  nenhuma ocorrência
-Preços, cupons, frete e orçamentos:
-  nenhuma ocorrência
-Loja e integrações:
-  nenhuma ocorrência
-Últimas ocorrências (0, as mais recentes de cada grupo):
-  nenhuma
-(saída: 0)
-
-$ pnpm ops:admin-revoke-sessions
-Uso: pnpm ops:admin-revoke-sessions "<quem faz — motivo>"
-(saída: 2)
-
-$ pnpm ops:admin-revoke-sessions Ensaio (Arquiteto) — log do comando
-0 sessões encerradas. Todos entram de novo no painel com senha e código.
-(saída: 0)
-
-$ pnpm ops:security-audit --horas 1
-Auditoria de segurança — de 16/10/2026, 19:33 a 16/10/2026, 20:33 (horário de Brasília)
-Entradas no painel:
-  nenhuma ocorrência
-Contas, 2FA e sessões:
-  auth.sessions.revoked_all            1
-Dinheiro:
-  nenhuma ocorrência
-Preços, cupons, frete e orçamentos:
-  nenhuma ocorrência
-Loja e integrações:
-  nenhuma ocorrência
-Últimas ocorrências (1, as mais recentes de cada grupo):
-  16/10/2026, 20:33  auth.sessions.revoked_all  sistema (por: Ensaio (Arquiteto) — log do comando)  — sessões encerradas: 0
-(saída: 0)
-
-$ pnpm ops:admin-reset-2fa
-Uso: pnpm ops:admin-reset-2fa <e-mail da conta do painel> "<quem faz — motivo>"
-(saída: 2)
-
-$ pnpm ops:admin-reset-2fa ninguem@exemplo.com Ensaio (Arquiteto) — log do comando
-Usuário não encontrado(a)
-(saída: 1)
-
-
-# 2ª revisão do PR #72 (N-1): comandos de desativar/reativar conta pelo servidor — banco _test vazio depois dos testes (a desativação de verdade está nos testes de banco)
-
-$ pnpm ops:admin-deactivate
-Uso: pnpm ops:admin-deactivate <e-mail da conta do painel> "<quem faz — motivo>"
-(saída: 2)
-
-$ pnpm ops:admin-reactivate ninguem@exemplo.com
-Uso: pnpm ops:admin-reactivate <e-mail da conta do painel> "<quem faz — motivo>"
-(saída: 2)
-
-$ pnpm ops:admin-deactivate ninguem@exemplo.com Ensaio (Arquiteto) — log do comando
-Usuário não encontrado(a)
-(saída: 1)
-
-$ pnpm ops:security-audit --limite 500
---limite precisa ser um número de 1 a 200 (ex.: 20).
-(saída: 2)
-
-$ pnpm ops:security-audit --dese 2026-10-15
-Opção desconhecida ou sem valor: --dese (use --horas, --desde, --ate, --limite).
-(saída: 2)
-

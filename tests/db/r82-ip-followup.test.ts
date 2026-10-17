@@ -60,7 +60,12 @@ describe("R-82 (1) — contexto do login do painel (ligação do R-57)", () => {
     const action = code(readFileSync(path.resolve("src/app/(admin)/admin/actions.ts"), "utf8"));
     expect(action).toMatch(/beginAdminLogin\(\s*\{[^}]*\}\s*,\s*adminLoginContext\(\s*await headers\(\)\s*\)\s*,/);
     const begin = code(readFileSync(path.resolve("src/modules/auth/admin-login.service.ts"), "utf8"));
-    expect(begin).toMatch(/export async function beginAdminLogin\(raw: unknown, ctx: LoginCtx[^)]*\)[^{]*\{\s*const r = await loginWithCredentials\(\s*raw\s*,\s*ctx\s*\)/);
+    // 3ª revisão do #72: o N-2 lê a hora da troca de senha ANTES da conferência — a chamada deixou de ser a 1ª linha; o que importa é
+    // o contexto chegar INTACTO, dentro da própria função
+    const body = begin.slice(begin.indexOf("export async function beginAdminLogin(raw: unknown, ctx: LoginCtx"), begin.indexOf("export async function completeAdminLogin"));
+    expect(body).toMatch(/^export async function beginAdminLogin\(raw: unknown, ctx: LoginCtx/);
+    expect(body).toMatch(/const r = await loginWithCredentials\(\s*raw\s*,\s*ctx\s*\)/);
+    expect(body).not.toMatch(/\bctx\s*=[^=>]/);                               // ninguém reescreve o contexto no caminho
     for (const src of [action, begin, code(readFileSync(path.resolve("src/lib/auth.ts"), "utf8"))])
       expect(src).not.toMatch(/resolveClientIp|rateLimitIpKey/);              // nada montado à mão
   });

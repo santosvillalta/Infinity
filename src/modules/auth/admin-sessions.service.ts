@@ -57,6 +57,8 @@ export async function consumeLoginTicket(ticket: unknown, now = new Date()): Pro
     UPDATE admin_sessions SET activated_at = ${now}, ticket_hash = NULL, ticket_expires_at = NULL, last_seen_at = ${now}
     WHERE ticket_hash = ${sha256(ticket)} AND activated_at IS NULL AND revoked_at IS NULL AND ticket_expires_at > ${now}
       AND created_at >= COALESCE((SELECT password_changed_at FROM users WHERE users.id = admin_sessions.user_id), '-infinity'::timestamptz)
+      -- 3ª revisão do #72 (B-1): bilhete de conta inativa não ativa (nem se ela for reativada antes de o bilhete vencer)
+      AND EXISTS (SELECT 1 FROM users WHERE users.id = admin_sessions.user_id AND users.is_active)
     RETURNING id::text, user_id::text`;
   const r = rows[0];
   return r ? { userId: r.user_id, sessionId: r.id } : null;
@@ -136,17 +138,23 @@ export async function revokeOwnSession(user: Pick<SessionUser, "id">, sessionId:
 export async function revokeAllAdminSessions(p: { by: string; actor?: Pick<SessionUser, "id"> }, now = new Date()): Promise<number> {
   const by = (p.by ?? "").trim();
   if (by.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — alerta de aparelho novo\").", "by");
-  return db.$transaction(async (tx) => {
-    // revisão do #72 (M-4/N-2/N-3): uma BARREIRA — 1º os logins no meio (desafio do código aberto), depois as sessões (um login que
-    // já tinha pegado o desafio termina antes e a sessão dele cai aqui), depois os aparelhos NEUTRALIZADOS (o cookie antigo deixa de
-    // valer; linhas e vínculos ficam para a revisão): a próxima entrada de qualquer um (inclusive do invasor) é aparelho novo
-    const challenges = (await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } })).count;
-    const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
-    const devices = await tx.$executeRaw`UPDATE admin_devices SET token_hash = 'neutralizado:' || id::text WHERE token_hash NOT LIKE 'neutralizado:%'`;
-    await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
-      after: { count: n, challenges, devices, by: by.slice(0, 120) } }, tx);
-    return n;
-  }, { timeout: 20_000, maxWait: 10_000 });
+  return db.$transaction((tx) => revokeAllAdminSessionsInTx(tx, { by, actor: p.actor }, now), { timeout: 20_000, maxWait: 10_000 });
+}
+
+/**
+ * O "Encerrar todas" dentro da transação de quem chama (3ª revisão do #72, A-1: `ops:admin-restore-owner` faz tudo numa transação
+ * só). Devolve quantas sessões encerrou; a auditoria `auth.sessions.revoked_all` vai na mesma transação.
+ */
+export async function revokeAllAdminSessionsInTx(tx: Tx, p: { by: string; actor?: Pick<SessionUser, "id"> }, now: Date): Promise<number> {
+  // revisão do #72 (M-4/N-2/N-3): uma BARREIRA — 1º os logins no meio (desafio do código aberto), depois as sessões (um login que
+  // já tinha pegado o desafio termina antes e a sessão dele cai aqui), depois os aparelhos NEUTRALIZADOS (o cookie antigo deixa de
+  // valer; linhas e vínculos ficam para a revisão): a próxima entrada de qualquer um (inclusive do invasor) é aparelho novo
+  const challenges = (await tx.adminLoginChallenge.updateMany({ where: { consumedAt: null }, data: { consumedAt: now } })).count;
+  const n = (await tx.adminSession.updateMany({ where: { revokedAt: null }, data: { revokedAt: now, revokeReason: "all_sessions" } })).count;
+  const devices = await tx.$executeRaw`UPDATE admin_devices SET token_hash = 'neutralizado:' || id::text WHERE token_hash NOT LIKE 'neutralizado:%'`;
+  await audit({ actorType: p.actor ? "user" : "system", actorId: p.actor?.id ?? null, action: "auth.sessions.revoked_all", entityType: "admin_session", entityId: null,
+    after: { count: n, challenges, devices, by: p.by.trim().slice(0, 120) } }, tx);
+  return n;
 }
 
 /** Pelo painel: só administrador (`users.write`); encerra também a sessão de quem clicou (todos entram de novo). */

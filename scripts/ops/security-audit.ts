@@ -4,9 +4,11 @@
  *   pnpm ops:security-audit                 (últimas 24 horas)
  *   pnpm ops:security-audit --horas 72
  *   pnpm ops:security-audit --desde 2026-10-15 [--ate 2026-10-16]
- *   … [--limite 20]                         (últimas ocorrências por grupo; padrão 10)
- * Mostra contagens por ação (entradas no painel, contas/2FA/sessões, dinheiro, preços/cupons/frete/orçamentos, loja/integrações)
- * e as últimas ocorrências de cada grupo; nunca segredo, código, token ou hash.
+ *   … [--limite 20]                         (últimas ocorrências de CADA ação; padrão 5)
+ *   … [--acao user.created]                 (só uma ação; padrão 50 ocorrências)
+ * Mostra contagens por ação (entradas no painel, tentativas erradas, contas/2FA/sessões, dinheiro, anomalias de pagamento,
+ * preços/cupons/frete/orçamentos, catálogo/pedidos/conversas, loja/integrações) e as últimas ocorrências de cada ação, com a conta-alvo
+ * nas ações de conta; nunca segredo, código, token ou hash.
  */
 import { db } from "@/lib/db";
 import { formatSecurityAudit, parseAuditPeriod, securityAuditSummary } from "@/modules/ops/security-audit";

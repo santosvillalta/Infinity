@@ -19,7 +19,7 @@ import { requirePermission, type SessionUser } from "./rbac";
 import { accountKey } from "./auth.service";
 import { formatSecretForHumans, generateTotpSecret, matchTotp, otpauthUri } from "./totp";
 import { generateRecoveryCodes, lockUntilAfterFailure, looksLikeTotpCode, normalizeRecoveryCode } from "./admin-security-rules";
-import { markStepUp, revokeSession, revokeUserSessions } from "./admin-sessions.service";
+import { markStepUp, revokeAllAdminSessionsInTx, revokeSession, revokeUserSessions } from "./admin-sessions.service";
 import { hashPassword } from "@/lib/password";
 import { generateTemporaryPassword } from "@/modules/users/users.service";
 
@@ -254,7 +254,8 @@ export async function regenerateRecoveryCodes(user: Pick<SessionUser, "id">, now
 }
 
 // ---------------------------------------------------------------- redefinição (administrador) e break-glass
-async function clearMfa(tx: Tx, userId: string, now: Date) {
+/** Apaga segredo, códigos e bloqueio do 2FA e encerra as sessões da pessoa (redefinição, break-glass e `ops:admin-restore-owner`). */
+export async function clearMfa(tx: Tx, userId: string, now: Date) {
   await tx.user.update({ where: { id: userId }, data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null, totpPendingSecret: null, totpPendingAt: null, mfaFailedCount: 0, mfaLockedUntil: null } });
   await tx.adminRecoveryCode.deleteMany({ where: { userId } });
   await revokeUserSessions(userId, "mfa_reset", { tx, now });
@@ -294,6 +295,49 @@ export async function breakGlassResetMfa(email: string, by: string, now = new Da
       after: { by: who.slice(0, 120), passwordReset: true } }, tx);
   }, TX_OPTS);
   return { temporaryPassword };
+}
+
+/**
+ * 3ª revisão do PR #72 (A-1) — `pnpm ops:admin-restore-owner <e-mail> "<quem — motivo>"`: devolve a loja ao dono quando o invasor o
+ * desativou ou rebaixou, numa transação SÓ, com as linhas travadas (sem janela entre comandos):
+ *  1. desativa TODOS os outros administradores ativos (só administrador mexe em usuários: ninguém redefine a senha do dono no meio);
+ *  2. restaura o dono: ativo, papel de administrador, senha provisória nova (devolvida UMA vez; troca obrigatória), 2FA zerado;
+ *  3. encerra todas as sessões do painel, recusa os logins no meio e neutraliza os aparelhos (o "Encerrar todas").
+ * Auditado como sistema (`auth.owner_restored`, com quem fez, quem foi desativado e o que o dono tinha antes; nunca a senha).
+ * Depois, o dono reativa pela tela os administradores legítimos com senha provisória e 2FA novos.
+ */
+export async function serverRestoreOwner(email: string, by: string, now = new Date()): Promise<{ email: string; temporaryPassword: string; deactivated: string[]; sessions: number }> {
+  const who = (by ?? "").trim();
+  if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta tomada\").", "by");
+  const owner = await db.user.findUnique({ where: { email: accountKey(email) }, select: { id: true, email: true, isActive: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
+  if (!owner) throw new NotFoundError("Usuário");
+  const adminRole = await db.role.findUniqueOrThrow({ where: { code: "admin" }, select: { id: true } });
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);   // argon2 fora da transação
+  const r = await db.$transaction(async (tx) => {
+    // trava os administradores ativos e o dono (ordem por id: dois comandos ao mesmo tempo esperam um pelo outro)
+    const others = await tx.$queryRaw<{ id: string; email: string }[]>`
+      SELECT u.id::text, u.email FROM users u
+       WHERE u.id <> ${owner.id}::uuid AND u.is_active
+         AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.code = 'admin')
+       ORDER BY u.id FOR UPDATE OF u`;
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${owner.id}::uuid FOR UPDATE`;
+    for (const o of others) {
+      await tx.user.update({ where: { id: o.id }, data: { isActive: false } });
+      await revokeUserSessions(o.id, "deactivated", { tx, now });
+      await audit({ actorType: "system", action: "user.deactivated", entityType: "user", entityId: o.id, before: { isActive: true },
+        after: { isActive: false, by: who.slice(0, 120), via: "servidor", reason: "restore_owner" } }, tx);
+    }
+    await clearMfa(tx, owner.id, now);
+    await tx.user.update({ where: { id: owner.id }, data: { isActive: true, passwordHash, mustChangePassword: true, passwordChangedAt: now } });
+    await tx.userRole.createMany({ data: [{ userId: owner.id, roleId: adminRole.id }], skipDuplicates: true });
+    const sessions = await revokeAllAdminSessionsInTx(tx, { by: who }, now);
+    await audit({ actorType: "system", action: "auth.owner_restored", entityType: "user", entityId: owner.id,
+      before: { isActive: owner.isActive, roles: owner.roles.map((x) => x.role.code), mfa: !!owner.totpEnabledAt },
+      after: { by: who.slice(0, 120), via: "servidor", deactivated: others.map((o) => o.email), sessions } }, tx);
+    return { deactivated: others.map((o) => o.email), sessions };
+  }, TX_OPTS);
+  return { email: owner.email, temporaryPassword, ...r };
 }
 
 /** Situação do 2FA para as telas (Segurança, Usuários). */

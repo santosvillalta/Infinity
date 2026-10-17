@@ -128,22 +128,40 @@ export async function setUserActive(actor: SessionUser, userId: string, active: 
 /**
  * B3 — 2ª revisão do PR #72 (N-1): desativar ou reativar uma conta do painel PELO SERVIDOR (`pnpm ops:admin-deactivate` /
  * `ops:admin-reactivate`), quando o invasor criou um administrador ou desativou o dono. Auditado como sistema, com quem fez.
- * Desativar encerra as sessões e os logins no meio da pessoa; não desativa o ÚLTIMO administrador ativo (reative o dono antes).
+ * Desativar encerra as sessões e os logins no meio da pessoa. 3ª revisão (A-1): no SERVIDOR, desativa também o último
+ * administrador ativo — é a saída de recuperação (a conta do invasor não se protege atrás da trava); `activeAdminsLeft` = 0 → o
+ * comando manda rodar `ops:admin-restore-owner`. Na TELA a trava continua (ninguém se tranca fora pelo painel).
  */
 export async function serverSetUserActive(email: string, active: boolean, by: string, now = new Date()) {
   const who = (by ?? "").trim();
   if (who.length < 3) throw new ValidationError("Informe quem está fazendo e por quê (ex.: \"Eduardo — conta desconhecida\").", "by");
-  const target = await db.user.findUnique({ where: { email: accountKey(String(email ?? "")) }, include: { roles: { include: { role: true } } } });
+  const target = await db.user.findUnique({ where: { email: accountKey(String(email ?? "")) }, select: { id: true, email: true, isActive: true } });
   if (!target) throw new NotFoundError("Usuário");
-  if (!active && target.roles.some((r) => r.role.code === "admin") && (await activeAdminCount(target.id)) === 0)
-    throw new ConflictError("Este é o último administrador ativo e não pode ser desativado. Reative o dono antes.", "isActive");
-  await db.$transaction(async (tx) => {
+  const activeAdminsLeft = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${target.id}::uuid FOR UPDATE`;
     await tx.user.update({ where: { id: target.id }, data: { isActive: active } });
     if (!active) await revokeUserSessions(target.id, "deactivated", { tx, now });
     await audit({ actorType: "system", action: active ? "user.activated" : "user.deactivated", entityType: "user", entityId: target.id,
       before: { isActive: target.isActive }, after: { isActive: active, by: who.slice(0, 120), via: "servidor" } }, tx);
+    return tx.user.count({ where: { isActive: true, roles: { some: { role: { code: "admin" } } } } });
   });
-  return { email: target.email, active };
+  return { email: target.email, active, activeAdminsLeft };
+}
+
+/**
+ * 3ª revisão do PR #72 (M-1): a lista de contas do painel PELO SERVIDOR (`pnpm ops:admin-list-users`), para achar a conta que o
+ * invasor criou, promoveu ou desativou. Só LEITURA: e-mail, nome, papéis, ativo, 2FA, criado em, último acesso e quem criou (da
+ * auditoria `user.created`). Nunca hash, segredo ou código.
+ */
+export async function serverListUsers() {
+  const users = await db.user.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+    select: { id: true, name: true, email: true, isActive: true, createdAt: true, lastLoginAt: true, totpEnabledAt: true, roles: { select: { role: { select: { code: true } } } } } });
+  const created = await db.auditLog.findMany({ where: { action: "user.created", entityType: "user", entityId: { in: users.map((u) => u.id) } }, select: { entityId: true, actorId: true } });
+  const actorIds = [...new Set(created.map((c) => c.actorId).filter((x): x is string => !!x))];
+  const actors = new Map((await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, email: true } })).map((a) => [a.id, a.email]));
+  const creator = new Map(created.map((c) => [c.entityId, c.actorId ? actors.get(c.actorId) ?? null : null]));
+  return users.map((u) => ({ email: u.email, name: u.name, roles: u.roles.map((r) => r.role.code).sort(), isActive: u.isActive, mfaEnabled: !!u.totpEnabledAt,
+    createdAt: u.createdAt, lastLoginAt: u.lastLoginAt, createdBy: creator.get(u.id) ?? null }));
 }
 
 /** Gera nova senha provisória. Mostrada uma vez; a anterior deixa de funcionar imediatamente. */

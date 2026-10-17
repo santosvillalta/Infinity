@@ -27,7 +27,7 @@ const { resetAdminLoginLimitsForTests } = await import("@/modules/auth/auth.serv
 const { beginAdminLogin, completeAdminLogin } = await import("@/modules/auth/admin-login.service");
 const { consumeLoginTicket, resolveAdminSession } = await import("@/modules/auth/admin-sessions.service");
 const { loadSessionUser } = await import("@/modules/auth/session-user");
-const { confirmMfaEnrollment, startMfaEnrollment } = await import("@/modules/auth/admin-mfa.service");
+const { confirmMfaEnrollment, startMfaEnrollment, serverRestoreOwner } = await import("@/modules/auth/admin-mfa.service");
 const { totpCode, totpStep } = await import("@/modules/auth/totp");
 const Users = await import("@/modules/users/users.service");
 const Audit = await import("@/modules/ops/security-audit");
@@ -80,7 +80,7 @@ afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 describe("A-1 — dono desativado e rebaixado: só comandos de servidor devolvem a loja", () => {
   it("ops:admin-restore-owner: R desativado (não entra, sessão caiu), dono ativo e administrador com senha provisória e 2FA zerado — numa transação", async () => {
     const { dono, r } = await takenOver();
-    const out = await ops.serverRestoreOwner(dono.email, "Eduardo (dono) — conta tomada") as { temporaryPassword: string; deactivated: string[] };
+    const out = await serverRestoreOwner(dono.email, "Eduardo (dono) — conta tomada");
     expect(out.deactivated).toContain(r.email);
     const d = await db.user.findUniqueOrThrow({ where: { id: dono.id }, include: { roles: { include: { role: true } } } });
     expect(d.isActive).toBe(true);
@@ -105,7 +105,7 @@ describe("A-1 — dono desativado e rebaixado: só comandos de servidor devolvem
     const { dono, r, rSession } = await takenOver();
     const rUser = (await loadSessionUser(r.id))!;
     const visto = (await Users.resetUserPassword(rUser, dono.id)).temporaryPassword;   // R conhece esta senha provisória
-    const out = await ops.serverRestoreOwner(dono.email, "Eduardo (dono) — conta tomada") as { temporaryPassword: string };
+    const out = await serverRestoreOwner(dono.email, "Eduardo (dono) — conta tomada");
     resetAdminLoginLimitsForTests(null, dono.email);
     expect(await beginAdminLogin({ email: dono.email, password: visto }, ctx, null)).toMatchObject({ kind: "error" });
     expect(await sessionOf(dono.email, out.temporaryPassword)).toBeTruthy();

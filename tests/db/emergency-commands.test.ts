@@ -120,7 +120,7 @@ describe("resumo da auditoria de segurança", () => {
     // revisão do #72 (M-2): grupo novo de preços, cupons, frete e orçamentos
     // 2ª revisão do #72 (M-3/M-2): grupos de tentativas erradas e de anomalias de pagamento
     expect(s.groups.map((g) => g.title)).toEqual(["Entradas no painel", "Tentativas erradas (login, código e recuperação)", "Contas, 2FA e sessões", "Dinheiro",
-      "Anomalias de pagamento", "Preços, cupons, frete e orçamentos", "Loja e integrações"]);
+      "Anomalias de pagamento", "Preços, cupons, frete e orçamentos", "Catálogo, pedidos e conversas com clientes", "Loja e integrações"]);   // 3ª revisão (B-6): grupo novo
   });
 
   it("últimas ocorrências: mais recentes primeiro, com limite POR GRUPO (revisão do #72, M-3); quem agiu, IP confiável e o e-mail digitado", async () => {

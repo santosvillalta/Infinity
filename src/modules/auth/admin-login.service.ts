@@ -66,7 +66,8 @@ export async function beginAdminLogin(raw: unknown, ctx: LoginCtx, deviceToken?:
     const expiresAt = new Date(now.getTime() + C.challenge.minutes * 60_000);
     const created = await db.$transaction(async (tx) => {
       const row = await lockUserRow(tx, r.user.id);
-      if (!row || !sameVersion(row.password_changed_at, seen)) return false;
+      // 3ª revisão do #72 (B-1): conta desativada no meio do login também não ganha desafio
+      if (!row || !row.is_active || !sameVersion(row.password_changed_at, seen)) return false;
       await tx.adminLoginChallenge.create({ data: { userId: r.user.id, tokenHash: sha256(challengeToken), expiresAt, createdAt: now } });
       return true;
     });
@@ -76,7 +77,8 @@ export async function beginAdminLogin(raw: unknown, ctx: LoginCtx, deviceToken?:
   }
   const out = await db.$transaction(async (tx) => {
     const row = await lockUserRow(tx, r.user.id);
-    if (!row || !sameVersion(row.password_changed_at, seen)) return null;                     // N-2: a senha mudou no meio
+    // N-2: a senha mudou no meio; 3ª revisão do #72 (B-1): a conta foi desativada no meio (a sessão pendente não pode reviver na reativação)
+    if (!row || !row.is_active || !sameVersion(row.password_changed_at, seen)) return null;
     return finishLogin(tx, r.user.id, { mfa: false, method: "password", ctx, deviceToken, now });
   });
   if (!out) return { kind: "error", reason: "invalid" };

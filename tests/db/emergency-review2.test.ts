@@ -81,14 +81,16 @@ describe("N-1 — desfazer o acesso que o invasor criou, pelo servidor", () => {
     expect(JSON.stringify(a.after)).toContain("Eduardo (dono)");
   });
 
-  it("dono desativado pelo intruso: reativado pelo servidor; 'quem — motivo' obrigatório; não desativa o último administrador ativo", async () => {
+  // 3ª revisão do #72 (A-1): no SERVIDOR desativa também o último administrador ativo (a trava protegia a conta do invasor) — o
+  // comando avisa (activeAdminsLeft = 0) e o caminho do dono é `ops:admin-restore-owner` (emergency-review3.test.ts)
+  it("dono desativado pelo intruso: reativado pelo servidor; 'quem — motivo' obrigatório; o último administrador ativo também é desativado, com aviso", async () => {
     const dono = await staff("admin");
     await db.user.update({ where: { id: dono.id }, data: { isActive: false } });
     await serverSetUserActive(dono.email, true, "Eduardo (dono) — fui desativado");
     expect((await db.user.findUniqueOrThrow({ where: { id: dono.id } })).isActive).toBe(true);
     await expect(serverSetUserActive(dono.email, false, "")).rejects.toThrow(/quem/i);
     await db.user.updateMany({ where: { id: { not: dono.id }, roles: { some: { role: { code: "admin" } } } }, data: { isActive: false } });
-    await expect(serverSetUserActive(dono.email, false, "Teste — último")).rejects.toThrow(/último administrador/i);
+    expect(await serverSetUserActive(dono.email, false, "Teste — último")).toMatchObject({ active: false, activeAdminsLeft: 0 });
     await db.user.updateMany({ where: { roles: { some: { role: { code: "admin" } } } }, data: { isActive: true } });
   });
 });

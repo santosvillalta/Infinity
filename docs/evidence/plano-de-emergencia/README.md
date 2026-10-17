@@ -33,3 +33,14 @@ para o B3. Enquanto o N-2 do #69 não estiver no main, o plano mantém o comando
 | `revisao2-before.log` | `tests/db/emergency-review2.test.ts`: 9 de 10 falham pelo motivo certo. N-1: não há comando de servidor para desativar ou reativar uma conta. N-2: a senha antiga conferida antes da troca ainda vira desafio ou sessão válidos depois dela. N-3: os aparelhos são apagados e a auditoria não traz contagens. Também falham M-3, M-2, N-10 e N-4. O teste da server action (M-7) já passava: faltava o teste. |
 | `revisao2-after.log` | Depois: os 10 passam. Passam também o `emergency-review` (11) e o `emergency-commands` (7, com os grupos novos). As suítes de sessão, 2FA (com as duas revisões do #69), troca de senha e operações não regridem. Typecheck, lint dos arquivos alterados e unidade sem erros. |
 | `comandos.log` (seção nova no fim) | `ops:admin-deactivate` e `ops:admin-reactivate` rodados de verdade: o uso e o usuário inexistente. Também o resumo recusando `--limite 500` e a opção errada `--dese`. A desativação de verdade (sessões caindo, auditoria "sistema (por: …)", último administrador protegido) está nos testes de banco. |
+
+## 3ª revisão do PR #72 (17/10; delta `fbcf176..d87e134`, comentário 6228434075)
+
+O #69 com a 3ª revisão (`e5ea0c8`, recuperação por HMAC e `main` 7ba1b34) foi incorporado primeiro (`365832a`). Depois vieram o
+desenho (§10 do plano) e os testes **antes** (`44f7623`) e a correção.
+
+| Arquivo | O que mostra |
+|---|---|
+| `revisao3-before.log` | `tests/db/emergency-review3.test.ts`: 10 falham pelo motivo certo — não existe `ops:admin-restore-owner` (A-1: o dono desativado e rebaixado não volta sem SQL; a senha que o invasor viu continuaria valendo), o servidor não desativa o último administrador (a conta do invasor), não há lista de usuários nem conta-alvo no resumo (M-1), o resumo por grupo enterra "aparelho novo" e bloqueio e não há `--acao` (M-4), a sessão nascida na desativação revive (B-1), invisíveis da categoria Cf passam (B-5) e ações do #62 e de catálogo ficam fora (B-6). Os 3 do M-3 são cobertura das defesas do N-2 (passam antes e depois). |
+| `revisao3-after.log` | Depois: os 13 passam; `emergency-review2` (o servidor agora desativa o último administrador, com aviso), `emergency-review`, `emergency-commands` (grupo novo), o `r82-ip-followup` que derrubou o CI de `d87e134` e as suítes de 2FA, sessão, troca de senha e operações não regridem. Unidade 691/691. |
+| `comandos.log` (refeito) | Os comandos rodados de verdade num banco `_test` descartável, com o cenário do A-1 (invasor administrador, dono rebaixado e desativado): `ops:admin-list-users`, `ops:admin-restore-owner` (o invasor sai desativado, o dono volta administrador), `ops:admin-deactivate` no último administrador (desativa e avisa), o resumo com a conta-alvo e `--acao`, e as recusas de opção. A senha provisória foi omitida. |
