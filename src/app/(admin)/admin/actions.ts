@@ -8,6 +8,7 @@ import { adminLoginContext } from "@/lib/client-ip";
 import { adminSecurity as C } from "@config/admin-security";
 import { beginAdminLogin, completeAdminLogin, type Landing } from "@/modules/auth/admin-login.service";
 import { revokeSession } from "@/modules/auth/admin-sessions.service";
+import { loginCodeErrorText } from "@/modules/auth/admin-security-rules";
 
 export type LoginState = { error?: string; expired?: boolean };
 
@@ -62,8 +63,7 @@ export async function verifyLoginCodeAction(_prev: LoginState, formData: FormDat
     return { error: `Muitos códigos errados seguidos. Por segurança, o código fica bloqueado${ate ? ` até ${ate}` : " por alguns minutos"}. Fica registrado para o dono; se perdeu o celular, use um código de recuperação.`, expired: true };
   }
   const left = r.attemptsLeft ?? 0;
-  return { error: `Código incorreto. Confira os 6 dígitos do aplicativo (e se a hora do celular está automática).${left > 0 ? ` ${left === 1 ? "Resta 1 tentativa" : `Restam ${left} tentativas`}.` : ""}`,
-    expired: left === 0 };
+  return { error: loginCodeErrorText(String(formData.get("code") ?? ""), left), expired: left === 0 };
 }
 
 /** Sair: encerra a sessão NO SERVIDOR (B1 — R-125) e apaga o cookie do Auth.js. */

@@ -401,7 +401,8 @@ model AdminDevice {
   @@map("admin_devices")
 }
 
-/// B1 — códigos de recuperação (uso único). Só o hash argon2: não dependem da APP_ENCRYPTION_KEY (servem quando ela é trocada).
+/// B1 — códigos de recuperação (uso único). Só o HMAC-SHA256 com o AUTH_SECRET (3ª revisão do #69, R3-1): não dependem da
+/// APP_ENCRYPTION_KEY (servem quando ela é trocada); girar o AUTH_SECRET os invalida (plano de emergência §3.4).
 model AdminRecoveryCode {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid

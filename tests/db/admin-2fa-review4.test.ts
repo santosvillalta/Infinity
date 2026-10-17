@@ -111,9 +111,12 @@ describe("M-1 — perdi o celular: o código de recuperação leva até o celula
     const p = await withMfa("admin");
     const u = await login(p.email, () => p.recoveryCodes[0]);
     session.user = u;
-    const urls = await Promise.all([0, 1].map(async () => { const before = session.redirects.length; await run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1] }))); return session.redirects.slice(before); }));
-    expect(session.redirects.filter((x) => x === "/admin/seguranca/ativar")).toHaveLength(1);
-    expect(urls.flat()).toHaveLength(2);
+    const before = session.redirects.length;
+    await Promise.all([0, 1].map(() => run(S.startMfaChangeAction(form({ stepUpCode: p.recoveryCodes[1] })))));
+    const got = session.redirects.slice(before);
+    expect(got).toHaveLength(2);
+    expect(got.filter((x) => x === "/admin/seguranca/ativar")).toHaveLength(1);
+    expect(erro(got.find((x) => x !== "/admin/seguranca/ativar")!)).toMatch(/recuperação/i);
     expect(await unused(p.id)).toBe(8);
   });
 

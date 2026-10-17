@@ -38,7 +38,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
               <p className="mt-1 text-sm text-ad-muted">Gera um QR code novo para o celular novo. O antigo vale até você confirmar.</p>
               <form action={startMfaChangeAction} className="mt-3 grid gap-2">
                 <ImpactPanel action="access.mfa_change" compact />
-                <StepUpField stepUp={su} id="su-trocar" always />
+                <StepUpField stepUp={su} id="su-trocar" always recovery />
                 <Button type="submit" variant="secondary" size="sm" className="justify-self-start">Trocar de celular</Button>
               </form>
             </Card>

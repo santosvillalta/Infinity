@@ -51,6 +51,16 @@ export function normalizeRecoveryCode(input: string): string | null {
   return /^[a-z2-7]{10}$/.test(s) ? s : null;
 }
 export const looksLikeTotpCode = (input: string) => /^\d{6}$/.test(input.replace(/\s/g, ""));
+/** Tem a forma de um código de RECUPERAÇÃO (e não a dos 6 dígitos do aplicativo). */
+export const looksLikeRecoveryCode = (input: string) => !looksLikeTotpCode(input) && normalizeRecoveryCode(input) !== null;
+
+/** Mensagem do 2º passo do login para código errado (4ª revisão do #69, B4-4): recuperação errada não manda conferir os 6 dígitos. */
+export function loginCodeErrorText(typed: string, attemptsLeft: number): string {
+  const base = looksLikeRecoveryCode(typed)
+    ? "Código de recuperação incorreto ou já usado. Confira as letras e os números (cada código vale uma vez só)."
+    : "Código incorreto. Confira os 6 dígitos do aplicativo (e se a hora do celular está automática).";
+  return attemptsLeft > 0 ? `${base} ${attemptsLeft === 1 ? "Resta 1 tentativa" : `Restam ${attemptsLeft} tentativas`}.` : base;
+}
 
 /**
  * Permissões de AÇÃO CRÍTICA (revisão do #69, P-1): as das chaves `stepUp` do catálogo — derivado, nunca uma lista solta.

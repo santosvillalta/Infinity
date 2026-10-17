@@ -38,7 +38,7 @@ describe("reautenticação nas ações críticas", () => {
       "access.deactivate", "access.mfa_change", "access.mfa_reset", "access.password_reset", "access.reactivate", "access.recovery_regenerate", "access.roles", "access.user_create",
       "bundle.change", "cancellation.refund", "category.change", "customer.unlock_codes",   // 2ª revisão do #69, N-3: kit e categoria
       "price.advanced", "price.set", "price.tiers",                                          // revisão do #69, P-2
-      "product.category",                                                                    // N-3: categoria de produto publicado
+      "product.category",                                                                    // N-3; 3ª revisão (R3-4): em qualquer situação do produto
       "promotion.publish", "promotion.resume", "promotion.update_live",
       "quote.convert", "quote.edit_sent", "quote.send", "quote.send_offline",                // P-2; N-3: orçamento já enviado
       "refund.confirm_manual", "refund.execute", "refund.return",

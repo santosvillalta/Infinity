@@ -21,7 +21,7 @@
 | Cookie de dispositivo assinado (OWASP) contra DoS de bloqueio (R-34) | Não existe | POST-LAUNCH (antes, se houver ataque sustentado); não usar IP como identidade |
 | WebAuthn/passkeys + 2ª chave reserva | Não existe | POST-LAUNCH (preferido ao TOTP como fator principal) |
 | TOTP | **B1**: RFC 6238 sem dependência nova, anti-repetição, bloqueio progressivo no banco | feito |
-| Recovery codes offline | **B1**: 10 códigos de uso único (argon2) | feito |
+| Recovery codes offline | **B1**: 10 códigos de uso único (HMAC-SHA256 com o `AUTH_SECRET`; R-02 §13) | feito |
 | Break-glass | **B1**: `pnpm ops:admin-reset-2fa` (acesso ao banco, auditado); procedimento completo no plano de emergência (B3) | feito (script); B3 documenta |
 | Step-up auth (papéis, estorno alto, config de pagamento) | **B1**: reautenticação (código de novo, vale 5 min) em estorno, promoção, Empresa/WhatsApp, liberar códigos, usuários e papéis — `stepUp` em `config/admin-actions.ts` | feito |
 
