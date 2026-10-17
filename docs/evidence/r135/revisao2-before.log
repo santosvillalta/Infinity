@@ -1,0 +1,77 @@
+# 2ª revisão do PR #78 (B-1n) — ANTES, em 9957902: esvaziar a composição NÃO espera a trava do kit (o teste prova pelo pid que não esperou) e a mensagem de kit sem composição traz caminho de documento interno
+=== tests/db/r135-kit-reservation.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r135-kit-reservation.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Seu orçamento 1 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pedido 1 recebido
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças
+[e-mail:dev] para=r135.1@exemplo.com assunto=Pagamento do pedido 1 aprovado
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > sem peça suficiente: recusado, sem pedido
+[e-mail:dev] para=r135.2@exemplo.com assunto=Seu orçamento 2 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — orçamento com kit de estoque pelas peças > kit sem composição: recusado com a mensagem do site (composição do kit não confirmada)
+[e-mail:dev] para=r135.3@exemplo.com assunto=Seu orçamento 3 está pronto
+
+stdout | tests/db/r135-kit-reservation.test.ts > R-135 — a reserva das peças trava as peças (corrida determinística) > orçamento: a mesma corrida na conversão → recusada; nunca acima do estoque
+[e-mail:dev] para=r135.5@exemplo.com assunto=Seu orçamento 4 está pronto
+
+ ❯ tests/db/r135-kit-reservation.test.ts (10 tests | 2 failed) 5406ms
+   ✓ R-135 — orçamento com kit de estoque pelas peças > vira pedido, reserva as PEÇAS (não o kit) e o pagamento baixa as peças 497ms
+   ✓ revisão do PR #78 — composição, conferência agregada e vender sem estoque > kit + a MESMA peça avulsa: cada item cabe sozinho, a soma não → recusado pela conferência agregada; sem pedido 510ms
+   × revisão do PR #78 (2ª) — B-1n: toda gravação da composição espera a trava do kit > esvaziar a composição (remover a última peça) ESPERA a trava do kit que a compra segura 123ms
+     → a compra não esperou a trava da transação de apoio (terminou com ok=true) — a corrida não foi exercitada
+   × revisão do PR #78 (2ª) — B-1n: toda gravação da composição espera a trava do kit > kit sem composição na reserva: a mensagem não traz caminho de documento interno (pode chegar ao cliente) 16ms
+     → expected 'Kit sem composição confirmada — não é…' to match /composição do kit não confirmada/i
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/r135-kit-reservation.test.ts > revisão do PR #78 (2ª) — B-1n: toda gravação da composição espera a trava do kit > esvaziar a composição (remover a última peça) ESPERA a trava do kit que a compra segura
+Error: a compra não esperou a trava da transação de apoio (terminou com ok=true) — a corrida não foi exercitada
+ ❯ segurando tests/db/r135-kit-reservation.test.ts:82:22
+     80|   release(); await holder;
+     81|   const r = await c;
+     82|   if (!waited) throw new Error(`a compra não esperou a trava da transa…
+       |                      ^
+     83|   return r;
+     84| }
+ ❯ tests/db/r135-kit-reservation.test.ts:215:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/db/r135-kit-reservation.test.ts > revisão do PR #78 (2ª) — B-1n: toda gravação da composição espera a trava do kit > kit sem composição na reserva: a mensagem não traz caminho de documento interno (pode chegar ao cliente)
+AssertionError: expected 'Kit sem composição confirmada — não é…' to match /composição do kit não confirmada/i
+
+- Expected: 
+/composição do kit não confirmada/i
+
++ Received: 
+"Kit sem composição confirmada — não é possível reservar estoque (ver docs/01-negocio-e-dados/05-DADOS-PENDENTES.md B5–B7)"
+
+ ❯ tests/db/r135-kit-reservation.test.ts:223:24
+    221|   it("kit sem composição na reserva: a mensagem não traz caminho de do…
+    222|     const e = await db.$transaction((tx) => physicalNeeds(tx, [{ produ…
+    223|     expect(e?.message).toMatch(/composição do kit não confirmada/i);
+       |                        ^
+    224|     expect(e?.message).not.toMatch(/docs\//);
+    225|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+   Start at  06:50:35
+   Duration  9.71s (transform 885ms, setup 32ms, collect 3.85s, tests 5.41s, environment 0ms, prepare 190ms)
+
+=== exit 1 tests/db/r135-kit-reservation.test.ts
+=== DONE

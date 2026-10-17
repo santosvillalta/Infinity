@@ -20,6 +20,11 @@ START_HERE).
   no mesmo banco ao mesmo tempo: isso gera falhas falsas.
 - Rode **só as suítes afetadas**. A suíte completa é do CI. Com o Docker cheio, os testes de concorrência estouram o prazo; o
   CI usa `pnpm exec vitest run --testTimeout=30000 --hookTimeout=60000`.
+- **Parar uma rodada em segundo plano não para o laço.** No Windows, encerrar a tarefa pode deixar vivo o `bash` do laço (e o
+  `vitest` do arquivo atual), que segue para os próximos arquivos e faz `truncateAll` no mesmo banco no meio da rodada nova —
+  falha falsa ("não encontrado", chave estrangeira violada no seed). Depois de parar, confira com
+  `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*<seu worktree>*' }`, pare só os PIDs do seu worktree e
+  encerre as conexões presas do seu banco (`pg_terminate_backend` filtrando pelo nome dele) antes de rodar de novo.
 
 ## 2. Git e caminhos
 
