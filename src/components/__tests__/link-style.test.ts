@@ -95,13 +95,13 @@ const ehBotao = (t: string) => /(^|[\s"'`])st-btn/.test(t);
 const antigos = todas.filter((t) => ANTIGO.test(t.texto) && !/ui-link/.test(t.texto) && !ehBotao(t.texto));
 
 /**
- * Arquivos que PRs abertos (#64, #69, #70, #72, #71) ou o Financeiro/Custos (Arquiteto) tocam em paralelo: mantêm o padrão antigo
+ * Arquivos que PRs abertos (#64, #70, #72, #71; o #69 já entrou e foi migrado) ou o Financeiro/Custos (Arquiteto) tocam em paralelo: mantêm o padrão antigo
  * por ora, para não gerar conflito. Cada um migra no PR seguinte, depois de o PR que o toca entrar; a lista só encolhe.
  */
 const EXCECOES = [
   "src/app/(admin)/admin/atendimento/[numero]/page.tsx", "src/app/(admin)/admin/atendimento/page.tsx", "src/app/(admin)/admin/custos/page.tsx",
   "src/app/(admin)/admin/empresa/page.tsx", "src/app/(admin)/admin/financeiro/page.tsx", "src/app/(admin)/admin/frete/page.tsx",
-  "src/app/(admin)/admin/login/page.tsx", "src/app/(admin)/admin/orcamentos/[id]/page.tsx", "src/app/(admin)/admin/pedidos/[id]/page.tsx",
+  "src/app/(admin)/admin/orcamentos/[id]/page.tsx", "src/app/(admin)/admin/pedidos/[id]/page.tsx",
   "src/app/(admin)/admin/politicas/page.tsx", "src/app/(admin)/admin/pos-venda/[id]/page.tsx", "src/app/(admin)/admin/precos/[offerId]/page.tsx",
   "src/app/(admin)/admin/produtos/[id]/page.tsx", "src/app/(admin)/admin/promocoes/[id]/page.tsx",
 ];

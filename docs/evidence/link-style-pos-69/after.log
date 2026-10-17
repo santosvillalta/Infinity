@@ -1,0 +1,31 @@
+== DEPOIS: os 4 links migrados para ui-link e login/page.tsx fora de EXCECOES (13 arquivos restam) ==
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > existe a classe .ui-link: sublinhado SEMPRE visível (a cor sozinha não distingue o link), espessura e distância definidas
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > a cor é o tom principal de texto de cada área (painel: --ad-ink; loja: --st-ink), nunca azul avulso
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — as regras > o foco continua visível: o anel de 2 px de cada área existe e .ui-link nunca o esconde
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel claro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de f…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > painel escuro: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de …
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja clara: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de foc…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > loja escura: o texto do link tem ≥ 4,5:1 (WCAG 1.4.3) sobre TODOS os fundos onde ele aparece, e o anel de fo…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — contraste AA calculado com as cores do CSS (claro e escuro, painel e loja) > a faixa escura da loja (st-band, grafite nos dois temas, texto claro): o link dentro dela usa o texto da fai…
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > a migração aconteceu: mais de cem links de texto usam ui-link
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > nenhum link de texto fora das exceções usa o padrão antigo (sublinhado avulso, sublinhado só no hover, azul 'sky')
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > cada exceção ainda tem o padrão antigo (lista velha falha: quem migrar um arquivo o tira da lista)
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > dentro de um ui-link não há outro estilo por cima (sublinhado, azul ou cor de texto avulsos): o estilo é um só
+ ✓ src/components/__tests__/link-style.test.ts > estilo único de link — varredura de todos os <Link> e <a> do projeto > os botões em forma de link (st-btn) não levam sublinhado de link (são botões)
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > 2FA ativo e confirmação recente: o campo aparece mesmo assim, marcado como opcional
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > janela vencida: o campo aparece marcado como obrigatório
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > sem 2FA ativo: sem campo, com o caminho para ativar
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > versão compacta (linha de tabela): o mesmo campo, com rótulo acessível
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > 4ª revisão do #69 (M-1): trocar de celular e gerar códigos aceitam um código de RECUPERAÇÃO — o campo deixa digitar e diz isso
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > campo do código (P-8) > 5ª revisão do #69 (A-2/A-6): com recuperação, a SENHA vai junto no mesmo formulário e o rótulo diz os dois códigos
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > atualização automática não mantém a sessão viva (P-6) > a parada por inatividade vale SÓ no painel; na conta do cliente a atualização continua (2ª revisão do #69, N-13)
+ ✓ src/components/admin/__tests__/step-up-field.test.ts > atualização automática não mantém a sessão viva (P-6) > para depois de N minutos sem tecla/toque/clique; N fica abaixo da sessão parada do painel
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > cada grupo é uma <ul> ligada ao nome do grupo por aria-labelledby
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o nome do grupo continua no DOM com o menu recolhido (só para leitor de tela), e o divisor visual separa os grupos
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > a lateral e a gaveta não repetem ids: o prefixo vem de quem desenha (lateral / gaveta)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > o item ativo mantém aria-current, o nome do item existe recolhido e a descrição é só informação extra (title)
+ ✓ src/components/admin/__tests__/shell-menu.test.ts > menu do painel — grupos como listas nomeadas > os atalhos do celular (início, pedidos, conversas, produtos, estoque) e a gaveta continuam como estavam
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
