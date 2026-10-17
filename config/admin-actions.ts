@@ -279,7 +279,7 @@ export const ADMIN_ACTIONS = {
   "store.policy": { label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // alertas de segurança por e-mail ao dono (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
-  "store.security_alerts": { label: "E-mail para alertas de segurança", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; vazio volta a usar o e-mail de avisos de venda.",
+  "store.security_alerts": { label: "E-mail para alertas de segurança", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o e-mail anterior. Vazio volta a usar o e-mail de avisos de venda, mas só dá para esvaziar se ele estiver preenchido.",
     customer: "Nada muda para o cliente.", operation: "Os alertas de login errado, login novo, estorno alto pedido pelo painel (o feito direto no Mercado Pago ainda não alerta), dinheiro em dúvida, papéis e usuários, 2FA e dados da empresa passam a ir para este e-mail (vazio: para o e-mail de avisos de venda; esvaziar o único destino é recusado). A troca do destino avisa também o e-mail que recebia antes.",
     money: "Nenhum.", permission: "settings.write", risk: "Confira o destino: quem recebe os alertas vê quem entrou, quando e de onde (mascarado). Se os dois e-mails ficarem vazios, nenhum alerta sai." },
   // ------------------------------------------------------------------ acesso (users.service)
