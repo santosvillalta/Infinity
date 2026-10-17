@@ -125,12 +125,15 @@ async function readUpTo(fh: FileHandle, len: number): Promise<Buffer> {
 }
 
 /**
- * Cifra em FLUXO (revisão M-6): o que é escrito vai para o `.ibk` bloco a bloco; nada fica em claro no disco. Um bloco só é cifrado
- * quando já existe o byte seguinte (para saber se é o último); `close()` cifra o resto como o último bloco.
+ * Cifra em FLUXO (revisão M-6): o que é escrito vai para o `.ibk` bloco a bloco; o que passa por aqui nunca fica em claro no disco. Um
+ * bloco só é cifrado quando já existe o byte seguinte (para saber se é o último); `close()` cifra o resto como o último bloco.
+ * 2ª conferência N-5: escrever, fechar e desistir passam por uma FILA — duas escritas ao mesmo tempo (sem `await` entre elas) nunca
+ * cifram dois blocos com o mesmo contador (nonce repetido no AES-GCM quebraria a cifra). Depois de um erro, nada mais é escrito.
  */
 export class EncryptWriter {
   private pending: Buffer[] = []; private pendingLen = 0; private counter = BigInt(0);
   private readonly sha: Hash = createHash("sha256"); private readonly md5: Hash = createHash("md5"); private bytes = 0;
+  private queue: Promise<unknown> = Promise.resolve(); private state: "open" | "closed" | "failed" = "open";
   private constructor(private readonly fout: FileHandle, private readonly outPath: string, private readonly key: Buffer, private readonly header: Buffer, private readonly chunk: number) {}
 
   static async open(outPath: string, publicKey: string, opts: { chunkSize?: number } = {}) {
@@ -151,21 +154,39 @@ export class EncryptWriter {
     await this.out(Buffer.concat([c.update(plain), c.final(), c.getAuthTag()]));
     this.counter += BigInt(1);
   }
-  async write(b: Buffer) {
-    if (!b.length) return;
-    this.pending.push(b); this.pendingLen += b.length;
-    if (this.pendingLen <= this.chunk) return;
-    let all = Buffer.concat(this.pending);
-    while (all.length > this.chunk) { await this.seal(all.subarray(0, this.chunk), false); all = all.subarray(this.chunk); }
-    this.pending = [all]; this.pendingLen = all.length;
+  private enqueue<T>(op: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(() => {
+      if (this.state !== "open") throw new Error(`a cifra do backup já foi ${this.state === "closed" ? "fechada" : "interrompida por um erro"}`);
+      return op();
+    });
+    this.queue = run.catch(() => { if (this.state === "open") this.state = "failed"; });
+    return run;
   }
-  async close(): Promise<{ bytes: number; sha256: string; md5: Buffer }> {
-    await this.seal(Buffer.concat(this.pending), true); this.pending = []; this.pendingLen = 0;
-    await this.fout.close();
-    return { bytes: this.bytes, sha256: this.sha.digest("hex"), md5: this.md5.digest() };
+  write(b: Buffer): Promise<void> {
+    if (!b.length) return Promise.resolve();
+    const copy = Buffer.from(b);   // quem chama pode reaproveitar o buffer antes da vez dele na fila
+    return this.enqueue(async () => {
+      this.pending.push(copy); this.pendingLen += copy.length;
+      if (this.pendingLen <= this.chunk) return;
+      let all = Buffer.concat(this.pending);
+      while (all.length > this.chunk) { await this.seal(all.subarray(0, this.chunk), false); all = all.subarray(this.chunk); }
+      this.pending = [all]; this.pendingLen = all.length;
+    });
   }
-  /** Desiste: fecha e apaga o arquivo parcial. */
-  async abort() { await this.fout.close().catch(() => undefined); await unlink(this.outPath).catch(() => undefined); }
+  close(): Promise<{ bytes: number; sha256: string; md5: Buffer }> {
+    return this.enqueue(async () => {
+      await this.seal(Buffer.concat(this.pending), true); this.pending = []; this.pendingLen = 0;
+      await this.fout.close();
+      this.state = "closed";
+      return { bytes: this.bytes, sha256: this.sha.digest("hex"), md5: this.md5.digest() };
+    });
+  }
+  /** Desiste: espera o que está na fila, fecha e apaga o arquivo parcial. */
+  async abort() {
+    await this.queue.catch(() => undefined);
+    this.state = "closed";
+    await this.fout.close().catch(() => undefined); await unlink(this.outPath).catch(() => undefined);
+  }
 }
 
 /** Cifra `inPath` em `outPath` para a chave pública do dono. Devolve tamanho, SHA-256 e MD5 do arquivo cifrado (o que vai para fora). */

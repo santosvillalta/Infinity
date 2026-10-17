@@ -173,10 +173,14 @@ com a **sua chave** e manda para um **cofre fora do servidor**. O servidor conse
 com o **arquivo da chave** e a **senha**. Assim, quem invadir o servidor não lê as cópias.
 
 **O que o cofre precisa ter (senão as cópias não aguentam um invasor).** Quem invadir o servidor também vê a senha de acesso ao cofre.
-Para ele não conseguir **apagar nem trocar** as cópias, o cofre tem de ter, ligados pelo técnico no painel do provedor:
-- **versionamento** (cada cópia guarda as versões anteriores);
-- **bloqueio de objeto** com retenção de pelo menos **30 dias** (nem o dono da conta apaga antes do prazo);
-- uma senha de acesso do servidor que **só grava** — sem permissão de apagar nem de trocar versões.
+Para ele não conseguir **apagar** as cópias boas, o cofre tem de ter, ligados pelo técnico no painel do provedor:
+- **versionamento** (se alguém gravar por cima de uma cópia, a anterior continua guardada como **versão anterior**);
+- **bloqueio de objeto** com retenção de pelo menos **30 dias**, no modo **"compliance"** (nem o dono da conta apaga antes do prazo; no
+  modo "governance" a conta principal ainda apaga);
+- uma senha de acesso do servidor **sem permissão de apagar versões nem de mudar as regras do cofre**.
+
+Atenção: **gravar**, essa senha sempre consegue. Um invasor pode gravar uma cópia falsa **por cima** de uma boa — com o versionamento, a
+boa continua lá como versão anterior, e o teste de restauração abaixo ensina a escolhê-la.
 
 O técnico confere isso e anota no servidor (`BACKUP_PROTECTION_DECLARED_AT` e `…_BY`); sem essa anotação, a prontidão bloqueia.
 
@@ -204,20 +208,31 @@ sem cópia, cópia sem os arquivos, ou a chave pública do servidor trocada sem 
 pedido é sinal de invasão.
 
 **A cada 3 meses: o teste de restauração (com o técnico, no computador DELE ou no seu — nunca no servidor; cerca de 30 minutos).**
-1. Baixe do cofre a cópia mais recente (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.
-2. O técnico cria no computador dele um **banco de teste novo** com um usuário **comum** (não o administrador do banco) — o comando
-   recusa restaurar com o administrador, porque uma cópia forjada poderia mandar comandos para o computador.
+1. Pegue a cópia mais recente do cofre (o arquivo que termina em `.ibk`) e anote a data em que o provedor diz que ela foi gravada.
+   **A loja nunca grava duas vezes o mesmo nome**: se a cópia tiver **mais de uma versão**, alguém gravou por cima — use a versão
+   **mais antiga** (a original) e avise o técnico. Pelo comando (`--objeto <nome>`), ele mostra as versões e **recusa** seguir até o
+   técnico escolher uma com `--versao <id>`; baixando pelo painel do provedor, confira lá a lista de versões e baixe a anterior.
+2. O técnico cria no computador dele um **banco de teste novo** com um usuário **comum** (não o administrador do banco, e sem nenhum
+   vínculo de administrador ou de "executar programas do servidor") — o comando recusa restaurar com esses, porque uma cópia forjada
+   poderia mandar comandos para o computador.
 3. Ele roda `pnpm ops:backup-restore`; **você digita a senha** da chave. Antes de restaurar, a tela mostra a **data** da cópia e um
-   código comprido (o SHA-256): confira se a data bate com a do provedor e digite **SIM**.
-4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida, sem segredo). O técnico roda, **no
-   servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o recibo for de uma cópia que a própria loja gravou. Depois
-   anota a data no servidor (`BACKUP_RESTORE_PROVEN_AT`).
+   código comprido (o SHA-256): confira se a data bate com a do provedor e digite **SIM**. Para desistir, aperte **Ctrl+C**: a
+   restauração é cancelada e o que foi aberto é apagado (se a luz cair no meio, a próxima restauração apaga as sobras).
+4. Aparecendo **"Restauração CONFERIDA"**, a tela mostra um **recibo** (uma linha comprida). Ele não abre nenhuma cópia: só prova que
+   esta cópia foi aberta com a sua chave. O técnico roda, **no servidor**, `pnpm ops:backup-proof <recibo>`: o servidor só aceita se o
+   recibo for de uma cópia que a própria loja gravou **e** trouxer a marca que só existe dentro dela. Depois anota a data no servidor
+   (`BACKUP_RESTORE_PROVEN_AT`).
 5. **Apague** o banco e a pasta de teste no computador do técnico — eles têm dados de clientes.
 6. Por que a cada 3 meses: prova que a cópia abre **e** que você ainda tem a chave e a senha. Sem esse teste, a prontidão volta a
    bloquear o lançamento.
 
+**Trocar a chave** (perdeu um pendrive, desconfia que alguém viu a senha, ou a cada poucos anos). Com o técnico: gere um par **novo**
+(passo 3 acima), troque no servidor a `BACKUP_PUBLIC_KEY` pela nova, espere o backup da madrugada e faça o teste de restauração com a
+chave nova (a prontidão fica vermelha até isso). **Guarde a chave ANTIGA e a senha dela** enquanto existirem cópias antigas que você
+possa querer abrir (até 12 meses): cada cópia só abre com a chave da época em que foi feita.
+
 **Se o pior acontecer (servidor perdido).** O técnico sobe um servidor novo, restaura a última cópia num banco **novo** com a sua chave e
-a sua senha e só depois aponta a loja para ele; a loja volta com tudo até a madrugada anterior (o que entrou depois, como uma compra
+a sua senha — conferindo as versões como no teste (passo 1) — e só depois aponta a loja para ele; a loja volta com tudo até a madrugada anterior (o que entrou depois, como uma compra
 feita de manhã, precisa ser conferido no Mercado Pago). Ele precisa também dos **segredos do servidor** (o arquivo `.env.production`),
 que **não** vão na cópia, de propósito: ficam no cofre de senhas do provedor e na sua cópia guardada. Se algum cliente tinha pedido
 para apagar os dados dele depois da data da cópia, refaça esse pedido (a cópia ainda tinha os dados).

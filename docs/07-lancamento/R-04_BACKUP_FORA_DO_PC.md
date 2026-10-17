@@ -272,3 +272,8 @@ retenção parada. Pasta `infinity-backup-notas` do técnico no temporário → 
 versão abrem, mas **não servem de prova** (sem marca) — ainda não existe backup real. A auditoria `backup.offsite.succeeded` ganha
 `rows` e `proofHash`; o recibo ganha `proof`. Porta do destino: `get` aceita versão e há `versions` (opcional). **Rollback:** reverter os
 commits; sem migration; recibos novos não valem em código antigo (precisaria refazer o teste).
+
+**Achado no ensaio dos comandos (depois da 1ª versão do código, antes do commit).** `--objeto … --versao <id>` num destino sem versões (a
+pasta) era **ignorado** e a restauração seguia com a versão atual; com a lista de versões negada pelo provedor, idem. A lógica saiu do
+script para `fetchBackupObject` (`restore-source.ts`): a versão pedida vale sempre (destino sem versões recusa; sem a lista, vai direto ao
+provedor, com aviso). Os testes que reproduzem falharam antes do conserto (`revisao2-before.log`, fim do arquivo).

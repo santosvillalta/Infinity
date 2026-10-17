@@ -124,3 +124,36 @@ describe("N-4 / N-10 — a pergunta do SIM", () => {
     }
   });
 });
+
+describe("N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos)", () => {
+  const KEY = "infinity/2026/10/infinity-20261017T060000Z-abcd1234.ibk";
+  type Fetch = (d: unknown, object: string, version: string | undefined, out: string) => Promise<string[]>;
+  const fake = (o: { versions?: () => Promise<unknown[]> }) => {
+    const gets: unknown[] = [];
+    return { gets, d: { id: "s3", ...(o.versions ? { versions: o.versions } : {}), list: async () => [], put: async () => undefined, delete: async () => undefined,
+      get: async (_k: string, out: string, opts?: unknown) => { gets.push(opts ?? {}); writeFileSync(out, "cifrado"); } } };
+  };
+  it("--versao num destino SEM versões (pasta, Drive) → recusa; nunca baixa a atual calado", async () => {
+    const m = await load("../restore-source");
+    const fetch = m.fetchBackupObject as Fetch;
+    const { DirBackupDestination } = await import("@/integrations/backup/dir/dir-backup-destination");
+    const root = path.join(dir, "dest-n1"); mkdirSync(path.join(root, "infinity", "2026", "10"), { recursive: true });
+    writeFileSync(path.join(root, ...KEY.split("/")), "cifrado");
+    const out = path.join(dir, "n1-dir.ibk");
+    await expect(fetch(new DirBackupDestination(root), KEY, "v1", out)).rejects.toThrow(/vers/i);
+    expect(existsSync(out)).toBe(false);
+  });
+  it("listar versões falhou (sem permissão) mas o técnico pediu uma versão → baixa ESSA versão, com aviso", async () => {
+    const m = await load("../restore-source");
+    const f = fake({ versions: async () => { throw new Error("AccessDenied"); } });
+    const notes = await (m.fetchBackupObject as Fetch)(f.d, KEY, "v1", path.join(dir, "n1-a.ibk"));
+    expect(f.gets).toEqual([{ versionId: "v1" }]);
+    expect(notes.join("\n")).toMatch(/não consegui listar/i);
+  });
+  it("duas versões e nenhuma pedida → recusa sem baixar", async () => {
+    const m = await load("../restore-source");
+    const f = fake({ versions: async () => [{ versionId: "v2", writtenAt: new Date("2026-10-17T09:00:00Z"), latest: true }, { versionId: "v1", writtenAt: new Date("2026-10-17T06:04:00Z"), latest: false }] });
+    await expect((m.fetchBackupObject as Fetch)(f.d, KEY, undefined, path.join(dir, "n1-b.ibk"))).rejects.toThrow(/--versao v1/);
+    expect(f.gets).toEqual([]);
+  });
+});

@@ -1,13 +1,16 @@
-# Comandos do backup fora do PC (R-04) — ensaio do fluxo da revisão de f4502d3 (A-1, A-2, M-1..M-7) num banco _test DESCARTÁVEL do
+# Comandos do backup fora do PC (R-04) — ensaio do fluxo das revisões de f4502d3 (A-1, A-2, M-1..M-7) e de e584b78 (N-1..N-11) num banco _test DESCARTÁVEL do
 # container local, com pastas temporárias (<tmp>). Saída literal dos comandos (`pnpm --silent`), na ordem; só a senha GERADA pela
 # ferramenta foi omitida. O pg_dump/pg_restore do ensaio são os do container do Postgres (BACKUP_PG_DOCKER_CONTAINER, só fora de
 # produção); na imagem tools são os do cliente do PostgreSQL 16. Sem terminal: senha da chave por BACKUP_KEY_PASSPHRASE e o "SIM"
 # por BACKUP_RESTORE_CONFIRM=SIM (as duas recusadas/ignoradas em produção; no terminal, a senha é perguntada sem aparecer).
 # Sequência: (1) chave — dentro da pasta do projeto → recusada (A-2); senha gerada (padrão, M-4); senha própria curta → recusada;
 #   senha própria de 16+ → arquivo .chave-backup; não sobrescreve. (2) backup para a pasta-destino ("dir", só ensaio).
-# (3) restauração "no computador do técnico": banco de produção → recusada; papel SUPERUSUÁRIO → recusada (M-1); senha errada →
+# (3) restauração "no computador do técnico": banco de produção → recusada; papel SUPERUSUÁRIO → recusada (M-1); papel comum MEMBRO
+#   de pg_execute_server_program → recusado (N-7); --versao num destino sem versões (a pasta "dir") → recusado (N-1; no S3 o comando
+#   lista as versões e recusa seguir sem --versao quando há mais de uma — testado em destinations-review2/review2); senha errada →
 #   recusada; sem o SIM → cancelada sem tocar em nada; com SIM, num banco NOVO de um papel comum → conferida, com o RECIBO.
-# (4) "no servidor": recibo adulterado (SHA que não é de backup da loja) → recusado; o recibo certo → prova gravada (M-5).
+# (4) "no servidor": recibo adulterado (SHA que não é de backup da loja) → recusado; recibo MONTADO com o que está na auditoria, sem
+#   a marca de dentro do backup → recusado (N-2); o recibo certo → prova gravada (M-5).
 # (5) prontidão (as variáveis do s3/gdrive aqui são de ensaio: a prontidão só lê o ambiente e a auditoria): s3 SEM a declaração de
 #   proteção do destino → BLOQUEADO (A-1); com ela → PRONTO; gdrive → AVISO (não resiste a quem invadir o servidor); em produção, o
 #   destino "dir" é BLOQUEADO (não é fora do servidor); com a chave pública TROCADA → BLOQUEADO (M-2).
@@ -24,7 +27,7 @@ Guarde DUAS cópias do arquivo fora do servidor e fora da pasta do projeto (ex.:
 que NÃO seja a mesma conta dos backups nem o seu e-mail). Sem o arquivo E a senha, nenhum backup abre — nem para você.
 
 Chave PÚBLICA — esta (e só esta) vai para o .env.production do servidor:
-BACKUP_PUBLIC_KEY=infbk1pub:QeHdPsRgSD7fpL_ef4AwzWuCeobc0qlUv3_IY8C3CFA
+BACKUP_PUBLIC_KEY=infbk1pub:XRicaS-sbJFbZhVVZ710kOllGdl6-Z21rHhiN2NVNEs
 (saída: 0)
 
 $ pnpm -s ops:backup-keygen <tmp>/chaves/infinity-backup --senha-propria
@@ -38,7 +41,7 @@ Guarde DUAS cópias do arquivo fora do servidor e fora da pasta do projeto (ex.:
 que NÃO seja a mesma conta dos backups nem o seu e-mail). Sem o arquivo E a senha, nenhum backup abre — nem para você.
 
 Chave PÚBLICA — esta (e só esta) vai para o .env.production do servidor:
-BACKUP_PUBLIC_KEY=infbk1pub:C2rJqZm0b56wi-1wGCi1A_Xx0QsRiIcr9Q-0vhCudEI
+BACKUP_PUBLIC_KEY=infbk1pub:nwPzl5XuP8U3Tl2Yrdv6crlxyCeHRdzQKjMrey2ZeRQ
 (saída: 0)
 
 $ pnpm -s ops:backup-keygen <tmp>/chaves/infinity-backup.chave-backup --senha-propria
@@ -48,63 +51,77 @@ Recusado: esse arquivo já existe (nada foi sobrescrito). Escolha outro nome.
 $ (o arquivo da chave tem a extensão .chave-backup: infinity-backup.chave-backup outra.chave-backup )
 
 $ pnpm -s ops:backup-offsite
-{"at":"2026-10-17T18:48:53.658Z","component":"backup","event":"backup.succeeded","objectKey":"infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk","bytes":354402,"files":3,"deleted":0}
+{"at":"2026-10-17T19:44:26.718Z","component":"backup","event":"backup.succeeded","objectKey":"infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk","bytes":354498,"files":3,"deleted":0}
 (saída: 0)
 
 $ (o destino recebeu: 1 arquivo .ibk; começa com: INFBK1)
 
-$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
 Recusado: o banco alvo é o banco de produção (DATABASE_URL). Restaure num banco NOVO e vazio (TARGET_DATABASE_URL).
 (saída: 1)
 
-$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
 Recusado: o papel do banco alvo é SUPERUSUÁRIO — um backup forjado poderia executar comandos no servidor do banco. Crie um papel comum, dono só do banco novo (Manual, capítulo 10), e use-o no TARGET_DATABASE_URL.
 (saída: 1)
 
-$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+Recusado: o papel do banco alvo é membro de pg_execute_server_program — um backup forjado poderia executar comandos ou mexer em arquivos no servidor do banco. Use um papel comum, sem esses vínculos, dono só do banco novo (Manual, capítulo 10), no TARGET_DATABASE_URL.
+(saída: 1)
+
+$ pnpm -s ops:backup-restore --objeto infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --versao versao-de-ensaio --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+A pasta de destino não guarda versões dos backups — não existe --versao aqui; baixe sem ela
+(saída: 1)
+
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
 Senha errada (ou arquivo da chave danificado): a chave do backup não abriu.
 (saída: 1)
 
-$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
 
-Backup 20261017T184852Z-3dc5c9d1 — feito em 2026-10-17T18:48:52.022Z (última migration: 20261028180000_admin_mfa)
-SHA-256 do arquivo: 783d5d989fde95fa342555bdb1bb52d226403fb230283e3eca0c355c3ee78728
-Impressão da chave: 495732901c539517
+Backup 20261017T194425Z-d51aac4e — feito em 2026-10-17T19:44:25.418Z (última migration: 20261028180000_admin_mfa)
+SHA-256 do arquivo: 9c364e9ca6abab1a0ae3422efcad2bfa4c78fee7ed4cd35e7f8360b8d4610e09
+Impressão da chave: d07d60632c249f88
 87 tabelas, 216 linhas, 3 arquivo(s)
-Confira no painel do provedor a data em que este arquivo foi gravado (deve ser a mesma do nome).
-Um backup que abre não prova que veio da loja: no servidor, a prova só é gravada se este SHA-256 for de um backup da loja.
+Confira no painel do provedor a data em que este arquivo foi gravado (deve ser a mesma do nome) e se o nome tem uma versão só.
+Um backup que abre não prova que veio da loja: no servidor, a prova só é gravada se este backup for um dos que a loja registrou.
 Restauração cancelada antes de começar — nada foi restaurado.
 (saída: 1)
 
-$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
+$ pnpm -s ops:backup-restore --arquivo <tmp>/destino/infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk --chave <tmp>/chaves/infinity-backup.chave-backup --pasta <tmp>/restaurado
 
-Backup 20261017T184852Z-3dc5c9d1 — feito em 2026-10-17T18:48:52.022Z (última migration: 20261028180000_admin_mfa)
-SHA-256 do arquivo: 783d5d989fde95fa342555bdb1bb52d226403fb230283e3eca0c355c3ee78728
-Impressão da chave: 495732901c539517
+Backup 20261017T194425Z-d51aac4e — feito em 2026-10-17T19:44:25.418Z (última migration: 20261028180000_admin_mfa)
+SHA-256 do arquivo: 9c364e9ca6abab1a0ae3422efcad2bfa4c78fee7ed4cd35e7f8360b8d4610e09
+Impressão da chave: d07d60632c249f88
 87 tabelas, 216 linhas, 3 arquivo(s)
-Confira no painel do provedor a data em que este arquivo foi gravado (deve ser a mesma do nome).
-Um backup que abre não prova que veio da loja: no servidor, a prova só é gravada se este SHA-256 for de um backup da loja.
+Confira no painel do provedor a data em que este arquivo foi gravado (deve ser a mesma do nome) e se o nome tem uma versão só.
+Um backup que abre não prova que veio da loja: no servidor, a prova só é gravada se este backup for um dos que a loja registrou.
 
 Restauração CONFERIDA: 87 tabelas, 216 linhas e 3 arquivo(s) iguais aos do backup.
-Agora, NO SERVIDOR, grave a prova com o recibo abaixo (ele não tem segredo):
-pnpm ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTg0ODUyWi0zZGM1YzlkMSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDg6NTIuMDIyWiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiI3ODNkNWQ5ODlmZGU5NWZhMzQyNTU1YmRiMWJiNTJkMjI2NDAzZmIyMzAyODNlM2VjYTBjMzU1YzNlZTc4NzI4Iiwia2V5SWQiOiI0OTU3MzI5MDFjNTM5NTE3IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDk6MTEuNDM4WiJ9
+Agora, NO SERVIDOR, grave a prova com o recibo abaixo (ele não abre nenhum backup; só prova que este foi aberto com a chave):
+pnpm ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTk0NDI1Wi1kNTFhYWM0ZSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6MjUuNDE4WiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiI5YzM2NGU5Y2E2YWJhYjFhMGFlMzQyMmVmY2FkMmJmYTRjNzhmZWU3ZWQ0Y2QzNWU3ZjgzNjBiOGQ0NjEwZTA5Iiwia2V5SWQiOiJkMDdkNjA2MzJjMjQ5Zjg4IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6NDguNDIxWiIsInByb29mIjoiMWE2ZjIwMzc1MGNiM2JmNjMzYjlhOGZiZTFkODE4OTEwMGUwYTQwMjYxOTgzZDA0ZTlkNjY3YTI3ZGJjM2E5ZiJ9
 Depois de conferir, apague o banco e a pasta de teste (eles têm dados de clientes).
 (saída: 0)
 
 $ (arquivos restaurados: private/maintenance/a1/f1.jpg private/orders/o1/nota.pdf uploads/products/p1/img.webp )
 
-$ pnpm -s ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTg0ODUyWi0zZGM1YzlkMSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDg6NTIuMDIyWiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwia2V5SWQiOiI0OTU3MzI5MDFjNTM5NTE3IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDk6MTEuNDM4WiJ9
+$ pnpm -s ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTk0NDI1Wi1kNTFhYWM0ZSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6MjUuNDE4WiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwia2V5SWQiOiJkMDdkNjA2MzJjMjQ5Zjg4IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6NDguNDIxWiIsInByb29mIjoiMWE2ZjIwMzc1MGNiM2JmNjMzYjlhOGZiZTFkODE4OTEwMGUwYTQwMjYxOTgzZDA0ZTlkNjY3YTI3ZGJjM2E5ZiJ9
 Recusado: este recibo não corresponde a nenhum backup gravado por esta loja (SHA-256 desconhecido) — um backup que abre não prova que veio da loja.
 (saída: 1)
 
-$ pnpm -s ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTg0ODUyWi0zZGM1YzlkMSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDg6NTIuMDIyWiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiI3ODNkNWQ5ODlmZGU5NWZhMzQyNTU1YmRiMWJiNTJkMjI2NDAzZmIyMzAyODNlM2VjYTBjMzU1YzNlZTc4NzI4Iiwia2V5SWQiOiI0OTU3MzI5MDFjNTM5NTE3IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTg6NDk6MTEuNDM4WiJ9
-Prova gravada (backup.restore.verified): backup 20261017T184852Z-3dc5c9d1 (infinity/2026/10/infinity-20261017T184852Z-3dc5c9d1.ibk), 87 tabelas, 216 linhas, 3 arquivo(s).
+$ (recibo MONTADO com o que está na auditoria (SHA, keyId e contagens certos), sem a marca de dentro do backup)
+
+$ pnpm -s ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTk0NDI1Wi1kNTFhYWM0ZSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6MjUuNDE4WiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiI5YzM2NGU5Y2E2YWJhYjFhMGFlMzQyMmVmY2FkMmJmYTRjNzhmZWU3ZWQ0Y2QzNWU3ZjgzNjBiOGQ0NjEwZTA5Iiwia2V5SWQiOiJkMDdkNjA2MzJjMjQ5Zjg4IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6NDguNDIxWiJ9
+Recusado: o recibo não traz a marca de dentro do backup — só uma restauração de verdade, com a chave, a obtém. Refaça o teste de restauração e use o recibo que ela mostrar.
+(saída: 1)
+
+$ pnpm -s ops:backup-proof eyJ2IjoxLCJraW5kIjoiaW5maW5pdHktYmFja3VwLXJlc3RvcmUtcmVjZWlwdCIsImJhY2t1cElkIjoiMjAyNjEwMTdUMTk0NDI1Wi1kNTFhYWM0ZSIsImJhY2t1cENyZWF0ZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6MjUuNDE4WiIsImxhc3RNaWdyYXRpb24iOiIyMDI2MTAyODE4MDAwMF9hZG1pbl9tZmEiLCJpYmtTaGEyNTYiOiI5YzM2NGU5Y2E2YWJhYjFhMGFlMzQyMmVmY2FkMmJmYTRjNzhmZWU3ZWQ0Y2QzNWU3ZjgzNjBiOGQ0NjEwZTA5Iiwia2V5SWQiOiJkMDdkNjA2MzJjMjQ5Zjg4IiwidGFibGVzIjo4Nywicm93cyI6MjE2LCJmaWxlcyI6MywidmVyaWZpZWRBdCI6IjIwMjYtMTAtMTdUMTk6NDQ6NDguNDIxWiIsInByb29mIjoiMWE2ZjIwMzc1MGNiM2JmNjMzYjlhOGZiZTFkODE4OTEwMGUwYTQwMjYxOTgzZDA0ZTlkNjY3YTI3ZGJjM2E5ZiJ9
+Prova gravada (backup.restore.verified): backup 20261017T194425Z-d51aac4e (infinity/2026/10/infinity-20261017T194425Z-d51aac4e.ibk), 87 tabelas, 216 linhas, 3 arquivo(s).
 Declare no .env.production: BACKUP_RESTORE_PROVEN_AT=2026-10-17
 (saída: 0)
 
 $ (destino s3 (variáveis de ensaio, sem conexão), SEM a declaração de proteção)
 
-✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_PROTECTION_DECLARED_AT/BY ausente — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o bucket tem VERSIONAMENTO e BLOQUEIO DE OBJETO (retenção ≥ 30 dias) e a credencial do servidor não apaga nem sobrescreve versões (docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md)
+✖ BLOCKED Backup fora do servidor com restauração provada [R-04] — BACKUP_PROTECTION_DECLARED_AT/BY ausente — declare (data AAAA-MM-DD e quem conferiu no painel do provedor) que o bucket tem VERSIONAMENTO e BLOQUEIO DE OBJETO (retenção ≥ 30 dias, modo compliance) e a credencial do servidor não apaga versões nem muda a configuração do bucket (docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md)
 ✔ READY   Backup do dia fora do servidor (banco + arquivos) [R-04] — último backup há 0 h, com 3 arquivo(s); restauração verificada em 2026-10-17 com a chave atual
 
 $ (destino s3, COM a declaração (versionamento + bloqueio de objeto conferidos))

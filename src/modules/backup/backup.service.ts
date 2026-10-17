@@ -1,22 +1,24 @@
 /**
  * BACKUP FORA DO PC (R-04; docs/07-lancamento/R-04_BACKUP_FORA_DO_PC.md §2.1 e §10). Uma execução:
  *  1. trava (`pg_try_advisory_lock`): outra execução em curso → pula, sem registrar falha; com a trava na mão, apaga sobras
- *     `infinity-backup-*` de execuções que morreram (revisão M-6);
+ *     `infinity-backup-*` de execuções que morreram (revisão M-6) — só as com o formato e a marca do próprio processo (N-11);
  *  2. confere o espaço livre ANTES de gravar qualquer coisa: ~2× (banco + arquivos) + a folga mínima (revisão M-6);
  *  3. banco numa FOTO só: transação REPEATABLE READ, `pg_export_snapshot()`, `pg_dump --snapshot` e as contagens de cada tabela
  *     na mesma foto (a restauração confere contra elas);
  *  4. arquivos: anexos privados e, quando locais, as imagens públicas — com SHA-256 de cada um; nome fora do padrão é pulado e
  *     contado, sem derrubar o backup (revisão B-8);
- *  5. pacote com o manifesto no fim, cifrado EM FLUXO com a chave PÚBLICA do dono (nunca fica em claro no disco — revisão M-6) →
- *     destino (porta), que confere a integridade e não grava por cima de um nome existente (revisão A-1);
- *  6. auditoria `backup.offsite.succeeded` (com a impressão da chave, `keyId` — revisão M-2) ou `failed`: sem segredo, sem caminho
- *     do servidor, sem dado de cliente;
+ *  5. pacote com o manifesto no fim, cifrado EM FLUXO com a chave PÚBLICA do dono (o pacote nunca fica em claro no disco — revisão
+ *     M-6; o DUMP do banco fica em claro no temporário até ser cifrado e sai antes do envio — N-3) → destino (porta), que confere a
+ *     integridade e não deixa o app gravar por cima de um nome existente (revisão A-1); erro no meio → a cifra é abortada (N-8);
+ *     o manifesto leva uma MARCA aleatória (N-2): só quem abre o backup com a chave a conhece — é ela que faz o recibo valer;
+ *  6. auditoria `backup.offsite.succeeded` (com a impressão da chave, `keyId` — revisão M-2; o total de linhas e só o HASH da marca —
+ *     N-2) ou `failed`: sem segredo, sem caminho do servidor, sem dado de cliente;
  *  7. retenção só no modo `app`, só depois do sucesso, nunca o mais recente.
  * Temporários sempre apagados no fim.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdtemp, readdir, rm, stat, statfs } from "node:fs/promises";
+import { readdir, rm, stat, statfs } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { audit } from "@/modules/audit/audit.service";
@@ -24,6 +26,7 @@ import { ArchiveWriter, ENTRY, safeEntryName } from "./archive";
 import { EncryptWriter, publicKeyId, publicKeyProblem } from "./crypto";
 import { libpqUrl } from "./db-url";
 import { backupObjectKey, planRetention, type RetentionPolicy } from "./retention";
+import { makeTempDir, sweepTemp } from "./temp-guard";
 import type { BackupDestination } from "./ports/backup-destination";
 import type { DbDumper } from "./ports/db-dumper";
 
@@ -37,6 +40,8 @@ const pg = createRequire(import.meta.url)("pg") as { Client: new (o: { connectio
 
 export type BackupManifest = {
   v: 1; id: string; createdAt: string; lastMigration: string | null;
+  /** N-2: marca aleatória (hex de 32 bytes) que só existe aqui dentro, cifrada; a auditoria guarda só o SHA-256 dela. */
+  proof?: string;
   db: { name: "db.dump"; bytes: number; sha256: string; tables: Record<string, number> };
   files: { roots: string[]; count: number; bytes: number; missing: number; skipped?: number; entries: { name: string; size: number; sha256: string }[] };
 };
@@ -96,8 +101,7 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
     locked = Boolean((await client.query("SELECT pg_try_advisory_lock($1) AS ok", [BACKUP_LOCK_KEY])).rows[0]?.ok);
     if (!locked) return { status: "skipped", reason: "outro backup em curso" };
     // 1) com a trava na mão, nenhuma outra execução está viva: o que sobrou com o prefixo é de execução que morreu
-    for (const n of await readdir(tmpRoot).catch(() => [] as string[]))
-      if (n.startsWith(TMP_PREFIX)) await rm(path.join(tmpRoot, n), { recursive: true, force: true }).catch(() => undefined);
+    await sweepTemp(tmpRoot, TMP_PREFIX);   // N-11: só o formato e a marca do próprio processo
     const id = `${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z-${randomBytes(4).toString("hex")}`;
     let stage = "espaço";
     try {
@@ -110,7 +114,7 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       const need = 2 * (dbBytes + filesBytes) + (o.minFreeBytes ?? 0);
       const free = await (o.freeSpace ?? defaultFreeSpace)(tmpRoot);
       if (free < need) throw new SpaceError(`espaço livre insuficiente para o backup: ${Math.floor(free / 2 ** 20)} MB livres, precisa de ~${Math.ceil(need / 2 ** 20)} MB (banco + arquivos ×2 + folga) — nada foi gravado`);
-      work = await mkdtemp(path.join(tmpRoot, TMP_PREFIX));
+      work = await makeTempDir(tmpRoot, TMP_PREFIX);
 
       // 3) banco + contagens na mesma foto
       stage = "banco";
@@ -133,25 +137,29 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       const ibk = path.join(work, "backup.ibk");
       const enc = await EncryptWriter.open(ibk, o.publicKey);
       let encInfo: { bytes: number; sha256: string; md5: Buffer } | null = null;
-      const w = await ArchiveWriter.toSink({ write: (b) => enc.write(b), close: async () => { encInfo = await enc.close(); } });
-      const dbEntry = await w.addFile(ENTRY.DB, "db.dump", dumpPath);
+      const proof = randomBytes(32);   // N-2: a marca do recibo — só dentro do manifesto cifrado
       const entries: BackupManifest["files"]["entries"] = []; let missing = 0; let skipped = 0; let includesFiles = true;
-      for (const [label, root] of roots) {
-        const list = lists.get(label);
-        if (!list) { if (label === "private") includesFiles = false; continue; }   // pasta dos anexos ausente: o backup sai, mas a prontidão bloqueia
-        for (const { rel } of list) {
-          const name = `${label}/${rel}`;
-          if (!safeEntryName(name)) { skipped++; continue; }   // nome fora do padrão: pulado e contado (B-8)
-          const full = path.join(root, ...rel.split("/"));
-          try { await stat(full); } catch { missing++; continue; }   // apagado entre a listagem e a cópia
-          const r = await w.addFile(ENTRY.FILE, name, full); entries.push({ name, size: r.size, sha256: r.sha256 });
+      let manifest: BackupManifest;
+      try {
+        const w = await ArchiveWriter.toSink({ write: (b) => enc.write(b), close: async () => { encInfo = await enc.close(); } });
+        const dbEntry = await w.addFile(ENTRY.DB, "db.dump", dumpPath);
+        for (const [label, root] of roots) {
+          const list = lists.get(label);
+          if (!list) { if (label === "private") includesFiles = false; continue; }   // pasta dos anexos ausente: o backup sai, mas a prontidão bloqueia
+          for (const { rel } of list) {
+            const name = `${label}/${rel}`;
+            if (!safeEntryName(name)) { skipped++; continue; }   // nome fora do padrão: pulado e contado (B-8)
+            const full = path.join(root, ...rel.split("/"));
+            try { await stat(full); } catch { missing++; continue; }   // apagado entre a listagem e a cópia
+            const r = await w.addFile(ENTRY.FILE, name, full); entries.push({ name, size: r.size, sha256: r.sha256 });
+          }
         }
-      }
-      const manifest: BackupManifest = { v: MANIFEST_VERSION, id, createdAt: now.toISOString(), lastMigration,
-        db: { name: "db.dump", bytes: dbEntry.size, sha256: dbEntry.sha256, tables },
-        files: { roots: roots.map(([l]) => l), count: entries.length, bytes: entries.reduce((s, e) => s + e.size, 0), missing, skipped, entries } };
-      await w.addBuffer(ENTRY.MANIFEST, "manifest.json", Buffer.from(JSON.stringify(manifest)));
-      await w.close();
+        manifest = { v: MANIFEST_VERSION, id, createdAt: now.toISOString(), lastMigration, proof: proof.toString("hex"),
+          db: { name: "db.dump", bytes: dbEntry.size, sha256: dbEntry.sha256, tables },
+          files: { roots: roots.map(([l]) => l), count: entries.length, bytes: entries.reduce((s, e) => s + e.size, 0), missing, skipped, entries } };
+        await w.addBuffer(ENTRY.MANIFEST, "manifest.json", Buffer.from(JSON.stringify(manifest)));
+        await w.close();
+      } catch (e) { if (!encInfo) await enc.abort(); throw e; }   // N-8: fecha o descritor e apaga o parcial antes de limpar o temporário
       const info = encInfo as { bytes: number; sha256: string; md5: Buffer } | null;
       if (!info) throw new Error("a cifra do pacote não terminou");
       await rm(dumpPath, { force: true });   // o dump em claro sai do disco antes do envio
@@ -161,7 +169,8 @@ export async function runOffsiteBackup(o: BackupRunOptions): Promise<BackupRunRe
       await o.destination.put(objectKey, ibk, { bytes: info.bytes, md5: info.md5 });
       await audit({ actorType: "system", action: "backup.offsite.succeeded", entityType: "backup", entityId: objectKey,
         after: { destination: o.destination.id, objectKey, bytes: info.bytes, sha256: info.sha256, keyId, includesFiles, files: entries.length,
-          filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration } });
+          filesBytes: manifest.files.bytes, missing, skipped, tables: Object.keys(tables).length, lastMigration,
+          rows: Object.values(tables).reduce((s, n) => s + n, 0), proofHash: createHash("sha256").update(proof).digest("hex") } });
 
       // 7) retenção — só no modo `app`, só agora (depois do sucesso), nunca o recém-enviado
       let deleted = 0;

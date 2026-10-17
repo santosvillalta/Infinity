@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { copyFile, mkdir, readdir, rename, stat, unlink } from "node:fs/promises";
 import path from "node:path";
-import type { BackupDestination, BackupObject } from "@/modules/backup/ports/backup-destination";
+import { NO_VERSIONS, type BackupDestination, type BackupObject } from "@/modules/backup/ports/backup-destination";
 import { parseBackupKey } from "@/modules/backup/retention";
 
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
@@ -43,6 +43,9 @@ export class DirBackupDestination implements BackupDestination {
     await walk(path.resolve(this.root), "");
     return out;
   }
-  async get(key: string, outPath: string) { await copyFile(this.resolve(key), outPath); }
+  async get(key: string, outPath: string, opts: { versionId?: string } = {}) {
+    if (opts.versionId) throw new Error(NO_VERSIONS("A pasta de destino"));
+    await copyFile(this.resolve(key), outPath);
+  }
   async delete(key: string) { await unlink(this.resolve(key)); }
 }

@@ -1,8 +1,9 @@
 /**
  * R-04 (revisão M-2/M-5) — grava, NO SERVIDOR, a prova do teste de restauração feito no computador do dono:
  *   pnpm ops:backup-proof <recibo que a restauração mostrou>
- * Só grava se o recibo bater com um backup que a própria loja registrou (mesmo SHA-256 do .ibk e mesma impressão de chave), com
- * banco restaurado não vazio e recibo dos últimos 7 dias. Depois, declare BACKUP_RESTORE_PROVEN_AT no .env.production.
+ * Só grava se o recibo bater com um backup que a própria loja registrou (mesmo SHA-256 do .ibk, mesma impressão de chave, mesmas
+ * contagens e a MARCA de dentro do manifesto cifrado — 2ª conferência N-2), com banco restaurado não vazio e recibo dos últimos 7 dias.
+ * Data e contagens gravadas vêm da auditoria. Depois, declare BACKUP_RESTORE_PROVEN_AT no .env.production.
  */
 import { db } from "@/lib/db";
 import { decodeReceipt, recordRestoreProof } from "@/modules/backup/proof.service";

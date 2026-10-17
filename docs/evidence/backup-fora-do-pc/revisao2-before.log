@@ -517,3 +517,73 @@ stdout | tests/db/backup-review.test.ts
 
 === exit 0 tests/db/backup-review.test.ts
 === DONE
+
+# --- Achado no ensaio dos comandos, DEPOIS da 1ª versão da correção (não estava no e584b78): "--objeto ... --versao" num destino sem versões
+# (a pasta) era IGNORADO e a restauração seguia com a versão atual; com a lista de versões negada pelo provedor, idem. A lógica saiu do script
+# para fetchBackupObject (restore-source.ts) e estes 2 testes falharam antes do conserto:
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <local>
+
+stdout | src/modules/backup/__tests__/review2.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ❯ src/modules/backup/__tests__/review2.test.ts (11 tests | 2 failed | 8 skipped) 203ms
+   × N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > --versao num destino SEM versões (pasta, Drive) → recusa; nunca baixa a atual calado 185ms
+     → promise resolved "[ …(2) ]" instead of rejecting
+   × N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > listar versões falhou (sem permissão) mas o técnico pediu uma versão → baixa ESSA versão, com aviso 9ms
+     → expected [ {} ] to deeply equal [ { versionId: 'v1' } ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > --versao num destino SEM versões (pasta, Drive) → recusa; nunca baixa a atual calado
+AssertionError: promise resolved "[ …(2) ]" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+Array [
+  "Gravado pelo provedor em: 2026-10-17T19:42:25.957Z",
+  "ATENÇÃO: a data do NOME e a data de GRAVAÇÃO do provedor diferem em mais de 6 horas — pode ser um backup forjado ou gravado por cima. Confira as versões no painel do provedor antes de seguir.",
+]
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:143:71
+    141|     writeFileSync(path.join(root, ...KEY.split("/")), "cifrado");
+    142|     const out = path.join(dir, "n1-dir.ibk");
+    143|     await expect(fetch(new DirBackupDestination(root), KEY, "v1", out)…
+       |                                                                       ^
+    144|     expect(existsSync(out)).toBe(false);
+    145|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/backup/__tests__/review2.test.ts > N-1 — baixar pelo destino (--objeto) respeitando a versão pedida (achado no ensaio dos comandos) > listar versões falhou (sem permissão) mas o técnico pediu uma versão → baixa ESSA versão, com aviso
+AssertionError: expected [ {} ] to deeply equal [ { versionId: 'v1' } ]
+
+- Expected
++ Received
+
+  Array [
+-   Object {
+-     "versionId": "v1",
+-   },
++   Object {},
+  ]
+
+ ❯ src/modules/backup/__tests__/review2.test.ts:150:20
+    148|     const f = fake({ versions: async () => { throw new Error("AccessDe…
+    149|     const notes = await (m.fetchBackupObject as Fetch)(f.d, KEY, "v1",…
+    150|     expect(f.gets).toEqual([{ versionId: "v1" }]);
+       |                    ^
+    151|     expect(notes.join("\n")).toMatch(/não consegui listar/i);
+    152|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 8 skipped (11)
+   Start at  16:42:25
+   Duration  992ms (transform 181ms, setup 39ms, collect 209ms, tests 203ms, environment 0ms, prepare 217ms)
+

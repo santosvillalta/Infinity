@@ -1,7 +1,7 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { BackupDestination, BackupObject } from "@/modules/backup/ports/backup-destination";
+import { NO_VERSIONS, type BackupDestination, type BackupObject } from "@/modules/backup/ports/backup-destination";
 import { parseBackupKey } from "@/modules/backup/retention";
 
 type Fetch = typeof fetch;
@@ -59,13 +59,16 @@ export class GDriveBackupDestination implements BackupDestination {
     } while (page);
     return out;
   }
+  /** 2ª conferência N-6: com o token do servidor dá para plantar outro arquivo com o mesmo nome — duplicata = recusa, nunca "o 1º". */
   private async idOf(key: string) {
-    const f = (await this.findAll()).find((x) => x.key === key);
-    if (!f) throw new Error("backup não encontrado no Google Drive");
-    return f.id;
+    const all = (await this.findAll()).filter((x) => x.key === key);
+    if (!all.length) throw new Error("backup não encontrado no Google Drive");
+    if (all.length > 1) throw new Error("há mais de um arquivo com o mesmo nome do backup no Google Drive — possível adulteração; confira no Drive (nada foi feito)");
+    return all[0]!.id;
   }
 
   async put(key: string, filePath: string, info: { bytes: number; md5: Buffer }) {
+    if ((await this.findAll()).some((x) => x.key === key)) throw new Error("já existe um backup com esse nome no Google Drive — nada foi enviado");
     const init = await this.call(`${UPLOAD}/files?uploadType=resumable&fields=id,md5Checksum,size`, { method: "POST",
       headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/octet-stream", "X-Upload-Content-Length": String(info.bytes) },
       body: JSON.stringify({ name: key.split("/").pop(), parents: [this.cfg.folderId], appProperties: { infinityKey: key } }) }, "iniciar envio");
@@ -83,7 +86,8 @@ export class GDriveBackupDestination implements BackupDestination {
     return (await this.findAll()).filter((f) => f.key.startsWith(prefix))
       .map((f) => ({ key: f.key, bytes: f.size, createdAt: parseBackupKey(f.key) ?? new Date(f.createdTime), writtenAt: new Date(f.createdTime) }));
   }
-  async get(key: string, outPath: string) {
+  async get(key: string, outPath: string, opts: { versionId?: string } = {}) {
+    if (opts.versionId) throw new Error(NO_VERSIONS("O Google Drive"));
     const r = await this.call(`${API}/files/${encodeURIComponent(await this.idOf(key))}?alt=media`, {}, "baixar");
     if (!r.body) throw new Error("Google Drive não devolveu o conteúdo do backup");
     await pipeline(Readable.fromWeb(r.body as never), createWriteStream(outPath));

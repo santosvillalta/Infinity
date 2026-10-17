@@ -81,11 +81,13 @@ describe("Google Drive", () => {
   }
   const CFG = { clientId: "cliente", clientSecret: "SEGREDO-NAO-PODE-VAZAR", refreshToken: "REFRESH-NAO-PODE-VAZAR", folderId: "pasta_de_teste_123" };
 
+  // um backup NOVO (o KEY já está na pasta simulada; nome repetido é recusado antes do envio — 2ª conferência N-6)
+  const NEW_KEY = "infinity/2026/10/infinity-20261018T060000Z-ef567890.ibk";
   it("envio retomável na pasta, com o nome completo guardado; o MD5 devolvido confere", async () => {
     const f = fakeDrive(); const d = new GDriveBackupDestination(CFG, f.http);
-    await d.put(KEY, file, { bytes: body.length, md5 });
+    await d.put(NEW_KEY, file, { bytes: body.length, md5 });
     const initCall = f.calls.find((c) => c.url.includes("uploadType=resumable"))!;
-    expect(JSON.parse(String(initCall.init.body))).toEqual({ name: "infinity-20261017T060000Z-abcd1234.ibk", parents: ["pasta_de_teste_123"], appProperties: { infinityKey: KEY } });
+    expect(JSON.parse(String(initCall.init.body))).toEqual({ name: "infinity-20261018T060000Z-ef567890.ibk", parents: ["pasta_de_teste_123"], appProperties: { infinityKey: NEW_KEY } });
     expect((initCall.init.headers as Record<string, string>).Authorization).toBe("Bearer tok-1");
     const form = f.calls.find((c) => c.url.startsWith("https://oauth2.googleapis.com/token"))!.init.body as URLSearchParams;
     expect(form.get("grant_type")).toBe("refresh_token");
@@ -93,7 +95,7 @@ describe("Google Drive", () => {
   });
   it("MD5 devolvido diferente → manda o arquivo enviado para a lixeira e falha", async () => {
     const f = fakeDrive({ md5: "0".repeat(32) }); const d = new GDriveBackupDestination(CFG, f.http);
-    await expect(d.put(KEY, file, { bytes: body.length, md5 })).rejects.toThrow(/não confere/);
+    await expect(d.put(NEW_KEY, file, { bytes: body.length, md5 })).rejects.toThrow(/não confere/);
     expect(f.calls.some((c) => c.init.method === "PATCH" && c.url.endsWith("/files/arq-1"))).toBe(true);
   });
   it("autorização recusada → erro claro, sem token nem segredo na mensagem", async () => {

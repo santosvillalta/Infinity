@@ -53,7 +53,8 @@ function proofDateProblem(v: string, now: number, checkAge = true): string | nul
 /**
  * BACKUP_RESTORE (sem banco): destino FORA do servidor configurado, chave PÚBLICA válida, a prova de restauração declarada há no
  * máximo 92 dias e — revisão A-1 — as travas do DESTINO declaradas (`BACKUP_PROTECTION_DECLARED_AT/BY`): no S3, versionamento +
- * bloqueio de objeto e credencial que não apaga nem sobrescreve; no Google Drive, que não tem bloqueio de objeto, o dono ciente — e
+ * bloqueio de objeto (modo compliance) e credencial que não apaga versões nem muda o bucket (gravar versão nova ela sempre consegue —
+ * 2ª conferência N-1: por isso a restauração lista as versões); no Google Drive, que não tem bloqueio de objeto, o dono ciente — e
  * o resultado fica no máximo em AVISO. `dir` em produção é uma pasta do próprio servidor → bloqueado.
  */
 export function backupRestoreCheck(env: Env, now = Date.now()): BackupCheck {
@@ -72,7 +73,7 @@ export function backupRestoreCheck(env: Env, now = Date.now()): BackupCheck {
   const until = new Date(Date.parse(`${proof}T00:00:00Z`) + RESTORE_PROOF_MAX_DAYS * DAY).toISOString().slice(0, 10);
   if (target !== "dir") {
     const what = target === "s3"
-      ? "o bucket tem VERSIONAMENTO e BLOQUEIO DE OBJETO (retenção ≥ 30 dias) e a credencial do servidor não apaga nem sobrescreve versões"
+      ? "o bucket tem VERSIONAMENTO e BLOQUEIO DE OBJETO (retenção ≥ 30 dias, modo compliance) e a credencial do servidor não apaga versões nem muda a configuração do bucket"
       : "o dono sabe que o Google Drive não tem bloqueio de objeto (quem invadir o servidor pode apagar os backups)";
     const at = val(env, "BACKUP_PROTECTION_DECLARED_AT"), by = val(env, "BACKUP_PROTECTION_DECLARED_BY");
     const p = at ? proofDateProblem(at, now, false) : "ausente";
