@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_ACCOUNTS, E2E_STAFF } from "../../scripts/e2e/accounts";
+import { fillStepUp, staffLogin } from "./helpers/staff-login";
 
 /**
  * 26C.3 — estorno com resultado NÃO confirmado (R-03). Gateway de TESTE (PAYMENT_GATEWAY_MODE=fixture): estorno de R$ 0,17
@@ -25,9 +26,7 @@ function watch(page: Page) {
 }
 async function staff(browser: Browser, who: "admin" | "atendimento", viewport = { width: 1280, height: 900 }) {
   const ctx = await browser.newContext({ viewport, locale: "pt-BR" }); const page = await ctx.newPage(); watch(page);
-  await page.goto("/admin/login");
-  await page.getByLabel(/e-mail/i).fill(E2E_STAFF[who].email); await page.getByLabel(/senha/i).fill(E2E_STAFF[who].password);
-  await page.getByRole("button", { name: /entrar/i }).click(); await page.waitForURL(/\/admin(\?.*)?$/, { timeout: 120_000 });
+  await staffLogin(page, E2E_STAFF[who]);                       // B1: senha + código do aplicativo (admin de teste com 2FA)
   return { ctx, page };
 }
 
@@ -42,6 +41,7 @@ test.describe.serial("26C.3 — estorno com resultado não confirmado", () => {
     const antes = await disponivel();
     expect(antes).not.toBe("");
     await page.getByLabel("Valor parcial").fill("0,17");
+    await fillStepUp(page);                                             // B1: estorno pede o código do aplicativo
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Estornar", exact: true }).click();
     await expect(page.getByText(/O Mercado Pago não confirmou o resultado do estorno/)).toBeVisible();

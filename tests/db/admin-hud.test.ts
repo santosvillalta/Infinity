@@ -51,7 +51,7 @@ describe("Etapa 23A — navegação", () => {
     expect(itens.map((i) => i.href)).toContain("/admin/status");
     expect(itens.map((i) => i.href)).not.toContain("/admin/clientes");   // ainda não construída
     expect(itens.map((i) => i.href)).toEqual(expect.arrayContaining(["/admin/usuarios", "/admin/empresa", "/admin/politicas"])); // 23B
-    expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Catálogo", "Operação", "Financeiro", "Inteligência", "Canais", "Administração"]); // 26A.1: "Análise" → "Inteligência"
+    expect(nav.map((g) => g.group)).toEqual(["Início", "Vendas", "Clientes", "Catálogo", "Entregas", "Financeiro", "Loja e empresa", "Equipe e segurança"]); // o menu em 8 grupos (UIUX_MENU_E_LINKS.md)
   });
 
   it("cada papel vê só o que pode: estoque não enxerga financeiro nem canais", () => {
@@ -74,8 +74,9 @@ describe("Etapa 23A — navegação", () => {
     const dir = "src/app/(admin)/admin";
     const rotas = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => `/admin/${d.name}`);
     for (const rota of rotas) {
-      // login é público; trocar-senha exige só identidade (o usuário provisório não tem nenhuma permissão por definição)
-      if (rota === "/admin/login" || rota === "/admin/trocar-senha") continue;
+      // login é público; trocar-senha exige só identidade (o usuário provisório não tem nenhuma permissão por definição);
+      // seguranca (B1 — R-02) também: quem ainda não ativou o 2FA obrigatório fica SEM permissões e precisa chegar à ativação
+      if (rota === "/admin/login" || rota === "/admin/trocar-senha" || rota === "/admin/seguranca") continue;
       expect(permissionForAdminPath(rota), `${rota} sem permissão no mapa de rotas`).toBeTruthy();
       expect(permissionForAdminPath(`${rota}/algum-id`), `${rota}/:id sem permissão`).toBeTruthy();
     }

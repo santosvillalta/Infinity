@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/modules/auth/rbac";
 import { getSuggestions, SUGGESTION_LABEL } from "@/modules/promotions/suggestions";
 import { listCalendar } from "@/modules/promotions/calendar";
+import { stepUpView } from "@/modules/auth/step-up";
 import { PageHeader, BackLink } from "@/components/admin/ui";
 import { PromotionWizard, type WizardInitial } from "@/components/admin/promotion-wizard";
 import { previewPromotionAction, savePromotionAction } from "../actions";
@@ -47,7 +48,7 @@ export default async function NewPromotion({ searchParams }: { searchParams: Pro
     <BackLink href="/admin/promocoes">Central de promoções</BackLink>
     <PageHeader title="Nova promoção" description="Em 5 etapas. Nada muda na loja até você publicar — e a publicação mostra antes o impacto calculado." />
     {note && <p role="status" className="mb-4 rounded-lg border border-ad-line bg-ad-subtle px-3 py-2 text-sm">{note}</p>}
-    <PromotionWizard initial={init} previewAction={previewPromotionAction} saveAction={savePromotionAction}
+    <PromotionWizard stepUp={stepUpView(user)} initial={init} previewAction={previewPromotionAction} saveAction={savePromotionAction}
       products={products.map((p) => ({ id: p.id, label: p.name, sub: `${p.sku}${p.status !== "active" ? " · não publicado" : ""}` }))}
       categories={categories.map((c) => ({ id: c.id, label: c.name }))} />
   </div>);

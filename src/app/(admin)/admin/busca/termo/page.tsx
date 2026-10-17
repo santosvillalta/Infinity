@@ -54,7 +54,7 @@ export default async function SearchTermPage({ searchParams }: { searchParams: P
     {mine.map((i) => { const tr = track.get(attentionIdOf(i));
       return (<InsightCard key={i.id} i={i}>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className="text-slate-500">Acompanhamento:</span><StateBadge state={(tr?.state as AttentionState) ?? null} />
-          {tr && <Link className="underline" href="/admin/atencao">abrir no Centro de Atenção</Link>}</div>
+          {tr && <Link className="ui-link" href="/admin/atencao">abrir no Centro de Atenção</Link>}</div>
         <AiPanel insightId={i.id} stored={stored.get(i.id)} available={aiAvailable()} hidden={{ periodo: f.periodo, back: self }} action={generateSearchAiAction} />
         {tr && canTrack && tr.state !== "ignorado" && <form action={discardAction} className="mt-3 flex flex-wrap items-end gap-2 text-sm">
           <input type="hidden" name="attentionId" value={tr.attentionId} /><input type="hidden" name="version" value={tr.version} /><input type="hidden" name="back" value={self} />
@@ -70,7 +70,7 @@ export default async function SearchTermPage({ searchParams }: { searchParams: P
     <div className="grid gap-4 lg:grid-cols-2">
       <Section title="O que a busca mostra hoje" description="Resultado atual, com o vocabulário vigente.">
         {d.currentResults.length === 0 ? <p className="text-sm text-slate-500">Nenhum produto.</p>
-          : <ol className="ml-5 list-decimal space-y-1 text-sm">{d.currentResults.map((p) => <li key={p.id}><Link className="underline" href={`/p/${p.slug}`}>{p.name}</Link></li>)}</ol>}
+          : <ol className="ml-5 list-decimal space-y-1 text-sm">{d.currentResults.map((p) => <li key={p.id}><Link className="ui-link" href={`/p/${p.slug}`}>{p.name}</Link></li>)}</ol>}
         {d.aliases.length > 0 && <p className="mt-3 text-xs text-slate-500">Vocabulário para este termo: {d.aliases.map((a) => `${a.term} (${ALIAS_KIND_LABEL[a.kind as AliasKind] ?? a.kind}${a.isActive ? "" : ", desativado"})`).join(" · ")}</p>}
       </Section>
       <Section title="Onde clicaram" description="Cliques nesta busca ou na busca seguinte, depois de reformular.">

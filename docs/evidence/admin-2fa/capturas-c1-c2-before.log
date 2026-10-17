@@ -1,0 +1,66 @@
+# Achados C-1/C-2 das capturas (R-02 §14) — ANTES da correção, no e5ea0c8: 2 testes novos falham pelo motivo certo
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | config/__tests__/admin-step-up.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+ ❯ config/__tests__/admin-step-up.test.ts (12 tests | 2 failed) 1782ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 586ms
+   × reautenticação nas ações críticas > POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69) 252ms
+     → formulários de action mista sem o campo do código (e sem exceção escrita): expected [ Array(1) ] to deeply equal []
+   × reautenticação nas ações críticas > orçamento: nenhum aviso de impacto fixa `quote.edit` — enviado mostra `quote.edit_sent` (pede o código) (achado C-2) 3ms
+     → avisos de impacto com `quote.edit` fixo: expected [ Array(1) ] to deeply equal []
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 909ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > POR FORMULÁRIO, actions MISTAS: todo formulário tem o campo do código, salvo exceção com motivo (achado C-1 das capturas do #69)
+AssertionError: formulários de action mista sem o campo do código (e sem exceção escrita): expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "orcamentos/[id]/page.tsx → addItemAction",
++ ]
+
+ ❯ config/__tests__/admin-step-up.test.ts:152:99
+    150|       }
+    151|     }
+    152|     expect(semCampo, "formulários de action mista sem o campo do códig…
+       |                                                                                                   ^
+    153|     for (const x of MIXED_FORM_WITHOUT_FIELD) expect(x.motivo.length, …
+    154|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  config/__tests__/admin-step-up.test.ts > reautenticação nas ações críticas > orçamento: nenhum aviso de impacto fixa `quote.edit` — enviado mostra `quote.edit_sent` (pede o código) (achado C-2)
+AssertionError: avisos de impacto com `quote.edit` fixo: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "{valuesEditable && <div className=\"mb-3\"><ImpactPanel action=\"quote.edit\" compact /></div>}",
++ ]
+
+ ❯ config/__tests__/admin-step-up.test.ts:159:62
+    157|     const page = read(join(ADMIN, "orcamentos", "[id]", "page.tsx"));
+    158|     const fixos = page.split("\n").filter((l) => /<ImpactPanel action=…
+    159|     expect(fixos, "avisos de impacto com `quote.edit` fixo").toEqual([…
+       |                                                              ^
+    160|     expect([...page.matchAll(/q\.status === "sent" \? "quote\.edit_sen…
+    161|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Start at  02:38:40
+   Duration  3.05s (transform 238ms, setup 67ms, collect 392ms, tests 1.78s, environment 0ms, prepare 344ms)
+

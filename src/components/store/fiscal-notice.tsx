@@ -12,7 +12,7 @@ export function FiscalNotice({ whatsappUrl, newTab = false, className = "" }: { 
   return (<p className={`flex items-start gap-2 text-sm text-st-muted ${className}`} data-testid="aviso-nota-fiscal">
     <FileText className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
     <span><span className="font-medium text-st-ink">{fiscalNotice.lead}</span> {fiscalNotice.body} {fiscalNotice.ask}{" "}
-      {whatsappUrl && <><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-st-ink">pelo WhatsApp{away}</a>{" "}ou{" "}</>}
-      <Link href={SUPPORT_PAGE_PATH} {...(newTab ? { target: "_blank", rel: "noopener" } : {})} className="underline underline-offset-4 hover:text-st-ink">na página de Atendimento{newTab && away}</Link>, {fiscalNotice.tail}</span>
+      {whatsappUrl && <><a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="ui-link">pelo WhatsApp{away}</a>{" "}ou{" "}</>}
+      <Link href={SUPPORT_PAGE_PATH} {...(newTab ? { target: "_blank", rel: "noopener" } : {})} className="ui-link">na página de Atendimento{newTab && away}</Link>, {fiscalNotice.tail}</span>
   </p>);
 }

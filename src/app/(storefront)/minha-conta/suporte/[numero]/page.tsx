@@ -45,7 +45,7 @@ export default async function SupportCasePage({ params, searchParams }: { params
       <p className="mb-2 text-center text-xs text-st-muted">Este é um canal de conversa com a equipe Infinity. As respostas chegam aqui e por e-mail.</p>
       {/* M-3 (revisão do PR #62): aviso fixo de segurança, o mesmo do bloco do pedido/orçamento */}
       <p role="note" className="mx-auto mb-4 flex max-w-xl items-start gap-2 rounded-xl border border-st-line bg-st-surface px-3 py-2 text-xs" data-testid="conversa-seguranca"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{STAFF_CONVERSATION_SAFETY_NOTE}</p>
-      {c.hasOlder && <p className="mb-3 text-sm"><Link href={`/minha-conta/suporte/${c.number}?todas=1`} className="underline underline-offset-4">Ver mensagens anteriores</Link></p>}
+      {c.hasOlder && <p className="mb-3 text-sm"><Link href={`/minha-conta/suporte/${c.number}?todas=1`} className="ui-link">Ver mensagens anteriores</Link></p>}
       <SupportThread messages={c.messages} fileHref={(id) => `/minha-conta/suporte/anexos/${id}`} />
     </section>
 

@@ -85,7 +85,7 @@ export function CatalogView({ mode, basePath, state, result, category, demo, sea
         Produtos de exemplo — só em desenvolvimento. Busca e filtros atuam sobre o catálogo real.</p>}
 
       {search?.didYouMean && state.q && <p className="mb-5 rounded-xl bg-st-soft px-4 py-3 text-sm" role="note">
-        Você quis dizer <Link href={catalogHref(basePath, state, { q: search.didYouMean })} className="font-semibold underline underline-offset-4 [overflow-wrap:anywhere]">{search.didYouMean}</Link>?
+        Você quis dizer <Link href={catalogHref(basePath, state, { q: search.didYouMean })} className="ui-link [overflow-wrap:anywhere]">{search.didYouMean}</Link>?
         {total > 0 && <span className="text-st-muted"> Mostrando os resultados para “{state.q}”.</span>}</p>}
 
       {demoItems ? <TileGrid items={demoItems} layout="sidebar" />

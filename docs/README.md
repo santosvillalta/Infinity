@@ -41,6 +41,7 @@
 | | [`UIUX_FOTOS_CONTA_PROXIMA_ACAO.md`](03-funcionalidades/UIUX_FOTOS_CONTA_PROXIMA_ACAO.md) | fotos dos produtos em "Meus pedidos" e próxima ação no topo do pedido do painel | referência |
 | | [`NOTA_FISCAL_SOB_PEDIDO.md`](03-funcionalidades/NOTA_FISCAL_SOB_PEDIDO.md) | aviso "nota fiscal sob pedido" na loja (MEI; sem nota automática) | referência |
 | | [`UIUX_ATALHOS_DATA_PEDIDOS.md`](03-funcionalidades/UIUX_ATALHOS_DATA_PEDIDOS.md) | atalhos de período na lista de pedidos do painel (e paginação que mantém o período): impacto, falhas e rollback | referência |
+| | [`UIUX_MENU_E_LINKS.md`](03-funcionalidades/UIUX_MENU_E_LINKS.md) | menu do painel em 8 grupos (mesmas rotas e permissões) e estilo único de link, com foco visível e contraste AA calculado: impacto, falhas e rollback | referência |
 | | [`PAINEL_IMPACTO_ACOES.md`](03-funcionalidades/PAINEL_IMPACTO_ACOES.md) | painel de impacto em toda ação sensível do painel: fonte única, registro de todas as actions, textos A1–A5, R-117/R-118 | vivo |
 | | [`UIUX_ERRO_FORMULARIO_A_VISTA.md`](03-funcionalidades/UIUX_ERRO_FORMULARIO_A_VISTA.md) | erro ao enviar fica à vista do botão (manutenção e orçamento; bug da demo): impacto, falhas e rollback | referência |
 | | [`EMAILS_IDENTIDADE_VISUAL.md`](03-funcionalidades/EMAILS_IDENTIDADE_VISUAL.md) | identidade da Infinity em TODOS os e-mails (layout único, celular, modo escuro, texto igual): segurança, falhas e rollback | vivo |
@@ -65,6 +66,7 @@
 | | [`R-88_TETO_TENTATIVAS_CODIGO.md`](05-seguranca/R-88_TETO_TENTATIVAS_CODIGO.md) | teto de tentativas erradas de código por e-mail e finalidade (24 h) | referência |
 | | [`R-88_BOTAO_LIBERAR_CODIGOS.md`](05-seguranca/R-88_BOTAO_LIBERAR_CODIGOS.md) | botão "Liberar códigos deste e-mail" no painel (Atendimento): permissão, auditoria, cenários e rollback | referência |
 | | [`R-99_CADASTRO_LOGIN_SEM_ORACULO.md`](05-seguranca/R-99_CADASTRO_LOGIN_SEM_ORACULO.md) | R-99: cadastro + login não revelam se um e-mail tem conta ou compra | vivo |
+| | [`R-02_2FA_PAINEL.md`](05-seguranca/R-02_2FA_PAINEL.md) | verificação em duas etapas no painel (senha + código do celular), códigos de recuperação, sessão com prazo, aviso de aparelho novo e reautenticação nas ações críticas; R-125 (sessão antiga revivia) | vivo |
 | | [`LOGIN_GOOGLE.md`](05-seguranca/LOGIN_GOOGLE.md) | "Entrar com o Google" na conta do cliente, atrás de uma chave desligada: fluxo, regras da conta (R-104/R-106 c), falhas, rollback; Apple planejada | vivo |
 | **Riscos e bugs** | [`RISK_REGISTER.md`](06-riscos-e-bugs/RISK_REGISTER.md) | riscos R-xx, severidade, evidência e próxima ação; regra de numeração | vivo — **fonte de verdade dos riscos** |
 | | [`BUG_TRIAGE.md`](06-riscos-e-bugs/BUG_TRIAGE.md) | bugs B-xx | vivo |
@@ -75,6 +77,7 @@
 | | [`PRODUCTION_ROLLOUT_PLAN.md`](07-lancamento/PRODUCTION_ROLLOUT_PLAN.md) | fases do lançamento | vivo |
 | | [`R-83_R-86_BLOQUEIOS_PRODUCAO.md`](07-lancamento/R-83_R-86_BLOQUEIOS_PRODUCAO.md) | bloqueios de produção: prontidão (fiscal, backup, alertas, runtime), segredos na subida, `homologation` só no servidor de homologação | referência |
 | | [`NF_EMITIDA_A_MAO.md`](07-lancamento/NF_EMITIDA_A_MAO.md) | nota fiscal emitida à mão no lançamento (decisão do dono, 15/10/2026): trava `FISCAL` com declaração, R-39 e o gatilho que a faz voltar a travar | vivo |
+| | [`PLANO_DE_EMERGENCIA.md`](07-lancamento/PLANO_DE_EMERGENCIA.md) | o que fazer se alguém invadir a loja: derrubar todas as sessões, trocar senhas, girar segredos do Mercado Pago e do app (efeitos do R-77), revisar a auditoria, avisar clientes/ANPD | vivo |
 | | [`MANUAL_DO_DONO.md`](07-lancamento/MANUAL_DO_DONO.md) | **manual do dono** (rascunho de 16/10/2026): como fazer cada tarefa no painel, em linguagem simples — enviar pedido com etiqueta à mão, cancelar e estornar, devolução e arrependimento, orçamentos, atendimento, nota fiscal, segurança; o que ainda não entrou está marcado "em breve" | vivo |
 | | [`POS_LANCAMENTO.md`](07-lancamento/POS_LANCAMENTO.md) | backlog pós-lançamento (decisões do dono para depois do lançamento): NF-e automática (Etapa 27); integração de etiqueta e rastreio com serviços de frete | vivo |
 | | [`04-PLANO-IMPLEMENTACAO.md`](07-lancamento/04-PLANO-IMPLEMENTACAO.md) | plano original de 22 etapas | histórico |

@@ -1,0 +1,182 @@
+# 5ª revisão do #72 (plano §13) — ANTES, em b49f7f1 (a8c9cef + #69 4b1d2dd): o fantasma do M5-1 REPRODUZIDO (conta criada ou reativada no meio sobrevive ativa ao restore); B5-1 a desativação repetida passa; B5-9 --confirmar sem checar o banco
+=== tests/db/emergency-review6.test.ts
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/emergency-review6.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+ ❯ tests/db/emergency-review6.test.ts (4 tests | 4 failed) 4135ms
+   × M5-1 — o escritor começou primeiro: a conta nova ou reativada não sobrevive ao restore > 'Criar usuário' (administrador) gravado e não confirmado quando o restore começa → a conta nova termina DESATIVADA 359ms
+     → expected true to be false // Object.is equality
+   × M5-1 — o escritor começou primeiro: a conta nova ou reativada não sobrevive ao restore > 'Reativar' (conta desativada pela tela) gravado e não confirmado quando o restore começa → a conta termina DESATIVADA 316ms
+     → expected true to be false // Object.is equality
+   × B5-1 / B5-9 > B5-1: 'Desativar' de novo uma conta já desativada pelo servidor é recusado e a guarda do M4-3 continua valendo 126ms
+     → promise resolved "undefined" instead of rejecting
+   × B5-1 / B5-9 > B5-9: `--confirmar` só vale com banco `_test` (em produção, só no terminal) 2ms
+     → expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /current_database\(\)/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/db/emergency-review6.test.ts > M5-1 — o escritor começou primeiro: a conta nova ou reativada não sobrevive ao restore > 'Criar usuário' (administrador) gravado e não confirmado quando o restore começa → a conta nova termina DESATIVADA
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/emergency-review6.test.ts:70:37
+     68|     expect(res.restore.status).toBe("fulfilled");
+     69|     const novo = await db.user.findUnique({ where: { email } });
+     70|     if (novo) expect(novo.isActive).toBe(false);              // criad…
+       |                                     ^
+     71|     expect(await db.user.count({ where: { isActive: true, id: { not: d…
+     72|     await reactivateAll();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/db/emergency-review6.test.ts > M5-1 — o escritor começou primeiro: a conta nova ou reativada não sobrevive ao restore > 'Reativar' (conta desativada pela tela) gravado e não confirmado quando o restore começa → a conta termina DESATIVADA
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/db/emergency-review6.test.ts:80:81
+     78|     const res = await writerFirst("user.activated", () => Users.setUse…
+     79|     expect(res.restore.status).toBe("fulfilled");
+     80|     expect((await db.user.findUniqueOrThrow({ where: { id: t.id } })).…
+       |                                                                                 ^
+     81|     expect(await db.user.count({ where: { isActive: true, id: { not: d…
+     82|     await reactivateAll();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/db/emergency-review6.test.ts > B5-1 / B5-9 > B5-1: 'Desativar' de novo uma conta já desativada pelo servidor é recusado e a guarda do M4-3 continua valendo
+AssertionError: promise resolved "undefined" instead of rejecting
+
+- Expected: 
+[Error: rejected promise]
+
++ Received: 
+undefined
+
+ ❯ tests/db/emergency-review6.test.ts:91:57
+     89|     const owner = asActor(dono.id, dono.email);
+     90|     await Users.serverSetUserActive(a.email, false, "Teste — servidor"…
+     91|     await expect(Users.setUserActive(owner, a.id, false)).rejects.toTh…
+       |                                                         ^
+     92|     await expect(Users.setUserActive(owner, a.id, true)).rejects.toThr…
+     93|     await reactivateAll();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/db/emergency-review6.test.ts > B5-1 / B5-9 > B5-9: `--confirmar` só vale com banco `_test` (em produção, só no terminal)
+AssertionError: expected '/**\r\n * B3 — 3ª revisão do PR #72 (…' to match /current_database\(\)/
+
+- Expected: 
+/current_database\(\)/
+
++ Received: 
+"/**
+ * B3 — 3ª revisão do PR #72 (A-1): DEVOLVER A LOJA AO DONO quando a conta dele foi tomada, desativada ou rebaixada pelo invasor
+ * (docs/07-lancamento/PLANO_DE_EMERGENCIA.md §3.1). Uso (no servidor — em produção, com o app PARADO,
+ * `docker compose -f docker-compose.prod.yml run --rm --build migrate …`), num terminal INTERATIVO:
+ *   pnpm ops:admin-restore-owner <e-mail do dono> \"Nome de quem faz — motivo\"
+ * Antes de rodar, mostra a conta-alvo (criada em, por quem, último acesso, papéis), avisa sinais de sósia e pede o e-mail DE NOVO
+ * (4ª revisão, B4-9). Sem terminal interativo, recusa — a não ser com `--confirmar <e-mail>` (ensaio num banco `_test`; B4-2).
+ * Numa transação só: desativa TODAS as outras contas ativas do painel (M4-2), reativa o dono como administrador com senha provisória
+ * nova (mostrada UMA vez, aqui) e 2FA zerado, e encerra todas as sessões do painel. Auditado como sistema (`auth.owner_restored`); a
+ * senha nunca vai para a auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada — por isso a troca
+ * no 1º acesso é obrigatória e o prazo é curto (15 minutos; senão, rode de novo).
+ */
+import { createInterface } from \"node:readline/promises\";
+import { db } from \"@/lib/db\";
+import { STORE_TIMEZONE } from \"@/lib/dates\";
+import { serverRestoreOwner } from \"@/modules/auth/admin-mfa.service\";
+import { accountKey } from \"@/modules/auth/auth.service\";
+import { serverAccountPreview } from \"@/modules/users/users.service\";
+import { termSafe } from \"@/modules/ops/security-audit\";
+
+const when = (d: Date | null) => (d ? d.toLocaleString(\"pt-BR\", { timeZone: STORE_TIMEZONE, dateStyle: \"short\", timeStyle: \"short\" }) : \"nunca\");
+
+/** `--confirmar <e-mail>` ou `--confirmar=<e-mail>` (só para o ensaio); o resto é \"e-mail\" + \"quem — motivo\". */
+function parseArgs(argv: string[]) {
+  const rest: string[] = []; let confirm: string | null = null;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === \"--confirmar\") { confirm = argv[++i] ?? \"\"; continue; }
+    if (a.startsWith(\"--confirmar=\")) { confirm = a.slice(\"--confirmar=\".length); continue; }
+    rest.push(a);
+  }
+  const [email, ...by] = rest;
+  return { email: email ?? \"\", by: by.join(\" \"), confirm };
+}
+
+async function main() {
+  const { email, by, confirm } = parseArgs(process.argv.slice(2));
+  if (!email || !by.trim()) {
+    console.error('Uso: pnpm ops:admin-restore-owner <e-mail do dono> \"<quem faz — motivo>\"');
+    process.exit(2);
+  }
+  // 4ª revisão (B4-9): a conta-alvo À VISTA antes de qualquer mudança — e-mail digitado errado ou sósia do invasor param aqui
+  const pv = await serverAccountPreview(email);
+  console.log(`Conta-alvo: ${termSafe(pv.email, 80)} (${termSafe(pv.name, 60)})`);
+  console.log(`  papéis: ${pv.roles.join(\", \") || \"nenhum\"} · ${pv.isActive ? \"ativa\" : \"INATIVA\"} · criada em ${when(pv.createdAt)} ${pv.createdBy ? `por ${termSafe(pv.createdBy, 80)}` : \"(sem registro de criação no painel)\"} · último acesso ${when(pv.lastLoginAt)}`);
+  for (const w of pv.warnings) console.log(`  ATENÇÃO: ${w.toUpperCase()} — confira se é mesmo a conta do dono (sósia de e-mail: l/1, rn/m).`);
+  let typed = confirm;
+  if (typed === null) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) {
+      console.error(\"Recusado: rode num terminal interativo (o `docker compose … run --rm …` abre um) para conferir a conta e ver a senha só na tela.\");
+      process.exit(2);
+    }
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    typed = await rl.question(\"Digite o e-mail do dono DE NOVO para confirmar: \");
+    rl.close();
+  }
+  if (accountKey(typed) !== pv.email) {
+    console.error(\"Recusado: o e-mail digitado não confere com a conta-alvo. Nada foi alterado.\");
+    process.exit(2);
+  }
+  const r = await serverRestoreOwner(pv.email, by);
+  console.log(`Conta ${r.email} restaurada como ADMINISTRADOR: ativa, senha trocada, verificação em duas etapas zerada.`);
+  if (r.deactivatedDetail.length) {
+    console.log(\"Contas DESATIVADAS (todas as outras ativas). O dono reativa a equipe legítima pela tela Usuários — a tela exige, antes,\");
+    console.log(\"\\\"Gerar senha provisória\\\" e \\\"Redefinir 2 etapas\\\" de cada uma (o invasor pode ter trocado as delas):\");
+    for (const d of r.deactivatedDetail) console.log(`  - ${termSafe(d.email, 80)} (${d.roles.join(\", \") || \"sem papel\"})`);
+  } else console.log(\"Nenhuma outra conta estava ativa.\");
+  console.log(`Sessões do painel encerradas: ${r.sessions}. Logins no meio recusados.`);
+  console.log(`Senha provisória (anote agora, ela não aparece de novo): ${r.temporaryPassword}`);
+  console.log(\"Entregue ao dono AGORA. Se ele não entrar em 15 minutos, rode este comando de novo: vale só a senha da ÚLTIMA execução.\");
+  console.log(\"O dono entra com essa senha, troca por uma nova, ativa o 2FA com o celular dele e confere Usuários (§3.1a do plano).\");
+  console.log(\"Avise a equipe: as contas foram desativadas de propósito. Cada pessoa volta uma por vez, depois de conferir a auditoria,\");
+  console.log(\"com senha provisória nova e o 2FA refeito (§3.1 do plano).\");
+  console.log(\"Se o app foi parado para o comando (§3.0), suba-o de novo agora.\");
+}
+
+main().catch((e) => { console.error((e as Error)?.message ?? e); process.exit(1); }).finally(() => db.$disconnect());
+"
+
+ ❯ tests/db/emergency-review6.test.ts:98:15
+     96|   it("B5-9: `--confirmar` só vale com banco `_test` (em produção, só n…
+     97|     const s = readFileSync("scripts/ops/admin-restore-owner.ts", "utf8…
+     98|     expect(s).toMatch(/current_database\(\)/);
+       |               ^
+     99|     expect(s).toMatch(/_test/);
+    100|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:58:18
+   Duration  8.08s (transform 932ms, setup 40ms, collect 3.41s, tests 4.14s, environment 0ms, prepare 206ms)
+
+=== exit 1 tests/db/emergency-review6.test.ts
+=== DONE

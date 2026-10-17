@@ -8,6 +8,8 @@ import { estimateMargin, publicOfferPrice } from "@/modules/pricing/pricing.serv
 import { Section, Alert, Button, Input, Select, Textarea, FieldLabel, StatCard, Badge, ButtonLink, PageHeader } from "@/components/admin/ui";
 import { quickPriceAction, advancedPriceAction, tiersAction } from "../actions";
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { StepUpField } from "@/components/admin/step-up-field";
+import { stepUpView } from "@/modules/auth/step-up";
 
 const brl = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const dt = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 16) : "");
@@ -17,7 +19,7 @@ const dt = (d: Date | null | undefined) => (d ? new Date(d.getTime() - 3 * 3600_
  * "Alterar preço" com o painel de impacto, e "Mais opções" recolhido. Mesmas Server Actions e mesmos campos de antes.
  */
 export default async function PriceEditPage({ params, searchParams }: { params: Promise<{ offerId: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
-  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const { offerId } = await params; const { erro, ok } = await searchParams;
+  const user = await requireCurrentUser(); requirePermission(user, "products.write"); const su = stepUpView(user); const { offerId } = await params; const { erro, ok } = await searchParams;
   const offer = await db.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { id: true, sku: true, name: true } }, channelPrices: { where: { channel: { code: "site" } }, include: { tiers: { orderBy: { minQty: "asc" } } } }, listings: { select: { externalTitle: true, externalPriceCents: true, externalPromoPriceCents: true } } } });
   if (!offer) notFound();
   const cp = offer.channelPrices[0] ?? null;
@@ -52,7 +54,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
         <form action={quickPriceAction} className="grid content-start gap-3"><input type="hidden" name="offerId" value={offer.id} />
           <FieldLabel label="Novo preço (R$)" hint={price ? `Hoje: ${formatBRL(price.unitPriceCents)}` : "Ainda sem preço"}>
             <Input name="price" required inputMode="decimal" placeholder="49,75" defaultValue={brl(cp?.regularPriceCents)} className="text-base font-semibold sm:max-w-48" /></FieldLabel>
-          <div><Button type="submit">Salvar preço</Button></div>
+          <StepUpField stepUp={su} id="su-preco" /><div><Button type="submit">Salvar preço</Button></div>
         </form>
         <ImpactPanel action="price.set" />
       </div>
@@ -76,7 +78,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
             <div className="hidden lg:block" />
             <FieldLabel label="Preço de atacado (R$)"><Input name="wholesale" inputMode="decimal" defaultValue={brl(cp?.wholesalePriceCents)} /></FieldLabel>
             <FieldLabel label="Atacado a partir de (qtd)"><Input name="wholesaleMin" type="number" min={2} defaultValue={cp?.wholesaleMinQty ?? ""} /></FieldLabel>
-            <div className="flex items-end"><Button type="submit" variant="secondary">Salvar opções</Button></div>
+            <StepUpField stepUp={su} id="su-preco-opcoes" /><div className="flex items-end"><Button type="submit" variant="secondary">Salvar opções</Button></div>
           </form>
           <p className="mt-2 text-xs text-ad-muted">Horários em São Paulo. Promoção nunca altera o preço regular; tudo fica no histórico.</p>
         </div>
@@ -88,7 +90,7 @@ export default async function PriceEditPage({ params, searchParams }: { params: 
           <form action={tiersAction} className="mt-2 grid gap-2 sm:max-w-md"><input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="channelPriceId" value={cp.id} />
             <FieldLabel label="Faixas" hint="Uma faixa por linha: quantidade = preço unitário. Cada faixa deve ser mais barata que a anterior.">
               <Textarea name="tiers" rows={3} className="font-mono" placeholder={"5 = 45,00\n10 = 40,00"} defaultValue={cp.tiers.map((t) => `${t.minQty} = ${brl(t.unitPriceCents)}`).join("\n")} /></FieldLabel>
-            <div><Button type="submit" variant="secondary">Salvar faixas</Button></div></form>
+            <StepUpField stepUp={su} id="su-preco-faixas" /><div><Button type="submit" variant="secondary">Salvar faixas</Button></div></form>
         </div>}
       </div>
     </details>

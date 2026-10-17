@@ -1,0 +1,68 @@
+# 2ª revisão do PR #69 (N-1..N-5, N-8, N-13) — testes ANTES da correção, sobre 8baf75f + desenho e95bca7.
+# Esperado: falham N-1 (20 códigos avaliados numa rajada; código certo gasto depois de 5 erros; não são '5 seguidos'), N-2 (bloqueio do login trava a reautenticação; troca da própria senha não zera), N-4 (sem auditoria própria; 6ª tentativa faz argon2), N-3 (kit, categoria, categoria de produto publicado e orçamento enviado sem código) e N-5 (sem a reautenticação informada, o pedido pago é estornado). Passam já: a ordem do callback no N-5 e o N-8 (a confirmação já recusava a outra sessão — o teste ficou mais estrito).
+
+   × N-1 / N-6 — limite de erros da reautenticação dentro da trava > rajada de 20 envios errados AO MESMO TEMPO na mesma sessão: no máximo 5 códigos avaliados e a sessão encerrada 1281ms
+     → expected 20 to be less than or equal to 5
+   × N-1 / N-6 — limite de erros da reautenticação dentro da trava > depois de 5 erros, nem o código CERTO é avaliado (não é gasto) — a sessão já caiu 1266ms
+     → promise resolved "undefined" instead of rejecting
+   × N-1 / N-6 — limite de erros da reautenticação dentro da trava > '5 SEGUIDOS': 4 erros, um acerto e mais 4 erros não derrubam a sessão 1264ms
+     → expected [Function] to throw error matching /incorreto/i but got 'Muitos códigos errados nesta sessão: …'
+   × N-2 — quem só tem a senha não trava a reautenticação do dono > com o código do aplicativo BLOQUEADO por erros no login, a sessão do dono ainda reautentica com um código novo 1807ms
+     → promise rejected "StepUpError: Muitos códigos errados segui… { …(2) }" instead of resolving
+   × N-2 — quem só tem a senha não trava a reautenticação do dono > trocar a própria senha zera o bloqueio do código 947ms
+     → expected [ 9, 2026-10-17T01:29:51.294Z ] to deeply equal [ +0, null ]
+   × N-4 — tentativas com cara de código de recuperação: teto antes do argon2 > a tentativa errada conta no bloqueio e fica na auditoria (auth.mfa.recovery_failed) 1489ms
+     → expected +0 to be 1 // Object.is equality
+   × N-4 — tentativas com cara de código de recuperação: teto antes do argon2 > com 5 tentativas erradas de recuperação na última hora, a 6ª é recusada SEM nenhum argon2 5241ms
+     → expected { kind: 'session', …(5) } to match object { kind: 'error', reason: 'locked' }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 20 to be less than or equal to 5
+AssertionError: promise resolved "undefined" instead of rejecting
+AssertionError: expected [Function] to throw error matching /incorreto/i but got 'Muitos códigos errados nesta sessão: …'
+AssertionError: promise rejected "StepUpError: Muitos códigos errados segui… { …(2) }" instead of resolving
+AssertionError: expected [ 9, 2026-10-17T01:29:51.294Z ] to deeply equal [ +0, null ]
+AssertionError: expected +0 to be 1 // Object.is equality
+AssertionError: expected { kind: 'session', …(5) } to match object { kind: 'error', reason: 'locked' }
+      Tests  7 failed (7)
+=== exit 1 tests/db/admin-2fa-review2.test.ts
+   × N-3 — preço pelas portas laterais pede o código > composição do kit (acrescentar peça) sem o código: recusado, nada muda 60ms
+     → expected '' to match /código/i
+   × N-3 — preço pelas portas laterais pede o código > categoria de produto PUBLICADO sem o código: recusado; produto em rascunho muda sem código 67ms
+     → expected '' to match /código/i
+   × N-3 — preço pelas portas laterais pede o código > editar categoria (o que entra na promoção da categoria) sem o código: recusado 31ms
+     → expected '' to match /código/i
+   × N-3 — preço pelas portas laterais pede o código > orçamento JÁ ENVIADO: mudar preço do item sem o código é recusado; em análise, muda sem código 256ms
+     → expected '' to match /código/i
+   × N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado 1253ms
+     → promise resolved "{ kind: 'refund', refund: { …(4) } }" instead of rejecting
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada 2281ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação) 915ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '' to match /código/i
+AssertionError: expected '' to match /código/i
+AssertionError: expected '' to match /código/i
+AssertionError: expected '' to match /código/i
+AssertionError: promise resolved "{ kind: 'refund', refund: { …(4) } }" instead of rejecting
+      Tests  5 failed | 2 passed (7)
+=== exit 1 tests/db/admin-stepup-side-doors.test.ts
+ ✓ tests/db/admin-2fa-review.test.ts (13 tests) 19181ms
+   ✓ P-1 — 2FA obrigatório para todo papel com ação crítica (derivado das chaves stepUp) > depois de ativar, a mesma pessoa volta com as permissões do papel 939ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > logo depois do login: access.* recusa sem código e recusa o código do login (repetição); dinheiro usa a janela; um código novo passa 1135ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > troca de celular começada na sessão A: a sessão B da mesma pessoa não vê o QR nem confirma; A confirma 1628ms
+   ✓ P-3 — ações de acesso pedem o código digitado AGORA; ativação presa à sessão > 1ª ativação: outra sessão da mesma pessoa abre a SUA ativação; o QR da primeira deixa de valer 757ms
+   ✓ P-5 — trancar o dono errando códigos > erro na reautenticação conta POR SESSÃO e não no bloqueio do login; no 5º a sessão é encerrada 1322ms
+   ✓ P-5 — trancar o dono errando códigos > com o código do aplicativo bloqueado (erros no login), o código de recuperação ainda entra 1746ms
+   ✓ P-5 — trancar o dono errando códigos > break-glass troca também a senha: provisória devolvida uma vez, troca obrigatória; a senha antiga não entra mais 1105ms
+   ✓ P-5 — trancar o dono errando códigos > a redefinição de senha pelo administrador zera o bloqueio do 2º fator 887ms
+   ✓ P-9 — ramo de repetição da reautenticação (clique duplo, duas abas, outra pessoa) > mesma sessão, o mesmo código em dois envios simultâneos: os dois passam; outra sessão com o mesmo código: recusada 1371ms
+   ✓ B-7 — permissão antes do código > quem não tem a permissão da ação recebe o erro de permissão e nada é gasto nem contado 789ms
+      Tests  13 passed (13)
+=== exit 0 tests/db/admin-2fa-review.test.ts
+
+## unidade/estáticos
+   × reautenticação nas ações críticas > as chaves com reautenticação são exatamente as do documento 25ms
+   × reautenticação nas ações críticas > as actions críticas são as esperadas (estorno, promoção, Empresa, liberar códigos, usuários, segurança) 5ms
+   × reautenticação nas ações críticas > chave financeira, de acesso, da loja, de cliente ou COM EFEITO EM DINHEIRO sem reautenticação tem o motivo escrito (`stepUpExempt`) 4ms
+   × atualização automática não mantém a sessão viva (P-6) > a parada por inatividade vale SÓ no painel; na conta do cliente a atualização continua (2ª revisão do #69, N-13) 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 12 passed (16)

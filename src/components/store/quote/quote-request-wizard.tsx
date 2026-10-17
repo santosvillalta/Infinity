@@ -187,7 +187,7 @@ export function QuoteRequestWizard({ product, whatsappUrl, contactHref }: { prod
               </ReviewRow>
             </dl>
           </div>
-          <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder este pedido. <Link href="/institucional/privacidade" className="inline-flex min-h-10 items-center underline">Privacidade</Link></p>
+          <p className="mt-4 text-xs text-st-muted">Seus dados são usados só para responder este pedido. <Link href="/institucional/privacidade" className="ui-link inline-flex min-h-10 items-center">Privacidade</Link></p>
           <div className="mt-6 grid gap-3">
           <SubmitFeedback error={error} fieldsInvalid={false} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
@@ -237,7 +237,7 @@ function ItemCard({ item, n, total, product, errors, onChange, onRemove }: { ite
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {product?.imageUrl && !imgFailed ? <img ref={imgRef} src={product.imageUrl} alt="" onError={() => setImgFailed(true)} className="h-full w-full object-contain" /> : <Package className="h-6 w-6 text-st-muted" aria-hidden />}</span>
         <span className="min-w-0"><span className="block font-semibold leading-snug">{item.offerLabel}</span>
-          {product?.href && <Link href={product.href} className="inline-flex min-h-10 items-center text-sm text-st-muted underline-offset-4 hover:text-st-ink hover:underline">Ver produto</Link>}</span>
+          {product?.href && <Link href={product.href} className="ui-link inline-flex min-h-10 items-center text-sm">Ver produto</Link>}</span>
       </div>) : (
         <Field label="Produto ou peça" hint={n === 1 ? "Ex.: módulo P3.9 outdoor 500×500 mm" : undefined} error={errors?.description}>
           <input value={item.description} onChange={(e) => onChange({ description: e.target.value.slice(0, L.maxDescriptionChars) })} className={FIELD} />

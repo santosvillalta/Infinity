@@ -277,6 +277,17 @@ model User {
   mustChangePassword Boolean @default(false) @map("must_change_password")
   /// sessões emitidas antes deste instante são recusadas
   passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz
+  /// B1 (R-02) — verificação em duas etapas: segredo TOTP CIFRADO (APP_ENCRYPTION_KEY), quando foi ativado e o último passo
+  /// aceito (anti-repetição: o mesmo código não vale duas vezes). Ver docs/05-seguranca/R-02_2FA_PAINEL.md.
+  totpSecret        Bytes?    @map("totp_secret")
+  totpEnabledAt     DateTime? @map("totp_enabled_at") @db.Timestamptz
+  totpLastStep      BigInt?   @map("totp_last_step")
+  /// ativação em andamento (QR mostrado, código ainda não confirmado) — vale 15 min
+  totpPendingSecret Bytes?    @map("totp_pending_secret")
+  totpPendingAt     DateTime? @map("totp_pending_at") @db.Timestamptz
+  /// erros SEGUIDOS do 2º fator (zera no acerto) e bloqueio progressivo
+  mfaFailedCount    Int       @default(0) @map("mfa_failed_count")
+  mfaLockedUntil    DateTime? @map("mfa_locked_until") @db.Timestamptz
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz
   roles        UserRole[]
@@ -285,6 +296,10 @@ model User {
   promotionsCreated Promotion[]  @relation("PromotionCreatedBy")
   commercialEvents CommercialEvent[] @relation("CommercialEventCreatedBy")
   supportMessages SupportMessage[]
+  adminSessions   AdminSession[]
+  adminLoginChallenges AdminLoginChallenge[]
+  adminDevices    AdminDevice[]
+  adminRecoveryCodes AdminRecoveryCode[]
 
   @@map("users")
 }
@@ -325,6 +340,79 @@ model UserRole {
 
   @@id([userId, roleId])
   @@map("user_roles")
+}
+
+/// B1 (R-02, R-125) — sessão do painel guardada no SERVIDOR. O JWT do Auth.js carrega só o `id` (sid), que não muda quando o
+/// Auth.js reemite o token; vencer (30 min parada / 8 h), sair, trocar a senha ou desativar revoga AQUI. Nasce "pendente" com um
+/// bilhete de uso único (só o hash) que o `authorize` consome. Sem IP cru: só o IP confiável (ou nulo), como a auditoria.
+model AdminSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  deviceId        String?   @map("device_id") @db.Uuid
+  /// 2º fator conferido no login
+  mfa             Boolean   @default(false)
+  ticketHash      String?   @unique @map("ticket_hash")
+  ticketExpiresAt DateTime? @map("ticket_expires_at") @db.Timestamptz
+  activatedAt     DateTime? @map("activated_at") @db.Timestamptz
+  lastSeenAt      DateTime  @map("last_seen_at") @db.Timestamptz
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  /// última reautenticação (código de novo) — vale alguns minutos para as ações críticas
+  stepUpAt        DateTime? @map("step_up_at") @db.Timestamptz
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz
+  revokeReason    String?   @map("revoke_reason")
+  ip              String?
+  /// só "Chrome no Windows" (nunca o user-agent inteiro)
+  deviceLabel     String?   @map("device_label")
+  createdAt       DateTime  @map("created_at") @db.Timestamptz
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device          AdminDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, revokedAt])
+  @@map("admin_sessions")
+}
+
+/// B1 — 2º passo do login: a senha já foi conferida; falta o código. Token aleatório (só o hash), 5 min, até 5 tentativas.
+model AdminLoginChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz
+  createdAt  DateTime  @map("created_at") @db.Timestamptz
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("admin_login_challenges")
+}
+
+/// B1 — navegador conhecido de uma pessoa (cookie aleatório; só o hash). Só decide o aviso de "aparelho novo" — não autentica nada.
+model AdminDevice {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  tokenHash  String         @map("token_hash")
+  label      String?
+  createdAt  DateTime       @map("created_at") @db.Timestamptz
+  lastSeenAt DateTime       @map("last_seen_at") @db.Timestamptz
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions   AdminSession[]
+
+  @@unique([userId, tokenHash])
+  @@map("admin_devices")
+}
+
+/// B1 — códigos de recuperação (uso único). Só o HMAC-SHA256 com o AUTH_SECRET (3ª revisão do #69, R3-1): não dependem da
+/// APP_ENCRYPTION_KEY (servem quando ela é trocada); girar o AUTH_SECRET os invalida (plano de emergência §3.4).
+model AdminRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  createdAt DateTime  @map("created_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("admin_recovery_codes")
 }
 
 model Customer {

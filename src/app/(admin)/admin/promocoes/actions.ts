@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { runAdminAction } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
+import { requireStepUp } from "@/modules/auth/step-up";
 import { discardDraft, endPromotion, pausePromotion, previewPromotion, resumePromotion, savePromotion, unschedulePromotion, type ImpactPreview } from "@/modules/promotions/promotions.service";
 import { createCommercialEvent, deactivateCommercialEvent } from "@/modules/promotions/calendar";
 import { PROMOTION_STATUS } from "@config/promotions";
@@ -22,7 +23,10 @@ export async function previewPromotionAction(draft: unknown, excludeId?: string)
 
 export async function savePromotionAction(payload: unknown): Promise<SaveState> {
   let out: { id: string; status: string } | undefined;
-  const r = await runAdminAction(async (u) => { out = await savePromotion(u, payload); });
+  // B1: promoção muda o preço de muitos produtos de uma vez (preço em massa) = ação crítica — inclusive o rascunho (lado seguro: quem
+  // decide se o "salvar" publica é o serviço, sob a trava — rascunho de promoção já publicada É alteração no ar)
+  const { stepUpCode, ...rest } = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, typeof stepUpCode === "string" ? stepUpCode : null, "promotion.publish"); out = await savePromotion(u, rest); });
   if (r.error) return { error: r.error, field: r.field };
   revalidatePath("/admin/promocoes");
   return { ok: true, id: out!.id, status: out!.status };
@@ -44,7 +48,7 @@ export async function unschedulePromotionAction(fd: FormData) {
   backWith(back(fd), r, "Agendamento cancelado: a promoção voltou a ser rascunho.");
 }
 export async function resumePromotionAction(fd: FormData) {
-  const r = await runAdminAction(async (u) => { await resumePromotion(u, { ...idv(fd), fingerprint: String(fd.get("fingerprint") ?? ""), ack: fd.getAll("ack").map(String) }); });
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "promotion.resume"); await resumePromotion(u, { ...idv(fd), fingerprint: String(fd.get("fingerprint") ?? ""), ack: fd.getAll("ack").map(String) }); });
   backWith(back(fd), r, `Promoção reativada: status “${PROMOTION_STATUS.active.label}”.`);
 }
 export async function discardDraftAction(fd: FormData) {

@@ -40,7 +40,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
     </section>
 
     {d.site && <>
-      <Section title="Funil de compra" description="Comportamento na loja própria." actions={<Link className="text-sm underline" href={`/admin/analytics${qs({ periodo: f.periodo, de: f.de, ate: f.ate })}`}>abrir funil completo</Link>}>
+      <Section title="Funil de compra" description="Comportamento na loja própria." actions={<Link className="ui-link text-sm" href={`/admin/analytics${qs({ periodo: f.periodo, de: f.de, ate: f.ate })}`}>abrir funil completo</Link>}>
         <FunnelView funnel={d.site.funnel} stepHref={(s) => `/admin/analytics/etapa/${s}${qs({ periodo: f.periodo, de: f.de, ate: f.ate })}`} />
       </Section>
       <div className="mt-6 grid gap-4 md:grid-cols-3">
@@ -55,10 +55,10 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
         <Section title="Anúncios" className="mt-0" description="Anúncio é a publicação no Mercado Livre — diferente do produto e da oferta da loja.">
           <p className="text-sm">{d.mercadoLivre.listings.total} anúncio(s) · {d.mercadoLivre.listings.linkedToProduct} vinculado(s) a produto · {d.mercadoLivre.listings.needsReview} para revisar · {d.mercadoLivre.listings.skuMismatch} com código divergente</p>
           <ul className="mt-2 text-sm">{d.mercadoLivre.listings.byStatus.map((s) => <li key={s.label} className="flex justify-between"><span>{s.label}</span><b>{s.count}</b></li>)}</ul>
-          <p className="mt-2 text-xs"><Link className="underline" href="/admin/integracoes">Ver integração</Link></p>
+          <p className="mt-2 text-xs"><Link className="ui-link" href="/admin/integracoes">Ver integração</Link></p>
         </Section>
         <Section title="Pedidos importados por situação" className="mt-0">
-          {d.mercadoLivre.ordersByStatus.length ? <ul className="text-sm">{d.mercadoLivre.ordersByStatus.map((s) => <li key={s.label} className="flex justify-between"><span>{s.label}</span><b>{s.count}</b></li>)}</ul> : <EmptyState title="Nenhum pedido importado no período" action={<Link className="underline" href="/admin/importacao">Importar vendas</Link>} />}
+          {d.mercadoLivre.ordersByStatus.length ? <ul className="text-sm">{d.mercadoLivre.ordersByStatus.map((s) => <li key={s.label} className="flex justify-between"><span>{s.label}</span><b>{s.count}</b></li>)}</ul> : <EmptyState title="Nenhum pedido importado no período" action={<Link className="ui-link" href="/admin/importacao">Importar vendas</Link>} />}
         </Section>
       </div>
       <Section title="Dados ainda não disponíveis nesta integração">
@@ -69,7 +69,7 @@ export default async function ChannelPage({ params, searchParams }: { params: Pr
 
     <Section title="Produtos que mais faturaram no canal">
       {d.topProducts.length ? <ul className="text-sm">{d.topProducts.map((t) => (<li key={t.productId} className="flex flex-wrap justify-between gap-2 border-b border-slate-100 py-1 dark:border-slate-800">
-        <Link className="text-sky-800 underline-offset-2 hover:underline dark:text-sky-300" href={`/admin/produtos/${t.productId}?aba=desempenho`}>{t.name}</Link>
+        <Link className="ui-link" href={`/admin/produtos/${t.productId}?aba=desempenho`}>{t.name}</Link>
         <span className="tabular-nums">{t.units} un. · {formatBRL(t.revenueCents)}{d.showCost && ` · lucro ${t.profitCents == null ? "indisponível" : formatBRL(t.profitCents)}`}</span></li>))}</ul>
         : <EmptyState title="Sem vendas no período" />}
     </Section>
