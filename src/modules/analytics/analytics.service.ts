@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { productRevenueSql } from "@/modules/finance/product-revenue";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { periodInput, resolveRange, previousRange, type Range } from "@/modules/insights/insights.service";
@@ -128,17 +129,24 @@ export async function getStepBreakdown(user: SessionUser, stepRaw: string, raw: 
 }
 
 // ------------------------------------------------------------------ dinheiro por produto (mesma view do Financeiro)
+/**
+ * Por PRODUTO vale a receita dos ITENS (itens − desconto − estorno da linha), sem o frete cobrado, e o lucro não desconta o frete
+ * pago: o frete é do pedido, não do produto (revisão do PR #77, A2 — com o frete dentro, o preço por unidade e a margem mudavam com
+ * o frete, e quem recomenda — alerta site × Mercado Livre, promoção, sugestões, IA — dava conselho errado). O frete fica no
+ * resultado do pedido e do canal (Financeiro, Visão Geral, `moneyByChannel`).
+ */
 export async function moneyByProduct(r: Range, productIds?: string[] | null, canal?: string) {
-  const rows = await db.$queryRaw<{ product_id: string; units: bigint; base_units: bigint; orders: bigint; revenue: bigint; cost: bigint | null; missing: bigint; fees: bigint; ship: bigint; tax: bigint }[]>`
-    SELECT product_id, SUM(quantity) AS units, SUM(base_units) AS base_units, COUNT(DISTINCT order_ref) AS orders, SUM(revenue_cents) AS revenue, SUM(cost_cents) AS cost,
-           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing, SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(shipping_cost_cents) AS ship, SUM(tax_cents) AS tax
+  const rows = await db.$queryRaw<{ product_id: string; units: bigint; base_units: bigint; orders: bigint; revenue: bigint; cost: bigint | null; missing: bigint; fees: bigint; tax: bigint }[]>`
+    SELECT product_id, SUM(quantity) AS units, SUM(base_units) AS base_units, COUNT(DISTINCT order_ref) AS orders,
+           SUM(${productRevenueSql()}) AS revenue, SUM(cost_cents) AS cost,
+           COUNT(*) FILTER (WHERE cost_cents IS NULL) AS missing, SUM(channel_fee_cents + gateway_fee_cents) AS fees, SUM(tax_cents) AS tax
     FROM v_sale_lines_profit WHERE ordered_at >= ${r.from} AND ordered_at <= ${r.to}
       ${canal && canal !== "all" ? Prisma.sql`AND channel_code = ${canal}` : Prisma.empty}
       ${productIds ? Prisma.sql`AND product_id = ANY(${productIds}::uuid[])` : Prisma.empty}
     GROUP BY product_id`;
   return new Map(rows.map((x) => {
     const revenue = num(x.revenue); const cost = num(x.missing) > 0 || x.cost === null ? null : num(x.cost);
-    const profit = cost === null ? null : revenue - cost - num(x.fees) - num(x.ship) - num(x.tax);
+    const profit = cost === null ? null : revenue - cost - num(x.fees) - num(x.tax);
     return [x.product_id, { units: num(x.units), baseUnits: num(x.base_units), orders: num(x.orders), revenueCents: revenue, costCents: cost, profitCents: profit, marginRatio: profit === null || revenue <= 0 ? null : profit / revenue }];
   }));
 }

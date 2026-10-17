@@ -79,17 +79,24 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
     expect(finance).toMatch(/custo registrado/);
     expect(finance).not.toMatch(/custo real registrado/);       // o rótulo antigo (enganoso com pedido sem custo)
   });
-  it("P-1: as quatro linhas do frete e a nota 'Como o lucro é calculado' (o frete cobrado não entra no faturamento nem no lucro)", () => {
-    for (const rotulo of ["Faturamento dos itens", "Frete cobrado do cliente", "Frete pago pela loja", "Resultado do frete"]) expect(finance).toContain(rotulo);
+  // pacote financeiro (R-130, docs/03-funcionalidades/PACOTE_FINANCEIRO.md): o frete cobrado ENTRA no faturamento e no lucro
+  it("P-1 → R-130: as três linhas do frete e a nota 'Como o lucro é calculado' com o frete cobrado DENTRO do faturamento", () => {
+    for (const rotulo of ["Frete cobrado do cliente", "Frete pago pela loja", "Resultado do frete"]) expect(finance).toContain(rotulo);
+    expect(finance).not.toContain("Faturamento dos itens");
     expect(finance).toMatch(/Como o lucro é calculado/);
-    expect(finance).toMatch(/frete cobrado do cliente não entra/);
-    expect(finance).toMatch(/faturamento dos itens − custo dos produtos − tarifa do canal − taxa do meio de pagamento − frete pago pela loja − imposto/);
+    expect(finance).not.toMatch(/frete cobrado do cliente não entra/);
+    expect(finance).toMatch(/faturamento \(vendas dos itens − descontos \+ frete cobrado do cliente − estornos confirmados\) − custo dos produtos − tarifa do canal − taxa do meio de pagamento − frete pago pela loja − imposto/);
+    expect(finance).toMatch(/o resultado do frete acima já está dentro do lucro/);
   });
-  it("P-2/B-6: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que kit ainda não grava (sem código de risco na tela); a promessa antiga saiu", () => {
+  it("R-130: 'De onde vem o faturamento' lista as partes (revenueParts) e diz que só estorno confirmado é abatido", () => {
+    expect(finance).toMatch(/const partes = revenueParts\(kpis\)/);
+    expect(finance).toMatch(/De onde vem o faturamento/);
+    expect(finance).toMatch(/estorno sem resultado confirmado não é abatido/);
+  });
+  it("P-2/B-6 → R-129: o aviso de venda sem custo diz que o custo é gravado na hora da venda e que o kit agora grava (as vendas antigas de kit não); sem código de risco", () => {
     expect(finance).not.toMatch(/R-129/);                                  // N-6: jargão fora da tela (o registro fica no RISK_REGISTER)
-    expect(finance).toMatch(/Kits vendidos ainda não gravam custo/);        // N-4: vale também para a importação do Mercado Livre
-    expect(finance).not.toMatch(/Kits vendidos no site/);
-    expect(finance).toMatch(/registrado para correção/);
+    expect(finance).not.toMatch(/Kits vendidos ainda não gravam custo/);    // R-129 corrigido (site, orçamento e importação do ML)
+    expect(finance).toMatch(/Kit vendido grava a soma do custo das peças; vendas de kit feitas antes disso continuam sem custo/);
     expect(finance).toMatch(/gravado na hora da venda/);
     expect(finance).toMatch(/vale para as próximas vendas/);
     expect(finance).not.toMatch(/até o custo ser informado/);
@@ -107,11 +114,15 @@ describe("Financeiro — rodada de correção da revisão do #63 (M-1, M-2, P-1,
 
 describe("Financeiro — 2ª rodada da conferência do #63 (N-1, N-2/P-4(b), N-4, N-6)", () => {
   const entre = (a: string, b: string) => { const i = finance.indexOf(a); const j = finance.indexOf(b, i + 1); expect(i, `não achei: ${a}`).toBeGreaterThanOrEqual(0); expect(j, `não achei: ${b}`).toBeGreaterThan(i); return finance.slice(i, j); };
-  it("P-4(b): a contagem de pedidos sem custo de frete vem da MESMA leitura e aparece ao lado do lucro, da margem e, na divisão, do frete pago e do lucro", () => {
-    expect(finance).toMatch(/const pendenciaLucro = freteCobrado \? shippingPendingNote\(freteCobrado\.ordersWithoutShippingCost, freteCobrado\.ordersCount, "lucro"\)/);
+  it("P-4(b) → R-131: o lucro sai ESTIMADO com as contagens (frete sem custo, da MESMA leitura do bloco de frete, e estorno sem resultado) ao lado do lucro, da margem e, na divisão, do frete pago e do lucro", () => {
+    expect(finance).toMatch(/const pendenciaLucro = estimatedProfitNote\(freteCobrado\?\.ordersWithoutShippingCost \?\? 0, freteCobrado\?\.ordersCount \?\? 0, kpis\.ordersWithRefundPending\)/);
+    expect(finance).toMatch(/label=\{kpis\.profitEstimated \? "Lucro líquido \(estimado\)" : "Lucro líquido"\}/);
+    expect(finance).toMatch(/label=\{kpis\.profitEstimated \? "Margem \(estimada\)" : "Margem"\}/);
+    expect(finance).toMatch(/s\.estimatedOrders > 0 && <span className="block text-xs text-ad-warning">estimado<\/span>/);
+    expect(finance).toMatch(/c\.estimatedOrders > 0 && <span className="block text-xs text-ad-warning">estimado<\/span>/);
     expect(finance).toMatch(/const pendenciaFrete = freteCobrado \? shippingPendingNote\(freteCobrado\.ordersWithoutShippingCost, freteCobrado\.ordersCount, "frete"\)/);
-    expect(entre('label="Lucro líquido"', 'label="Margem"')).toMatch(/pendenciaLucro/);
-    const cartaoMargem = finance.split("\n").find((l) => l.includes('label="Margem"')) ?? "";
+    expect(entre('"Lucro líquido (estimado)"', '"Margem (estimada)"')).toMatch(/pendenciaLucro/);
+    const cartaoMargem = finance.split("\n").find((l) => l.includes('"Margem (estimada)"')) ?? "";
     expect(cartaoMargem).toMatch(/pendenciaLucro/);
     expect(finance).toMatch(/p\.key === "profit" && pendenciaLucro/);
     expect(finance).toMatch(/p\.key === "shipping" && pendenciaFrete/);

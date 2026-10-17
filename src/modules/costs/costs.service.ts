@@ -1,9 +1,12 @@
 /** Custos: versionados por data, nunca sobrescritos. Venda antiga guarda unit_cost_snapshot; aqui só se cria vigência nova. */
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, type Db } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
+
+/** Leitor do banco: o cliente global ou a transação de quem chama (a venda lê o custo DENTRO da própria transação). */
+type Reader = Db | Parameters<Parameters<Db["$transaction"]>[0]>[0];
 
 export const costInputSchema = z.object({
   productId: z.string().uuid(),
@@ -13,18 +16,27 @@ export const costInputSchema = z.object({
 });
 
 /** Custo vigente por unidade base na data (NULL se desconhecido) — usa a função SQL product_cost_at (mesma da view financeira). */
-export async function costAt(productId: string, at: Date = new Date()): Promise<number | null> {
-  const [r] = await db.$queryRaw<{ c: number | null }[]>`SELECT product_cost_at(${productId}::uuid, ${at}::timestamptz) AS c`;
+export async function costAt(productId: string, at: Date = new Date(), client: Reader = db): Promise<number | null> {
+  const [r] = await client.$queryRaw<{ c: number | null }[]>`SELECT product_cost_at(${productId}::uuid, ${at}::timestamptz) AS c`;
   return r?.c ?? null;
 }
 
 /** Custo de bundle = Σ custo vigente dos componentes × qtd; NULL se sem BOM ou se algum componente não tem custo. */
-export async function bundleCostAt(bundleId: string, at: Date = new Date()): Promise<number | null> {
-  const items = await db.bundleItem.findMany({ where: { bundleProductId: bundleId } });
+export async function bundleCostAt(bundleId: string, at: Date = new Date(), client: Reader = db): Promise<number | null> {
+  const items = await client.bundleItem.findMany({ where: { bundleProductId: bundleId } });
   if (items.length === 0) return null;
   let total = 0;
-  for (const i of items) { const c = await costAt(i.componentProductId, at); if (c === null) return null; total += c * i.quantity; }
+  for (const i of items) { const c = await costAt(i.componentProductId, at, client); if (c === null) return null; total += c * i.quantity; }
   return total;
+}
+
+/**
+ * Custo por unidade base que a VENDA grava (`unit_cost_snapshot_cents`; R-129, docs/03-funcionalidades/PACOTE_FINANCEIRO.md):
+ * kit = `bundleCostAt` (soma dos componentes na data; NULL se faltar composição ou custo de algum componente — nunca zero),
+ * produto simples = `costAt`. A MESMA conta de Custos e Preços. Usado pelo checkout, pelo orçamento e pela importação do ML.
+ */
+export async function saleUnitCostAt(product: { id: string; kind: "simple" | "bundle" }, at: Date, client: Reader = db): Promise<number | null> {
+  return product.kind === "bundle" ? bundleCostAt(product.id, at, client) : costAt(product.id, at, client);
 }
 
 export async function setProductCost(user: SessionUser, raw: unknown) {
