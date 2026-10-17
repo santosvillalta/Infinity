@@ -19,7 +19,8 @@ async function main() {
     process.exit(2);
   }
   const { temporaryPassword } = await breakGlassResetMfa(email, by);
-  // revisão do #69 (P-5) e do #72 (ALTA 1): a senha também foi trocada — mostrada UMA vez, aqui; nunca vai para log ou auditoria
+  // revisão do #69 (P-5) e do #72 (ALTA 1): a senha também foi trocada — mostrada UMA vez, aqui no terminal; nunca vai para a
+  // auditoria. É saída do processo: num contêiner com log centralizado ela pode ficar guardada (cabeçalho; 3ª revisão, R3-9)
   console.log("Verificação em duas etapas redefinida e SENHA trocada: sessões encerradas.");
   console.log(`Senha provisória (anote agora, ela não aparece de novo): ${temporaryPassword}`);
   console.log("No próximo login a pessoa entra com essa senha, troca por uma nova e ativa a verificação em duas etapas com o celular dela.");

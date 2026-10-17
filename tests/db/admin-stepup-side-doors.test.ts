@@ -41,7 +41,7 @@ describe("N-3 — preço pelas portas laterais pede o código", () => {
     expect(await db.bundleItem.findMany({ where: { bundleProductId: kit.id } })).toEqual(antes);
   });
 
-  it("categoria de produto PUBLICADO sem o código: recusado; produto em rascunho muda sem código", async () => {
+  it("categoria de produto PUBLICADO sem o código: recusado; em rascunho TAMBÉM (3ª revisão, R3-4); com o código certo, muda", async () => {
     const cats = await db.category.findMany({ take: 2, orderBy: { sortOrder: "asc" } });
     const pub = await db.product.findUniqueOrThrow({ where: { id: H.ctx.productId } });
     const outra = cats.find((c) => c.id !== pub.categoryId)!;
@@ -50,6 +50,11 @@ describe("N-3 — preço pelas portas laterais pede o código", () => {
     expect((await db.product.findUniqueOrThrow({ where: { id: pub.id } })).categoryId).toBe(pub.categoryId);
     const rascunho = await db.product.findFirstOrThrow({ where: { status: "draft", kind: { not: "bundle" } } });
     const alvo = cats.find((c) => c.id !== rascunho.categoryId)!;
+    const semCodigo = await run(P.updateProductAction(form({ $id: rascunho.id, $tab: "informacoes", categoryId: alvo.id })));
+    expect(erro(semCodigo)).toMatch(/código/i);
+    expect((await db.product.findUniqueOrThrow({ where: { id: rascunho.id } })).categoryId).toBe(rascunho.categoryId);
+    // confirmação recente (dentro dos 5 min): muda sem digitar de novo
+    session.user = { ...staleAdmin(), stepUpAt: new Date() };
     const ok = await run(P.updateProductAction(form({ $id: rascunho.id, $tab: "informacoes", categoryId: alvo.id })));
     expect(erro(ok)).toBe("");
     expect((await db.product.findUniqueOrThrow({ where: { id: rascunho.id } })).categoryId).toBe(alvo.id);

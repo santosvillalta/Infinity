@@ -29,11 +29,14 @@ export async function createProductAction(_: ActionState, fd: FormData): Promise
 }
 
 /** Salva os campos de UMA aba — o rascunho pode ficar incompleto (nada exigido só na publicação é cobrado aqui). */
-/** 2ª revisão do #69 (N-3): troca de categoria de produto PUBLICADO (a promoção da categoria passa a valer no preço dele na hora). */
-async function liveCategoryChange(id: string, raw: Record<string, unknown>) {
+/**
+ * 2ª revisão do #69 (N-3): troca de categoria (a promoção da categoria passa a valer no preço do produto). 3ª revisão (R3-4): em
+ * QUALQUER situação do produto — antes só no publicado, e tirar da loja → mudar → publicar (sem código) contornava.
+ */
+async function categoryChange(id: string, raw: Record<string, unknown>) {
   if (!("categoryId" in raw)) return false;
-  const p = await db.product.findUnique({ where: { id }, select: { status: true, categoryId: true } });
-  return !!p && p.status === "active" && (p.categoryId ?? "") !== String(raw.categoryId ?? "");
+  const p = await db.product.findUnique({ where: { id }, select: { categoryId: true } });
+  return !!p && (p.categoryId ?? "") !== String(raw.categoryId ?? "");
 }
 
 export async function updateProductAction(fd: FormData) {
@@ -47,7 +50,7 @@ export async function updateProductAction(fd: FormData) {
     for (const k of ["weightKg", "heightCm", "widthCm", "lengthCm"]) delete raw[k];
   }
   const r = await runAdminAction(async (u) => {
-    await requireStepUp(u, fd, (await liveCategoryChange(id, raw)) ? "product.category" : "product.edit_live");
+    await requireStepUp(u, fd, (await categoryChange(id, raw)) ? "product.category" : "product.edit_live");
     delete raw.stepUpCode; await P.updateProduct(u, id, raw); });
   back(id, tab, r, "Alterações salvas.");
 }

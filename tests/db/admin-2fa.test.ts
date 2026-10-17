@@ -120,7 +120,7 @@ describe("1º acesso e ativação obrigatória do administrador", () => {
     await db.user.update({ where: { id: admin2Id }, data: { mfaFailedCount: 0 } });
   });
 
-  it("código certo ativa: 10 códigos de recuperação (só hash argon2 no banco), sessão atual com 2FA e reautenticada, OUTRAS sessões encerradas", async () => {
+  it("código certo ativa: 10 códigos de recuperação (só o HMAC no banco — 3ª revisão, R3-1), sessão atual com 2FA e reautenticada, OUTRAS sessões encerradas", async () => {
     const outra = await loginNoMfa(ADMIN_EMAIL, SENHA, UA_CEL);
     const atual = await loginNoMfa(ADMIN_EMAIL);
     const now = tick();
@@ -135,7 +135,7 @@ describe("1º acesso e ativação obrigatória do administrador", () => {
     expect(Buffer.from(row.totpSecret!).toString("latin1")).not.toContain(secret);        // cifrado
     const hashes = await db.adminRecoveryCode.findMany({ where: { userId: adminId } });
     expect(hashes).toHaveLength(10);
-    for (const h of hashes) { expect(h.codeHash).toMatch(/^\$argon2id\$/); expect(recoveryCodes.join()).not.toContain(h.codeHash); }
+    for (const h of hashes) { expect(h.codeHash).toMatch(/^[0-9a-f]{64}$/); for (const c of recoveryCodes) expect(h.codeHash).not.toContain(c.replace("-", "")); }
     const depois = await sessionUser(atual.userId, atual.sessionId, now);
     expect(depois).toMatchObject({ mustEnrollMfa: false, mfaEnabled: true });
     expect(depois.permissions.length).toBeGreaterThan(10);

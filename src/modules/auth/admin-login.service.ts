@@ -13,9 +13,9 @@ import { db, type Prisma } from "@/lib/db";
 import { audit } from "@/modules/audit/audit.service";
 import { adminSecurity as C } from "@config/admin-security";
 import { loginWithCredentials } from "./auth.service";
-import { deviceLabel, looksLikeTotpCode, normalizeRecoveryCode, requiresMfa } from "./admin-security-rules";
+import { deviceLabel, requiresMfa } from "./admin-security-rules";
 import { createPendingSession, isTokenShape, newToken, sha256 } from "./admin-sessions.service";
-import { lockUserRow, recoveryPrecheck, verifyLocked } from "./admin-mfa.service";
+import { lockUserRow, verifyLocked } from "./admin-mfa.service";
 
 type Tx = Prisma.TransactionClient;
 export type LoginCtx = { ip?: string | null; limitKey?: string | null; userAgent?: string | null };
@@ -68,22 +68,10 @@ export async function beginAdminLogin(raw: unknown, ctx: LoginCtx, deviceToken?:
 /** 2º passo: código do aplicativo (ou de recuperação) para um desafio aberto. */
 export async function completeAdminLogin(challengeToken: unknown, code: string, ctx: LoginCtx, deviceToken?: string | null, now = new Date()): Promise<CompleteResult> {
   if (!isTokenShape(challengeToken)) return { kind: "error", reason: "challenge_invalid" };
-  // 2ª revisão do #69 (N-4): tentativa com cara de código de recuperação — teto por hora e argon2 FORA da transação, antes de travar
-  // a linha da pessoa (quem só tem a senha não segura a linha do dono nem gasta argon2 sem limite)
-  let recoveryCandidateId: string | null | undefined;
-  const typed = String(code ?? "").trim();
-  if (!looksLikeTotpCode(typed) && normalizeRecoveryCode(typed)) {
-    const ch = await db.adminLoginChallenge.findFirst({ where: { tokenHash: sha256(challengeToken), consumedAt: null, expiresAt: { gt: now } }, select: { userId: true } });
-    if (!ch) return { kind: "error", reason: "challenge_invalid" };
-    const pre = await recoveryPrecheck(ch.userId, typed, now);
-    if ("blockedUntil" in pre) {
-      await audit({ actorType: "system", action: "auth.login.second_factor_failed", entityType: "user", entityId: ch.userId, after: { reason: "recovery_limit" }, ip: ctx.ip ?? null, userAgent: ctx.userAgent });
-      return { kind: "error", reason: "locked", lockedUntil: pre.blockedUntil };
-    }
-    recoveryCandidateId = pre.candidateId;
-  }
   const r = await db.$transaction(async (tx): Promise<{ out: CompleteResult; userId: string }> => {
-    // uma tentativa a menos, numa instrução só (dois envios simultâneos não passam do teto)
+    // uma tentativa a menos, numa instrução só (dois envios simultâneos não passam do teto). 3ª revisão do #69 (R3-1): é a PRIMEIRA
+    // coisa, antes de qualquer conferência — desafio esgotado ou vencido não custa nada; o código de recuperação confere por HMAC
+    // (uma instrução, sem argon2) e não tem teto por pessoa (R3-2)
     const claim = (await tx.$queryRaw<{ id: string; user_id: string; attempts: number }[]>`
       UPDATE admin_login_challenges SET attempts = attempts + 1
       WHERE token_hash = ${sha256(challengeToken)} AND consumed_at IS NULL AND expires_at > ${now} AND attempts < ${C.challenge.maxAttempts}
@@ -91,7 +79,7 @@ export async function completeAdminLogin(challengeToken: unknown, code: string, 
     if (!claim) return { out: { kind: "error", reason: "challenge_invalid" }, userId: "" };
     const u = await lockUserRow(tx, claim.user_id);
     if (!u || !u.is_active) return { out: { kind: "error", reason: "challenge_invalid" }, userId: "" };
-    const v = await verifyLocked(tx, u, code, { allowRecovery: true, now, recoveryCandidateId });
+    const v = await verifyLocked(tx, u, code, { allowRecovery: true, now });
     if (!v.ok) {
       await audit({ actorType: "system", action: "auth.login.second_factor_failed", entityType: "user", entityId: u.id, after: { reason: v.reason }, ip: ctx.ip ?? null, userAgent: ctx.userAgent }, tx);
       const reason = v.reason === "replay" ? "replay" : v.reason === "locked" ? "locked" : v.reason === "no_mfa" ? "challenge_invalid" : "invalid_code";

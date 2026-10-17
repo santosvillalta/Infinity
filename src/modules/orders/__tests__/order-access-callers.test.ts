@@ -74,6 +74,7 @@ describe("R-71 — quem pode emitir permissão de pedido", () => {
     expect(mentions("serverSecret")).toEqual({
       "src/lib/access-grant.ts": 2,                     // a definição + uso no accessGrantMac
       "src/modules/customers/customer-auth.service.ts": 2,   // import + HMAC dos códigos de acesso (rótulo próprio)
+      "src/modules/auth/admin-mfa.service.ts": 2,       // import + HMAC dos códigos de recuperação do 2FA (rótulo `admin-recovery|`; 3ª revisão do #69, R3-1)
     });
   });
 });

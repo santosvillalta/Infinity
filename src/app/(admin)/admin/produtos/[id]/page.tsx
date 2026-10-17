@@ -121,7 +121,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <label className="flex items-center gap-2"><input type="checkbox" name="needsReview" defaultChecked={p.needsReview} disabled={!canWrite} className="h-4 w-4" /> Precisa de revisão (impede publicar)</label>
         </div>
         {/* 2ª revisão do #69 (N-3): produto PUBLICADO — trocar a categoria pede o código (a promoção da categoria vale na hora) */}
-        {canWrite && p.status === "active" && <div className="grid gap-2 md:col-span-2"><ImpactPanel action="product.category" compact /><StepUpField stepUp={su} id="su-produto-categoria" /><p className="text-xs text-ad-muted">Só pede o código se a categoria mudar.</p></div>}
+        {/* 3ª revisão do #69 (R3-4): a categoria pede o código em qualquer situação do produto */}
+        {canWrite && <div className="grid gap-2 md:col-span-2"><ImpactPanel action="product.category" compact /><StepUpField stepUp={su} id="su-produto-categoria" /><p className="text-xs text-ad-muted">Só pede o código se a categoria mudar.</p></div>}
         {canWrite && <div className="md:col-span-2"><Button type="submit">Salvar informações</Button> <span className="ml-2 text-xs text-slate-500">Pode salvar incompleto: o produto só é publicado quando o checklist estiver completo.</span></div>}
       </form>
     </Section>}

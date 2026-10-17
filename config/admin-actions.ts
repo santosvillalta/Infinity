@@ -93,9 +93,10 @@ export const ADMIN_ACTIONS = {
   "product.edit_live": { label: "Salvar produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo com o valor anterior.",
     customer: "Nome, descrição, prazo e medidas mudam na loja na hora; peso e medidas mudam o frete calculado dos próximos pedidos.", operation: "Pedidos já feitos guardam nome, SKU e preço da venda.",
     money: "Nenhum direto.", permission: "products.write" },
-  // 2ª revisão do #69 (N-3): a promoção por categoria vale NA HORA para o produto — mudar a categoria de um produto publicado muda o preço dele
-  "product.category": { stepUp: true, label: "Mudar a categoria de um produto publicado", cls: "sensitive", reversibility: "reversible", undo: "Volte à categoria anterior (pede o código de novo).",
-    customer: "O produto muda de lugar na navegação e passa a seguir as promoções da categoria nova na hora.", operation: "Nenhuma.",
+  // 2ª revisão do #69 (N-3): a promoção por categoria vale NA HORA para o produto — mudar a categoria muda o preço dele. 3ª revisão
+  // (R3-4): em qualquer situação do produto (tirar da loja → mudar → publicar não contorna mais)
+  "product.category": { stepUp: true, label: "Mudar a categoria de um produto", cls: "sensitive", reversibility: "reversible", undo: "Volte à categoria anterior (pede o código de novo).",
+    customer: "O produto muda de lugar na navegação e passa a seguir as promoções da categoria nova (na hora, se estiver publicado; ao publicar, se não estiver).", operation: "Nenhuma.",
     money: "A promoção da categoria nova (se houver) passa a valer no preço deste produto.", permission: "products.write" },
   "offer.add": { label: "Nova opção de venda", cls: "safe_reversible", reversibility: "reversible", undo: "Desative a opção.",
     customer: "Nada até ela ter preço na loja.", operation: "Nenhuma.", money: "Nenhum até ter preço.", permission: "products.write" },

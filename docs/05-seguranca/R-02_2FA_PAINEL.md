@@ -24,7 +24,7 @@ Mercado Pago. Este item fecha o outro lado: fica muito mais difícil alguém ent
 | **Login** | 1º passo: e-mail e senha (com os limites que já existem, R-01). 2º passo: código de 6 dígitos do aplicativo (ou um código de recuperação). A sessão só nasce depois dos dois. |
 | **Obrigatório para toda a equipe com ação crítica** | Quem tem qualquer permissão de uma ação crítica (§2.1) — hoje Administrador, Financeiro, Estoque e Atendimento — e está sem 2FA ativo entra só na tela de ativação: **nenhuma permissão** até ativar (como a senha provisória). Regra derivada do catálogo (§11, P-1). |
 | **Ativação** | Tela **Segurança → Ativar verificação em duas etapas**: QR code (gerado no próprio servidor — o segredo nunca vai para serviço de fora) e a chave em texto; confirma com um código; mostra **10 códigos de recuperação uma única vez**. |
-| **Códigos de recuperação** | 10 códigos `xxxxx-xxxxx`, uso único, guardados só como hash (argon2). Servem se o celular sumir. "Gerar novos" invalida os antigos (pede reautenticação). Usar um código fica na auditoria (`auth.mfa.recovery_used`) → alerta. |
+| **Códigos de recuperação** | 10 códigos `xxxxx-xxxxx`, uso único, guardados só como HMAC com o segredo do servidor (`AUTH_SECRET`; era argon2 até a 3ª revisão, §13). Servem se o celular sumir. "Gerar novos" invalida os antigos (pede reautenticação). Usar um código fica na auditoria (`auth.mfa.recovery_used`) → alerta. |
 | **Aparelho novo** | Cookie de aparelho (aleatório, `httpOnly`) + tabela. Login completo num navegador que ainda não era conhecido para aquela conta → auditoria `auth.login.new_device` (pessoa, navegador/sistema, IP confiável ou nulo, método: senha, código ou recuperação) e os **alertas por e-mail ao dono** (sessão de E-mails, R-23 — PR próprio) leem a auditoria e mandam o aviso. Formato combinado com aquela sessão em 15/10/2026. |
 | **Sessão com prazo** | Sessão guardada no servidor (`admin_sessions`): vence com **30 min sem uso** ou **8 h** desde o login, o que vier primeiro. "Sair" encerra a sessão no servidor. Troca/redefinição de senha, desativação e redefinição do 2FA **encerram todas as sessões** da pessoa. |
 | **Reautenticação** | Ações críticas pedem o código do aplicativo de novo; vale por **5 minutos** naquela sessão (várias ações seguidas não pedem o celular a cada clique). O login com código conta como reautenticação. |
@@ -96,7 +96,7 @@ continua dentro mesmo depois de o dono trocar a senha.
   UPDATE condicional (`… WHERE totp_last_step IS NULL OR totp_last_step < $passo`). Dois envios do mesmo código (clique duplo,
   duas abas, atacante que viu o código) → só um passa.
 - **Segredo cifrado** com `APP_ENCRYPTION_KEY` (AES-256-GCM, `lib/crypto.ts`, o mesmo dos tokens de integração). Trocar a chave
-  (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (hash argon2, não depende da chave) e ativa
+  (R-77) torna o segredo ilegível: a pessoa entra com um **código de recuperação** (HMAC com o `AUTH_SECRET`, não depende da `APP_ENCRYPTION_KEY`; §13) e ativa
   de novo. Isso vai para o plano de emergência (B3).
 - Comparação em tempo constante (`timingSafeEqual`).
 - **QR code** gerado no servidor por um codificador próprio (`src/lib/qr.ts`, modo byte, correção M) → SVG. Nada de serviço
@@ -266,13 +266,13 @@ testes que falham antes → código → depois.
 | N-6 (junto do N-1) | "5 **seguidos**": contam só os erros depois da última confirmação certa (o login também conta), não as 8 h inteiras. |
 | **N-2** quem só tem a senha travava a reautenticação do dono | A reautenticação **ignora o bloqueio do login** (ela tem o próprio limite por sessão, N-1): o atacante que erra códigos no login não tira do dono as ações de acesso nem o "Encerrar todas" do #72. A **troca da própria senha zera o bloqueio**. A mensagem da reautenticação não manda usar código de recuperação (que ela não aceita). |
 | **N-3** preço por portas laterais | `stepUp` em `bundle.change` (composição do kit) e `category.change` (categoria); chave nova **`product.category`**, que pede o código quando um produto **publicado** muda de categoria (a promoção da categoria passa a valer); chave nova **`quote.edit_sent`**, que pede o código ao mudar itens ou condições de um orçamento **já enviado**. A regra do `stepUpExempt` passa a olhar também o **efeito**: chave cujo `money` não é "Nenhum…" precisa de `stepUp` ou de motivo escrito. |
-| **N-4** tentativa com cara de código de recuperação furava o bloqueio e custava argon2 dentro da trava | Teto próprio: **5 tentativas erradas de recuperação por hora por pessoa**, conferido **antes** de qualquer argon2. A comparação com os códigos guardados (argon2) acontece **fora** da transação; a transação só trava, confere que o candidato ainda não foi usado e o marca. A tentativa errada conta no bloqueio do código do aplicativo e fica na auditoria (`auth.mfa.recovery_failed`). |
+| **N-4** tentativa com cara de código de recuperação furava o bloqueio e custava argon2 dentro da trava | Teto próprio: **5 tentativas erradas de recuperação por hora por pessoa**, conferido **antes** de qualquer argon2. A comparação com os códigos guardados (argon2) acontece **fora** da transação; a transação só trava, confere que o candidato ainda não foi usado e o marca. A tentativa errada conta no bloqueio do código do aplicativo e fica na auditoria (`auth.mfa.recovery_failed`). **Substituído na 3ª revisão (§13, R3-1/R3-2):** o teto por pessoa trancava o dono fora; agora HMAC, sem teto e sem somar no bloqueio. |
 | **N-5** reautenticação do cancelamento pago num callback opcional | `beforeRefund` vira parâmetro **obrigatório** de `executeCancellation` (quem chama precisa dizer o que faz antes do estorno); testes de banco: pedido pago chama antes do estorno, e um erro nele não estorna nada; pedido não pago não chama. |
 | N-8 | O teste da 1ª ativação em outra sessão exige a mensagem "outra sessão". |
 | N-13 | A parada da atualização automática por inatividade vale **só no painel**; na conta do cliente a atualização continua. |
 | N-10, N-11 | O break-glass mostra a senha provisória **no terminal** de quem roda (não vai para a auditoria). Num contêiner com log centralizado, a saída pode ficar guardada, por isso a orientação é rodar num terminal interativo; o painel força a troca no 1º acesso. Textos que ainda diziam "2FA só para administrador" foram corrigidos. |
 
-**Fica para acompanhamento (registrado aqui, sem número de risco novo):** P-6 no servidor (a atualização de fundo ainda conta
+**Fica para acompanhamento (registrado no `RISK_REGISTER` como **R-134** na 3ª revisão, §13):** P-6 no servidor (a atualização de fundo ainda conta
 como uso até a aba parar), N-7 (clique duplo em ação de acesso mostra "código já usado"), N-9 (rótulo do `rollback.log`), N-14,
 B-2, B-3 (teto de desafios abertos), B-5, B-6, B-7 (`assertCanGrant` na redefinição do 2FA), B-9 a B-12.
 
@@ -295,7 +295,7 @@ Ordem: este desenho → testes que falham antes (`tests/db/admin-2fa-review3.tes
 | **R3-4** `product.category` se contornava tirando o produto da loja | Mudar a categoria pede o código **em qualquer situação do produto** (operação rara): tirar da loja → mudar → publicar deixa de ser atalho. O texto da chave muda para "Mudar a categoria de um produto". |
 | R3-5 | Spec do E2E já corrigido em `e31c37d`; vale o CI verde no SHA final (o E2E inteiro). |
 | R3-6 | Os testes novos contam exato (nenhum argon2; exatamente 5 tentativas gastas; o dono entra). Os testes do N-4 que provavam o teto por pessoa passam a provar o contrário. |
-| R3-7, R3-9 a R3-12, B-1, B-13 | Registrados no `RISK_REGISTER` com dono e condição de fechamento (número reservado pela coordenação), não só aqui. |
+| R3-7, R3-9 a R3-12, B-1, B-13 | Registrados no `RISK_REGISTER` como **R-134** (LOW), com dono e condição de fechamento, junto dos abertos do §12. R3-9 (docs): o §12 marca o N-4 como substituído; o comentário do break-glass deixa de dizer que a senha "nunca vai para log". |
 
 **Consequência nova (escrita no plano de emergência do #72):** girar o `AUTH_SECRET` passa a invalidar os códigos de recuperação
 (o HMAC deixa de conferir). Quem gira gera códigos novos em Segurança → "Gerar novos códigos" (pede o código do aplicativo). Sem o

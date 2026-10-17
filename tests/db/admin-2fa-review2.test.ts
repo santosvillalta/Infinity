@@ -1,8 +1,8 @@
 /**
  * B1 (R-02) — 2ª revisão do PR #69 (docs/05-seguranca/R-02_2FA_PAINEL.md §12), no banco: o limite de erros da reautenticação
  * conferido DENTRO da trava e antes de avaliar o código, "5 seguidos" (N-1/N-6); a reautenticação independente do bloqueio do
- * login e a troca da própria senha zerando o bloqueio (N-2); teto das tentativas de código de recuperação antes de qualquer argon2
- * (N-4). Relógio injetado: cada `tick()` = um passo novo de 30 s.
+ * login e a troca da própria senha zerando o bloqueio (N-2); tentativa errada de código de recuperação (N-4, refeita na 3ª revisão:
+ * R3-2). Relógio injetado: cada `tick()` = um passo novo de 30 s.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -132,23 +132,17 @@ describe("N-2 — quem só tem a senha não trava a reautenticação do dono", (
   });
 });
 
-describe("N-4 — tentativas com cara de código de recuperação: teto antes do argon2", () => {
-  it("a tentativa errada conta no bloqueio e fica na auditoria (auth.mfa.recovery_failed)", async () => {
+// 3ª revisão do #69 (R3-1/R3-2): o teto por pessoa do N-4 deixava quem tem só a senha trancar o dono fora do login e conferia fora
+// da trava. Agora o código de recuperação confere por HMAC (sem argon2), não há teto por pessoa e o erro não soma no bloqueio do
+// código do aplicativo — a prova do comportamento novo (rajada, desafio esgotado, dono entra) está em admin-2fa-review3.test.ts.
+describe("N-4 → R3-2 — tentativa errada com cara de código de recuperação", () => {
+  it("fica na auditoria (auth.mfa.recovery_failed), NÃO soma no bloqueio do código do aplicativo e não faz argon2", async () => {
     const p = await withMfa("admin");
-    const c = await challenge(p.email);
-    expect(await completeAdminLogin(c.token, "aaaaa-bbbbb", ctx, null, c.now)).toMatchObject({ kind: "error", reason: "invalid_code" });
-    expect((await db.user.findUniqueOrThrow({ where: { id: p.id } })).mfaFailedCount).toBe(1);
-    expect(await db.auditLog.count({ where: { action: "auth.mfa.recovery_failed", entityId: p.id } })).toBe(1);
-  });
-
-  it("com 5 tentativas erradas de recuperação na última hora, a 6ª é recusada SEM nenhum argon2", async () => {
-    const p = await withMfa("admin");
-    for (let i = 0; i < 5; i++) { const c = await challenge(p.email); await completeAdminLogin(c.token, "aaaaa-bbbbb", ctx, null, c.now); }
     const c = await challenge(p.email);
     argon.verifyCalls = 0;
-    const r = await completeAdminLogin(c.token, p.recoveryCodes[0], ctx, null, c.now);
-    expect(r).toMatchObject({ kind: "error", reason: "locked" });
+    expect(await completeAdminLogin(c.token, "aaaaa-bbbbb", ctx, null, c.now)).toMatchObject({ kind: "error", reason: "invalid_code" });
     expect(argon.verifyCalls).toBe(0);
-    expect(await db.adminRecoveryCode.count({ where: { userId: p.id, usedAt: { not: null } } })).toBe(0);
+    expect((await db.user.findUniqueOrThrow({ where: { id: p.id } })).mfaFailedCount).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "auth.mfa.recovery_failed", entityId: p.id } })).toBe(1);
   });
 });
