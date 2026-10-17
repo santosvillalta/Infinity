@@ -26,7 +26,13 @@ import { deliver, deliveriesFor, enqueueDelivery } from "@/modules/notifications
 import { canSupportTransition, categoryLabel, intentLabel, OPEN_SUPPORT, SUPPORT_CATEGORIES, SUPPORT_CATEGORY_CODES, SUPPORT_INTENT_CODES, SUPPORT_LEVELS, SUPPORT_STATUS_PUBLIC, SUPPORT_STATUSES,
   supportConfig, supportPriority, type SupportCategory, type SupportLevel, type SupportStatus } from "@config/support";
 import { compareQueue, computePriority, levelRank } from "./priority";
-import { cleanMessage, hasUnread, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
+import { cleanMessage, hasUnread, onCustomerMessage, onStaffReply, shouldNotifyCustomer, snippet, staffConversationSubject, staffNoticeDecision, subjectFor, SYSTEM_TEXT, waitingSinceOnCustomerMessage } from "./support-model";
+import { staffLinkOf, staffTargetForEntity, type ConversationEntity, type StaffTarget } from "./staff-target";
+import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
+import { findCustomerQuote } from "@/modules/quotes/quotes.service";
+import type { QuoteAccess } from "@/modules/quotes/quote-access";
+import { maskEmail } from "@/modules/quotes/quote-notice";
+export type { ConversationEntity } from "./staff-target";
 
 const CLEAR_OVERRIDE = { priorityOverride: null, priorityOverrideReason: null, priorityOverrideById: null, priorityOverrideAt: null } as const;
 /** Resolver encerra a elevação manual (não há mais espera a priorizar) — registrado. */
@@ -70,8 +76,10 @@ const attachmentRows = (caseId: string, messageId: string, stored: (ValidatedFil
 /** Trava o atendimento (ordem: atendimento → nada mais; pedido/devolução NÃO são travados — atendimento não os altera). */
 async function lockCase(tx: Tx, caseId: string) {
   const rows = await tx.$queryRaw<{ id: string; status: SupportStatus; version: number; customer_id: string; customer_last_read_at: Date | null; first_staff_reply_at: Date | null; resolved_at: Date | null;
-    waiting_since: Date | null; intent: string | null; category: string; priority_override: SupportLevel | null }[]>`
-    SELECT id, status, version, customer_id::text, customer_last_read_at, first_staff_reply_at, resolved_at, waiting_since, intent, category, priority_override
+    waiting_since: Date | null; intent: string | null; category: string; priority_override: SupportLevel | null; origin: string; last_customer_message_at: Date | null;
+    quote_id: string | null; order_id: string | null }[]>`
+    SELECT id, status, version, customer_id::text, customer_last_read_at, first_staff_reply_at, resolved_at, waiting_since, intent, category, priority_override, origin, last_customer_message_at,
+      quote_id::text, order_id::text
     FROM support_cases WHERE id = ${caseId}::uuid FOR UPDATE`;
   if (!rows[0]) throw new NotFoundError("Atendimento");
   return rows[0];
@@ -85,6 +93,20 @@ async function deliverKey(eventKey: string | null) {
 }
 
 // =============================================================================================== CLIENTE
+/**
+ * "Falar com o cliente": o que a CONTA vê. Conversas abertas pelo cliente, sempre; as INICIADAS PELA LOJA só quando a conta
+ * poderia ver a entidade — pedido feito com a conta (R-87: pedido feito sem conta abre só pela página do pedido, com código) ou
+ * orçamento com o e-mail ATUAL da conta (SEC-01). Mesma regra em lista, detalhe, resposta, contadores e anexos.
+ */
+async function accountCaseWhere(customerId: string): Promise<Prisma.SupportCaseWhereInput> {
+  const me = await db.customer.findUnique({ where: { id: customerId }, select: { email: true } });
+  return { customerId, OR: [{ origin: { not: "staff" } }, { origin: "staff", quoteId: null, order: { placedWithoutAccount: false } },
+    ...(me ? [{ origin: "staff", quote: { email: { equals: me.email, mode: "insensitive" as const } } }] : [])] };
+}
+const ACCOUNT_VISIBLE_SQL = Prisma.sql`(sc.origin <> 'staff'
+  OR (sc.quote_id IS NULL AND EXISTS (SELECT 1 FROM orders o WHERE o.id = sc.order_id AND NOT o.placed_without_account))
+  OR EXISTS (SELECT 1 FROM quotes q JOIN customers cu ON cu.id = sc.customer_id WHERE q.id = sc.quote_id AND lower(q.email) = lower(cu.email)))`;
+
 const createSchema = z.object({
   // 26A.2: tipo da conversa (Dúvida/Problema/Reclamação). Obrigatório para conversas novas; prioridade é SEMPRE do servidor.
   intent: z.enum(SUPPORT_INTENT_CODES),
@@ -153,8 +175,13 @@ const replySchema = z.object({ caseNumber: z.string().regex(/^\d{1,12}$/), messa
 /** Cliente responde ao PRÓPRIO atendimento. Resolvido → reabre (política simples: sempre reabre; documentada). */
 export async function addCustomerMessage(customerId: string, raw: unknown, files: IncomingFile[] = []) {
   const i = replySchema.parse(raw);
-  const c = await db.supportCase.findFirst({ where: { number: BigInt(i.caseNumber), customerId }, select: { id: true } });
+  const c = await db.supportCase.findFirst({ where: { number: BigInt(i.caseNumber), ...(await accountCaseWhere(customerId)) }, select: { id: true } });
   if (!c) throw new NotFoundError("Atendimento");
+  return appendCustomerMessage(c, customerId, i, files);
+}
+
+/** Núcleo da mensagem do cliente (conta ou página da entidade): quem chama já provou o acesso ao caso `c`. */
+async function appendCustomerMessage(c: { id: string }, customerId: string, i: { message: string; clientKey: string }, files: IncomingFile[]) {
   if (await db.supportMessage.findUnique({ where: { caseId_clientKey: { caseId: c.id, clientKey: i.clientKey } }, select: { id: true } })) return { duplicate: true, reopened: false };
   const body = bodyOrThrow(i.message);
   const valid = validateFiles(files);
@@ -197,10 +224,10 @@ export async function listCustomerCases(customerId: string, rawPage: unknown = 1
   const page = Math.min(500, Math.max(1, Number.parseInt(String(rawPage ?? "1"), 10) || 1));
   const size = supportConfig.customerPageSize;
   const [total, rows] = await Promise.all([
-    db.supportCase.count({ where: { customerId } }),
-    db.supportCase.findMany({ where: { customerId }, orderBy: { lastMessageAt: "desc" }, skip: (page - 1) * size, take: size,
+    accountCaseWhere(customerId).then((where) => db.supportCase.count({ where })),
+    accountCaseWhere(customerId).then((where) => db.supportCase.findMany({ where, orderBy: { lastMessageAt: "desc" }, skip: (page - 1) * size, take: size,
       select: { id: true, number: true, subject: true, category: true, intent: true, status: true, lastMessageAt: true, lastStaffMessageAt: true, customerLastReadAt: true, createdAt: true,
-        returnCaseId: true, order: { select: { number: true } } } }),
+        returnCaseId: true, order: { select: { number: true } } } })),
   ]);
   const last = rows.length ? await db.$queryRaw<{ case_id: string; author_type: string; body: string }[]>`
     SELECT DISTINCT ON (case_id) case_id::text, author_type, body FROM support_messages
@@ -218,8 +245,9 @@ export async function listCustomerCases(customerId: string, rawPage: unknown = 1
 
 /** Quantos atendimentos do cliente têm resposta da equipe ainda não lida (por CONVERSA — "Nova resposta" em cada item). */
 export async function customerUnreadCount(customerId: string): Promise<number> {
-  const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM support_cases
-    WHERE customer_id = ${customerId}::uuid AND last_staff_message_at IS NOT NULL AND last_staff_message_at > COALESCE(customer_last_read_at, '-infinity'::timestamptz)`;
+  const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM support_cases sc
+    WHERE sc.customer_id = ${customerId}::uuid AND sc.last_staff_message_at IS NOT NULL AND sc.last_staff_message_at > COALESCE(sc.customer_last_read_at, '-infinity'::timestamptz)
+      AND ${ACCOUNT_VISIBLE_SQL}`;
   return n;
 }
 
@@ -231,7 +259,8 @@ export async function customerUnreadCount(customerId: string): Promise<number> {
 export async function customerSupportIndicator(customerId: string): Promise<number> {
   const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM support_cases sc JOIN customers c ON c.id = sc.customer_id
     WHERE sc.customer_id = ${customerId}::uuid AND sc.last_staff_message_at IS NOT NULL
-      AND sc.last_staff_message_at > GREATEST(COALESCE(sc.customer_last_read_at, '-infinity'::timestamptz), COALESCE(c.support_inbox_seen_at, '-infinity'::timestamptz))`;
+      AND sc.last_staff_message_at > GREATEST(COALESCE(sc.customer_last_read_at, '-infinity'::timestamptz), COALESCE(c.support_inbox_seen_at, '-infinity'::timestamptz))
+      AND ${ACCOUNT_VISIBLE_SQL}`;
   return n;
 }
 
@@ -260,7 +289,7 @@ export type CustomerMessageDTO = { id: string; author: "customer" | "staff" | "s
 /** Detalhe do PRÓPRIO atendimento: só mensagens públicas; equipe = "Equipe Infinity" (sem nome de funcionário). */
 export async function getCustomerCase(customerId: string, numberRaw: string, opts: { all?: boolean } = {}) {
   if (!/^\d{1,12}$/.test(numberRaw)) return null;
-  const c = await db.supportCase.findFirst({ where: { number: BigInt(numberRaw), customerId },
+  const c = await db.supportCase.findFirst({ where: { number: BigInt(numberRaw), ...(await accountCaseWhere(customerId)) },
     select: { id: true, number: true, subject: true, category: true, intent: true, status: true, createdAt: true, lastMessageAt: true, lastStaffMessageAt: true, customerLastReadAt: true,
       order: { select: { number: true } }, returnCaseId: true } });
   if (!c) return null;
@@ -299,7 +328,7 @@ export async function supportContextOptions(customerId: string, requested?: stri
 /** Atendimento EM ABERTO do cliente sobre um pedido (para o atalho "continuar atendimento" no pedido). */
 export async function openCaseForOrder(customerId: string, orderNumber: string) {
   if (!/^\d{1,12}$/.test(orderNumber)) return null;
-  const c = await db.supportCase.findFirst({ where: { customerId, status: { in: [...OPEN_SUPPORT] }, order: { number: BigInt(orderNumber), customerId } }, orderBy: { lastMessageAt: "desc" },
+  const c = await db.supportCase.findFirst({ where: { ...(await accountCaseWhere(customerId)), status: { in: [...OPEN_SUPPORT] }, order: { number: BigInt(orderNumber), customerId } }, orderBy: { lastMessageAt: "desc" },
     select: { number: true, status: true, lastStaffMessageAt: true, customerLastReadAt: true } });
   return c ? { number: String(c.number), statusLabel: SUPPORT_STATUS_PUBLIC[c.status as SupportStatus].label, unread: hasUnread(c.lastStaffMessageAt, c.customerLastReadAt) } : null;
 }
@@ -307,7 +336,7 @@ export async function openCaseForOrder(customerId: string, orderNumber: string) 
 /** Anexo: só do PRÓPRIO atendimento e de mensagem pública. Qualquer outro caso → null (404 genérico). */
 export async function readCustomerAttachment(customerId: string, id: string) {
   if (!z.string().uuid().safeParse(id).success) return null;
-  const a = await db.supportAttachment.findFirst({ where: { id, case: { customerId }, message: { visibility: "public" } }, select: { storageKey: true, contentType: true, fileName: true } });
+  const a = await db.supportAttachment.findFirst({ where: { id, case: await accountCaseWhere(customerId), message: { visibility: "public" } }, select: { storageKey: true, contentType: true, fileName: true } });
   if (!a) return null;
   const body = await getPrivateFileStorage().get(a.storageKey);
   return body ? { body, contentType: a.contentType, fileName: a.fileName } : null;
@@ -328,8 +357,10 @@ export async function staffReply(user: SessionUser, raw: unknown) {
   let eventKey: string | null = null;
   const out = await db.$transaction(async (tx) => {
     const cur = await lockCase(tx, i.caseId);
-    if (await tx.supportMessage.findUnique({ where: { caseId_clientKey: { caseId: i.caseId, clientKey: i.k } }, select: { id: true } })) return { duplicate: true, notified: false };
+    if (await tx.supportMessage.findUnique({ where: { caseId_clientKey: { caseId: i.caseId, clientKey: i.k } }, select: { id: true } })) return { duplicate: true, notified: false, staffConversation: cur.origin === "staff" };
     const now = new Date(); const eff = onStaffReply(!!i.resolve);
+    // M-3: o limite de mensagens da equipe por conversa vale também pela resposta no Atendimento (conversa iniciada pela loja)
+    if (cur.origin === "staff" && await staffCaseDayLimitReached(tx, i.caseId, now)) return { limited: "per_case_day" as const, entity: limitEntityOf(cur) };
     const m = await tx.supportMessage.create({ data: { caseId: i.caseId, authorType: "staff", authorUserId: user.id, visibility: "public", body, clientKey: i.k, createdAt: now }, select: { id: true } });
     if (eff.to === "resolved") await tx.supportMessage.create({ data: { caseId: i.caseId, authorType: "system", systemCode: "resolved", body: SYSTEM_TEXT.resolved, createdAt: new Date(now.getTime() + 1) } });
     await tx.supportCase.update({ where: { id: i.caseId }, data: { status: eff.to, resolvedAt: eff.to === "resolved" ? now : null, lastMessageAt: now, lastStaffMessageAt: now, waitingSince: null,
@@ -337,14 +368,22 @@ export async function staffReply(user: SessionUser, raw: unknown) {
       firstStaffReplyAt: cur.first_staff_reply_at ?? now, staffLastReadAt: now, version: { increment: 1 }, updatedAt: now } });
     if (eff.to !== cur.status) await audit({ actorType: "user", actorId: user.id, action: `support.status.${eff.to}`, entityType: "support_case", entityId: i.caseId, before: { status: cur.status }, after: { status: eff.to, via: "reply" } }, tx);
     if (eff.to === "resolved" && cur.priority_override) await auditOverrideCleared(tx, user, i.caseId, cur.priority_override);
-    const prev = await tx.notificationDelivery.findFirst({ where: { entityType: "support_case", entityId: i.caseId, template: "support_reply" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-    const notify = eff.to === "resolved" || shouldNotifyCustomer(prev?.createdAt, cur.customer_last_read_at);
-    if (notify) {
-      eventKey = `support.reply.staff:${m.id}${eff.to === "resolved" ? ":resolved" : ""}`;
-      await enqueueDelivery(tx, { eventKey, template: "support_reply", entityType: "support_case", entityId: i.caseId }, now);
+    let notify: boolean;
+    if (cur.origin === "staff") {
+      // "Falar com o cliente": aviso pela regra da conversa da loja (§3), sem o texto; resolver não força e-mail
+      notify = await staffNotice(tx, i.caseId, cur, now);
+      if (notify) { eventKey = `support.staff_conversation:${m.id}`; await enqueueDelivery(tx, { eventKey, template: "staff_conversation", entityType: "support_case", entityId: i.caseId }, now); }
+    } else {
+      const prev = await tx.notificationDelivery.findFirst({ where: { entityType: "support_case", entityId: i.caseId, template: "support_reply" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+      notify = eff.to === "resolved" || shouldNotifyCustomer(prev?.createdAt, cur.customer_last_read_at);
+      if (notify) {
+        eventKey = `support.reply.staff:${m.id}${eff.to === "resolved" ? ":resolved" : ""}`;
+        await enqueueDelivery(tx, { eventKey, template: "support_reply", entityType: "support_case", entityId: i.caseId }, now);
+      }
     }
-    return { duplicate: false, notified: notify };
-  }).catch((e) => { if (isP2002(e)) return { duplicate: true, notified: false }; throw e; });
+    return { duplicate: false, notified: notify, staffConversation: cur.origin === "staff" };
+  }).catch((e) => { if (isP2002(e)) return { duplicate: true, notified: false, staffConversation: false }; throw e; });
+  if ("limited" in out && out.limited) return refuseStaffLimit(user, out.entity ?? { type: "support_case", id: i.caseId }, out.limited);
   await deliverKey(eventKey);
   return out;
 }
@@ -386,7 +425,7 @@ export async function changeSupportStatus(user: SessionUser, raw: unknown) {
     if (i.to === "resolved" || reopening) await tx.supportMessage.create({ data: { caseId: i.caseId, authorType: "system", systemCode: i.to === "resolved" ? "resolved" : "reopened_by_staff", body: i.to === "resolved" ? SYSTEM_TEXT.resolved : SYSTEM_TEXT.reopened_by_staff, createdAt: now } });
     await audit({ actorType: "user", actorId: user.id, action: reopening ? "support.case.reopened" : `support.status.${i.to}`, entityType: "support_case", entityId: i.caseId, before: { status: cur.status }, after: { status: i.to, by: "staff" } }, tx);
     if (i.to === "resolved" && cur.priority_override) await auditOverrideCleared(tx, user, i.caseId, cur.priority_override);
-    if (i.to === "resolved") {
+    if (i.to === "resolved" && cur.origin !== "staff") {
       eventKey = `support.case.resolved:${i.caseId}:${now.getTime()}`;
       await enqueueDelivery(tx, { eventKey, template: "support_case_resolved", entityType: "support_case", entityId: i.caseId }, now);
     }
@@ -480,8 +519,20 @@ export const supportQueueFilter = z.object({
   resp: z.union([z.literal("me"), z.literal("none"), z.string().uuid()]).optional().catch(undefined),
   pedido: z.string().regex(/^\d{1,12}$/).optional().catch(undefined),
   periodo: z.enum(["7", "30", "90"]).optional().catch(undefined),
+  /** "Falar com o cliente": abertos pelos clientes × iniciados pela loja; dentro da loja, por vínculo */
+  origem: z.enum(["clientes", "loja"]).catch("clientes"),
+  vinculo: z.enum(["pedidos", "orcamentos", "pos-venda", "devolucoes"]).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(500).catch(1),
 });
+
+const LINK_WHERE: Record<"pedidos" | "orcamentos" | "pos-venda" | "devolucoes", Prisma.SupportCaseWhereInput> = {
+  orcamentos: { quoteId: { not: null } },
+  pedidos: { orderId: { not: null }, afterSalesRequestId: null, returnCaseId: null },
+  "pos-venda": { afterSalesRequestId: { not: null }, returnCaseId: null },
+  devolucoes: { returnCaseId: { not: null } },
+};
+const originWhere = (f: { origem: "clientes" | "loja"; vinculo?: keyof typeof LINK_WHERE }): Prisma.SupportCaseWhereInput =>
+  f.origem === "loja" ? { origin: "staff", ...(f.vinculo ? LINK_WHERE[f.vinculo] : {}) } : { origin: { not: "staff" } };
 
 const PRIORITY_SELECT = { intent: true, category: true, status: true, waitingSince: true, priorityOverride: true } as const;
 const priorityOf = (r: { intent: string | null; category: string; status: string; waitingSince: Date | null; priorityOverride: string | null }, now: Date) =>
@@ -497,13 +548,15 @@ export async function listSupportQueue(user: SessionUser, raw: unknown, now = ne
   requirePermission(user, "support.read");
   const f = supportQueueFilter.parse(raw ?? {});
   const byStatus: Prisma.SupportCaseWhereInput = f.status === "abertos" ? { status: { in: [...OPEN_SUPPORT] } } : f.status === "todos" ? {} : { status: f.status };
-  const where: Prisma.SupportCaseWhereInput = { ...byStatus,
+  const scope = originWhere(f);
+  const where: Prisma.SupportCaseWhereInput = { ...byStatus, ...scope,
     ...(f.categoria ? { category: f.categoria } : {}),
     ...(f.resp === "me" ? { assignedToId: user.id } : f.resp === "none" ? { assignedToId: null } : f.resp ? { assignedToId: f.resp } : {}),
     ...(f.pedido ? { order: { number: BigInt(f.pedido) } } : {}),
     ...(f.periodo ? { lastMessageAt: { gte: new Date(now.getTime() - Number(f.periodo) * 86_400_000) } } : {}) };
   const size = supportConfig.queuePageSize;
-  const [total, counts] = await Promise.all([db.supportCase.count({ where }), db.supportCase.groupBy({ by: ["status"], _count: { _all: true } })]);
+  const [total, counts, originWaiting] = await Promise.all([db.supportCase.count({ where }), db.supportCase.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    Promise.all([db.supportCase.count({ where: { status: "waiting_staff", origin: { not: "staff" } } }), db.supportCase.count({ where: { status: "waiting_staff", origin: "staff" } })])]);
   let pageIds: string[];
   if (f.status === "waiting_staff") {
     const light = await db.supportCase.findMany({ where, take: supportPriority.maxOpenForInMemorySort, select: { id: true, number: true, ...PRIORITY_SELECT } });
@@ -514,7 +567,8 @@ export async function listSupportQueue(user: SessionUser, raw: unknown, now = ne
   }
   const rows = pageIds.length ? await db.supportCase.findMany({ where: { id: { in: pageIds } },
     select: { id: true, number: true, subject: true, lastMessageAt: true, lastCustomerMessageAt: true, staffLastReadAt: true, createdAt: true, ...PRIORITY_SELECT,
-      customer: { select: { name: true } }, order: { select: { number: true } }, assignedTo: { select: { id: true, name: true } }, returnCaseId: true } }) : [];
+      customer: { select: { name: true } }, order: { select: { id: true, number: true } }, quote: { select: { id: true, number: true } }, origin: true,
+      assignedTo: { select: { id: true, name: true } }, returnCaseId: true } }) : [];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const last = rows.length ? await db.$queryRaw<{ case_id: string; author_type: string; body: string }[]>`
     SELECT DISTINCT ON (case_id) case_id::text, author_type, body FROM support_messages
@@ -523,10 +577,11 @@ export async function listSupportQueue(user: SessionUser, raw: unknown, now = ne
   const lastBy = new Map(last.map((l) => [l.case_id, l]));
   return { filter: f, total, page: f.page, pages: Math.max(1, Math.ceil(total / size)),
     counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])) as Partial<Record<SupportStatus, number>>,
+    originWaiting: { clientes: originWaiting[0], loja: originWaiting[1] },
     items: pageIds.map((id) => byId.get(id)!).filter(Boolean).map((r) => { const l = lastBy.get(r.id); const p = priorityOf(r, now);
       return { id: r.id, number: String(r.number), subject: r.subject, categoryLabel: categoryLabel(r.category), intentLabel: intentLabel(r.intent), status: r.status as SupportStatus,
         priority: p, lastMessageAt: r.lastMessageAt, waitingSince: r.waitingSince, customerName: r.customer.name, orderNumber: r.order ? String(r.order.number) : null,
-        aboutReturn: !!r.returnCaseId, assignee: r.assignedTo, unread: hasUnread(r.lastCustomerMessageAt, r.staffLastReadAt),
+        aboutReturn: !!r.returnCaseId, assignee: r.assignedTo, unread: hasUnread(r.lastCustomerMessageAt, r.staffLastReadAt), fromStore: r.origin === "staff", link: staffLinkOf(r),
         last: l ? { from: l.author_type === "customer" ? "Cliente" : "Equipe", text: snippet(l.body) } : null }; }) };
 }
 
@@ -546,7 +601,7 @@ export async function getSupportCaseForStaff(user: SessionUser, numberRaw: strin
     lastCustomerMessageAt: true, staffLastReadAt: true, firstStaffReplyAt: true, intent: true, waitingSince: true,
     priorityOverride: true, priorityOverrideReason: true, priorityOverrideAt: true, priorityOverrideBy: { select: { name: true } },
     customer: { select: { name: true, email: true } }, assignedTo: { select: { id: true, name: true } },
-    order: { select: { id: true, number: true, status: true, totalCents: true, placedAt: true } },
+    order: { select: { id: true, number: true, status: true, totalCents: true, placedAt: true } }, quote: { select: { id: true, number: true } },
     afterSalesRequest: { select: { id: true, type: true, status: true } }, returnCase: { select: { id: true, status: true } } } });
   if (!c) throw new NotFoundError("Atendimento");
   const [{ more, msgs, files }, deliveries, history, assignees] = await Promise.all([
@@ -565,7 +620,7 @@ export async function getSupportCaseForStaff(user: SessionUser, numberRaw: strin
     intentLabel: intentLabel(c.intent), waitingSince: c.waitingSince,
     priority: computePriority({ intent: c.intent, category: c.category, status: c.status as SupportStatus, waitingSince: c.waitingSince, override: c.priorityOverride as SupportLevel | null, now: opts.now ?? new Date() }),
     escalation: c.priorityOverride ? { level: c.priorityOverride as SupportLevel, reason: c.priorityOverrideReason ?? "", at: c.priorityOverrideAt, by: c.priorityOverrideBy?.name ?? "Equipe" } : null,
-    origin: c.origin, version: c.version, createdAt: c.createdAt, resolvedAt: c.resolvedAt, reopenedCount: c.reopenedCount, firstStaffReplyAt: c.firstStaffReplyAt,
+    origin: c.origin, link: staffLinkOf(c), version: c.version, createdAt: c.createdAt, resolvedAt: c.resolvedAt, reopenedCount: c.reopenedCount, firstStaffReplyAt: c.firstStaffReplyAt,
     unread: hasUnread(c.lastCustomerMessageAt, c.staffLastReadAt),
     customer: { name: c.customer.name, email: canCustomer ? c.customer.email : null },
     order: c.order ? { number: String(c.order.number), ...(canOrder ? { id: c.order.id, status: c.order.status, totalCents: c.order.totalCents, placedAt: c.order.placedAt } : {}) } : null,
@@ -590,3 +645,179 @@ export async function readStaffAttachment(user: SessionUser, id: string) {
 
 /** Contador para o menu / visão geral: atendimentos aguardando a equipe (fato objetivo, sem SLA). */
 export const waitingStaffCount = () => db.supportCase.count({ where: { status: "waiting_staff" } });
+
+// =============================================================================================== LOJA INICIA ("Falar com o cliente")
+/*
+ * Conversa iniciada pela LOJA a partir de uma entidade (parte 1: orçamento e pedido) — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md.
+ * UMA conversa por entidade (índice único parcial no banco); o caso é resolvido no servidor pela entidade, nunca por id do
+ * navegador. Aviso por e-mail SEM o texto (§2), pela regra própria (§3). Nada aqui altera orçamento, pedido ou pagamento.
+ */
+type StaffCaseRow = { id: string; number: bigint; status: string; customerId: string };
+const STAFF_CASE_SELECT = { id: true, number: true, status: true, customerId: true } as const;
+const staffCaseWhere = (e: ConversationEntity): Prisma.SupportCaseWhereInput =>
+  ({ origin: "staff", ...(e.kind === "quote" ? { quoteId: e.id } : { orderId: e.id, afterSalesRequestId: null, returnCaseId: null }) });
+const staffCaseFor = (e: ConversationEntity, client: Tx | typeof db = db): Promise<StaffCaseRow | null> =>
+  client.supportCase.findFirst({ where: staffCaseWhere(e), select: STAFF_CASE_SELECT });
+
+/** Decide o aviso da conversa da loja (§3) sob o lock do caso: último aviso desta conversa × leitura e resposta do cliente. */
+async function staffNotice(tx: Tx, caseId: string, cur: { customer_last_read_at: Date | null; last_customer_message_at: Date | null }, now: Date) {
+  const prev = await tx.notificationDelivery.findFirst({ where: { entityType: "support_case", entityId: caseId, template: "staff_conversation" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+  return staffNoticeDecision({ lastNoticeAt: prev?.createdAt ?? null, lastCustomerMessageAt: cur.last_customer_message_at, customerLastReadAt: cur.customer_last_read_at, now }).notify;
+}
+
+// M-3 da revisão do PR #62 — freios contra golpe em nome da Infinity, contados no BANCO em 24 h corridas (config/support.ts).
+type StaffLimit = "new_per_user" | "new_global" | "per_case_day";
+const DAY_MS = 24 * 3_600_000;
+const STAFF_LIMITS = supportConfig.staffConversation.limits;
+const STAFF_LIMIT_MAX: Record<StaffLimit, number> = { new_per_user: STAFF_LIMITS.newPerUserDay, new_global: STAFF_LIMITS.newGlobalDay, per_case_day: STAFF_LIMITS.staffMessagesPerCaseDay };
+const STAFF_LIMIT_TEXT: Record<StaffLimit, (max: number) => string> = {
+  new_per_user: (m) => `Limite diário de conversas novas atingido (${m} por pessoa em 24 h). Se for preciso falar com mais clientes hoje, fale com o dono da loja.`,
+  new_global: (m) => `Limite diário de conversas novas da loja atingido (${m} em 24 h). Fale com o dono da loja.`,
+  per_case_day: (m) => `Limite de ${m} mensagens da equipe por dia nesta conversa atingido. Continue amanhã ou combine com o cliente por outro canal.`,
+};
+type LimitEntity = { type: string; id: string };
+const limitEntityOf = (cur: { id: string; quote_id: string | null; order_id: string | null }): LimitEntity =>
+  cur.quote_id ? { type: "quote", id: cur.quote_id } : cur.order_id ? { type: "order", id: cur.order_id } : { type: "support_case", id: cur.id };
+
+/** Conversas NOVAS na janela (pela auditoria de abertura). Na transação, serializado por uma trava curta: duas aberturas ao mesmo tempo não passam juntas do teto. */
+async function newConversationLimit(client: Tx | typeof db, userId: string, now: Date, lock: boolean): Promise<StaffLimit | null> {
+  if (lock) await client.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('support_staff_new_case', 0))`;
+  const since = new Date(now.getTime() - DAY_MS);
+  if (await client.auditLog.count({ where: { action: "support.case.started_by_staff", actorId: userId, createdAt: { gte: since } } }) >= STAFF_LIMITS.newPerUserDay) return "new_per_user";
+  if (await client.auditLog.count({ where: { action: "support.case.started_by_staff", createdAt: { gte: since } } }) >= STAFF_LIMITS.newGlobalDay) return "new_global";
+  return null;
+}
+/** Mensagens PÚBLICAS da equipe nesta conversa na janela (sob o lock do caso). Notas internas e mensagens do cliente não contam. */
+const staffCaseDayLimitReached = async (tx: Tx, caseId: string, now: Date) =>
+  (await tx.supportMessage.count({ where: { caseId, authorType: "staff", visibility: "public", createdAt: { gte: new Date(now.getTime() - DAY_MS) } } })) >= STAFF_LIMITS.staffMessagesPerCaseDay;
+/** Recusa auditada (fora da transação, que não gravou nada) — a trilha que o alerta ao dono pode ler. */
+async function refuseStaffLimit(user: SessionUser, entity: LimitEntity, limit: StaffLimit): Promise<never> {
+  const max = STAFF_LIMIT_MAX[limit];
+  await audit({ actorType: "user", actorId: user.id, action: "support.staff_conversation.limit_reached", entityType: entity.type, entityId: entity.id, after: { limit, max } });
+  throw new ValidationError(STAFF_LIMIT_TEXT[limit](max), "message");
+}
+
+/** Cliente do caso de orçamento: o do e-mail do orçamento; sem cadastro, nasce como VISITANTE (como o checkout faz). */
+async function ensureQuoteCustomer(t: StaffTarget): Promise<string> {
+  if (t.customerId) return t.customerId;
+  const q = await db.quote.findUniqueOrThrow({ where: { id: t.entityId }, select: { name: true, phone: true } });
+  try { return (await db.customer.create({ data: { email: t.recipient, name: q.name, phone: q.phone, isGuest: true }, select: { id: true } })).id; }
+  catch (e) { if (isP2002(e)) return (await db.customer.findUniqueOrThrow({ where: { email: t.recipient }, select: { id: true } })).id; throw e; }
+}
+
+const staffMessageSchema = z.object({ message: z.string().max(20_000), k: z.string().uuid() }).strict();
+
+/**
+ * Mensagem da EQUIPE a partir da entidade: abre a conversa (ou reaproveita a existente) e grava a mensagem pública; o aviso
+ * entra na fila na MESMA transação e sai depois do commit. Corrida de dois atendentes abrindo ao mesmo tempo: o índice único
+ * barra o segundo, que refaz e reaproveita o caso do primeiro.
+ */
+export async function sendStaffConversationMessage(user: SessionUser, entity: ConversationEntity, raw: unknown, opts: { now?: Date } = {}) {
+  requirePermission(user, "support.reply");
+  const i = staffMessageSchema.parse(raw);
+  const t = await staffTargetForEntity(entity);
+  if (!t) throw new NotFoundError(entity.kind === "quote" ? "Orçamento" : "Pedido");
+  if (t.blocked) throw new ValidationError(t.blocked, "message");
+  const body = bodyOrThrow(i.message);
+  staffHit(user);
+  const entityRef: LimitEntity = { type: t.kind, id: t.entityId };
+  // M-3: conversa NOVA acima do teto é recusada antes de criar qualquer coisa (nem o cliente visitante do orçamento)
+  if (!(await staffCaseFor(entity))) { const pre = await newConversationLimit(db, user.id, opts.now ?? new Date(), false); if (pre) return refuseStaffLimit(user, entityRef, pre); }
+  const customerId = t.kind === "quote" ? await ensureQuoteCustomer(t) : t.customerId!;
+  const to = maskEmail(t.recipient);   // auditoria: o destino MASCARADO, nunca o texto
+  let eventKey: string | null = null;
+  const attempt = () => db.$transaction(async (tx) => {
+    let c = await staffCaseFor(entity, tx); let created = false;
+    const now = opts.now ?? new Date();
+    if (!c) {
+      const limited = await newConversationLimit(tx, user.id, now, true);
+      if (limited) return { limited };
+      c = await tx.supportCase.create({ data: { customerId, origin: "staff", intent: "question", status: "waiting_customer", waitingSince: null,
+        category: t.quoteKind === "maintenance" ? "maintenance" : "other", subject: staffConversationSubject(t.kind, t.number),
+        ...(t.kind === "quote" ? { quoteId: t.entityId } : { orderId: t.entityId }), lastMessageAt: now, createdAt: now, updatedAt: now }, select: STAFF_CASE_SELECT });
+      created = true;
+      await audit({ actorType: "user", actorId: user.id, action: "support.case.started_by_staff", entityType: "support_case", entityId: c.id, after: { link: t.kind, entityId: t.entityId, to } }, tx);
+    }
+    const cur = await lockCase(tx, c.id);
+    if (await tx.supportMessage.findUnique({ where: { caseId_clientKey: { caseId: c.id, clientKey: i.k } }, select: { id: true } }))
+      return { caseNumber: String(c.number), created: false, duplicate: true, notified: false };
+    if (await staffCaseDayLimitReached(tx, c.id, now)) return { limited: "per_case_day" as const };
+    // M-1: a conversa de orçamento acompanha o e-mail ATUAL do orçamento — o caso passa ao cliente desse e-mail (auditado). É o
+    // primeiro aviso a esse endereço: a leitura do cliente anterior não conta como "viu".
+    const relinked = t.kind === "quote" && cur.customer_id !== customerId;
+    if (relinked) {
+      await tx.supportCase.update({ where: { id: c.id }, data: { customerId, customerLastReadAt: null } });
+      await audit({ actorType: "user", actorId: user.id, action: "support.case.customer_relinked", entityType: "support_case", entityId: c.id,
+        before: { customerId: cur.customer_id }, after: { customerId, cause: "quote_email_changed" } }, tx);
+    }
+    if (cur.status === "resolved") await tx.supportMessage.create({ data: { caseId: c.id, authorType: "system", systemCode: "reopened_by_staff", body: SYSTEM_TEXT.reopened_by_staff, createdAt: now } });
+    const m = await tx.supportMessage.create({ data: { caseId: c.id, authorType: "staff", authorUserId: user.id, visibility: "public", body, clientKey: i.k, createdAt: new Date(now.getTime() + 1) }, select: { id: true } });
+    await tx.supportCase.update({ where: { id: c.id }, data: { status: "waiting_customer", resolvedAt: null, waitingSince: null, lastMessageAt: now, lastStaffMessageAt: now,
+      firstStaffReplyAt: cur.first_staff_reply_at ?? now, staffLastReadAt: now, ...(cur.status === "resolved" ? { reopenedCount: { increment: 1 } } : {}), version: { increment: 1 }, updatedAt: now } });
+    const notify = relinked || await staffNotice(tx, c.id, cur, now);
+    if (notify) { eventKey = `support.staff_conversation:${m.id}`; await enqueueDelivery(tx, { eventKey, template: "staff_conversation", entityType: "support_case", entityId: c.id }, now); }
+    await audit({ actorType: "user", actorId: user.id, action: "support.staff_message", entityType: "support_case", entityId: c.id, after: { link: t.kind, notified: notify, to } }, tx);   // sem o texto
+    return { caseNumber: String(c.number), created, duplicate: false, notified: notify };
+  });
+  let out: Awaited<ReturnType<typeof attempt>>;
+  try { out = await attempt(); } catch (e) { if (!isP2002(e)) throw e; eventKey = null; out = await attempt(); }   // corrida na criação ou na chave: refaz e reaproveita
+  if (out.limited) return refuseStaffLimit(user, entityRef, out.limited);
+  await deliverKey(eventKey);
+  return out;
+}
+
+export type StaffConversationMessage = { id: string; author: "customer" | "staff" | "system"; authorLabel: string; body: string; at: Date };
+
+/** Bloco "Conversa com o cliente" do painel: destino (C1), bloqueio, a conversa DESTA entidade e o último aviso. */
+export async function getStaffConversation(user: SessionUser, entity: ConversationEntity) {
+  requirePermission(user, "support.read");
+  const t = await staffTargetForEntity(entity);
+  if (!t) throw new NotFoundError(entity.kind === "quote" ? "Orçamento" : "Pedido");
+  const c = await db.supportCase.findFirst({ where: staffCaseWhere(entity), select: { ...STAFF_CASE_SELECT, customer: { select: { name: true } } } });
+  const [thread, notice] = c ? await Promise.all([loadThread(c.id, "public", false),
+    db.notificationDelivery.findFirst({ where: { entityType: "support_case", entityId: c.id, template: "staff_conversation" }, orderBy: { createdAt: "desc" }, select: { status: true, createdAt: true, sentAt: true, lastError: true, attempts: true } })]) : [null, null];
+  const messages: StaffConversationMessage[] = (thread?.msgs ?? []).map((m) => ({ id: m.id, author: m.authorType as StaffConversationMessage["author"],
+    authorLabel: m.authorType === "customer" ? c?.customer.name || "Cliente" : m.authorType === "staff" ? m.authorUser?.name ?? "Equipe" : "Sistema",
+    body: m.authorType === "system" ? SYSTEM_TEXT_STAFF[m.systemCode ?? ""] ?? "Atualização" : m.body, at: m.createdAt }));
+  return {
+    label: t.label, recipient: hasPermission(user, "customers.read") ? t.recipient : maskEmail(t.recipient) ?? "e-mail do cliente",
+    inAccount: t.inAccount, blocked: t.blocked, canWrite: hasPermission(user, "support.reply"),
+    case: c ? { id: c.id, number: String(c.number), status: c.status as SupportStatus } : null, messages, hasOlder: !!thread?.more, notice,
+  };
+}
+
+// ------------------------------------------------------------------ lado do cliente (página do pedido / consulta do orçamento)
+export type CustomerEntityRef = { kind: "order"; orderId: string } | { kind: "quote"; quoteNumber: string };
+export type CustomerEntityAccess = { order?: OrderAccess; quote?: QuoteAccess };
+
+/** Caso da loja da entidade SÓ para quem tem o acesso da página: cookie assinado do pedido ou conta dona (R-71); código/conta do e-mail do orçamento (SEC-01). */
+async function staffCaseForCustomer(ref: CustomerEntityRef, access: CustomerEntityAccess) {
+  if (ref.kind === "order") {
+    if (!(await canAccessOrder(ref.orderId, access.order ?? {}))) return null;
+    return staffCaseFor({ kind: "order", id: ref.orderId.toLowerCase() });
+  }
+  const q = await findCustomerQuote({ quoteNumber: ref.quoteNumber }, access.quote ?? {});   // consulta aberta + acesso, ou null
+  return q ? staffCaseFor({ kind: "quote", id: q.id }) : null;
+}
+
+/** Conversa da loja na página da entidade (só mensagens públicas; "Equipe Infinity"). Abrir marca como lida. */
+export async function getEntityConversationForCustomer(ref: CustomerEntityRef, access: CustomerEntityAccess, now = new Date()) {
+  const c = await staffCaseForCustomer(ref, access);
+  if (!c) return null;
+  const { more, msgs } = await loadThread(c.id, "public", false);
+  await db.$executeRaw`UPDATE support_cases SET customer_last_read_at = GREATEST(COALESCE(customer_last_read_at, '-infinity'::timestamptz), ${now}) WHERE id = ${c.id}::uuid`;
+  const st = SUPPORT_STATUS_PUBLIC[c.status as SupportStatus];
+  return { caseNumber: String(c.number), statusLabel: st.label, hasOlder: more, maxChars: supportConfig.messageMax,
+    messages: msgs.map((m) => ({ id: m.id, author: m.authorType as CustomerMessageDTO["author"], authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? "Equipe Infinity" : "Infinity",
+      body: m.authorType === "system" ? SYSTEM_TEXT[m.systemCode ?? ""] ?? "Atualização do atendimento." : m.body, at: m.createdAt })) };
+}
+
+const entityReplySchema = z.object({ message: z.string().max(20_000), clientKey: z.string().uuid() }).strict();
+
+/** Resposta do cliente pela página da entidade (parte 1: só texto). Sem o acesso da página → "não encontrado". */
+export async function addEntityCustomerMessage(ref: CustomerEntityRef, access: CustomerEntityAccess, raw: unknown) {
+  const i = entityReplySchema.parse(raw);
+  const c = await staffCaseForCustomer(ref, access);
+  if (!c) throw new NotFoundError("Conversa");
+  return appendCustomerMessage(c, c.customerId, i, []);
+}

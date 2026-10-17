@@ -1,0 +1,11 @@
+# #62 — CI run 38826204961 falhou em orcamento-admin.spec.ts:44 (strict mode: o e-mail do cliente aparece 2x — dados do cliente + linha 'O aviso vai para' da conversa, de propósito).
+# Correção caf490f (só o teste: cada ocorrência conferida pela região). Rodado SÓ este spec contra o build de produção do head (servidor de teste local, banco _test recriado).
+◇ injected env (3) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+Running 2 tests using 1 worker
+
+[1A[2K◇ injected env (0) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+
+[1A[2K[1/2] tests\e2e\orcamento-admin.spec.ts:44:5 › orçamento: cliente → admin → cliente → admin, com relatos por item e tela antiga do admin
+[1A[2K[2/2] tests\e2e\orcamento-admin.spec.ts:163:5 › manutenção com foto: chega ao painel com a foto; a foto não é pública nem aberta a papel sem orçamentos
+[1A[2K  2 passed (53.6s)

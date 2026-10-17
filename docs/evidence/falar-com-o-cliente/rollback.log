@@ -1,0 +1,36 @@
+# DEPOIS (revisão do PR #62, M-2): ensaio do rollback FAIL-CLOSED num banco descartável do container local (script: rollback-rehearsal.sh)
+== 1. banco descartável infinity_staffconv_rollback_test e migrations deste branch (48ba5bd); script: docs/rollback/20261028170000_support_staff_conversation.down.sql
+  Applying migration `20261028170000_support_staff_conversation`
+  All migrations have been successfully applied.
+== 2. dado: orçamento de um VISITANTE com uma conversa iniciada pela loja (origin = staff)
+  CHECK de origin aceita staff: t
+  índices da conversa da loja: 4
+  registro da migration: 1
+  conversas por origem: staff=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 3. rollback COM conversa da loja
+  psql: ERROR:  rollback recusado: há conversas iniciadas pela loja (origin = staff) — o código anterior as mostraria na conta; faça o rollback para a frente (FALAR_COM_O_CLIENTE.md §7)
+  psql: CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+  saída do psql: 3
+  CHECK de origin aceita staff: t
+  índices da conversa da loja: 4
+  registro da migration: 1
+  conversas por origem: staff=1
+  na conta do visitante pela regra ANTIGA (só customer_id): 1
+== 4. o destino das conversas da loja é decidido FORA do rollback (aqui, no ensaio, a linha de teste é apagada) → rollback de novo
+  saída do psql: 0
+  CHECK de origin aceita staff: f
+  índices da conversa da loja: 0
+  registro da migration: 0
+  conversas por origem: (nenhuma)
+  na conta do visitante pela regra ANTIGA (só customer_id): 0
+== 5. reaplicar (migrate deploy) → CHECK e índices de volta
+  Applying migration `20261028170000_support_staff_conversation`
+  All migrations have been successfully applied.
+  CHECK de origin aceita staff: t
+  índices da conversa da loja: 4
+  registro da migration: 1
+  conversas por origem: (nenhuma)
+  na conta do visitante pela regra ANTIGA (só customer_id): 0
+== 6. banco descartável apagado
+  ok
