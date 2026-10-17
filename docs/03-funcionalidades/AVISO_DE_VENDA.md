@@ -118,3 +118,11 @@ o HTML cru de `extra` passam a comparar o texto e o HTML escapado; os que usavam
 `env.NEXT_PUBLIC_SITE_URL` (o layout descarta botão e imagem de outra origem — regra, não bug).
 
 **Rollback.** Reverter o commit desta migração devolve o `extra`, que só existe antes do #68; com o #68 na `main` o rollback é voltar o PR inteiro (sem migration).
+
+## 11. Reautenticação do e-mail dos avisos (N-1 da revisão do #64, na junção com a `main` `64a0c07` — 2FA do #69)
+O "E-mail para avisos de venda" recebe **cada venda paga** (itens, total, frete, cidade/UF): quem o trocar lê os pedidos. Por isso
+`store.owner_notices` tem `stepUp: true` em `config/admin-actions.ts`, `saveOwnerNoticesAction` chama `await requireStepUp(u, fd, "store.owner_notices")`
+como **primeira espera** e a seção da tela Empresa mostra o campo do código (`<StepUpField id="su-avisos">`); as duas listas do
+`admin-step-up.test.ts` (chaves e actions críticas) incluem a chave e a action — o teste estático reprova toda chave `store.*` sem `stepUp`
+ou `stepUpExempt`. Sem 2FA ativo na conta o campo manda ativar em Segurança. **Rollback:** reverter o commit (volta a salvar sem o código).
+Teste antes/depois: `docs/evidence/aviso-venda/before-n1-stepup.log` (3 falhas) e `after-n1-stepup.log`.

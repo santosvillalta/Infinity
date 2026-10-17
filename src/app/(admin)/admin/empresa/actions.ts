@@ -15,7 +15,8 @@ export async function saveCompanyAction(fd: FormData) {
 /** Seção "Avisos por e-mail para a loja" (aviso de venda e de novo pedido de orçamento/manutenção). */
 export async function saveOwnerNoticesAction(fd: FormData) {
   let changed: string[] = [];
-  const r = await runAdminAction(async (u) => { changed = (await updateOwnerNoticeSettings(u, { email: String(fd.get("email") ?? ""), quoteRequests: fd.get("quoteRequests") === "on" })).changed; });
+  // N-1 da revisão do #64: o e-mail dos avisos de venda recebe cada venda paga — quem o trocar lê os pedidos; pede o código do 2FA (B1)
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.owner_notices"); changed = (await updateOwnerNoticeSettings(u, { email: String(fd.get("email") ?? ""), quoteRequests: fd.get("quoteRequests") === "on" })).changed; });
   backWith("/admin/empresa", r, changed.length ? `Salvo: ${changed.join(", ")}.` : "Nada mudou — os avisos já estavam assim.");
 }
 export async function savePolicyAction(fd: FormData) {

@@ -26,3 +26,9 @@ coordenação `capturas/aviso-venda/`.
 | `before-layout-68.log` | ANTES: sobre o #68 `d0ae056`, o `extra` não existe mais e o aviso de venda sai sem os itens; os testes novos (blocos, textos explicativos, sem contatos de Empresa) falham — unitário 5, banco 2. |
 | `after-layout-68.log` | DEPOIS: unitário 9, banco 12, layout 33, um-layout-só 3, textos 17, catálogo 23, painel de impacto 38; vizinhas (prontidão, lembrete, estornos sem contatos, orçamento, pedidos). `typecheck` e `eslint` limpos; `ops.test.ts` 15/17 (2 falhas só do Windows). |
 Também: `readiness.ts` e `owner-notices.ts` passaram a importar `owner-notices`/`insights.service` de forma tardia (o layout do #68 fecha um ciclo de módulos com `ops/readiness`; sem isso nenhum teste que importa o layout carregava).
+
+**Junção com a `main` `64a0c07` e N-1 (17/10/2026)**
+| Arquivo | O que prova |
+|---|---|
+| `before-n1-stepup.log` | ANTES: com o 2FA do #69 na `main`, o teste estático `admin-step-up.test.ts` (listas de chaves e de actions atualizadas) falha — `store.owner_notices` é chave `store.*` sem `stepUp` nem `stepUpExempt`. |
+| `after-n1-stepup.log` | DEPOIS: `stepUp: true` + `await requireStepUp(u, fd, "store.owner_notices")` como primeira espera de `saveOwnerNoticesAction` + `<StepUpField id="su-avisos">` na seção da tela Empresa: estático 12/12, impacto 38, link-style 13, aviso de venda (unitário 9, banco 12), portas laterais 7, `production-blockers` 15, layout/textos, `ops` 15/17 (2 falhas só do Windows). Doc §11 do `AVISO_DE_VENDA.md`. |

@@ -298,7 +298,7 @@ export const ADMIN_ACTIONS = {
   "store.policy": { stepUp: true, label: "Publicar política", cls: "sensitive", reversibility: "reversible", undo: "Publique o texto anterior.",
     customer: "O texto vale na loja na hora — é compromisso com o cliente (troca, privacidade…). Texto vazio deixa a política pendente.", operation: "Nenhuma.", money: "Nenhum.", permission: "settings.write" },
   // aviso de venda/pedido de orçamento para a LOJA (docs/03-funcionalidades/AVISO_DE_VENDA.md)
-  "store.owner_notices": { label: "Avisos por e-mail para a loja", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; e-mail vazio para de enviar.",
+  "store.owner_notices": { stepUp: true, label: "Avisos por e-mail para a loja", cls: "sensitive", reversibility: "reversible", undo: "Salve de novo; e-mail vazio para de enviar.",
     customer: "Nada muda para o cliente.", operation: "As próximas vendas pagas (e, se ligado, os pedidos de orçamento e manutenção do site) geram aviso para o e-mail informado — itens, total, frete e só a cidade do cliente.",
     money: "Nenhum.", permission: "settings.write", risk: "Confira o e-mail: os avisos de venda vão para ele." },
   // ------------------------------------------------------------------ acesso (users.service)
