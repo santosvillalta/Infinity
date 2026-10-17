@@ -1,0 +1,79 @@
+# DEPOIS (17/10/2026): os mesmos testes e os vizinhos passam. typecheck e eslint limpos.
+
+=== src/modules/shipping/__tests__/carrier-text.test.ts ===
+ ✓ src/modules/shipping/__tests__/carrier-text.test.ts (45 tests) 8ms
+ Test Files  1 passed (1)
+      Tests  45 passed (45)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (17 tests) 49ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 26ms
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 33ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== src/modules/notifications/__tests__/email-brand-catalog.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-brand-catalog.test.ts (23 tests) 120ms
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+=== src/modules/notifications/__tests__/templates.test.ts ===
+ ✓ src/modules/notifications/__tests__/templates.test.ts (4 tests) 12ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== tests/db/r121-refund-emails-contacts.test.ts ===
+ ✓ tests/db/r121-refund-emails-contacts.test.ts (4 tests) 7310ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > controle: com WhatsApp e e-mail em Empresa, o aviso de pagamento aprovado leva os dois no rodapé 608ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > estorno TOTAL pelo pedido: 'estornado', 'reembolso iniciado' e 'reembolso concluído' saem no layout da marca, sem WhatsApp nem e-mail de Empresa 925ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > N-8: 'Pedido N cancelado' (cancelamento de pedido não pago) sai no layout da marca, sem os contatos de Empresa 498ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > estorno PARCIAL pelo pedido: os avisos também saem sem os contatos 838ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== tests/db/orders.test.ts ===
+ ✓ tests/db/orders.test.ts (14 tests) 15594ms
+   ✓ Etapa 15 — pedidos > listagem e contadores exigem orders.read; filtros por status, número, e-mail e SKU 1068ms
+   ✓ Etapa 15 — pedidos > detalhe traz itens, pagamento, histórico; custo só para quem tem permissão 652ms
+   ✓ Etapa 15 — pedidos > transição respeita a máquina de estados, é idempotente e exige orders.status 627ms
+   ✓ Etapa 15 — pedidos > transição inválida a partir de pedido não pago é recusada 322ms
+   ✓ Etapa 15 — pedidos > expedição (M-2 da revisão de 17/10): recusa isca de golpe na transportadora, no serviço e no código — nada é gravado nem enviado 541ms
+   ✓ Etapa 15 — pedidos > expedição: registra transportadora/rastreio, é idempotente, guarda custo interno e permite marcar enviado 1153ms
+   ✓ Etapa 15 — pedidos > e-mails transacionais são idempotentes por pedido e tipo, e não vazam dado interno 673ms
+   ✓ Etapa 15 — pedidos > falha no envio de e-mail não derruba a operação nem marca como enviado 643ms
+   ✓ Etapa 15 — pedidos > "Pedido recebido" leva a nota fiscal sob pedido com o WhatsApp configurado; com as configurações fora do ar, sai mesmo assim (sem WhatsApp) 893ms
+   ✓ Etapa 15 — pedidos > avisos do pedido saem no layout da marca com o WhatsApp e o e-mail de Empresa no rodapé; com as configurações fora do ar saem iguais, sem contatos 798ms
+   ✓ Etapa 15 — pedidos > cancelamento e estorno passam pelo fluxo de pagamento e avisam o cliente 1899ms
+   ✓ Etapa 15 — pedidos > observação interna é salva e auditada, e nunca aparece para o cliente 583ms
+   ✓ Etapa 15 — pedidos > meus pedidos: cliente vê os seus; consulta por número exige e-mail correto; sem dados internos 615ms
+   ✓ Etapa 15 — pedidos > rastreio público mostra só o que a transportadora informou 700ms
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+=== FIM ===
+
+# Também rodado (mesma rodada): suítes de banco vizinhas
+=== tests/db/after-sales.test.ts ===
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+=== tests/db/hardening.test.ts ===
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+=== tests/db/insights.test.ts ===
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+=== tests/db/stage26c3-refunds.test.ts ===
+stdout | tests/db/stage26c3-refunds.test.ts > 36 — idempotência e 14 — concorrência > mesmo pedido lógico 10× (simultâneo): 1 linha, 1 execução no gateway
+stdout | tests/db/stage26c3-refunds.test.ts > 36 — idempotência e 14 — concorrência > mesmo pedido lógico 10× (simultâneo): 1 linha, 1 execução no gateway
+stdout | tests/db/stage26c3-refunds.test.ts > 36 — idempotência e 14 — concorrência > mesmo pedido lógico 10× (simultâneo): 1 linha, 1 execução no gateway
+   ✓ 36 — idempotência e 14 — concorrência > mesmo pedido lógico 10× (simultâneo): 1 linha, 1 execução no gateway 723ms
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+=== tests/db/staff-conversation.test.ts ===
+   ✓ Atendimento: 'Abertos pelos clientes' × 'Iniciados pela loja' e o vínculo > a fila separa as abas, filtra pelo vínculo e mostra o vínculo com link 739ms
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+=== tests/db/payment-reminder.test.ts ===
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+=== FIM ===

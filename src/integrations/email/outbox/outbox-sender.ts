@@ -22,6 +22,13 @@ export class OutboxEmailSender implements EmailSender {
   }
 }
 
+/** Uma mensagem pelo id (`<epoch>-<8 hex>`; qualquer outro formato → `null`: nunca monta caminho de arquivo com texto de fora). */
+export function readOutboxMessage(id: string): (EmailMessage & { id: string; at: string }) | null {
+  assertNotProductionRuntime("readOutboxMessage");
+  if (!/^\d+-[0-9a-f]{8}$/.test(id)) return null;
+  try { return JSON.parse(readFileSync(path.join(OUTBOX_DIR, `${id}.json`), "utf8")); } catch { return null; }
+}
+
 /** Últimas mensagens (mais novas primeiro) — só para a página de desenvolvimento e para os testes. */
 export function readOutbox(limit = 20): (EmailMessage & { id: string; at: string })[] {
   assertNotProductionRuntime("readOutbox");

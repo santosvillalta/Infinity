@@ -93,6 +93,7 @@ describe("envio único dentro da janela", () => {
     expect(m.text).toContain(`Seus itens estão separados até ${hhmm} (horário de Brasília). Falta só concluir o pagamento.`);
     expect(m.text).toContain(`/minha-conta/pedidos/${o.orderNumber}`);
     expect(m.text).not.toMatch(/R\$/);
+    for (const c of ["#ff4a5a", "prefers-color-scheme: dark", ">Pagar pedido<"]) expect(m.html, c).toContain(c);          // layout único da marca (PR #68)
     expect(await claims(o.orderId)).toBe(1);
     expect(await db.auditLog.count({ where: { entityType: "order", entityId: o.orderId, action: "email.sent.payment_reminder" } })).toBe(1);
     await runAt(o.orderId, 8); await runAt(o.orderId, 6);

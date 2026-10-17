@@ -1,0 +1,29 @@
+ANTES da correção — testes novos rodados contra o código do PR #68 já com a main (#61) mergeada, sem a migração do lembrete
+e sem a retirada dos contatos de Empresa dos e-mails de estorno (decisão do dono, 16/10/2026; R-121). Banco `_test` próprio, um arquivo por vez.
+
+== src/modules/notifications/__tests__/email-brand-catalog.test.ts
+   × pedido: os seis avisos > R-121 (decisão do dono, 16/10): 'Pedido N estornado' NÃO leva o WhatsApp nem o e-mail de Empresa, nem com os contatos na marca; os outros avisos levam
+AssertionError: expected '<!doctype html>…' not to match /wa\.me|mailto:|WhatsApp:|E-mail:|contato@loja|99999-0000/
+   (o rodapé do "Pedido 1042 estornado" trazia: WhatsApp: (11) 99999-0000 / E-mail: contato@loja.exemplo.com)
+ Tests  1 failed | 22 passed (23)
+
+== src/modules/payments/__tests__/payment-reminder.test.ts
+   × texto do e-mail > layout único da marca (identidade dos e-mails): botão para o pedido, frases e ordem de antes no texto, contatos de Empresa no rodapé, só links do site
+AssertionError: #ff4a5a: expected '<p>Olá, Maria!</p><p>Seus itens estão…' to contain '#ff4a5a'
+   (o lembrete do #61 ainda é HTML crua: <p>…</p><a href=…>)
+ Tests  1 failed | 14 passed (15)
+
+== tests/db/r121-refund-emails-contacts.test.ts
+   ✓ controle: com WhatsApp e e-mail em Empresa, o aviso de pagamento aprovado leva os dois no rodapé
+   × estorno TOTAL pelo pedido: 'estornado', 'reembolso iniciado' e 'reembolso concluído' saem no layout da marca, sem WhatsApp nem e-mail de Empresa
+AssertionError: /estornado/i contatos: expected '<!doctype html>…' not to match /wa\.me|mailto:|WhatsApp:|E-mail:|atendimento@r121\.exemplo|91234-5678/
+   × estorno PARCIAL pelo pedido: os avisos também saem sem os contatos
+AssertionError: Pedido 3: reembolso iniciado: expected '<!doctype html>…' not to match /wa\.me|mailto:|WhatsApp:|E-mail:|atendimento@r121\.exemplo|91234-5678/
+ Tests  2 failed | 1 passed (3)
+
+== tests/db/payment-reminder.test.ts
+   × envio único dentro da janela > pedido DA conta, faltando 9 min: UM e-mail com o horário de Brasília e o link da conta; a segunda rodada não reenvia
+AssertionError: #ff4a5a: expected '<p>Olá, Cliente!</p><p>Seus itens est…' to contain '#ff4a5a'
+ Tests  1 failed | 15 passed (16)
+
+(os demais testes do lembrete — janela, cobrança em andamento, Checkout Pro, corrida, chave, worker — passam: o comportamento do #61 não muda)
