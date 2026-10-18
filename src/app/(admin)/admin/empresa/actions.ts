@@ -4,6 +4,7 @@ import { runAdminAction, formToObject } from "@/lib/admin-action";
 import { backWith } from "@/lib/admin-feedback";
 import { requireStepUp } from "@/modules/auth/step-up";
 import { updateCompany, updatePolicy } from "@/modules/store-settings/store-settings.service";
+import { updateAlertSettings } from "@/modules/security-alerts/alerts-settings.service";
 
 export async function saveCompanyAction(fd: FormData) {
   let changed: string[] = [];
@@ -11,6 +12,13 @@ export async function saveCompanyAction(fd: FormData) {
   const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.company"); const { stepUpCode: _c, ...data } = formToObject(fd); void _c; changed = (await updateCompany(u, data)).changed; });
   revalidatePath("/", "layout");
   backWith("/admin/empresa", r, changed.length ? `Salvo: ${changed.join(", ")}.` : "Nada mudou — os dados já estavam assim.");
+}
+/** Seção "Alertas de segurança por e-mail" (R-23): para onde vão o login errado, o estorno alto, os papéis e as mudanças de dados da empresa. */
+export async function saveAlertsEmailAction(fd: FormData) {
+  let changed: string[] = [];
+  // M-7 da revisão do #70: o destino dos alertas é a ação que desliga a detecção — pede o código do 2FA (B1); o campo do código não entra nos dados
+  const r = await runAdminAction(async (u) => { await requireStepUp(u, fd, "store.security_alerts"); changed = (await updateAlertSettings(u, { email: String(fd.get("email") ?? "") })).changed; });
+  backWith("/admin/empresa", r, changed.length ? "Salvo: e-mail para alertas de segurança." : "Nada mudou — o e-mail já estava assim.");
 }
 export async function savePolicyAction(fd: FormData) {
   const key = String(fd.get("key")); const label = String(fd.get("$label") ?? "Política");

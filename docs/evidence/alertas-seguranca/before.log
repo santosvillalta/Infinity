@@ -1,0 +1,19 @@
+# ANTES da implementação (15/10/2026): as suítes dos alertas não carregam (os módulos não existem)
+
+=== src/modules/security-alerts/__tests__/alert-rules.test.ts ===
+ FAIL  src/modules/security-alerts/__tests__/alert-rules.test.ts [ src/modules/security-alerts/__tests__/alert-rules.test.ts ]
+Error: Failed to load url ../alert-rules (resolved id: ../alert-rules) in <repo>/src/modules/security-alerts/__tests__/alert-rules.test.ts. Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts [ src/modules/security-alerts/__tests__/alert-email.test.ts ]
+Error: Failed to load url ../alert-email (resolved id: ../alert-email) in <repo>/src/modules/security-alerts/__tests__/alert-email.test.ts. Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+
+=== tests/db/security-alerts.test.ts ===
+ FAIL  tests/db/security-alerts.test.ts [ tests/db/security-alerts.test.ts ]
+Error: Cannot find module '@/modules/security-alerts/alerts.service' imported from '<repo>/tests/db/security-alerts.test.ts'.
+ Test Files  1 failed (1)
+      Tests  no tests

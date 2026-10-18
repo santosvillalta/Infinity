@@ -1,0 +1,5 @@
+# E2E (17/10/2026): tests/e2e/admin-2fa.spec.ts sobre o #70 (1a94656 + correção do seletor), rodado SÓ este arquivo contra um servidor de DESENVOLVIMENTO local (E2E_BASE_URL) com banco de TESTE próprio — o CI roda a suíte completa.
+# ANTES: o CI do #64 (415e817) falhou em admin-2fa.spec.ts:91 — page.getByLabel('Código do aplicativo autenticador') → strict mode violation, 2 elementos (#su-empresa e #su-avisos); no #70 seriam #su-empresa e #su-alertas.
+# DEPOIS: o teste mira o formulário dos DADOS DA EMPRESA (form que contém #su-empresa); campo, textos e botões dentro dele.
+
+  4 passed (1.8m)

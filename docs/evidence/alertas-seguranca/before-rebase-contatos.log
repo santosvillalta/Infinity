@@ -1,0 +1,21 @@
+# ANTES (16/10/2026, junção do #70 com o #68 em 264a95f): rodapé do alerta com os contatos de Empresa — os 2 testes novos falham no código atual
+
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+   × agrupado > rodapé SEM os contatos de Empresa, mesmo que a marca recebida os traga (R-121): o alerta de Empresa não imprime o número novo 22ms
+     → login_failures: expected '<!doctype html><html lang="pt-BR"><he…' not to match /wa\.me|mailto:|21933334444|\(21\) 933…/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/security-alerts/__tests__/alert-email.test.ts > agrupado > rodapé SEM os contatos de Empresa, mesmo que a marca recebida os traga (R-121): o alerta de Empresa não imprime o número novo
+AssertionError: login_failures: expected '<!doctype html><html lang="pt-BR"><he…' not to match /wa\.me|mailto:|21933334444|\(21\) 933…/
+ Test Files  1 failed (1)
+      Tests  1 failed | 16 passed (17)
+=== tests/db/security-alerts.test.ts ===
+   ✓ enxurrada: agrupar, janela e contagem acumulada > 400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois 358ms
+   ✓ destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > e-mail de alertas vazio, marcador ou inválido: cai no e-mail de avisos de venda 338ms
+   × dados da Empresa e papéis > rodapé do alerta SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados, o número novo não aparece inteiro nem como link 157ms
+     → Alerta de segurança: tentativas de login erradas no painel: expected 'Tentativas de login erradas no painel…' not to match /wa\.me|mailto:|21933334444|\(21\) 933…/
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/security-alerts.test.ts > dados da Empresa e papéis > rodapé do alerta SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados, o número novo não aparece inteiro nem como link
+AssertionError: Alerta de segurança: tentativas de login erradas no painel: expected 'Tentativas de login erradas no painel…' not to match /wa\.me|mailto:|21933334444|\(21\) 933…/
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+=== FIM ===

@@ -1,0 +1,85 @@
+# DEPOIS (17/10/2026, revisão independente do #70): os mesmos testes e os vizinhos passam. typecheck e eslint limpos. ops.test.ts: 2 falhas só do Windows (CRLF na guarda de scripts; zip ausente).
+
+=== src/modules/security-alerts/__tests__/alert-rules.test.ts ===
+ ✓ src/modules/security-alerts/__tests__/alert-rules.test.ts (22 tests) 27ms
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+=== src/modules/security-alerts/__tests__/alert-email.test.ts ===
+ ✓ src/modules/security-alerts/__tests__/alert-email.test.ts (24 tests) 77ms
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+=== tests/db/security-alerts.test.ts ===
+ ✓ tests/db/security-alerts.test.ts (27 tests) 8611ms
+   ✓ destino e uma vez só > sem e-mail do dono (vazio, marcador, inválido) nada é enfileirado nem enviado 304ms
+   ✓ enxurrada: agrupar, janela e contagem acumulada > 400 falhas → UM e-mail com a contagem; o que vier dentro da janela espera; passados 30 min sai UM e-mail só com o que veio depois 359ms
+   ✓ destino: 'notifications.alerts_email' (próprio) ou, vazio, o e-mail de avisos de venda > e-mail de alertas vazio, marcador ou inválido: cai no e-mail de avisos de venda 483ms
+   ✓ revisão do #70 — M-3, M-5, M-6 > M-3: uma enxurrada de login errado (5.200 linhas mais novas) não esconde a troca de papéis mais antiga; e o e-mail da enxurrada diz 'ou mais' 1107ms
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== tests/db/security-alerts-settings.test.ts ===
+ ✓ tests/db/security-alerts-settings.test.ts (7 tests) 3196ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== config/__tests__/admin-action-impact.test.ts ===
+ ✓ config/__tests__/admin-action-impact.test.ts (39 tests) 605ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 455ms
+ Test Files  1 passed (1)
+      Tests  39 passed (39)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 38ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== tests/db/production-blockers.test.ts ===
+ ✓ tests/db/production-blockers.test.ts (15 tests) 4941ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: sem a declaração da nota emitida à mão → BLOQUEADO (diz como declarar) 361ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO 428ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 767ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 470ms
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+=== tests/db/r121-refund-emails-contacts.test.ts ===
+ ✓ tests/db/r121-refund-emails-contacts.test.ts (4 tests) 6513ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > controle: com WhatsApp e e-mail em Empresa, o aviso de pagamento aprovado leva os dois no rodapé 671ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > estorno TOTAL pelo pedido: 'estornado', 'reembolso iniciado' e 'reembolso concluído' saem no layout da marca, sem WhatsApp nem e-mail de Empresa 807ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > N-8: 'Pedido N cancelado' (cancelamento de pedido não pago) sai no layout da marca, sem os contatos de Empresa 467ms
+   ✓ R-121 — e-mails do estorno sem os contatos de Empresa > estorno PARCIAL pelo pedido: os avisos também saem sem os contatos 717ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== tests/db/ops.test.ts ===
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 693ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 952ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 491ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 427ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 11ms
+     → scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 763ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 314ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 35258ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh C:\Users\evo\AppData\Local\Temp\export-5stKgN\pacote.zip
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== tests/db/payment-reminder.test.ts ===
+ ✓ tests/db/payment-reminder.test.ts (16 tests) 15991ms
+   ✓ envio único dentro da janela > pedido DA conta, faltando 9 min: UM e-mail com o horário de Brasília e o link da conta; a segunda rodada não reenvia 615ms
+   ✓ envio único dentro da janela > pedido SEM conta: link de 'Meus pedidos' com o número preenchido 456ms
+   ✓ envio único dentro da janela > fora da janela: faltando 15 min, 4 min ou já vencida → nada (e nenhuma marca) 518ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > Pix gerado (pagamento pendente) → não envia; contraprova: Pix recusado → envia 650ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > tentativa de cobrança com resultado DESCONHECIDO → não envia 440ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > cobrança RETIDA pela conferência → não envia; contraprova: a retida foi recusada no Mercado Pago → envia 523ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão do Checkout Pro com resultado desconhecido ou com o prazo vencido → não envia 1011ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > sessão ABERTA com link (cliente abriu o Mercado Pago e não pagou) → envia 644ms
+   ✓ cobrança em andamento (R-89) e Checkout Pro > nenhum meio de pagamento ligado (Checkout Pro desligado, cobrança direta desligada) → não envia; contraprova: religado → envia 634ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido PAGO → não envia 516ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > pedido CANCELADO → não envia 462ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > reserva vencida e liberada → não envia; reserva REALOCADA depois de um lembrete → nenhum segundo 786ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > provedor de e-mail fora: fica `email.failed` e o lembrete NÃO é tentado de novo (no máximo uma vez) 395ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > duas rodadas AO MESMO TEMPO (duas cópias do worker, sem a trava do job) → um e-mail só 354ms
+   ✓ pedido pago, cancelado; reserva realocada; falhas; corrida; chave > chave PAYMENT_REMINDER_EMAIL=off → nada sai, nada é marcado 302ms
+   ✓ worker > job `payment-reminders` no worker existente: a cada 60 s, trava própria (22_011) 2945ms
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+=== FIM ===

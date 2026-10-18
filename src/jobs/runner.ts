@@ -13,6 +13,7 @@ import { run as expireQuotes } from "./expire-quotes";
 import { run as reconcileRefunds } from "./reconcile-refunds";
 import { run as checkoutPro } from "./checkout-pro";
 import { run as paymentReminders } from "./payment-reminders";
+import { run as securityAlerts } from "./security-alerts";
 import { purgeOldEvents } from "@/modules/analytics/collect";
 import { observeAttention } from "@/modules/attention/attention.service";
 import { syncPendingTracking } from "@/modules/shipping/tracking.service";
@@ -41,6 +42,9 @@ export const JOBS: JobDef[] = [
   { name: "purge-access-code-failures", lockKey: 22_010, everySeconds: 86_400, run: () => purgeAccessCodeFailures() },
   // lembrete de pagamento (decisão do dono, 12/10): um e-mail por pedido, ~10 min antes de a reserva vencer; só lê e grava auditoria
   { name: "payment-reminders", lockKey: 22_011, everySeconds: 60, run: paymentReminders },
+  // R-23: alertas de segurança ao dono (login errado, aparelho novo, estorno, dinheiro, papéis, dados da Empresa). SÓ LÊ a auditoria
+  // e enfileira avisos; sem e-mail do dono, não faz nada (docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md)
+  { name: "security-alerts", lockKey: 22_020, everySeconds: 60, run: securityAlerts },
 ];
 
 export function log(event: string, data: Record<string, unknown> = {}) {
