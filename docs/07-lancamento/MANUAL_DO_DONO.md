@@ -71,9 +71,11 @@ Pagamento: a loja vende **só pelo Mercado Pago** (cartão ou Pix, na página do
   ação normal; no topo do pedido ele aparece como "Separar e preparar". E num pedido ainda não pago o topo diz **"Aguardar pagamento"**: isso é
   normal. Mas, se o bloco "Pagamento pelo Mercado Pago" disser **"Criação não confirmada"**, não cancele nem ofereça outro pagamento.)
 - O **Centro de atenção** (no menu, grupo **Início**) junta sinais de **vendas e estoque** (estoque acabando, funil de compra, buscas, canais).
-  Ele **não mostra pagamento**: dinheiro em dúvida aparece no topo de cada pedido, em **Pedidos** (aviso vermelho para pagamento que exige ação;
-  aviso amarelo para cobrança ou estorno sem resultado confirmado) e no alerta por e-mail "dinheiro em dúvida" (8.5). Cobrança retida e disputa
-  só aparecem no topo do próprio pedido e nesse e-mail.
+  Ele **não mostra pagamento**. Dinheiro em dúvida aparece: no **topo de cada pedido**; no **Status da loja**, no item **"Checkout Pro sem
+  pendências"** (criação de pagamento não confirmada, cobrança retida e cobrança em disputa — inclusive uma cobrança retida que ainda não tem
+  pedido); em **Pedidos**, no **aviso vermelho** de pagamento que exige ação (por exemplo, pago sem estoque); e no alerta por e-mail "atenção
+  no dinheiro" (8.5). O **aviso amarelo** de Pedidos ("cobrança ou estorno sem resultado confirmado") **não acende para o Checkout Pro**, que é o
+  que a loja usa: a "Criação não confirmada" do Checkout Pro só aparece no bloco do pedido, no Status da loja e no alerta por e-mail.
 
 ## 2. Enviar um pedido (etiqueta à mão)
 No lançamento a **etiqueta é feita por você, fora do site** (no site do Melhor Envio ou dos Correios). O site guarda a transportadora e o
@@ -109,8 +111,8 @@ código de rastreio e avisa o cliente. Passo a passo, no pedido **pago**:
 
 ## 3. Cancelar e estornar (devolver o dinheiro)
 **Pedido ainda NÃO pago** → **"Cancelar pedido"** (botão do pedido). O cliente recebe "Pedido cancelado"; os itens voltam para a venda; nada foi
-cobrado. Quem cancela é o administrador ou o atendimento (o financeiro não). O painel **recusa** cancelar enquanto a criação ou o resultado da
-cobrança no Mercado Pago não estiver confirmado: use **"Verificar no Mercado Pago"** (no bloco "Pagamento pelo Mercado Pago" do pedido) e
+cobrado. Quem cancela é o administrador ou o atendimento (o financeiro não). O painel **recusa** cancelar enquanto a criação do pagamento no
+Mercado Pago não estiver confirmada (o bloco do pedido diz **"Criação não confirmada"**): use **"Verificar no Mercado Pago"** (no bloco "Pagamento pelo Mercado Pago" do pedido) e
 tente de novo. Se continuar sem confirmação, o pedido não pode ser cancelado: ele fica parado e visível, a reserva dos itens vence no prazo
 normal e, se o cliente quiser comprar, ele faz um pedido novo. Se havia um link de pagamento aberto, o site pede o fim dele — mas **sem garantia de que o link pare**: se o cliente pagar
 depois, o dinheiro aparece no pedido como **pendência** (guardado, não perdido) e você resolve. O pedido cancelado **não volta**.
@@ -122,8 +124,9 @@ consegue estornar**: não compartilhe esse login, ative os avisos do próprio Me
    **Mercado Pago**, ache o pagamento **por essa referência ou pelo número da cobrança** — valor, data e e-mail ajudam, mas dois pedidos do
    mesmo valor no mesmo dia se confundem, e o estorno concluído não volta. Faça o **estorno** (total ou parcial).
 2. A Infinity **atualiza sozinha**. Se demorar, no pedido toque em **"Verificar no Mercado Pago"** (no mesmo bloco) até aparecer, na parte
-   **Pagamento** do pedido, a linha **"Estorno de R$ … feito no Mercado Pago"** e, sendo o estorno total, o pedido ficar **Estornado**. **Antes de estornar de novo, veja os
-   estornos no próprio Mercado Pago**: a Infinity pode estar só atrasada.
+   **Pagamento** do pedido, a linha **"Estorno de R$ … feito no Mercado Pago"** com a situação **concluído** ao lado (se disser em processamento,
+   recusado ou cancelado, o dinheiro **ainda não voltou**) e, sendo o estorno total, o pedido ficar **Estornado**. **Antes de estornar de novo,
+   veja os estornos no próprio Mercado Pago**: a Infinity pode estar só atrasada.
 3. **Cancelamento aprovado no Pós-venda:** a solicitação **não conclui sozinha** nesse caminho. O pedido continua "Pago" até o estorno
    aparecer; **só conclua a solicitação depois de o pedido aparecer como Estornado**. Concluir antes encerra a retenção da expedição: o topo
    do pedido volta a dizer "Separar e preparar" e o pacote pode sair com o dinheiro já devolvido. Enquanto o pedido não estiver Estornado,
@@ -235,7 +238,8 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
   **sessões abertas** da sua conta (cada aparelho em que o painel está aberto: aparelho, hora da entrada e último uso). Essa tela mostra só as
   sessões da **sua** conta; para a equipe, veja o **Último acesso** de cada pessoa em **Usuários e acessos**.
   **Não reconhece um aparelho na sua conta?** Isso quer dizer que alguém passou pela senha **e** pelo código. Use **Encerrar** (ou **Encerrar
-  todas as outras**), troque a senha, gere **novos códigos de recuperação** e siga a Emergência (8.6): trocar só a senha não basta.
+  todas as outras**), troque a senha, gere **novos códigos de recuperação**, use também **Trocar de celular** (o segredo do aplicativo pode ter
+  sido copiado) e siga a Emergência (8.6): trocar só a senha não basta.
 
 ### 8.2 Ações que pedem o código de novo
 - As ações **críticas** pedem o código de 6 dígitos mais uma vez, num campo do próprio formulário ("Código do aplicativo autenticador").
@@ -272,7 +276,7 @@ Acompanhe você mesmo o **limite de faturamento do MEI**.
   | **Administrador** | tudo, inclusive usuários e dados da empresa | — |
   | **Financeiro** | ver faturamento, lucro e pedidos; ver e **mudar custos**; acompanhar o Centro de atenção; estornar, quando o estorno for pelo site | mexer em produtos, preços, estoque, andamento dos pedidos ou usuários |
   | **Estoque e catálogo** | produtos, preços, promoções, fotos e movimentação de estoque; ver custos | mexer em dinheiro, andamento dos pedidos, orçamentos ou usuários |
-  | **Atendimento** | clientes, andamento dos pedidos (preparar, enviar, entregar e cancelar pedido não pago), orçamentos e conversas | mexer em dinheiro (estornos), produtos, preços, estoque (exceto "Alocar estoque agora" num pedido pago sem estoque) ou usuários |
+  | **Atendimento** | clientes, andamento dos pedidos (preparar, enviar, entregar e cancelar pedido não pago), orçamentos, conversas e as decisões do Pós-venda — inclusive "Marcar cancelamento como concluído", que **libera a expedição** (capítulo 3) | mexer em dinheiro (estornos), produtos, preços, estoque (exceto "Alocar estoque agora" num pedido pago sem estoque) ou usuários |
 - **Trocar a própria senha:** use uma senha que você não usa em nenhum outro lugar. A tela **Trocar senha** não tem item no menu: o endereço
   é `/admin/trocar-senha`, no mesmo site do painel.
 - **Dados da empresa:** o **WhatsApp e o e-mail de contato** que você cadastra aparecem na loja, na nota fiscal sob pedido e no **rodapé dos
@@ -319,7 +323,10 @@ A loja manda um e-mail curto para você quando algo pede atenção. Nada de senh
   - **aparelho novo:** uma entrada num navegador que a conta ainda não tinha usado;
   - **estorno alto** (a partir de R$ 1.000,00) ou **3 estornos em 1 hora** — mas **só quando o estorno é pedido pelo painel da Infinity**. Hoje
     todo estorno é feito no Mercado Pago (capítulo 3), então **este alerta não dispara**;
-  - **dinheiro em dúvida:** valor de pagamento que não bate, cobrança sem pedido pago, cobrança retida ou em disputa, estorno que precisa de conferência;
+  - **dinheiro em dúvida:** valor de pagamento que não bate, cobrança sem pedido pago, cobrança retida ou em disputa, estorno que precisa de
+    conferência. O e-mail chega como **"Alerta de segurança: atenção no dinheiro (pagamento ou webhook)"**, traz só **contagens por tipo** (não
+    diz qual pedido) e o botão **"Abrir o Centro de atenção"** leva a uma tela que **não mostra pagamento**: para achar o caso, abra o **Status
+    da loja** e **Pedidos**;
   - **usuários:** criar, ativar, desativar, mudar papel ou gerar senha provisória para outra pessoa;
   - **dados da empresa:** nome, razão social, CNPJ, WhatsApp, e-mail, endereço, o e-mail dos alertas e o e-mail dos avisos de venda — além do
     endereço de retirada e do CEP de origem, que se mudam em **Frete**;
@@ -360,7 +367,8 @@ obriga alguém a entrar de novo. **Reativar** uma conta, ao contrário, não é 
 1. **Anote** a hora e o que viu.
 2. **Desative** a conta suspeita ou desconhecida: **Usuários e acessos** → a pessoa → **Gerenciar acesso** → **Desativar**. Se alguém da equipe foi
    promovido a administrador sem pedido, **desative primeiro** (tirar só o papel **não encerra a sessão** dela: ela continua logada). Depois
-   gere uma **nova senha** provisória, use **Redefinir 2 etapas** (primeiro a senha, depois a verificação) e só então reative, com o papel certo.
+   gere uma **nova senha** provisória, use **Redefinir 2 etapas** (primeiro a senha, depois a verificação), **tire o papel de administrador**
+   (reativar devolve os papéis antigos da pessoa) e só então reative.
 3. **Depois**, ainda em **Usuários e acessos**, na seção **Emergência**, use **Encerrar todas as sessões do painel**. Pede o código do
    celular. Todos saem — **inclusive você** — e entram de novo com senha e código; as entradas que estavam no meio também são recusadas. A ordem
    importa: derrubar antes de desativar deixaria quem tem senha e código entrar de novo no meio. Se o seu código não funcionar mais, quem cuida
@@ -388,9 +396,9 @@ senha da última execução). Você entra, define a senha, ativa a verificação
 
 **Trocar as chaves do servidor** (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) é com o técnico, e só se o próprio servidor ou o arquivo de segredos
 podem ter vazado — **nunca** por "um backup vazou". **Nunca troque as duas chaves juntas.** Trocar a `APP_ENCRYPTION_KEY` faz o **código do celular
-parar de conferir para toda a equipe** (cada erro conta, o código fica bloqueado por 15 minutos e chegam muitos alertas de bloqueio: é esperado depois dessa troca) e
+parar de conferir para toda a equipe** (cada erro conta; a cada 5 erros seguidos o código fica bloqueado por 15 minutos, depois 30, 60… e chegam muitos alertas de bloqueio: é esperado depois dessa troca) e
 também faz perder o token do Mercado Livre; os **códigos de recuperação continuam valendo**. Cada pessoa sai entrando com um código de
-recuperação e usando **Segurança → Trocar de celular**, ou o técnico roda `ops:admin-reset-2fa` por pessoa. Trocar a `AUTH_SECRET` invalida os
+recuperação e usando **Segurança → Trocar de celular** (isso gasta **dois** códigos de recuperação: um para entrar e outro para trocar), ou o técnico roda `ops:admin-reset-2fa` por pessoa. Trocar a `AUTH_SECRET` invalida os
 códigos de recuperação e derruba todos os logins. Se o servidor foi tomado, este passo a passo sozinho não basta:
 é preciso reconstruir a máquina e trocar todos os segredos, com ajuda profissional. O plano completo, com todos os comandos, está em
 [`PLANO_DE_EMERGENCIA.md`](PLANO_DE_EMERGENCIA.md).

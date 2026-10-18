@@ -56,3 +56,16 @@ não "o aviso"; P10 plano §3.1a alinhado; P11 Atendimento pode "Alocar estoque 
 - `docs/05-seguranca/ALERTAS_SEGURANCA_EMAIL.md` diz que a prontidão cobra o worker (não cobra) e o plano de emergência diz que o alerta "nunca traz link de login" (traz um botão para o painel).
 - A tela do pedido (Checkout Pro) não avisa que o site não manda e-mail de estorno.
 - Rollback: reverter o commit (só texto).
+
+## Rodada 3 — 4 médias e baixas da conferência do delta do #86 (PR `claude/manual-medias`, a partir da `main` `ab48b28`)
+Comentário do Revisor: https://github.com/santosvillalta/Infinity/pull/86#issuecomment-6248754633. Só texto; o capítulo 7 não foi tocado (o #88 mexe nele).
+
+| Achado | Correção no Manual (conferida no código) |
+|---|---|
+| **M-1** cobrança retida e disputa "só" no topo e no e-mail | também aparecem no **Status da loja**, item "Checkout Pro sem pendências" (`checkoutProPendingCheck` em `readiness.ts`: criação não confirmada, cobrança retida e em disputa, inclusive retida sem pedido) |
+| **M-2** e-mail "dinheiro em dúvida" | chega como "Alerta de segurança: atenção no dinheiro (pagamento ou webhook)", traz só contagens por tipo (não diz qual pedido) e o botão "Abrir o Centro de atenção" leva a uma tela que não mostra pagamento (`alert-email.ts`): abrir Status da loja e Pedidos |
+| **M-3** aviso amarelo de Pedidos | não acende no Checkout Pro (conta `payments.creation_status` e o ledger de estorno da Infinity, não a sessão do Checkout Pro) |
+| **M-4** linha "Estorno de R$ … feito no Mercado Pago" | olhar a situação **concluído**; em processamento, recusado ou cancelado o dinheiro ainda não voltou (`observed-refunds.tsx`) |
+| Baixas | cancelar pedido não pago: a recusa é pela "Criação não confirmada" (a reserva vence no prazo normal); Atendimento decide o Pós-venda, inclusive "Marcar cancelamento como concluído" (libera a expedição); 8.6: tirar o papel de administrador antes de reativar; bloqueio a cada 5 erros (15, 30, 60 min) e "Trocar de celular" gasta 2 códigos; aparelho desconhecido na própria conta: também "Trocar de celular" |
+
+Provas: âncoras, `check-links`, `link-style` 13/13 e `tsc --noEmit` limpos; nenhum caminho local do PC nos arquivos do PR (varredura feita antes do push).
