@@ -217,7 +217,8 @@ do #85, em `coordenacao\capturas\barra-lateral-links\`, antes e depois; já era 
 **Rótulo e a WCAG 1.4.13 (conteúdo que aparece no foco ou no hover, AA).** Achado da autorrevisão: a primeira versão (rótulo só em CSS, `pointer-events-none`) não deixava levar o ponteiro até o rótulo
 e não tinha como dispensá-lo sem mexer no foco. Agora o rótulo é **sobrevoável** (mora dentro do invólucro que escuta o mouse e encosta no ícone, `pl-2`, sem vão), **dispensável** (Esc o fecha sem mover o foco nem o
 ponteiro; ouvido na janela só enquanto aberto) e **persistente** (fica enquanto o foco ou o mouse ficam; Esc vale até os dois saírem). O estado é uma função pura testada (`rotuloReducer`). Só **foco de teclado**
-(`:focus-visible`) abre pelo foco: o clique de mouse no botão não conta.
+(`:focus-visible`) abre pelo foco: o clique de mouse no botão não conta (navegador sem esse seletor, Safari < 15.4 ou Firefox < 85: qualquer foco abre). O hover vale só para **mouse de verdade**
+(`pointerType === "mouse"`): em tablet o toque não abre o rótulo nem o deixa preso (lá não há Esc).
 
 **Regra "nada essencial só no hover".** O nome vem do `aria-label` (leitor de tela) e aparece na tela **no foco por teclado** e ao passar o mouse. Declarado: em tela de toque com o menu
 recolhido (tablet ≥ 768 px) o rótulo não aparece, mas os ícones são os convencionais (escudo e seta de saída) e o recolhido é uma escolha da pessoa; o celular usa a gaveta, que não muda.

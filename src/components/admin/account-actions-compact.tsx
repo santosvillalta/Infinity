@@ -6,7 +6,8 @@ import { LogOut, ShieldCheck } from "lucide-react";
 /**
  * Rodapé do menu RECOLHIDO (coluna de 64 px): "Segurança" e "Sair" só com ícone (UIUX_MENU_E_LINKS.md §9). O nome vem do `aria-label`; o rótulo visual
  * aparece no foco por teclado e no hover e cumpre a WCAG 1.4.13 (conteúdo que aparece no foco ou no hover):
- *  - sobrevoável: o rótulo mora DENTRO do invólucro que escuta o mouse e encosta no ícone (`pl-2`, sem vão), então dá para levar o ponteiro até ele;
+ *  - sobrevoável: o rótulo mora DENTRO do invólucro que escuta o ponteiro e encosta no ícone (`pl-2`, sem vão), então dá para levar o ponteiro até ele
+ *    (só mouse de verdade: o toque em tablet não abre o rótulo nem o deixa preso, e lá o gesto já é o de navegar);
  *  - dispensável: Esc o fecha sem mover o foco nem o ponteiro (ouvido na janela só enquanto aberto);
  *  - persistente: fica enquanto o foco ou o mouse ficam.
  * O estado é uma função pura (`rotuloReducer`), testada à parte. Cliente por causa do estado; a ação do servidor chega por prop.
@@ -26,6 +27,9 @@ export function rotuloReducer(s: EstadoRotulo, e: EventoRotulo): EstadoRotulo {
   }
 }
 
+/** Foco de teclado (`:focus-visible`); navegador antigo (Safari < 15.4, Firefox < 85) não entende o seletor: aí qualquer foco abre. */
+function focoDeTeclado(el: HTMLElement) { try { return el.matches(":focus-visible"); } catch { return true; } }
+
 function Rotulado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   const [estado, enviar] = useReducer(rotuloReducer, rotuloInicial);
   const aberto = rotuloAberto(estado);
@@ -36,8 +40,8 @@ function Rotulado({ rotulo, children }: { rotulo: string; children: ReactNode })
     return () => window.removeEventListener("keydown", aoTecla);
   }, [aberto]);
   return (
-    <div className="relative" onMouseEnter={() => enviar("entrou")} onMouseLeave={() => enviar("saiu")}
-      onFocus={(e) => { if ((e.target as HTMLElement).matches(":focus-visible")) enviar("focou"); }} onBlur={() => enviar("desfocou")}>
+    <div className="relative" onPointerEnter={(e) => { if (e.pointerType === "mouse") enviar("entrou"); }} onPointerLeave={() => enviar("saiu")}
+      onFocus={(e) => { if (focoDeTeclado(e.target as HTMLElement)) enviar("focou"); }} onBlur={() => enviar("desfocou")}>
       {children}
       {aberto && (
         <span aria-hidden="true" className="absolute left-full top-1/2 z-50 -translate-y-1/2 pl-2">

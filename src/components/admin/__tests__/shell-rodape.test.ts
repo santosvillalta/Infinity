@@ -99,17 +99,22 @@ describe("rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no
     expect(rot.rotuloAberto(rot.rotuloReducer(s, "desfocou"))).toBe(false);
     expect(rot.rotuloAberto(passa("focou", "entrou", "esc", "saiu", "desfocou", "focou"))).toBe(true);   // saiu de tudo e voltou: abre de novo
   });
-  it("o código: o rótulo mora DENTRO do invólucro que escuta o mouse (dá para levar o ponteiro até ele), sem vão (pl-2) e sem pointer-events-none; o Esc vale na janela; só foco de teclado abre", () => {
+  it("o código liga cada evento ao estado certo: o rótulo mora DENTRO do invólucro que escuta o ponteiro, sem vão (pl-2) e sem pointer-events-none; só mouse de verdade e foco de teclado abrem; o Esc vale na janela e o ouvinte sai na limpeza", () => {
     const fonte = ler("src/components/admin/account-actions-compact.tsx");
     expect(fonte.startsWith('"use client";')).toBe(true);
-    const invol = fonte.slice(fonte.indexOf("onMouseEnter"));
-    expect(invol).toMatch(/onMouseLeave[\s\S]*aberto && \([\s\S]*pl-2/);                               // o rótulo vem depois do mouse, no mesmo elemento
+    // cada evento do invólucro → o evento certo do estado (trocar "saiu" por "desfocou" no JSX deixa de passar)
+    expect(fonte).toMatch(/onPointerEnter=\{\(e\) => \{ if \(e\.pointerType === "mouse"\) enviar\("entrou"\); \}\}/);
+    expect(fonte).toMatch(/onPointerLeave=\{\(\) => enviar\("saiu"\)\}/);
+    expect(fonte).toMatch(/onFocus=\{\(e\) => \{ if \(focoDeTeclado\(e\.target as HTMLElement\)\) enviar\("focou"\); \}\}/);
+    expect(fonte).toMatch(/onBlur=\{\(\) => enviar\("desfocou"\)\}/);
+    // o rótulo: depois do conteúdo, dentro do MESMO invólucro (antes do fechamento dele), aria-hidden, encostado no ícone (pl-2)
+    expect(fonte).toMatch(/<div className="relative"[\s\S]*?onBlur=\{\(\) => enviar\("desfocou"\)\}>\s*\{children\}\s*\{aberto && \(\s*<span aria-hidden="true" className="[^"]*\bpl-2\b[^"]*">[\s\S]*?<\/span>\s*\)\}\s*<\/div>/);
     expect(fonte).not.toMatch(/pointer-events-none/);
-    expect(fonte).toMatch(/aria-hidden="true"/);                                                       // o nome já vem do aria-label (sem leitura dupla)
-    expect(fonte).toMatch(/window\.addEventListener\("keydown"/);
-    expect(fonte).toMatch(/e\.key === "Escape"/);
-    expect(fonte).toMatch(/matches\(":focus-visible"\)/);                                              // clique de mouse no botão não conta como foco de teclado
-    expect(fonte).toMatch(/removeEventListener\("keydown"/);
+    // Esc na janela só enquanto aberto, e o ouvinte sai na limpeza do efeito
+    expect(fonte).toMatch(/if \(!aberto\) return;[\s\S]*window\.addEventListener\("keydown", aoTecla\);\s*return \(\) => window\.removeEventListener\("keydown", aoTecla\);[\s\S]*\[aberto\]/);
+    expect(fonte).toMatch(/e\.key === "Escape"\) enviar\("esc"\)/);
+    // só foco de teclado (clique de mouse num botão não conta); navegador sem o seletor: plano B (qualquer foco abre)
+    expect(fonte).toMatch(/try \{ return el\.matches\(":focus-visible"\); \} catch \{ return true; \}/);
   });
 });
 
