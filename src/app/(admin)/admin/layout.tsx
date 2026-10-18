@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -6,6 +5,7 @@ import { hasPermission } from "@/modules/auth/rbac";
 import { visibleNav } from "@config/admin-menu";
 import { storeDefaults } from "@config/store";
 import { AdminShell } from "@/components/admin/shell";
+import { AccountActions } from "@/components/admin/account-actions";
 import { getNavBadges } from "@/modules/insights/insights.service";
 import { signOutAction } from "./actions";
 
@@ -30,13 +30,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   const nav = visibleNav((p) => hasPermission(user, p));
   const badges = await getNavBadges(user).catch(() => ({}));
-  const sair = (
-    // `key`: o shell renderiza este elemento ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
-    <div key="conta" className="flex items-center gap-3">
-      {/* B1: a própria segurança (2 etapas, códigos, sessões) — para qualquer papel */}
-      <Link href="/admin/seguranca" className="ui-link">Segurança</Link>
-      <form action={signOutAction}><button type="submit" className="ui-link">Sair</button></form>
-    </div>
-  );
-  return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} badges={badges}>{children}</AdminShell>;
+  // B1: a própria segurança (2 etapas, códigos, sessões) + sair, para qualquer papel. Dois nós do MESMO componente e da MESMA ação: o texto (expandido e gaveta)
+  // e só os ícones (menu recolhido, onde o texto não cabia: UIUX_MENU_E_LINKS.md §9). `key`: o shell renderiza o nó ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
+  const sair = <AccountActions key="conta" signOutAction={signOutAction} />;
+  const sairCompacto = <AccountActions key="conta-compacta" compact signOutAction={signOutAction} />;
+  return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} signOutCompact={sairCompacto} badges={badges}>{children}</AdminShell>;
 }

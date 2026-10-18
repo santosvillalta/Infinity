@@ -1,0 +1,39 @@
+== ANTES: base claude/sidebar-links d1eec4b + doc e teste novo, sem a mudanca. 3 vermelhos pelo motivo certo; 6 testes de renderizacao ficam PULADOS porque o componente ainda nao existe (o carregamento falha) ==
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > a casca recebe `signOutCompact` e o usa só no recolhido; o expandido e a gaveta continuam com `signOut`
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > a coluna recolhida fica por cima do conteúdo (o rótulo do foco abre para fora dela)
+ × src/components/admin/__tests__/shell-rodape.test.ts > casca e layout — quem mostra o quê > o layout monta os dois nós do MESMO componente e da mesma ação; o formulário de saída não mora mais nele
+Error: Failed to load url ../account-actions (resolved id: ../account-actions) in <local> Does the file exist?
+AssertionError: expected '"use client";\nimport { useEffect, us…' to match /signOutCompact\?: React\.ReactNode/
+AssertionError: expected '"use client";\nimport { useEffect, us…' to match /collapsed \? "[^"]*\bz-20\b[^"]*" : "…/
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /import \{ AccountActions \…/components\
+ Test Files  1 failed (1)
+      Tests  3 failed | 6 skipped (9)
+== Os 6 testes pulados (resumo do vitest, sem cores) ==
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > cada item é um alvo de 40 × 40 px com aria-label; o ícone e o rótulo visual são aria
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o rótulo aparece no FOCO por teclado e no hover (nada essencial só no hover); o toque n
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o recolhido NÃO repete o texto cortado: nada de 'ui-link' nem do ícone de saída solto 
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > expandido: igual ao do #85 — 'Segurança' (link) e 'Sair' (botão do formulário de sa�
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o formulário de saída é um só em cada modo (a ação do servidor mora num lugar só)
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível e rótulo no foco > o contraste dos ícones (text-ad-ink-2) sobre o fundo da barra (--ad-subtle) é ≥ 4,5:1
+
+== RODADA 2 (autorrevisao, WCAG 1.4.13): o teste revisado contra o codigo da rodada 1 (commit 542c474d), antes do componente de cliente ==
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > cada item é um alvo de 40 × 40 px com aria-label e ícone aria-hidden; o rótulo visual só existe quando aberto (n
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > os dois alvos ficam a 8 px um do outro (menos toque por engano em 'Sair', que encerra a sessão)
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > o recolhido NÃO repete o texto cortado: nada de 'ui-link' e só os dois ícones
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > expandido: igual ao do #85 — 'Segurança' (link) e 'Sair' (botão do formulário de saída), ambos ui-link
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > o formulário de saída é um só em cada modo (a ação do servidor mora num lugar só)
+ ↓ shell-rodape.test.ts > rodapé do menu recolhido — dois ícones com nome acessível > contraste, claro e escuro: o ícone (text-ad-ink-2) sobre a barra (--ad-subtle) e o rótulo (text-ad-ink sobre bg-ad-
+ ↓ shell-rodape.test.ts > rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no hover): sobrevoável, dispensável e persistente > começa fechado; o mouse (entrar/sair) e o foco por teclado 
+ ↓ shell-rodape.test.ts > rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no hover): sobrevoável, dispensável e persistente > persistente: com foco E mouse, tirar um só dos dois não fe
+ ↓ shell-rodape.test.ts > rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no hover): sobrevoável, dispensável e persistente > dispensável: Esc fecha SEM mover o foco nem o ponteiro, e s
+ ↓ shell-rodape.test.ts > rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no hover): sobrevoável, dispensável e persistente > Esc dado com foco e mouse juntos vale até os DOIS saírem (
+ ↓ shell-rodape.test.ts > rótulo do ícone — WCAG 1.4.13 (conteúdo que aparece no foco ou no hover): sobrevoável, dispensável e persistente > o código: o rótulo mora DENTRO do invólucro que escuta o 
+ ✓ shell-rodape.test.ts > casca e layout — quem mostra o quê > a casca recebe `signOutCompact` e o usa só no recolhido; o expandido e a gaveta continuam com `signOut`
+ ✓ shell-rodape.test.ts > casca e layout — quem mostra o quê > a coluna recolhida fica acima do conteúdo da página (z-20; o mais alto do conteúdo é o z-10 de tabelas e cabeçalhos): o rótulo abre para
+ ✓ shell-rodape.test.ts > casca e layout — quem mostra o quê > o layout monta os dois nós do MESMO componente e da mesma ação; o formulário de saída não mora mais nele
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ loadAndTransform ../quirky-hugle-10bdcb/node_modules/.pnpm/vite@5.4.21_@_37rcji7xd3oaazympp4vkrxape/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ Test Files  1 failed (1)
+      Tests  3 passed | 11 skipped (14)
+Error: Failed to load url ../account-actions-compact (resolved id: ../account-actions-compact) in <local> Does the file exist?
