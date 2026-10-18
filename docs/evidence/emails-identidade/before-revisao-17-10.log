@@ -2,7 +2,7 @@
 
 === src/modules/shipping/__tests__/carrier-text.test.ts ===
  FAIL  src/modules/shipping/__tests__/carrier-text.test.ts [ src/modules/shipping/__tests__/carrier-text.test.ts ]
-Error: Failed to load url ../carrier-text (resolved id: ../carrier-text) in C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/dreamy-cohen-e8452d/src/modules/shipping/__tests__/carrier-text.test.ts. Does the file exist?
+Error: Failed to load url ../carrier-text (resolved id: ../carrier-text) in <repo>/src/modules/shipping/__tests__/carrier-text.test.ts. Does the file exist?
  Test Files  1 failed (1)
       Tests  no tests
 === src/modules/notifications/__tests__/email-texts.test.ts ===

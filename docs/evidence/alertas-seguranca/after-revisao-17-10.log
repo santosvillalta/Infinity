@@ -59,7 +59,7 @@
  FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
 AssertionError: scripts/dev/alert-previews.ts: expected '/**\r\n * Prévia dos ALERTAS DE SEGUR…' to match /async function main\(\) \{\n\s+assert…/
  FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
-Error: Command failed: bash scripts/ops/export.sh C:\Users\evo\AppData\Local\Temp\export-5stKgN\pacote.zip
+Error: Command failed: bash scripts/ops/export.sh <tmp>\export-5stKgN\pacote.zip
  Test Files  1 failed (1)
       Tests  2 failed | 15 passed (17)
 === tests/db/payment-reminder.test.ts ===

@@ -33,11 +33,15 @@ Loja e empresa, Equipe e segurança.** Diferenças da sugestão da coordenação
 | **Equipe e segurança** | Usuários e acessos *(Administração)* |
 
 Os grupos **Operação, Inteligência, Canais e Administração** deixam de existir; o total continua sendo 8 grupos. "Operação de
-hoje" (o que despachar) vai para **Entregas** junto com o Frete; o item de segurança entra em **Equipe e segurança**.
+hoje" (o que despachar) vai para **Entregas** junto com o Frete; **Equipe e segurança** tem "Usuários e acessos".
 
-- **Lugar previsto:** quando o #69 (2FA, `/admin/seguranca`) entrar, o item "Segurança" é **uma linha a mais** neste grupo (e uma
-  em `routePermissions`). O plano de emergência do #72 é uma tela **dentro de Usuários**: não vira item de menu. O item "Infinity AI"
-  (PR em pausa) entraria em **Início**.
+- **Como ficou "Segurança" (o #69 entrou; revisão do #76, N-2):** o plano era o item "Segurança" (`/admin/seguranca`) virar uma linha
+  a mais neste grupo, mas ele **fica no rodapé do shell**, ao lado de "Sair" (`src/app/(admin)/admin/layout.tsx`), **não** no
+  grupo — é a segurança da **própria conta** (2 etapas, códigos de recuperação, sessões), para qualquer papel, e não uma área de
+  administração. O grupo "Equipe e segurança" continua só com "Usuários e acessos". Os dois links do rodapé ainda usam o estilo
+  antigo (sublinhado): registrado em [`link-style-pos-69/README.md`](../evidence/link-style-pos-69/README.md). (O comentário no topo
+  de `config/admin-menu.ts` ainda fala do item no fim do grupo — fica para o próximo PR que mexer no menu.) O plano de emergência do
+  #72 é uma tela **dentro de Usuários**: não vira item de menu. O item "Infinity AI" (PR em pausa) entraria em **Início**.
 - **Conflito pequeno:** a estrutura do arquivo é a mesma (um array de grupos). "Equipe e segurança" é o **último** grupo e "Usuários e
   acessos" a última linha, para o acréscimo do #69 não encostar nas linhas que mudaram.
 - **Acessibilidade do menu:** cada grupo é uma **lista nomeada** (`aria-labelledby`), com o nome do grupo também no menu recolhido
