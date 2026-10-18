@@ -4,12 +4,13 @@
  * registra adicionando só a SUA linha; nenhuma linha compartilhada muda.
  *
  * Regras (escritas também no topo do RISK_REGISTER):
- *  - linha de risco = começa com `| R-<número> |`; o id é único no arquivo;
+ *  - linha de risco = começa com `| R-<número> |`; o id é único no arquivo; linha que PARECE risco fora desse formato exato
+ *    (`|R-140|`, `| **R-140** |`) é acusada, nunca ignorada (revisão do #83, M-1);
  *  - severidade: nas tabelas `## CRITICAL`/`## HIGH`/`## MEDIUM`/`## LOW` é a da seção; nas outras tabelas é a 2ª coluna
  *    (`Sev.`), que começa com CRITICAL, HIGH, MEDIUM ou LOW (texto livre depois);
  *  - FECHADO (corrigido, resolvido, implementado e integrado) = a severidade riscada na 2ª coluna (`~~MEDIUM~~ …`), ou, nas tabelas por
- *    seção, o título riscado (`~~…~~`); qualquer outra linha está ABERTA (inclusive "mitigado", "corrigido no código + requer
- *    configuração", "CI pendente").
+ *    seção, o título riscado (`~~…~~`), SEMPRE com o motivo depois do riscado (o que fechou e onde); qualquer outra linha está
+ *    ABERTA (inclusive "mitigado", "corrigido no código + requer configuração", "CI pendente").
  */
 export const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -17,7 +18,11 @@ export type RiskRow = { id: string; num: number; severity: Severity; open: boole
 export type RiskSummary = Record<Severity, { open: string[]; closed: string[] }>;
 
 const ROW = /^\| (R-(\d+)) \|([^|]*)\|/;
+/** Revisão do #83 (M-1): começa como um risco ("|R-140|", "| **R-140** |"…) mas não no formato exato → acusar, nunca ignorar. */
+const LOOKS_LIKE_ROW = /^\|\s*\**\s*R-\d+/;
 const SEV_WORD = /(~~\s*)?\b(CRITICAL|HIGH|MEDIUM|LOW)\b(\s*~~)?/g;
+/** O que sobra da coluna sem o riscado, o negrito e os separadores: o motivo de ter fechado (exigido — regra da skill). */
+const reasonOf = (cell: string) => cell.replace(/\*\*/g, "").replace(/~~[^~]*~~/g, "").replace(/[→—–\s-]+/g, " ").trim();
 
 /** Severidade e situação a partir da 2ª coluna de uma tabela com coluna de severidade. */
 export function parseSeverityCell(cell: string): { severity: Severity; open: boolean } | null {
@@ -40,13 +45,22 @@ export function parseRiskRegister(text: string): { rows: RiskRow[]; problems: st
       return;
     }
     const m = ROW.exec(l);
-    if (!m) return;
+    if (!m) {
+      if (LOOKS_LIKE_ROW.test(l)) problems.push(`linha ${line}: parece um risco mas não está no formato exato "| R-123 | …" (um espaço de cada lado, sem negrito) — o resumo não a contaria`);
+      return;
+    }
     const id = m[1]!, num = Number(m[2]), cell = m[3]!.trim();
     if (seen.has(id)) problems.push(`${id} repetido (linhas ${seen.get(id)} e ${line})`);
     seen.set(id, line);
-    if (sectionSeverity) { rows.push({ id, num, severity: sectionSeverity, open: !cell.startsWith("~~"), line, section }); return; }
+    const noReason = () => problems.push(`${id} (linha ${line}): fechado sem motivo — depois do riscado, diga o que fechou e onde (PR ou commit)`);
+    if (sectionSeverity) {
+      const open = !cell.startsWith("~~");
+      if (!open && reasonOf(cell).length < 3) noReason();
+      rows.push({ id, num, severity: sectionSeverity, open, line, section }); return;
+    }
     const s = parseSeverityCell(cell);
     if (!s) { problems.push(`${id} (linha ${line}): a 2ª coluna tem de começar pela severidade (CRITICAL, HIGH, MEDIUM ou LOW; riscada = fechado)`); return; }
+    if (!s.open && reasonOf(cell).length < 3) noReason();
     rows.push({ id, num, ...s, line, section });
   });
   return { rows, problems };

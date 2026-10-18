@@ -71,8 +71,10 @@ Detalhes em `docs/00-comece-aqui/CI_LOCAL.md`.
   4. Commit e push. Se a branch estiver aberta no worktree de outra sessão, use HEAD destacado e `git push origin HEAD:<branch>`.
   5. Peça a conferência da incorporação.
   No `RISK_REGISTER`: não há mais contagem nem numeração para unir (desde 18/10/2026) — mantenha as linhas de risco dos dois
-  lados e confira com `pnpm risk:summary` (sai com erro se houver id repetido ou linha fora do formato). As reservas de número
-  ficam em `docs/06-riscos-e-bugs/RESERVAS.md`, arquivo só da coordenação.
+  lados e confira com `pnpm risk:summary` (sai com erro se houver id repetido, linha que parece risco fora do formato ou risco
+  fechado sem motivo). As reservas de número ficam em `docs/06-riscos-e-bugs/RESERVAS.md`, **só a coordenação edita** — é
+  convenção, sem trava técnica: confira no diff de cada PR (`git diff --stat origin/main...` não pode listar o `RESERVAS.md`) e
+  devolva o PR que mexer nele. Ao aceitar um risco fechado, confira que o riscado diz o que fechou e onde (PR ou commit).
 - **Conflito de código** (sobretudo em dinheiro, pedido ou acesso): vai para a sessão dona do PR, com a resolução sugerida.
 
 ## 5. Painel da Infinity

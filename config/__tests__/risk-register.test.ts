@@ -22,6 +22,11 @@ describe("formato das linhas do RISK_REGISTER", () => {
     const total = (["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).reduce((n, k) => n + s[k].open.length + s[k].closed.length, 0);
     expect(total).toBe(rows.length);
   });
+  it("contagem INDEPENDENTE do leitor: toda linha que começa como um risco (com ou sem espaço/negrito) virou uma linha lida", () => {
+    // revisão do #83 (M-1): sem isto, "|R-140|" ou "| **R-140** |" sumiria em silêncio do resumo
+    const looksLikeRisk = REG.split("\n").filter((l) => /^\|\s*\**\s*R-\d+/.test(l)).length;
+    expect(rows.length).toBe(looksLikeRisk);
+  });
   it("nenhuma tabela de contagem à mão nem a numeração de blocos no registro (ficam no comando e em RESERVAS.md)", () => {
     expect(REG).not.toMatch(/^\| (CRITICAL|HIGH|MEDIUM|LOW) \| \d+/m);
     expect(REG).not.toMatch(/^\| bloco \d/m);
@@ -46,6 +51,21 @@ describe("regras de leitura", () => {
     const { problems } = parseRiskRegister(doc);
     expect(problems.join("\n")).toMatch(/R-01 repetido \(linhas 4 e 5\)/);
     expect(problems.join("\n")).toMatch(/R-02 \(linha 6\)/);
+  });
+  it("revisão do #83 (M-1): linha que PARECE risco mas não casa o formato exato → problema, nunca ignorada em silêncio", () => {
+    const doc = ["## Adicionados em 01/01", "| ID | Sev. | Risco |", "|---|---|---|", "|R-140| LOW | sem espaço |", "| **R-141** | LOW | negrito |",
+      "|  R-142 | LOW | dois espaços |", "| R-143 | LOW | certa |"].join("\n");
+    const { rows, problems } = parseRiskRegister(doc);
+    expect(rows.map((r) => r.id)).toEqual(["R-143"]);
+    for (const n of [4, 5, 6]) expect(problems.join("\n")).toMatch(new RegExp(`linha ${n}: parece um risco`));
+  });
+  it("fechar exige motivo: severidade (ou título) riscada sem dizer o que fechou e onde → problema", () => {
+    const doc = ["## Adicionados em 01/01", "| ID | Sev. | Risco |", "|---|---|---|", "| R-01 | ~~LOW~~ | sem motivo |", "| R-02 | ~~LOW~~ → **CORRIGIDO** (PR #9) | ok |",
+      "## HIGH", "| ID | Risco |", "|---|---|", "| R-03 | ~~título~~ | sem motivo |", "| R-04 | ~~título~~ — RESOLVIDO (PR #4) | ok |"].join("\n");
+    const p = parseRiskRegister(doc).problems.join("\n");
+    expect(p).toMatch(/R-01 \(linha 4\): fechado sem motivo/);
+    expect(p).toMatch(/R-03 \(linha 9\): fechado sem motivo/);
+    expect(p).not.toMatch(/R-02|R-04/);
   });
   it("nas tabelas por seção vale a seção; título riscado = fechado", () => {
     const doc = ["## HIGH", "| ID | Risco |", "|---|---|", "| R-01 | aberto |", "| R-03 | ~~resolvido~~ — RESOLVIDO |"].join("\n");
