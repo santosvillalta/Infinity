@@ -1,0 +1,52 @@
+# DEPOIS (17/10/2026): a recusa existe; trocar por outro e-mail válido pode; nada é gravado nem auditado na recusa. Suítes do #64 + #70 juntas: ver abaixo (typecheck e eslint limpos; ops.test.ts 15/17 = 2 falhas só do Windows; links OK).
+
+=== tests/db/owner-sale-notice.test.ts ===
+ ✓ tests/db/owner-sale-notice.test.ts (13 tests) 8181ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 658ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 428ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 460ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 413ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 321ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 640ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 551ms
+   ✓ painel Empresa e prontidão > M-1 do Revisor: NÃO esvazia o e-mail de avisos de venda quando o campo de alertas está vazio, marcador ou inválido (é o destino de reserva dos alertas); trocar por outro e-mail válido pode; nada é gravado na recusa 377ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 301ms
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+=== FIM ===
+
+# Junto (rodada anterior, antes do ajuste da expressão regular do campo de alertas — a única falha foi essa)
+=== tests/db/owner-sale-notice.test.ts ===
+   × painel Empresa e prontidão > a seção da tela Empresa salva o e-mail e a opção (cria a configuração se faltar); e-mail inválido é recusado 172ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
+=== config/__tests__/admin-step-up.test.ts ===
+      Tests  12 passed (12)
+=== config/__tests__/admin-action-impact.test.ts ===
+      Tests  39 passed (39)
+=== src/components/__tests__/link-style.test.ts ===
+      Tests  13 passed (13)
+=== src/modules/notifications/__tests__/owner-notices.test.ts ===
+      Tests  9 passed (9)
+=== tests/db/security-alerts.test.ts ===
+      Tests  27 passed (27)
+=== tests/db/security-alerts-settings.test.ts ===
+      Tests  7 passed (7)
+=== tests/db/admin-stepup-side-doors.test.ts ===
+      Tests  7 passed (7)
+=== tests/db/production-blockers.test.ts ===
+      Tests  15 passed (15)
+=== tests/db/ops.test.ts ===
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 10ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 68728ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 15 passed (17)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+      Tests  4 passed (4)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+      Tests  17 passed (17)
+=== src/modules/support/__tests__/staff-conversation-safety.test.ts ===
+      Tests  5 passed (5)
+=== tests/db/staff-conversation-part2.test.ts ===
+      Tests  9 passed (9)
+=== FIM ===

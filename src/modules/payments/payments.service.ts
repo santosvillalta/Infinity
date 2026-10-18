@@ -26,6 +26,7 @@ import { randomUUID } from "node:crypto";
 import { completeApprovedCancellations, reconcileRefundsForPayment, requestRefund } from "./refunds.service";
 import { nextCreationReconcileAt, reconcilePaymentCreation, reconcilePendingCreations } from "./payment-creation.service";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
+import { notifyOwnerSale } from "@/modules/notifications/owner-notices";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "./ports/payment-gateway";
 import type { OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
@@ -231,7 +232,11 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
   if (result.superseded) return { changed: false, orderId: result.orderId, previous: result.previous, status: result.previous, confirmation: null, superseded: true };
   if (result.settlement?.moved) {
     // e-mail "pagamento aprovado — já vamos preparar o envio" só quando o pedido PODE ser atendido
-    if (!result.settlement.stockMissing) await sendOrderEmail(result.orderId, "payment_approved").catch(() => undefined);
+    if (!result.settlement.stockMissing) {
+      await sendOrderEmail(result.orderId, "payment_approved").catch(() => undefined);
+      // aviso de venda ao DONO (docs/03-funcionalidades/AVISO_DE_VENDA.md): mesmo ponto, uma vez por pedido; falha não afeta nada
+      await notifyOwnerSale(result.orderId).catch(() => undefined);
+    }
     await recordPurchase(result.orderId);              // analytics: compra confirmada pelo servidor, nunca pelo navegador
   }
   // R-38 (4ª revisão): o banco gravou a OBRIGAÇÃO DURÁVEL (trigger) na mesma transação que estornou o pagamento; os efeitos

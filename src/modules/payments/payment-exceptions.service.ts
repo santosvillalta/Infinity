@@ -19,6 +19,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
 import { sendOrderEmail } from "@/modules/notifications/notifications.service";
+import { notifyOwnerSale } from "@/modules/notifications/owner-notices";
 import type { PaymentExceptionKind } from "@config/payments";
 
 type Tx = Prisma.TransactionClient;
@@ -81,7 +82,10 @@ export async function allocateStockForException(user: SessionUser, exceptionId: 
     return { resolved: true, already: false, missing: [] };
   });
   // agora sim o pedido pode ser atendido: o aviso de pagamento aprovado (que foi segurado) sai uma única vez
-  if (r.resolved) await sendOrderEmail(head.orderId, "payment_approved").catch(() => undefined);
+  if (r.resolved) {
+    await sendOrderEmail(head.orderId, "payment_approved").catch(() => undefined);
+    await notifyOwnerSale(head.orderId).catch(() => undefined);                // aviso de venda ao dono, no mesmo ponto (uma vez)
+  }
   return r;
 }
 export class StockStillMissingError extends ConflictError {

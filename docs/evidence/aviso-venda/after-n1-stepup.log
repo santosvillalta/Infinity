@@ -1,0 +1,79 @@
+# DEPOIS (17/10/2026): stepUp em store.owner_notices + requireStepUp + campo do código na tela Empresa. typecheck e eslint limpos; ops.test.ts 15/17 (2 falhas só do Windows); links OK.
+
+=== config/__tests__/admin-step-up.test.ts ===
+ ✓ config/__tests__/admin-step-up.test.ts (12 tests) 827ms
+   ✓ reautenticação nas ações críticas > POR FORMULÁRIO: todo <form action={actionSempreCrítica}> tem o campo do código dentro dele (ou o componente recebe a prop stepUp) 344ms
+   ✓ reautenticação nas ações críticas > toda tela que liga uma action crítica mostra o campo do código (direto ou pela prop stepUp do formulário) 357ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== config/__tests__/admin-action-impact.test.ts ===
+ ✓ config/__tests__/admin-action-impact.test.ts (38 tests) 2047ms
+   ✓ B12 — o painel tem nome acessível > role=group com o nome da ação (renderização real) 1877ms
+ Test Files  1 passed (1)
+      Tests  38 passed (38)
+=== src/components/__tests__/link-style.test.ts ===
+ ✓ src/components/__tests__/link-style.test.ts (13 tests) 13ms
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+=== src/modules/notifications/__tests__/owner-notices.test.ts ===
+ ✓ src/modules/notifications/__tests__/owner-notices.test.ts (9 tests) 88ms
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== tests/db/owner-sale-notice.test.ts ===
+ ✓ tests/db/owner-sale-notice.test.ts (12 tests) 9884ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pedido PAGO → UM aviso ao dono com o prazo da regra do painel, itens, total, frete e só cidade/UF (sem dados pessoais do cliente) 883ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > layout único do #68 e SEM os contatos de Empresa (R-121): com WhatsApp e e-mail configurados em Empresa, o aviso ao dono não os leva; leva os textos explicativos e a foto do próprio site 632ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > reprocessar o mesmo pagamento (webhook/job/reparo) e chamar o aviso de novo → nenhum segundo e-mail 528ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > sem e-mail configurado → nada sai e nada fica na fila 426ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > aguardando pagamento e pagamento PENDENTE → nada 350ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > pago SEM estoque → nada (a exceção aparece no painel); ao alocar o estoque, o aviso sai uma vez 684ms
+   ✓ aviso de venda — no ponto em que o pedido vira pago > provedor de e-mail FORA: o pagamento e o pedido ficam iguais; o aviso fica 'failed' e o job manda depois, uma vez 577ms
+   ✓ painel Empresa e prontidão > prontidão: sem e-mail → aviso (WARNING); com e-mail → pronto 373ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+=== tests/db/admin-stepup-side-doors.test.ts ===
+ ✓ tests/db/admin-stepup-side-doors.test.ts (7 tests) 7066ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago SEM a reautenticação informada: recusado, nada estornado 661ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido pago: a reautenticação roda ANTES do estorno, e um erro nela não estorna nada 1532ms
+   ✓ N-5 — reautenticação do cancelamento pago é obrigatória no serviço > pedido NÃO pago: a reautenticação não é chamada (cancelamento sem dinheiro é operação) 601ms
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== tests/db/production-blockers.test.ts ===
+ ✓ tests/db/production-blockers.test.ts (15 tests) 8081ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > FISCAL: data inválida, no futuro, ou sem responsável (ou responsável curto demais) → BLOQUEADO 719ms
+   ✓ R-83 — fiscal, backup e alertas entram na prontidão > BACKUP_RESTORE e ALERTS: sem data → BLOQUEADO; data válida → PRONTO; data inválida ou no futuro → BLOQUEADO 1430ms
+   ✓ R-84 — identidade do runtime > RUNTIME: PRONTO só com NODE_ENV=production e APP_ENV vazio ou `production` 1103ms
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+=== tests/db/ops.test.ts ===
+   ✓ Etapa 22 — readiness > 26C.1 (R-01): origem do IP do cliente — sem política ou inválida BLOQUEIA; configurada é só aviso (origin direto não é verificável) 1067ms
+   ✓ Etapa 22 — readiness > com credenciais, domínio, dados legais, catálogo completo, frete, admin forte, backup e alertas declarados, só sobra o FISCAL; com a nota à mão declarada, nenhum bloqueio (R-83) 2896ms
+   ✓ Etapa 22 — readiness > allow_unquoted_shipping ligado vira aviso, e admin com senha conhecida volta a bloquear 1093ms
+   ✓ Etapa 22 — readiness > migration não aplicada é detectada 459ms
+   ✓ Etapa 22 — guardas de produção > o seed recusa criar administrador com a senha de desenvolvimento quando roda em produção 562ms
+   × Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco 21ms
+     → scripts/dev/email-previews.ts: expected '/**\r\n * Prévia de TODOS os e-mails …' to match /async function main\(\) \{\n\s+assert…/
+   ✓ Etapa 22 — jobs e health > jobs cadastrados apontam para funções reais e são idempotentes numa segunda rodada 334ms
+   ✓ Etapa 22 — jobs e health > duas execuções simultâneas do mesmo job: uma roda, a outra pula (trava no Postgres) 320ms
+   ✓ Etapa 22 — jobs e health > health responde ok com banco e não expõe configuração 2363ms
+   × Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível 48263ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/db/ops.test.ts > Etapa 22 — guardas de produção > todos os scripts de demonstração chamam a guarda antes de tocar no banco
+AssertionError: scripts/dev/email-previews.ts: expected '/**\r\n * Prévia de TODOS os e-mails …' to match /async function main\(\) \{\n\s+assert…/
+ FAIL  tests/db/ops.test.ts > Etapa 23A — regressão do pacote de exportação > o ZIP contém todo o código (inclusive pastas chamadas storage/uploads) e nada sensível
+Error: Command failed: bash scripts/ops/export.sh C:\Users\evo\AppData\Local\Temp\export-m0FeMw\pacote.zip
+ Test Files  1 failed (1)
+      Tests  2 failed | 15 passed (17)
+=== src/modules/notifications/__tests__/email-single-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-single-layout.test.ts (3 tests) 25ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== src/modules/notifications/__tests__/email-layout.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-layout.test.ts (33 tests) 52ms
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+=== src/modules/notifications/__tests__/email-texts.test.ts ===
+ ✓ src/modules/notifications/__tests__/email-texts.test.ts (17 tests) 118ms
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+=== FIM ===

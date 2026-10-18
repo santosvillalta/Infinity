@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { ValidationError } from "@/lib/errors";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { updateSetting } from "@/modules/settings/settings.service";
+import { alertConfig } from "@config/security-alerts";
 
 const PENDENTE = (key: string) => `[CONFIGURAR_${key.replace(/^.*\./, "").toUpperCase()}]`;
 const real = (v: unknown) => (typeof v === "string" && v.trim() !== "" && !v.startsWith("[CONFIGURAR") ? v : "");
@@ -73,6 +74,51 @@ export async function updateCompany(user: SessionUser, raw: unknown) {
     await updateSetting(user, f.key, novo || PENDENTE(f.key));
     alterados.push(f.label);
   }
+  return { changed: alterados };
+}
+
+// ------------------------------------------------------------------ avisos por e-mail para a LOJA (AVISO_DE_VENDA.md)
+const OWNER = { email: "notifications.owner_email", quoteRequests: "notifications.owner_quote_requests" } as const;
+const OWNER_ROWS = [
+  { key: OWNER.email, value: "", type: "string" as const, group: "notifications", label: "E-mail para avisos de venda" },
+  { key: OWNER.quoteRequests, value: true, type: "boolean" as const, group: "notifications", label: "Avisar também novos pedidos de orçamento e manutenção" },
+];
+
+/** Seção "Avisos por e-mail para a loja" da tela Empresa: vazio = nenhum aviso; pedidos de orçamento ligado por padrão. */
+export async function getOwnerNoticeSettings(user: SessionUser) {
+  requirePermission(user, "settings.write");
+  const rows = await db.setting.findMany({ where: { key: { in: [OWNER.email, OWNER.quoteRequests] } } });
+  const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return { email: real(v[OWNER.email]), quoteRequests: v[OWNER.quoteRequests] !== false };
+}
+
+const ownerSchema = z.object({
+  email: z.string().trim().max(120).default("").refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail inválido."),
+  quoteRequests: z.union([z.boolean(), z.literal("on")]).optional().transform((v) => v === true || v === "on"),
+});
+
+/** O campo próprio dos alertas de segurança tem um e-mail válido? (vazio, marcador `[CONFIGURAR…]` ou inválido = os alertas caem no e-mail de avisos de venda.) */
+async function alertsEmailValid(): Promise<boolean> {
+  const row = await db.setting.findUnique({ where: { key: alertConfig.settings.alertsEmail } });
+  const v = real(row?.value).trim();
+  return !!v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+}
+
+/** Salva a seção (auditado por `updateSetting`). Banco existente sem as chaves: cria antes (só o que falta — o seed faz igual). */
+export async function updateOwnerNoticeSettings(user: SessionUser, raw: unknown) {
+  requirePermission(user, "settings.write");
+  const input = ownerSchema.parse(raw);
+  for (const r of OWNER_ROWS) await db.setting.upsert({ where: { key: r.key }, update: {}, create: { ...r, value: r.value as never } });
+  const atual = await getOwnerNoticeSettings(user);
+  const alterados: string[] = [];
+  if (input.email.toLowerCase() !== atual.email.toLowerCase()) {
+    // M-1 do Revisor (#64): este e-mail é também o destino de RESERVA dos alertas de segurança (#70) enquanto o campo próprio dos alertas estiver
+    // vazio, marcador ou inválido — esvaziá-lo desligaria os alertas em silêncio (mesma regra, espelhada, do campo de alertas)
+    if (!input.email && atual.email && !(await alertsEmailValid()))
+      throw new ValidationError("Este e-mail também recebe os alertas de segurança enquanto o campo “E-mail para alertas de segurança” estiver vazio. Preencha esse campo antes de esvaziar este, ou troque por outro endereço.", "email");
+    await updateSetting(user, OWNER.email, input.email.toLowerCase()); alterados.push("e-mail para avisos de venda");
+  }
+  if (input.quoteRequests !== atual.quoteRequests) { await updateSetting(user, OWNER.quoteRequests, input.quoteRequests); alterados.push("avisos de pedidos de orçamento"); }
   return { changed: alterados };
 }
 
